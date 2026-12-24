@@ -134,7 +134,7 @@ ${MARKER}
 
 \`dashctl\` is on your \`PATH\`.${pathFallback(dashctl)} \`dashctl review <verb> --help\` gives one command's flags. Results are JSON; a refusal goes to stderr with a non-zero exit.
 
-\`dashctl review …\` works on the PR the task is in review mode for (the person picked it from the sidebar's PR button), else the open PR from the task's branch. Pass \`--number <pr>\` for another one; with neither, the command says so. What you write lands in the task's review mode and diff editor. **Nothing you write reaches the PR**: the person reads it, edits it and posts it. You can't post, resolve threads or vote, and don't do it any other way (\`gh\`, \`az\`, scripts) unless the person explicitly asks and has seen the text.
+\`dashctl review …\` works on the PR the task is in review mode for (the person picked it from the sidebar's PR button), else the open PR from the task's branch. Pass \`--number <pr>\` for another one; with neither, the command says so. Drafts go to your own task; \`--task-id <id>\` names another one you can see. What you write lands in the task's review mode and diff editor. **Nothing you write reaches the PR**: the person reads it, edits it and posts it. You can't post, resolve threads or vote, and don't do it any other way (\`gh\`, \`az\`, scripts) unless the person explicitly asks and has seen the text.
 
 ## Read before you write
 

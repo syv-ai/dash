@@ -14,3 +14,4 @@ A `release-notes/<version>.md` is what the What's-new dialog shows, and the GitH
 Lengths count the text as shown, without inline code's backticks. `releaseNotes.test.ts` fails on a file that breaks any of these.
 
 - **Tasks:** Dash's skill tells agents what a restart cuts and empties, so they save their state first. Nothing to do.
+- **Reviews:** how agents review a PR is now a skill of its own, `dash-review`, loaded only when needed. Nothing to do.
