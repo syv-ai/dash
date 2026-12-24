@@ -2,14 +2,19 @@
 import { act, screen } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { editorWorkspace } from '../workspace';
+import { useEditors } from '../editorsStore';
 import { useEditorTabs } from '../editorTabsStore';
+import { registerOpener } from '../lsp/opener';
+import { monaco } from '../monaco-workers';
 import { openTabAt } from '../openFileAt';
 import type { EditorView } from '../types';
 import { openEditorPage, settle } from './helpers/EditorPage';
 
-vi.mock('../monaco-workers', async () => ({
-  monaco: (await import('./helpers/pageMonaco')).pageMonaco(),
-}));
+const registerEditorOpener = vi.hoisted(() => vi.fn());
+vi.mock('../monaco-workers', async () => {
+  const monaco = (await import('./helpers/pageMonaco')).pageMonaco();
+  return { monaco: { ...monaco, editor: { ...monaco.editor, registerEditorOpener } } };
+});
 vi.mock('../lsp', () => ({ installLsp: () => {} }));
 vi.mock('../linkOpener', () => ({ installLinkOpener: () => {} }));
 
@@ -65,4 +70,49 @@ it('shows a link’s file in the view once it is opened from the view’s list, 
   await openFromList('c.ts');
   await after(() => useEditorTabs.getState().activate('t1', 0, 'b.ts'));
   expect(source()).toBe('# In the commit');
+});
+
+it('opens a link’s file, not the first the commit changed, with the editor closed as the commit was picked', async () => {
+  const api = window.electronAPI as unknown as Record<string, unknown>;
+  api['editor:listFilesInCommit'] = () =>
+    Promise.resolve({ success: true, data: [{ path: 'c.ts' }] });
+  await after(() => useEditors.getState().close(page.task.path));
+  await pick({ kind: 'commit', hash: 'fed' });
+  await openLink('b.ts');
+  expect(useEditorTabs.getState().layouts.t1!.groups[0]).toMatchObject({
+    tabs: ['b.ts'],
+    active: 'b.ts',
+  });
+  expect(source()).toBe('# On disk');
+});
+
+it('keeps a tab’s version with it when it is split, and when it is closed and reopened', async () => {
+  await pick(COMMIT);
+  await openFromList('a.ts');
+  await openLink('b.ts');
+  await after(() => useEditorTabs.getState().split('t1'));
+  const shown = () => screen.getAllByLabelText<HTMLTextAreaElement>('Source').map((s) => s.value);
+  expect(shown()).toEqual(['# On disk', '# On disk']);
+  // Opened from the list in one group, it stays the link's in the other.
+  await openFromList('b.ts');
+  expect(shown()).toEqual(['# On disk', '# In the commit']);
+  await after(() => useEditorTabs.getState().close('t1', 1, 'b.ts'));
+
+  await after(() => useEditorTabs.getState().close('t1', 0, 'b.ts'));
+  expect(source()).toBe('# In the commit');
+  await after(() => useEditorTabs.getState().reopen('t1'));
+  expect(source()).toBe('# On disk');
+});
+
+it('opens a definition in a file as it is on disk, over a commit too', async () => {
+  registerOpener();
+  const [opener] = registerEditorOpener.mock.calls[0]!;
+  await pick(COMMIT);
+  await openLink('b.ts');
+  const target = monaco.Uri.file(`${page.task.path}/c.ts`);
+  await after(() => {
+    opener.openCodeEditor({ getModel: () => null }, target, { lineNumber: 3, column: 1 });
+  });
+  expect(useEditorTabs.getState().layouts.t1!.groups[0]!.active).toBe('c.ts');
+  expect(source()).toBe('# On disk');
 });

@@ -74,6 +74,8 @@ describe('FilePathLinkProvider', () => {
     'src/$id/edit/page.tsx',
     'src/{slug}/edit/page.tsx',
     'src/a&b/c/d.ts',
+    "src/a'b/c/d.ts",
+    'src/a.ts.map',
     '文档/notes/a.md',
     'https://x.dev/?f=src/a.ts',
   ])('links no part of %s, a path it cannot read whole', async (text) => {
@@ -88,6 +90,11 @@ describe('FilePathLinkProvider', () => {
     ['--out=src/a.ts,src/b.ts', ['src/a.ts', 'src/b.ts']],
     ['│src/a.ts│', ['src/a.ts']],
     ['"docs/"/etc/a.conf', ['/etc/a.conf']],
+    ['[src/foo](src/foo.ts)', ['src/foo.ts']],
+    ['[docs/](docs/a.md)', ['docs/a.md']],
+    ['src/foo→src/bar.ts', ['src/bar.ts']],
+    ["['src/a','src/b.py']", ['src/b.py']],
+    ['See src/a.ts. Then src/b.ts:3.', ['src/a.ts', 'src/b.ts:3']],
     ['查看src/a.ts文件', ['src/a.ts']],
   ])('links the paths in %s', async (text, links) => {
     expect((await linksOn(text)).links.map(([shown]) => shown)).toEqual(links);

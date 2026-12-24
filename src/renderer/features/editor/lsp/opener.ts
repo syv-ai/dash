@@ -25,7 +25,8 @@ export function registerOpener(): IDisposable {
       if (resource.scheme !== 'file') return false;
       if (source.getModel()?.uri.toString() === resource.toString()) return false;
       const range = selectionOrPosition ? toRange(selectionOrPosition) : undefined;
-      return openFileAt(resource.fsPath, range);
+      // A `file:` target is the file on disk, where a commit's view has its own version.
+      return openFileAt(resource.fsPath, range, { preview: true, onDisk: true });
     },
   });
 }

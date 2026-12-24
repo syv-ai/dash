@@ -26,15 +26,16 @@ const FILE_PATH_RE = new RegExp(
     `(?:(?:~|\\.{1,2}|(?<![${LETTER}\\)\\]\\}]))/)?` +
     `(?:${FIRST}${SEGMENT}|${FIRST}|${BRACKETED})` +
     `(?:/${SEGMENT})+` + // at least one dir separator (avoids matching lone filenames)
-    `\\.(?:${EXTENSIONS})(?![\\w.])` + // require known extension (word boundary prevents .ts matching .tsx)
+    `\\.(?:${EXTENSIONS})(?!\\.?\\w)` + // require known extension (`.ts` isn't `.tsx` or `.ts.map`; a sentence's full stop may follow)
     `(?::(\\d+)(?::(\\d+))?)?)`, // optional :line:col
   'giv',
 );
 
 const PATH_CHAR = /[\p{L}\p{M}\p{N}_.@+()[\]/\\:-]/u;
 
-/** What a path can't hold unescaped, so where the token a match sits in begins. */
-const TOKEN_BREAK = /[\s"`<>|]/;
+/** What ends one token of a line and begins the next: what a path can't hold unescaped, a symbol
+ *  (`→`, `│`), a quote that opens (`a'b` holds one) and a Markdown link's middle. */
+const TOKEN_BREAK = /[\s"`<>|]|(?=[^ -~])\p{S}|(?<![\p{L}\p{M}\p{N}_])'|\]\(/u;
 
 /**
  * `start` is inside a longer path, past a character the pattern doesn't take
@@ -42,10 +43,7 @@ const TOKEN_BREAK = /[\s"`<>|]/;
  * where the match before it ended, as one token may hold several paths.
  */
 function startsMidPath(text: string, from: number, start: number): boolean {
-  for (let i = start - 1; i >= from && !TOKEN_BREAK.test(text[i]!); i--) {
-    if (text[i] === '/' || text[i] === '\\') return true;
-  }
-  return false;
+  return /[\\/]/.test(text.slice(from, start).split(TOKEN_BREAK).at(-1)!);
 }
 
 /** Where the path characters a match ends in run out. */

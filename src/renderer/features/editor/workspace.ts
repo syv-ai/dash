@@ -31,7 +31,7 @@ import {
   workingUri,
 } from './models';
 import { park, retainedOnUnmount, unpark } from './retention';
-import { activePath, openPaths, type GroupIndex } from './tabs/editorLayout';
+import { activePath, activeState, openPaths, type GroupIndex } from './tabs/editorLayout';
 import { WORKING_VIEW, type EditorView } from './types';
 
 /*
@@ -273,7 +273,9 @@ function reconcile(): void {
   const present = new Set(paths);
   useEditorTabs.getState().retain(
     key,
-    (path, preview) =>
+    (path, preview, state) =>
+      // Opened from the disk since the view was picked (a link, while its files were read).
+      state?.onDisk ||
       // A file outside the worktree (the task's scratchpad or memory) is in
       // no view: it stays.
       isOutsideWorktree(path) ||
@@ -282,10 +284,11 @@ function reconcile(): void {
       (!preview && present.has(path)),
   );
   if (view.kind === 'working') return;
-  // Opened from a list before the view settled (Review's files): that stays
-  // in front.
-  const shown = activePath(layoutOf(key));
-  if (shown && changed.has(shown)) return;
+  // Opened before the view settled, from a list (Review's files) or a link:
+  // that stays in front.
+  const layout = layoutOf(key);
+  const shown = activePath(layout);
+  if (shown && (changed.has(shown) || activeState(layout)?.onDisk)) return;
   const first = changedFiles[0]?.path;
   if (first) useEditorTabs.getState().open(key, first, { preview: true });
 }
