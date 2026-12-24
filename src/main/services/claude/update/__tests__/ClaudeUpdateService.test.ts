@@ -2,6 +2,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
+import { removeDir } from '@shared/__tests__/helpers/removeDir';
 import type { RestartFailure } from '@main/services/session';
 
 /* A batch of restarts onto an update, every one of which fails. */
@@ -52,10 +53,10 @@ beforeEach(() => {
   }
   vi.spyOn(console, 'warn').mockImplementation(() => {});
 });
-afterEach(() => {
+afterEach(async () => {
   claudeUpdateService.stop();
   vi.restoreAllMocks();
-  fs.rmSync(m.root, { recursive: true, force: true });
+  await removeDir(m.root);
 });
 
 it('tells of the restarts an update could not make in one toast', async () => {
