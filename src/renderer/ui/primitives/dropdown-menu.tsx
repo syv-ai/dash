@@ -1,4 +1,5 @@
 import * as React from 'react';
+import { Check } from 'lucide-react';
 import { DropdownMenu as DropdownMenuPrimitive } from 'radix-ui';
 import { cn } from '@renderer/lib';
 import {
@@ -69,6 +70,46 @@ export function DropdownMenuItem({
       )}
       {...props}
     />
+  );
+}
+
+/** Rows of which one holds, a tick at its end (`DropdownMenuRadioItem`): a long
+ *  list scrolls in a combobox list's height and opens on the row that holds. */
+export function DropdownMenuRadioGroup({
+  className,
+  ...props
+}: Omit<React.ComponentProps<typeof DropdownMenuPrimitive.RadioGroup>, 'ref'>) {
+  return (
+    <DropdownMenuPrimitive.RadioGroup
+      ref={showChecked}
+      className={cn('scrollbar-thin-hover relative max-h-65 overflow-y-auto', className)}
+      {...props}
+    />
+  );
+}
+
+/** Scrolls the group alone: `scrollIntoView` would move the page too, as the
+ *  menu mounts off-screen before it is placed. */
+function showChecked(group: HTMLDivElement | null) {
+  const row = group?.querySelector<HTMLElement>('[data-state=checked]');
+  if (group && row) group.scrollTop = row.offsetTop - (group.clientHeight - row.offsetHeight) / 2;
+}
+
+export function DropdownMenuRadioItem({
+  className,
+  children,
+  ...props
+}: React.ComponentProps<typeof DropdownMenuPrimitive.RadioItem>) {
+  return (
+    <DropdownMenuPrimitive.RadioItem
+      className={cn(menuItem, radixMenuItemStates, 'justify-between', className)}
+      {...props}
+    >
+      <span className="flex min-w-0 items-center gap-2">{children}</span>
+      <DropdownMenuPrimitive.ItemIndicator>
+        <Check size={14} strokeWidth={1.8} />
+      </DropdownMenuPrimitive.ItemIndicator>
+    </DropdownMenuPrimitive.RadioItem>
   );
 }
 

@@ -21,6 +21,7 @@ export { Markdown } from './Markdown';
 export { MovableSlot, useMovable } from './Movable';
 export { Overlay } from './Overlay';
 export { PersonLink } from './PersonLink';
+export { PickList } from './PickList';
 export { ProblemText } from './ProblemText';
 export { ProgressRing } from './ProgressRing';
 export { RAIL_PX, Rail, RailItem } from './Rail';
