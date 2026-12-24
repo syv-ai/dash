@@ -1,4 +1,3 @@
-import { useState } from 'react';
 import { FolderOpen, GitGraph, Globe, Plus, Settings, Trash2 } from 'lucide-react';
 import type { ActivityInfo } from '@shared/activity';
 import type { Project, Task } from '@shared/types';
@@ -11,6 +10,7 @@ import {
   useProjects,
 } from '@renderer/state/projects';
 import { useChordKeys } from '@renderer/state/keyboard';
+import { useProjectMemory } from '@renderer/features/memory';
 import { useProjectPrList, useReviewModes } from '@renderer/features/review';
 import {
   agentState,
@@ -21,7 +21,7 @@ import {
   STATE_ORDER,
 } from '@renderer/features/tasks';
 import { TokenBadge } from '@renderer/features/usage/views';
-import { ViewPanel, ViewTabs } from '@renderer/ui/blocks';
+import { ViewPanel, ViewTabs, type ViewTabsOption } from '@renderer/ui/blocks';
 import { DisclosureButton, IconButton, StatusDot, type AgentState } from '@renderer/ui/components';
 import {
   Button,
@@ -32,10 +32,12 @@ import {
   TextLink,
   Tooltip,
 } from '@renderer/ui/primitives';
-import { plural } from '@renderer/lib';
+import { cn, plural } from '@renderer/lib';
 import { askDeleteProject, openProjectSettings } from './dialogFlows';
+import { ProjectMemories } from './ProjectMemories';
 import { ProjectPrs, type ProjectPrActions } from './ProjectPrs';
 import { ArchivedTaskCard, ProjectTaskCard } from './ProjectTaskCard';
+import { useProjectView, type ProjectView } from './projectView';
 import { remoteLink } from './remoteLink';
 
 interface ProjectOverviewProps {
@@ -44,9 +46,7 @@ interface ProjectOverviewProps {
   archivedTasks: Task[];
 }
 
-/** The project page's views. */
-type ProjectView = 'tasks' | 'prs';
-const VIEWS: readonly ProjectView[] = ['tasks', 'prs'];
+const setView = (view: ProjectView) => useProjectView.setState({ view });
 
 function RemoteLink({ remote }: { remote: string }) {
   const { href, label } = remoteLink(remote);
@@ -78,18 +78,18 @@ function stateCounts(
 }
 
 /** A project's page: its header (path, remote, base branch, actions, counts)
- *  over its tasks as cards, or its pull requests. */
+ *  over its tasks as cards, its pull requests, or its memories. */
 export function ProjectOverview({ project, tasks, archivedTasks }: ProjectOverviewProps) {
   const tasksLoaded = useProjects((s) => selectTasksLoaded(s, project.id));
   const newTaskKeys = useChordKeys('task.new');
   const graphKeys = useChordKeys('git.commitGraph');
   const settingsKeys = useChordKeys('project.settings');
   const projectTokens = useProjects(useShallow((s) => selectProjectTokenRollup(s, project.id)));
-  // A plain folder has no PRs: its page is its tasks, with no switch
-  // (as its tasks' sidebars have no git views, `normalViews`).
+  // A plain folder has no PRs, as its tasks' sidebars have no git views (`normalViews`).
   const hasGit = useProjects((s) => selectProjectHasGit(s, project.id));
-  const [picked, setView] = useState<ProjectView>('tasks');
-  const view: ProjectView = hasGit ? picked : 'tasks';
+  const picked = useProjectView((s) => s.view);
+  const view: ProjectView = picked === 'prs' && !hasGit ? 'tasks' : picked;
+  const { memory, error: memoryError } = useProjectMemory(project.path);
   const prCount = useProjectPrList(project.id).listing?.prs?.length;
   // The counts, not the activity: a tool call that changes no count re-renders nothing.
   const counts = useRuntime(useShallow((s) => stateCounts(tasks, s.taskActivity)));
@@ -101,6 +101,31 @@ export function ProjectOverview({ project, tasks, archivedTasks }: ProjectOvervi
       selectTask(project.id, taskId);
     },
   };
+
+  const views: ViewTabsOption<ProjectView>[] = [
+    {
+      value: 'tasks',
+      label: 'Tasks',
+      count: tasksLoaded ? tasks.length : undefined,
+      countLabel: 'Tasks',
+    },
+    ...(hasGit
+      ? [
+          {
+            value: 'prs' as const,
+            label: 'Pull requests',
+            count: prCount,
+            countLabel: 'Open pull requests',
+          },
+        ]
+      : []),
+    {
+      value: 'memory',
+      label: 'Memory',
+      count: memory?.entries.length || undefined,
+      countLabel: 'Memories',
+    },
+  ];
 
   return (
     <div className="flex h-full flex-col bg-ground">
@@ -184,34 +209,37 @@ export function ProjectOverview({ project, tasks, archivedTasks }: ProjectOvervi
           </div>
         )}
 
-        {hasGit && (
-          <ViewTabs<ProjectView>
-            variant="pill"
-            aria-label="Project view"
-            className="mt-4 ml-12"
-            value={view}
-            onChange={setView}
-            options={[
-              {
-                value: 'tasks',
-                label: 'Tasks',
-                count: tasksLoaded ? tasks.length : undefined,
-                countLabel: 'Tasks',
-              },
-              {
-                value: 'prs',
-                label: 'Pull requests',
-                count: prCount,
-                countLabel: 'Open pull requests',
-              },
-            ]}
-          />
-        )}
+        <ViewTabs<ProjectView>
+          variant="pill"
+          aria-label="Project view"
+          className="mt-4 ml-12"
+          value={view}
+          onChange={setView}
+          options={views}
+        />
       </header>
 
-      <div className="scrollbar-thin-hover min-h-0 flex-1 overflow-y-auto px-14 py-6">
-        <ViewPanel value={view} order={VIEWS} onChange={setView}>
-          {view === 'prs' ? (
+      <div
+        className={cn(
+          'min-h-0 flex-1 px-14',
+          // The memories scroll in their own list, whose headings stack at its edges.
+          view === 'memory' ? 'overflow-hidden pt-2' : 'scrollbar-thin-hover overflow-y-auto py-6',
+        )}
+      >
+        <ViewPanel
+          value={view}
+          order={views.map((v) => v.value)}
+          onChange={setView}
+          className={view === 'memory' ? 'h-full' : undefined}
+        >
+          {view === 'memory' ? (
+            <ProjectMemories
+              key={project.id}
+              project={project}
+              memory={memory}
+              error={memoryError}
+            />
+          ) : view === 'prs' ? (
             <ProjectPrs project={project} actions={prActions} />
           ) : (
             <div className="w-full">

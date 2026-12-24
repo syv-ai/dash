@@ -59,7 +59,7 @@ describe('readProjectMemory', () => {
     expect(memory).toEqual({
       dir: await resolveMemoryDir(repo),
       exists: false,
-      hasIndex: false,
+      index: null,
       entries: [],
       dangling: [],
     });
@@ -94,7 +94,7 @@ describe('readProjectMemory', () => {
 
     const memory = await readProjectMemory(worktree);
     expect(memory.exists).toBe(true);
-    expect(memory.hasIndex).toBe(true);
+    expect(memory.index).toMatchObject({ lines: 2 });
     expect(memory.dangling).toEqual(['old.md']);
     const byFile = Object.fromEntries(memory.entries.map((e) => [e.file, e]));
     expect(Object.keys(byFile).sort()).toEqual(['feedback_ci.md', 'orphan.md']);

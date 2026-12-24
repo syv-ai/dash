@@ -9,6 +9,7 @@ import {
 import { useTruncated } from '@renderer/ui/hooks';
 import { cn } from '@renderer/lib';
 import { CopyButton } from './CopyButton';
+import { StackClear, StackedHeading } from './SectionStack';
 
 /**
  * A titled block of a details view; the action wraps under a long title,
@@ -28,6 +29,7 @@ export function DetailSection({
   defaultOpen = true,
   open: openProp,
   onOpenChange,
+  stackIndex,
   children,
 }: {
   title: React.ReactNode;
@@ -44,6 +46,9 @@ export function DetailSection({
   /** Collapsible only: controlled open state, with `onOpenChange`. */
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
+  /** Collapsible, with `open` controlled: its place among the sections of a
+   *  `StackList`, whose headings stay in reach at its edges. */
+  stackIndex?: number;
   children: React.ReactNode;
 }) {
   if (!collapsible) {
@@ -60,31 +65,54 @@ export function DetailSection({
       </section>
     );
   }
+  const band = (onPress?: (e: React.MouseEvent<HTMLButtonElement>) => void, away = false) => (
+    <div className="flex min-h-9 flex-wrap items-center gap-x-2 bg-hover pr-3">
+      <h3 className="type-heading flex min-w-0 flex-1 self-stretch">
+        <CollapsibleTrigger
+          onClick={onPress}
+          // Away from its section it folds nothing, so it has no such state to tell.
+          {...(away && { 'aria-expanded': undefined })}
+          className="flex min-h-9 min-w-0 flex-1 items-center gap-2 py-1.5 pl-3 text-left"
+        >
+          <DisclosureChevron />
+          <span>
+            {away && <span className="sr-only">Go to </span>}
+            {title}
+            <Summary text={summary} />
+          </span>
+          {closedHint && (
+            <span className="contents group-data-[state=open]/disclosure:hidden">{closedHint}</span>
+          )}
+        </CollapsibleTrigger>
+      </h3>
+      {action}
+    </div>
+  );
+  const content = (
+    <CollapsibleContent>
+      {/* The padding sits inside the clipped content, which folds to nothing. */}
+      <div className="grid grid-cols-1 gap-1.5 px-3 py-2.5">{children}</div>
+    </CollapsibleContent>
+  );
   return (
     <Collapsible asChild open={openProp} defaultOpen={defaultOpen} onOpenChange={onOpenChange}>
-      <section className="not-first:mt-1">
-        <div className="flex min-h-9 flex-wrap items-center gap-x-2 bg-hover pr-3">
-          <h3 className="type-heading flex min-w-0 flex-1 self-stretch">
-            <CollapsibleTrigger className="flex min-h-9 min-w-0 flex-1 items-center gap-2 py-1.5 pl-3 text-left">
-              <DisclosureChevron />
-              <span>
-                {title}
-                <Summary text={summary} />
-              </span>
-              {closedHint && (
-                <span className="contents group-data-[state=open]/disclosure:hidden">
-                  {closedHint}
-                </span>
-              )}
-            </CollapsibleTrigger>
-          </h3>
-          {action}
-        </div>
-        <CollapsibleContent>
-          {/* The padding sits inside the clipped content, which folds to nothing. */}
-          <div className="grid grid-cols-1 gap-1.5 px-3 py-2.5">{children}</div>
-        </CollapsibleContent>
-      </section>
+      {stackIndex !== undefined ? (
+        <section className="stack-section">
+          <StackedHeading
+            index={stackIndex}
+            open={openProp ?? false}
+            onOpen={() => onOpenChange?.(true)}
+          >
+            {band}
+          </StackedHeading>
+          <StackClear above={stackIndex + 1}>{content}</StackClear>
+        </section>
+      ) : (
+        <section className="not-first:mt-1">
+          {band()}
+          {content}
+        </section>
+      )}
     </Collapsible>
   );
 }

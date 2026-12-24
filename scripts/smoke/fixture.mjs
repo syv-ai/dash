@@ -102,6 +102,12 @@ const USER_COMMANDS = {
   'commands/fix-issue.md': '---\ndescription: Fix a GitHub issue\n---\nFix issue $ARGUMENTS.\n',
   'commands/write-tests.md': '---\ndescription: Write tests for a file\n---\nWrite tests.\n',
 };
+/** The first project's memories, enough for a list to scroll (memoryStack.mjs). */
+const MEMORIES = ['feedback', 'user', 'reference', 'project'].flatMap((type) =>
+  Array.from({ length: 6 }, (_, i) => ({ type, name: `${type}-${i + 1}` })),
+);
+const memoryFile = ({ type, name }) =>
+  `---\nname: ${name}\ndescription: What ${name} says, on enough words to take a second line in the sidebar.\ntype: ${type}\n---\nText.\n`;
 /** Two changed files in one folder, so staging the first leaves the second
  *  at its place (treeFocus.mjs). */
 const EDITED = {
@@ -151,6 +157,15 @@ export function buildFixture(dir) {
   const scratch = join(plan.claudeConfig, 'jobs', plan.tasks[0].jobId, 'tmp');
   mkdirSync(join(scratch, 'notes'), { recursive: true });
   writeFileSync(join(scratch, 'notes', 'plan.md'), 'Step one\nThe scratchtoken step\n');
+  // Where Claude Code keeps a project's memory: a folder named for its path.
+  const slug = plan.projects[0].path.replace(/[^a-zA-Z0-9]/g, '-');
+  const memory = join(plan.claudeConfig, 'projects', slug, 'memory');
+  mkdirSync(memory, { recursive: true });
+  for (const entry of MEMORIES) writeFileSync(join(memory, `${entry.name}.md`), memoryFile(entry));
+  writeFileSync(
+    join(memory, 'MEMORY.md'),
+    MEMORIES.map(({ name }) => `- [${name}](${name}.md)\n`).join(''),
+  );
   writeStubs(plan);
   seedDatabase(plan);
   return plan;

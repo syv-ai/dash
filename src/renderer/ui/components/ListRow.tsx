@@ -34,6 +34,8 @@ const listRowVariants = cva(
       },
       // A changed file's name; a dimmed row stays dimmed.
       changed: { true: '', false: '' },
+      // Set apart at rest: the hover fill, a step firmer under the pointer.
+      tinted: { true: 'bg-hover hover:bg-select', false: '' },
       dragging: { true: 'opacity-40', false: '' },
       // `duration-quick` is a logged motion exception: direct manipulation
       // answers at once. `scale` takes no layout, so nothing beside it moves.
@@ -52,6 +54,7 @@ const listRowVariants = cva(
       dimmed: false,
       faint: false,
       changed: false,
+      tinted: false,
       dragging: false,
       pressable: false,
     },
@@ -65,6 +68,8 @@ export type ListRowLookProps = Pick<VariantProps<typeof listRowVariants>, 'size'
   /** A second line under the label (a reason, a path), in `type-caption`
    *  unless the node passed in colours itself. */
   description?: React.ReactNode;
+  /** The second line wraps to show in full, however many lines it takes. */
+  descriptionWraps?: boolean;
   /** Right after the label on its line, never truncated (the label gives
    *  way): non-interactive marks such as the main-checkout M or a
    *  favourite's star. */
@@ -76,6 +81,8 @@ export type ListRowLookProps = Pick<VariantProps<typeof listRowVariants>, 'size'
   faint?: boolean;
   /** A changed file or folder: its label in the `changed` gold. */
   changed?: boolean;
+  /** A muted fill at rest, for a row to notice among its neighbours (a new memory). */
+  tinted?: boolean;
   dragging?: boolean;
   /** Shrinks a touch while pressed, a physical click (the task cards). */
   pressable?: boolean;
@@ -144,9 +151,11 @@ export interface ListRowParts {
 export function listRowParts({
   selected = false,
   description,
+  descriptionWraps = false,
   dimmed = false,
   faint = false,
   changed = false,
+  tinted = false,
   dragging = false,
   pressable = false,
   strong = false,
@@ -184,7 +193,9 @@ export function listRowParts({
   const lines = description ? (
     <span className="flex min-w-0 flex-1 flex-col">
       {label}
-      <span className="truncate type-caption">{description}</span>
+      <span className={cn('type-caption', descriptionWraps ? 'wrap-break-word' : 'truncate')}>
+        {description}
+      </span>
     </span>
   ) : (
     <span className="flex min-w-0 flex-1">{label}</span>
@@ -198,6 +209,7 @@ export function listRowParts({
         dimmed: dimmed && !faint,
         faint,
         changed,
+        tinted,
         dragging,
         pressable,
         twoLine: !!description,
@@ -239,9 +251,11 @@ export function listRowParts({
 export function ListRow({
   selected,
   description,
+  descriptionWraps,
   dimmed,
   faint,
   changed,
+  tinted,
   dragging,
   pressable,
   strong,
@@ -261,9 +275,11 @@ export function ListRow({
   const parts = listRowParts({
     selected,
     description,
+    descriptionWraps,
     dimmed,
     faint,
     changed,
+    tinted,
     dragging,
     pressable,
     strong,

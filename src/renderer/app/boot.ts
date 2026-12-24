@@ -24,7 +24,7 @@ import { appUpdateModule } from '@renderer/features/appUpdate';
 import { claudeUpdateModule } from '@renderer/features/claudeUpdate';
 import { limitsExpectedModule, tokenStatsModule } from '@renderer/features/usage';
 import { sessionsModule, taskSwitcherModule } from '@renderer/features/sidebar';
-import { projectCommandsModule } from '@renderer/features/projects';
+import { projectCommandsModule, projectViewModule } from '@renderer/features/projects';
 import { paletteModule } from '@renderer/features/palette';
 import { controlModule } from '@renderer/features/control';
 import { filesModule } from '@renderer/features/files';
@@ -89,6 +89,7 @@ export const BOOT_ORDER: readonly StoreModule[] = [
   sessionsModule,
   taskSwitcherModule,
   projectCommandsModule,
+  projectViewModule,
   paletteModule,
   systemHealthModule,
   portsModule,
