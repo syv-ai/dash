@@ -1,11 +1,12 @@
 // @vitest-environment happy-dom
 import { createRef } from 'react';
 import { act, fireEvent, render, screen } from '@testing-library/react';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, expect, it, onTestFinished, vi } from 'vitest';
 import type { FileChange } from '@shared/git';
 import type { Task } from '@shared/types';
 import { gitStatus } from '@renderer/features/git';
 import { makeElectronApiMock } from '@renderer/platform/__tests__/helpers/electronApiMock';
+import { useListFold } from '@renderer/features/editor';
 import { LIST_DEFAULTS } from '../inspectorWidths';
 import { RightInspector } from '../RightInspector';
 
@@ -125,4 +126,34 @@ it("gives the list column its mode's default width on a double click of the divi
   const divider = screen.getByTestId('list').previousElementSibling!;
   act(() => void fireEvent.doubleClick(divider));
   expect(listShare()).toBe(String(LIST_DEFAULTS.normal));
+});
+
+it('leaves an unfolded list column that mounted folded open on a double click just beside its divider', async () => {
+  // The library takes a press a little outside the divider's box, which it measures.
+  vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
+    this: HTMLElement,
+  ) {
+    const [x, width] =
+      this.dataset.slot === 'resizable-handle'
+        ? [696, 8]
+        : this.id === 'main'
+          ? [0, 700]
+          : this.id === 'list'
+            ? [700, 300]
+            : [0, 1000];
+    return new DOMRect(x, 0, width, 800);
+  });
+  // happy-dom doesn't reflect it, and the library passes over a divider whose own isn't null.
+  Object.defineProperty(HTMLElement.prototype, 'ariaDisabled', { configurable: true, value: null });
+  onTestFinished(() => void Reflect.deleteProperty(HTMLElement.prototype, 'ariaDisabled'));
+  useListFold.setState({ listFolded: true });
+  renderPlanned();
+  await frame();
+  act(() => useListFold.getState().setListFolded(false));
+  await frame();
+  const open = listShare();
+  expect(Number(open)).toBeGreaterThan(10);
+
+  fireEvent.doubleClick(screen.getByTestId('main'), { clientX: 695, clientY: 400 });
+  expect(listShare()).toBe(open);
 });

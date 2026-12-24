@@ -19,3 +19,4 @@ Lengths count the text as shown, without inline code's backticks. `releaseNotes.
 - **Remote control:** It stays on when a task's session restarts, and Dash tells you when it goes off by itself.
 - **PRs:** The list of PRs behind a PR badge stays within the window and scrolls, however many there are.
 - **Search:** Opening a search field with its icon or its shortcut no longer pops a tooltip over it.
+- **Editor:** A double click just beside the file list's divider no longer folds the list.

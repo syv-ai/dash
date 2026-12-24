@@ -34,7 +34,8 @@ export function panelEaseMs(ms: number = PANEL_EASE_MS): number {
  * Over react-resizable-panels v4, whose sizes it keeps: a number is pixels, a
  * string a percentage ("22%" or "22"). Double-clicking a handle resets its
  * panel to `defaultSize`: give an open size there, and start a panel collapsed
- * by its group's `defaultLayout`.
+ * by its group's `defaultLayout`. A handle with its own `onDoubleClick` resets
+ * the panel itself, and the library doesn't.
  */
 
 type Persisted = {
@@ -210,6 +211,7 @@ export const handleLook = cn(
 /** A group's handle, in `handleLook`. A drag doesn't leave it focused. */
 export function ResizableHandle({
   className,
+  onDoubleClick,
   ...props
 }: Omit<SeparatorProps, 'elementRef' | 'onFocusCapture'>) {
   return (
@@ -218,6 +220,10 @@ export function ResizableHandle({
       // The library sets its own onFocus over any passed in.
       onFocusCapture={returnPointerFocus}
       className={cn(handleLook, className)}
+      onDoubleClick={onDoubleClick}
+      // The library's reset listens on the document, ahead of React, and also a
+      // little outside the handle's box, where `onDoubleClick` hears nothing.
+      disableDoubleClick={onDoubleClick !== undefined}
       {...props}
     />
   );
