@@ -1,4 +1,5 @@
-import { bus, devMemoryProbe, type StoreModule } from '@renderer/platform';
+import { errorText } from '@renderer/lib';
+import { bus, devMemoryProbe, toast, type StoreModule } from '@renderer/platform';
 import { onTaskTerminalsReleased } from '@renderer/state/projects';
 import { sessionRegistry } from './engine/SessionRegistry';
 import { syncKeptTerminals } from './engine/keptTerminalsSync';
@@ -21,10 +22,11 @@ export const terminalModule: StoreModule = {
     );
     add(syncKeptTerminals());
     add(
-      bus.on(
-        'ports:restartRequested',
-        ({ taskId }) => void sessionRegistry.restartAllForTask(taskId),
-      ),
+      bus.on('ports:restartRequested', ({ taskId }) => {
+        void sessionRegistry.restartAllForTask(taskId).catch((err: unknown) => {
+          toast.error(`Failed to restart the task's terminals: ${errorText(err)}`);
+        });
+      }),
     );
     if (import.meta.env.DEV) {
       add(devMemoryProbe('terminals', () => sessionRegistry.memoryStats()));

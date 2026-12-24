@@ -105,11 +105,46 @@ function write(file: string, text: string): void {
 const read = (file: string) => fs.readFileSync(file, 'utf8');
 const restart = (opts: { fresh?: boolean } = { fresh: true }) =>
   dash.sessions.restartAndStart(taskId, opts);
+/** The task's folder of files Dash has set aside. */
+const kept = (...file: string[]) => path.join(m.userData, 'scratchpads', taskId, ...file);
 /** Everything Dash has set aside, by any name. */
-const aside = () => {
-  const dir = path.join(m.userData, 'scratchpads', taskId);
-  return fs.existsSync(dir) ? fs.readdirSync(dir) : [];
-};
+const aside = () => (fs.existsSync(kept()) ? fs.readdirSync(kept()) : []);
+/** A start doesn't wait for the files: once they have all moved, nothing is left aside. */
+const delivered = () => vi.waitFor(() => expect(fs.existsSync(kept())).toBe(false));
+
+/** Another volume for Dash's data: no rename between it and the jobs. */
+function splitVolumes(): void {
+  const rename = fs.promises.rename;
+  const volume = (file: unknown) => String(file).startsWith(m.userData);
+  vi.spyOn(fs.promises, 'rename').mockImplementation(async (from, to) => {
+    if (volume(from) !== volume(to)) throw Object.assign(new Error('EXDEV'), { code: 'EXDEV' });
+    return rename(from, to);
+  });
+}
+
+/** Runs `during` with each copy's target, once its data is there and before it gets its name. */
+function onCopy(during: (to: string) => unknown): void {
+  const cp = fs.promises.cp;
+  vi.spyOn(fs.promises, 'cp').mockImplementation(async (from, to, opts) => {
+    await cp(from, to, opts);
+    await during(String(to));
+  });
+}
+
+/** A folder as Go's module cache makes them: nothing in it can be changed. */
+function writeReadOnly(...dir: string[]): void {
+  write(scratch(...dir, 'go.mod'), 'module x');
+  fs.chmodSync(scratch(...dir), 0o555);
+}
+
+/** So the test's own folder can be deleted. */
+function unlock(dir: string): void {
+  if (!fs.existsSync(dir)) return;
+  fs.chmodSync(dir, 0o755);
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    if (entry.isDirectory()) unlock(path.join(dir, entry.name));
+  }
+}
 
 beforeEach(async () => {
   root = fs.mkdtempSync(path.join(os.tmpdir(), 'dash-scratch-restart-'));
@@ -138,6 +173,7 @@ afterEach(() => {
   close?.();
   close = undefined;
   vi.unstubAllEnvs();
+  unlock(root);
   fs.rmSync(root, { recursive: true, force: true });
 });
 
@@ -147,9 +183,9 @@ describe("a session's scratch files over a restart", () => {
     ['a restart that resumes the conversation', { fresh: false }],
   ])('are in the new session after %s', async (_, opts) => {
     await restart(opts);
+    await delivered();
     expect(read(scratch('handoff.md'))).toBe('read me');
     expect(read(scratch('notes', 'plan.md'))).toBe('step one');
-    expect(aside()).toEqual([]);
   });
 
   it('are there while Dash still looks the new session up', async () => {
@@ -172,9 +208,88 @@ describe("a session's scratch files over a restart", () => {
       write(path.join(jobDir(jobId), 'tmp', 'notes', 'todo.md'), 'new');
     };
     await restart();
+    await delivered();
     expect(read(scratch('handoff.md'))).toBe('new');
     expect(read(scratch('handoff.md.before-restart'))).toBe('read me');
     expect(fs.readdirSync(scratch('notes')).sort()).toEqual(['plan.md', 'todo.md']);
+  });
+
+  it('never replace a file the new session writes while they are copied', async () => {
+    splitVolumes();
+    onCopy((to) => {
+      if (to.includes(path.join('tmp', 'handoff.md'))) {
+        write(path.join(path.dirname(to), 'handoff.md'), 'new');
+      }
+    });
+    await restart();
+    await delivered();
+    expect(read(scratch('handoff.md'))).toBe('new');
+    expect(read(scratch('handoff.md.before-restart'))).toBe('read me');
+  });
+
+  it.each([
+    ['on one volume', () => {}],
+    ['on two volumes', splitVolumes],
+  ])('move with their read-only folders, %s, leaving nothing behind', async (_, volumes) => {
+    volumes();
+    writeReadOnly('mod');
+    for (let n = 0; n < 2; n++) {
+      await restart();
+      await delivered();
+    }
+    expect(read(scratch('mod', 'go.mod'))).toBe('module x');
+    expect(fs.statSync(scratch('mod')).mode & 0o777).toBe(0o555);
+    expect(fs.readdirSync(scratch()).sort()).toEqual(['handoff.md', 'mod', 'notes']);
+  });
+
+  it('hold up no start, and a restart meanwhile waits for them', async () => {
+    splitVolumes();
+    let release!: () => void;
+    const copied = new Promise<void>((resolve) => (release = resolve));
+    onCopy((to) => (to.startsWith(m.userData) ? undefined : copied));
+    await restart();
+    expect(aside()).toHaveLength(1);
+    const { jobId } = dash.db.getTask(taskId)!;
+    const stopped = new Promise<void>((resolve) => (before.stop = () => resolve()));
+    const again = restart();
+    await stopped;
+    // Long enough for a restart that doesn't wait to be done.
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect([...jobs.keys()]).toEqual([jobId]);
+    release();
+    await again;
+    await delivered();
+    expect(read(scratch('handoff.md'))).toBe('read me');
+    expect(fs.readdirSync(scratch()).sort()).toEqual(['handoff.md', 'notes']);
+  });
+
+  it('are not taken from the session by a restart that gave up waiting for them', async () => {
+    splitVolumes();
+    let release!: () => void;
+    const copied = new Promise<void>((resolve) => (release = resolve));
+    let setAside = 0;
+    onCopy((to) => {
+      if (!to.startsWith(m.userData)) return copied;
+      setAside++;
+      return undefined;
+    });
+    await restart();
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const stopped = new Promise<void>((resolve) => (before.stop = () => resolve()));
+    const late = expect(restart()).rejects.toThrow(/took longer/);
+    await stopped;
+    // So it is in line behind the copy.
+    await new Promise((resolve) => setImmediate(resolve));
+    await vi.advanceTimersByTimeAsync(3 * dash.START_DEADLINE_MS);
+    await late;
+    vi.useRealTimers();
+    // Moved by the give-back in line behind the restart's turn.
+    write(kept('1-aaaaaaaa', 'last.md'), 'last');
+    await dash.sessions.start(taskId);
+    release();
+    await vi.waitFor(() => expect(read(scratch('last.md'))).toBe('last'));
+    expect(setAside).toBe(1);
+    expect(read(scratch('handoff.md'))).toBe('read me');
   });
 
   it('an empty folder sets nothing aside', async () => {
@@ -193,6 +308,7 @@ describe('scratch files when a restart is cut short', () => {
     before = {};
     dash = await startDash();
     await dash.sessions.start(taskId);
+    await delivered();
     expect(read(scratch('handoff.md'))).toBe('read me');
   });
 
@@ -209,6 +325,7 @@ describe('scratch files when a restart is cut short', () => {
     before = {};
     dash = await startDash();
     await dash.sessions.start(taskId);
+    await delivered();
     expect(dash.db.getTask(taskId)!.jobId).toBe(jobId);
     expect(read(scratch('handoff.md'))).toBe('read me');
   });
@@ -231,32 +348,156 @@ describe('scratch files when a restart is cut short', () => {
     land();
     await vi.waitFor(() => expect(jobs.size).toBe(0));
     await dash.sessions.start(taskId);
+    await delivered();
     expect(read(scratch('handoff.md'))).toBe('read me');
+  });
+
+  /**
+   * With files set aside, a start that runs past its deadline: its job lands
+   * just before or just after that, and its `claude stop` waits for `letStop`.
+   */
+  async function startPastDeadline(lands: 'before' | 'after'): Promise<{ letStop: () => void }> {
+    before['--bg'] = () => Promise.reject(new Error('no'));
+    await expect(restart()).rejects.toThrow();
+    let land!: () => void;
+    let letStop!: () => void;
+    const landed = new Promise<void>((resolve) => (land = resolve));
+    const stopped = new Promise<void>((resolve) => (letStop = resolve));
+    let late = '';
+    let stopping = false;
+    const stop = (jobId: string) => {
+      if (jobId !== late) return undefined;
+      stopping = true;
+      return stopped;
+    };
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const until = async (done: () => boolean) => {
+      while (!done()) await new Promise((resolve) => setImmediate(resolve));
+    };
+    before = {
+      stop,
+      started: (jobId) => {
+        late = jobId;
+        return landed;
+      },
+      // Its session is still being looked up when the deadline comes.
+      agents: () => new Promise(() => {}),
+    };
+    const start = expect(dash.sessions.start(taskId)).rejects.toThrow(/took longer/);
+    await until(() => late !== '');
+    await vi.advanceTimersByTimeAsync(dash.START_DEADLINE_MS - 1000);
+    if (lands === 'before') {
+      land();
+      await until(() => fs.existsSync(path.join(jobDir(late), 'tmp', 'handoff.md')));
+    }
+    await vi.advanceTimersByTimeAsync(1000);
+    await start;
+    land();
+    await until(() => stopping);
+    vi.useRealTimers();
+    before = { stop };
+    return { letStop };
+  }
+
+  it("go on to the task's job from one that landed just before the deadline", async () => {
+    const { letStop } = await startPastDeadline('before');
+    await dash.sessions.start(taskId);
+    letStop();
+    await vi.waitFor(() => expect(read(scratch('handoff.md'))).toBe('read me'));
+  });
+
+  it('are not given to a job that landed past the deadline', async () => {
+    const { letStop } = await startPastDeadline('after');
+    await dash.sessions.start(taskId);
+    await vi.waitFor(() => expect(read(scratch('handoff.md'))).toBe('read me'));
+    letStop();
   });
 
   it('go into another volume whole, and come back', async () => {
-    const rename = fs.promises.rename;
-    const volume = (file: unknown) => String(file).startsWith(m.userData);
-    vi.spyOn(fs.promises, 'rename').mockImplementation(async (from, to) => {
-      if (volume(from) !== volume(to)) throw Object.assign(new Error('EXDEV'), { code: 'EXDEV' });
-      return rename(from, to);
-    });
+    splitVolumes();
     await restart();
+    await delivered();
     expect(read(scratch('handoff.md'))).toBe('read me');
     expect(read(scratch('notes', 'plan.md'))).toBe('step one');
-    expect(aside()).toEqual([]);
   });
 
-  it('stay in the old job, which is then not removed, when they cannot be taken out', async () => {
-    const old = scratch('handoff.md');
-    fs.mkdirSync(m.userData, { recursive: true });
-    fs.writeFileSync(path.join(m.userData, 'scratchpads'), 'in the way');
-    await restart();
-    expect(read(old)).toBe('read me');
-    expect(jobs.size).toBe(2);
+  it.each([
+    ['taken out of the old job', (to: string) => to.startsWith(m.userData)],
+    ['given to the new one', (to: string) => to.includes(path.join('tmp', 'notes'))],
+  ])('are whole after Dash quit while they were %s', async (_, cutShort) => {
+    splitVolumes();
+    const quit = new Promise<void>((resolve) => {
+      onCopy((to) => {
+        if (!cutShort(to)) return undefined;
+        resolve();
+        return new Promise(() => {});
+      });
+    });
+    void restart();
+    await quit;
+    // In between, a copy without its name; what it was made from is whole.
+    await vi.waitFor(() => expect(dash.db.getTask(taskId)!.jobId).not.toBeNull());
+    vi.restoreAllMocks();
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    dash = await startDash();
+    await dash.sessions.start(taskId);
+    await delivered();
+    expect(fs.readdirSync(scratch()).sort()).toEqual(['handoff.md', 'notes']);
+    expect(read(scratch('handoff.md'))).toBe('read me');
+    expect(read(scratch('notes', 'plan.md'))).toBe('step one');
   });
 
-  it('go with the task when it is deleted', async () => {
+  it('reach the next job though others set aside cannot be moved', async () => {
+    write(kept('1-aaaaaaaa', 'older.md'), 'older');
+    write(kept('2-bbbbbbbb', 'stuck.md'), 'stuck');
+    for (const call of ['rename', 'cp'] as const) {
+      const real = fs.promises[call] as (from: unknown, ...rest: unknown[]) => Promise<void>;
+      vi.spyOn(fs.promises, call).mockImplementation(async (from: unknown, ...rest: unknown[]) => {
+        if (String(from).endsWith('stuck.md')) throw new Error('stuck');
+        return real(from, ...rest);
+      });
+    }
+    await dash.sessions.start(taskId);
+    await vi.waitFor(() => expect(read(scratch('older.md'))).toBe('older'));
+    expect(aside()).toEqual(['2-bbbbbbbb']);
+  });
+
+  it.each([
+    ['a restart', () => restart({ fresh: true })],
+    [
+      'a start that replaces the job',
+      () => {
+        // Started on no settings file of Dash's.
+        write(
+          path.join(jobDir(dash.db.getTask(taskId)!.jobId!), 'state.json'),
+          '{"respawnFlags":[]}',
+        );
+        return dash.sessions.start(taskId);
+      },
+    ],
+  ])('stop %s when they cannot be taken out, and the job stays', async (_, again) => {
+    const { jobId, sessionId } = dash.db.getTask(taskId)!;
+    const inTheWay = path.join(m.userData, 'scratchpads');
+    fs.writeFileSync(inTheWay, '');
+    const err: Error = await again().then(
+      () => new Error('it went on'),
+      (e) => e,
+    );
+    expect(err.message).toContain(scratch());
+    expect(err.message).toMatch(/ENOTDIR|EEXIST/);
+    expect(err.message).not.toContain('\n');
+    expect(dash.db.getTask(taskId)).toMatchObject({ jobId, sessionId });
+    expect([...jobs.keys()]).toEqual([jobId]);
+
+    fs.rmSync(inTheWay);
+    await restart({ fresh: false });
+    await delivered();
+    expect(dash.db.getTask(taskId)!.sessionId).toBe(sessionId);
+    expect(read(scratch('handoff.md'))).toBe('read me');
+  });
+
+  it('go with the task when it is deleted, read-only folders too', async () => {
+    writeReadOnly('mod');
     before['--bg'] = () => Promise.reject(new Error('no'));
     await expect(restart()).rejects.toThrow();
     expect(aside()).toHaveLength(1);

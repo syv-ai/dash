@@ -259,20 +259,15 @@ async function reapIfClosed(taskId: string, jobId: string): Promise<void> {
 
 /**
  * Stop and forget a job the task goes on without, its scratch files set aside
- * for the job that follows. Best effort, but the files come first: a job whose
- * files can't be taken out stays listed, stopped, with them in its folder.
+ * for the job that follows. The files come first: when they can't be taken out
+ * it throws, and the job stays, stopped, with them in its folder.
  */
 async function retireJob(taskId: string, jobId: string, call: CliCall = {}): Promise<void> {
   await supervisorService.stop(jobId, call).catch(() => {});
   // A stop the deadline cut short leaves the job running, on its files.
   call.signal?.throwIfAborted();
-  try {
-    // A task deleted meanwhile has no next job.
-    if (databaseService.getTask(taskId)) await setScratchAside(taskId, jobId);
-  } catch (err) {
-    console.warn(`[taskSessions] job ${jobId} is kept for its scratch files:`, err);
-    return;
-  }
+  // A task deleted meanwhile has no next job.
+  if (databaseService.getTask(taskId)) await setScratchAside(taskId, jobId, call.signal);
   await supervisorService.remove(jobId, call).catch(() => {});
 }
 
@@ -709,7 +704,7 @@ export class TaskSessionService {
           env: opts.env,
         },
         // At once: a first prompt may send the session straight to its files.
-        { signal: opts.signal, created: (jobId) => giveScratchBack(opts.id, jobId) },
+        { signal: opts.signal, created: (jobId) => void giveScratchBack(opts.id, jobId) },
       );
     } catch (err) {
       // Extra arguments Dash refuses: nothing was dispatched, so the first
@@ -744,7 +739,7 @@ export class TaskSessionService {
       // Landed after the start's deadline or the quit: whatever ran since did
       // not see this job, so it is never recorded. Undo it, and keep its first
       // prompt for the start that follows (unless the task is gone).
-      await retireJob(opts.id, jobId);
+      await this.undoDispatch(opts.id, jobId);
       if (prompt !== undefined && databaseService.getTask(opts.id))
         this.setInitialPrompt(opts.id, prompt);
       throw unwantedError(opts.id, opts.signal);
@@ -776,6 +771,25 @@ export class TaskSessionService {
     // safety valve, as for any busy state.
     if (prompt !== undefined) activityMonitor.setBusy(opts.id);
     return jobId;
+  }
+
+  /** Retire a job that was never recorded; its files go to the job the task has by now. */
+  private async undoDispatch(taskId: string, jobId: string): Promise<void> {
+    try {
+      await retireJob(taskId, jobId);
+    } catch (err) {
+      console.warn(`[taskSessions] job ${jobId} stays listed for its scratch files:`, err);
+      return;
+    }
+    // In the task's queue: between a restart's set-aside and its `claude rm`,
+    // the files would go into a folder about to be deleted. A task with no job
+    // yet gets them at its next start.
+    this.ops
+      .run(taskId, 'files', async () => {
+        const now = databaseService.getTask(taskId)?.jobId;
+        if (now) void giveScratchBack(taskId, now);
+      })
+      .catch((err) => console.warn(`[taskSessions] ${taskId}'s scratch files wait:`, err));
   }
 
   /**
@@ -919,7 +933,7 @@ export class TaskSessionService {
       });
       if (!wasShelved) await reapIfClosed(taskId, jobId);
       // For a job already there: an earlier start or restart was cut short with the files aside.
-      await giveScratchBack(taskId, jobId);
+      void giveScratchBack(taskId, jobId);
       // The env the session signs in with: the dispatch's, and its settings file's.
       claudeBillingService.refresh(taskId, task.path, {
         ...env,
@@ -1254,19 +1268,18 @@ export class TaskSessionService {
     }
     // Asked to, or a session that never took a turn: it has no transcript, and
     // `--resume` of it fails the job ("source session … not found").
-    if (
+    const startsFresh =
       opts.fresh ||
-      (sessionId && !fs.existsSync(sessionTranscriptPath({ ...task, jobId: null, sessionId })!))
-    ) {
-      sessionId = null;
-      this.freshStarts.add(taskId);
-    }
-    // A new conversation: the old one's context and cost no longer apply.
-    if (opts.fresh) contextUsageService.unregister(taskId);
+      (sessionId && !fs.existsSync(sessionTranscriptPath({ ...task, jobId: null, sessionId })!));
+    if (startsFresh) sessionId = null;
     // Before the job goes, and its state with it.
     await supervisorService.noteRemoteControl(taskId, task.jobId);
     await retireJob(taskId, task.jobId, call);
     opts.signal?.throwIfAborted();
+    // Only now: refused above, the task goes on in the conversation it has.
+    if (startsFresh) this.freshStarts.add(taskId);
+    // A new conversation: the old one's context and cost no longer apply.
+    if (opts.fresh) contextUsageService.unregister(taskId);
     setTaskSession(taskId, { jobId: null, sessionId });
     telemetryService.capture('session_restarted');
   }

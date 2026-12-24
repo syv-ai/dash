@@ -58,7 +58,7 @@ export interface CliCall {
 
 /** A dispatch's own: `created` hears of the job as soon as it has an id, while its session id is looked up. */
 export interface DispatchCall extends CliCall {
-  created?: (jobId: string) => Promise<void>;
+  created?: (jobId: string) => void;
 }
 
 /** A dispatch: where and with what env, plus everything its argv is built from. */
@@ -196,7 +196,8 @@ class SupervisorServiceImpl extends EventEmitter {
     cwd: string,
     call: DispatchCall,
   ): Promise<{ jobId: string; sessionId: string | null }> {
-    const heard = call.created?.(jobId);
+    // Past the caller's deadline nobody wants the job: it is about to be undone.
+    if (!call.signal?.aborted) call.created?.(jobId);
     const budget = new AbortController();
     const timer = setTimeout(() => budget.abort(), RESOLVE_SESSION_BUDGET_MS);
     const signal = call.signal ? AbortSignal.any([call.signal, budget.signal]) : budget.signal;
@@ -205,7 +206,6 @@ class SupervisorServiceImpl extends EventEmitter {
     );
     try {
       const sessionId = await Promise.race([this.lookUpSession(jobId, cwd, signal), gaveUp]);
-      await heard;
       return { jobId, sessionId };
     } finally {
       clearTimeout(timer);
