@@ -12,10 +12,3 @@ A `release-notes/<version>.md` is what the What's-new dialog shows, and the GitH
 - `## What changed`: free Markdown, for the GitHub release only; the app doesn't show it.
 
 Lengths count the text as shown, without inline code's backticks. `releaseNotes.test.ts` fails on a file that breaks any of these.
-
-- **Commit panel:** On Windows, cancelling a commit no longer hangs when a hook left something running. Nothing to do.
-- **Tasks:** On Windows, deleting a task no longer empties a folder its worktree links to. Nothing to do.
-- **Tasks:** Deleting a task whose session is already gone no longer warns that the session may still run.
-- **Issues:** The Type filter says why the work item types couldn't be read, and reads them again as the filters open.
-- **Task sidebar:** A change of a task's tabs that can't be saved shows what is saved again, quick changes in a row too.
-- **Sessions:** A restart that fails says why, whoever asked for it, and an open terminal says the session is stopped.
