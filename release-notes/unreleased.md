@@ -15,3 +15,4 @@ Lengths count the text as shown, without inline code's backticks. `releaseNotes.
 
 - **Files:** the Files badge counts a partly staged file once, not twice.
 - **Projects:** "No tasks yet" shows only once the tasks have loaded, not for a moment at launch.
+- **Terminal drawer:** it opens at its default height the first time, and later at the height you gave it.

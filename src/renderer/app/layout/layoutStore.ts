@@ -815,7 +815,7 @@ export function createLayout() {
       const panel = shellDrawerPanel.current;
       if (!panel) return;
       setShellDrawerAnimating(true);
-      if (panel.isCollapsed()) panel.expand();
+      if (panel.isCollapsed()) deps.expandShellDrawer(panel);
       else panel.collapse();
     },
 

@@ -322,7 +322,11 @@ function deps() {
     focusPane: vi.fn(),
     healFocus: vi.fn(),
     focusDrawer,
-    expandShellDrawer: (d: PanelImperativeHandle) => d.expand(),
+    // Never opened since launch, it has no size to go back to: its default.
+    expandShellDrawer: (d: PanelImperativeHandle) => {
+      d.expand();
+      d.resize('40%');
+    },
     loadEditor: () => loadEditor(),
     // With the 26% list and its gutter, an expanded default of half the window.
     editorWidthPx: () => GROUP_PX * 0.24 - 8,
@@ -1788,6 +1792,17 @@ describe('collapsed', () => {
     expect(drawer.collapsed).toBe(false);
     await settle();
     expect(inspector.collapsed).toBe(false);
+  });
+
+  it('the drawer toggle opens the drawer at its size, not the least it can have', () => {
+    mount();
+    const drawer = new FakePanel(10, true);
+    layout.refs.shellDrawerPanel.current = drawer.handle;
+    layout.actions.toggleShellDrawer();
+    expect(drawer.collapsed).toBe(false);
+    expect(drawer.pct).toBeCloseTo(40);
+    layout.actions.toggleShellDrawer();
+    expect(drawer.collapsed).toBe(true);
   });
 
   it('Escape closes the editor only while it shows expanded', () => {
