@@ -29,7 +29,8 @@ const PAGE_HELPERS = `
     const m = /--held-width:\\s*(\\d+)px/.exec(style);
     return m ? Number(m[1]) : null;
   };
-  // Every width the content is held at until the panel settles.
+  // Every width the content is held at until the panel settles, and whether the
+  // shell came to rest after.
   const holdsWhile = async (id, start) => {
     const seen = new Set();
     start();
@@ -38,7 +39,7 @@ const PAGE_HELPERS = `
       const h = heldWidth(id);
       if (h !== null) seen.add(h);
     }
-    return [...seen];
+    return { widths: [...seen], rested: await atRest() };
   };
   const o = { bubbles: true, cancelable: true, composed: true, button: 0, pointerType: 'mouse', isPrimary: true, pointerId: 1, view: window };
   // A person's cursor passing over the window sends the same pointer (id 1)
@@ -240,11 +241,13 @@ export async function railChecks(ctx) {
     const said = JSON.stringify(seen);
     if (!check(seen.panel, `rails (${rail.name}): its panel is there (${said})`)) return;
     check(
-      seen.shut && seen.shutHolds.some((w) => Math.abs(w - seen.open) <= 1),
+      seen.shut &&
+        seen.shutHolds.rested &&
+        seen.shutHolds.widths.some((w) => Math.abs(w - seen.open) <= 1),
       `rails (${rail.name}): toggling crosses the rail with the held frame (${said})`,
     );
     check(
-      Math.abs(seen.back - seen.open) <= 2,
+      seen.openHolds.rested && Math.abs(seen.back - seen.open) <= 2,
       `rails (${rail.name}): ${rail.by} opens the panel at its last width (${said})`,
     );
     check(
