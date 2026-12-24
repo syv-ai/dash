@@ -298,6 +298,19 @@ export function runMigrations(
     }
   })();
 
+  // When each memory in a project's memory folder was added: JSON, file name to
+  // epoch ms, null where that isn't known. A row is there from the first look
+  // at that folder (services/memory/MemoryDates.ts). The project's folder can
+  // change (its path moves, a subfolder becomes a repository); each keeps its own.
+  rawDb.exec(`
+    CREATE TABLE IF NOT EXISTS memory_dates (
+      project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+      dir        TEXT NOT NULL,
+      dates      TEXT NOT NULL,
+      PRIMARY KEY (project_id, dir)
+    );
+  `);
+
   // dash_access lets a task's session reach Dash (dashctl); parent_task_id is
   // the task that created it through the API (null for a person's).
   addColumn('tasks', 'dash_access', 'INTEGER NOT NULL DEFAULT 0');

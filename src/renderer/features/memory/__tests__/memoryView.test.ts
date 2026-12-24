@@ -1,9 +1,11 @@
 import { describe, it, expect } from 'vitest';
 import type { MemoryEntry, ProjectMemory } from '@shared/memory';
+import { ago } from '@shared/time';
 import type { Task } from '@shared/types';
 import { ORCHESTRATOR_PROJECT_ID } from '@shared/orchestrator';
 import {
   listMemories,
+  memoryDateTexts,
   memoryGroups,
   memoryIndexFill,
   memoryIssueTexts,
@@ -23,6 +25,7 @@ function entry(p: Partial<MemoryEntry> & { file: string }): MemoryEntry {
     type: 'other',
     body: '',
     mtimeMs: 0,
+    addedAt: null,
     inIndex: true,
     pastIndexLimit: false,
     ...p,
@@ -47,6 +50,23 @@ describe('listMemories', () => {
       'Not in MEMORY.md, so Claude never recalls it.',
       "No known type, so it isn't filed with the rest.",
     ]);
+  });
+});
+
+describe('memoryDateTexts', () => {
+  const DAY = 86_400_000;
+  const NOW = 10 * DAY;
+  const texts = (addedAt: number | null, mtimeMs: number) =>
+    memoryDateTexts({ addedAt, mtimeMs }, (ms) => ago(ms, NOW));
+
+  it('says when a memory was added, and edited where that was at another time', () => {
+    expect(texts(5 * DAY, 8 * DAY)).toEqual(['Added 5d ago', 'Edited 2d ago']);
+    expect(texts(5 * DAY, 5 * DAY)).toEqual(['Added 5d ago']);
+    expect(texts(4.5 * DAY, 4.5 * DAY + 60_000)).toEqual(['Added 5d ago']);
+  });
+
+  it('says only when it was edited where its added date is not known', () => {
+    expect(texts(null, 8 * DAY)).toEqual(['Edited 2d ago']);
   });
 });
 

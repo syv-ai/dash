@@ -46,9 +46,11 @@ export interface MemoryEntry extends MemoryFields {
   file: string;
   /** Frontmatter `name`, falling back to the basename without `.md`. */
   name: string;
-  /** When it was last written. When it was added can't be known: Claude Code's
-   *  Write and Edit replace the file, so its birth time is the last write's too. */
+  /** When it was last written. */
   mtimeMs: number;
+  /** When it was added, as Dash recorded it (Claude Code's Write and Edit replace
+   *  the file, so its birth time is the last write's); null: before Dash looked. */
+  addedAt: number | null;
   /** Whether MEMORY.md links to this file. */
   inIndex: boolean;
   /** Linked, but only past the part of MEMORY.md Claude loads: as good as unindexed. */

@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeAll, beforeEach, afterEach } from 'vite
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
+import Database from 'better-sqlite3';
 
 vi.mock('electron', () => ({
   ipcMain: { handle: vi.fn() },
@@ -20,13 +21,19 @@ vi.mock('@main/db/DatabaseService', () => ({
       knownProjects.paths.includes(path) ? { id: `id:${path}`, path } : undefined,
     setMemorySeenAt,
     getMemorySeenAt,
+    sqlite: () => db,
   },
 }));
 
 import { ipcMain, shell } from 'electron';
 import { memoryContract } from '@shared/ipc/contracts';
+import type { ProjectMemory } from '@shared/memory';
 import { registerMemoryIpc } from '../memoryIpc';
-import { resolveMemoryDir } from '@main/services/memory';
+import { runMigrations } from '@main/db';
+import { memoryDates, resolveMemoryDir } from '@main/services/memory';
+
+const db = new Database(':memory:');
+runMigrations({ hasGit: () => false }, db);
 
 describe("a memory channel's project path", () => {
   const [memoryProjectArgsSchema] = memoryContract['memory:get'].args;
@@ -135,5 +142,25 @@ describe('memory handlers', () => {
       success: true,
       data: { dir, exists: true, index: null, entries: [{ file: 'a.md', name: 'A' }] },
     });
+  });
+
+  it('answers when a memory that came after the first read was added', async () => {
+    db.prepare(`INSERT INTO projects (id, name, path) VALUES (?, 'p', ?)`).run(
+      `id:${project}`,
+      project,
+    );
+    const dir = await resolveMemoryDir(project);
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(path.join(dir, 'old.md'), 'x');
+    await invoke('memory:get', { projectPath: project });
+    fs.writeFileSync(path.join(dir, 'new.md'), 'x');
+    const { data } = (await invoke('memory:get', { projectPath: project })) as {
+      data: ProjectMemory;
+    };
+    expect(Object.fromEntries(data.entries.map((e) => [e.file, e.addedAt]))).toEqual({
+      'old.md': null,
+      'new.md': fs.statSync(path.join(dir, 'new.md')).mtimeMs,
+    });
+    memoryDates.dispose();
   });
 });
