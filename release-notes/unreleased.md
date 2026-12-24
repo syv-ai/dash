@@ -17,3 +17,4 @@ Lengths count the text as shown, without inline code's backticks. `releaseNotes.
 - **Issues:** The list pages through all open issues or work items, no longer only the newest 20.
 - **Issues:** Filter the list by state, assignee, author, label or type; each project keeps its filters.
 - **Issues:** An Azure DevOps search by title finds open work items only, unless the state filter says otherwise.
+- **Tasks:** A restart keeps the files in the session's scratchpad, a fresh conversation's too. Nothing to do.

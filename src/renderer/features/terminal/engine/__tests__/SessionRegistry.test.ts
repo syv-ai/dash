@@ -322,6 +322,15 @@ describe('SessionRegistry: restarts', () => {
     await registry.restartAgent('t1');
     expect(api['pty:restartSession']).toHaveBeenCalledWith('t1');
   });
+
+  it("restartAgent without a session rejects with main's reason when it refuses", async () => {
+    api['pty:restartSession'].mockResolvedValueOnce({
+      success: false,
+      error: 'no room',
+      code: 'UNAVAILABLE',
+    });
+    await expect(registry.restartAgent('t1')).rejects.toThrow('no room');
+  });
 });
 
 describe('SessionRegistry: theme and font fan-out', () => {

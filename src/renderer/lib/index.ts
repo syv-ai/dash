@@ -19,7 +19,7 @@ export { os, type Os } from './os';
 export { errorText } from './errorText';
 export { whenFramesSettle } from './framesSettled';
 export { replaceEqualDeep } from './replaceEqualDeep';
-export { tildePath } from './displayPath';
+export { tildePath } from '@shared/paths';
 export {
   TTR_MEANING,
   formatCost,

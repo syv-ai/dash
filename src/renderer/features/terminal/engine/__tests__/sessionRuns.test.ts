@@ -221,6 +221,19 @@ describe('runRestart', () => {
     expect(r.life.busy).toBe(false);
   });
 
+  it('a restart main refuses shows the session it had again, and rejects with the reason', async () => {
+    const r = rig(agent);
+    r.port['pty:restartSession'].mockResolvedValueOnce({
+      success: false,
+      error: 'no room',
+      code: 'UNAVAILABLE',
+    } as never);
+    await expect(r.restart()).rejects.toThrow('no room');
+    expect(r.calls).toContain('startPty');
+    expect(r.life.ptyStarted).toBe(true);
+    expect(r.life.busy).toBe(false);
+  });
+
   it('a disposed session does not restart', async () => {
     const r = rig();
     r.life.dispose();

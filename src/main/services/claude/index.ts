@@ -48,6 +48,7 @@ export { buildTaskHooks, taskContextHook } from './taskHooks';
 export type { TaskHooks } from './taskHooks';
 export { stripHostTerminalEnv } from './hostTerminalEnv';
 export { JobsWatcher, JOB_STATE_FILE } from './jobsWatcher';
+export { jobScratchDir } from './scratchpad';
 export { scratchpadWatcher } from './ScratchpadWatcher';
 export { listAgents, listSlashCommands } from './slashCommands';
 export { tokenStatsService } from './TokenStatsService';

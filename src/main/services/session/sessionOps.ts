@@ -1,7 +1,7 @@
 import { IpcError } from '@main/utils/errors';
 
 /** A task session lifecycle operation, as `sessionOps` orders them. */
-export type SessionOpKind = 'start' | 'stop' | 'remove' | 'restart';
+export type SessionOpKind = 'start' | 'stop' | 'remove' | 'restart' | 'files';
 
 interface Op<S> {
   kind: SessionOpKind;
@@ -28,8 +28,8 @@ export class StartDeadlineError extends Error {
  * - `start` joins a start in flight, but waits behind a stop, remove or restart.
  * - `queueStart` waits behind everything, then is a start a later `start` joins
  *   (a restart-and-start); it may take a longer deadline.
- * - `run` (stop, remove, restart) waits for what is in flight, so it reads the
- *   job id a start is about to record.
+ * - `run` (stop, remove, restart, files) waits for what is in flight, so it reads
+ *   the job id a start is about to record.
  * - A start's `signal` aborts at `startDeadlineMs` and it rejects with
  *   StartDeadlineError, so a start always settles. Work that lands after the
  *   abort must undo itself, not record anything.

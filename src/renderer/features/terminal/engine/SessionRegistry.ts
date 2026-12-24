@@ -3,7 +3,7 @@ import type { TerminalActivity } from './resizeVeil';
 import { clampKeptReady, KEPT_READY_DEFAULT } from '@renderer/state/settings';
 import { markViewed, pickEvictions } from './keptTerminals';
 import { parsePtyId, type PtyId } from '@shared/ptyIds';
-import { clock, devMemoryEvent, ipc } from '@renderer/platform';
+import { clock, devMemoryEvent, ipc, request } from '@renderer/platform';
 
 interface AttachOptions {
   id: string;
@@ -215,7 +215,7 @@ class SessionRegistryImpl {
   async restartAgent(taskId: string): Promise<void> {
     const session = this.sessions.get(taskId);
     if (session) await session.restart();
-    else await ipc().invoke('pty:restartSession', taskId);
+    else await request('pty:restartSession', taskId);
   }
 
   setAllTerminalThemes(themeId: string, isDark: boolean): void {
