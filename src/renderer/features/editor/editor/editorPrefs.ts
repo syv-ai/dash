@@ -14,6 +14,8 @@ export const WORD_WRAP = flag('diffEditor.wordWrap', false);
 /** Inline git blame defaults ON; only an explicit 'off' disables it. */
 export const BLAME = flag('diffEditor.blame', true);
 export const SIDE_BY_SIDE = flag('diffEditor.sideBySide', false);
+/** Markdown files open rendered. */
+export const RENDERED_MARKDOWN = flag('diffEditor.renderedMarkdown', false);
 
 /** A stored on/off preference as a pane holds it: read once, written as it is set. */
 export function useStoredFlag(key: StorageKey<boolean>): [boolean, (on: boolean) => void] {

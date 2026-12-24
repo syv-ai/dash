@@ -174,7 +174,8 @@ export function EditorGroups({
                           activeTaskId={plain ? null : ws.activeTaskId}
                           terminalTheme={terminalTheme}
                           isDark={isDark}
-                          revealCommentId={ws.revealCommentId}
+                          // Its file opened in the focused group.
+                          revealCommentId={layout.focused === index ? ws.revealCommentId : null}
                           onNavigateToComment={onNavigateToComment}
                           onClearReveal={ws.clearRevealComment}
                           projectId={plain ? null : ws.projectId}

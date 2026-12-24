@@ -22,7 +22,7 @@ import { EditorViewport } from './editor/EditorViewport';
 import { ReviewRail } from './editor/ReviewRail';
 import { EditorContextMenu } from './editor/EditorContextMenu';
 import { PreviewFrame } from './editor/PreviewFrame';
-import { previewKind } from './editor/previewDocument';
+import { useFilePreview } from './editor/useFilePreview';
 import './monaco-workers';
 import { Badge, Button, FailMark } from '@renderer/ui/primitives';
 import { Banner } from '@renderer/ui/blocks';
@@ -113,21 +113,16 @@ export function EditorPane({
   const [wordWrap, setWordWrap] = useStoredFlag(WORD_WRAP);
   const [blameEnabled, setBlameEnabled] = useStoredFlag(BLAME);
   const [sideBySide, setSideBySide] = useStoredFlag(SIDE_BY_SIDE);
-  const kind = previewKind(filePath);
-  const canPreview = kind !== null;
-
-  // A file opens in its source; one shown rendered opens rendered (again
-  // each time it is shown). State adjusted as the file or the show changes,
-  // in the render that sees it.
-  const showNonce = show?.nonce ?? null;
-  const opensRendered = (show?.rendered ?? false) && canPreview;
-  const opened = `${filePath}\0${showNonce}\0${opensRendered}`;
-  const [preview, setPreview] = useState({ of: opened, on: opensRendered });
-  if (preview.of !== opened) setPreview({ of: opened, on: opensRendered });
-  const previewing = preview.of === opened ? preview.on : opensRendered;
+  // A comment's id and a range's request never name the same thing: one is a string, one a number.
+  const { kind, previewing, setPreviewing } = useFilePreview({
+    filePath,
+    show,
+    target: revealRange?.nonce ?? revealCommentId,
+  });
 
   // Shown again: read it again. Shown, it follows the file as it changes on
   // disk (the folder watch the file tree uses).
+  const showNonce = show?.nonce ?? null;
   const absFile = absolutePath(cwd, filePath);
   const diskVersion = useTreeVersion(dirname(absFile), showNonce !== null);
   const [read, setRead] = useState({ showNonce, diskVersion });
@@ -267,9 +262,9 @@ export function EditorPane({
         canSideBySide={changed}
         blameEnabled={blameEnabled}
         onToggleBlame={() => setBlameEnabled(!blameEnabled)}
-        canPreview={canPreview}
+        canPreview={kind !== null}
         previewing={previewing}
-        onTogglePreview={(on) => setPreview({ of: opened, on })}
+        onTogglePreview={setPreviewing}
         commentCount={layer.commentCount}
         reviewActions={layer.headerActions}
       />
