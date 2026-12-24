@@ -100,8 +100,14 @@ export const tasks = sqliteTable(
     // Agents (dashctl) can't archive or delete it; a person can.
     protected: integer('is_protected', { mode: 'boolean' }).notNull().default(false),
     sortOrder: integer('sort_order').notNull().default(0),
+    // The sum of the task's sessions' totals (taskSessions) and the earlier_*
+    // pair below, written with them (DatabaseService.recordTokenRead).
     totalTokens: integer('total_tokens').notNull().default(0),
     totalCostUsd: real('total_cost_usd').notNull().default(0),
+    // What a total from before sessions had their own counts for sessions not
+    // read since: for good where Claude Code has deleted their transcripts.
+    earlierTokens: integer('earlier_tokens').notNull().default(0),
+    earlierCostUsd: real('earlier_cost_usd').notNull().default(0),
     // When the transcript read behind the two totals started (not when they were written).
     tokensBackfilledAt: text('tokens_backfilled_at'),
     // FK pointer to drawer_tabs.id. Nullable when a task has no tabs.
@@ -195,6 +201,10 @@ export const taskSessions = sqliteTable(
     sessionId: text('session_id').notNull(),
     /** As the session's hooks last named it; null until one has. */
     transcriptPath: text('transcript_path'),
+    /** Tokens and cost as last read, kept once the transcript is gone. Null:
+     *  not read yet, and counted in the task's earlier_* pair. */
+    totalTokens: integer('total_tokens').default(0),
+    totalCostUsd: real('total_cost_usd').default(0),
   },
   (table) => ({ pk: primaryKey({ columns: [table.taskId, table.sessionId] }) }),
 );

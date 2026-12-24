@@ -63,6 +63,25 @@ describe('describeAdoFailure', () => {
     expect(describeAdoFailure({ status: 400, body }, ctx)).toContain('TF51005');
   });
 
+  it("says one line of a longer body, and none of a page's HTML", () => {
+    const failed = (body: string) => describeAdoFailure({ status: 500, body }, ctx);
+    expect(
+      failed(
+        JSON.stringify({ message: 'TF400898: An Internal Error Occurred.\r\nActivity Id: 1' }),
+      ),
+    ).toBe('Azure DevOps request failed (HTTP 500): TF400898: An Internal Error Occurred.');
+    expect(failed(JSON.stringify({ message: '\nThe build is locked.\nError details: none' }))).toBe(
+      'Azure DevOps request failed (HTTP 500): The build is locked.',
+    );
+    expect(failed('{"count":0}')).toBe('Azure DevOps request failed (HTTP 500).');
+    expect(failed('Service unavailable\nRef A: 1')).toBe(
+      'Azure DevOps request failed (HTTP 500): Service unavailable',
+    );
+    expect(failed('\n<!DOCTYPE html>\n<html><body>Oops</body></html>')).toBe(
+      'Azure DevOps request failed (HTTP 500).',
+    );
+  });
+
   it('never echoes a PAT that appears in the body', () => {
     const msg = describeAdoFailure(
       { status: 500, body: 'token=secretpat123' },

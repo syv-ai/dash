@@ -106,17 +106,31 @@ const usageSchema = z.looseObject({
   cache_read_input_tokens: opt(z.number()),
 });
 
+/**
+ * The session an assistant line's request was made in, on the lines
+ * `--fork-session` and `/branch` copy into a new session; a session's own lines
+ * have none. In a fork of a fork each line still names the session that asked,
+ * not the one it was copied from (seen live, 2.1.351 and 2.1.357).
+ */
+const requestSessionSchema = z.looseObject({ requestSessionId: opt(z.string()) });
+
 /** The model families claudePricing prices; any other model id is priced as Sonnet 4. */
 const PRICED_MODEL = /opus|sonnet|haiku|fable|mythos/i;
 
 /**
- * Drift in one transcript message Dash totals: usage of the wrong shape, or a
- * model claudePricing has no family for (it falls back to Sonnet's price).
+ * Drift in one transcript message Dash totals: usage or a `requestSessionId`
+ * of the wrong shape, or a model claudePricing has no family for (it falls
+ * back to Sonnet's price).
  * `<synthetic>` is Claude Code's own placeholder for local messages.
  */
-export function checkTranscriptUsage(usage: unknown, model: unknown): DriftFinding[] {
-  const findings =
-    usage === undefined ? [] : prefix('message.usage', checkShape(usageSchema, usage));
+export function checkTranscriptUsage(
+  usage: unknown,
+  model: unknown,
+  requestSessionId?: unknown,
+): DriftFinding[] {
+  const findings = checkShape(requestSessionSchema, { requestSessionId });
+  if (usage !== undefined)
+    findings.push(...prefix('message.usage', checkShape(usageSchema, usage)));
   if (typeof model === 'string' && model !== '<synthetic>' && !PRICED_MODEL.test(model)) {
     const value = driftValue(model);
     findings.push({

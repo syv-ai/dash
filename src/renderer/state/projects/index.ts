@@ -9,6 +9,7 @@ export {
   selectProjectHasGit,
   selectTaskById,
   selectTaskByPath,
+  selectTasksLoaded,
   selectTokenTotals,
   useProjects,
 } from './projectsStore';

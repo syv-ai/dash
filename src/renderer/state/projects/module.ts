@@ -180,8 +180,7 @@ export const projectsModule: StoreModule = {
         void (async () => {
           const store = useProjects.getState();
           await store.loadTasks(projectId);
-          store.setActiveProject(projectId);
-          store.setActiveTask(toTaskId);
+          store.selectTask(projectId, toTaskId);
         })();
       }),
     );

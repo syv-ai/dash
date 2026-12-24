@@ -43,7 +43,7 @@ export function alertThresholds(): Unsubscribe {
         `${taskId}:context`,
         usage.percentage,
         thresholds.contextPercentage,
-        `${taskName}: Context window at ${Math.round(usage.percentage)}%`,
+        `${taskName}: Context at ${Math.round(usage.percentage)}%`,
       );
     }
 

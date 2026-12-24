@@ -61,11 +61,7 @@ export function CommitPopover({ cwd, run }: { cwd: string; run: CommitRun }) {
     setCommitting(true);
     setError(null);
     try {
-      await run.start(
-        trimmed,
-        allowEmpty,
-        staged.map((f) => f.path),
-      );
+      await run.start(trimmed, allowEmpty);
       setMessage('');
       setAllowEmpty(false);
       setOpen(false);

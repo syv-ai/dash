@@ -125,6 +125,8 @@ export interface ProjectsActions {
   /** A person picked this task: select it and its project, and bring it back
    *  into the rotation if it was excluded. */
   selectTask: (projectId: string, taskId: string) => void;
+  /** Show the project with no task open: its overview. Null shows no project. */
+  showProject: (id: string | null) => void;
   clearJustCreatedProject: () => void;
   /** Latest wins: a list that an overlapping load overtook is dropped, and every call resolves once the latest has landed. */
   loadProjects: () => Promise<void>;
@@ -318,6 +320,22 @@ function trackProjectSwitch(prev: string | null, id: string | null) {
     track('project_switched');
 }
 
+/** Select a project and a task of it, or none, in one write: a rule that follows
+ *  the selection never sees one without the other. */
+function select(projectId: string | null, taskId: string | null) {
+  const from = useProjects.getState().activeProjectId;
+  persistActive(ACTIVE_PROJECT_ID, projectId);
+  persistActive(ACTIVE_TASK_ID, taskId);
+  useProjects.setState({ activeProjectId: projectId, activeTaskId: taskId });
+  trackProjectSwitch(from, projectId);
+}
+
+/** A project that is going away, if it is the one shown, gives way to the first other listed. */
+function leaveProject(id: string) {
+  const { activeProjectId, projects, showProject } = useProjects.getState();
+  if (activeProjectId === id) showProject(projects.find((p) => p.id !== id)?.id ?? null);
+}
+
 /** Fetch the orchestrator's rows and apply them, unless a later load began meanwhile. */
 async function landOrchestrator(token: Token): Promise<void> {
   const resp = await ipc().invoke('task:orchestrator');
@@ -378,12 +396,20 @@ async function landProjects(token: Token): Promise<void> {
   }
 }
 
-/** Fetch a project's tasks and apply them, unless a later loadTasks call for it began meanwhile. */
+/** Fetch a project's tasks and apply them, or say why they didn't load, unless a
+ *  later loadTasks call for it began meanwhile. */
 async function landTasks(projectId: string, token: Token): Promise<void> {
-  const resp = await ipc().invoke('task:list', projectId);
+  let rows: StoredTask[];
+  try {
+    rows = await request('task:list', projectId);
+  } catch (e) {
+    if (!token.current) return;
+    const name = selectProjectById(useProjects.getState(), projectId)?.name;
+    toast.failure(name ? `Failed to load ${name}'s tasks` : 'Failed to load tasks', e);
+    return;
+  }
   // A stale list would read a task created since as deleted.
-  if (!token.current || !resp.success) return;
-  const rows = resp.data;
+  if (!token.current) return;
   const state = useProjects.getState();
   // The list holds archived tasks too, so a task that left it was deleted.
   const kept = new Set(rows.map((t) => t.id));
@@ -433,15 +459,10 @@ export const useProjects = create<ProjectsStore>((set, get) => ({
     set({ activeTaskId: id });
   },
   selectTask: (projectId, taskId) => {
-    const from = get().activeProjectId;
-    persistActive(ACTIVE_PROJECT_ID, projectId);
-    persistActive(ACTIVE_TASK_ID, taskId);
-    // One write: a rule that follows the selection never sees the project
-    // without its task.
-    set({ activeProjectId: projectId, activeTaskId: taskId });
-    trackProjectSwitch(from, projectId);
+    select(projectId, taskId);
     useSettings.getState().setRotationExclusions((prev) => withoutTask(prev, taskId));
   },
+  showProject: (id) => select(id, null),
   clearJustCreatedProject: () => set({ justCreatedProjectId: null }),
 
   loadProjects: () => loadProjectList('projects'),
@@ -474,8 +495,7 @@ export const useProjects = create<ProjectsStore>((set, get) => ({
   },
   openCreatedProject: async (projectId) => {
     await get().loadProjects();
-    get().setActiveTask(null);
-    get().setActiveProject(projectId);
+    get().showProject(projectId);
     set({ justCreatedProjectId: projectId });
   },
   applyTokenStats: ({ taskId, totalTokens, totalCostUsd }) =>
@@ -553,11 +573,9 @@ export const useProjects = create<ProjectsStore>((set, get) => ({
       toast.failure('Failed to delete project', e);
       return false;
     }
+    // First, as each task forgotten below would be deselected by itself.
+    leaveProject(project.id);
     for (const t of projectTasks) forgetDeletedTask(t);
-    if (get().activeProjectId === project.id) {
-      get().setActiveProject(null);
-      get().setActiveTask(null);
-    }
     set((s) => {
       const next = { ...s.tasksByProject };
       delete next[project.id];
@@ -575,10 +593,8 @@ export const useProjects = create<ProjectsStore>((set, get) => ({
       return;
     }
     for (const t of projectTasks) releaseTaskTerminals(t.id, false);
-    const { activeProjectId, activeTaskId, setActiveProject, setActiveTask } = get();
-    if (activeTaskId && projectTasks.some((t) => t.id === activeTaskId)) setActiveTask(null);
+    leaveProject(id);
     await get().loadProjects();
-    if (activeProjectId === id) setActiveProject(get().projects[0]?.id ?? null);
   },
   restoreProject: async (id) => {
     try {
@@ -720,6 +736,10 @@ export const selectActiveTask = (s: ProjectsState): Task | null =>
 /** A project's live tasks, in their order; a fresh array: read it with useShallow. */
 export const selectLiveTasks = (s: TaskListState, projectId: string | null | undefined): Task[] =>
   (projectId ? (s.tasksByProject[projectId] ?? []) : []).filter((t) => !t.archivedAt);
+
+/** The project's tasks have loaded: till then an empty list doesn't mean it has none. */
+export const selectTasksLoaded = (s: TaskListState, projectId: string): boolean =>
+  projectId in s.tasksByProject;
 
 /** A project's archived tasks; a fresh array: read it with useShallow. */
 export const selectArchivedTasks = (

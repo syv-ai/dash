@@ -16,6 +16,10 @@ beforeEach(() => {
   raw.prepare(`INSERT INTO projects (id, name, path) VALUES ('p1', 'p', '/repo')`).run();
 });
 
+/** A read that saw all of `sessionId`, and no other session. */
+const wholeRead = (sessionId: string, totalTokens: number, totalCostUsd: number) =>
+  new Map([[sessionId, { totalTokens, totalCostUsd, whole: true }]]);
+
 const base = { projectId: 'p1', branch: 'b', path: '/repo/wt' };
 
 describe('DatabaseService tasks: Dash access and parent task', () => {
@@ -187,10 +191,11 @@ describe('DatabaseService tasks: sessions', () => {
 
   it("drops the token total's stamp for a session or transcript path new to the task, only then", () => {
     const a = database.saveTask({ ...inPlace, name: 'a' });
+    database.noteTaskSession(a.id, 's0');
     const readAt = new Date('2026-01-02T03:04:05.678Z');
     /** Whether the note was news, and whether the stamp of a read before it survived. */
     const note = (...session: [string, string?]) => {
-      database.updateTaskTokenStats(a.id, { totalTokens: 100, totalCostUsd: 1.5 }, readAt);
+      database.recordTokenRead(a.id, wholeRead('s0', 100, 1.5), readAt);
       const isNew = database.noteTaskSession(a.id, ...session);
       return { isNew, stamped: database.getTask(a.id)!.tokensBackfilledAt !== null };
     };
@@ -313,8 +318,9 @@ describe('DatabaseService tasks: token stats', () => {
       taskCount: 2,
     });
     const readAt = new Date('2026-01-02T03:04:05.678Z');
-    database.updateTaskTokenStats(a.id, { totalTokens: 100, totalCostUsd: 1.5 }, readAt);
-    database.updateTaskTokenStats(b.id, { totalTokens: 20, totalCostUsd: 0.25 }, readAt);
+    for (const { id } of [a, b]) database.noteTaskSession(id, 's0');
+    database.recordTokenRead(a.id, wholeRead('s0', 100, 1.5), readAt);
+    database.recordTokenRead(b.id, wholeRead('s0', 20, 0.25), readAt);
     database.archiveTask(b.id);
     expect(database.getGlobalTokenStats()).toEqual({
       totalTokens: 120,

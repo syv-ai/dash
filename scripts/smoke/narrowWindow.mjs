@@ -58,8 +58,7 @@ export async function narrowWindowChecks(ctx) {
   await closeEditor(ctx);
   const before = await inPage(measure);
   try {
-    // Too narrow for the task sidebar beside the app sidebar's rail, where
-    // the panel library's own clamp snapped the app sidebar open under its least.
+    // Too narrow for the task sidebar beside the app sidebar's rail.
     const mid = await emulate(500);
     check(
       rail(mid.sidebar) && rail(mid.changes) && !mid.appScrolls,
@@ -98,15 +97,14 @@ export async function narrowWindowChecks(ctx) {
     `narrow window: widened again, the sidebars come back as they were (${JSON.stringify({ before, after })})`,
   );
 
-  // The launch shows the shell without the task first, laid out as that set of
-  // panels was saved: open, its app sidebar's mount is what the launch must
-  // not take for the person's own opening.
-  const withoutTask = await inPage(() =>
-    JSON.parse(localStorage.getItem('react-resizable-panels:shell:sidebar:main')),
-  );
+  // The launch shows the shell without the task first, from what is kept of
+  // the app sidebar.
+  const kept = await inPage(() => ({
+    sidebarCollapsed: window.__dashSmoke.useSettings.getState().sidebarCollapsed,
+  }));
   check(
-    ((withoutTask?.sidebar ?? 0) / 100) * before.inner > RAIL_PX + 100,
-    `narrow window: the shell without a task is saved with the app sidebar open, as the relaunch needs (${JSON.stringify(withoutTask)})`,
+    !kept.sidebarCollapsed,
+    `narrow window: the shell without a task is saved with the app sidebar open, as the relaunch needs (${JSON.stringify(kept)})`,
   );
   let relaunched;
   try {

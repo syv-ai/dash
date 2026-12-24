@@ -3,7 +3,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 const m = vi.hoisted(() => ({
   aggregate: vi.fn(),
   broadcast: vi.fn(),
-  update: vi.fn(),
+  record: vi.fn(),
   pending: vi.fn(),
 }));
 
@@ -15,15 +15,9 @@ vi.mock('electron', () => ({
 vi.mock('@main/utils/broadcast', () => ({ broadcast: m.broadcast }));
 vi.mock('@main/db', () => ({
   databaseService: {
-    getTask: (id: string) => ({
-      id,
-      path: '/w',
-      previousPath: null,
-      totalTokens: 0,
-      totalCostUsd: 0,
-    }),
+    getTask: (id: string) => ({ id, path: '/w', previousPath: null }),
     getTaskSessions: () => [{ sessionId: 's1', transcriptPath: null }],
-    updateTaskTokenStats: m.update,
+    recordTokenRead: m.record,
     listTokenStatsReads: m.pending,
   },
 }));
@@ -39,21 +33,33 @@ function deferred<T>() {
   return { promise, resolve };
 }
 
-beforeEach(() => vi.resetAllMocks());
+/** A read that found `n` tokens, and as many dollars, in the task's session. */
+const readOf = (n: number): TaskTokenRead => ({
+  sessions: new Map([['s1', { totalTokens: n, totalCostUsd: n, whole: true }]]),
+  complete: true,
+});
+
+beforeEach(() => {
+  vi.resetAllMocks();
+  m.record.mockImplementation((_id: string, reads: TaskTokenRead['sessions']) => {
+    const { totalTokens, totalCostUsd } = reads.get('s1')!;
+    return { totalTokens, totalCostUsd };
+  });
+});
 
 describe('tokenStatsService.recomputeForTask', () => {
   it('a Stop hook during a recompute runs one more, so the stats include its turn', async () => {
     const first = deferred<TaskTokenRead>();
     m.aggregate
       .mockReturnValueOnce(first.promise)
-      .mockResolvedValueOnce({ totalTokens: 2, totalCostUsd: 2, complete: true })
-      .mockResolvedValue({ totalTokens: 3, totalCostUsd: 3, complete: true });
+      .mockResolvedValueOnce(readOf(2))
+      .mockResolvedValue(readOf(3));
 
     const running = tokenStatsService.recomputeForTask('t1');
     // Two more Stops while the first read is out: they fold into one rerun.
     void tokenStatsService.recomputeForTask('t1');
     void tokenStatsService.recomputeForTask('t1');
-    first.resolve({ totalTokens: 1, totalCostUsd: 1, complete: true });
+    first.resolve(readOf(1));
     await running;
 
     expect(m.aggregate).toHaveBeenCalledTimes(2);
@@ -79,34 +85,30 @@ describe('after disposeClaude (quit)', () => {
       { id: 't1', tokensBackfilledAt: null },
       { id: 't2', tokensBackfilledAt: null },
     ]);
-    m.aggregate
-      .mockReturnValueOnce(first.promise)
-      .mockResolvedValue({ totalTokens: 2, totalCostUsd: 2, complete: true });
+    m.aggregate.mockReturnValueOnce(first.promise).mockResolvedValue(readOf(2));
 
     const backfill = tokenStatsService.backfillPending();
     disposeClaude();
-    first.resolve({ totalTokens: 1, totalCostUsd: 1, complete: true });
+    first.resolve(readOf(1));
     await backfill;
 
     expect(m.aggregate).toHaveBeenCalledTimes(1);
-    expect(m.update).not.toHaveBeenCalled();
+    expect(m.record).not.toHaveBeenCalled();
   });
 
   it('a turn that ended during a read gets no rerun', async () => {
     const { tokenStatsService, disposeClaude } = await load();
     const first = deferred<TaskTokenRead>();
-    m.aggregate
-      .mockReturnValueOnce(first.promise)
-      .mockResolvedValue({ totalTokens: 2, totalCostUsd: 2, complete: true });
+    m.aggregate.mockReturnValueOnce(first.promise).mockResolvedValue(readOf(2));
 
     const running = tokenStatsService.recomputeForTask('t1');
     void tokenStatsService.recomputeForTask('t1');
     disposeClaude();
-    first.resolve({ totalTokens: 1, totalCostUsd: 1, complete: true });
+    first.resolve(readOf(1));
     await running;
 
     expect(m.aggregate).toHaveBeenCalledTimes(1);
-    expect(m.update).not.toHaveBeenCalled();
+    expect(m.record).not.toHaveBeenCalled();
   });
 
   it('a quit during boot leaves the backfill unstarted', async () => {

@@ -32,8 +32,9 @@ export function useListColumnWidth({
   mode: ListMode;
   panelRef: RefObject<PanelImperativeHandle | null>;
   /** The planned width is over: the column has taken it (the split keeps it
-   *  while split), or the user set another. */
-  onPlannedWidthOver?: () => void;
+   *  while split), or the user set another: `setPct`, their share of the
+   *  split, none for a column they folded. */
+  onPlannedWidthOver?: (setPct?: number) => void;
 }) {
   const dragged = useRef(false);
   // The pointer is down on the divider. Apart from the claim (`dragged`), which
@@ -136,8 +137,12 @@ export function useListColumnWidth({
       if (!dragged.current || layout.list === undefined || !panel) return;
       dragged.current = false;
       saveListWidth(mode, panel);
-      if (!panel.isCollapsed()) openPct.current = loadListWidth(mode);
-      onPlannedWidthOver?.();
+      if (panel.isCollapsed()) {
+        onPlannedWidthOver?.();
+        return;
+      }
+      openPct.current = loadListWidth(mode);
+      onPlannedWidthOver?.(openPct.current);
     },
     /** Back to the mode's default, kept as the user's choice. */
     reset: () => {
@@ -147,7 +152,7 @@ export function useListColumnWidth({
       resetListWidth(mode);
       openPct.current = LIST_DEFAULTS[mode];
       panelRef.current?.resize(`${openPct.current}%`);
-      onPlannedWidthOver?.();
+      onPlannedWidthOver?.(openPct.current);
     },
   };
 }
