@@ -53,6 +53,8 @@ export const projectSidebarTabs = createResource<string, TabChoices>({
   name: 'projectSidebarTabs',
   key: (path) => path,
   fetch: async (path) => (await request('workspaceConfig:readLocal', path)).sidebarTabs ?? {},
+  // Read for every listed project at the start; one let go would show its hidden tabs for a moment.
+  keep: Infinity,
 });
 
 let openings = 0;

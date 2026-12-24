@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AdoConnection } from '@shared/ado';
 import { makeElectronApiMock } from '@renderer/platform/__tests__/helpers/electronApiMock';
 import { adoConfig, adoForm, removeAdoConfig } from '../vcs/ado/adoConfig';
-import { projectSettings, remoteBranchTasks } from '../resources';
+import { projectSettings, projectSidebarTabs, remoteBranchTasks } from '../resources';
 
 /* What the project dialogs read from main, keyed by the project they show. */
 
@@ -107,5 +107,16 @@ describe('projectSettings', () => {
       status: 'error',
       data: undefined,
     });
+  });
+});
+
+describe('projectSidebarTabs', () => {
+  it('holds every listed project, however many', async () => {
+    api['workspaceConfig:readLocal'] = vi.fn(() =>
+      Promise.resolve({ success: true, data: { sidebarTabs: { history: 'hide' } } }),
+    );
+    const paths = Array.from({ length: 100 }, (_, n) => `/p${n}`);
+    await Promise.all(paths.map((path) => projectSidebarTabs.ensure(path)));
+    expect(paths.filter((path) => !projectSidebarTabs.get(path).data)).toEqual([]);
   });
 });
