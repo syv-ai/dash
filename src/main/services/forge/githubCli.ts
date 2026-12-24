@@ -450,6 +450,31 @@ export class GithubNoPushError extends Error {
   }
 }
 
+/** gh was ended at its timeout while asking GitHub for the link: it may have been made. */
+export class GithubLinkUnsureError extends Error {
+  constructor() {
+    super(
+      "GitHub didn't answer in time, so the link may or may not have been made. The issue's page shows a linked branch under Development.",
+    );
+    this.name = 'GithubLinkUnsureError';
+  }
+}
+
+/** GitHub answered with no link and no error, as it does for a branch it already has. */
+export class GithubNoLinkError extends Error {
+  constructor() {
+    super('GitHub made no link and gave no reason');
+    this.name = 'GithubNoLinkError';
+  }
+}
+
+/** `err` for a call that isn't tried again: a timeout says only that. */
+function withoutRetry(err: unknown): unknown {
+  return isTimeout(err) ? new Error("GitHub didn't answer in time") : err;
+}
+
+const isTimeout = (err: unknown) => (err as { killed?: unknown } | null)?.killed === true;
+
 /** The `viewerPermission`s that can't push. A GitHub App's token has none (null), so it tries. */
 const CANNOT_PUSH: ReadonlySet<unknown> = new Set(['READ', 'TRIAGE']);
 
@@ -457,18 +482,22 @@ const CANNOT_PUSH: ReadonlySet<unknown> = new Set(['READ', 'TRIAGE']);
  *  createLinkedBranch, which creates the branch on the remote, so it must run
  *  before the branch is pushed), in the repository gh resolves for the
  *  checkout, on its host. Answers the issue URL; rejects with `GithubNoPushError`
- *  where the person can't push. */
+ *  where the person can't push, `GithubLinkUnsureError` where the link may have been made. */
 export async function linkGithubBranch(
   cwd: string,
   issueNumber: number,
   branch: string,
 ): Promise<string> {
-  const repoUrl = await readGithubCheckoutRepoUrl(cwd);
+  const repoUrl = await readGithubCheckoutRepoUrl(cwd).catch((err: unknown) => {
+    throw withoutRetry(err);
+  });
   if (!repoUrl) throw new Error('gh names no repository for this checkout');
   const ids = await ghGql(cwd, LINK_IDS_QUERY, {
     owner: '{owner}',
     repo: '{repo}',
     number: issueNumber,
+  }).catch((err: unknown) => {
+    throw withoutRetry(err);
   });
   const repository = ids.repository as {
     id?: string;
@@ -486,10 +515,16 @@ export async function linkGithubBranch(
     cwd,
     timeout: TIMEOUT_MS,
   });
-  const made = await ghGql(cwd, CREATE_LINKED_BRANCH, { repoId, issueId, oid: oid.trim(), branch });
-  // The schema lets GitHub answer no link and no error; `gh issue develop` fails on that too.
+  const made = await ghGql(cwd, CREATE_LINKED_BRANCH, {
+    repoId,
+    issueId,
+    oid: oid.trim(),
+    branch,
+  }).catch((err: unknown) => {
+    throw isTimeout(err) ? new GithubLinkUnsureError() : err;
+  });
   const link = made.createLinkedBranch as { linkedBranch?: { id?: string } | null } | null;
-  if (!link?.linkedBranch?.id) throw new Error('GitHub made no link and gave no reason');
+  if (!link?.linkedBranch?.id) throw new GithubNoLinkError();
   return `${repoUrl}/issues/${issueNumber}`;
 }
 

@@ -53,6 +53,8 @@ export {
   failedGqlAnswer,
   ghGql,
   ghRest,
+  GithubLinkUnsureError,
+  GithubNoLinkError,
   GithubNoPushError,
   linkGithubBranch,
   listGithubPullRequests,

@@ -12,6 +12,7 @@ import {
   getGithubPullRequestHead,
   ghGql,
   ghRest,
+  GithubLinkUnsureError,
   GithubNoPushError,
   linkGithubBranch,
   listGithubPullRequests,
@@ -385,6 +386,8 @@ describe('linkGithubBranch', () => {
         : JSON.stringify({ data: ids });
     };
   };
+  /** gh ended at its timeout. */
+  const ENDED = Object.assign(new Error('Command failed'), { killed: true });
   const gqlCalls = () => runArgs().filter(([cmd, sub]) => cmd === 'gh' && sub === 'api');
   const ids = { repository: { id: 'R1', issue: { id: 'I1' } } };
 
@@ -434,6 +437,29 @@ describe('linkGithubBranch', () => {
     await expect(linkGithubBranch('/link-read', 7, 'feat/x')).rejects.toThrow(GithubNoPushError);
     expect(gqlCalls()).toHaveLength(1);
   });
+
+  it('says the link may have been made when gh is ended while asking for it', async () => {
+    linking('https://github.com/o/r', ids);
+    const { answer } = fake;
+    fake.answer = (cmd, args) =>
+      args.join(' ').includes('createLinkedBranch') ? ENDED : answer(cmd, args);
+    await expect(linkGithubBranch('/link-slow', 7, 'feat/x')).rejects.toThrow(
+      GithubLinkUnsureError,
+    );
+  });
+
+  it.each(['gh repo view', 'gh api'])(
+    'promises no retry when `%s` is ended before asking for the link',
+    async (slow) => {
+      linking('https://github.com/o/r', ids);
+      const { answer } = fake;
+      fake.answer = (cmd, args) =>
+        [cmd, ...args].join(' ').startsWith(slow) ? ENDED : answer(cmd, args);
+      await expect(linkGithubBranch(`/link-slow-${slow}`, 7, 'feat/x')).rejects.toThrow(
+        /^GitHub didn't answer in time$/,
+      );
+    },
+  );
 
   it('fails when GitHub answers without a link', async () => {
     linking('https://github.com/o/r', ids, { createLinkedBranch: { linkedBranch: null } });
