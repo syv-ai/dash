@@ -15,3 +15,4 @@ Lengths count the text as shown, without inline code's backticks. `releaseNotes.
 
 - **Token totals:** a task's total no longer drops or stalls when Claude Code cleans up old transcripts. Nothing to do.
 - **Process list:** Secrets in a command line's headers, URLs, JSON, key blocks and password arguments are masked too. Nothing to do.
+- **Errors:** A failed PR reply, resolve, reaction, checkout or CI read, service stop or Azure DevOps call says why in one line. Nothing to do.

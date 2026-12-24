@@ -179,6 +179,20 @@ describe('stop chain', () => {
     );
   });
 
+  it("toasts the line of a failed stop command's output that says why, and answers all of it", async () => {
+    const stderrTail =
+      ' Container web  Stopping\nError response from daemon: no such container\nexit 1';
+    deps.exec.mockResolvedValueOnce({ code: 1, stderrTail });
+    const r = await runner.stop('t1', port({ stopCommand: 'docker compose stop web' }));
+    expect(deps.toast).toHaveBeenCalledWith(
+      expect.objectContaining({
+        description: 'Error response from daemon: no such container',
+        whole: stderrTail,
+      }),
+    );
+    expect(r.message).toContain(stderrTail);
+  });
+
   it('not owned, no stop command -> kills the PIDs listening on the port', async () => {
     deps.listeningPids.mockResolvedValueOnce([4242]);
     const r = await runner.stop('t1', port({}));

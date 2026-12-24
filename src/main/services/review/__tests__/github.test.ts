@@ -15,6 +15,8 @@ import {
   type GithubGit,
 } from '../github';
 import {
+  getGithubFailedChecks,
+  getGithubPullRequestHead,
   getGithubPullRequestsFrom,
   GithubCliMissingError,
   GithubSignedOutError,
@@ -27,9 +29,11 @@ import { ensureCommits, type RunGit } from '@main/services/git';
 import { errorResponse } from '@main/utils/errors';
 import { loadPrReview } from '../loadReview';
 
-// gh's PR listings, faked: only the tests of a failing gh read them.
+// gh's PR reads that take no transport, faked: only the tests of a failing gh read them.
 vi.mock('@main/services/forge', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@main/services/forge')>()),
+  getGithubFailedChecks: vi.fn(),
+  getGithubPullRequestHead: vi.fn(),
   getGithubPullRequestsFrom: vi.fn(),
   listGithubPullRequests: vi.fn(),
 }));
@@ -719,7 +723,7 @@ describe('the GitHub listings, when gh fails', () => {
     for (const read of failingListings('signed-in', slow).reads()) {
       await expect(read).rejects.toMatchObject({
         code: 'REMOTE',
-        message: /didn't respond in time/,
+        message: expect.stringMatching(/didn't respond in time/),
       });
     }
   });
@@ -749,6 +753,72 @@ describe('the GitHub listings, when gh fails', () => {
         reason: { code: 'REMOTE', message: 'gh: Could not resolve to a PullRequest' },
       });
     }
+  });
+
+  it("says why a PR's branch or its failed checks didn't read in gh's own first line, or that gh has no login", async () => {
+    const refused = Object.assign(
+      new Error('Command failed: gh pr view 4 --json headRefName\nHTTP 502\nTry again'),
+      { code: 1, stderr: 'HTTP 502\nTry again\n' },
+    );
+    vi.mocked(getGithubPullRequestHead).mockRejectedValue(refused);
+    vi.mocked(getGithubFailedChecks).mockRejectedValue(refused);
+    const reads = (status: GhCliStatus) => {
+      const forge = makeGithubProvider(undefined, undefined, undefined, async () => status);
+      return [
+        forge.prepareBranch(ctx, { number: 4, headRefName: 'f/x' }),
+        forge.failedChecks(ctx, 4),
+      ];
+    };
+    for (const read of await Promise.allSettled(reads('signed-in'))) {
+      expect(read).toMatchObject({
+        status: 'rejected',
+        reason: { code: 'REMOTE', message: 'HTTP 502' },
+      });
+    }
+    for (const read of await Promise.allSettled(reads('signed-out'))) {
+      expect(read).toMatchObject({ reason: { code: 'GH_SIGNED_OUT' } });
+    }
+  });
+
+  it("says why a reply, a resolve or a reaction failed in gh's own first line, not the query it ran", async () => {
+    const refused = Object.assign(
+      new Error('gh: Resource not accessible\nCommand failed: gh api graphql -f query=query {\n}'),
+      { code: 1, stderr: 'gh: Resource not accessible\n' },
+    );
+    const fails = () => Promise.reject(refused);
+    const signedIn = async () => 'signed-in' as const;
+    const forge = makeGithubProvider(fails, fails, undefined, signedIn);
+    const posting = makeGithubProvider(fakeGql().gql, fails, undefined, signedIn);
+    const calls = [
+      forge.reply(ctx, 4, 'PRRT_1', 'x'),
+      posting.reply(ctx, 4, 'PRRT_1', 'x'),
+      forge.replyGeneral(ctx, 4, { id: 'IC_1', author: 'ada', body: 'Why?' }, 'x'),
+      forge.setResolved(ctx, 4, 'PRRT_1', true),
+      forge.react(ctx, 4, 'PRRC_1', 'ROCKET', true),
+    ];
+    for (const call of await Promise.allSettled(calls)) {
+      expect(call).toMatchObject({
+        status: 'rejected',
+        reason: { code: 'REMOTE', message: 'gh: Resource not accessible' },
+      });
+    }
+  });
+
+  it('says a reply whose post timed out may be on the PR, and nothing of the kind of its lookup', async () => {
+    const slow = Object.assign(new Error('Command failed: gh api'), { killed: true, code: null });
+    const fails = () => Promise.reject(slow);
+    const signedIn = async () => 'signed-in' as const;
+    const posting = makeGithubProvider(fakeGql().gql, fails, undefined, signedIn);
+    const mayBePosted = {
+      code: 'REMOTE',
+      message: expect.stringMatching(/may have been posted.*Check the PR/),
+    };
+    await expect(posting.reply(ctx, 4, 'PRRT_1', 'x')).rejects.toMatchObject(mayBePosted);
+    await expect(
+      posting.replyGeneral(ctx, 4, { id: 'IC_1', author: 'ada', body: 'Why?' }, 'x'),
+    ).rejects.toMatchObject(mayBePosted);
+    const looking = makeGithubProvider(fails, fails, undefined, signedIn);
+    await expect(looking.reply(ctx, 4, 'PRRT_1', 'x')).rejects.toThrow(/Try again in a moment/);
   });
 
   it("asks about the remote's host, or gh's default one for an SSH host that may be an alias", async () => {

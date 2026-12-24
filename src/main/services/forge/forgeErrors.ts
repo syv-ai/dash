@@ -76,11 +76,11 @@ function ghExitLine(err: unknown): string | null {
   return line || `gh exited with status ${code}`;
 }
 
-/** `err` as why gh couldn't read, when its login check (asked only now that
- *  a read failed) says it has no login or isn't there. Else gh's own refusal
+/** `err` as why gh couldn't do a call, when its login check (asked only now that
+ *  the call failed) says it has no login or isn't there. Else gh's own refusal
  *  (offline, no such repository) or its timeout as `REMOTE`, answered rather than reported:
  *  it is GitHub's answer, not a bug; anything else as it is. The check's exit
- *  status decides, never the read's error: a read in a deleted checkout is
+ *  status decides, never the call's error: one in a deleted checkout is
  *  ENOENT too, with gh installed. */
 export async function githubCliFailure(
   err: unknown,
