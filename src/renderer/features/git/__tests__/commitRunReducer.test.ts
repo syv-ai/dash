@@ -9,6 +9,14 @@ import {
 } from '../commitRunReducer';
 
 const REQ = 'req-1';
+const CLOSE: Extract<CommitStreamEvent, { type: 'close' }> = {
+  type: 'close',
+  exitCode: null,
+  signal: null,
+  cancelled: false,
+  committed: false,
+  hookFixes: [],
+};
 
 function reduce(events: CommitStreamEvent[]) {
   let state = initialRunningState(REQ);
@@ -59,7 +67,7 @@ describe('commitRunReducer', () => {
   it('settles to success when close.exitCode is 0 and no failures', () => {
     const s = reduce([
       { type: 'hookResult', name: 'black', status: 'Passed' },
-      { type: 'close', exitCode: 0, signal: null, cancelled: false },
+      { ...CLOSE, exitCode: 0, committed: true },
     ]);
     expect(s.status).toBe('success');
   });
@@ -67,20 +75,20 @@ describe('commitRunReducer', () => {
   it('settles to cancelled when the commit was cancelled', () => {
     const s = reduce([
       { type: 'hookResult', name: 'black', status: 'Passed' },
-      { type: 'close', exitCode: null, signal: 'SIGTERM', cancelled: true },
+      { ...CLOSE, exitCode: null, signal: 'SIGTERM', cancelled: true },
     ]);
     expect(s.status).toBe('cancelled');
   });
 
   it('settles to cancelled on Windows, where the tree kill ends git with exit 1', () => {
-    const s = reduce([{ type: 'close', exitCode: 1, signal: null, cancelled: true }]);
+    const s = reduce([{ ...CLOSE, exitCode: 1, signal: null, cancelled: true }]);
     expect(s.status).toBe('cancelled');
   });
 
   it('settles to failed when exitCode is non-zero', () => {
     const s = reduce([
       { type: 'hookResult', name: 'ruff', status: 'Failed' },
-      { type: 'close', exitCode: 1, signal: null, cancelled: false },
+      { ...CLOSE, exitCode: 1, signal: null, cancelled: false },
     ]);
     expect(s.status).toBe('failed');
     if (s.status === 'failed') {
@@ -92,21 +100,27 @@ describe('commitRunReducer', () => {
     for (const hooks of [[], [{ type: 'hookResult', name: 'ruff', status: 'Failed' }]] as const) {
       const s = reduce([
         ...hooks,
-        { type: 'close', exitCode: null, signal: 'SIGKILL', cancelled: false },
+        { ...CLOSE, exitCode: null, signal: 'SIGKILL', cancelled: false },
       ]);
       if (s.status !== 'failed') throw new Error('expected failed');
       expect(failedRunTitle(s)).toBe('Commit stopped');
       expect(retryableFixes(s, 2)).toBe(0);
-      expect(failedRunHint(s, 2)).toBe(
-        'Git was stopped (SIGKILL). If your changes are still staged, commit again.',
+      expect(failedRunHint(s, 2)).toContain(
+        'Git was stopped (SIGKILL) before the commit was created',
       );
     }
+  });
+
+  it("says it can't tell whether a stopped git made the commit when git can't be read", () => {
+    const s = reduce([{ ...CLOSE, signal: 'SIGKILL', committed: null }]);
+    if (s.status !== 'failed') throw new Error('expected failed');
+    expect(failedRunHint(s, 0)).toContain('couldn’t tell if the commit was created');
   });
 
   it("offers a failed hook's rewritten files to stage and retry", () => {
     const s = reduce([
       { type: 'hookResult', name: 'black', status: 'Failed' },
-      { type: 'close', exitCode: 1, signal: null, cancelled: false },
+      { ...CLOSE, exitCode: 1, signal: null, cancelled: false },
     ]);
     if (s.status !== 'failed') throw new Error('expected failed');
     expect(retryableFixes(s, 2)).toBe(2);
@@ -115,7 +129,7 @@ describe('commitRunReducer', () => {
   it('collects raw output before any hookResult', () => {
     const s = reduce([
       { type: 'rawOutput', text: 'fatal: not a git repo' },
-      { type: 'close', exitCode: 128, signal: null, cancelled: false },
+      { ...CLOSE, exitCode: 128, signal: null, cancelled: false },
     ]);
     expect(s.status).toBe('failed');
     if (s.status === 'failed') {
