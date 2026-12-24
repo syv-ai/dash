@@ -3,19 +3,18 @@ import { useShallow } from 'zustand/react/shallow';
 import type { Project } from '@shared/types';
 import { CommitGraphModal } from './CommitGraphModal';
 import { useGit } from '../gitStore';
-import { selectActiveProject, selectLiveTasks, useProjects } from '@renderer/state/projects';
+import { selectLiveTasks, selectProjectById, useProjects } from '@renderer/state/projects';
 
-/** The active project's commit graph while it is open. A plain folder has no commits to graph. */
+/** The commit graph on show. */
 export function CommitGraphHost() {
-  const open = useGit((s) => s.showCommitGraph);
-  const project = useProjects(selectActiveProject);
-  if (!open || !project?.isGitRepo) return null;
-  return <CommitGraph project={project} />;
+  const shown = useGit((s) => s.shownCommitGraph);
+  const project = useProjects((s) => (shown ? selectProjectById(s, shown.projectId) : undefined));
+  if (!shown || !project) return null;
+  return <CommitGraph project={project} focusHash={shown.focusHash} />;
 }
 
-function CommitGraph({ project }: { project: Project }) {
+function CommitGraph({ project, focusHash }: { project: Project; focusHash: string | null }) {
   const tasks = useProjects(useShallow((s) => selectLiveTasks(s, project.id)));
-  const focusHash = useGit((s) => s.commitGraphFocusHash);
   const taskBranches = useMemo(
     () =>
       new Map(
@@ -25,10 +24,7 @@ function CommitGraph({ project }: { project: Project }) {
       ),
     [tasks],
   );
-  const close = () => {
-    useGit.getState().setShowCommitGraph(false);
-    useGit.getState().setCommitGraphFocusHash(null);
-  };
+  const close = useGit.getState().closeCommitGraph;
   return (
     <CommitGraphModal
       projectPath={project.path}
@@ -38,7 +34,7 @@ function CommitGraph({ project }: { project: Project }) {
       focusHash={focusHash}
       onClose={close}
       onSelectTask={(taskId) => {
-        useProjects.getState().setActiveTask(taskId);
+        useProjects.getState().selectTask(project.id, taskId);
         close();
       }}
     />

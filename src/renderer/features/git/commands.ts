@@ -10,6 +10,20 @@ function gitTask() {
   return task && selectProjectHasGit(s, task.projectId) ? task : null;
 }
 
+/** A graph is open to put away, or the active project has one to open. */
+function canToggleCommitGraph(): boolean {
+  const s = useProjects.getState();
+  return useGit.getState().shownCommitGraph !== null || selectProjectHasGit(s, s.activeProjectId);
+}
+
+/** The active project's commit graph, or the open one away. */
+function toggleCommitGraph(): void {
+  const { shownCommitGraph, openCommitGraph, closeCommitGraph } = useGit.getState();
+  const { activeProjectId } = useProjects.getState();
+  if (shownCommitGraph) closeCommitGraph();
+  else if (activeProjectId) openCommitGraph(activeProjectId);
+}
+
 export const gitCommands: readonly Command[] = [
   {
     id: 'git.stageAll',
@@ -32,6 +46,7 @@ export const gitCommands: readonly Command[] = [
     label: 'Commit graph',
     category: 'Git',
     keys: { darwin: ['Meta+Shift+g'], other: ['Ctrl+Shift+g'] },
-    run: () => useGit.getState().setShowCommitGraph((v) => !v),
+    enabled: canToggleCommitGraph,
+    run: toggleCommitGraph,
   },
 ];

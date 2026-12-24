@@ -94,14 +94,22 @@ export function describeAdoFailure(failure: AdoFailure, ctx: AdoFailureContext):
   return `Azure DevOps request failed (HTTP ${status})${detail ? `: ${detail}` : '.'}`;
 }
 
+/** The first line of what an error's body says, which is where Azure DevOps puts the reason; ''
+ *  for a page of HTML or JSON without a message. */
 function bodyMessage(body: string): string {
+  if (/^\s*</.test(body)) return '';
+  let said = body;
   try {
-    const parsed = JSON.parse(body) as { message?: unknown };
-    if (typeof parsed.message === 'string') return parsed.message.slice(0, 200);
+    const { message } = (JSON.parse(body) ?? {}) as { message?: unknown };
+    said = typeof message === 'string' ? message : '';
   } catch {
-    // Not JSON — fall through to the raw excerpt.
+    // Not JSON: its text is the message.
   }
-  return body.trim().slice(0, 200);
+  return said
+    .trim()
+    .split(/[\r\n]/, 1)[0]!
+    .trimEnd()
+    .slice(0, 200);
 }
 
 function scrub(text: string, secret?: string): string {

@@ -54,4 +54,4 @@ export { matchRange } from './textRange';
 export type { TextRange } from './textRange';
 export { hslChannelsToHex } from './color';
 export { heldAcrossRail } from './railCrossing';
-export type { Held, PanelExtent } from './railCrossing';
+export type { Held } from './railCrossing';

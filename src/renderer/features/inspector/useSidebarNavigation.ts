@@ -229,9 +229,7 @@ export function useSidebarNavigation({
     syncLinks: {
       onShowUnpushed: withUpstream(({ unpushed: [newest] }) => newest && openCommit(newest)),
       onShowUpstream: withUpstream(({ upstreamHead }) =>
-        upstreamHead
-          ? useGit.getState().openCommitGraphAtCommit(upstreamHead)
-          : useGit.getState().setShowCommitGraph(true),
+        useGit.getState().openCommitGraph(task.projectId, upstreamHead ?? undefined),
       ),
     } satisfies SyncLinks,
   };

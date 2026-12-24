@@ -21,6 +21,7 @@ export {
   CollapsibleTrigger,
   DisclosureChevron,
 } from './collapsible';
+export { Column, ColumnHandle, Columns } from './columns';
 export {
   Command,
   CommandEmpty,
@@ -65,12 +66,7 @@ export {
   handleHeld,
   panelEaseMs,
 } from './resizable';
-export type {
-  GroupImperativeHandle,
-  PanelImperativeHandle,
-  PanelReport,
-  PanelSize,
-} from './resizable';
+export type { PanelImperativeHandle, PanelReport, PanelSize } from './resizable';
 export { Select, SelectTrigger } from './select';
 export type { SelectOption } from './select';
 export { Skeleton } from './skeleton';

@@ -31,6 +31,57 @@ export function killTree(
   child.kill();
 }
 
+/** Each signal a group gets, and how long it has to end before the next. */
+const GROUP_ENDING: readonly [NodeJS.Signals, number][] = [
+  // First what ^C sends in a terminal: pre-commit and lint-staged put the edits
+  // they set aside back on it, and are cut short of that by a SIGTERM.
+  ['SIGINT', 5_000],
+  // A shell's `&` children ignore SIGINT.
+  ['SIGTERM', 3_000],
+  ['SIGKILL', 1_000],
+];
+const GROUP_POLL_MS = 50;
+
+/** Whether `signal` (0 only asks) reached a process of the group. */
+function signalGroup(pgid: number, signal: NodeJS.Signals | 0): boolean {
+  try {
+    return process.kill(-pgid, signal);
+  } catch {
+    return false;
+  }
+}
+
+/** Spawn options that put a child in a process group of its own, which `endGroup` ends.
+ *  Not on Windows, where `detached` opens a console window and taskkill needs no group. */
+export const inOwnGroup = () => ({ detached: process.platform !== 'win32' });
+
+/**
+ * End a child spawned `inOwnGroup` and every process it started, but for one
+ * that left the group on purpose (a daemon, `setsid`). Its output is then let
+ * go, as such a process may hold the pipes and keep `close` from coming. On a
+ * child that has already exited only the output is let go: its pid may name
+ * another group now, and what it left running it left on purpose.
+ */
+export async function endGroup(child: ChildProcess): Promise<void> {
+  if (process.platform === 'win32') return killTree(child);
+  if (child.pid !== undefined && child.exitCode === null && child.signalCode === null) {
+    await endLiveGroup(child.pid);
+  }
+  child.stdout?.destroy();
+  child.stderr?.destroy();
+}
+
+async function endLiveGroup(pgid: number): Promise<void> {
+  for (const [signal, grace] of GROUP_ENDING) {
+    if (!signalGroup(pgid, signal)) return;
+    const deadline = Date.now() + grace;
+    while (Date.now() < deadline) {
+      await new Promise((resolve) => setTimeout(resolve, GROUP_POLL_MS));
+      if (!signalGroup(pgid, 0)) return;
+    }
+  }
+}
+
 /**
  * End a process Dash didn't start, by pid: on Windows it and every process
  * under it, elsewhere the process alone (SIGTERM). Resolves with why it

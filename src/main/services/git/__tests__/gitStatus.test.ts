@@ -186,14 +186,15 @@ describe('streamGitCommit', () => {
     );
     try {
       await getGitStatus(clone);
-      const exit = await new Promise<number | null>((resolve) =>
-        streamGitCommit(
-          clone,
-          'hooked',
-          { allowEmpty: true },
-          () => {},
-          ({ exitCode }) => resolve(exitCode),
-        ),
+      const exit = await new Promise<number | null>(
+        (resolve) =>
+          void streamGitCommit(
+            clone,
+            'hooked',
+            { allowEmpty: true },
+            () => {},
+            ({ exitCode }) => resolve(exitCode),
+          ),
       );
       expect(exit).toBe(0);
       expect(fs.readFileSync(seen, 'utf8')).toBe('|');

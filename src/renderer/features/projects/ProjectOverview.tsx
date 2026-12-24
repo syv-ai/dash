@@ -7,6 +7,7 @@ import { useRuntime } from '@renderer/state/runtime';
 import {
   selectProjectHasGit,
   selectProjectTokenRollup,
+  selectTasksLoaded,
   useProjects,
 } from '@renderer/state/projects';
 import { useChordKeys } from '@renderer/state/keyboard';
@@ -79,6 +80,7 @@ function stateCounts(
 /** A project's page: its header (path, remote, base branch, actions, counts)
  *  over its tasks as cards, or its pull requests. */
 export function ProjectOverview({ project, tasks, archivedTasks }: ProjectOverviewProps) {
+  const tasksLoaded = useProjects((s) => selectTasksLoaded(s, project.id));
   const newTaskKeys = useChordKeys('task.new');
   const graphKeys = useChordKeys('git.commitGraph');
   const settingsKeys = useChordKeys('project.settings');
@@ -190,7 +192,12 @@ export function ProjectOverview({ project, tasks, archivedTasks }: ProjectOvervi
             value={view}
             onChange={setView}
             options={[
-              { value: 'tasks', label: 'Tasks', count: tasks.length, countLabel: 'Tasks' },
+              {
+                value: 'tasks',
+                label: 'Tasks',
+                count: tasksLoaded ? tasks.length : undefined,
+                countLabel: 'Tasks',
+              },
               {
                 value: 'prs',
                 label: 'Pull requests',
@@ -209,12 +216,14 @@ export function ProjectOverview({ project, tasks, archivedTasks }: ProjectOvervi
           ) : (
             <div className="w-full">
               {tasks.length === 0 ? (
-                <div className="py-14">
-                  <EmptyState
-                    title="No tasks yet — create one to start a Claude session."
-                    action={newTaskKeys && <Keys keys={newTaskKeys} />}
-                  />
-                </div>
+                tasksLoaded && (
+                  <div className="py-14">
+                    <EmptyState
+                      title="No tasks yet — create one to start a Claude session."
+                      action={newTaskKeys && <Keys keys={newTaskKeys} />}
+                    />
+                  </div>
+                )
               ) : (
                 <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
                   {tasks.map((task) => (

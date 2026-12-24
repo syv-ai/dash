@@ -46,6 +46,10 @@ export function oneChangePerPath(files: readonly FileChange[]): FileChange[] {
   return [...byPath.values()];
 }
 
+/** How many files `files` change: a partly staged one is two changes of one file. */
+export const changedFileCount = (files: readonly FileChange[]): number =>
+  new Set(files.map((f) => f.path)).size;
+
 /** Where `paths` stand in the index: every change staged (true), none
  *  (false), or some ('mixed'; a partly staged file is). Its stage button
  *  stages unless it is true. */

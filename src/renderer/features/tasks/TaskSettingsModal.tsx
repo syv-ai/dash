@@ -116,7 +116,7 @@ export function TaskSettingsModal({
           {controlSupported && !builtin && (
             <SwitchField
               label="Dash access"
-              hint="The agent can use Dash: its ports and services, tasks of its own, and PR review drafts. Adds a dash skill to the checkout (.claude/skills/dash, kept out of git) that explains dashctl."
+              hint="The agent can use Dash: its ports and services, tasks of its own, and PR review drafts. Adds the dash and dash-review skills to the checkout (in .claude/skills, kept out of git), which explain dashctl."
               checked={task.dashAccess}
               onCheckedChange={(to) => onSessionSettingChange({ setting: 'dashAccess', to })}
             />

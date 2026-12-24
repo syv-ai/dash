@@ -19,7 +19,7 @@ import type {
   TaskPatch,
 } from '@shared/types';
 import type { TaskEnvChange } from '@shared/taskEnv';
-import type { TokenStatsRollup } from '@shared/tokenStats';
+import type { TaskTokenTotals, TokenStatsRollup } from '@shared/tokenStats';
 import type { TaskPort, PortSource } from '@shared/ports';
 import { isPermissionMode, TASK_MODELS } from '@shared/types';
 import { FolderOccupiedError } from './FolderOccupiedError';
@@ -167,6 +167,20 @@ interface OpenDatabase {
 
 /** One of a task's sessions, and where its hooks last said its transcript is. */
 export type TaskSession = Pick<typeof taskSessions.$inferSelect, 'sessionId' | 'transcriptPath'>;
+
+/** What is left of `earlier` without a session it counted. With no tokens left,
+ *  a cost left over is only the session's at an older price. */
+function without(earlier: TaskTokenTotals, session: TaskTokenTotals): TaskTokenTotals {
+  const totalTokens = earlier.totalTokens - session.totalTokens;
+  if (totalTokens <= 0) return { totalTokens: 0, totalCostUsd: 0 };
+  return { totalTokens, totalCostUsd: Math.max(0, earlier.totalCostUsd - session.totalCostUsd) };
+}
+
+/** What a read of one session's transcripts gave. */
+export interface SessionTokenRead extends TaskTokenTotals {
+  /** False when some of the session's transcripts can't be read any more: the totals are a floor. */
+  whole: boolean;
+}
 
 /** Where a task's transcripts are, and when the read behind its token total started. */
 export type TokenStatsRead = Pick<
@@ -790,22 +804,67 @@ export class DatabaseService {
     return row ? mapTask(row, this.unreadableEnv) : undefined;
   }
 
-  /** `readAt`: when the read of the transcripts behind `stats` started; null
-   *  keeps the stamp there is, for a read that didn't see them all. */
-  updateTaskTokenStats(
-    id: string,
-    stats: { totalTokens: number; totalCostUsd: number },
+  /**
+   * Store what a read of the task's transcripts gave, by session, and return
+   * the task's new total; null when the task is gone. A session `reads` leaves
+   * out keeps its totals, and one read in part only goes up. `readAt`: when
+   * the read started; null keeps the stamp there is, for a read that didn't
+   * see every transcript there is.
+   */
+  recordTokenRead(
+    taskId: string,
+    reads: ReadonlyMap<string, SessionTokenRead>,
     readAt: Date | null,
-  ): void {
-    const db = this.db();
-    db.update(tasks)
-      .set({
-        totalTokens: stats.totalTokens,
-        totalCostUsd: stats.totalCostUsd,
-        ...(readAt && { tokensBackfilledAt: readAt.toISOString() }),
-      })
-      .where(eq(tasks.id, id))
-      .run();
+  ): TaskTokenTotals | null {
+    return this.db().transaction((tx) => {
+      const task = tx
+        .select({ totalTokens: tasks.earlierTokens, totalCostUsd: tasks.earlierCostUsd })
+        .from(tasks)
+        .where(eq(tasks.id, taskId))
+        .get();
+      if (!task) return null;
+      const sessions = tx
+        .select({
+          sessionId: taskSessions.sessionId,
+          totalTokens: taskSessions.totalTokens,
+          totalCostUsd: taskSessions.totalCostUsd,
+        })
+        .from(taskSessions)
+        .where(eq(taskSessions.taskId, taskId))
+        .all();
+      let earlier: TaskTokenTotals = task;
+      const counted: TaskTokenTotals[] = [];
+      for (const { sessionId, totalTokens, totalCostUsd } of sessions) {
+        const stored =
+          totalTokens === null ? null : { totalTokens, totalCostUsd: totalCostUsd ?? 0 };
+        const read = reads.get(sessionId);
+        if (!read || (stored && !read.whole && read.totalTokens <= stored.totalTokens)) {
+          if (stored) counted.push(stored);
+          continue;
+        }
+        if (!stored) earlier = without(earlier, read);
+        counted.push(read);
+        tx.update(taskSessions)
+          .set({ totalTokens: read.totalTokens, totalCostUsd: read.totalCostUsd })
+          .where(and(eq(taskSessions.taskId, taskId), eq(taskSessions.sessionId, sessionId)))
+          .run();
+      }
+      const total = { ...earlier };
+      for (const session of counted) {
+        total.totalTokens += session.totalTokens;
+        total.totalCostUsd += session.totalCostUsd;
+      }
+      tx.update(tasks)
+        .set({
+          ...total,
+          earlierTokens: earlier.totalTokens,
+          earlierCostUsd: earlier.totalCostUsd,
+          ...(readAt && { tokensBackfilledAt: readAt.toISOString() }),
+        })
+        .where(eq(tasks.id, taskId))
+        .run();
+      return total;
+    });
   }
 
   getGlobalTokenStats(): TokenStatsRollup {

@@ -3,7 +3,7 @@ import { FolderPlus } from 'lucide-react';
 import { Tree, TreeRow, ownNode, type TreeRowContext } from '@renderer/ui/blocks';
 import { EmptyState, Button, quietAtRest } from '@renderer/ui/primitives';
 import type { AgentState } from '@renderer/ui/components';
-import { useProjects } from '@renderer/state/projects';
+import { allTasksLoaded, useProjects } from '@renderer/state/projects';
 import { useSettings } from '@renderer/state/settings';
 import { useResource } from '@renderer/platform';
 import { openAddProject } from '@renderer/features/projects';
@@ -20,6 +20,7 @@ import { TaskCard } from './TaskCard';
  */
 export function TaskStateList({ rows: list }: { rows: TaskStateRow[] }) {
   const hasProjects = useProjects((s) => s.projects.length > 0);
+  const loaded = useProjects((s) => allTasksLoaded(s.projects, s.tasksByProject));
   const activeTaskId = useProjects((s) => s.activeTaskId);
   const sleepingOpen = useSettings((s) => s.sleepingTasksOpen);
   const setSleepingOpen = useSettings((s) => s.setSleepingTasksOpen);
@@ -54,7 +55,7 @@ export function TaskStateList({ rows: list }: { rows: TaskStateRow[] }) {
     );
   }
   if (list.length === 0) {
-    return <EmptyState title="No tasks yet" />;
+    return loaded && <EmptyState title="No tasks yet" />;
   }
 
   return (

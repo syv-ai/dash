@@ -48,10 +48,12 @@ export function ProjectMenuItems({
         Copy path
       </Item>
       <Separator />
-      <Item onSelect={() => showCommitGraph(project.id)}>
-        <GitGraph size={13} strokeWidth={1.8} />
-        Commit graph
-      </Item>
+      {project.isGitRepo && (
+        <Item onSelect={() => showCommitGraph(project.id)}>
+          <GitGraph size={13} strokeWidth={1.8} />
+          Commit graph
+        </Item>
+      )}
       <Item onSelect={() => openProjectSettings(project.id)}>
         <Settings size={13} strokeWidth={1.8} />
         Project settings
