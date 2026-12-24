@@ -14,3 +14,4 @@ A `release-notes/<version>.md` is what the What's-new dialog shows, and the GitH
 Lengths count the text as shown, without inline code's backticks. `releaseNotes.test.ts` fails on a file that breaks any of these.
 
 - **Usage:** The session context's tooltip says how much of it is read from cache, written to it, or neither.
+- **Usage:** That tooltip's Tokens, and `context.used` in `dashctl`, no longer count the last output. Nothing to do.
