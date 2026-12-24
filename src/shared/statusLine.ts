@@ -2,10 +2,14 @@ import type { RateLimits } from './rateLimits';
 
 export interface ContextUsage {
   used: number;
+  /** The model's own window; never 0. */
   total: number;
-  /** Always equals Math.min(100, Math.max(0, (used / total) * 100)); total is never 0.
-   *  Pre-computed for rendering convenience; derived from used/total at creation time. */
+  /** 0–100, as Claude Code reports it: of the auto-compact window, or of `total` with
+   *  auto-compact off or before Claude Code 2.1.336. So not always `used / total`. */
   percentage: number;
+  /** The auto-compact window `percentage` is measured against, within 10%; absent
+   *  when that is `total`, while too little is used to tell, or at 100%. */
+  compactWindow?: number;
 }
 
 export interface SessionCost {

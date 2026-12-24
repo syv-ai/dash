@@ -14,7 +14,7 @@ export interface MigrationPorts {
 }
 
 /** The highest `user_version` a migration here sets: a database above it is newer than this build. */
-export const USER_VERSION = 1;
+export const USER_VERSION = 2;
 
 /**
  * Bring `rawDb` to this build's schema.
@@ -196,9 +196,9 @@ export function runMigrations(
   addColumn('tasks', 'total_tokens', 'INTEGER NOT NULL DEFAULT 0');
   addColumn('tasks', 'total_cost_usd', 'REAL NOT NULL DEFAULT 0');
   addColumn('tasks', 'tokens_backfilled_at', 'TEXT');
-  // Stamp a fresh database (0) with USER_VERSION, which the shared-data guard compares against.
-  if ((rawDb.pragma('user_version', { simple: true }) as number) < 1) {
-    rawDb.pragma('user_version = 1');
+  // Stamp a fresh or older database with USER_VERSION, which the shared-data guard compares against.
+  if ((rawDb.pragma('user_version', { simple: true }) as number) < USER_VERSION) {
+    rawDb.pragma(`user_version = ${USER_VERSION}`);
   }
 
   // Drawer tabs replace per-task localStorage keys for tab state. id matches
@@ -400,6 +400,24 @@ export function runMigrations(
       }
     })();
   }
+
+  // Token totals per session. What a task's total held until now can't be told
+  // apart here, so it moves whole to earlier_*, and a session's share leaves it
+  // when the session is first read (null until then). The boot pass reads every
+  // task again for that (no stamp), before a new turn is taken for a part of
+  // what was counted. A session recorded from here on starts at 0, an older
+  // build's too: nothing earlier counted it.
+  rawDb.transaction(() => {
+    if (!addColumn('task_sessions', 'total_tokens', 'INTEGER DEFAULT 0')) return;
+    addColumn('task_sessions', 'total_cost_usd', 'REAL DEFAULT 0');
+    addColumn('tasks', 'earlier_tokens', 'INTEGER NOT NULL DEFAULT 0');
+    addColumn('tasks', 'earlier_cost_usd', 'REAL NOT NULL DEFAULT 0');
+    rawDb.exec(`
+      UPDATE task_sessions SET total_tokens = NULL, total_cost_usd = NULL;
+      UPDATE tasks SET earlier_tokens = total_tokens, earlier_cost_usd = total_cost_usd,
+        tokens_backfilled_at = NULL;
+    `);
+  })();
 
   // A PR line draft records the PR head its lines are in, so one written before
   // the author pushed isn't posted on other code. Older drafts don't know it.

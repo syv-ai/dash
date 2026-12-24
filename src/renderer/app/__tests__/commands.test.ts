@@ -111,7 +111,7 @@ beforeEach(() => {
     showAddProjectModal: false,
     palette: null,
   });
-  useGit.setState({ showCommitGraph: false });
+  useGit.setState({ shownCommitGraph: null });
   useProjects.setState({
     projects: [project('p1'), project('p2')],
     tasksByProject: { p1: [task('a'), task('b'), task('c')], p2: [task('d', 'p2')] },
@@ -159,7 +159,7 @@ describe('commands: what each does', () => {
     ['task.prev', () => expect(active()).toBe('c')],
     ['git.stageAll', () => expect(m.stageAll).toHaveBeenCalledWith('/w/a')],
     ['git.unstageAll', () => expect(m.unstageAll).toHaveBeenCalledWith('/w/a')],
-    ['git.commitGraph', () => expect(useGit.getState().showCommitGraph).toBe(true)],
+    ['git.commitGraph', () => expect(useGit.getState().shownCommitGraph?.projectId).toBe('p1')],
     ['app.settings', () => expect(useUi.getState().showSettings).toBe(true)],
     ['project.openFolder', () => expect(useUi.getState().showAddProjectModal).toBe(true)],
     ['pane.terminal', () => expect(focus.toggleTerminal).toHaveBeenCalledOnce()],
@@ -178,9 +178,18 @@ describe('commands: what each does', () => {
     expect(m.stageAll).not.toHaveBeenCalled();
   });
 
+  it('the commit graph key opens nothing in a plain folder, and still puts away one that is open', () => {
+    useProjects.setState({ projects: [{ ...project('p1'), isGitRepo: false }, project('p2')] });
+    expect(run('git.commitGraph')).toBe(false);
+    expect(useGit.getState().shownCommitGraph).toBeNull();
+    useGit.getState().openCommitGraph('p2');
+    expect(run('git.commitGraph')).toBe(true);
+    expect(useGit.getState().shownCommitGraph).toBeNull();
+  });
+
   it('a key runs its command and is taken; an unbound key is left alone', () => {
     const e = press({ metaKey: true, shiftKey: true, key: 'G', code: 'KeyG' });
-    expect(useGit.getState().showCommitGraph).toBe(true);
+    expect(useGit.getState().shownCommitGraph?.projectId).toBe('p1');
     expect(e.preventDefault).toHaveBeenCalled();
     expect(press({ key: 'q' }).preventDefault).not.toHaveBeenCalled();
   });
@@ -240,8 +249,8 @@ describe('commands: Escape closes only the top-most open thing', () => {
     ],
     [
       'commit graph',
-      () => useGit.setState({ showCommitGraph: true }),
-      () => useGit.getState().showCommitGraph,
+      () => useGit.getState().openCommitGraph('p1'),
+      () => useGit.getState().shownCommitGraph !== null,
     ],
     ['settings', () => useUi.setState({ showSettings: true }), () => ui().showSettings],
     ['task modal', () => useUi.setState({ showTaskModal: true }), () => ui().showTaskModal],
@@ -358,6 +367,16 @@ describe('commands: digit jumps', () => {
     expect(useProjects.getState().activeProjectId).toBe('p2');
     expect(active()).toBe('d');
     expect(run('project.jump.3')).toBe(false);
+  });
+
+  it('project.jump.N goes from one task to the other in one write', () => {
+    const selections: string[] = [];
+    const off = useProjects.subscribe((s) =>
+      selections.push(`${s.activeProjectId}/${s.activeTaskId}`),
+    );
+    run('project.jump.2');
+    off();
+    expect(selections).toEqual(['p2/d']);
   });
 
   it("project.jump.N to a project with no live task leaves an ordinary task's project for its overview", () => {

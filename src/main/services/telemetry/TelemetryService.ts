@@ -4,10 +4,11 @@ import * as path from 'path';
 import * as fs from 'fs';
 import * as crypto from 'crypto';
 import * as os from 'os';
+import { getSystemErrorMap } from 'util';
 import { ErrorThrottle } from './errorThrottle';
 import { writeFileAtomic } from '@main/utils/atomicWrite';
 import { realData, type RealData } from '@main/utils/realData';
-import { scrubText } from './telemetryScrub';
+import { bundleFile, scrubText } from './telemetryScrub';
 import type { DriftReport } from '@main/claudeContract/types';
 import { claudeVersionFor } from '@main/claudeContract/claudeVersions';
 import { bootBucket, countBucket, minutesBucket } from './telemetryBuckets';
@@ -489,7 +490,10 @@ function createPostHogClient(): PostHog {
   });
 }
 
-const scrub = (s: string) => scrubText(s, { home: os.homedir() }).slice(0, MAX_EXCEPTION_LENGTH);
+const ERROR_CODES = new Set([...getSystemErrorMap().values()].map(([name]) => name));
+
+const scrub = (s: string) =>
+  scrubText(s, { home: os.homedir(), errorCodes: ERROR_CODES }).slice(0, MAX_EXCEPTION_LENGTH);
 
 /** The errors whose message holds a program's own words, in which `scrubText`
  *  can't tell a branch or repository name. */
@@ -520,35 +524,66 @@ function stackAfterMessage({ stack = '', message }: Error): string {
 }
 
 /**
- * Every string in an `$exception` event (message, stack frames, paths) scrubbed
- * of user data, a cause's too (`$exception_list` holds the error, then its
- * causes), and only the frames in Dash's code, run from `appRoot`, or Node's:
- * posthog-node attaches the source around each frame whose file it can read,
- * the person's included.
+ * Every string in an `$exception` event (message, properties) scrubbed of user
+ * data, a cause's too (`$exception_list` holds the error, then its causes), and
+ * only the frames in Dash's code, run from `appRoot`, or Node's, each rebuilt
+ * (`ownFrame`).
  */
 export const exceptionScrubber =
   (appRoot: string): BeforeSendFn =>
   (event) => {
     if (event.event !== '$exception' || !event.properties) return event;
-    const list: unknown = event.properties.$exception_list;
-    const properties = Array.isArray(list)
-      ? { ...event.properties, $exception_list: list.map((e) => withOwnFrames(e, appRoot)) }
-      : event.properties;
-    return { ...event, properties: scrubDeep(properties, 0) as typeof event.properties };
+    const { $exception_list: list, ...rest } = event.properties as Record<string, unknown>;
+    const properties = scrubDeep(rest, 0) as Record<string, unknown>;
+    if (Array.isArray(list)) {
+      properties.$exception_list = list.map((e: SentException) => scrubException(e, appRoot));
+    }
+    return { ...event, properties };
   };
 
+/** What Dash sends of a frame posthog-node parsed. */
 interface Frame {
+  platform?: string;
   filename?: string;
+  function?: string;
+  lineno?: number;
+  colno?: number;
+  in_app?: boolean;
+  context_line?: string;
+  pre_context?: string[];
+  post_context?: string[];
 }
 
-function withOwnFrames(exception: { stacktrace?: { frames?: Frame[] } }, appRoot: string) {
-  const { stacktrace } = exception;
-  if (!stacktrace?.frames) return exception;
-  const frames = stacktrace.frames.flatMap((frame) => {
-    const filename = ownFile(frame.filename ?? '', appRoot);
-    return filename ? [{ ...frame, filename }] : [];
-  });
-  return { ...exception, stacktrace: { ...stacktrace, frames } };
+interface SentException {
+  stacktrace?: { type?: string; frames?: Frame[] };
+}
+
+function scrubException({ stacktrace, ...words }: SentException, appRoot: string): SentException {
+  const scrubbed = scrubDeep(words, 0) as SentException;
+  if (!stacktrace?.frames) return scrubbed;
+  const frames = stacktrace.frames.flatMap((frame) => ownFrame(frame, appRoot) ?? []);
+  return { ...scrubbed, stacktrace: { type: stacktrace.type, frames } };
+}
+
+/**
+ * A frame of Dash's code or of Node's, built from the fields named here alone;
+ * null for any other. posthog-node writes a file's folders in forms no path
+ * rule sees: relative to the working directory in `filename`, as dotted words
+ * in `module`. It also attaches the source around each frame whose file it can
+ * read, the person's included.
+ */
+function ownFrame(frame: Frame, appRoot: string): Frame | null {
+  const filename = ownFile(frame.filename ?? '', appRoot);
+  if (!filename) return null;
+  const { platform, lineno, colno, in_app, context_line, pre_context, post_context } = frame;
+  const source = scrubDeep({ context_line, pre_context, post_context }, 0) as Partial<Frame>;
+  return { platform, filename, function: functionName(frame), lineno, colno, in_app, ...source };
+}
+
+/** A frame's function, or posthog-node's `?` for none: it reads a file's path up
+ *  to a ` (` in it (`C:\Program Files (x86)\…`) as the function's name. */
+function functionName({ function: name = '?' }: Frame): string {
+  return /[\\/]/.test(name) ? '?' : scrub(name);
 }
 
 /**
@@ -559,7 +594,9 @@ function withOwnFrames(exception: { stacktrace?: { frames?: Frame[] } }, appRoot
  * they name an address and no file in the checkout.
  */
 function ownFile(filename: string, appRoot: string): string | null {
-  if (/(^|[\\/])app\.asar(\.unpacked)?[\\/]|^node:/.test(filename)) return filename;
+  if (/^node:[\w./-]+$/.test(filename)) return filename;
+  const bundled = bundleFile(filename);
+  if (bundled) return bundled;
   // posthog-node makes a frame's path relative to the working directory.
   const inRoot = path.relative(appRoot, path.resolve(filename)).replace(/\\/g, '/');
   return /^(dist|node_modules)\//.test(inRoot) ? `app:/${inRoot}` : null;

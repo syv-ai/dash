@@ -40,10 +40,10 @@ describe('railParts', () => {
     expect(railParts(noUpstream).sync).toBeNull();
   });
 
-  it("counts the changed files as Files' tab does, staged or not, and hides a zero", () => {
+  it('counts the changed files, a partly staged one once, and hides a zero', () => {
     expect(railParts(status()).changes).toBeNull();
     const files = [file('a.ts'), file('b.ts', true), file('a.ts', true)];
-    expect(railParts(status({ files })).changes).toBe(3);
+    expect(railParts(status({ files })).changes).toBe(2);
   });
 });
 

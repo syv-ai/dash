@@ -7,6 +7,7 @@ import type { ToastPayload } from '@shared/toast';
 // inconsequential for short port labels and keeps tabId/ownership in lockstep).
 import { slugify as slug } from '@shared/slug';
 import { servicePtyId } from '@shared/ptyIds';
+import { failureLine } from '@main/utils/failureLine';
 
 export interface RunnerDeps {
   getTaskPath(taskId: string): string | undefined;
@@ -217,7 +218,10 @@ export class ServiceRunner {
       const { code, stderrTail } = await this.deps.exec(port.stopCommand, cwd);
       if (code !== 0) {
         const title = `Stop command for ${port.label} exited ${code}`;
-        this.deps.toast(serviceError(port, title, stderrTail || undefined));
+        this.deps.toast({
+          ...serviceError(port, title, failureLine(stderrTail) || undefined),
+          whole: stderrTail || undefined,
+        });
         return { ok: false, message: stderrTail ? `${title}: ${stderrTail}` : title };
       }
       return { ok: true };

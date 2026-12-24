@@ -334,7 +334,15 @@ export async function orchestratorUiChecks(ctx) {
   );
   check(reopened, 'orchestrator: Open orchestrator selects it again');
 
-  await inPage(() => window.__dashSmoke.useSettings.getState().setSidebarCollapsed(true));
+  // The app sidebar's own toggle, at rest once its ease is over.
+  const toggled = async (railed) => {
+    await inPage(() => window.__dashSmoke.runCommand('app.toggleSidebar'));
+    return until((want) => {
+      const { motionPhase, shown } = window.__dashSmoke.useLayout.getState();
+      return motionPhase === null && shown.leftRailed === want;
+    }, railed);
+  };
+  await toggled(true);
   const rail = await sidebarFoot(ctx, 'rail');
   check(
     rail && !rail.inScroller && rail.item.bottom <= rail.settings.top + 1,
@@ -344,7 +352,7 @@ export async function orchestratorUiChecks(ctx) {
     rail?.caption === 'or',
     `orchestrator: on the rail, its item carries its initials (${rail?.caption})`,
   );
-  await inPage(() => window.__dashSmoke.useSettings.getState().setSidebarCollapsed(false));
+  await toggled(false);
 
   await inPage(() => window.__dashSmoke.useSettings.getState().setOrchestratorEnabled(false));
   const gone = await until(

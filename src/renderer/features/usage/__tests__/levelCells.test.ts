@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { mergeRateLimits, resetClock, type RateLimits } from '@shared/rateLimits';
+import type { ContextUsage } from '@shared/statusLine';
 import { formatTtr } from '@renderer/lib';
 import { levelCells } from '../levels';
 
@@ -42,6 +43,20 @@ describe('levelCells', () => {
     });
     expect(session?.pct).toBe(0);
     expect(session?.tooltip.lines).toContainEqual({ label: 'Used', value: '0%' });
+  });
+
+  it("names the auto-compact window the share is of, beside the model's", () => {
+    const lines = (usage: ContextUsage) =>
+      levelCells({ contextUsage: usage, showSession: true, showLimits: false, now: 0 })[0]!.tooltip
+        .lines;
+    const usage = { used: 336_000, total: 1_000_000, percentage: 56 };
+    expect(lines({ ...usage, compactWindow: 600_000 })).toEqual([
+      { label: 'Used', value: '56%' },
+      { label: 'Tokens', value: '336k' },
+      { label: 'Auto-compact window', value: 'about 600k' },
+      { label: "Model's window", value: '1M' },
+    ]);
+    expect(lines(usage)?.map((l) => l.label)).not.toContain('Auto-compact window');
   });
 
   it('leaves out what the settings hide, and the limits before the account reports them', () => {

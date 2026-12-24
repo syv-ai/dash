@@ -61,10 +61,10 @@ export function registerGitIpc(): void {
     },
     'git:discardFiles': (_event, args) => discardFiles(args.cwd, args.filePaths),
     'git:gitignoreAdd': (_event, args) => addToGitignore(args.cwd, args.filePath),
-    'git:commitStart': (event, args) => {
+    'git:commitStart': async (event, args) => {
       const requestId = randomBytes(8).toString('hex');
       const wc = event.sender;
-      const commit = streamGitCommit(
+      const commit = await streamGitCommit(
         args.cwd,
         args.message,
         { allowEmpty: args.allowEmpty },
