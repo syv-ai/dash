@@ -75,7 +75,9 @@ import {
 } from '@main/services/review';
 import {
   forgeAccessFor,
-  getGithubCheckoutRepoUrl,
+  getGithubCliStatus,
+  githubCliFailure,
+  readGithubCheckoutRepoUrl,
   getLinkedAdoWorkItem,
   getLinkedGithubIssue,
   readLinkedItems,
@@ -83,6 +85,7 @@ import {
 import { broadcast } from '@main/utils/broadcast';
 import type { HeldTaskNotice } from '@shared/types';
 import type { IpcErrorCode } from '@shared/ipcResponse';
+import { githubCliHost } from '@shared/urls';
 
 /** Kept apart from the capability modules so their tests run on fakes without electron. */
 
@@ -274,7 +277,10 @@ export function taskDeps(): TaskCapabilityDeps {
     },
     linkItems: async (taskId, items) => linkTaskItems(taskId, items),
     getPr: appPrNumbered,
-    ghRepoUrl: getGithubCheckoutRepoUrl,
+    ghRepoUrl: (cwd, remote) =>
+      readGithubCheckoutRepoUrl(cwd).catch(async (err: unknown) => {
+        throw await githubCliFailure(err, () => getGithubCliStatus(githubCliHost(remote)));
+      }),
     systemRead: () => systemHealthService.read(),
     linkedPrs: appLinkedPrs,
     linkPr: appLinkPr,

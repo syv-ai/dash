@@ -21,3 +21,4 @@ Lengths count the text as shown, without inline code's backticks. `releaseNotes.
 - **Terminal:** On Windows, a file's full path (`C:\x\a.ts` or `C:/x/a.ts`) is a link that opens it.
 - **Folds:** a section's content fills the space it opens, with no empty band under it on the way. Nothing to do.
 - **Editor:** Close tab works right after you step from a rendered file to a code file. Nothing to do.
+- **GitHub:** When `gh` can't reach your repository, `dashctl` and PR views give its reason, not a login or another host.

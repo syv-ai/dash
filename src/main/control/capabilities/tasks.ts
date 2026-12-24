@@ -121,8 +121,9 @@ export interface TaskCapabilityDeps {
   linkItems(taskId: string, items: LinkedItem[]): Promise<StoredTask>;
   /** PR `number` of the project as its forge tells it; null when it has none. */
   getPr(projectId: string, number: number): Promise<PullRequestInfo | null>;
-  /** The web URL of the repository gh resolves for checkout `cwd`; null when gh can't say. */
-  ghRepoUrl(cwd: string): Promise<string | null>;
+  /** The web URL of the repository gh resolves for checkout `cwd`, whose origin is `remote`;
+   *  rejects with why gh couldn't say (offline, signed out, no remote on a host it knows). */
+  ghRepoUrl(cwd: string, remote: string | null): Promise<string | null>;
   /** A fresh reading of every running session's memory and processes; rejects when there is none. */
   systemRead(): Promise<SystemReport>;
   /** The PRs linked to the task beyond its branch's own, newest link first. */
@@ -409,21 +410,23 @@ function workItemRef(project: Project, id: number): LinkedAdoWorkItem {
 /**
  * The web page of the GitHub repository the checkout at `cwd` takes issues
  * and PRs from: the one gh resolves (upstream's in a fork, where gh looks a
- * number up), else a github.com remote's. Neither, and Dash can't tell: any
- * other host may not be GitHub at all, so no pasted URL is taken as the
- * project's.
+ * number up), else a github.com remote's. Neither, and it fails for gh's own
+ * reason (offline, signed out, no remote on a host it knows): any other host
+ * may not be GitHub at all, so no pasted URL is taken as the project's.
  */
 async function githubRepoOf(
   project: Project,
   cwd: string,
   deps: Pick<TaskCapabilityDeps, 'ghRepoUrl'>,
 ): Promise<string> {
-  const repo = (await deps.ghRepoUrl(cwd)) ?? githubRepoUrl(project.gitRemote);
+  const ofOrigin = githubRepoUrl(project.gitRemote);
+  const repo =
+    (await deps.ghRepoUrl(cwd, project.gitRemote).catch((err: unknown) => {
+      if (ofOrigin) return null;
+      throw err;
+    })) ?? ofOrigin;
   if (!repo) {
-    throw new ControlError(
-      400,
-      `Dash couldn't tell ${project.name}'s GitHub repository: check gh is signed in for its host (gh auth status)`,
-    );
+    throw new ControlError(400, `gh names no GitHub repository for ${project.name}`);
   }
   return repo;
 }

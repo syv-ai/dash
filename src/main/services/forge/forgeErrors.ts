@@ -1,7 +1,9 @@
 import { IpcError } from '@main/utils/errors';
 import { AdoRequestError } from './adoApi';
 import { AzSignedOutError, isAdoAuthRefusal } from './adoErrors';
-import type { GhCliStatus } from './githubCli';
+
+/** Whether `gh` can act for the person (see `getGithubCliStatus`). */
+export type GhCliStatus = 'signed-in' | 'signed-out' | 'missing' | 'unknown';
 
 /** Azure DevOps refused the project's PAT (`isAdoAuthRefusal`: expired,
  *  revoked, or without access to the repository). `UNAUTHORIZED` over IPC, so the renderer can offer
@@ -76,12 +78,18 @@ export function ghExitLine(err: unknown): string | null {
   return line || `gh exited with status ${code}`;
 }
 
+/** gh's own refusal of a call (offline, no such repository) or its timeout as
+ *  `REMOTE`, answered rather than reported: it is GitHub's answer, not a bug;
+ *  anything else as it is. */
+export function ghRefusal(err: unknown): unknown {
+  const exit = ghExitLine(err);
+  return exit === null ? err : new IpcError(exit, 'REMOTE');
+}
+
 /** `err` as why gh couldn't do a call, when its login check (asked only now that
- *  the call failed) says it has no login or isn't there. Else gh's own refusal
- *  (offline, no such repository) or its timeout as `REMOTE`, answered rather than reported:
- *  it is GitHub's answer, not a bug; anything else as it is. The check's exit
- *  status decides, never the call's error: one in a deleted checkout is
- *  ENOENT too, with gh installed. */
+ *  the call failed) says it has no login or isn't there; else `ghRefusal`. The
+ *  check's exit status decides, never the call's error: one in a deleted
+ *  checkout is ENOENT too, with gh installed. */
 export async function githubCliFailure(
   err: unknown,
   cliStatus: () => Promise<GhCliStatus>,
@@ -89,6 +97,5 @@ export async function githubCliFailure(
   const status = await cliStatus();
   if (status === 'signed-out') return new GithubSignedOutError();
   if (status === 'missing') return new GithubCliMissingError();
-  const exit = ghExitLine(err);
-  return exit === null ? err : new IpcError(exit, 'REMOTE');
+  return ghRefusal(err);
 }
