@@ -1,4 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
+import { pinPlatform } from '@shared/__tests__/helpers/platform';
 import { PtyRegistry, type PtyKind } from '../PtyRegistry';
 
 // No windows under test (utils/__mocks__/broadcast.ts).
@@ -92,6 +93,8 @@ describe('listForTask', () => {
 });
 
 describe("a kind's rules", () => {
+  pinPlatform('linux');
+
   it('a page reload ends what no later page re-adopts: attach clients and generators', () => {
     const { ptys, spawn } = registry();
     const page = { send: vi.fn(), isDestroyed: () => false };

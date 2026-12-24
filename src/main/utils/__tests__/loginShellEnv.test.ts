@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { windowsLacks } from '@shared/__tests__/helpers/platform';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
@@ -33,7 +34,7 @@ afterEach(() => {
   fs.rmSync(tmp, { recursive: true, force: true });
 });
 
-describe.skipIf(process.platform === 'win32')('loginShellEnv', () => {
+describe.skipIf(windowsLacks('a login shell'))('loginShellEnv', () => {
   it("takes PATH and VISUAL from the profile's environment, past what it prints", () => {
     const shell = fakeShell(
       "echo 'PATH=/from/motd'\nexport PATH=/a:/b VISUAL='code --wait' EDITOR=vim",

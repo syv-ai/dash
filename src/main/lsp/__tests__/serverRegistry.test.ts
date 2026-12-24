@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { windowsLacks } from '@shared/__tests__/helpers/platform';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
@@ -112,7 +113,7 @@ describe('serverRegistry', () => {
     expect(fs.existsSync(resolution.launch.args[0] ?? '')).toBe(true);
   });
 
-  it('finds PATH servers and reports the ones it can’t', () => {
+  it.skipIf(windowsLacks('file modes'))('finds PATH servers and reports the ones it can’t', () => {
     const bin = path.join(tmp, 'bin');
     write(path.join(bin, 'gopls'), '#!/bin/sh\n', 0o755);
     write(path.join(bin, 'rust-analyzer'), 'not executable', 0o644);

@@ -1,6 +1,8 @@
+import * as os from 'os';
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { ptyRegistry } from '../PtyRegistry';
 import { startCommandPty } from '../shellPty';
+import { nodeScript } from './helpers/nodeScript';
 
 // No windows under test (utils/__mocks__/broadcast.ts).
 vi.mock('@main/utils/broadcast');
@@ -21,9 +23,8 @@ describe('startCommandPty onExit hook', () => {
     await startCommandPty({
       kind: 'service',
       id: 'service:t1:quick',
-      command: '/bin/sh',
-      args: ['-c', 'exit 0'],
-      cwd: '/tmp',
+      ...nodeScript(''),
+      cwd: os.tmpdir(),
       cols: 80,
       rows: 24,
       env: {},
@@ -41,9 +42,8 @@ describe('startCommandPty onExit hook', () => {
     await startCommandPty({
       kind: 'service',
       id: 'service:t1:long',
-      command: '/bin/sh',
-      args: ['-c', 'sleep 30'],
-      cwd: '/tmp',
+      ...nodeScript('setTimeout(() => {}, 30_000)'),
+      cwd: os.tmpdir(),
       cols: 80,
       rows: 24,
       env: {},
@@ -52,7 +52,7 @@ describe('startCommandPty onExit hook', () => {
       featureId: 'ports',
       onExit,
     });
-    await new Promise((r) => setTimeout(r, 300)); // let the shell start
+    await new Promise((r) => setTimeout(r, 300)); // let it start
     void ptyRegistry.kill('service:t1:long');
     await new Promise((r) => setTimeout(r, 500)); // give a stray onExit time to fire
     expect(onExit).not.toHaveBeenCalled();

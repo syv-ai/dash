@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { pinPlatform } from '@shared/__tests__/helpers/platform';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
@@ -37,6 +38,8 @@ vi.mock('../SupervisorService', () => ({
   DispatchError: sup.DispatchError,
   supervisorService: sup,
 }));
+
+pinPlatform('linux');
 
 const tasks = new Map<string, Task>();
 /** Tasks whose rows were marked stopped (markTaskSessionStopped). */

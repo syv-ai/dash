@@ -2,8 +2,9 @@ import type { BrowserWindow } from 'electron';
 import { mkdtempSync, realpathSync, symlinkSync, writeFileSync } from 'fs';
 import { tmpdir } from 'os';
 import { join } from 'path';
+import { pathToFileURL } from 'url';
 import { describe, expect, it, vi } from 'vitest';
-import type { LinkOutcome } from '@shared/links';
+import { linkPlatform, type LinkOutcome } from '@shared/links';
 import { createLinkOpener, type LinkOpenerDeps } from '../linkOpener';
 
 const WIN = { id: 1 } as unknown as BrowserWindow;
@@ -435,10 +436,13 @@ describe('open: a link whose text names another target, asked by main, which kno
     const dir = realpathSync(mkdtempSync(join(tmpdir(), 'dash-links-')));
     writeFileSync(join(dir, 'x.pdf'), '');
     symlinkSync(join(dir, 'x.pdf'), join(dir, 'notes.txt'));
-    const { opener, calls } = harness({ realpath: (p) => realpathSync.native(p) });
+    const { opener, calls } = harness({
+      realpath: (p) => realpathSync.native(p),
+      platform: linkPlatform(process.platform),
+    });
     opener.setSettings({ alwaysOpenFileTypes: ['pdf'] });
     const notes = join(dir, 'notes.txt');
-    const outcome = await opener.open({ url: `file://${notes}`, text: notes });
+    const outcome = await opener.open({ url: pathToFileURL(notes).href, text: notes });
     expect(textAsk(outcome)).toMatchObject({
       kind: 'text',
       destination: 'file',

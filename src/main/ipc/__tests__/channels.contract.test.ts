@@ -271,7 +271,11 @@ describe('IPC channel set', () => {
     await registerMain();
   }, 60_000);
 
-  afterAll(() => rmSync(rec.userData, { recursive: true, force: true }));
+  afterAll(async () => {
+    // Windows deletes no open file.
+    (await import('@main/db')).databaseService.close();
+    rmSync(rec.userData, { recursive: true, force: true });
+  });
 
   it('passes every contract channel through the preload', () => {
     expect(threw).toEqual([]);

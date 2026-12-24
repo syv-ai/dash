@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { windowsLacks } from '@shared/__tests__/helpers/platform';
 import { execFileSync } from 'child_process';
 import * as fs from 'fs';
 import * as os from 'os';
@@ -76,7 +77,7 @@ describe('the editor files', () => {
     expect(fs.readdirSync(repo).sort()).toEqual(['.git', 'a.txt']);
   });
 
-  it.runIf(process.platform !== 'win32')(
+  it.skipIf(windowsLacks('file modes'))(
     "keeps an existing file's mode, so a script stays executable",
     async () => {
       fs.chmodSync(file('a.txt'), 0o755);

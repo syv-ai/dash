@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { windowsLacks } from '@shared/__tests__/helpers/platform';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
@@ -36,13 +37,20 @@ describe('tokens', () => {
     expect(verify(tokenFor(orchestrator) + '00', orchestrator)).toBe(false);
   });
 
-  it('writes the secret 0600 and keeps it across a re-init', () => {
+  it('writes the secret and keeps it across a re-init', () => {
     const { secret } = controlPaths(userData);
-    expect(fs.statSync(secret).mode & 0o777).toBe(0o600);
     expect(fs.readFileSync(secret, 'utf8')).toMatch(/^[0-9a-f]{64}$/);
     const before = tokenFor(task);
     initTokens(userData);
     expect(tokenFor(task)).toBe(before);
+  });
+
+  it.skipIf(windowsLacks('file modes'))('keeps both files to the user (0600)', () => {
+    const { secret, orchestratorToken } = controlPaths(userData);
+    setOrchestratorFile(true);
+    for (const file of [secret, orchestratorToken]) {
+      expect(fs.statSync(file).mode & 0o777).toBe(0o600);
+    }
   });
 
   it('a different secret mints different tokens', () => {
@@ -56,11 +64,10 @@ describe('tokens', () => {
     }
   });
 
-  it('writes and removes the orchestrator token file (0600)', () => {
+  it('writes and removes the orchestrator token file', () => {
     const file = controlPaths(userData).orchestratorToken;
     setOrchestratorFile(true);
     expect(fs.readFileSync(file, 'utf8').trim()).toBe(tokenFor(orchestrator));
-    expect(fs.statSync(file).mode & 0o777).toBe(0o600);
     setOrchestratorFile(false);
     expect(fs.existsSync(file)).toBe(false);
   });

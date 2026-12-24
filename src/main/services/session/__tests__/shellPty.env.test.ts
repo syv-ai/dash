@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { pinPlatform } from '@shared/__tests__/helpers/platform';
 import * as os from 'os';
 import * as path from 'path';
 import { getWorktreePortEnv } from '@main/services/ports';
@@ -58,6 +59,8 @@ beforeEach(() => {
 });
 
 describe('a shell', () => {
+  pinPlatform('linux');
+
   it("spawns with no host terminal's identity or Electron's flags, and with Dash's own env", async () => {
     vi.stubEnv('SHELL', '/bin/zsh');
     vi.stubEnv('WARP_SESSION_ID', 'w1');

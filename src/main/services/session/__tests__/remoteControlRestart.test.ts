@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { pinPlatform } from '@shared/__tests__/helpers/platform';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
@@ -40,6 +41,8 @@ vi.mock('@main/services/claude/claudeCli', () => ({
   requireSupportedClaude: async () => {},
 }));
 import '../TaskSessionService';
+
+pinPlatform('linux');
 
 interface Job {
   id: string;

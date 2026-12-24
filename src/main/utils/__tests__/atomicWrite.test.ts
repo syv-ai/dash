@@ -2,6 +2,7 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { windowsLacks } from '@shared/__tests__/helpers/platform';
 import { writeFileAtomic, writeFileAtomicAsync } from '../atomicWrite';
 
 let dir: string;
@@ -29,7 +30,7 @@ describe.each(writers)('%s', (_name, write) => {
     expect(fs.readdirSync(dir)).toEqual(['a.json']);
   });
 
-  it.runIf(process.platform !== 'win32')('applies the mode despite the umask', async () => {
+  it.skipIf(windowsLacks('file modes'))('applies the mode despite the umask', async () => {
     const file = path.join(dir, 'run');
     const prev = process.umask(0o077);
     try {

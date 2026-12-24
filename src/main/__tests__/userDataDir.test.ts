@@ -72,9 +72,10 @@ describe('dataFolder', () => {
   });
 
   it('lets DASH_USER_DATA_DIR name any other folder, packaged or not', () => {
-    const env = { DASH_USER_DATA_DIR: '/tmp/dash-b' };
-    expect(folder({ env })).toEqual({ dir: '/tmp/dash-b', realData: 'off' });
-    expect(folder({ env, isPackaged: true })).toEqual({ dir: '/tmp/dash-b', realData: 'off' });
+    const dir = path.resolve('/tmp/dash-b');
+    const env = { DASH_USER_DATA_DIR: dir };
+    expect(folder({ env })).toEqual({ dir, realData: 'off' });
+    expect(folder({ env, isPackaged: true })).toEqual({ dir, realData: 'off' });
     expect(folder({ env: { DASH_USER_DATA_DIR: 'data' } })).toEqual({
       dir: path.resolve('data'),
       realData: 'off',
@@ -138,8 +139,9 @@ describe("dataFolder on another spelling of the installed app's folder", () => {
   });
 
   it('keeps case on Linux, whose volumes tell cases apart', () => {
-    expect(canonicalDir('/nowhere/Dash', 'linux')).toBe('/nowhere/Dash');
-    expect(canonicalDir('/nowhere/Dash', 'darwin')).toBe('/nowhere/dash');
+    const dir = path.resolve('/nowhere/Dash');
+    expect(canonicalDir(dir, 'linux')).toBe(dir);
+    expect(canonicalDir(dir, 'darwin')).toBe(dir.toLowerCase());
   });
 });
 

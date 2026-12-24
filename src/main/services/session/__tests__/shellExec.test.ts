@@ -1,5 +1,6 @@
 import { EventEmitter } from 'node:events';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { pinPlatform } from '@shared/__tests__/helpers/platform';
 
 type Child = EventEmitter & {
   pid: number;
@@ -30,6 +31,9 @@ vi.mock('child_process', () => ({
 vi.mock('@main/services/claude', () => ({ stripHostTerminalEnv: (env: unknown) => env }));
 
 import { execViaShell } from '../shellExec';
+
+// Windows ends the tree with taskkill, which killTree's own tests cover.
+pinPlatform('linux');
 
 const child = () => fake.child as Child;
 

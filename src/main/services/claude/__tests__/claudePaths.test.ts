@@ -63,8 +63,8 @@ describe('claudeConfigDir / claudeProjectDir', () => {
     expect(claudeProjectDir('/repo')).toBe(path.join(os.homedir(), '.claude', 'projects', '-repo'));
 
     process.env.CLAUDE_CONFIG_DIR = '/srv/tenant-a';
-    expect(claudeProjectDir('/repo')).toBe('/srv/tenant-a/projects/work');
-    expect(claudeProjectDir('/elsewhere')).toBe('/srv/tenant-a/projects/work');
+    expect(claudeProjectDir('/repo')).toBe(path.normalize('/srv/tenant-a/projects/work'));
+    expect(claudeProjectDir('/elsewhere')).toBe(path.normalize('/srv/tenant-a/projects/work'));
   });
 
   it.each(['', 'has space', '../up', 'con', 'a'.repeat(65)])(
@@ -72,7 +72,7 @@ describe('claudeConfigDir / claudeProjectDir', () => {
     (name) => {
       process.env.CLAUDE_CONFIG_DIR = '/srv/tenant-a';
       process.env.CLAUDE_CODE_PROJECT_DIR_NAME = name;
-      expect(claudeProjectDir('/repo')).toBe('/srv/tenant-a/projects/-repo');
+      expect(claudeProjectDir('/repo')).toBe(path.normalize('/srv/tenant-a/projects/-repo'));
     },
   );
 
@@ -80,7 +80,7 @@ describe('claudeConfigDir / claudeProjectDir', () => {
     delete process.env.CLAUDE_CONFIG_DIR;
     expect(claudeStateFile()).toBe(path.join(os.homedir(), '.claude.json'));
     process.env.CLAUDE_CONFIG_DIR = '/srv/tenant-a';
-    expect(claudeStateFile()).toBe('/srv/tenant-a/.claude.json');
+    expect(claudeStateFile()).toBe(path.normalize('/srv/tenant-a/.claude.json'));
   });
 
   it('defaults to ~/.claude', () => {
@@ -98,13 +98,13 @@ describe('claudeConfigDir / claudeProjectDir', () => {
   it('places a cwd under <config dir>/projects/<encoded>', () => {
     process.env.CLAUDE_CONFIG_DIR = '/tmp/alt-claude';
     expect(claudeProjectDir('/repo/.claude/worktrees/x')).toBe(
-      '/tmp/alt-claude/projects/-repo--claude-worktrees-x',
+      path.normalize('/tmp/alt-claude/projects/-repo--claude-worktrees-x'),
     );
   });
 
   it('places user settings under the config dir', () => {
     process.env.CLAUDE_CONFIG_DIR = '/tmp/alt-claude';
-    expect(claudeUserSettingsFile()).toBe('/tmp/alt-claude/settings.json');
+    expect(claudeUserSettingsFile()).toBe(path.normalize('/tmp/alt-claude/settings.json'));
     delete process.env.CLAUDE_CONFIG_DIR;
     expect(claudeUserSettingsFile()).toBe(path.join(os.homedir(), '.claude', 'settings.json'));
   });

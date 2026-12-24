@@ -2,6 +2,6 @@
 scripts/guard/baseline.json merge=baseline
 # Branches each add their own line, so a rebase keeps both sides instead of conflicting; a line one side rewrote stays twice and is removed by hand.
 release-notes/unreleased.md merge=union
-# Shell scripts git runs: sh fails on the CRLF a Windows checkout would give them.
-scripts/hooks/pre-commit text eol=lf
-.husky/pre-commit text eol=lf
+# LF in every checkout: prettier checks for it, sh fails on the CRLF a Windows
+# checkout would give a script, and tests compare files with text they build.
+* text=auto eol=lf

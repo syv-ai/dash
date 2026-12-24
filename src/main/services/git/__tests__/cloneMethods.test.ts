@@ -1,3 +1,4 @@
+import * as path from 'path';
 import { describe, it, expect } from 'vitest';
 import { CLONE_METHODS, getCloneMethod } from '@shared/cloneMethods';
 import { buildSourceCommand } from '../cloneMethods';
@@ -24,10 +25,10 @@ describe('clone methods registry', () => {
       name: 'repo',
     });
     expect(cmd).toEqual({
-      command: ['git', 'clone', 'https://github.com/u/repo.git', '/tmp/p/repo'],
+      command: ['git', 'clone', 'https://github.com/u/repo.git', path.join('/tmp/p', 'repo')],
       cwd: '/tmp/p',
       detect: 'dest',
-      dest: '/tmp/p/repo',
+      dest: path.join('/tmp/p', 'repo'),
     });
   });
 
@@ -52,10 +53,10 @@ describe('clone methods registry', () => {
       name: 'svc',
     });
     expect(cmd).toEqual({
-      command: ['copier', 'copy', 'gh:org/template', '/tmp/p/svc'],
+      command: ['copier', 'copy', 'gh:org/template', path.join('/tmp/p', 'svc')],
       cwd: '/tmp/p',
       detect: 'dest',
-      dest: '/tmp/p/svc',
+      dest: path.join('/tmp/p', 'svc'),
     });
   });
 });

@@ -29,9 +29,9 @@ const noCheckout = () => null;
 
 describe('expandUserPath', () => {
   it('expands ~ and normalises', () => {
-    expect(expandUserPath('~', '/home/me')).toBe('/home/me');
-    expect(expandUserPath(' ~/code/x/ ', '/home/me')).toBe('/home/me/code/x');
-    expect(expandUserPath('/a/b/../c')).toBe('/a/c');
+    expect(expandUserPath('~', '/home/me')).toBe(path.normalize('/home/me'));
+    expect(expandUserPath(' ~/code/x/ ', '/home/me')).toBe(path.normalize('/home/me/code/x'));
+    expect(expandUserPath('/a/b/../c')).toBe(path.normalize('/a/c'));
     expect(expandUserPath('~\\code', '/home/me', true)).toBe(path.join('/home/me', 'code'));
   });
 

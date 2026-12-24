@@ -1,3 +1,4 @@
+import './monacoOnPosix';
 import { URI } from 'monaco-editor/esm/vs/base/common/uri.js';
 import { ILanguageService } from 'monaco-editor/esm/vs/editor/common/languages/language.js';
 import {

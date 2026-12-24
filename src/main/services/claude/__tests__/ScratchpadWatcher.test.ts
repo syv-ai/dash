@@ -36,7 +36,7 @@ describe('ScratchpadWatcher', () => {
       session_id: 'abc',
       scratchpad_dir: '/custom/claude-1/-r-wt/abc/scratchpad',
     });
-    expect(watcher.dirFor('t1')).toBe('/custom/claude-1/-r-wt/abc/scratchpad');
+    expect(watcher.dirFor('t1')).toBe(path.normalize('/custom/claude-1/-r-wt/abc/scratchpad'));
     expect(sent).toEqual(['t1']);
   });
 
@@ -54,7 +54,7 @@ describe('ScratchpadWatcher', () => {
     tasks.t3 = { path: '/r', sessionId: null };
     watcher.note('t3', { session_id: 'q', scratchpad_dir: '/nowhere/q/scratchpad' });
     expect(await watcher.read('t3')).toEqual({
-      dir: '/nowhere/q/scratchpad',
+      dir: path.normalize('/nowhere/q/scratchpad'),
       jobId: null,
       exists: false,
       listing: { files: [], dirs: [] },
@@ -68,7 +68,7 @@ describe('ScratchpadWatcher', () => {
     try {
       tasks.t4 = { path: '/r', sessionId: 's4', jobId: 'job4' };
       watcher.note('t4', { session_id: 's4', scratchpad_dir: '/t/s4/scratchpad' });
-      expect(watcher.dirFor('t4')).toBe('/t/s4/scratchpad');
+      expect(watcher.dirFor('t4')).toBe(path.normalize('/t/s4/scratchpad'));
       mkdirSync(path.join(config, 'jobs/job4'), { recursive: true });
       sent.length = 0;
       watcher.note('t4', { session_id: 's4', scratchpad_dir: '/t/s4/scratchpad' });

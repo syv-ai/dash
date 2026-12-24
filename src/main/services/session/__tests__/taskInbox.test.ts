@@ -26,7 +26,9 @@ async function inboxServer(
   // Short path: unix socket paths are capped near 104 bytes on macOS.
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ib-'));
   dirs.push(dir);
-  const socket = path.join(dir, 's.sock');
+  // Windows listens on a named pipe, not a file.
+  const socket =
+    process.platform === 'win32' ? `\\\\.\\pipe\\${path.basename(dir)}` : path.join(dir, 's.sock');
   const connections: string[] = [];
   const server = net.createServer((conn) => {
     const i = connections.push('') - 1;

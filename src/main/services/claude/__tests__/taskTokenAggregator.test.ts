@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import * as fs from 'fs';
 import * as path from 'path';
 import * as os from 'os';
@@ -13,17 +13,18 @@ import { computeCostUsd } from '../claudePricing';
 import type { ParsedSessionMessage } from '@shared/sessionTypes';
 
 let tmpHome: string;
-const ORIGINAL_HOME = process.env.HOME;
 const ORIGINAL_CONFIG_DIR = process.env.CLAUDE_CONFIG_DIR;
 
 beforeEach(() => {
   tmpHome = fs.mkdtempSync(path.join(os.tmpdir(), 'dash-tokens-'));
-  process.env.HOME = tmpHome;
+  // os.homedir() reads the one on POSIX, the other on Windows.
+  vi.stubEnv('HOME', tmpHome);
+  vi.stubEnv('USERPROFILE', tmpHome);
   delete process.env.CLAUDE_CONFIG_DIR;
 });
 
 afterEach(() => {
-  process.env.HOME = ORIGINAL_HOME;
+  vi.unstubAllEnvs();
   if (ORIGINAL_CONFIG_DIR === undefined) delete process.env.CLAUDE_CONFIG_DIR;
   else process.env.CLAUDE_CONFIG_DIR = ORIGINAL_CONFIG_DIR;
   fs.rmSync(tmpHome, { recursive: true, force: true });

@@ -88,6 +88,7 @@ const onPlatform = (platform: NodeJS.Platform) =>
 beforeAll(() => vi.useFakeTimers({ toFake: ['Date'] }));
 afterAll(() => vi.useRealTimers());
 beforeEach(() => {
+  onPlatform('linux');
   fake.calls = [];
   fake.end = { exit: 0 };
   forgetAzAnswers();

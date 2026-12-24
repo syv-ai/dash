@@ -35,9 +35,9 @@ describe('pruneDist', () => {
     const removed = pruneDist(join(root, 'dist'), join(root, 'src'));
 
     expect(removed.sort()).toEqual([
-      'main/gone/old.js',
-      'shared/ipc/contract.js',
-      'shared/ipc/contract.js.map',
+      join('main', 'gone', 'old.js'),
+      join('shared', 'ipc', 'contract.js'),
+      join('shared', 'ipc', 'contract.js.map'),
     ]);
     expect(existsSync(join(root, 'dist/shared/ipc/contracts/index.js'))).toBe(true);
     expect(existsSync(join(root, 'dist/main/a.js'))).toBe(true);

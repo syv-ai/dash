@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { windowsLacks } from '@shared/__tests__/helpers/platform';
 import { execFileSync } from 'child_process';
 import * as fs from 'fs';
 import * as os from 'os';
@@ -172,8 +173,7 @@ describe('searchPlainFolder', () => {
     ]);
   });
 
-  // Windows makes a symlink only with Developer Mode or elevation.
-  it.skipIf(process.platform === 'win32')(
+  it.skipIf(windowsLacks('symlinks without Developer Mode or elevation'))(
     'never reads through a link to a file outside the folder; a link inside it is read',
     async () => {
       const root = path.join(outside, 'scratch');

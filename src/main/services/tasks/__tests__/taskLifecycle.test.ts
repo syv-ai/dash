@@ -643,7 +643,8 @@ describe('deleteTask', () => {
 
   it('holds no ports.json watch on the worktree while removing it, even one a ports hold arms mid-delete', async () => {
     seedTask({ id: 'held', path: '/wt/held' });
-    const onWorktree = () => folderWatches.open.filter((dir) => dir.startsWith('/wt/held/'));
+    const onWorktree = () =>
+      folderWatches.open.filter((dir) => dir.startsWith(path.normalize('/wt/held/')));
     portsConfigWatcher.watch('held', '/wt/held');
     expect(onWorktree()).toHaveLength(1);
     let openAtRemoval: string[] = [];
@@ -660,7 +661,7 @@ describe('deleteTask', () => {
 
   it("forgets the task's scratchpad and closes its watch", async () => {
     seedTask();
-    const scratch = '/tmp/claude-1/-wt-x/s1/scratchpad';
+    const scratch = path.normalize('/tmp/claude-1/-wt-x/s1/scratchpad');
     scratchpadWatcher.note('del', { session_id: 's1', scratchpad_dir: scratch });
     scratchpadWatcher.watch('del');
     expect(folderWatches.open).toContain(scratch);

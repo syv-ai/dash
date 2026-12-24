@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { windowsLacks } from '@shared/__tests__/helpers/platform';
 import { execFileSync } from 'child_process';
 import { EventEmitter } from 'events';
 import fs from 'fs';
@@ -22,6 +23,8 @@ let activity: Record<string, ActivityInfo>;
 let service: CpuBudgetService;
 
 beforeEach(() => {
+  // Its hook is written on macOS and Linux only.
+  Object.defineProperty(process, 'platform', { ...platform, value: 'linux' });
   vi.useFakeTimers();
   dir = fs.mkdtempSync(path.join(os.tmpdir(), "dash's budget-"));
   file = path.join(dir, 'session-env', 'cpu-budget.sh');
@@ -192,7 +195,7 @@ describe('CpuBudgetService', () => {
   });
 });
 
-describe('a command in a session with the hook', () => {
+describe.skipIf(windowsLacks('the budget hook'))('a command in a session with the hook', () => {
   /** What Claude Code does: the hook once, its file before each command. */
   const session = () => {
     const envFile = path.join(dir, 'env.sh');

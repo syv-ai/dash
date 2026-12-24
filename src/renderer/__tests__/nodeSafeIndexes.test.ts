@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { readFileSync, readdirSync } from 'node:fs';
-import { join, relative, resolve } from 'node:path';
+import { join, relative, resolve, sep } from 'node:path';
 
 // An index.ts of a feature, a store or a ui layer is Node-safe: a store
 // test or a boot module that imports it loads no module that needs a browser.
@@ -16,7 +16,7 @@ const NODE_SAFE_INDEX =
   /^src\/renderer\/((features|state)\/[^/]+|ui\/(primitives|components|blocks|hooks))\/index\.ts$/;
 
 const sources = (readdirSync(RENDERER, { recursive: true }) as string[])
-  .map((f) => relative(ROOT, join(RENDERER, f)))
+  .map((f) => relative(ROOT, join(RENDERER, f)).split(sep).join('/'))
   .filter((f) => /\.tsx?$/.test(f) && !/(^|\/)__tests__\//.test(f));
 
 /** Every browser-only specifier a renderer file imports, statically or dynamically. */
@@ -64,7 +64,7 @@ describe('the Node-safe indexes', () => {
   });
 
   it.each(indexes)('%s loads under Node with no browser-only module', async (file) => {
-    await expect(import(join(ROOT, file))).resolves.toBeDefined();
+    await expect(import(`${ROOT.split(sep).join('/')}/${file}`)).resolves.toBeDefined();
     expect(loaded).toEqual([]);
   });
 

@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { pinPlatform } from '@shared/__tests__/helpers/platform';
 
 // The service runs the CLI through execCli; each test queues responses per
 // invocation.
@@ -54,6 +55,8 @@ import * as path from 'path';
 import { supervisorService, DispatchError } from '../SupervisorService';
 import { remoteControlService } from '../RemoteControlService';
 import { RESOLVE_SESSION_BUDGET_MS } from '../cliTimeouts';
+
+pinPlatform('linux');
 
 const listing = (rows: unknown[]) => ({ stdout: JSON.stringify(rows) });
 

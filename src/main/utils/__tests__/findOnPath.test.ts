@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { windowsLacks } from '@shared/__tests__/helpers/platform';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
@@ -19,18 +20,21 @@ afterEach(() => {
   fs.rmSync(tmp, { recursive: true, force: true });
 });
 
-describe.skipIf(process.platform === 'win32')('findOnPath', () => {
-  it('finds the first executable file, skipping empty entries, folders and plain files', () => {
-    const plain = path.join(tmp, 'plain');
-    const folder = path.join(tmp, 'folder');
-    const bin = path.join(tmp, 'bin');
-    write(path.join(plain, 'tool'), 0o644);
-    fs.mkdirSync(path.join(folder, 'tool'), { recursive: true });
-    write(path.join(bin, 'tool'), 0o755);
-    const pathEnv = ['', path.join(tmp, 'nope'), plain, folder, bin].join(':');
-    expect(findOnPath('tool', pathEnv, 'linux')).toBe(path.join(bin, 'tool'));
-    expect(findOnPath('other', pathEnv, 'linux')).toBeNull();
-  });
+describe('findOnPath', () => {
+  it.skipIf(windowsLacks('file modes'))(
+    'finds the first executable file, skipping empty entries, folders and plain files',
+    () => {
+      const plain = path.join(tmp, 'plain');
+      const folder = path.join(tmp, 'folder');
+      const bin = path.join(tmp, 'bin');
+      write(path.join(plain, 'tool'), 0o644);
+      fs.mkdirSync(path.join(folder, 'tool'), { recursive: true });
+      write(path.join(bin, 'tool'), 0o755);
+      const pathEnv = ['', path.join(tmp, 'nope'), plain, folder, bin].join(':');
+      expect(findOnPath('tool', pathEnv, 'linux')).toBe(path.join(bin, 'tool'));
+      expect(findOnPath('other', pathEnv, 'linux')).toBeNull();
+    },
+  );
 
   it('looks for the .exe, then the .cmd shim, on Windows', () => {
     write(path.join(tmp, 'a', 'code.cmd'), 0o755);

@@ -14,7 +14,7 @@ afterEach(() => fs.rmSync(dir, { recursive: true, force: true }));
 const run = (line: string, env: Record<string, string>) =>
   execFileSync('sh', ['-c', envFileHook(line).command], {
     cwd: dir,
-    env: { PATH: '/usr/bin:/bin', ...env },
+    env: { PATH: process.env.PATH, ...env },
   });
 
 describe('envFileHook', () => {

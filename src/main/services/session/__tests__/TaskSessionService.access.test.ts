@@ -1,3 +1,4 @@
+import * as path from 'path';
 import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest';
 import type { Task } from '@shared/types';
 import { PtyRegistry } from '../PtyRegistry';
@@ -188,9 +189,11 @@ describe('the hooks on its Bash commands', () => {
     };
     return (hooks?.SessionStart ?? []).flatMap((entry) => entry.hooks.map((h) => h.command));
   };
-  const budget = expect.stringContaining('/u/my data/session-env/cpu-budget.sh');
+  const budget = expect.stringContaining(path.normalize('/u/my data/session-env/cpu-budget.sh'));
 
-  const priority = expect.stringContaining('/u/my data/session-env/command-priority.sh');
+  const priority = expect.stringContaining(
+    path.normalize('/u/my data/session-env/command-priority.sh'),
+  );
 
   it.each([
     ['darwin', [priority]],

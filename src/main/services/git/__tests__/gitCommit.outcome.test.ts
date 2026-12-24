@@ -3,6 +3,7 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { windowsLacks } from '@shared/__tests__/helpers/platform';
 import type { CommitClose } from '@shared/git';
 import { gitHost } from '../GitHost';
 import { streamGitCommit } from '../gitCommit';
@@ -95,7 +96,7 @@ describe('a cancelled commit', () => {
 });
 
 // On Windows taskkill ends the tree, which killTree's own tests cover.
-describe.skipIf(process.platform === 'win32')('a cancel', () => {
+describe.skipIf(windowsLacks('signals'))('a cancel', () => {
   /** The hook writes the pid of what it started here. */
   const pid = () => Number(fs.readFileSync(path.join(repo, 'child-pid'), 'utf8'));
   const runs = () => {

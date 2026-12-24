@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { pinPlatform } from '@shared/__tests__/helpers/platform';
 import authStatus from '@main/claudeContract/__tests__/fixtures/auth-status-2.1.353.json';
 
 type Answer = { stdout?: string; code?: number; hold?: Promise<void> };
@@ -40,6 +41,8 @@ beforeEach(() => {
 });
 
 describe('claudeBillingService', () => {
+  pinPlatform('linux');
+
   it("reads `claude auth status` in the task's folder and sends each task's billing", async () => {
     answers.push(said('api_key'), said('claude.ai'));
     claudeBillingService.refresh('t1', '/w/one', { ANTHROPIC_API_KEY: 'k' });
