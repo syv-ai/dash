@@ -190,6 +190,14 @@ describe('internal files (loose)', () => {
       { kind: 'wrong-type', path: 'message.usage.input_tokens' },
     ]);
   });
+
+  it("checks a copied line's requestSessionId, which says whose the request is", () => {
+    const usage = { input_tokens: 1, output_tokens: 1 };
+    expect(checkTranscriptUsage(usage, 'claude-opus-5-5', 'session-1')).toEqual([]);
+    expect(checkTranscriptUsage(usage, 'claude-opus-5-5', { id: 's' })).toEqual([
+      { kind: 'wrong-type', path: 'requestSessionId' },
+    ]);
+  });
 });
 
 describe('installed_plugins.json', () => {

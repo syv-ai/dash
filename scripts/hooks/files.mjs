@@ -1,7 +1,7 @@
 // What the pre-commit check (preCommit.mjs) and `pnpm fix` (fix.mjs) share,
 // and the agent hook (guard/claude-hook.mjs) for which files eslint takes:
-// which files each tool takes, how to read git's file lists, and how to run a
-// tool without a shell on macOS, Linux and Windows alike.
+// which files each tool takes, what a commit changes, how to read git's file lists,
+// and how to run a tool without a shell on macOS, Linux and Windows alike.
 
 import { spawn, spawnSync } from 'node:child_process';
 import { join } from 'node:path';
@@ -53,6 +53,17 @@ export function git(args, cwd) {
 export const gitPaths = (args, cwd) => splitZ(git([...args, '-z'], cwd).toString());
 
 export const repoRoot = () => git(['rev-parse', '--show-toplevel']).toString().trim();
+
+/** What the pre-commit check looks at: the staged paths, or with none HEAD's own (`fromHead`). */
+export function committing(root) {
+  const list = (args) => ({
+    changed: gitPaths([...args, '--name-only'], root),
+    present: gitPaths([...args, '--name-only', '--diff-filter=ACMR'], root),
+  });
+  const staged = list(['diff', '--cached']);
+  if (staged.changed.length) return { ...staged, fromHead: false };
+  return { ...list(['diff-tree', '--root', '--no-commit-id', '-r', 'HEAD']), fromHead: true };
+}
 
 /** `node <bin>` for prettier and eslint from the repo's node_modules. */
 export const PRETTIER_BIN = (root) => join(root, 'node_modules', 'prettier', 'bin', 'prettier.cjs');

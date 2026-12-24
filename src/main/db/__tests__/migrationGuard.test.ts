@@ -73,6 +73,18 @@ describe('DatabaseService.initialize on a shared database', () => {
     expect(columns(raw, 'diff_editor_comments')).not.toContain('revision');
   });
 
+  it('sees the move to token totals per session', () => {
+    raw = openMigrated();
+    raw.exec(`
+      ALTER TABLE task_sessions DROP COLUMN total_tokens;
+      ALTER TABLE task_sessions DROP COLUMN total_cost_usd;
+      PRAGMA user_version = 1;
+    `);
+    expect(refusal('refuse')).toMatchObject({
+      changes: ['table task_sessions (changed)', 'user_version (changed)'],
+    });
+  });
+
   it('sees a one-time data migration by its user_version bump', () => {
     raw = openMigrated();
     raw.pragma('user_version = 0');

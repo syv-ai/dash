@@ -1,14 +1,18 @@
-// `pnpm fix`: prettier --write, then eslint --fix, over the files the
-// pre-commit check will look at: those changed since HEAD (staged or not) and
-// the untracked ones. It writes working copies only; staging stays yours.
+// `pnpm fix`: prettier --write, then eslint --fix, over every file the
+// pre-commit check may look at: those changed since HEAD (staged or not), the
+// untracked ones and, with nothing staged, HEAD's own, which an amend is checked
+// by. It writes working copies only; staging stays yours.
 // A whole-repo run takes about a minute cold, this one seconds.
 
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
 import {
   ESLINT,
   ESLINT_BIN,
   PRETTIER,
   PRETTIER_BIN,
   batches,
+  committing,
   gitPaths,
   repoRoot,
   run,
@@ -16,10 +20,13 @@ import {
 
 async function main() {
   const root = repoRoot();
+  const { present, fromHead } = committing(root);
   const files = [
     ...new Set([
       ...gitPaths(['diff', 'HEAD', '--name-only', '--diff-filter=ACMR'], root),
       ...gitPaths(['ls-files', '--others', '--exclude-standard'], root),
+      // HEAD may hold a file the working tree has deleted.
+      ...(fromHead ? present.filter((f) => existsSync(join(root, f))) : []),
     ]),
   ];
   const steps = [

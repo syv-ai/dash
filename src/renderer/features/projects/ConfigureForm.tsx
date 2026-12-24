@@ -78,7 +78,7 @@ export function ConfigureForm({
         {controlSupported && (
           <SwitchField
             label="Dash access"
-            hint="The task's agent can use Dash: its ports and services, tasks of its own, and PR review drafts. Adds a dash skill to the checkout (.claude/skills/dash, kept out of git)."
+            hint="The task's agent can use Dash: its ports and services, tasks of its own, and PR review drafts. Adds the dash and dash-review skills to the checkout (in .claude/skills, kept out of git)."
             checked={value.dashAccess}
             onCheckedChange={(v) => set('dashAccess', v)}
           />

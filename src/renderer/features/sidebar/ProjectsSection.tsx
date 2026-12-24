@@ -60,10 +60,7 @@ import { useSessions } from './sessions';
 const DROPDOWN_PARTS: MenuParts = { Item: DropdownMenuItem, Separator: DropdownMenuSeparator };
 const CONTEXT_PARTS: MenuParts = { Item: ContextMenuItem, Separator: ContextMenuSeparator };
 
-const selectProject = (id: string) => {
-  useProjects.getState().setActiveProject(id);
-  useProjects.getState().setActiveTask(null);
-};
+const selectProject = (id: string) => useProjects.getState().showProject(id);
 const reorderProjects = (_group: string | undefined, reordered: Project[]) =>
   useProjects.getState().reorderProjects(reordered);
 const projectsInOrder = () => useProjects.getState().projects;

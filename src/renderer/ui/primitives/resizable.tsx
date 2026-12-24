@@ -4,7 +4,6 @@ import {
   Panel,
   Separator,
   useDefaultLayout,
-  type GroupImperativeHandle,
   type GroupProps,
   type LayoutStorage,
   type PanelImperativeHandle,
@@ -14,7 +13,7 @@ import {
 } from 'react-resizable-panels';
 import { cn, MOTION_MS, reducedMotion } from '@renderer/lib';
 
-export type { GroupImperativeHandle, PanelImperativeHandle, PanelSize };
+export type { PanelImperativeHandle, PanelSize };
 
 /** How long an animated panel eases: `--motion-slow`, as `[data-animating]`
  *  in index.css takes it. */
@@ -192,10 +191,23 @@ export function handleHeld(group: Element): boolean {
 }
 
 /**
- * An invisible 8px hit area straddling the panel edge (it takes no layout
- * space); a 2px hairline shows on hover, drag and keyboard focus. A drag
- * doesn't leave it focused.
+ * A resize handle's look: an invisible 8px hit area straddling the edge (it
+ * takes no layout space); a 2px hairline shows on hover, drag and keyboard
+ * focus. For any `role="separator"` that says `data-separator`.
  */
+export const handleLook = cn(
+  'relative z-10 shrink-0 outline-none',
+  'after:absolute after:rounded-full after:bg-transparent after:transition-colors after:delay-100',
+  'data-[separator=hover]:after:bg-ink-3 data-[separator=active]:after:bg-ink-3 focus-visible:after:bg-ink-3',
+  // Between columns (the separator itself is vertical).
+  'aria-[orientation=vertical]:-mx-1 aria-[orientation=vertical]:w-2',
+  'aria-[orientation=vertical]:after:inset-y-4 aria-[orientation=vertical]:after:left-1/2 aria-[orientation=vertical]:after:w-0.5 aria-[orientation=vertical]:after:-translate-x-1/2',
+  // Between rows.
+  'aria-[orientation=horizontal]:-my-1 aria-[orientation=horizontal]:h-2',
+  'aria-[orientation=horizontal]:after:inset-x-4 aria-[orientation=horizontal]:after:top-1/2 aria-[orientation=horizontal]:after:h-0.5 aria-[orientation=horizontal]:after:-translate-y-1/2',
+);
+
+/** A group's handle, in `handleLook`. A drag doesn't leave it focused. */
 export function ResizableHandle({
   className,
   ...props
@@ -205,18 +217,7 @@ export function ResizableHandle({
       data-slot="resizable-handle"
       // The library sets its own onFocus over any passed in.
       onFocusCapture={returnPointerFocus}
-      className={cn(
-        'relative z-10 shrink-0 outline-none',
-        'after:absolute after:rounded-full after:bg-transparent after:transition-colors after:delay-100',
-        'data-[separator=hover]:after:bg-ink-3 data-[separator=active]:after:bg-ink-3 focus-visible:after:bg-ink-3',
-        // Between columns (the separator itself is vertical).
-        'aria-[orientation=vertical]:-mx-1 aria-[orientation=vertical]:w-2',
-        'aria-[orientation=vertical]:after:inset-y-4 aria-[orientation=vertical]:after:left-1/2 aria-[orientation=vertical]:after:w-0.5 aria-[orientation=vertical]:after:-translate-x-1/2',
-        // Between rows.
-        'aria-[orientation=horizontal]:-my-1 aria-[orientation=horizontal]:h-2',
-        'aria-[orientation=horizontal]:after:inset-x-4 aria-[orientation=horizontal]:after:top-1/2 aria-[orientation=horizontal]:after:h-0.5 aria-[orientation=horizontal]:after:-translate-y-1/2',
-        className,
-      )}
+      className={cn(handleLook, className)}
       {...props}
     />
   );

@@ -49,6 +49,7 @@ interface ChatHistoryEntry {
   isSidechain?: boolean;
   isMeta?: boolean;
   requestId?: string;
+  requestSessionId?: string;
   userType?: string;
   version?: string;
 }
@@ -107,6 +108,7 @@ export function parseJsonlLine(line: string): ParsedSessionMessage | null {
     isSidechain: entry.isSidechain ?? false,
     isMeta: entry.isMeta ?? false,
     requestId: entry.requestId,
+    requestSessionId: entry.requestSessionId,
     version,
   };
 }

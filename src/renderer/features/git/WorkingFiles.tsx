@@ -391,7 +391,7 @@ export function WorkingFiles({
 const isShowingRun = (
   state: CommitRunState,
 ): state is Exclude<CommitRunState, { status: 'idle' } | { status: 'success' }> =>
-  state.status === 'running' || state.status === 'failed' || state.status === 'cancelled';
+  state.status !== 'idle' && state.status !== 'success';
 
 /** The changes alone: Staged, then Unstaged. */
 function ChangedFiles({

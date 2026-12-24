@@ -1,4 +1,4 @@
-// The pre-commit hook (.husky/pre-commit): checks what is being committed and
+// The pre-commit hook (./pre-commit): checks what is being committed and
 // refuses the commit on a problem. It only reads: it never writes a file, never
 // touches the index and never uses git stash (the stash stack is shared by every
 // worktree, so a backup there can be applied or dropped by the wrong one).
@@ -15,9 +15,15 @@
 // untracked files included, not the commit's snapshot; so do eslint's type-aware
 // rules, which read the other files from disk. `pnpm verify` is the real gate.
 //
+// With nothing staged (an amend that keeps HEAD's content, a reword in
+// `rebase -i`, `--allow-empty`) HEAD's own files are checked. An amend with
+// something staged can't be told from a new commit, as git passes the hook
+// nothing, so there only what is staged is.
+//
 // Every process is spawned without a shell. pnpm runs from npm_execpath, which
 // pnpm sets for `pnpm exec`, so the hook runs this script through it.
 
+import { existsSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import {
   ESLINT,
@@ -26,6 +32,7 @@ import {
   PRETTIER_BIN,
   TYPESCRIPT,
   batches,
+  committing,
   git,
   gitPaths,
   repoRoot,
@@ -128,10 +135,15 @@ async function checkScript(script, root) {
 
 async function main() {
   const root = repoRoot();
-  const staged = gitPaths(['diff', '--cached', '--name-only', '--diff-filter=ACMR'], root);
-  const changed = gitPaths(['diff', '--cached', '--name-only'], root);
+  if (![PRETTIER_BIN(root), ESLINT_BIN(root)].every(existsSync)) {
+    process.stderr.write(
+      `\nCommit refused: ${root} has no installed node_modules to check it with. Run \`pnpm install\` there.\n`,
+    );
+    return 1;
+  }
+  const { changed, present, fromHead } = committing(root);
   const unstaged = gitPaths(['diff', '--name-only'], root);
-  const plan = planChecks(staged, unstaged);
+  const plan = planChecks(present, unstaged);
 
   const failures = (
     await Promise.all([
@@ -146,7 +158,7 @@ async function main() {
   if (!failures.length) return 0;
   const report = failures.map((f) => `✖ ${f.name}\n${f.output}`).join('\n\n');
   process.stderr.write(
-    `\nCommit refused by the pre-commit check.\n\n${report}\n\n` +
+    `\nCommit refused by the pre-commit check.${fromHead ? " Nothing is staged, so it checked HEAD's own files." : ''}\n\n${report}\n\n` +
       'Run `pnpm fix` for formatting and fixable lint, fix the rest by hand, stage, and commit again.\n',
   );
   return 1;

@@ -1,4 +1,4 @@
-export { viewOfSection } from './changeSections';
+export { changedFileCount, viewOfSection } from './changeSections';
 export { gitStatus, headMoved, useGit, useGitStatus, useTaskBranch } from './gitStore';
 export { isOutOfSync } from './outOfSync';
 export { useCommitLinks } from './useCommitLinks';

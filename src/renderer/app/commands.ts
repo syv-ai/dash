@@ -26,7 +26,7 @@ function backStep(layout: LayoutActions): (() => void) | null {
       if (task) layout.closeEditor(task.path);
     };
   }
-  if (git.showCommitGraph) return () => git.setShowCommitGraph(false);
+  if (git.shownCommitGraph) return () => git.closeCommitGraph();
   if (ui.showSettings) return () => ui.closeSettings();
   if (ui.showTaskModal && !projects.isCreatingTask) return () => ui.setShowTaskModal(false);
   if (ui.showAddProjectModal) return () => ui.setShowAddProjectModal(false);

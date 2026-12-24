@@ -165,7 +165,7 @@ const RISKY = new Map<string, Rule>([
     reason: "replaces Claude Code's whole system prompt, its tool and safety guidance included.",
   }),
   ...rules(['--disable-slash-commands'], {
-    reason: "turns off skills, Dash's own dash skill included.",
+    reason: "turns off skills, Dash's own included.",
   }),
 ]);
 

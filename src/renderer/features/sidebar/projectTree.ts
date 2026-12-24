@@ -5,13 +5,13 @@
  */
 import type { Project, Task } from '@shared/types';
 import type { TreeNode } from '@renderer/lib';
-import { selectArchivedTasks, selectLiveTasks } from '@renderer/state/projects';
+import { selectArchivedTasks, selectLiveTasks, selectTasksLoaded } from '@renderer/state/projects';
 
 export type ProjectTreeRow = TreeNode &
   (
     | { kind: 'project'; project: Project; tasks: Task[] }
     | { kind: 'task'; task: Task; project: Project; siblings: Task[] }
-    /** "No tasks yet" under the active project. */
+    /** "No tasks yet" under the active project, once its tasks have loaded. */
     | { kind: 'empty'; project: Project }
     /** The project's sessions no task owns (`ForeignSessionsSection`). */
     | { kind: 'sessions'; project: Project }
@@ -72,7 +72,7 @@ export function projectTreeRows(input: ProjectTreeInput): ProjectTreeRow[] {
         siblings: tasks,
       });
     }
-    if (tasks.length === 0 && id === input.activeProjectId) {
+    if (tasks.length === 0 && id === input.activeProjectId && selectTasksLoaded(input, id)) {
       rows.push({ kind: 'empty', key: `e:${id}`, depth: 1, focusable: false, project });
     }
     if (input.hasOtherSessions(project)) {

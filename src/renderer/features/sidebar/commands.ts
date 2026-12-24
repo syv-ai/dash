@@ -32,11 +32,11 @@ function openOrchestrator(): void {
 
 /** Project `index` (0-based) and its first live task. */
 function jumpToProject(index: number): void {
-  const { projects: list, tasksByProject, setActiveProject, setActiveTask } = projects();
+  const { projects: list, tasksByProject, setActiveProject, selectTask } = projects();
   const projectId = list[index]!.id;
-  setActiveProject(projectId);
-  const tasks = selectLiveTasks({ tasksByProject }, projectId);
-  if (tasks.length > 0) setActiveTask(tasks[0]!.id);
+  const [first] = selectLiveTasks({ tasksByProject }, projectId);
+  if (first) selectTask(projectId, first.id);
+  else setActiveProject(projectId);
 }
 
 const DIGITS = [1, 2, 3, 4, 5, 6, 7, 8, 9];
