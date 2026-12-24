@@ -29,3 +29,5 @@ Lengths count the text as shown, without inline code's backticks. `releaseNotes.
 - **Sidebars:** a task sidebar with an open editor opens again at the width it last had.
 - **Terminal drawer:** Terminal on the task sidebar's rail opens it, also when a file opens over it.
 - **Sidebars:** ⌘B while the app sidebar is still coming back from beside an editor leaves it open.
+- **Tasks:** Dash's skill tells agents what a restart cuts and empties, so they save their state first. Nothing to do.
+- **Reviews:** how agents review a PR is now a skill of its own, `dash-review`, loaded only when needed. Nothing to do.

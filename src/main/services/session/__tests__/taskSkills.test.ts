@@ -7,8 +7,10 @@ import {
   DASH_SKILL_DIR,
   FEEDBACK_SKILL_DIR,
   FEEDBACK_TEMPLATE,
+  REVIEW_SKILL_DIR,
   dashSkill,
   feedbackSkill,
+  reviewSkill,
   syncTaskSkills,
 } from '../taskSkills';
 
@@ -25,15 +27,17 @@ beforeEach(() => {
 afterEach(() => fs.rmSync(repo, { recursive: true, force: true }));
 
 describe('syncTaskSkills', () => {
-  it('writes both skills with Dash access on, kept out of git status', () => {
+  it('writes all three skills with Dash access on, kept out of git status', () => {
     sync(true);
     expect(fs.readFileSync(skill(), 'utf8')).toBe(dashSkill(null, 'task'));
+    expect(fs.readFileSync(skill(REVIEW_SKILL_DIR), 'utf8')).toBe(reviewSkill(null));
     expect(fs.readFileSync(skill(FEEDBACK_SKILL_DIR), 'utf8')).toBe(feedbackSkill('0.19.0'));
     expect(git('status', '--porcelain')).toBe('');
     // Again: no exclude line is added twice.
     sync(true);
     const exclude = fs.readFileSync(path.join(repo, '.git', 'info', 'exclude'), 'utf8');
-    for (const line of ['/.claude/skills/dash/', '/.claude/skills/dash-feedback/']) {
+    for (const name of ['dash', 'dash-review', 'dash-feedback']) {
+      const line = `/.claude/skills/${name}/`;
       expect(exclude.split('\n').filter((l) => l === line)).toHaveLength(1);
     }
   });
@@ -76,33 +80,43 @@ describe('syncTaskSkills', () => {
     expect(git('status', '--porcelain')).toBe('');
   });
 
-  it('refreshes an older copy Dash wrote, and removes the dash skill when access is off', () => {
-    sync(true);
-    fs.writeFileSync(skill(), dashSkill(null, 'task').replace('Reviewing a PR', 'Old'));
+  it('turns the one skill an earlier Dash wrote into two, and removes both when access is off', () => {
+    fs.mkdirSync(path.dirname(skill()), { recursive: true });
+    fs.writeFileSync(
+      skill(),
+      '---\nname: dash\n---\n\n<!-- Written by Dash: rewritten each time the session starts. -->\n\n## Reviewing a PR\n',
+    );
     sync(true);
     expect(fs.readFileSync(skill(), 'utf8')).toBe(dashSkill(null, 'task'));
+    expect(fs.readFileSync(skill(REVIEW_SKILL_DIR), 'utf8')).toBe(reviewSkill(null));
     sync(false);
     expect(fs.existsSync(path.join(repo, DASH_SKILL_DIR))).toBe(false);
+    expect(fs.existsSync(path.join(repo, REVIEW_SKILL_DIR))).toBe(false);
     expect(fs.existsSync(skill(FEEDBACK_SKILL_DIR))).toBe(true);
   });
 
   it("leaves the repo's own skills of the same names alone", () => {
-    for (const dir of [DASH_SKILL_DIR, FEEDBACK_SKILL_DIR]) {
+    for (const dir of [DASH_SKILL_DIR, REVIEW_SKILL_DIR, FEEDBACK_SKILL_DIR]) {
       fs.mkdirSync(path.dirname(skill(dir)), { recursive: true });
       fs.writeFileSync(skill(dir), '# ours');
     }
     sync(true);
     sync(false);
     expect(fs.readFileSync(skill(), 'utf8')).toBe('# ours');
+    expect(fs.readFileSync(skill(REVIEW_SKILL_DIR), 'utf8')).toBe('# ours');
     expect(fs.readFileSync(skill(FEEDBACK_SKILL_DIR), 'utf8')).toBe('# ours');
   });
 
   it("names dashctl's own path, for a session whose PATH lacks it", () => {
     sync(true, '/data/control/bin/dashctl');
-    expect(fs.readFileSync(skill(), 'utf8')).toContain(
-      'run it by its path, in double quotes: `"/data/control/bin/dashctl"`',
-    );
-    expect(dashSkill(null, 'task')).not.toContain('it is at');
+    for (const dir of [DASH_SKILL_DIR, REVIEW_SKILL_DIR]) {
+      expect(fs.readFileSync(skill(dir), 'utf8')).toContain(
+        'run it by its path, in double quotes: `"/data/control/bin/dashctl"`',
+      );
+    }
+    for (const text of [dashSkill(null, 'task'), reviewSkill(null)]) {
+      expect(text).not.toContain('run it by its path');
+    }
   });
 });
 
@@ -145,6 +159,18 @@ describe('dashSkill', () => {
       dashVersion: '0.19.0',
     });
     expect(fs.readFileSync(skill(), 'utf8')).toBe(dashSkill(null, 'orchestrator'));
+  });
+});
+
+describe('reviewSkill', () => {
+  it('holds the review workflow, which the dash skill only points to', () => {
+    for (const scope of ['task', 'orchestrator'] as const) {
+      const dash = dashSkill(null, scope);
+      expect(dash).toContain('use the `dash-review` skill');
+      expect(dash).not.toContain('drafts-create');
+    }
+    expect(reviewSkill(null)).toContain('drafts-create');
+    expect(reviewSkill(null)).toMatch(/^---\nname: dash-review\n/);
   });
 });
 
