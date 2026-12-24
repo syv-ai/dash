@@ -1,5 +1,5 @@
 import type { TaskEffort } from './effort';
-import type { TabChoices } from './sidebarTabs';
+import type { TabChoices, TabChoicesChange } from './sidebarTabs';
 import type { AzureDevOpsWorkItemRef } from './ado';
 import type { TaskEnvChange, TaskEnvValue } from './taskEnv';
 import type { TaskTokenTotals } from './tokenStats';
@@ -245,8 +245,8 @@ export type TaskPatch = {
   protected?: boolean;
   /** Its session may reach Dash over dashctl; applies at its next session start. */
   dashAccess?: boolean;
-  /** Set whole: a tab it leaves out inherits. */
-  sidebarTabs?: TabChoices;
+  /** Merged into the task's own, per tab. */
+  sidebarTabs?: TabChoicesChange;
   launchOptions?: Partial<TaskLaunchOptions>;
 };
 

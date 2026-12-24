@@ -294,6 +294,19 @@ function showTaskPatch(
   });
 }
 
+/** Save a patch already shown on the held task. Refused, the task is read from main again: what
+ *  the store held before can itself be a change main then refused. */
+async function saveShown(
+  taskItem: Task,
+  patch: Pick<TaskPatch, 'favorite' | 'sidebarTabs'>,
+  failure: string,
+): Promise<void> {
+  if (await updateTask(taskItem, patch, failure)) return;
+  const { orchestrator, loadOrchestrator, loadTasks } = useProjects.getState();
+  if (orchestrator?.task.id === taskItem.id) await loadOrchestrator();
+  else await loadTasks(taskItem.projectId);
+}
+
 /** UI cleanup for a task main deleted; its snapshot goes so a new task in its cwd starts fresh. */
 function forgetDeletedTask(task: Task) {
   const taskId = task.id;
@@ -661,24 +674,20 @@ export const useProjects = create<ProjectsStore>((set, get) => ({
     updateTask(taskItem, { launchOptions: patch }, 'Failed to save the task settings'),
   setProtected: (taskItem, value) =>
     updateTask(taskItem, { protected: value }, 'Failed to change the protection'),
-  setSidebarTab: async (taskItem, tab, choice) => {
-    // From the store's task, not the caller's: a pick made before this one may
-    // not have reached what the caller rendered, and main takes the tabs whole.
-    const held = () => (selectTaskById(get(), taskItem.id) ?? taskItem).sidebarTabs;
-    const before = held()[tab];
-    const sidebarTabs = withTabChoice(held(), tab, choice);
-    showTaskPatch(taskItem, { sidebarTabs });
-    const saved = await updateTask(
+  setSidebarTab: (taskItem, tab, choice) => {
+    // Shown on the store's task, not the caller's: a pick made before this one
+    // may not have reached what the caller rendered.
+    const { sidebarTabs } = selectTaskById(get(), taskItem.id) ?? taskItem;
+    showTaskPatch(taskItem, { sidebarTabs: withTabChoice(sidebarTabs, tab, choice) });
+    return saveShown(
       taskItem,
-      { sidebarTabs },
+      { sidebarTabs: { [tab]: choice ?? null } },
       'Failed to change the sidebar’s tabs',
     );
-    if (!saved) showTaskPatch(taskItem, { sidebarTabs: withTabChoice(held(), tab, before) });
   },
-  setFavorite: async (taskItem, favorite) => {
+  setFavorite: (taskItem, favorite) => {
     showTaskPatch(taskItem, { favorite });
-    const saved = await updateTask(taskItem, { favorite }, 'Failed to change the favourite');
-    if (!saved) showTaskPatch(taskItem, { favorite: !favorite });
+    return saveShown(taskItem, { favorite }, 'Failed to change the favourite');
   },
 }));
 
