@@ -54,8 +54,9 @@ export function isAutoCompactWindow(value: unknown): value is number {
 }
 
 /**
- * A typed window, as `/autocompact` takes one (`200000`, `500k`, `1M`): empty
- * text is no window of one's own. Not ok for anything Claude Code would ignore.
+ * A typed window (`200000`, `500k`, `1M`): empty text is no window of one's
+ * own. A bare number is tokens, as in the settings file; `/autocompact` reads
+ * 200 as 200k. Not ok for anything Claude Code would ignore.
  */
 export function parseAutoCompactWindow(
   text: string,

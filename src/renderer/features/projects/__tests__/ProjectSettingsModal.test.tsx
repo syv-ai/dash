@@ -1,0 +1,52 @@
+// @vitest-environment happy-dom
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { Project } from '@shared/types';
+import type { LocalWorkspaceConfig } from '@shared/workspaceConfig';
+import { makeElectronApiMock } from '@renderer/platform/__tests__/helpers/electronApiMock';
+import { ProjectSettingsModal } from '../ProjectSettingsModal';
+
+const PROJECT = { id: 'p1', name: 'Dash', path: '/repo', isGitRepo: false } as Project;
+
+const writeLocal = vi.fn();
+const writeShared = vi.fn();
+let onDisk: LocalWorkspaceConfig;
+
+beforeEach(() => {
+  const ok = (data?: unknown) => Promise.resolve({ success: true, data });
+  writeLocal.mockReset().mockImplementation(() => ok());
+  writeShared.mockReset().mockImplementation(() => ok());
+  onDisk = { taskDefaults: { extraArgs: '--chrome' }, session: { autoCompactWindow: 600_000 } };
+  window.electronAPI = makeElectronApiMock({
+    'workspaceConfig:read': () => ok(null),
+    'workspaceConfig:readLocal': () => ok(onDisk),
+    'workspaceConfig:write': writeShared,
+    'workspaceConfig:writeLocal': writeLocal,
+  }) as unknown as typeof window.electronAPI;
+});
+
+const windowField = () => screen.findByLabelText<HTMLInputElement>(/^Auto-compact window/);
+const save = () => fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+describe("saving a project's personal settings", () => {
+  it('leaves the personal file alone when nothing in it was changed', async () => {
+    const onClose = vi.fn();
+    render(<ProjectSettingsModal project={PROJECT} onClose={onClose} onRename={vi.fn()} />);
+    await windowField();
+    save();
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(writeShared).toHaveBeenCalled();
+    expect(writeLocal).not.toHaveBeenCalled();
+  });
+
+  it('sends only the section that was changed', async () => {
+    render(<ProjectSettingsModal project={PROJECT} onClose={vi.fn()} onRename={vi.fn()} />);
+    fireEvent.change(await windowField(), { target: { value: '200k' } });
+    save();
+    await waitFor(() => expect(writeLocal).toHaveBeenCalled());
+    expect(writeLocal).toHaveBeenCalledWith({
+      projectPath: '/repo',
+      config: { session: { autoCompactWindow: 200_000 } },
+    });
+  });
+});

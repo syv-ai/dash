@@ -68,8 +68,8 @@ export function localToValues(config: LocalWorkspaceConfig): LocalValues {
   };
 }
 
-/** Empty fields are dropped (main removes their keys). */
-export function valuesToLocal(value: LocalValues): LocalWorkspaceConfig {
+/** Every section. Empty fields are dropped (main removes their keys). */
+function toLocalConfig(value: LocalValues) {
   const addDirs = normalizeAddDirs(value.addDirs);
   const compact = parseAutoCompactWindow(value.autoCompactWindow);
   return {
@@ -78,6 +78,22 @@ export function valuesToLocal(value: LocalValues): LocalWorkspaceConfig {
       addDirs: addDirs.length > 0 ? addDirs : undefined,
     },
     session: { autoCompactWindow: compact.ok ? compact.window : undefined },
+  };
+}
+
+/**
+ * The sections of `value` that differ from what the form loaded; {} for none.
+ * Main leaves a section it isn't sent as it is, so what dashctl or the person
+ * wrote to the file meanwhile stays.
+ */
+export function valuesToLocal(value: LocalValues, loaded: LocalValues): LocalWorkspaceConfig {
+  const before = toLocalConfig(loaded);
+  const after = toLocalConfig(value);
+  const changed = (section: keyof typeof after) =>
+    JSON.stringify(after[section]) !== JSON.stringify(before[section]);
+  return {
+    ...(changed('taskDefaults') && { taskDefaults: after.taskDefaults }),
+    ...(changed('session') && { session: after.session }),
   };
 }
 

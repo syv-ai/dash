@@ -6,7 +6,7 @@ import { Input, Notice } from '@renderer/ui/primitives';
 import type { LocalValues } from './configureValues';
 
 const COMPACT_HINT =
-  'How full the context gets, in tokens, before Claude Code compacts, in every task of this project: 200000, 500k or 1M, up to the model’s own window. It wins over your Claude Code settings, one saved with /autocompact included. A session takes a change the next time it starts.';
+  'How full the context gets, in tokens, before Claude Code compacts, in every task of this project: 200000, 500k or 1M, up to the model’s own window. It wins over your own Claude Code settings, /autocompact and CLAUDE_CODE_AUTO_COMPACT_WINDOW included; only your organization’s settings and --autocompact in a task’s Extra arguments win over it. A session takes a change the next time it starts.';
 
 /**
  * A project's personal settings: its compact window and new-task defaults, kept in `.dash/config.local.json`

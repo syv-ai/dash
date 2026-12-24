@@ -67,9 +67,14 @@ describe('local-only settings', () => {
     expect(localToValues(config)).toEqual(values);
     expect(localToValues({})).toEqual(own);
     expect(
-      valuesToLocal({ extraArgs: ' --chrome ', addDirs: [' /a', ''], autoCompactWindow: ' 600k ' }),
+      valuesToLocal(
+        { extraArgs: ' --chrome ', addDirs: [' /a', ''], autoCompactWindow: ' 600k ' },
+        own,
+      ),
     ).toEqual(config);
-    expect(valuesToLocal({ extraArgs: '  ', addDirs: [''], autoCompactWindow: ' ' })).toEqual({
+    expect(
+      valuesToLocal({ extraArgs: '  ', addDirs: [''], autoCompactWindow: ' ' }, values),
+    ).toEqual({
       taskDefaults: { extraArgs: undefined, addDirs: undefined },
       session: { autoCompactWindow: undefined },
     });
@@ -78,8 +83,8 @@ describe('local-only settings', () => {
   it('keeps the compact window with no system prompt, out of the shared file', () => {
     const shared = configToValues(null, 'p');
     expect(valuesToConfig(shared).session).toBeUndefined();
-    expect(valuesToLocal({ ...own, autoCompactWindow: '1M' }).session).toEqual({
-      autoCompactWindow: 1_000_000,
+    expect(valuesToLocal({ ...own, autoCompactWindow: '1M' }, own)).toEqual({
+      session: { autoCompactWindow: 1_000_000 },
     });
   });
 

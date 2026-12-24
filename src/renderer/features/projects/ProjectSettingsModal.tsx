@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { AdoConnectionForm } from './vcs/ado/AdoConnectionForm';
 import { isAdoRemote } from '@shared/urls';
 import type { Project } from '@shared/types';
+import type { LocalWorkspaceConfig } from '@shared/workspaceConfig';
 import { Button, useModalClose, ErrorText } from '@renderer/ui/primitives';
 import { Dialog, DialogBody, DialogFooter, DialogHeader, FormSection } from '@renderer/ui/blocks';
 import { ProblemText } from '@renderer/ui/components';
@@ -64,16 +65,17 @@ function ProjectSettingsForm({
   const [value, setValue] = useState<ConfigureValues | null>(() =>
     loaded ? configToValues(loaded.shared, project.name) : null,
   );
-  const [local, setLocal] = useState<LocalValues | null>(() =>
+  const [loadedLocal] = useState<LocalValues | null>(() =>
     loaded ? localToValues(loaded.local) : null,
   );
+  const [local, setLocal] = useState(loadedLocal);
   const ignored = loaded?.shared?.ignoredLocalOnlyKeys ?? [];
   // The detected default includes a configured base ref, which a cleared field drops.
   const known = useResource(knownBranches, project.isGitRepo ? project.path : null).data;
   const detected = loaded?.shared?.taskDefaults?.baseRef ? undefined : known?.defaultBranch?.ref;
   const [saving, setSaving] = useState(false);
 
-  async function save(next: ConfigureValues, own: LocalValues) {
+  async function save(next: ConfigureValues, own: LocalWorkspaceConfig) {
     setSaving(true);
     try {
       const name = next.name.trim();
@@ -90,10 +92,9 @@ function ProjectSettingsForm({
       // Its base ref is the project's default branch, which New task preselects.
       if (project.isGitRepo) void knownBranches.refresh(project.path);
       try {
-        await request('workspaceConfig:writeLocal', {
-          projectPath: project.path,
-          config: valuesToLocal(own),
-        });
+        if (Object.keys(own).length > 0) {
+          await request('workspaceConfig:writeLocal', { projectPath: project.path, config: own });
+        }
       } catch (error) {
         toast.failure('Couldn’t save your own project settings', error);
         return;
@@ -136,7 +137,9 @@ function ProjectSettingsForm({
         </Button>
         <Button
           disabled={!value || !local || !localValuesOk(local) || saving}
-          onClick={() => value && local && void save(value, local)}
+          onClick={() =>
+            value && local && loadedLocal && void save(value, valuesToLocal(local, loadedLocal))
+          }
         >
           Save
         </Button>
