@@ -15,6 +15,7 @@ function setup() {
       restarts.push(taskId);
       return new Promise<void>((resolve) => gates.push(resolve));
     },
+    batchEnded: () => {},
     publish: (s) => states.push(s),
   });
   const setActivity = (next: Record<string, ActivityInfo>) => {
@@ -160,6 +161,7 @@ describe('ClaudeUpdateController', () => {
         restarts.push(id);
         if (id === 'a') throw new Error('boom');
       },
+      batchEnded: () => {},
       publish: () => {},
     });
     failing.setInstalled('2.1.333');

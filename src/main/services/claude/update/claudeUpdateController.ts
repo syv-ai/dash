@@ -16,6 +16,8 @@ export interface ClaudeUpdateDeps {
   getActivity: () => Record<string, ActivityInfo>;
   /** Restart the task's session on the installed Claude Code, keeping its conversation. */
   restartTask: (taskId: string) => Promise<void>;
+  /** The restarts begun together are over. */
+  batchEnded: () => void;
   publish: (state: ClaudeUpdateState) => void;
 }
 
@@ -121,6 +123,7 @@ export class ClaudeUpdateController {
       }
     } finally {
       this.batch = null;
+      this.deps.batchEnded();
       this.evaluate();
     }
   }

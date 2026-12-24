@@ -24,7 +24,7 @@ import {
 import { loadWorkspaceConfig } from '@main/services/projects';
 import { app, type WebContents } from 'electron';
 import { devMemoryLog } from '@main/utils/devMemoryLog';
-import { IpcError } from '@main/utils/errors';
+import { errorResponse, IpcError } from '@main/utils/errors';
 import { telemetryService } from '@main/services/telemetry';
 import { activityMonitor } from './ActivityMonitor';
 import { createBannerFilter } from './bannerFilter';
@@ -49,6 +49,7 @@ import type { TaskEffort } from '@shared/effort';
 import { databaseService } from '@main/db';
 import { TASK_SETTINGS_GENERATION, taskSettingsPath, writeTaskSettings } from './taskSettings';
 import { giveScratchBack, scratchSetAside, setScratchAside } from './keptScratch';
+import { tellRestartFailures, type RestartFailure } from './restartToast';
 import { syncTaskSkills } from './taskSkills';
 import { DEFAULT_ORCHESTRATOR_PROMPT, isOrchestratorTask } from '@shared/orchestrator';
 import { dropTaskInbox } from './taskInbox';
@@ -950,8 +951,11 @@ export class TaskSessionService {
     } catch (err) {
       // No session started: drop the entry made above, or the task shows an
       // idle dot for a session that does not exist (nothing would correct it —
-      // the supervisor poll only covers tasks with a job).
-      if (!hadActivity) activityMonitor.unregister(taskId);
+      // the supervisor poll only covers tasks with a job). A restart had one
+      // before, but its old job is gone by now.
+      if (!hadActivity || !databaseService.getTask(taskId)?.jobId) {
+        activityMonitor.unregister(taskId);
+      }
       throw err;
     }
   }
@@ -1242,7 +1246,34 @@ export class TaskSessionService {
    * conversation). A start in flight is waited for, then its job restarted.
    */
   restart(taskId: string, opts: { fresh?: boolean } = {}): Promise<void> {
-    return this.ops.run(taskId, 'restart', () => this.restartNow(taskId, opts));
+    return this.tellRefusal(
+      taskId,
+      this.ops.run(taskId, 'restart', () => this.restartNow(taskId, opts)),
+    );
+  }
+
+  /**
+   * `restart`, its failure told to the person: here, as the app, dashctl and an
+   * agent restarting itself all pass here, and the last has nobody to answer.
+   */
+  private async tellRefusal<T>(
+    taskId: string,
+    restart: Promise<T>,
+    tell = (failure: RestartFailure) => tellRestartFailures([failure]),
+  ): Promise<T> {
+    try {
+      return await restart;
+    } catch (err) {
+      // An untrusted folder is asked about as the task opens; a cancelled start's task was closed.
+      const answered =
+        err instanceof UntrustedWorkspaceError ||
+        (err instanceof IpcError && err.code === 'CANCELLED');
+      const task = databaseService.getTask(taskId);
+      if (task && !answered) {
+        tell({ taskId, name: task.name, reason: errorResponse(err).error });
+      }
+      throw err;
+    }
   }
 
   private async restartNow(
@@ -1296,20 +1327,25 @@ export class TaskSessionService {
    * control API's tasks.restart). An open pane is told to re-attach, and its
    * start waits for this one, so it attaches to the fresh job. `fresh` starts
    * a new conversation; `prompt` is submitted as the new job's first message.
+   * `tell` takes a failure the caller tells the person of itself, with others.
    */
   async restartAndStart(
     taskId: string,
-    opts: { fresh?: boolean; prompt?: string } = {},
+    opts: { fresh?: boolean; prompt?: string; tell?: (failure: RestartFailure) => void } = {},
   ): Promise<{ jobId: string } | { needsTrust: string }> {
     try {
-      const { jobId } = await this.ops.queueStart(
+      const { jobId } = await this.tellRefusal(
         taskId,
-        async (signal) => {
-          await this.restartNow(taskId, { reattach: true, fresh: opts.fresh, signal });
-          if (opts.prompt) this.setInitialPrompt(taskId, opts.prompt);
-          return this.startNow(taskId, {}, signal);
-        },
-        { deadlineMs: RESTART_START_DEADLINE_MS },
+        this.ops.queueStart(
+          taskId,
+          async (signal) => {
+            await this.restartNow(taskId, { reattach: true, fresh: opts.fresh, signal });
+            if (opts.prompt) this.setInitialPrompt(taskId, opts.prompt);
+            return this.startNow(taskId, {}, signal);
+          },
+          { deadlineMs: RESTART_START_DEADLINE_MS },
+        ),
+        opts.tell,
       );
       return { jobId };
     } catch (err) {

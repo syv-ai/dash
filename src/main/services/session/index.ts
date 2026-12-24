@@ -14,6 +14,7 @@ export { commandPriorityService } from './CommandPriorityService';
 export { cpuBudgetService } from './CpuBudgetService';
 export { ptyRegistry } from './PtyRegistry';
 export { startCommandPty, startPty } from './shellPty';
+export { tellRestartFailures, type RestartFailure } from './restartToast';
 export { UntrustedWorkspaceError, taskSessionService } from './TaskSessionService';
 export type { SessionAccess, SleepReason, TaskSessionPorts } from './TaskSessionService';
 export { getDrawerTabs, getServiceRunner } from './drawerRuntime';

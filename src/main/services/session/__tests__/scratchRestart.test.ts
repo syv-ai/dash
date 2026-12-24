@@ -616,6 +616,50 @@ describe('scratch files when a restart is cut short', () => {
     expect(read(scratch('handoff.md'))).toBe('read me');
   });
 
+  it.each([
+    ['the app', () => dash.sessions.restart(taskId)],
+    ['dashctl, or an agent restarting itself', () => restart({ fresh: false })],
+  ])(
+    'are why a restart asked for by %s is refused, which the person is told once',
+    async (_, ask) => {
+      fs.writeFileSync(path.join(m.userData, 'scratchpads'), '');
+      const { broadcast } = await import('@main/utils/broadcast');
+      vi.mocked(broadcast).mockClear();
+      const err: Error = await ask().then(
+        () => new Error('it went on'),
+        (e) => e,
+      );
+      const toasts = vi.mocked(broadcast).mock.calls.filter(([channel]) => channel === 'app:toast');
+      expect(toasts).toEqual([
+        [
+          'app:toast',
+          expect.objectContaining({
+            kind: 'error',
+            title: expect.stringContaining(dash.db.getTask(taskId)!.name),
+            description: err.message,
+          }),
+        ],
+      ]);
+    },
+  );
+
+  it('leave no activity of a session whose restart retired its job and failed to start another', async () => {
+    const { activityMonitor } = await import('../ActivityMonitor');
+    const { supervisorService } = await import('../SupervisorService');
+    // Slower than the removal: the listing after the stop finds a task without a job.
+    let stopped = false;
+    before.stop = async () => void (stopped = true);
+    before.agents = async () => {
+      if (stopped) await vi.waitFor(() => expect(jobs.size).toBe(0));
+    };
+    before['--bg'] = () => Promise.reject(new Error('unknown option'));
+    expect(activityMonitor.has(taskId)).toBe(true);
+    await expect(restart({ fresh: true })).rejects.toThrow();
+    await supervisorService.refresh('test');
+    expect(dash.db.getTask(taskId)!.jobId).toBeNull();
+    expect(activityMonitor.has(taskId)).toBe(false);
+  });
+
   it('go with the task when it is deleted, read-only folders too', async () => {
     writeReadOnly('mod');
     before['--bg'] = () => Promise.reject(new Error('no'));

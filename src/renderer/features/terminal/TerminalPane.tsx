@@ -2,6 +2,7 @@ import React, { useRef, useState, useCallback } from 'react';
 import { Loader2, PlugZap } from 'lucide-react';
 import { sessionRegistry } from './engine/SessionRegistry';
 import { carriesFiles, droppedPathsText } from './engine/dropPaths';
+import type { DetachedInfo } from './engine/sessionRuns';
 import { useAgentPaneHost } from './engine/useXtermHost';
 import type { ITheme } from '@xterm/xterm';
 import { TerminalSearch } from './TerminalSearch';
@@ -10,15 +11,26 @@ import { cn, os } from '@renderer/lib';
 import { ipc } from '@renderer/platform';
 import { usePane } from '@renderer/state/keyboard';
 import { agentPane } from './panes';
-import { Button, Kbd } from '@renderer/ui/primitives';
+import { useRuntime } from '@renderer/state/runtime';
+import { Button, ErrorText, Kbd } from '@renderer/ui/primitives';
 import resumingMark from '@renderer/assets/marks/resuming.svg';
 import { Overlay } from '@renderer/ui/components';
 import { PaneCard } from './PaneCard';
 
-/** The card over an agent pane with no session: its client exited, or its start was cancelled. */
+/** The card over an agent pane with no session: its client exited, its session stopped, or its start was cancelled. */
 const DETACHED_CARD = {
   title: 'Detached from session',
   body: 'The session keeps running under Claude Code. Re-attach to pick up where it is, with a recap of what happened meanwhile.',
+  action: 'Re-attach',
+};
+const STOPPED_CARD = {
+  title: 'The session is stopped',
+  body: 'Re-attach to start it again.',
+  action: 'Re-attach',
+};
+const RESTARTING_CARD = {
+  title: 'The session is still restarting',
+  body: 'It takes longer than usual. Re-attach to wait for it in the terminal.',
   action: 'Re-attach',
 };
 const CANCELLED_CARD = {
@@ -26,6 +38,12 @@ const CANCELLED_CARD = {
   body: 'Its start was cancelled before the session came up. Start it again to pick up the task.',
   action: 'Start',
 };
+
+function cardOf(detached: DetachedInfo | null, stopped: boolean) {
+  if (detached?.reason === 'cancelled') return CANCELLED_CARD;
+  if (detached?.pending) return RESTARTING_CARD;
+  return stopped ? STOPPED_CARD : DETACHED_CARD;
+}
 
 interface TerminalPaneProps {
   id: string;
@@ -51,8 +69,11 @@ export function TerminalPane({ id, cwd, terminalTheme, autoFocus = true }: Termi
   const reattach = useCallback(() => {
     void sessionRegistry.get(id)?.reattach();
   }, [id]);
-  const cancelled = detached?.reason === 'cancelled';
-  const card = cancelled ? CANCELLED_CARD : DETACHED_CARD;
+  const failure = detached?.failure;
+  const state = useRuntime((s) => s.taskActivity[id]?.state);
+  // A session started outside Dash has no state either, but it runs: only a failed start says otherwise.
+  const stopped = state === 'stopped' || (!state && !!failure);
+  const card = cardOf(detached, stopped);
   const pane = usePane(agentPane(() => sessionRegistry.get(id)));
 
   return (
@@ -108,7 +129,12 @@ export function TerminalPane({ id, cwd, terminalTheme, autoFocus = true }: Termi
           <Button size="sm" onClick={reattach}>
             {card.action}
           </Button>
-          {!cancelled && (
+          {failure && (
+            <div className="type-caption leading-relaxed">
+              <ErrorText>It didn&apos;t restart: {failure}</ErrorText>
+            </div>
+          )}
+          {card === DETACHED_CARD && (
             <p className="type-caption leading-relaxed">
               Inside the pane: <Kbd>←</Kbd> on an empty prompt opens agent view, <Kbd>Esc</Kbd>{' '}
               leaves it, <Kbd>Ctrl+Z</Kbd> detaches.

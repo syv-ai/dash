@@ -82,8 +82,9 @@ export class TerminalSessionManager {
   private onRestartingCallback: (() => void) | null = null;
   private onDetachedCallback: ((info: DetachedInfo | null) => void) | null = null;
   private detachedInfo: DetachedInfo | null = null;
-  /** Whether the last startPty got a session (false: it wrote an error). */
-  private lastStartOk = false;
+  /** Whether the last startPty got a session, and why not (left out: it was
+   *  cancelled); null while a reconnect waits for its own. */
+  private lastStart: { ok: boolean; failure?: string } | null = null;
   private onReadyCallback: (() => void) | null = null;
   private readyFired = false;
   private readyFallbackTimer: ReturnType<typeof setTimeout> | null = null;
@@ -672,16 +673,19 @@ export class TerminalSessionManager {
     // remount, the user's Re-attach) or a detach takes the pane over, and
     // then decides what it shows.
     let mark = -1;
+    this.lastStart = null;
     const ok = await reattachWithin(async () => {
       this.dataBuffer = null;
       const attaching = this.attach(container, { autoFocus: false });
       mark = this.lifecycle.paneMark;
       await attaching;
       if (this.lifecycle.paneMark !== mark) return false;
-      if (this.lastStartOk && this.detachedInfo && !this.lifecycle.reconnecting) {
-        this.setDetached(null); // succeeded after the card was shown
+      // Settled after the card was shown.
+      if (this.detachedInfo && !this.lifecycle.reconnecting) {
+        if (this.lastStart?.ok) this.setDetached(null);
+        else if (token.ptyCurrent) this.offerReattach(exitCode);
       }
-      return this.lastStartOk;
+      return !!this.lastStart?.ok;
     }, REATTACH_TIMEOUT_MS);
     this.lifecycle.reconnecting = false;
     if (!token.current) return;
@@ -701,9 +705,18 @@ export class TerminalSessionManager {
       this.setDetached(null);
       return;
     }
-    // Let the card's Re-attach start a new client.
+    this.offerReattach(exitCode);
+  }
+
+  /** The Detached card, whose Re-attach starts a new client, with why the last start failed, or that it goes on. */
+  private offerReattach(exitCode: number): void {
+    const failure = this.lastStart?.failure;
     this.lifecycle.stopped();
-    this.setDetached({ exitCode });
+    this.setDetached({
+      exitCode,
+      ...(failure && { failure }),
+      ...(!this.lastStart && { pending: true }),
+    });
   }
 
   /** Re-attach after a detach (Detached card → Re-attach). */
@@ -1049,7 +1062,9 @@ export class TerminalSessionManager {
           isDark: this.isDark,
         })
       : await startTrusted();
-    this.lastStartOk = resp.success;
+    this.lastStart = resp.success
+      ? { ok: true }
+      : { ok: false, failure: resp.code === 'CANCELLED' ? undefined : resp.error };
     if (resp.success) {
       // The PTY now has the size measured before the await. A fit that ran
       // while main was still starting it resized nothing (no PTY yet) but

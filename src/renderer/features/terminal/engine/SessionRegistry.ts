@@ -3,7 +3,7 @@ import type { TerminalActivity } from './resizeVeil';
 import { clampKeptReady, KEPT_READY_DEFAULT } from '@renderer/state/settings';
 import { markViewed, pickEvictions } from './keptTerminals';
 import { parsePtyId, type PtyId } from '@shared/ptyIds';
-import { clock, devMemoryEvent, ipc, request } from '@renderer/platform';
+import { clock, devMemoryEvent, ipc } from '@renderer/platform';
 
 interface AttachOptions {
   id: string;
@@ -211,11 +211,12 @@ class SessionRegistryImpl {
    * Restart a task's agent session so it is dispatched again (fresh
    * environment and spawn args, same Claude session). A mounted pane restarts
    * in place; otherwise main stops the job and the next attach dispatches.
+   * Main tells the person of a restart it refuses, so none rejects here.
    */
   async restartAgent(taskId: string): Promise<void> {
     const session = this.sessions.get(taskId);
     if (session) await session.restart();
-    else await request('pty:restartSession', taskId);
+    else await ipc().invoke('pty:restartSession', taskId);
   }
 
   setAllTerminalThemes(themeId: string, isDark: boolean): void {

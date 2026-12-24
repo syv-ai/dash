@@ -11,6 +11,8 @@ import {
   activityMonitor,
   taskSessionService,
   supervisorService,
+  tellRestartFailures,
+  type RestartFailure,
 } from '@main/services/session';
 import { ClaudeUpdateController } from './claudeUpdateController';
 import {
@@ -52,11 +54,16 @@ class ClaudeUpdateServiceImpl {
   private binaryKey: string | null = null;
   private versionCache = new Map<string, string>();
   private reportedUpdate: string | null = null;
+  /** The batch's restarts that failed, told as one. */
+  private failures: RestartFailure[] = [];
   private readonly controller = new ClaudeUpdateController({
     getActivity: () => activityMonitor.getAll(),
     restartTask: async (taskId) => {
-      await taskSessionService.restartAndStart(taskId);
+      await taskSessionService.restartAndStart(taskId, {
+        tell: (failure) => this.failures.push(failure),
+      });
     },
+    batchEnded: () => tellRestartFailures(this.failures.splice(0)),
     publish: (state) => {
       broadcast('claudeUpdate:state', state);
       // Once per installed version per run: an update live sessions don't run yet.

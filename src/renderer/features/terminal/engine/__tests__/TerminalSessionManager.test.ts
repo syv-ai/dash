@@ -715,6 +715,9 @@ describe('TerminalSessionManager: scheme links', () => {
 });
 
 describe('TerminalSessionManager: reconnect', () => {
+  /** What the pane was told that shows a card, not "Reconnecting…". */
+  const cardsShown = (detached: ReturnType<typeof vi.fn>) =>
+    detached.mock.calls.map(([info]) => info).filter((info) => info && !info.reconnecting);
   beforeEach(() => {
     vi.stubGlobal(
       'ResizeObserver',
@@ -749,7 +752,34 @@ describe('TerminalSessionManager: reconnect', () => {
     detached.mockClear();
     failLate();
     await flush();
-    expect(detached).not.toHaveBeenCalledWith({ exitCode: 0 });
+    expect(cardsShown(detached)).toEqual([]);
+    expect(s.isDetached).toBe(false);
+  });
+
+  it.each([
+    ['at once', 0],
+    ['after the card is up', REATTACH_TIMEOUT_MS],
+  ])('a reconnect main refuses %s says why, and Re-attach starts it again', async (_, wait) => {
+    const s = agent();
+    await s.attach({} as HTMLElement);
+    const detached = vi.fn();
+    s.onDetached(detached);
+    let refuse!: () => void;
+    api['pty:startDirect'].mockImplementationOnce(
+      () =>
+        new Promise(
+          (resolve) =>
+            (refuse = () => resolve({ success: false, error: 'no room', code: 'UNAVAILABLE' })),
+        ) as never,
+    );
+    api.emitExit('t1', { exitCode: 0, reattach: true });
+    await vi.advanceTimersByTimeAsync(wait);
+    if (wait) expect(detached).toHaveBeenLastCalledWith({ exitCode: 0, pending: true });
+    refuse();
+    await flush();
+    expect(detached).toHaveBeenLastCalledWith({ exitCode: 0, failure: 'no room' });
+    await s.reattach();
+    expect(s.isLive).toBe(true);
     expect(s.isDetached).toBe(false);
   });
 
@@ -779,7 +809,7 @@ describe('TerminalSessionManager: reconnect', () => {
     releaseRestart();
     await restart;
     await flush();
-    expect(detached).not.toHaveBeenCalledWith({ exitCode: 0 });
+    expect(cardsShown(detached)).toEqual([]);
     expect(s.isDetached).toBe(false);
     expect(s.isLive).toBe(true);
   });

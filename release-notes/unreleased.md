@@ -18,3 +18,4 @@ Lengths count the text as shown, without inline code's backticks. `releaseNotes.
 - **Tasks:** Deleting a task whose session is already gone no longer warns that the session may still run.
 - **Issues:** The Type filter says why the work item types couldn't be read, and reads them again as the filters open.
 - **Task sidebar:** A change of a task's tabs that can't be saved shows what is saved again, quick changes in a row too.
+- **Sessions:** A restart that fails says why, whoever asked for it, and an open terminal says the session is stopped.
