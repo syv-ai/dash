@@ -1,4 +1,4 @@
-// The pre-commit hook (.husky/pre-commit): checks what is being committed and
+// The pre-commit hook (./pre-commit): checks what is being committed and
 // refuses the commit on a problem. It only reads: it never writes a file, never
 // touches the index and never uses git stash (the stash stack is shared by every
 // worktree, so a backup there can be applied or dropped by the wrong one).
@@ -15,9 +15,15 @@
 // untracked files included, not the commit's snapshot; so do eslint's type-aware
 // rules, which read the other files from disk. `pnpm verify` is the real gate.
 //
+// With nothing staged the commit is an amend that keeps HEAD's content (its
+// message changed, or nothing after a rebase): HEAD's own files are checked. An
+// amend with something staged can't be told from a new commit, as git passes the
+// hook nothing, so there only what is staged is.
+//
 // Every process is spawned without a shell. pnpm runs from npm_execpath, which
 // pnpm sets for `pnpm exec`, so the hook runs this script through it.
 
+import { existsSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import {
   ESLINT,
@@ -126,10 +132,25 @@ async function checkScript(script, root) {
   return res.code === 0 ? null : { name: `pnpm ${script}`, output: res.output.trim() };
 }
 
+/** Lists the paths being committed, with git's diff options `opts`. */
+function committing(root) {
+  const staged = (...opts) => gitPaths(['diff', '--cached', '--name-only', ...opts], root);
+  const headsOwn = (...opts) =>
+    gitPaths(['diff-tree', '--root', '--no-commit-id', '--name-only', '-r', ...opts, 'HEAD'], root);
+  return staged().length ? staged : headsOwn;
+}
+
 async function main() {
   const root = repoRoot();
-  const staged = gitPaths(['diff', '--cached', '--name-only', '--diff-filter=ACMR'], root);
-  const changed = gitPaths(['diff', '--cached', '--name-only'], root);
+  if (![PRETTIER_BIN(root), ESLINT_BIN(root)].every(existsSync)) {
+    process.stderr.write(
+      `\nCommit refused: ${root} has no installed node_modules to check it with. Run \`pnpm install\` there.\n`,
+    );
+    return 1;
+  }
+  const paths = committing(root);
+  const staged = paths('--diff-filter=ACMR');
+  const changed = paths();
   const unstaged = gitPaths(['diff', '--name-only'], root);
   const plan = planChecks(staged, unstaged);
 
