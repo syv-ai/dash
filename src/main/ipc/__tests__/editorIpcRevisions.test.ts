@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeAll, afterAll } from 'vitest';
+import { removeDir } from '@shared/__tests__/helpers/removeDir';
 import { execFileSync } from 'child_process';
 import * as fs from 'fs';
 import * as os from 'os';
@@ -42,7 +43,7 @@ describe('editor channels that name a revision', () => {
     git('-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qam', 'two');
     head = git('rev-parse', 'HEAD');
   });
-  afterAll(() => fs.rmSync(tmp, { recursive: true, force: true }));
+  afterAll(() => removeDir(tmp));
 
   const option = () => `--output=${out}`;
   const cases: Array<[string, () => unknown]> = [

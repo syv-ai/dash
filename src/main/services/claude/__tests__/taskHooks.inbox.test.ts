@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, afterAll } from 'vitest';
+import { brokenOnWindows, windowsLacks } from '@shared/__tests__/helpers/platform';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
@@ -23,6 +24,10 @@ type Entry = { matcher: string; hooks: Hook[] };
 
 const taskHooks = (): Record<string, Entry[]> =>
   buildTaskHooks('task-1').hooks as Record<string, Entry[]>;
+
+const INBOX_HOOKS_LOST = brokenOnWindows(
+  'a hook that hands curl its inbox headers on fd 3 posts nothing',
+);
 
 describe('the inbox hooks', () => {
   const hooks = taskHooks();
@@ -109,19 +114,22 @@ describe('the inbox hooks', () => {
     }
   }
 
-  it('sends both headers under sh, printing nothing (SessionStart stdout is context)', async () => {
-    const { command } = hooks.SessionStart![2]!.hooks[0]!;
-    const { got, out } = await run(command, {
-      CLAUDE_CODE_MESSAGING_SOCKET: '/tmp/a b.sock',
-      CLAUDE_CODE_MESSAGING_TOKEN: 'tok',
-    });
-    expect(out).toBe('');
-    expect(got).toHaveLength(1);
-    expect(got[0]!.url).toBe('/hook/inbox?ptyId=task-1');
-    expect(got[0]!.body).toBe('{"transcript_path":"/x.jsonl"}');
-    expect(got[0]!.headers['x-dash-messaging-socket']).toBe('/tmp/a b.sock');
-    expect(got[0]!.headers['x-dash-messaging-token']).toBe('tok');
-  });
+  it.skipIf(INBOX_HOOKS_LOST)(
+    'sends both headers under sh, printing nothing (SessionStart stdout is context)',
+    async () => {
+      const { command } = hooks.SessionStart![2]!.hooks[0]!;
+      const { got, out } = await run(command, {
+        CLAUDE_CODE_MESSAGING_SOCKET: '/tmp/a b.sock',
+        CLAUDE_CODE_MESSAGING_TOKEN: 'tok',
+      });
+      expect(out).toBe('');
+      expect(got).toHaveLength(1);
+      expect(got[0]!.url).toBe('/hook/inbox?ptyId=task-1');
+      expect(got[0]!.body).toBe('{"transcript_path":"/x.jsonl"}');
+      expect(got[0]!.headers['x-dash-messaging-socket']).toBe('/tmp/a b.sock');
+      expect(got[0]!.headers['x-dash-messaging-token']).toBe('tok');
+    },
+  );
 
   it('posts every hook and the statusLine as its own task, whatever the session inherited', async () => {
     const { hooks: all, statusLine } = buildTaskHooks('task-1');
@@ -129,7 +137,10 @@ describe('the inbox hooks', () => {
       ...Object.values(all).flatMap((entries) => entries.flatMap((e) => e.hooks)),
       statusLine,
     ].map((h) => (h as Hook).command);
-    for (const command of new Set(commands)) {
+    const posting = [...new Set(commands)].filter(
+      (command) => !(INBOX_HOOKS_LOST && command.includes('/dev/fd/3')),
+    );
+    for (const command of posting) {
       const { got } = await run(command, { DASH_TASK_ID: 'task-2', CLAUDE_PROJECT_DIR: '/other' });
       expect(got.map((g) => new URL(g.url, 'http://x').searchParams.get('ptyId'))).toEqual([
         'task-1',
@@ -137,17 +148,20 @@ describe('the inbox hooks', () => {
     }
   });
 
-  it('still posts, with no inbox headers worth keeping, when both variables are unset', async () => {
-    const { command } = hooks.UserPromptSubmit![0]!.hooks[0]!;
-    const { got, out } = await run(command, {});
-    expect(out).toBe('');
-    expect(got).toHaveLength(1);
-    expect(got[0]!.headers['x-dash-messaging-token'] ?? '').toBe('');
-  });
+  it.skipIf(INBOX_HOOKS_LOST)(
+    'still posts, with no inbox headers worth keeping, when both variables are unset',
+    async () => {
+      const { command } = hooks.UserPromptSubmit![0]!.hooks[0]!;
+      const { got, out } = await run(command, {});
+      expect(out).toBe('');
+      expect(got).toHaveLength(1);
+      expect(got[0]!.headers['x-dash-messaging-token'] ?? '').toBe('');
+    },
+  );
 });
 
 describe('taskContextHook', () => {
-  it.skipIf(process.platform === 'win32')(
+  it.skipIf(windowsLacks('base64: PowerShell decodes there'))(
     "prints the task's context as SessionStart output under sh, quotes and all",
     () => {
       const context = `Fix "it" — don't break $HOME`;

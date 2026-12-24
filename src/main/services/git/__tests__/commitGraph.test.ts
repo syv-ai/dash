@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { removeDir } from '@shared/__tests__/helpers/removeDir';
 import { execFileSync } from 'child_process';
 import * as fs from 'fs';
 import * as os from 'os';
@@ -37,7 +38,7 @@ beforeAll(() => {
   git('tag', 'v1');
 });
 
-afterAll(() => fs.rmSync(root, { recursive: true, force: true }));
+afterAll(() => removeDir(root));
 
 describe('getCommitGraph', () => {
   it('lays every commit out in topological order, the merge on two lanes', async () => {

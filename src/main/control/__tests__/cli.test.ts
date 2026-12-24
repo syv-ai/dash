@@ -16,11 +16,11 @@ import { ControlServer } from '../server';
 import { initTokens, setOrchestratorFile } from '../tokens';
 import { controlPaths } from '../paths';
 import { dashctlScript } from '../dashctl';
-import { fakeLookups, makeProject, makeTask } from './fixtures';
+import { fakeLookups, makeProject, makeTask, NO_DASHCTL } from './fixtures';
 
 const projects = [
-  makeProject({ id: 'pA', name: 'Dash', path: '/repos/dash' }),
-  makeProject({ id: 'pB', name: 'holi', path: '/repos/holi' }),
+  makeProject({ id: 'pA', name: 'Dash', path: path.resolve('/repos/dash') }),
+  makeProject({ id: 'pB', name: 'holi', path: path.resolve('/repos/holi') }),
 ];
 const orch = { kind: 'orchestrator' } as const;
 /** No folder here is a git worktree (the paths don't exist). */
@@ -95,7 +95,7 @@ describe('dashctl argv', () => {
       name: 'tasks.configure',
       input: {
         taskId: 't1',
-        addDir: ['/repos/dash/lib', '/opt/docs'],
+        addDir: [path.resolve('/repos/dash/lib'), path.resolve('/opt/docs')],
         extraArgs: '--chrome --verbose',
       },
     });
@@ -111,10 +111,10 @@ describe('dashctl argv', () => {
     expect(show(['show', 'src/app.ts', '--lines', '10-20'])).toEqual({
       kind: 'call',
       name: 'show',
-      input: { path: '/repos/dash/src/app.ts', lines: '10-20' },
+      input: { path: path.resolve('/repos/dash/src/app.ts'), lines: '10-20' },
     });
     expect(show(['show', 'docs/plan.md', '--source'])).toMatchObject({
-      input: { path: '/repos/dash/docs/plan.md', source: true },
+      input: { path: path.resolve('/repos/dash/docs/plan.md'), source: true },
     });
     expect(resolve(['help'])).toMatchObject({
       text: expect.stringContaining('dashctl show <path> [options]'),
@@ -145,11 +145,15 @@ describe('dashctl argv', () => {
   });
 
   it('finds a project from a folder inside it, or a worktree of it anywhere', () => {
-    const nested = [...projects, makeProject({ id: 'pN', name: 'web', path: '/repos/dash/web' })];
+    const nested = [
+      ...projects,
+      makeProject({ id: 'pN', name: 'web', path: path.resolve('/repos/dash/web') }),
+    ];
     expect(findProject(nested, '/repos/dash/src/main', '/', noGit)?.id).toBe('pA');
     // The deepest project wins.
     expect(findProject(nested, '/repos/dash/web/app', '/', noGit)?.id).toBe('pN');
-    const worktrees = (dir: string) => (dir.startsWith('/trees/') ? '/repos/holi' : null);
+    const worktrees = (dir: string) =>
+      dir.startsWith(path.resolve('/trees')) ? path.resolve('/repos/holi') : null;
     expect(findProject(nested, '/trees/fix-login', '/', worktrees)?.id).toBe('pB');
     expect(findProject(nested, '/elsewhere', '/', worktrees)).toBeUndefined();
   });
@@ -164,7 +168,8 @@ describe('dashctl argv', () => {
         return [];
       },
     };
-    const mainCheckout = (dir: string) => (dir === '/trees/fix-login' ? '/repos/holi' : null);
+    const mainCheckout = (dir: string) =>
+      dir === path.resolve('/trees/fix-login') ? path.resolve('/repos/holi') : null;
     const answer = await runCli(
       registry,
       orch,
@@ -333,7 +338,7 @@ describe('dashctl argv', () => {
   });
 });
 
-describe('the dashctl script', () => {
+describe.skipIf(NO_DASHCTL)('the dashctl script', () => {
   let userData: string;
   let server: ControlServer;
   let registry: Registry;

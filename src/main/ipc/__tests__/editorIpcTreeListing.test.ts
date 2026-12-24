@@ -1,4 +1,6 @@
 import { describe, it, expect, vi, beforeAll, afterAll } from 'vitest';
+import { windowsLacks } from '@shared/__tests__/helpers/platform';
+import { removeDir } from '@shared/__tests__/helpers/removeDir';
 import { execFileSync } from 'child_process';
 import * as fs from 'fs';
 import * as os from 'os';
@@ -56,8 +58,8 @@ describe('the editor tree listing', () => {
     registerEditorIpc();
   });
 
-  afterAll(() => {
-    fs.rmSync(tmp, { recursive: true, force: true });
+  afterAll(async () => {
+    await removeDir(tmp);
   });
 
   it('lists symlinked directories as dirs, file symlinks as files, and ignored directories unwalked', async () => {
@@ -116,6 +118,10 @@ describe('the editor tree listing', () => {
 });
 
 describe('the working listing mid-merge', () => {
+  /** Untracked names shaped like ls-files' own records. */
+  const ODD_NAMES = windowsLacks('a ? or a tab in a name')
+    ? ['H 100644 abc 0 x.md']
+    : ['? q.md', 'H 100644 abc 0\tx.md'];
   let repo: string;
   const git = (...args: string[]) =>
     execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...args], {
@@ -138,17 +144,15 @@ describe('the working listing mid-merge', () => {
     git('commit', '-q', '-am', 'ours');
     expect(() => git('merge', '-q', 'other')).toThrow();
     git('update-index', '--skip-worktree', 'hidden.ts');
-    // Untracked names shaped like ls-files' own records.
-    fs.writeFileSync(path.join(repo, '? q.md'), '');
-    fs.writeFileSync(path.join(repo, 'H 100644 abc 0\tx.md'), '');
+    for (const name of ODD_NAMES) fs.writeFileSync(path.join(repo, name), '');
   });
 
-  afterAll(() => fs.rmSync(repo, { recursive: true, force: true }));
+  afterAll(() => removeDir(repo));
 
   it('lists a conflicted file once, a skip-worktree one, and odd untracked names as they are', async () => {
     expect(await invoke('editor:listRepoFiles', working(repo))).toMatchObject({
       success: true,
-      data: { files: ['? q.md', 'H 100644 abc 0\tx.md', 'both.ts', 'hidden.ts'], dirs: [] },
+      data: { files: [...ODD_NAMES, 'both.ts', 'hidden.ts'], dirs: [] },
     });
   });
 });

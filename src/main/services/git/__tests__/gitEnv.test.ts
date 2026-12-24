@@ -1,4 +1,5 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { removeDir } from '@shared/__tests__/helpers/removeDir';
 import { execFileSync } from 'child_process';
 import * as fs from 'fs';
 import * as os from 'os';
@@ -27,7 +28,7 @@ beforeEach(() => {
   vi.stubEnv('LANGUAGE', 'da');
 });
 afterEach(() => vi.unstubAllEnvs());
-afterAll(() => fs.rmSync(repo, { recursive: true, force: true }));
+afterAll(() => removeDir(repo));
 
 describe("Dash's own git", () => {
   it("speaks English and keeps the rest of the person's locale", async () => {

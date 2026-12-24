@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
+import { removeDir } from '@shared/__tests__/helpers/removeDir';
 import { execFileSync } from 'child_process';
 import * as fs from 'fs';
 import * as os from 'os';
@@ -36,8 +37,8 @@ beforeAll(() => {
   git(repo, '-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '-m', 'f');
 });
 
-afterAll(() => {
-  fs.rmSync(root, { recursive: true, force: true });
+afterAll(async () => {
+  await removeDir(root);
 });
 
 describe('branchExists', () => {

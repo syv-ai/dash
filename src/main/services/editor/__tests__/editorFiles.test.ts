@@ -1,4 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { removeDir } from '@shared/__tests__/helpers/removeDir';
+import { windowsLacks } from '@shared/__tests__/helpers/platform';
 import { execFileSync } from 'child_process';
 import * as fs from 'fs';
 import * as os from 'os';
@@ -29,7 +31,7 @@ describe('the editor files', () => {
     git('add', 'a.txt');
     git('commit', '-qm', 'one');
   });
-  afterEach(() => fs.rmSync(repo, { recursive: true, force: true }));
+  afterEach(() => removeDir(repo));
 
   it('reads the working copy against HEAD or the index', async () => {
     fs.writeFileSync(file('a.txt'), 'staged\n');
@@ -56,7 +58,7 @@ describe('the editor files', () => {
         language: 'markdown',
       });
     } finally {
-      fs.rmSync(plain, { recursive: true, force: true });
+      await removeDir(plain);
     }
   });
 
@@ -76,7 +78,7 @@ describe('the editor files', () => {
     expect(fs.readdirSync(repo).sort()).toEqual(['.git', 'a.txt']);
   });
 
-  it.runIf(process.platform !== 'win32')(
+  it.skipIf(windowsLacks('file modes'))(
     "keeps an existing file's mode, so a script stays executable",
     async () => {
       fs.chmodSync(file('a.txt'), 0o755);

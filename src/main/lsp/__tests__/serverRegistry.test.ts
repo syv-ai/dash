@@ -114,7 +114,9 @@ describe('serverRegistry', () => {
 
   it('finds PATH servers and reports the ones it can’t', () => {
     const bin = path.join(tmp, 'bin');
-    write(path.join(bin, 'gopls'), '#!/bin/sh\n', 0o755);
+    const gopls = process.platform === 'win32' ? 'gopls.exe' : 'gopls';
+    write(path.join(bin, gopls), '#!/bin/sh\n', 0o755);
+    // Not executable; on Windows, where no mode says so, without the .exe that does.
     write(path.join(bin, 'rust-analyzer'), 'not executable', 0o644);
     const pathEnv = ['', path.join(tmp, 'nope'), bin].join(path.delimiter);
     const go = SERVER_SPECS.find((s) => s.id === 'go');

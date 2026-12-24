@@ -17,19 +17,31 @@ function taskkill(pid: number, done: (failed: boolean) => void): void {
  * (`taskkill /T /F`), elsewhere the child alone (`child.kill`). A child that
  * has already exited is left alone, as its pid may now name another process.
  */
-export function killTree(
-  child: Pick<ChildProcess, 'pid' | 'kill' | 'exitCode' | 'signalCode'>,
-): void {
-  if (child.exitCode !== null || child.signalCode !== null) return;
-  if (process.platform === 'win32' && child.pid !== undefined) {
+export function killTree(child: Killable): void {
+  void endTree(child);
+}
+
+type Killable = Pick<ChildProcess, 'pid' | 'kill' | 'exitCode' | 'signalCode'>;
+
+/** `killTree`, resolving once the kill has been sent. */
+function endTree(child: Killable): Promise<void> {
+  const { pid } = child;
+  if (hasExited(child)) return Promise.resolve();
+  if (process.platform === 'win32' && pid !== undefined) {
     // Failing means the tree is gone already, or taskkill is: then end the root at least.
-    taskkill(child.pid, (failed) => {
-      if (failed) child.kill();
-    });
-    return;
+    return new Promise((resolve) =>
+      taskkill(pid, (failed) => {
+        if (failed) child.kill();
+        resolve();
+      }),
+    );
   }
   child.kill();
+  return Promise.resolve();
 }
+
+const hasExited = (child: Pick<ChildProcess, 'exitCode' | 'signalCode'>) =>
+  child.exitCode !== null || child.signalCode !== null;
 
 /** Each signal a group gets, and how long it has to end before the next. */
 const GROUP_ENDING: readonly [NodeJS.Signals, number][] = [
@@ -57,16 +69,15 @@ export const inOwnGroup = () => ({ detached: process.platform !== 'win32' });
 
 /**
  * End a child spawned `inOwnGroup` and every process it started, but for one
- * that left the group on purpose (a daemon, `setsid`). Its output is then let
- * go, as such a process may hold the pipes and keep `close` from coming. On a
- * child that has already exited only the output is let go: its pid may name
- * another group now, and what it left running it left on purpose.
+ * that left the group on purpose (a daemon, `setsid`); on Windows, the tree
+ * under it. Its output is then let go, as a process that is left may hold the
+ * pipes and keep `close` from coming. On a child that has already exited only
+ * the output is let go: its pid may name another group now, and what it left
+ * running it left on purpose.
  */
 export async function endGroup(child: ChildProcess): Promise<void> {
-  if (process.platform === 'win32') return killTree(child);
-  if (child.pid !== undefined && child.exitCode === null && child.signalCode === null) {
-    await endLiveGroup(child.pid);
-  }
+  if (process.platform === 'win32') await endTree(child);
+  else if (child.pid !== undefined && !hasExited(child)) await endLiveGroup(child.pid);
   child.stdout?.destroy();
   child.stderr?.destroy();
 }

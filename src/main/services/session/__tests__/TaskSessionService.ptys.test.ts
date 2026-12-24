@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { pinPlatform } from '@shared/__tests__/helpers/platform';
 import type { Task } from '@shared/types';
 
 // What the PTY registry promises its callers: spawn env, owner, teardown and quit.
@@ -158,6 +159,8 @@ const sent = (owner: Owner, channel: string) =>
 const flush = () => vi.advanceTimersByTimeAsync(0);
 /** Past the output batch window (ptyOutputBatcher). */
 const batched = () => vi.advanceTimersByTimeAsync(20);
+
+pinPlatform('linux');
 
 beforeEach(() => {
   vi.useFakeTimers();

@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { removeDir } from '@shared/__tests__/helpers/removeDir';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
@@ -28,10 +29,10 @@ beforeEach(() => {
   process.env.CLAUDE_CONFIG_DIR = path.join(tmp, 'claude');
 });
 
-afterEach(() => {
+afterEach(async () => {
   if (originalConfigDir === undefined) delete process.env.CLAUDE_CONFIG_DIR;
   else process.env.CLAUDE_CONFIG_DIR = originalConfigDir;
-  fs.rmSync(tmp, { recursive: true, force: true });
+  await removeDir(tmp);
 });
 
 describe('resolveMemoryDir', () => {

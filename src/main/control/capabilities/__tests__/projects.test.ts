@@ -170,7 +170,7 @@ describe('projects.add', () => {
     ).toEqual({
       kind: 'call',
       name: 'projects.add',
-      input: { path: '/repos/holi' },
+      input: { path: path.resolve('/repos/holi') },
     });
     expect(
       resolveArgv(['projects', 'add', '~/code/x'], commands, null, projects, '/', () => null),

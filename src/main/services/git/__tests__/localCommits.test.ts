@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
+import { removeDir } from '@shared/__tests__/helpers/removeDir';
 import { execFileSync } from 'child_process';
-import { mkdtempSync, rmSync, writeFileSync } from 'fs';
+import { mkdtempSync, writeFileSync } from 'fs';
 import { tmpdir } from 'os';
 import path from 'path';
 import {
@@ -30,7 +31,7 @@ beforeAll(() => {
   git('commit', '-qm', 'one');
   head = git('rev-parse', 'HEAD');
 });
-afterAll(() => rmSync(repo, { recursive: true, force: true }));
+afterAll(() => removeDir(repo));
 
 function recording(): { run: RunGit; calls: string[][] } {
   const calls: string[][] = [];
@@ -365,7 +366,7 @@ describe('localDiffStat', () => {
       expect(await localDiffStat(dir, target, 'f'.repeat(40))).toBeNull();
       expect(await localDiffStat(dir, '', prHead)).toBeNull();
     } finally {
-      rmSync(dir, { recursive: true, force: true });
+      await removeDir(dir);
     }
   });
 });

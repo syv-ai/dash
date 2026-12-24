@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { removeDir } from '@shared/__tests__/helpers/removeDir';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
@@ -16,8 +17,8 @@ beforeEach(() => {
   tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'dash-config-test-'));
 });
 
-afterEach(() => {
-  fs.rmSync(tmpDir, { recursive: true, force: true });
+afterEach(async () => {
+  await removeDir(tmpDir);
 });
 
 function writeJson(rel: string, value: unknown): void {

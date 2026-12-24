@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { removeDir } from '@shared/__tests__/helpers/removeDir';
 import { execFileSync } from 'child_process';
 import fs from 'fs';
 import os from 'os';
@@ -37,7 +38,7 @@ beforeAll(() => {
   run(clone, 'checkout', '-q', '-b', 'feature');
 });
 
-afterAll(() => fs.rmSync(root, { recursive: true, force: true }));
+afterAll(() => removeDir(root));
 
 beforeEach(() => {
   configure(null);

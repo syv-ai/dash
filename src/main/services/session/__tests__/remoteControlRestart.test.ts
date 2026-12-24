@@ -1,4 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { removeDir } from '@shared/__tests__/helpers/removeDir';
+import { pinPlatform } from '@shared/__tests__/helpers/platform';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
@@ -40,6 +42,8 @@ vi.mock('@main/services/claude/claudeCli', () => ({
   requireSupportedClaude: async () => {},
 }));
 import '../TaskSessionService';
+
+pinPlatform('linux');
 
 interface Job {
   id: string;
@@ -295,7 +299,7 @@ afterEach(async () => {
   close?.();
   close = undefined;
   vi.unstubAllEnvs();
-  fs.rmSync(root, { recursive: true, force: true });
+  await removeDir(root);
 });
 
 describe('remote control the person turned on', () => {

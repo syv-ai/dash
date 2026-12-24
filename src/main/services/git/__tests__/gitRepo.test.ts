@@ -1,4 +1,5 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { removeDir } from '@shared/__tests__/helpers/removeDir';
 import { execFileSync } from 'child_process';
 import * as fs from 'fs';
 import * as os from 'os';
@@ -68,15 +69,13 @@ afterEach(() => {
   git(repo, 'reset', '-q', '--hard', 'origin/main');
 });
 
-afterAll(() => fs.rmSync(root, { recursive: true, force: true }));
+afterAll(() => removeDir(root));
 
 describe('detectRepo and initGitRepo', () => {
   it("reads a clone's origin and branch, and a plain folder as no repository", async () => {
-    expect(await detectRepo(repo)).toEqual({
-      isGitRepo: true,
-      remote: origin,
-      branch: 'main',
-    });
+    const { remote, ...detected } = await detectRepo(repo);
+    expect(detected).toEqual({ isGitRepo: true, branch: 'main' });
+    expect(path.normalize(remote!)).toBe(origin);
     expect(await detectRepo(plain)).toEqual({
       isGitRepo: false,
       remote: null,
@@ -94,7 +93,7 @@ describe('detectRepo and initGitRepo', () => {
 
 describe('origin reads', () => {
   it("reads origin's URL, null without a remote or a repository", async () => {
-    expect(await getOriginUrl(repo)).toBe(origin);
+    expect(path.normalize((await getOriginUrl(repo))!)).toBe(origin);
     expect(await getOriginUrl(origin)).toBeNull();
     expect(await getOriginUrl(plain)).toBeNull();
   });
@@ -213,8 +212,8 @@ describe('getCheckedOutBranches', () => {
     git(repo, 'worktree', 'add', '-q', '-b', 'side', wt);
     try {
       const out = await getCheckedOutBranches(repo);
-      expect(out.get('main')).toBe(fs.realpathSync(repo));
-      expect(out.get('side')).toBe(fs.realpathSync(wt));
+      expect(path.normalize(out.get('main')!)).toBe(fs.realpathSync(repo));
+      expect(path.normalize(out.get('side')!)).toBe(fs.realpathSync(wt));
     } finally {
       git(repo, 'worktree', 'remove', '--force', wt);
     }

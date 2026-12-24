@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { removeDir } from '@shared/__tests__/helpers/removeDir';
 import { execFileSync } from 'child_process';
 import fs from 'fs';
 import os from 'os';
@@ -43,6 +44,8 @@ beforeAll(() => {
   // A relative `gitdir:` (git 2.48's --relative-paths), written by hand for older gits.
   const rel = path.join(root, 'rel');
   run(main, 'worktree', 'add', '-q', '-b', 'rel', rel);
+  // Git hides its `.git` file on Windows, where a hidden file can't be written over.
+  fs.rmSync(path.join(rel, '.git'));
   fs.writeFileSync(path.join(rel, '.git'), 'gitdir: ../main/.git/worktrees/rel\n');
   checkouts.relativeWorktree = rel;
   const unborn = path.join(root, 'unborn');
@@ -51,7 +54,7 @@ beforeAll(() => {
   checkouts.unborn = unborn;
 });
 
-afterAll(() => fs.rmSync(root, { recursive: true, force: true }));
+afterAll(() => removeDir(root));
 
 describe('readHeadBranch', () => {
   it.each<Checkout>([

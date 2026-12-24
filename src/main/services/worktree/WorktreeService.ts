@@ -173,7 +173,7 @@ class WorktreeService {
         if (!stdout.includes(normalizedWorktree)) {
           // Not a registered worktree, just do filesystem cleanup
           if (fs.existsSync(normalizedWorktree)) {
-            fs.rmSync(normalizedWorktree, { recursive: true, force: true });
+            await removeFolder(normalizedWorktree);
           }
           return;
         }
@@ -186,7 +186,7 @@ class WorktreeService {
       } catch {
         // Force filesystem removal if git worktree remove fails
         if (fs.existsSync(worktreePath)) {
-          fs.rmSync(worktreePath, { recursive: true, force: true });
+          await removeFolder(worktreePath);
         }
       }
 
@@ -428,6 +428,13 @@ class WorktreeService {
   }
 }
 
+/**
+ * Deletes a worktree's folder. Not with `rmSync`: under Electron on Windows it
+ * goes through a junction (a linked `node_modules`) and empties the folder it
+ * points to, and it refuses read-only files.
+ */
+const removeFolder = (dir: string) => fs.promises.rm(dir, { recursive: true, force: true });
+
 /** Best effort: each step may find nothing to undo. */
 async function undoWorktreeAdd(
   projectPath: string,
@@ -442,7 +449,7 @@ async function undoWorktreeAdd(
   for (const args of steps) {
     await runGit(projectPath, args, CHECKOUT_MS).catch(() => {});
   }
-  fs.rmSync(worktreePath, { recursive: true, force: true });
+  await removeFolder(worktreePath);
 }
 
 /** Three hex characters that keep a task's branch and folder apart from a same-named one. */

@@ -2,6 +2,7 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest';
+import { removeDir } from '@shared/__tests__/helpers/removeDir';
 import type { Task } from '@shared/types';
 import { PtyRegistry } from '../PtyRegistry';
 import { TaskSessionService } from '../TaskSessionService';
@@ -196,9 +197,11 @@ describe('the hooks on its Bash commands', () => {
     };
     return (hooks?.SessionStart ?? []).flatMap((entry) => entry.hooks.map((h) => h.command));
   };
-  const budget = expect.stringContaining('/u/my data/session-env/cpu-budget.sh');
+  const budget = expect.stringContaining(path.normalize('/u/my data/session-env/cpu-budget.sh'));
 
-  const priority = expect.stringContaining('/u/my data/session-env/command-priority.sh');
+  const priority = expect.stringContaining(
+    path.normalize('/u/my data/session-env/command-priority.sh'),
+  );
 
   it.each([
     ['darwin', [priority]],
@@ -217,8 +220,8 @@ describe('the hooks on its Bash commands', () => {
 });
 
 describe("the project's compact window", () => {
-  afterEach(() => {
-    if (project.path) fs.rmSync(project.path, { recursive: true, force: true });
+  afterEach(async () => {
+    if (project.path) await removeDir(project.path);
     project.path = null;
   });
 

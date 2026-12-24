@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { windowsLacks } from '@shared/__tests__/helpers/platform';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
@@ -33,7 +34,7 @@ afterEach(() => {
   fs.rmSync(tmp, { recursive: true, force: true });
 });
 
-describe.skipIf(process.platform === 'win32')('openInEditor', () => {
+describe.skipIf(windowsLacks('shell scripts it can start by path'))('openInEditor', () => {
   it('runs $VISUAL as a command line, words and all, with the location for a goto editor', async () => {
     const code = recorder(path.join(tmp, 'bin', 'code'));
     vi.stubEnv('VISUAL', `${code} --wait`);
@@ -70,22 +71,24 @@ describe.skipIf(process.platform === 'win32')('openInEditor', () => {
     vi.stubEnv('VISUAL', 'exit 3;');
     await expect(openInEditor(file)).rejects.toMatchObject({ code: 'UNAVAILABLE' });
   });
-
-  it('refuses a file that is not there', async () => {
-    await expect(openInEditor(path.join(tmp, 'gone.ts'))).rejects.toMatchObject({
-      code: 'NOT_FOUND',
-    });
-  });
 });
 
-describe.skipIf(process.platform === 'win32')('openInIde', () => {
+describe.skipIf(windowsLacks('shell scripts it can start by path'))('openInIde', () => {
   it('runs a custom IDE with the folder in place of {path}', async () => {
     const ide = recorder(path.join(tmp, 'bin', 'ide'));
     await openInIde(tmp, 'custom', { path: ide, args: ['--open', '{path}'] });
     expect(await recorded()).toEqual(['--open', tmp]);
   });
+});
 
-  it('refuses a missing folder, a missing custom IDE and an unset one', async () => {
+describe('what is not there', () => {
+  it('openInEditor refuses a file that is not there', async () => {
+    await expect(openInEditor(path.join(tmp, 'gone.ts'))).rejects.toMatchObject({
+      code: 'NOT_FOUND',
+    });
+  });
+
+  it('openInIde refuses a missing folder, a missing custom IDE and an unset one', async () => {
     const custom = { path: path.join(tmp, 'nope'), args: [] };
     await expect(openInIde(path.join(tmp, 'gone'))).rejects.toMatchObject({ code: 'NOT_FOUND' });
     await expect(openInIde(tmp, 'custom', custom)).rejects.toMatchObject({ code: 'NOT_FOUND' });

@@ -1,3 +1,4 @@
+import * as path from 'path';
 import { describe, expect, it } from 'vitest';
 import { deriveScratchpadDir, jobScratchDir, scratchpadFromPayload } from '../scratchpad';
 
@@ -11,16 +12,18 @@ const mac = {
 describe('deriveScratchpadDir', () => {
   it('follows the documented macOS layout under /private/tmp', () => {
     expect(deriveScratchpadDir('/Users/me/repo/.claude/worktrees/t-1', 'abc-123', mac)).toBe(
-      '/private/tmp/claude-501/-Users-me-repo--claude-worktrees-t-1/abc-123/scratchpad',
+      path.normalize(
+        '/private/tmp/claude-501/-Users-me-repo--claude-worktrees-t-1/abc-123/scratchpad',
+      ),
     );
   });
 
   it('moves under CLAUDE_CODE_TMPDIR, and under os.tmpdir() on Linux', () => {
     expect(deriveScratchpadDir('/r', 's', { ...mac, tmpOverride: '/scratch' })).toBe(
-      '/scratch/claude-501/-r/s/scratchpad',
+      path.normalize('/scratch/claude-501/-r/s/scratchpad'),
     );
     expect(deriveScratchpadDir('/r', 's', { ...mac, platform: 'linux', osTmp: '/tmp' })).toBe(
-      '/tmp/claude-501/-r/s/scratchpad',
+      path.normalize('/tmp/claude-501/-r/s/scratchpad'),
     );
   });
 
@@ -33,7 +36,9 @@ describe('deriveScratchpadDir', () => {
 
 describe('scratchpadFromPayload', () => {
   it('takes an absolute scratchpad_dir only', () => {
-    expect(scratchpadFromPayload({ scratchpad_dir: '/t/s/scratchpad/' })).toBe('/t/s/scratchpad');
+    expect(scratchpadFromPayload({ scratchpad_dir: '/t/s/scratchpad/' })).toBe(
+      path.resolve('/t/s/scratchpad'),
+    );
     expect(scratchpadFromPayload({ scratchpad_dir: 'rel/scratchpad' })).toBeNull();
     expect(scratchpadFromPayload({ scratchpad_dir: 3 })).toBeNull();
     expect(scratchpadFromPayload({})).toBeNull();
@@ -42,7 +47,9 @@ describe('scratchpadFromPayload', () => {
 
 describe('jobScratchDir', () => {
   it("is the background session's tmp folder, for a job id only", () => {
-    expect(jobScratchDir('/home/.claude', '0c76302b')).toBe('/home/.claude/jobs/0c76302b/tmp');
+    expect(jobScratchDir('/home/.claude', '0c76302b')).toBe(
+      path.normalize('/home/.claude/jobs/0c76302b/tmp'),
+    );
     expect(jobScratchDir('/home/.claude', '../x')).toBeNull();
   });
 });

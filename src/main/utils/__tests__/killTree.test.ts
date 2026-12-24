@@ -8,7 +8,7 @@ vi.mock('child_process', () => ({
   },
 }));
 
-import { killPidTree, killTree } from '../killTree';
+import { endGroup, killPidTree, killTree } from '../killTree';
 
 const live = (pid: number | undefined) => ({
   pid,
@@ -71,6 +71,20 @@ describe('killTree', () => {
     expect(ran).toEqual([]);
     expect(exited.kill).not.toHaveBeenCalled();
     expect(signalled.kill).not.toHaveBeenCalled();
+  });
+});
+
+describe('endGroup', () => {
+  it('on Windows ends the tree of a child that runs, then lets go of its output', async () => {
+    onPlatform('win32');
+    const [stdout, stderr] = [{ destroy: vi.fn() }, { destroy: vi.fn() }];
+    const ended = endGroup({ ...live(7), stdout, stderr } as never);
+    expect(ran.map((r) => r.args)).toEqual([['/pid', '7', '/T', '/F']]);
+    expect(stdout.destroy).not.toHaveBeenCalled();
+    ran[0]!.done(null);
+    await ended;
+    expect(stdout.destroy).toHaveBeenCalledOnce();
+    expect(stderr.destroy).toHaveBeenCalledOnce();
   });
 });
 

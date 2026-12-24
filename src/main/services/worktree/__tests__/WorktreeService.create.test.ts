@@ -1,4 +1,5 @@
 import { describe, it, expect, afterEach, vi } from 'vitest';
+import { removeDir } from '@shared/__tests__/helpers/removeDir';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
@@ -9,8 +10,8 @@ vi.mock('electron', () => ({ BrowserWindow: { getAllWindows: () => [] } }));
 import { worktreeService } from '../WorktreeService';
 
 const dirs: string[] = [];
-afterEach(() => {
-  for (const d of dirs.splice(0)) fs.rmSync(d, { recursive: true, force: true });
+afterEach(async () => {
+  for (const d of dirs.splice(0)) await removeDir(d);
 });
 
 const git = (cwd: string, ...args: string[]) =>
@@ -105,5 +106,24 @@ describe('WorktreeService.createWorktree', () => {
     expect(git(repo, 'worktree', 'list', '--porcelain')).not.toContain('.claude/worktrees');
     expect(fs.readdirSync(path.join(repo, '.claude', 'worktrees'))).toEqual([]);
     expect(git(repo, 'branch', '--list')).toBe(branchesBefore);
+  });
+});
+
+describe('WorktreeService.removeWorktree', () => {
+  it('deletes a folder git no longer lists, but not what a link in it points to', async () => {
+    const repo = cloneWithBranches();
+    const shared = path.join(path.dirname(repo), 'shared');
+    fs.mkdirSync(shared);
+    fs.writeFileSync(path.join(shared, 'keep.txt'), 'mine\n');
+    const folder = path.join(repo, '.claude', 'worktrees', 'gone');
+    fs.mkdirSync(folder, { recursive: true });
+    // Read-only, as a tool's own files can be, and a junction: Windows makes both hard.
+    fs.writeFileSync(path.join(folder, 'readonly.txt'), 'x', { mode: 0o444 });
+    fs.symlinkSync(shared, path.join(folder, 'node_modules'), 'junction');
+
+    await worktreeService.removeWorktree(repo, folder, 'feat/local');
+
+    expect(fs.existsSync(folder)).toBe(false);
+    expect(fs.readFileSync(path.join(shared, 'keep.txt'), 'utf8')).toBe('mine\n');
   });
 });

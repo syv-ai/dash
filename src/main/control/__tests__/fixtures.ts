@@ -1,7 +1,13 @@
+import { brokenOnWindows } from '@shared/__tests__/helpers/platform';
 import type { Project, StoredTask } from '@shared/types';
 import type { LiveSession } from '@main/services/claude';
 import type { TaskMessageLog, TaskMessageRecord } from '@main/services/session';
 import type { TaskNotice, TaskNoticeBoard } from '@main/services/tasks';
+
+/** For `skipIf`: a test that runs dashctl, or the hook that puts it on PATH. */
+export const NO_DASHCTL = brokenOnWindows(
+  'dashctl is a sh script, and the control API does not start',
+);
 
 /** Minimal Task/Project rows for control tests; only the fields scope reads matter. */
 export function makeTask(

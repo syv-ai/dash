@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { removeDir } from '@shared/__tests__/helpers/removeDir';
 import { execFileSync } from 'child_process';
 import fs from 'fs';
 import os from 'os';
@@ -24,7 +25,7 @@ beforeEach(() => {
   repo = fs.mkdtempSync(path.join(os.tmpdir(), 'dash-skill-'));
   git('init', '-q');
 });
-afterEach(() => fs.rmSync(repo, { recursive: true, force: true }));
+afterEach(() => removeDir(repo));
 
 describe('syncTaskSkills', () => {
   it('writes all three skills with Dash access on, kept out of git status', () => {
@@ -58,12 +59,12 @@ describe('syncTaskSkills', () => {
     ).toBe('');
   });
 
-  it('writes no excludes for a pruned worktree, whose git folder is gone', () => {
+  it('writes no excludes for a pruned worktree, whose git folder is gone', async () => {
     git('-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '--allow-empty', '-m', 'one');
     git('worktree', 'add', '-q', '-b', 'task', '.claude/worktrees/task');
     const worktree = path.join(repo, '.claude', 'worktrees', 'task');
     const gitDir = path.join(repo, '.git', 'worktrees', 'task');
-    fs.rmSync(gitDir, { recursive: true, force: true });
+    await removeDir(gitDir);
     syncTaskSkills(worktree, {
       dashAccess: true,
       scope: 'task',

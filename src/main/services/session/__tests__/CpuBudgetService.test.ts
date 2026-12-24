@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { brokenOnWindows } from '@shared/__tests__/helpers/platform';
 import { execFileSync } from 'child_process';
 import { EventEmitter } from 'events';
 import fs from 'fs';
@@ -22,6 +23,8 @@ let activity: Record<string, ActivityInfo>;
 let service: CpuBudgetService;
 
 beforeEach(() => {
+  // Its hook is written on macOS and Linux only.
+  Object.defineProperty(process, 'platform', { ...platform, value: 'linux' });
   vi.useFakeTimers();
   dir = fs.mkdtempSync(path.join(os.tmpdir(), "dash's budget-"));
   file = path.join(dir, 'session-env', 'cpu-budget.sh');
@@ -192,31 +195,34 @@ describe('CpuBudgetService', () => {
   });
 });
 
-describe('a command in a session with the hook', () => {
-  /** What Claude Code does: the hook once, its file before each command. */
-  const session = () => {
-    const envFile = path.join(dir, 'env.sh');
-    for (const { command } of service.sessionStart()) {
-      execFileSync('sh', ['-c', command], { env: { ...process.env, CLAUDE_ENV_FILE: envFile } });
-    }
-    return () =>
-      execFileSync('sh', ['-c', `. "$0"; printf '[%s]' "$DASH_CPU_BUDGET"`, envFile], {
-        encoding: 'utf8',
-        env: { PATH: '/usr/bin:/bin' },
-      });
-  };
+describe.skipIf(brokenOnWindows('no CPU budget: sourcing a C: path from Git Bash is unproven'))(
+  'a command in a session with the hook',
+  () => {
+    /** What Claude Code does: the hook once, its file before each command. */
+    const session = () => {
+      const envFile = path.join(dir, 'env.sh');
+      for (const { command } of service.sessionStart()) {
+        execFileSync('sh', ['-c', command], { env: { ...process.env, CLAUDE_ENV_FILE: envFile } });
+      }
+      return () =>
+        execFileSync('sh', ['-c', `. "$0"; printf '[%s]' "$DASH_CPU_BUDGET"`, envFile], {
+          encoding: 'utf8',
+          env: { PATH: '/usr/bin:/bin' },
+        });
+    };
 
-  it('sees the budget as it is now, not as it was when the session started', () => {
-    service.start();
-    listed();
-    const command = session();
-    expect(command()).toBe('[12]');
-    become('busy', 'busy');
-    settle();
-    expect(command()).toBe('[6]');
-  });
+    it('sees the budget as it is now, not as it was when the session started', () => {
+      service.start();
+      listed();
+      const command = session();
+      expect(command()).toBe('[12]');
+      become('busy', 'busy');
+      settle();
+      expect(command()).toBe('[6]');
+    });
 
-  it('still runs without the file', () => {
-    expect(session()()).toBe('[]');
-  });
-});
+    it('still runs without the file', () => {
+      expect(session()()).toBe('[]');
+    });
+  },
+);

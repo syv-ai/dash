@@ -1,4 +1,5 @@
 import { describe, it, expect, afterEach, vi } from 'vitest';
+import { removeDir } from '@shared/__tests__/helpers/removeDir';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
@@ -16,8 +17,8 @@ function tmpProject(): string {
 }
 
 const dirs: string[] = [];
-afterEach(() => {
-  for (const d of dirs.splice(0)) fs.rmSync(d, { recursive: true, force: true });
+afterEach(async () => {
+  for (const d of dirs.splice(0)) await removeDir(d);
 });
 
 describe('loadWorkspaceConfig taskDefaults', () => {

@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
@@ -80,7 +80,8 @@ describe('watchFolder', { timeout: 20_000 }, () => {
     await writeUntilChanged(path.join(dir, 'before.txt'));
     await quiet();
     fs.rmSync(dir, { recursive: true });
-    fs.mkdirSync(dir);
+    // Windows frees the name once the watch lets go of the old folder.
+    await vi.waitFor(() => fs.mkdirSync(dir));
     await quiet();
     await writeUntilChanged(path.join(dir, 'after.txt'));
   });

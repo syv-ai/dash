@@ -91,10 +91,10 @@ describe('summarise', () => {
 describe('defaultDataDir', () => {
   it('is the dev folder unless --real-data, and DASH_USER_DATA_DIR wins', () => {
     expect(defaultDataDir({ env: {}, platform: 'darwin' })).toMatch(
-      /Application Support\/Dash-dev$/,
+      /Application Support[\\/]Dash-dev$/,
     );
     expect(defaultDataDir({ realData: true, env: {}, platform: 'linux' })).toMatch(
-      /\.config\/Dash$/,
+      /\.config[\\/]Dash$/,
     );
     expect(defaultDataDir({ env: { APPDATA: 'C:\\AppData' }, platform: 'win32' })).toMatch(
       /Dash-dev$/,

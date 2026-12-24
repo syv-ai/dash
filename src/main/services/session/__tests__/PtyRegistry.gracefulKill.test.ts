@@ -2,8 +2,10 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import { describe, it, expect, afterEach, vi } from 'vitest';
+import { brokenOnWindows, windowsLacks } from '@shared/__tests__/helpers/platform';
 import { ptyRegistry } from '../PtyRegistry';
 import { startCommandPty, startPty } from '../shellPty';
+import { nodeScript } from './helpers/nodeScript';
 
 // No windows under test (utils/__mocks__/broadcast.ts).
 vi.mock('@main/utils/broadcast');
@@ -35,14 +37,13 @@ async function printed(id: string, text: string): Promise<void> {
   );
 }
 
-async function spawnSleep(id: string, script = 'sleep 30') {
+async function spawnSleep(id: string, run = nodeScript('setTimeout(() => {}, 30_000)')) {
   IDS.push(id);
   await startCommandPty({
     kind: 'service',
     id,
-    command: '/bin/sh',
-    args: ['-c', script],
-    cwd: '/tmp',
+    ...run,
+    cwd: os.tmpdir(),
     cols: 80,
     rows: 24,
     env: {},
@@ -50,7 +51,7 @@ async function spawnSleep(id: string, script = 'sleep 30') {
     taskId: 't1',
     featureId: 'ports',
   });
-  await new Promise((r) => setTimeout(r, 200)); // let the shell start
+  await new Promise((r) => setTimeout(r, 200)); // let it start
 }
 
 afterEach(() => {
@@ -68,13 +69,16 @@ describe('killPtyAwait (graceful kill)', () => {
     expect(ptyRegistry.has('service:t1:graceful')).toBe(false);
   });
 
-  it('exits a SIGTERM-respecting child well within the grace window', async () => {
-    await spawnSleep('service:t1:fast');
-    const start = Date.now();
-    await ptyRegistry.kill('service:t1:fast');
-    // `sleep` dies on SIGTERM immediately — must not wait out the 3s grace.
-    expect(Date.now() - start).toBeLessThan(1500);
-  });
+  it.skipIf(brokenOnWindows('a killed PTY says no exit, so every kill waits out the grace'))(
+    'exits a child that goes when asked well within the grace window',
+    async () => {
+      await spawnSleep('service:t1:fast');
+      const start = Date.now();
+      await ptyRegistry.kill('service:t1:fast');
+      // It dies at once: the kill must not wait out the 3 s grace.
+      expect(Date.now() - start).toBeLessThan(1500);
+    },
+  );
 
   it('resolves immediately when the id is unknown', async () => {
     await expect(ptyRegistry.kill('service:t1:nope')).resolves.toBeUndefined();
@@ -88,7 +92,7 @@ describe('killPtyAwait (graceful kill)', () => {
     expect(ptyRegistry.has('service:t1:b')).toBe(false);
   });
 
-  it.runIf(process.platform !== 'win32')(
+  it.skipIf(windowsLacks('signals'))(
     'ends an interactive shell tab well inside the grace window',
     async () => {
       // An interactive shell ignores SIGTERM, so a SIGTERM'd one sat out the window.
@@ -113,14 +117,14 @@ describe('killPtyAwait (graceful kill)', () => {
     10_000,
   );
 
-  it.runIf(process.platform !== 'win32')(
+  it.skipIf(windowsLacks('signals'))(
     "runs a service's SIGTERM handler, as a dev server's shutdown needs",
     async () => {
       const ran = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'dash-service-')), 'ran');
-      await spawnSleep(
-        'service:t1:trap',
-        `trap 'echo > ${ran}; exit 0' TERM; echo READY; while :; do sleep 0.05; done`,
-      );
+      await spawnSleep('service:t1:trap', {
+        command: '/bin/sh',
+        args: ['-c', `trap 'echo > ${ran}; exit 0' TERM; echo READY; while :; do sleep 0.05; done`],
+      });
       await printed('service:t1:trap', 'READY');
       await ptyRegistry.kill('service:t1:trap');
       expect(fs.existsSync(ran)).toBe(true);

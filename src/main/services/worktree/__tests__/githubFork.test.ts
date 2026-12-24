@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { removeDir } from '@shared/__tests__/helpers/removeDir';
 import { execFileSync } from 'child_process';
-import { mkdtempSync, rmSync, writeFileSync } from 'fs';
+import { mkdtempSync, writeFileSync } from 'fs';
 import { tmpdir } from 'os';
 import path from 'path';
 
@@ -63,7 +64,7 @@ describe('a GitHub PR task branch, and deleting its remote branch', () => {
     git(work, 'push', '-q', 'origin', 'feat/a', 'HEAD:refs/pull/8/head');
     git(dir, 'clone', '-q', origin, checkout);
   });
-  afterEach(() => rmSync(dir, { recursive: true, force: true }));
+  afterEach(() => removeDir(dir));
 
   it("puts a fork PR's head on pr/<n>/<head> with no upstream, leaving origin's same-named branch alone", async () => {
     const branch = await fetchGithubPullRequestBranch(checkout, {

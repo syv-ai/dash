@@ -1,3 +1,4 @@
+import * as path from 'path';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { ServiceRunner } from '../ServiceRunner';
 import type { TaskPort } from '@shared/ports';
@@ -89,7 +90,7 @@ describe('start', () => {
     const opts = deps.startPty.mock.calls[0]![0] as Record<string, unknown>;
     expect(opts.command).toBe('/bin/zsh');
     expect(opts.args).toEqual(['-lc', 'pnpm dev']);
-    expect(opts.cwd).toBe('/wt/apps/web');
+    expect(opts.cwd).toBe(path.join('/wt', 'apps/web'));
     expect(runner.status('t1').Web!.ownedTabId).toBe('service:t1:web');
     expect(deps.notifyChanged).toHaveBeenCalledWith('t1');
   });

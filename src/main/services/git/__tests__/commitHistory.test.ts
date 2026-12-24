@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
+import { removeDir } from '@shared/__tests__/helpers/removeDir';
 import { execFileSync } from 'child_process';
 import * as fs from 'fs';
 import * as os from 'os';
@@ -86,7 +87,7 @@ describe('listCommitFiles', () => {
     git('commit', '-qm', 'second');
     second = git('rev-parse', 'HEAD');
   });
-  afterAll(() => fs.rmSync(repo, { recursive: true, force: true }));
+  afterAll(() => removeDir(repo));
 
   it("lists a commit's files against its parent, each with its line counts", async () => {
     expect(await listCommitFiles(repo, second)).toEqual([

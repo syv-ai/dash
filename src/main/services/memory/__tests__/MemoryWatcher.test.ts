@@ -1,4 +1,5 @@
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { removeDir } from '@shared/__tests__/helpers/removeDir';
 import { execFileSync } from 'child_process';
 import * as fs from 'fs';
 import * as os from 'os';
@@ -24,11 +25,11 @@ async function waitFor(check: () => boolean, ms = 15_000): Promise<void> {
  * miss the first event (macOS starts its FSEvents stream asynchronously), and
  * under a loaded test run that window grows.
  */
-async function untilSeen(act: () => void, ms = 15_000): Promise<void> {
+async function untilSeen(act: () => void | Promise<void>, ms = 15_000): Promise<void> {
   const start = Date.now();
   while (seen.length === 0) {
     if (Date.now() - start > ms) throw new Error('timed out');
-    act();
+    await act();
     // Longer than the watcher's debounce, which each repeat would otherwise restart.
     await new Promise((r) => setTimeout(r, 1000));
   }
@@ -57,11 +58,11 @@ beforeEach(() => {
   watcher = new MemoryWatcher({ notify: (id) => seen.push(id) });
 });
 
-afterEach(() => {
+afterEach(async () => {
   watcher.dispose();
   if (originalConfigDir === undefined) delete process.env.CLAUDE_CONFIG_DIR;
   else process.env.CLAUDE_CONFIG_DIR = originalConfigDir;
-  fs.rmSync(tmp, { recursive: true, force: true });
+  await removeDir(tmp);
 });
 
 // FSEvents can lag by seconds while the full suite loads the machine.
@@ -89,8 +90,8 @@ describe('MemoryWatcher', { timeout: 20_000 }, () => {
     // below it exists yet) sees it appear. Each try starts over from the config
     // dir, the one folder that watch can see change.
     const projectsDir = path.join(tmp, 'claude', 'projects');
-    await untilSeen(() => {
-      fs.rmSync(projectsDir, { recursive: true, force: true });
+    await untilSeen(async () => {
+      await removeDir(projectsDir);
       fs.mkdirSync(a.dir, { recursive: true });
     });
     await quiet();
@@ -107,7 +108,8 @@ describe('MemoryWatcher', { timeout: 20_000 }, () => {
     await quiet();
     seen.length = 0;
     fs.rmSync(a.dir, { recursive: true });
-    fs.mkdirSync(a.dir);
+    // Windows frees the name once the watch lets go of the old folder.
+    await vi.waitFor(() => fs.mkdirSync(a.dir));
     await waitFor(() => seen.length > 0);
     seen.length = 0;
     await writeUntilSeen(path.join(a.dir, 'after.md'));

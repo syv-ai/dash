@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { removeDir } from '@shared/__tests__/helpers/removeDir';
 import { execFileSync } from 'child_process';
 import * as fs from 'fs';
 import * as os from 'os';
@@ -42,9 +43,9 @@ beforeAll(() => {
   commit('three', 'Linus', 'Unrelated change\n\nThe body names Parser too.', 1_700_000_200);
 });
 
-afterAll(() => {
-  fs.rmSync(repo, { recursive: true, force: true });
-  fs.rmSync(empty, { recursive: true, force: true });
+afterAll(async () => {
+  await removeDir(repo);
+  await removeDir(empty);
 });
 
 const hashes = (r: { commits: { hash: string }[] }) => r.commits.map((c) => c.hash);

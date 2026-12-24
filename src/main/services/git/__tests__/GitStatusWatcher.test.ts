@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeAll, beforeEach, afterAll, afterEach } from 'vitest';
+import { removeDir } from '@shared/__tests__/helpers/removeDir';
 import { execFileSync } from 'child_process';
 import * as fs from 'fs';
 import * as os from 'os';
@@ -42,8 +43,8 @@ afterEach(() => {
   notify.mockClear();
 });
 
-afterAll(() => {
-  fs.rmSync(root, { recursive: true, force: true });
+afterAll(async () => {
+  await removeDir(root);
 });
 
 /** Stage a new file in `cwd`, which rewrites its index. */

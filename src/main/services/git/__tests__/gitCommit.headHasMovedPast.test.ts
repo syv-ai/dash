@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
+import { removeDir } from '@shared/__tests__/helpers/removeDir';
 import { execFileSync } from 'child_process';
 import * as fs from 'fs';
 import * as os from 'os';
@@ -25,8 +26,8 @@ beforeAll(() => {
   prHead = git('rev-parse', 'HEAD');
 });
 
-afterAll(() => {
-  fs.rmSync(repo, { recursive: true, force: true });
+afterAll(async () => {
+  await removeDir(repo);
 });
 
 describe('headHasMovedPast', () => {

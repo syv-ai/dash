@@ -1,7 +1,8 @@
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'fs';
+import { mkdirSync, mkdtempSync, realpathSync, writeFileSync } from 'fs';
 import { tmpdir } from 'os';
 import * as path from 'path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { removeDir } from '@shared/__tests__/helpers/removeDir';
 
 // Only the app instance's test reaches these; the rest inject their own.
 const broadcast = vi.fn();
@@ -36,7 +37,7 @@ describe('ScratchpadWatcher', () => {
       session_id: 'abc',
       scratchpad_dir: '/custom/claude-1/-r-wt/abc/scratchpad',
     });
-    expect(watcher.dirFor('t1')).toBe('/custom/claude-1/-r-wt/abc/scratchpad');
+    expect(watcher.dirFor('t1')).toBe(path.resolve('/custom/claude-1/-r-wt/abc/scratchpad'));
     expect(sent).toEqual(['t1']);
   });
 
@@ -54,7 +55,7 @@ describe('ScratchpadWatcher', () => {
     tasks.t3 = { path: '/r', sessionId: null };
     watcher.note('t3', { session_id: 'q', scratchpad_dir: '/nowhere/q/scratchpad' });
     expect(await watcher.read('t3')).toEqual({
-      dir: '/nowhere/q/scratchpad',
+      dir: path.resolve('/nowhere/q/scratchpad'),
       jobId: null,
       exists: false,
       listing: { files: [], dirs: [] },
@@ -68,7 +69,7 @@ describe('ScratchpadWatcher', () => {
     try {
       tasks.t4 = { path: '/r', sessionId: 's4', jobId: 'job4' };
       watcher.note('t4', { session_id: 's4', scratchpad_dir: '/t/s4/scratchpad' });
-      expect(watcher.dirFor('t4')).toBe('/t/s4/scratchpad');
+      expect(watcher.dirFor('t4')).toBe(path.resolve('/t/s4/scratchpad'));
       mkdirSync(path.join(config, 'jobs/job4'), { recursive: true });
       sent.length = 0;
       watcher.note('t4', { session_id: 's4', scratchpad_dir: '/t/s4/scratchpad' });
@@ -81,7 +82,7 @@ describe('ScratchpadWatcher', () => {
       });
     } finally {
       process.env.CLAUDE_CONFIG_DIR = was;
-      rmSync(config, { recursive: true, force: true });
+      await removeDir(config);
     }
   });
 });
@@ -129,8 +130,10 @@ describe('the scratchpad watch', { timeout: 20_000 }, () => {
   beforeEach(() => {
     root = realpathSync(mkdtempSync(path.join(tmpdir(), 'dash-scratch-')));
   });
-  afterEach(() => {
-    rmSync(root, { recursive: true, force: true });
+  afterEach(async () => {
+    // Before the file's own dispose: Windows deletes no watched folder.
+    watcher.dispose();
+    await removeDir(root);
   });
 
   it('tells the renderer of a file written in the watched scratchpad', async () => {

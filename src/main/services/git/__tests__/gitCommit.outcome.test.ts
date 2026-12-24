@@ -3,6 +3,8 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { removeDir } from '@shared/__tests__/helpers/removeDir';
+import { windowsLacks } from '@shared/__tests__/helpers/platform';
 import type { CommitClose } from '@shared/git';
 import { gitHost } from '../GitHost';
 import { streamGitCommit } from '../gitCommit';
@@ -27,12 +29,12 @@ const commit = (during?: (cancel: () => void) => Promise<void>) =>
       .catch(reject);
   });
 
-/** Cancels while the hook waits, then lets it go. */
-const cancelInHook = async (cancel: () => void) => {
-  await vi.waitFor(() => expect(fs.existsSync(path.join(repo, 'in-hook'))).toBe(true), 5000);
-  cancel();
-  write('release', '');
-};
+/** Commits, and cancels while the hook waits; what a cancel left of the hook then goes too. */
+const cancelledInHook = () =>
+  commit(async (cancel) => {
+    await vi.waitFor(() => expect(fs.existsSync(path.join(repo, 'in-hook'))).toBe(true), 5000);
+    cancel();
+  }).finally(() => write('release', ''));
 const WAITS = ': > in-hook; while [ ! -e release ]; do sleep 0.05; done';
 
 beforeEach(() => {
@@ -40,15 +42,14 @@ beforeEach(() => {
   git('init', '-q', '-b', 'main');
   git('config', 'user.name', 't');
   git('config', 'user.email', 't@t');
-  git('config', 'core.autocrlf', 'false');
   fs.mkdirSync(path.join(repo, '.git', 'hooks'), { recursive: true });
   write('whole.txt', 'one\n');
   write('partly.txt', 'one\n');
   git('add', '.');
 });
-afterEach(() => {
+afterEach(async () => {
   vi.restoreAllMocks();
-  fs.rmSync(repo, { recursive: true, force: true });
+  await removeDir(repo);
 });
 
 /** Stands `answer` in for each git read `match` picks; the rest reach git. */
@@ -64,38 +65,39 @@ const refuse = () => Promise.reject(new Error('stdout maxBuffer length exceeded'
 describe('a cancelled commit', () => {
   it("was made when the cancel lands in the post-commit hook, a repository's first one too", async () => {
     hook('post-commit', WAITS);
-    expect(await commit(cancelInHook)).toMatchObject({ cancelled: true, committed: true });
+    expect(await cancelledInHook()).toMatchObject({ cancelled: true, committed: true });
     expect(commits()).toBe('1');
 
     fs.rmSync(path.join(repo, 'in-hook'));
     fs.rmSync(path.join(repo, 'release'));
     write('whole.txt', 'two\n');
     git('add', 'whole.txt');
-    expect(await commit(cancelInHook)).toMatchObject({ cancelled: true, committed: true });
+    expect(await cancelledInHook()).toMatchObject({ cancelled: true, committed: true });
     expect(commits()).toBe('2');
   });
 
   it('was not made when the cancel lands in the pre-commit hook', async () => {
     hook('pre-commit', WAITS);
-    expect(await commit(cancelInHook)).toMatchObject({ cancelled: true, committed: false });
+    expect(await cancelledInHook()).toMatchObject({ cancelled: true, committed: false });
     expect(commits()).toBe('0');
   });
 
   it('was made though its file list is too long to read', async () => {
     intercept((args) => args.includes('status'), refuse);
     hook('post-commit', WAITS);
-    expect(await commit(cancelInHook)).toMatchObject({ cancelled: true, committed: true });
+    expect(await cancelledInHook()).toMatchObject({ cancelled: true, committed: true });
   });
 
   it('is not said to be made or not when git cannot be read', async () => {
     intercept(() => true, refuse);
     hook('post-commit', WAITS);
-    expect(await commit(cancelInHook)).toMatchObject({ cancelled: true, committed: null });
+    expect(await cancelledInHook()).toMatchObject({ cancelled: true, committed: null });
   });
 });
 
-// On Windows taskkill ends the tree, which killTree's own tests cover.
-describe.skipIf(process.platform === 'win32')('a cancel', () => {
+// These send a ^C, or read a pid or a parent as sh names it; Git Bash's sh on Windows has
+// neither. What a cancel does there is killTree's and endGroup's own tests.
+describe.skipIf(windowsLacks('a ^C for a hook, and its pid as sh names it'))('a cancel', () => {
   /** The hook writes the pid of what it started here. */
   const pid = () => Number(fs.readFileSync(path.join(repo, 'child-pid'), 'utf8'));
   const runs = () => {

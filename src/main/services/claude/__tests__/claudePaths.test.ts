@@ -1,5 +1,7 @@
 import { execFileSync } from 'child_process';
 import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest';
+import { brokenOnWindows } from '@shared/__tests__/helpers/platform';
+import { removeDir } from '@shared/__tests__/helpers/removeDir';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
@@ -63,8 +65,8 @@ describe('claudeConfigDir / claudeProjectDir', () => {
     expect(claudeProjectDir('/repo')).toBe(path.join(os.homedir(), '.claude', 'projects', '-repo'));
 
     process.env.CLAUDE_CONFIG_DIR = '/srv/tenant-a';
-    expect(claudeProjectDir('/repo')).toBe('/srv/tenant-a/projects/work');
-    expect(claudeProjectDir('/elsewhere')).toBe('/srv/tenant-a/projects/work');
+    expect(claudeProjectDir('/repo')).toBe(path.normalize('/srv/tenant-a/projects/work'));
+    expect(claudeProjectDir('/elsewhere')).toBe(path.normalize('/srv/tenant-a/projects/work'));
   });
 
   it.each(['', 'has space', '../up', 'con', 'a'.repeat(65)])(
@@ -72,7 +74,7 @@ describe('claudeConfigDir / claudeProjectDir', () => {
     (name) => {
       process.env.CLAUDE_CONFIG_DIR = '/srv/tenant-a';
       process.env.CLAUDE_CODE_PROJECT_DIR_NAME = name;
-      expect(claudeProjectDir('/repo')).toBe('/srv/tenant-a/projects/-repo');
+      expect(claudeProjectDir('/repo')).toBe(path.normalize('/srv/tenant-a/projects/-repo'));
     },
   );
 
@@ -80,7 +82,7 @@ describe('claudeConfigDir / claudeProjectDir', () => {
     delete process.env.CLAUDE_CONFIG_DIR;
     expect(claudeStateFile()).toBe(path.join(os.homedir(), '.claude.json'));
     process.env.CLAUDE_CONFIG_DIR = '/srv/tenant-a';
-    expect(claudeStateFile()).toBe('/srv/tenant-a/.claude.json');
+    expect(claudeStateFile()).toBe(path.normalize('/srv/tenant-a/.claude.json'));
   });
 
   it('defaults to ~/.claude', () => {
@@ -98,13 +100,13 @@ describe('claudeConfigDir / claudeProjectDir', () => {
   it('places a cwd under <config dir>/projects/<encoded>', () => {
     process.env.CLAUDE_CONFIG_DIR = '/tmp/alt-claude';
     expect(claudeProjectDir('/repo/.claude/worktrees/x')).toBe(
-      '/tmp/alt-claude/projects/-repo--claude-worktrees-x',
+      path.normalize('/tmp/alt-claude/projects/-repo--claude-worktrees-x'),
     );
   });
 
   it('places user settings under the config dir', () => {
     process.env.CLAUDE_CONFIG_DIR = '/tmp/alt-claude';
-    expect(claudeUserSettingsFile()).toBe('/tmp/alt-claude/settings.json');
+    expect(claudeUserSettingsFile()).toBe(path.normalize('/tmp/alt-claude/settings.json'));
     delete process.env.CLAUDE_CONFIG_DIR;
     expect(claudeUserSettingsFile()).toBe(path.join(os.homedir(), '.claude', 'settings.json'));
   });
@@ -137,7 +139,7 @@ describe('isWorkspaceTrusted', () => {
     expect(await isWorkspaceTrusted('/repo/b')).toBe(false);
     expect(await isWorkspaceTrusted('/repo/c')).toBe(false);
     expect(drift).toEqual([]);
-    fs.rmSync(dir, { recursive: true, force: true });
+    await removeDir(dir);
   });
 
   it('reports a state file of another shape as drift, and reads its folder as not trusted', async () => {
@@ -155,31 +157,38 @@ describe('isWorkspaceTrusted', () => {
         path: 'projects.*.hasTrustDialogAccepted',
       }),
     ]);
-    fs.rmSync(dir, { recursive: true, force: true });
+    await removeDir(dir);
   });
 
-  it("counts a linked worktree as trusted when its repo is (Claude Code records the repo's root)", async () => {
-    const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'dash-trust-')));
-    const repo = path.join(dir, 'repo');
-    const wt = path.join(repo, '.claude', 'worktrees', 'task-1');
-    const git = (...args: string[]) => execFileSync('git', args, { cwd: repo, stdio: 'ignore' });
-    fs.mkdirSync(repo);
-    git('init', '-q', '-b', 'main');
-    git('-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '--allow-empty', '-m', 'a');
-    git('worktree', 'add', '-q', '-b', 'task-1', wt);
-    process.env.CLAUDE_CONFIG_DIR = dir;
-    const trust = (projects: Record<string, unknown>) =>
-      fs.writeFileSync(path.join(dir, '.claude.json'), JSON.stringify({ projects }));
+  it.skipIf(
+    brokenOnWindows(
+      'a worktree looks its repo up as git spells it (C:/x), a folder as Windows does',
+    ),
+  )(
+    "counts a linked worktree as trusted when its repo is (Claude Code records the repo's root)",
+    async () => {
+      const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'dash-trust-')));
+      const repo = path.join(dir, 'repo');
+      const wt = path.join(repo, '.claude', 'worktrees', 'task-1');
+      const git = (...args: string[]) => execFileSync('git', args, { cwd: repo, stdio: 'ignore' });
+      fs.mkdirSync(repo);
+      git('init', '-q', '-b', 'main');
+      git('-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '--allow-empty', '-m', 'a');
+      git('worktree', 'add', '-q', '-b', 'task-1', wt);
+      process.env.CLAUDE_CONFIG_DIR = dir;
+      const trust = (projects: Record<string, unknown>) =>
+        fs.writeFileSync(path.join(dir, '.claude.json'), JSON.stringify({ projects }));
 
-    trust({});
-    expect(await isWorkspaceTrusted(wt)).toBe(false);
-    trust({ [repo]: { hasTrustDialogAccepted: true } });
-    expect(await isWorkspaceTrusted(wt)).toBe(true);
-    // Only the repo itself counts, not any folder above it.
-    trust({ [dir]: { hasTrustDialogAccepted: true } });
-    expect(await isWorkspaceTrusted(wt)).toBe(false);
-    fs.rmSync(dir, { recursive: true, force: true });
-  });
+      trust({});
+      expect(await isWorkspaceTrusted(wt)).toBe(false);
+      trust({ [repo]: { hasTrustDialogAccepted: true } });
+      expect(await isWorkspaceTrusted(wt)).toBe(true);
+      // Only the repo itself counts, not any folder above it.
+      trust({ [dir]: { hasTrustDialogAccepted: true } });
+      expect(await isWorkspaceTrusted(wt)).toBe(false);
+      await removeDir(dir);
+    },
+  );
 
   it('is false, and reports nothing, when the state file is missing or unreadable', async () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dash-trust-'));
@@ -188,6 +197,6 @@ describe('isWorkspaceTrusted', () => {
     fs.writeFileSync(path.join(dir, '.claude.json'), '{not json');
     expect(await isWorkspaceTrusted('/repo/a')).toBe(false);
     expect(drift).toEqual([]);
-    fs.rmSync(dir, { recursive: true, force: true });
+    await removeDir(dir);
   });
 });

@@ -57,13 +57,13 @@ jobs:
   # `pnpm verify`, the gate the pre-commit hook leaves to you (it checks only
   # the staged files' prettier and eslint, plus type-check and boundaries):
   # type-check, lint (boundaries, baselines, knip) and the tests with their
-  # coverage floors. Windows is left out: the test script sets
-  # ELECTRON_RUN_AS_NODE in POSIX shell syntax.
+  # coverage floors.
   verify:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-24.04, macos-latest]
+        # windows-2022 for the reason build-windows gives.
+        os: [ubuntu-24.04, macos-latest, windows-2022]
     runs-on: ${{ matrix.os }}
 
     steps:

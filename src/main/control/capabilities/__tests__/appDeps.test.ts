@@ -2,6 +2,7 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import { describe, it, expect, vi } from 'vitest';
+import { removeDir } from '@shared/__tests__/helpers/removeDir';
 import { messageAddress } from '@main/services/claude';
 import { resolveEditorPath } from '@main/services/editor';
 import { SummaryConflictError } from '@main/services/review';
@@ -118,7 +119,7 @@ describe('appDeps', () => {
       await configure(project, { autoCompactWindow: null });
       expect(read('config.local.json')).toEqual({ taskDefaults: { extraArgs: '--chrome' } });
     } finally {
-      fs.rmSync(project, { recursive: true, force: true });
+      await removeDir(project);
     }
   });
 

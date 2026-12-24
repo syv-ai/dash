@@ -1,6 +1,8 @@
+import * as os from 'os';
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { ptyRegistry } from '../PtyRegistry';
 import { startCommandPty, startPty } from '../shellPty';
+import { nodeScript } from './helpers/nodeScript';
 
 // No windows under test (utils/__mocks__/broadcast.ts).
 vi.mock('@main/utils/broadcast');
@@ -11,7 +13,7 @@ function fakeSender() {
   return { send: vi.fn(), isDestroyed: () => false };
 }
 
-/** Waits until the shell has printed `text` into the PTY's mirror (a real shell's start-up time varies with load). */
+/** Waits until `text` is printed into the PTY's mirror (a real process's start-up time varies with load). */
 async function printed(id: string, text: string): Promise<void> {
   await vi.waitFor(
     async () => {
@@ -23,14 +25,14 @@ async function printed(id: string, text: string): Promise<void> {
 
 const IDS: string[] = [];
 
-function spawnService(id: string, command: string): Promise<unknown> {
+/** A service that prints `text` and goes on running. */
+function spawnService(id: string, text: string): Promise<unknown> {
   IDS.push(id);
   return startCommandPty({
     kind: 'service',
     id,
-    command: '/bin/sh',
-    args: ['-c', command],
-    cwd: '/tmp',
+    ...nodeScript(`console.log(${JSON.stringify(text)}); setTimeout(() => {}, 5000)`),
+    cwd: os.tmpdir(),
     cols: 80,
     rows: 24,
     env: {},
@@ -47,8 +49,8 @@ afterEach(() => {
 
 describe('PTY mirror', () => {
   it('output before first attach is in the reattach serializedState', async () => {
-    await spawnService('service:t1:web', 'echo BANNER_MARKER; sleep 5');
-    // Let the shell start and print while nobody is attached.
+    await spawnService('service:t1:web', 'BANNER_MARKER');
+    // Let it start and print while nobody is attached.
     await printed('service:t1:web', 'BANNER_MARKER');
 
     const sender = fakeSender();
@@ -64,7 +66,7 @@ describe('PTY mirror', () => {
   }, 10_000);
 
   it('a second reattach still carries the content (mirror persists)', async () => {
-    await spawnService('service:t1:web2', 'echo EARLY_MARKER; sleep 5');
+    await spawnService('service:t1:web2', 'EARLY_MARKER');
     await printed('service:t1:web2', 'EARLY_MARKER');
 
     await startPty({
@@ -85,7 +87,7 @@ describe('PTY mirror', () => {
   }, 10_000);
 
   it('readPtyText returns the mirror as plain text, null for an unknown PTY', async () => {
-    await spawnService('service:t1:text', 'printf "\\033[32mgreen\\033[0m\\nplain\\n"; sleep 5');
+    await spawnService('service:t1:text', '\x1b[32mgreen\x1b[0m\nplain');
     await printed('service:t1:text', 'plain');
     expect(await ptyRegistry.readText('service:t1:text', 2)).toBe('green\nplain');
     expect(await ptyRegistry.readText('service:t1:none', 2)).toBeNull();

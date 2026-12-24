@@ -3,12 +3,14 @@ import { spawnSync } from 'node:child_process';
 import { mkdtempSync, mkdirSync, rmSync, symlinkSync, writeFileSync, copyFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { formatLint } from '../claude-hook.mjs';
 
 // End to end through claude-hook.sh, as Claude Code runs it, against a small
 // tree that uses the real rules.
 const ROOT = resolve(__dirname, '../../..');
-const HOOK = join(ROOT, 'scripts/guard/claude-hook.sh');
+// As .claude/settings.json spells it: sh finds the hook's folder by its `/`, on Windows too.
+const HOOK = `${ROOT}/scripts/guard/claude-hook.sh`;
 
 let tree: string;
 
@@ -48,7 +50,9 @@ function makeTree(eslintConfig: string) {
 }
 
 beforeAll(() => {
-  tree = makeTree(`export { default } from ${JSON.stringify(join(ROOT, 'eslint.config.mjs'))};\n`);
+  tree = makeTree(
+    `export { default } from ${JSON.stringify(pathToFileURL(join(ROOT, 'eslint.config.mjs')).href)};\n`,
+  );
 });
 
 afterAll(() => rmSync(tree, { recursive: true, force: true }));
@@ -68,7 +72,7 @@ describe('formatLint', () => {
 });
 
 // Each run starts dependency-cruiser and eslint (about 1 s).
-describe.skipIf(process.platform === 'win32')('claude-hook', { timeout: 30_000 }, () => {
+describe('claude-hook', { timeout: 30_000 }, () => {
   it('reports a renderer file that imports main', () => {
     const file = put(
       'src/renderer/a.ts',

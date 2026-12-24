@@ -1,4 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { pinPlatform } from '@shared/__tests__/helpers/platform';
+import { removeDir } from '@shared/__tests__/helpers/removeDir';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
@@ -31,6 +33,9 @@ vi.mock('@main/services/claude/claudeCli', () => ({
 }));
 import '../TaskSessionService';
 import '../index';
+
+// How `claude` is started, which on Windows is through cmd.exe. What is done to files goes by the host.
+pinPlatform('linux');
 
 let root: string;
 let taskId: string;
@@ -194,14 +199,14 @@ beforeEach(async () => {
   write(scratch('notes', 'plan.md'), 'step one');
 });
 
-afterEach(() => {
+afterEach(async () => {
   vi.useRealTimers();
   vi.restoreAllMocks();
   close?.();
   close = undefined;
   vi.unstubAllEnvs();
   unlock(root);
-  fs.rmSync(root, { recursive: true, force: true });
+  await removeDir(root);
 });
 
 describe("a session's scratch files over a restart", () => {
@@ -260,12 +265,14 @@ describe("a session's scratch files over a restart", () => {
   ])('move with their read-only folders, %s, leaving nothing behind', async (_, volumes) => {
     volumes();
     writeReadOnly('mod');
+    // Not the mode it was given: Windows keeps the read-only part of it alone.
+    const { mode } = fs.statSync(scratch('mod'));
     for (let n = 0; n < 2; n++) {
       await restart();
       await delivered();
     }
     expect(read(scratch('mod', 'go.mod'))).toBe('module x');
-    expect(fs.statSync(scratch('mod')).mode & 0o777).toBe(0o555);
+    expect(fs.statSync(scratch('mod')).mode).toBe(mode);
     expect(fs.readdirSync(scratch()).sort()).toEqual(['handoff.md', 'mod', 'notes']);
   });
 

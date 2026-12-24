@@ -29,10 +29,10 @@ const noCheckout = () => null;
 
 describe('expandUserPath', () => {
   it('expands ~ and normalises', () => {
-    expect(expandUserPath('~', '/home/me')).toBe('/home/me');
-    expect(expandUserPath(' ~/code/x/ ', '/home/me')).toBe('/home/me/code/x');
-    expect(expandUserPath('/a/b/../c')).toBe('/a/c');
-    expect(expandUserPath('~\\code', '/home/me', true)).toBe(path.join('/home/me', 'code'));
+    expect(expandUserPath('~', '/home/me')).toBe(path.resolve('/home/me'));
+    expect(expandUserPath(' ~/code/x/ ', '/home/me')).toBe(path.resolve('/home/me/code/x'));
+    expect(expandUserPath('/a/b/../c')).toBe(path.resolve('/a/c'));
+    expect(expandUserPath('~\\code', '/home/me', true)).toBe(path.resolve('/home/me', 'code'));
   });
 
   it('reads ~\\ as a name, not the home folder, off Windows', () => {
