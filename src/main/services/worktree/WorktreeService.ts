@@ -3,7 +3,12 @@ import * as fs from 'fs';
 import * as crypto from 'crypto';
 import { toastRenderer } from '@main/utils/toast';
 import { branchSlug, slugify } from '@shared/slug';
-import { ghExitLine, linkGithubBranch } from '@main/services/forge';
+import {
+  getGithubCliStatus,
+  githubCliFailure,
+  GithubNoPushError,
+  linkGithubBranch,
+} from '@main/services/forge';
 import { projectDefaultBranch } from '@main/services/projects';
 import {
   branchLocation,
@@ -285,20 +290,37 @@ class WorktreeService {
     branch: string,
     issueNumbers: number[],
   ): Promise<void> {
+    let linked = false;
+    const failed = new Map<string, number[]>();
     for (const num of issueNumbers) {
       try {
         const issueUrl = await linkGithubBranch(cwd, num, branch);
+        linked = true;
         toastRenderer({
           kind: 'success',
           title: `Issue #${num} linked to branch '${branch}'`,
           action: { type: 'openUrl', label: 'Open', url: issueUrl },
         });
       } catch (err) {
-        // Best effort (gh may not be available), so it is only logged.
-        // gh's own line: the error holds the whole query and its output.
-        const why = ghExitLine(err) ?? err;
+        // Never the error itself: it holds the whole query and its output.
+        const failure = await githubCliFailure(err, () => getGithubCliStatus());
+        const why = failure instanceof Error ? failure.message : String(failure);
         console.warn(`[WorktreeService] linking ${branch} to issue #${num} failed:`, why);
+        // Only logged where no link could have been made: without push rights,
+        // and once an issue is linked, as that put the branch on GitHub and
+        // createLinkedBranch only links one it creates.
+        if (linked || failure instanceof GithubNoPushError) continue;
+        failed.set(why, [...(failed.get(why) ?? []), num]);
       }
+    }
+    for (const [why, nums] of failed) {
+      const issues = nums.map((num) => `#${num}`).join(', ');
+      toastRenderer({
+        kind: 'error',
+        title: `${nums.length > 1 ? 'Issues' : 'Issue'} ${issues} not linked to branch '${branch}'`,
+        description: why,
+        lasting: true,
+      });
     }
   }
 

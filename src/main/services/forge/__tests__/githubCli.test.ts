@@ -12,6 +12,7 @@ import {
   getGithubPullRequestHead,
   ghGql,
   ghRest,
+  GithubNoPushError,
   linkGithubBranch,
   listGithubPullRequests,
   postGithubBranchComment,
@@ -371,14 +372,17 @@ describe('getGithubCheckoutRepoUrl', () => {
 });
 
 describe('linkGithubBranch', () => {
+  const MADE = { createLinkedBranch: { linkedBranch: { id: 'L1' } } };
   /** A checkout whose repository gh resolves to `repoUrl`, linking `feat/x` at abc123. */
-  const linking = (repoUrl: string, ids: object) => {
+  const linking = (repoUrl: string, ids: object, made: object = MADE) => {
     fake.answer = (cmd, args) => {
       const line = [cmd, ...args].join(' ');
       if (line.startsWith('git config')) return `remote.origin.url ${repoUrl}.git\n`;
       if (line.startsWith('gh repo view')) return `${repoUrl}\n`;
       if (line.startsWith('git rev-parse feat/x')) return 'abc123\n';
-      return line.includes('createLinkedBranch') ? '{"data":{}}' : JSON.stringify({ data: ids });
+      return line.includes('createLinkedBranch')
+        ? JSON.stringify({ data: made })
+        : JSON.stringify({ data: ids });
     };
   };
   const gqlCalls = () => runArgs().filter(([cmd, sub]) => cmd === 'gh' && sub === 'api');
@@ -420,6 +424,21 @@ describe('linkGithubBranch', () => {
     linking('https://github.com/o/r', {});
     await expect(linkGithubBranch('/link-empty', 7, 'feat/x')).rejects.toThrow(
       'Could not resolve repository or issue ID',
+    );
+  });
+
+  it.each(['READ', 'TRIAGE'])('asks for no link where the person can only %s', async (right) => {
+    linking('https://github.com/o/r', {
+      repository: { ...ids.repository, viewerPermission: right },
+    });
+    await expect(linkGithubBranch('/link-read', 7, 'feat/x')).rejects.toThrow(GithubNoPushError);
+    expect(gqlCalls()).toHaveLength(1);
+  });
+
+  it('fails when GitHub answers without a link', async () => {
+    linking('https://github.com/o/r', ids, { createLinkedBranch: { linkedBranch: null } });
+    await expect(linkGithubBranch('/link-null', 7, 'feat/x')).rejects.toThrow(
+      'GitHub made no link and gave no reason',
     );
   });
 });

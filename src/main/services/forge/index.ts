@@ -17,7 +17,7 @@ export type { AdoAccess, AdoChecksRead } from './adoApi';
 export { isAdoAuthRefusal } from './adoErrors';
 /** @internal Test seam: review's tests tell which refusal a listing read became. */
 export { AzSignedOutError } from './adoErrors';
-export { adoAuthFailure, ghExitLine, githubCliFailure } from './forgeErrors';
+export { adoAuthFailure, githubCliFailure } from './forgeErrors';
 /** @internal Test seam: review's tests tell which refusal a listing read became. */
 export {
   AdoTokenUnreadableError,
@@ -53,6 +53,7 @@ export {
   failedGqlAnswer,
   ghGql,
   ghRest,
+  GithubNoPushError,
   linkGithubBranch,
   listGithubPullRequests,
   postGithubBranchComment,

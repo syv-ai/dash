@@ -430,9 +430,9 @@ export async function postGithubBranchComment(
   });
 }
 
-/** The ids `createLinkedBranch` takes: the repository's and its issue's. */
+/** The ids `createLinkedBranch` takes (the repository's and its issue's), and whether the person may push there. */
 const LINK_IDS_QUERY = `query($owner: String!, $repo: String!, $number: Int!) {
-  repository(owner: $owner, name: $repo) { id issue(number: $number) { id } }
+  repository(owner: $owner, name: $repo) { id viewerPermission issue(number: $number) { id } }
 }`;
 
 const CREATE_LINKED_BRANCH = `mutation($repoId: ID!, $issueId: ID!, $oid: GitObjectID!, $branch: String!) {
@@ -441,10 +441,23 @@ const CREATE_LINKED_BRANCH = `mutation($repoId: ID!, $issueId: ID!, $oid: GitObj
   }
 }`;
 
+/** The person can read the repository but not push to it, so no branch of
+ *  theirs can ever be linked to its issues: nothing for them to fix. */
+export class GithubNoPushError extends Error {
+  constructor() {
+    super("GitHub links a branch only for someone who can push to the issue's repository");
+    this.name = 'GithubNoPushError';
+  }
+}
+
+/** The `viewerPermission`s that can't push. A GitHub App's token has none (null), so it tries. */
+const CANNOT_PUSH: ReadonlySet<unknown> = new Set(['READ', 'TRIAGE']);
+
 /** Link a branch to an issue's "Development" section (GraphQL
  *  createLinkedBranch, which creates the branch on the remote, so it must run
  *  before the branch is pushed), in the repository gh resolves for the
- *  checkout, on its host. Answers the issue URL. */
+ *  checkout, on its host. Answers the issue URL; rejects with `GithubNoPushError`
+ *  where the person can't push. */
 export async function linkGithubBranch(
   cwd: string,
   issueNumber: number,
@@ -457,18 +470,26 @@ export async function linkGithubBranch(
     repo: '{repo}',
     number: issueNumber,
   });
-  const repository = ids.repository as { id?: string; issue?: { id?: string } | null } | null;
+  const repository = ids.repository as {
+    id?: string;
+    viewerPermission?: string | null;
+    issue?: { id?: string } | null;
+  } | null;
   const repoId = repository?.id;
   const issueId = repository?.issue?.id;
   if (!repoId || !issueId) {
     throw new Error('Could not resolve repository or issue ID');
   }
+  if (CANNOT_PUSH.has(repository.viewerPermission)) throw new GithubNoPushError();
 
   const { stdout: oid } = await execFileAsync('git', ['rev-parse', branch], {
     cwd,
     timeout: TIMEOUT_MS,
   });
-  await ghGql(cwd, CREATE_LINKED_BRANCH, { repoId, issueId, oid: oid.trim(), branch });
+  const made = await ghGql(cwd, CREATE_LINKED_BRANCH, { repoId, issueId, oid: oid.trim(), branch });
+  // The schema lets GitHub answer no link and no error; `gh issue develop` fails on that too.
+  const link = made.createLinkedBranch as { linkedBranch?: { id?: string } | null } | null;
+  if (!link?.linkedBranch?.id) throw new Error('GitHub made no link and gave no reason');
   return `${repoUrl}/issues/${issueNumber}`;
 }
 
