@@ -661,9 +661,8 @@ export async function railChecks(ctx) {
       toggleLeft();
       await wait(1500);
       layout.actions.showInspectorNarrow({ terminal: true });
-      const atOnce = !drawerShut();
       await wait(1500);
-      const seen = { atOnce, railed: railed('changes'), drawer: height('task-terminal') };
+      const seen = { railed: railed('changes'), drawer: height('task-terminal') };
       if (${before.drawerShut} !== drawerShut()) layout.actions.toggleShellDrawer();
       await wait(1500);
       return seen;
