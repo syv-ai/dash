@@ -30,9 +30,9 @@ async function hold(dir: string): Promise<() => Promise<void>> {
   // macOS lets a file in use go; an immutable one answers as Windows does for it (EPERM).
   const file = path.join(dir, 'held');
   fs.writeFileSync(file, '');
-  execFileSync('chflags', ['uchg', file]);
+  execFileSync('/usr/bin/chflags', ['uchg', file]);
   return async () => {
-    if (fs.existsSync(file)) execFileSync('chflags', ['nouchg', file]);
+    if (fs.existsSync(file)) execFileSync('/usr/bin/chflags', ['nouchg', file]);
   };
 }
 
