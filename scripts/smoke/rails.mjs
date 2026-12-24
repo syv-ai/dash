@@ -29,8 +29,8 @@ const PAGE_HELPERS = `
     const m = /--held-width:\\s*(\\d+)px/.exec(style);
     return m ? Number(m[1]) : null;
   };
-  // Every width the content is held at until the panel settles, and whether the
-  // shell came to rest after.
+  // Every width the content is held at until the panel settles, and whether it
+  // came to rest after.
   const holdsWhile = async (id, start) => {
     const seen = new Set();
     start();
@@ -96,14 +96,15 @@ const PAGE_HELPERS = `
   };
   const toggleLeft = () =>
     window.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, key: 'b', code: 'KeyB', metaKey: true }));
-  // The shell at rest, however slow the machine: its planned motion over, and
-  // the row's own transition, which on a late frame outlasts it. Whether
-  // it came to rest within the limit.
+  // Whether every column comes to rest within the limit, however slow the machine:
+  // the planned motion over, no content held (a rail shows once its hold ends),
+  // and no transition left, as one that began on a late frame outlasts both.
   const atRest = async () => {
     const { useLayout } = window.__dashSmoke;
     const moving = () =>
       useLayout.getState().motionPhase !== null ||
-      document.querySelector('[data-slot="columns"]').getAnimations().length > 0;
+      document.querySelector('[data-animating], [data-slot="held-frame"][style*="--held-width"]') !== null ||
+      [...document.querySelectorAll('[data-slot="columns"], [data-panel]')].some((el) => el.getAnimations().length > 0);
     for (let t = performance.now(); moving() && performance.now() - t < 15_000; ) await frame();
     return !moving();
   };
