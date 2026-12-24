@@ -297,6 +297,7 @@ describe('registerTaskIpc', () => {
       { favorite: true },
       { protected: false },
       { sidebarTabs: Object.fromEntries(HIDEABLE_TABS.map((tab) => [tab, 'hide'])) },
+      { sidebarTabs: { history: null } },
       { launchOptions: { effort: 'high', addDirs: [], env: {} } },
       { favorite: true, protected: true },
     ];

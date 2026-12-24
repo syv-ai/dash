@@ -28,7 +28,7 @@ import { isOrchestratorProject, ORCHESTRATOR_PROJECT_ID } from '@shared/orchestr
 import { projectAtPath } from '@main/utils/projectPaths';
 import { normalizeAddDirs } from '@shared/addDirs';
 import { isTaskEffort } from '@shared/effort';
-import { parseTabChoices, type TabChoices } from '@shared/sidebarTabs';
+import { parseTabChoices, type TabChoices, type TabChoicesChange } from '@shared/sidebarTabs';
 import {
   decodeTaskEnv,
   encodeTaskEnv,
@@ -610,8 +610,8 @@ export class DatabaseService {
   }
 
   /** How its sidebar looks is no change to the task, so `updatedAt` stays. */
-  private setTaskSidebarTabs(id: string, choices: TabChoices): void {
-    const kept = parseTabChoices(choices);
+  private setTaskSidebarTabs(id: string, change: TabChoicesChange): void {
+    const kept = parseTabChoices({ ...this.getTask(id)?.sidebarTabs, ...change });
     const sidebarTabs = Object.keys(kept).length > 0 ? JSON.stringify(kept) : null;
     this.db().update(tasks).set({ sidebarTabs }).where(eq(tasks.id, id)).run();
   }

@@ -1094,8 +1094,14 @@ describe('projectsStore setFavorite', () => {
   it('puts it back and toasts when main refuses', async () => {
     const useProjects = await freshStore();
     useProjects.setState({ tasksByProject: { p1: [task('t1', 'p1', { favorite: true })] } });
+    const { tasksByProject } = useProjects.getState();
     api['task:update'].mockResolvedValue({ success: false, error: 'nope' });
-    await useProjects.getState().setFavorite(task('t1', 'p1', { favorite: true }), false);
+    api['task:list'].mockResolvedValue({ success: true, data: tasksByProject.p1 });
+    // Pressed twice, both refused.
+    await Promise.all([
+      useProjects.getState().setFavorite(task('t1', 'p1', { favorite: true }), false),
+      useProjects.getState().setFavorite(task('t1', 'p1', { favorite: false }), true),
+    ]);
     expect(favorite(useProjects)).toEqual([['t1', true]]);
     const { toast } = await import('@renderer/platform');
     expect(toast.failure).toHaveBeenCalledWith(
@@ -1123,12 +1129,21 @@ describe('projectsStore setSidebarTab', () => {
     api['task:update'].mockReturnValue(new Promise(() => {}));
     void useProjects.getState().setSidebarTab(rendered, 'history', 'hide');
     void useProjects.getState().setSidebarTab(rendered, 'agent', 'hide');
-    const both = { history: 'hide', agent: 'hide' };
-    expect(tabs(useProjects)).toEqual(both);
-    expect(api['task:update']).toHaveBeenLastCalledWith({
-      taskId: 't1',
-      patch: { sidebarTabs: both },
-    });
+    expect(tabs(useProjects)).toEqual({ history: 'hide', agent: 'hide' });
+  });
+
+  it('sends the pick alone, so a list from before the last one builds no pick on its older value', async () => {
+    const useProjects = await freshStore();
+    useProjects.setState({ tasksByProject: { p1: [rendered] } });
+    api['task:update'].mockReturnValue(new Promise(() => {}));
+    void useProjects.getState().setSidebarTab(rendered, 'history', 'hide');
+    api['task:list'].mockResolvedValue({ success: true, data: [rendered] });
+    await useProjects.getState().loadTasks('p1');
+    void useProjects.getState().setSidebarTab(rendered, 'agent', undefined);
+    expect(api['task:update'].mock.calls.map(([ask]) => ask.patch)).toEqual([
+      { sidebarTabs: { history: 'hide' } },
+      { sidebarTabs: { agent: null } },
+    ]);
   });
 
   it('puts back the one main refuses, and says so', async () => {
@@ -1136,10 +1151,38 @@ describe('projectsStore setSidebarTab', () => {
     const own = task('t1', 'p1', { sidebarTabs: { history: 'show', prs: 'hide' } });
     useProjects.setState({ tasksByProject: { p1: [own] } });
     api['task:update'].mockResolvedValue({ success: false, error: 'nope' });
+    api['task:list'].mockResolvedValue({ success: true, data: [own] });
     await useProjects.getState().setSidebarTab(own, 'history', undefined);
     expect(tabs(useProjects)).toEqual({ history: 'show', prs: 'hide' });
     const { toast } = await import('@renderer/platform');
     expect(toast.failure).toHaveBeenCalled();
+  });
+
+  it('ends on what main holds when it refuses two picks of a tab in a row', async () => {
+    const useProjects = await freshStore();
+    useProjects.setState({ tasksByProject: { p1: [rendered] } });
+    api['task:update'].mockResolvedValue({ success: false, error: 'nope' });
+    api['task:list'].mockResolvedValue({ success: true, data: [rendered] });
+    await Promise.all([
+      useProjects.getState().setSidebarTab(rendered, 'history', 'hide'),
+      useProjects.getState().setSidebarTab(rendered, 'history', 'show'),
+    ]);
+    expect(tabs(useProjects)).toEqual({});
+  });
+
+  it("puts back the orchestrator's, which no list holds", async () => {
+    const useProjects = await freshStore();
+    const { useSettings } = await import('@renderer/state/settings');
+    useSettings.setState({ orchestratorEnabled: true });
+    const own = { project: proj('p0'), task: task('t0', 'p0', { sidebarTabs: {} }) };
+    useProjects.setState({ orchestrator: own });
+    api['task:update'].mockResolvedValue({ success: false, error: 'nope' });
+    api['task:orchestrator'].mockResolvedValue({ success: true, data: own });
+    await Promise.all([
+      useProjects.getState().setSidebarTab(own.task, 'prs', 'hide'),
+      useProjects.getState().setSidebarTab(own.task, 'prs', 'show'),
+    ]);
+    expect(useProjects.getState().orchestrator!.task.sidebarTabs).toEqual({});
   });
 });
 

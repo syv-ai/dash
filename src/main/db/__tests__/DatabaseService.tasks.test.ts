@@ -73,7 +73,7 @@ describe('DatabaseService tasks: Dash access and parent task', () => {
 });
 
 describe('DatabaseService tasks: sidebar tabs', () => {
-  it("keeps the task's own choices, set whole, without bumping updatedAt; none inherits all", () => {
+  it("merges a change into the task's own choices per tab, without bumping updatedAt; none inherits all", () => {
     const t = database.saveTask({ ...base, name: 'a' });
     expect(t.sidebarTabs).toEqual({});
     database.updateTask(t.id, { sidebarTabs: { prs: 'hide', history: 'show' } });
@@ -81,9 +81,9 @@ describe('DatabaseService tasks: sidebar tabs', () => {
       sidebarTabs: { prs: 'hide', history: 'show' },
       updatedAt: t.updatedAt,
     });
-    database.updateTask(t.id, { sidebarTabs: { prs: 'hide' } });
-    expect(database.getTask(t.id)?.sidebarTabs).toEqual({ prs: 'hide' });
-    database.updateTask(t.id, { sidebarTabs: {} });
+    database.updateTask(t.id, { sidebarTabs: { agent: 'hide', history: null } });
+    expect(database.getTask(t.id)?.sidebarTabs).toEqual({ prs: 'hide', agent: 'hide' });
+    database.updateTask(t.id, { sidebarTabs: { prs: null, agent: null } });
     expect(database.getTask(t.id)?.sidebarTabs).toEqual({});
   });
 });

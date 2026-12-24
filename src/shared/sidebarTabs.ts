@@ -22,6 +22,9 @@ export type TabChoice = (typeof TAB_CHOICES)[number];
 /** What one level says of the tabs; one it leaves out inherits (at the app's level: shows). */
 export type TabChoices = Partial<Record<HideableTab, TabChoice>>;
 
+/** A change to one level's choices: null leaves a tab to the wider levels, one left out stays as it is. */
+export type TabChoicesChange = Partial<Record<HideableTab, TabChoice | null>>;
+
 /** The levels' choices. */
 export type TabLevels = LevelValues<TabChoices>;
 

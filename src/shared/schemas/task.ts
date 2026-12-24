@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { PERMISSION_MODES, TASK_MODELS } from '../types';
 import { TASK_EFFORTS } from '../effort';
-import { HIDEABLE_TABS, TAB_CHOICES, type TabChoices } from '../sidebarTabs';
+import { HIDEABLE_TABS, TAB_CHOICES, type TabChoices, type TabChoicesChange } from '../sidebarTabs';
 
 /** Task launch settings as both the IPC handlers and the control API parse them. */
 
@@ -16,6 +16,11 @@ export const tabChoicesSchema = z.partialRecord(
   z.enum(HIDEABLE_TABS),
   z.enum(TAB_CHOICES),
 ) satisfies z.ZodType<TabChoices>;
+
+export const tabChoicesChangeSchema = z.partialRecord(
+  z.enum(HIDEABLE_TABS),
+  z.enum(TAB_CHOICES).nullable(),
+) satisfies z.ZodType<TabChoicesChange>;
 
 /** An `--agent` name: one argv word, never a flag. */
 export const agentNameSchema = z
