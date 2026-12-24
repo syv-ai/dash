@@ -5,6 +5,7 @@ import { claudeProjectDir, mainRepoRoot } from '@main/services/claude';
 import { checkMemoryFrontmatter } from '@main/claudeContract/agentFileSchemas';
 import { claudeVersionFor } from '@main/claudeContract/claudeVersions';
 import { reportFindings } from '@main/claudeContract/driftReporter';
+import type { AddedDates } from './memoryDatesRepo';
 import {
   countNewMemories,
   indexLinkFiles,
@@ -36,7 +37,7 @@ async function readEntry(
   dir: string,
   file: string,
   indexLine: (file: string) => MemoryIndexLine,
-): Promise<MemoryEntry | null> {
+): Promise<Omit<MemoryEntry, 'addedAt'> | null> {
   const full = path.join(dir, file);
   try {
     const [content, stat] = await Promise.all([
@@ -61,9 +62,13 @@ async function readEntry(
 /**
  * Read the project's memory folder. A missing folder (or MEMORY.md) is a normal
  * state, not an error; any other read failure throws, so the Agent tab reports it
- * instead of showing an empty or unindexed memory.
+ * instead of showing an empty or unindexed memory. `addedDates` says when the
+ * memories of the folder it resolves to were added.
  */
-export async function readProjectMemory(projectPath: string): Promise<ProjectMemory> {
+export async function readProjectMemory(
+  projectPath: string,
+  addedDates: (dir: string) => AddedDates,
+): Promise<ProjectMemory> {
   const dir = await resolveMemoryDir(projectPath);
   let names: string[];
   try {
@@ -85,6 +90,8 @@ export async function readProjectMemory(projectPath: string): Promise<ProjectMem
         })
     : null;
   const indexLine = readIndex(index ?? '');
+  // After the listing, so that every memory in it is on record.
+  const added = addedDates(dir);
   const entries = await Promise.all(
     names.filter(isMemoryFileName).map((file) => readEntry(dir, file, indexLine)),
   );
@@ -92,7 +99,9 @@ export async function readProjectMemory(projectPath: string): Promise<ProjectMem
     dir,
     exists: true,
     index: index === null ? null : indexSize(index),
-    entries: entries.filter((e): e is MemoryEntry => e !== null),
+    entries: entries
+      .filter((e) => e !== null)
+      .map((e) => ({ ...e, addedAt: added.get(e.file) ?? null })),
     dangling: danglingLinks(index ?? '', names),
   };
 }

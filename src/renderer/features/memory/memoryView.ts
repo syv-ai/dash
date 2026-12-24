@@ -87,6 +87,21 @@ export function memorySearchRow(
   return { name, description: snippetAround(entry.body, query) };
 }
 
+/**
+ * When a memory was added and last edited, a phrase each, `say` putting a time
+ * in words. One whose times read the same was not edited since, or not so that
+ * it shows: only added. One from before Dash looked has only its edit.
+ */
+export function memoryDateTexts(
+  { addedAt, mtimeMs }: Pick<MemoryEntry, 'addedAt' | 'mtimeMs'>,
+  say: (ms: number) => string,
+): string[] {
+  const edited = `Edited ${say(mtimeMs)}`;
+  if (addedAt === null) return [edited];
+  const added = `Added ${say(addedAt)}`;
+  return mtimeMs <= addedAt || say(mtimeMs) === say(addedAt) ? [added] : [added, edited];
+}
+
 /** Each memory with what is off about it. */
 export function listMemories(entries: MemoryEntry[]): ListedMemory[] {
   return entries.map((entry) => {

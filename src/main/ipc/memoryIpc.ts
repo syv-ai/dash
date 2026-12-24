@@ -5,6 +5,7 @@ import { shell } from 'electron';
 import { IpcError } from './validate';
 import {
   deleteMemory,
+  memoryDates,
   readProjectMemory,
   resolveMemoryDir,
   markMemorySeen,
@@ -14,8 +15,10 @@ import { knownProject } from './known';
 
 export function registerMemoryIpc(): void {
   implement(memoryContract, {
-    'memory:get': (_event, { projectPath }) =>
-      readProjectMemory(knownProject({ path: projectPath }).path),
+    'memory:get': (_event, { projectPath }) => {
+      const project = knownProject({ path: projectPath });
+      return readProjectMemory(project.path, (dir) => memoryDates.record(project.id, dir));
+    },
     'memory:newCounts': () => newMemoryCounts(),
     // The Agent tab's Memory pane was looked at.
     'memory:markSeen': (_event, { projectId }) => ({

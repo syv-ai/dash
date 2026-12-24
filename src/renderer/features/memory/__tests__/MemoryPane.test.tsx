@@ -12,6 +12,7 @@ const entry = (file: string, mtimeMs: number): MemoryEntry => ({
   type: 'project',
   body: '',
   mtimeMs,
+  addedAt: null,
   inIndex: true,
   pastIndexLimit: false,
 });

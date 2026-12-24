@@ -42,6 +42,7 @@ import {
   MEMORY_ISSUE_LABELS,
   MEMORY_TYPE_LABELS,
   listMemories,
+  memoryDateTexts,
   memoryGroups,
   memoryIndexFill,
   memoryIssueTexts,
@@ -308,7 +309,7 @@ export function MemoryPane({
                     content={{
                       title: entry.file,
                       body: [
-                        `Edited ${fullDate(entry.mtimeMs)}`,
+                        ...memoryDateTexts(entry, fullDate),
                         ...(listed ? memoryIssueTexts(listed) : []),
                       ].join('\n'),
                     }}
@@ -331,7 +332,7 @@ export function MemoryPane({
                               </span>
                             )}
                             <span className="block tabular-nums">
-                              Edited {ago(entry.mtimeMs, now)}
+                              {memoryDateTexts(entry, (ms) => ago(ms, now)).join(' · ')}
                             </span>
                           </>
                         }

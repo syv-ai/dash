@@ -13,6 +13,8 @@ export type WatchedProject = Pick<Project, 'id' | 'path' | 'isGitRepo'>;
 export interface MemoryWatcherDeps {
   /** Hears that a project's memory folder changed. */
   notify: (projectId: string, memoryDir: string) => void;
+  /** Hears that a project's memory folder is watched from now on, whatever it holds. */
+  watching?: (projectId: string, memoryDir: string) => void;
   /** Where a project's memory lives; by default its repository root's, asked of git. */
   resolveMemoryDir?: (projectPath: string) => Promise<string>;
 }
@@ -40,10 +42,12 @@ export class MemoryWatcher {
   private started = false;
 
   private readonly notify: MemoryWatcherDeps['notify'];
+  private readonly watching: MemoryWatcherDeps['watching'];
   private readonly resolveMemoryDir: NonNullable<MemoryWatcherDeps['resolveMemoryDir']>;
 
   constructor(deps: MemoryWatcherDeps) {
     this.notify = deps.notify;
+    this.watching = deps.watching;
     this.resolveMemoryDir = deps.resolveMemoryDir ?? resolveMemoryDir;
   }
 
@@ -118,6 +122,7 @@ export class MemoryWatcher {
         memoryDir,
         close,
       });
+      this.watching?.(project.id, memoryDir);
     }
   }
 
