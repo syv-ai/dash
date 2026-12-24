@@ -99,6 +99,9 @@ export const tasks = sqliteTable(
     favorite: integer('favorite', { mode: 'boolean' }).notNull().default(false),
     // Agents (dashctl) can't archive or delete it; a person can.
     protected: integer('is_protected', { mode: 'boolean' }).notNull().default(false),
+    // The sidebar tabs the person shows or hides for this task (TabChoices), as
+    // JSON; null when it inherits them all.
+    sidebarTabs: text('sidebar_tabs'),
     sortOrder: integer('sort_order').notNull().default(0),
     // The sum of the task's sessions' totals (taskSessions) and the earlier_*
     // pair below, written with them (DatabaseService.recordTokenRead).

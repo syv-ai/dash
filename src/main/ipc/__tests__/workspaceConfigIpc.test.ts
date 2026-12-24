@@ -1,10 +1,10 @@
 import { describe, it, expect, vi, beforeAll, beforeEach } from 'vitest';
 
 const m = vi.hoisted(() => ({
-  loadLocalTaskDefaults: vi.fn(),
+  loadLocalConfig: vi.fn(),
   loadSharedWorkspaceConfig: vi.fn(),
   loadWorkspaceConfig: vi.fn(),
-  saveLocalTaskDefaults: vi.fn(),
+  saveLocalConfig: vi.fn(),
   writeWorkspaceConfig: vi.fn(),
 }));
 
@@ -30,7 +30,7 @@ const notFound = { success: false, code: 'NOT_FOUND' };
 beforeAll(() => registerWorkspaceConfigIpc());
 beforeEach(() => {
   for (const fn of Object.values(m)) fn.mockReset();
-  m.saveLocalTaskDefaults.mockResolvedValue(undefined);
+  m.saveLocalConfig.mockResolvedValue(undefined);
 });
 
 describe("workspace config answers only for one of Dash's projects", () => {
@@ -39,10 +39,21 @@ describe("workspace config answers only for one of Dash's projects", () => {
       success: true,
     });
     expect(m.writeWorkspaceConfig).toHaveBeenCalledWith('/p', {});
-    expect(await invoke('workspaceConfig:writeLocal', { projectPath: '/p', defaults: {} })).toEqual(
-      { success: true },
-    );
-    expect(m.saveLocalTaskDefaults).toHaveBeenCalledWith('/p', {});
+    expect(await invoke('workspaceConfig:writeLocal', { projectPath: '/p', config: {} })).toEqual({
+      success: true,
+    });
+    expect(m.saveLocalConfig).toHaveBeenCalledWith('/p', {});
+  });
+
+  it('takes a personal value into the personal file only', async () => {
+    const session = { appendSystemPrompt: 'Use pnpm.', autoCompactWindow: 600_000 };
+    await invoke('workspaceConfig:write', { projectPath: '/p', config: { session } });
+    expect(m.writeWorkspaceConfig).toHaveBeenCalledWith('/p', {
+      session: { appendSystemPrompt: 'Use pnpm.' },
+    });
+    const own = { session: { autoCompactWindow: 600_000 } };
+    await invoke('workspaceConfig:writeLocal', { projectPath: '/p', config: own });
+    expect(m.saveLocalConfig).toHaveBeenCalledWith('/p', own);
   });
 
   it('writes nothing into any other folder', async () => {
@@ -50,16 +61,16 @@ describe("workspace config answers only for one of Dash's projects", () => {
       await invoke('workspaceConfig:write', { projectPath: '/elsewhere', config: {} }),
     ).toMatchObject(notFound);
     expect(
-      await invoke('workspaceConfig:writeLocal', { projectPath: '/elsewhere', defaults: {} }),
+      await invoke('workspaceConfig:writeLocal', { projectPath: '/elsewhere', config: {} }),
     ).toMatchObject(notFound);
     expect(m.writeWorkspaceConfig).not.toHaveBeenCalled();
-    expect(m.saveLocalTaskDefaults).not.toHaveBeenCalled();
+    expect(m.saveLocalConfig).not.toHaveBeenCalled();
   });
 
   it('reads nothing from any other folder', async () => {
     expect(await invoke('workspaceConfig:read', '/elsewhere')).toMatchObject(notFound);
     expect(await invoke('workspaceConfig:readLocal', '/elsewhere')).toMatchObject(notFound);
     expect(m.loadWorkspaceConfig).not.toHaveBeenCalled();
-    expect(m.loadLocalTaskDefaults).not.toHaveBeenCalled();
+    expect(m.loadLocalConfig).not.toHaveBeenCalled();
   });
 });

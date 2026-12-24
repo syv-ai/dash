@@ -1,10 +1,15 @@
+import { hiddenTabs } from '@shared/sidebarTabs';
+import { WORKING_VIEW } from '@renderer/features/editor';
 import { editorWorkspace } from '@renderer/features/editor/browser';
+import { projectSidebarTabs } from '@renderer/features/projects';
 import { heldRelevant, modeOf, onRelevantData, useReviewModes } from '@renderer/features/review';
-import { anyOf, onSelect, type StoreModule } from '@renderer/platform';
+import { anyOf, onSelect, shallowEqual, type StoreModule } from '@renderer/platform';
 import { commands } from '@renderer/state/keyboard';
 import { selectActiveTask, useProjects } from '@renderer/state/projects';
+import { useSettings } from '@renderer/state/settings';
 import { useUi } from '@renderer/state/ui';
-import { sidebarViewAvailable, viewsAvailable } from './sidebarState';
+import { editorViewOnPick, sidebarViewAvailable, viewsAvailable } from './sidebarState';
+import { tabLevels } from './tabLevels';
 import { taskSidebar, useTaskSidebar } from './taskSidebar';
 import { reviewSurface } from './reviewSurface';
 import { inspectorCommands } from './commands';
@@ -71,7 +76,7 @@ export const sidebarModule = (shell: SidebarShell): StoreModule => ({
           if (!taskId) return;
           useUi.getState().setMemoryRequestTaskId(null);
           if (modeOf(taskId)) useReviewModes.getState().setMode(taskId, null);
-          taskSidebar.show('agent');
+          taskSidebar.visit('agent');
           taskSidebar.setAgentPane('memory');
           shell.showNarrow();
         },
@@ -98,23 +103,50 @@ export const sidebarModule = (shell: SidebarShell): StoreModule => ({
       ),
     );
 
+    // ── Each listed project's own choice of tabs, read with the list, so its
+    // first task's tabs don't change once they show. ──
+    add(
+      onSelect(
+        useProjects,
+        (s) => s.projects.map((p) => p.path),
+        (paths) => {
+          for (const path of paths) void projectSidebarTabs.ensure(path);
+        },
+        { immediate: true, equals: shallowEqual },
+      ),
+    );
+
     // ── PRs is normal mode's view while the branch has PRs from or into
     // it, Issues while the project's remote is on a forge whose items a task
-    // links, History, Issues and PRs while the folder has git: once that
-    // goes, the view leaves for Files. ──
+    // links, History, Issues and PRs while the folder has git, and each while
+    // the person doesn't hide its tab: once that goes, the view leaves for
+    // Files. ──
     const keepAvailable = () => {
       const task = activeTask();
-      const { taskId, view } = useTaskSidebar.getState();
+      const { taskId, view, visiting } = useTaskSidebar.getState();
       if (!task || task.id !== taskId) return;
-      const available = viewsAvailable(
-        useProjects.getState(),
-        task.projectId,
-        heldRelevant(task.id),
-      );
-      if (sidebarViewAvailable(view, available) !== view) taskSidebar.show('files');
+      const projects = useProjects.getState();
+      const { levels, known } = tabLevels(projects, task, useSettings.getState().taskSidebarTabs);
+      const hidden = modeOf(task.id) ? [] : hiddenTabs(levels);
+      // Not before the project's own choice is in: it may hide the tab yet.
+      if (visiting && known && !hidden.some((tab) => tab === visiting)) {
+        taskSidebar.endVisit();
+        return;
+      }
+      const has = viewsAvailable(projects, task.projectId, heldRelevant(task.id));
+      if (sidebarViewAvailable(view, { has, hidden, visiting }) === view) return;
+      taskSidebar.show('files');
+      // As a pick of Files does: the editor doesn't keep the commit History showed.
+      const viewKind = editorWorkspace.currentView(task.id).kind;
+      if (editorViewOnPick({ reviewing: !!modeOf(task.id), to: 'files', viewKind }) === 'working') {
+        editorWorkspace.selectView(task.id, WORKING_VIEW);
+      }
     };
     add(useTaskSidebar.subscribe(keepAvailable));
     add(useProjects.subscribe(keepAvailable));
     add(onRelevantData(keepAvailable));
+    add(useReviewModes.subscribe(keepAvailable));
+    add(onSelect(useSettings, (s) => s.taskSidebarTabs, keepAvailable));
+    add(projectSidebarTabs.watch(keepAvailable));
   },
 });

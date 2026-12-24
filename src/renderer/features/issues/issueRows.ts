@@ -15,9 +15,6 @@ import type { IssuesListed } from './issueStore';
 /** What the project's forge calls what the view lists: GitHub's issues, Azure DevOps' work items. */
 export type IssueKind = ForgeCapabilities['linkedItems'];
 
-/** The view's one name on every forge, never "Tasks": that word is Dash's own tasks'. */
-export const ISSUES_VIEW = 'Issues';
-
 /** The forge's own words for what the view lists. */
 export interface IssueWords {
   /** One of them, in running text. */

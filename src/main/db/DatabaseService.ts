@@ -28,6 +28,7 @@ import { isOrchestratorProject, ORCHESTRATOR_PROJECT_ID } from '@shared/orchestr
 import { projectAtPath } from '@main/utils/projectPaths';
 import { normalizeAddDirs } from '@shared/addDirs';
 import { isTaskEffort } from '@shared/effort';
+import { parseTabChoices, type TabChoices } from '@shared/sidebarTabs';
 import {
   decodeTaskEnv,
   encodeTaskEnv,
@@ -85,6 +86,15 @@ function mapProject(row: typeof projects.$inferSelect): Project {
 
 export type TaskRemoteControl = NonNullable<(typeof tasks.$inferSelect)['remoteControl']>;
 
+/** A `sidebar_tabs` column's choices; none for null or JSON that doesn't parse. */
+function tabChoicesOf(json: string | null): TabChoices {
+  try {
+    return parseTabChoices(json && JSON.parse(json));
+  } catch {
+    return {};
+  }
+}
+
 /** A task row as Dash shows it; `unreadableEnv` holds the vars a session
  *  start found it can't decrypt, per task (`readTaskEnv`). */
 function mapTask(
@@ -127,6 +137,7 @@ function mapTask(
     parentTaskId: row.parentTaskId ?? null,
     favorite: row.favorite ?? false,
     protected: row.protected ?? false,
+    sidebarTabs: tabChoicesOf(row.sidebarTabs),
     sortOrder: row.sortOrder,
     totalTokens: row.totalTokens ?? 0,
     totalCostUsd: row.totalCostUsd ?? 0,
@@ -593,8 +604,16 @@ export class DatabaseService {
       if (patch.favorite !== undefined) this.setTaskFavorite(id, patch.favorite);
       if (patch.protected !== undefined) this.setTaskProtected(id, patch.protected);
       if (patch.dashAccess !== undefined) this.setTaskDashAccess(id, patch.dashAccess);
+      if (patch.sidebarTabs !== undefined) this.setTaskSidebarTabs(id, patch.sidebarTabs);
       if (patch.launchOptions) this.setTaskLaunchOptions(id, patch.launchOptions);
     });
+  }
+
+  /** How its sidebar looks is no change to the task, so `updatedAt` stays. */
+  private setTaskSidebarTabs(id: string, choices: TabChoices): void {
+    const kept = parseTabChoices(choices);
+    const sidebarTabs = Object.keys(kept).length > 0 ? JSON.stringify(kept) : null;
+    this.db().update(tasks).set({ sidebarTabs }).where(eq(tasks.id, id)).run();
   }
 
   /** Turn a task's Dash access (dashctl, the control API) on or off. */

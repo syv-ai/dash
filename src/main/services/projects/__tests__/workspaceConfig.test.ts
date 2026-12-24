@@ -3,10 +3,10 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import {
-  loadLocalTaskDefaults,
+  loadLocalConfig,
   loadSharedWorkspaceConfig,
   loadWorkspaceConfig,
-  writeLocalTaskDefaults,
+  saveLocalConfig,
   writeWorkspaceConfig,
 } from '../workspaceConfig';
 
@@ -95,7 +95,7 @@ describe('a config file that is not a JSON object', () => {
     writeRaw('.dash/config.json', '  \n');
     expect(loadSharedWorkspaceConfig(tmpDir)).toBeNull();
     writeRaw('.dash/config.local.json', '');
-    expect(loadLocalTaskDefaults(tmpDir)).toEqual({});
+    expect(loadLocalConfig(tmpDir)).toEqual({});
     writeWorkspaceConfig(tmpDir, { taskDefaults: { useWorktree: false } });
     expect(loadSharedWorkspaceConfig(tmpDir)).toEqual({ taskDefaults: { useWorktree: false } });
   });
@@ -106,10 +106,10 @@ describe('a config file that is not a JSON object', () => {
     expect(fs.readFileSync(abs, 'utf-8')).toBe('{ nope');
   });
 
-  it('applies to config.local.json too', () => {
+  it('applies to config.local.json too', async () => {
     const abs = writeRaw('.dash/config.local.json', '"text"');
-    expect(() => loadLocalTaskDefaults(tmpDir)).toThrow(/config\.local\.json/);
-    expect(() => writeLocalTaskDefaults(tmpDir, { extraArgs: '--x' })).toThrow();
+    expect(() => loadLocalConfig(tmpDir)).toThrow(/config\.local\.json/);
+    await expect(saveLocalConfig(tmpDir, { taskDefaults: { extraArgs: '--x' } })).rejects.toThrow();
     expect(fs.readFileSync(abs, 'utf-8')).toBe('"text"');
   });
 });

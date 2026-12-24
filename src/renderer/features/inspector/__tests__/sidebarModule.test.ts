@@ -12,6 +12,7 @@ import {
   resetWindow,
 } from '@renderer/platform/__tests__/helpers/electronApiMock';
 import type { PrRef, RelevantPrs } from '@shared/pr';
+import type { TabChoices } from '@shared/sidebarTabs';
 import type { Project, Task } from '@shared/types';
 import '../sidebarModule';
 
@@ -45,6 +46,8 @@ const project = { id: 'p1', name: 'p1', path: '/p', isGitRepo: true } as Project
 const ok = (data: unknown) => Promise.resolve({ success: true, data });
 
 let api: ReturnType<typeof makeElectronApiMock>;
+/** A project's personal file, as main reads it. */
+const readLocal = vi.fn((_path: string) => ok({}));
 let stop: (() => void) | null = null;
 const shell = { showNarrow: vi.fn() };
 
@@ -71,13 +74,29 @@ async function start() {
   const view = () => useTaskSidebar.getState();
   /** The branch's relevant PRs, as the PR cache holds them. */
   const listed = (taskId: string, relevant: RelevantPrs) => taskRelevant.set(taskId, relevant);
-  return { useProjects, useUi, useReviewModes, modeOf, taskSidebar, view, settle, listed };
+  const { useSettings } = await import('@renderer/state/settings');
+  const { projectSidebarTabs } = await import('@renderer/features/projects');
+  /** The project's own choice of tabs, as its file holds it. */
+  const projectTabs = (choices: TabChoices) => projectSidebarTabs.set('/p', choices);
+  return {
+    useProjects,
+    useUi,
+    useReviewModes,
+    useSettings,
+    modeOf,
+    taskSidebar,
+    view,
+    settle,
+    listed,
+    projectTabs,
+  };
 }
 
 beforeEach(() => {
   ws.views = {};
   vi.clearAllMocks();
-  api = makeElectronApiMock();
+  readLocal.mockImplementation(() => ok({}));
+  api = makeElectronApiMock({ 'workspaceConfig:readLocal': readLocal });
   api['prReview:setMode'] = vi.fn(() =>
     ok(undefined),
   ) as unknown as (typeof api)['prReview:setMode'];
@@ -203,5 +222,102 @@ describe('the task sidebar module', () => {
     expect(view().view).toBe('issues');
     on('https://gitlab.com/acme/app.git');
     expect(view()).toMatchObject({ view: 'files', lastTab: 'files' });
+  });
+
+  describe('a tab the person hides', () => {
+    it('gives way to Files while it shows, whichever level hides it, the sidebar left as it is', async () => {
+      const { useProjects, useSettings, taskSidebar, view, projectTabs } = await start();
+      projectTabs({});
+      taskSidebar.show('history');
+      useSettings.getState().setTaskSidebarTabs({ history: 'hide' });
+      expect(view()).toMatchObject({ view: 'files', lastTab: 'files' });
+
+      taskSidebar.show('agent');
+      projectTabs({ agent: 'hide', history: 'show' });
+      expect(view().view).toBe('files');
+      // The project shows what the app hides.
+      taskSidebar.show('history');
+      expect(view().view).toBe('history');
+
+      const own = { ...task('t1'), sidebarTabs: { history: 'hide' } } as Task;
+      useProjects.setState({ tasksByProject: { p1: [own, task('t2')] } });
+      expect(view().view).toBe('files');
+      expect(shell.showNarrow).not.toHaveBeenCalled();
+    });
+
+    it('hidden while it shows a commit, takes the editor back to the working tree', async () => {
+      const { useSettings, taskSidebar, view, projectTabs } = await start();
+      projectTabs({});
+      const commit = { kind: 'commit', hash: 'abc' };
+      ws.views.t1 = commit;
+      taskSidebar.show('history');
+      expect(ws.views.t1).toBe(commit);
+      useSettings.getState().setTaskSidebarTabs({ history: 'hide' });
+      expect(view().view).toBe('files');
+      expect(ws.views.t1).toMatchObject({ kind: 'working' });
+    });
+
+    it("is the project's from the start: its file is read with the project list", async () => {
+      readLocal.mockImplementation(() => ok({ sidebarTabs: { history: 'hide' } }));
+      const { taskSidebar, view } = await start();
+      expect(readLocal).toHaveBeenCalledExactlyOnceWith('/p');
+      await vi.waitFor(() => {
+        taskSidebar.show('history');
+        expect(view().view).toBe('files');
+      });
+    });
+
+    it('hidden from Details, leads back to Files', async () => {
+      const { useSettings, taskSidebar, view, projectTabs } = await start();
+      projectTabs({});
+      taskSidebar.show('history');
+      taskSidebar.showDetails();
+      useSettings.getState().setTaskSidebarTabs({ history: 'hide' });
+      expect(view().view).toBe('details');
+      taskSidebar.show(view().lastTab);
+      expect(view().view).toBe('files');
+    });
+
+    it('still shows for an ask, until another view does', async () => {
+      const { useUi, taskSidebar, view, projectTabs } = await start();
+      projectTabs({ agent: 'hide' });
+      useUi.getState().setMemoryRequestTaskId('t1');
+      expect(view()).toMatchObject({ view: 'agent', agentPane: 'memory' });
+      // Details and back is the same visit.
+      taskSidebar.showDetails();
+      taskSidebar.show('agent');
+      expect(view().view).toBe('agent');
+      taskSidebar.show('files');
+      taskSidebar.show('agent');
+      expect(view().view).toBe('files');
+    });
+
+    it("still shows for an ask made before the project's choice is read", async () => {
+      readLocal.mockImplementation(() => new Promise(() => {}));
+      const { useUi, view, projectTabs } = await start();
+      useUi.getState().setMemoryRequestTaskId('t1');
+      projectTabs({ agent: 'hide' });
+      expect(view().view).toBe('agent');
+    });
+
+    it('goes at once when an ask opened it while its tab showed', async () => {
+      const { useUi, useSettings, view, projectTabs } = await start();
+      projectTabs({});
+      useUi.getState().setMemoryRequestTaskId('t1');
+      expect(view().view).toBe('agent');
+      useSettings.getState().setTaskSidebarTabs({ agent: 'hide' });
+      expect(view().view).toBe('files');
+    });
+
+    it('stays in review mode, whose tabs are its own, and goes as the mode ends', async () => {
+      const { useReviewModes, useSettings, taskSidebar, view, settle, projectTabs } = await start();
+      projectTabs({});
+      settle('t1', PR);
+      taskSidebar.show('history');
+      useSettings.getState().setTaskSidebarTabs({ history: 'hide' });
+      expect(view().view).toBe('history');
+      useReviewModes.getState().setMode('t1', null);
+      expect(view().view).toBe('files');
+    });
   });
 });

@@ -73,7 +73,7 @@ The orchestrator sees every project that isn't archived. Turning the switch off 
 | ---------------------------- | --------------------------------------------------------------------------------------- | ------------------- |
 | `projects list`              | List projects (orchestrator only)                                                       |                     |
 | `projects add <path>`        | Open a folder already on this machine as a project (orchestrator only)                  |                     |
-| `projects configure`         | Change a project's appended system prompt and task defaults (orchestrator only)         |                     |
+| `projects configure`         | Change a project's system prompt, compact window and task defaults (orchestrator only)  |                     |
 | `tasks list`                 | List tasks with their state: idle, working, waiting, error, stopped or needs-trust      | yes                 |
 | `tasks get <task-id>`        | One task: name, branch, worktree path, state and what it waits for                      | yes                 |
 | `tasks create <name>`        | Create a task (new worktree by default, in place without git) and start its session     |                     |

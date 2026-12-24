@@ -238,6 +238,10 @@
 @utility grid-cols-detail {
   grid-template-columns: 6.5rem minmax(0, 1fr);
 }
+/* Short names that stay whole, each beside a control that gives way first. */
+@utility grid-cols-names {
+  grid-template-columns: auto minmax(0, 1fr);
+}
 /* The usage row's columns (UsageSection, with `grid-flow-col`): one per
    child, each at most 6rem, so a wider sidebar centres them rather than
    spreading them. */

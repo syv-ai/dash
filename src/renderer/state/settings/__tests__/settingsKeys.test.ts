@@ -33,6 +33,12 @@ describe('settings registry', () => {
     expect(e.codec.encode(false)).toBe('false');
   });
 
+  it("keeps the sidebar tabs' choices, dropping what isn't one", () => {
+    const e = SETTINGS_REGISTRY.find((r) => r.field === 'taskSidebarTabs')!;
+    expect(e.codec.decode(null)).toEqual({});
+    expect(e.codec.decode('{"prs":"hide","files":"hide","agent":"no"}')).toEqual({ prs: 'hide' });
+  });
+
   it('keys are unique', () => {
     const keys = SETTINGS_REGISTRY.map((r) => r.key);
     expect(new Set(keys).size).toBe(keys.length);

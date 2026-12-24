@@ -20,3 +20,5 @@ Lengths count the text as shown, without inline code's backticks. `releaseNotes.
 - **Tasks:** A restart keeps the files in the session's scratchpad, a fresh conversation's too. Nothing to do.
 - **Usage:** The session context's tooltip says how much of it is read from cache, written to it, or neither.
 - **Usage:** That tooltip's Tokens, and `context.used` in `dashctl`, no longer count the last output. Nothing to do.
+- **Project settings:** set your own auto-compact window for a project's tasks, under Just for you.
+- **Task sidebar:** hide the tabs you don't use: in Settings → Appearance, Project settings or a task's Details.

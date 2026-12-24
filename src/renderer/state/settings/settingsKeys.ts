@@ -30,6 +30,7 @@ import { clampMemoryWarningGb } from '@shared/systemHealth';
 import { sanitizeLinkSettings, type LinkSettings } from '@shared/links';
 import { decodeKeyOverrides, type KeyOverrides } from './keybindings';
 import { THEME_CHOICES, type ThemeChoice } from './theme';
+import { parseTabChoices, type TabChoices } from '@shared/sidebarTabs';
 
 /** Every setting settingsStore holds. */
 export interface SettingsState {
@@ -88,6 +89,8 @@ export interface SettingsState {
   keybindings: KeyOverrides;
   sidebarCollapsed: boolean;
   taskSidebarCollapsed: boolean;
+  /** The task sidebar's tabs shown or hidden everywhere; a project's or a task's own choice wins. */
+  taskSidebarTabs: TabChoices;
   shellDrawerCollapsed: boolean;
   portsDrawerCollapsed: boolean;
   autoUpdateEnabled: boolean;
@@ -202,6 +205,7 @@ export const SETTINGS_REGISTRY: RegistryEntry[] = [
   entry('sidebarCollapsed', 'sidebarCollapsed', boolDefaultFalse()),
   // Renamed from changesPanelCollapsed; the stored key stays, so the collapse carries over.
   entry('taskSidebarCollapsed', 'changesPanelCollapsed', boolDefaultFalse()),
+  entry('taskSidebarTabs', 'taskSidebarTabs', jsonParsed(parseTabChoices)),
   entry('shellDrawerCollapsed', 'shellDrawerCollapsed', boolDefaultFalse()),
   entry('portsDrawerCollapsed', 'portsDrawerCollapsed', boolDefaultTrue()),
   entry('autoUpdateEnabled', 'autoUpdateEnabled', boolDefaultTrue()),

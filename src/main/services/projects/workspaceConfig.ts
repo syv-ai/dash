@@ -4,9 +4,14 @@ import { IpcError } from '@main/utils/errors';
 import { ensureGitExcluded, LOCAL_CONFIG_EXCLUDE_ENTRY } from '@main/services/git';
 import { isPermissionMode } from '@shared/types';
 import { normalizeAddDirs } from '@shared/addDirs';
+import { HIDEABLE_TABS, parseTabChoices } from '@shared/sidebarTabs';
 import {
+  isAutoCompactWindow,
+  LOCAL_ONLY_SESSION,
   LOCAL_ONLY_TASK_DEFAULTS,
+  MIN_AUTO_COMPACT_WINDOW,
   type LocalTaskDefaults,
+  type LocalWorkspaceConfig,
   type WorkspaceConfig,
   type WorkspaceSessionConfig,
   type WorkspaceTaskDefaults,
@@ -79,7 +84,11 @@ function parseTaskDefaults(
   return Object.keys(result).length > 0 ? result : undefined;
 }
 
-function parseSession(value: unknown, source: string): WorkspaceSessionConfig | undefined {
+function parseSession(
+  value: unknown,
+  source: string,
+  opts: { local: boolean },
+): WorkspaceSessionConfig | undefined {
   if (value === undefined) return undefined;
   if (!value || typeof value !== 'object' || Array.isArray(value)) {
     console.error(`[WorkspaceConfig] ${source}: 'session' must be an object`);
@@ -87,25 +96,42 @@ function parseSession(value: unknown, source: string): WorkspaceSessionConfig | 
   }
   const obj = value as Record<string, unknown>;
   const result: WorkspaceSessionConfig = {};
-  if (typeof obj.appendSystemPrompt === 'string' && obj.appendSystemPrompt.trim()) {
+  if (opts.local) {
+    if (isAutoCompactWindow(obj.autoCompactWindow)) {
+      result.autoCompactWindow = obj.autoCompactWindow;
+    } else if (obj.autoCompactWindow !== undefined) {
+      console.error(
+        `[WorkspaceConfig] ${source}: 'session.autoCompactWindow' must be a whole number of ${MIN_AUTO_COMPACT_WINDOW} or more`,
+      );
+    }
+  } else if (typeof obj.appendSystemPrompt === 'string' && obj.appendSystemPrompt.trim()) {
     result.appendSystemPrompt = obj.appendSystemPrompt.trim();
   }
   return Object.keys(result).length > 0 ? result : undefined;
 }
 
-/** The local-only taskDefaults keys a shared config.json sets anyway. */
-function localOnlyKeysIn(value: unknown): string[] {
+/** The local-only keys a shared config.json's section sets anyway. */
+function localOnlyKeysIn(
+  obj: Record<string, unknown>,
+  section: 'taskDefaults' | 'session',
+  keys: readonly string[],
+): string[] {
+  const value = obj[section];
   if (!value || typeof value !== 'object' || Array.isArray(value)) return [];
-  return LOCAL_ONLY_TASK_DEFAULTS.filter((k) => k in value).map((k) => `taskDefaults.${k}`);
+  return keys.filter((k) => k in value).map((k) => `${section}.${k}`);
 }
 
 function parseBaseConfig(obj: Record<string, unknown>, source: string): WorkspaceConfig {
   const result: WorkspaceConfig = {};
   const taskDefaults = parseTaskDefaults(obj.taskDefaults, source, { local: false });
   if (taskDefaults) result.taskDefaults = taskDefaults;
-  const session = parseSession(obj.session, source);
+  const session = parseSession(obj.session, source, { local: false });
   if (session) result.session = session;
-  const ignored = localOnlyKeysIn(obj.taskDefaults);
+  const ignored = [
+    ...localOnlyKeysIn(obj, 'taskDefaults', LOCAL_ONLY_TASK_DEFAULTS),
+    ...localOnlyKeysIn(obj, 'session', LOCAL_ONLY_SESSION),
+    ...('sidebarTabs' in obj ? ['sidebarTabs'] : []),
+  ];
   if (ignored.length > 0) result.ignoredLocalOnlyKeys = ignored;
   return result;
 }
@@ -121,6 +147,8 @@ function applyLocalOverlay(
     local: true,
   });
   if (localDefaults) result.taskDefaults = { ...base.taskDefaults, ...localDefaults };
+  const localSession = parseSession(overlay.session, LOCAL_CONFIG_FILE, { local: true });
+  if (localSession) result.session = { ...base.session, ...localSession };
   return result;
 }
 
@@ -146,48 +174,75 @@ export function loadWorkspaceConfig(worktreePath: string): WorkspaceConfig | nul
   return applyLocalOverlay(base, overlay);
 }
 
-/** `.dash/config.local.json`'s local-only task defaults alone (Project settings'
+/** `.dash/config.local.json`'s local-only keys alone (Project settings'
  *  personal section). Throws for a file that isn't a JSON object (`readObject`). */
-export function loadLocalTaskDefaults(projectPath: string): LocalTaskDefaults {
+export function loadLocalConfig(projectPath: string): LocalWorkspaceConfig {
   const obj = readObject(projectPath, LOCAL_CONFIG_FILE) ?? {};
   const all = parseTaskDefaults(obj.taskDefaults, LOCAL_CONFIG_FILE, { local: true });
-  const result: LocalTaskDefaults = {};
-  if (all?.extraArgs !== undefined) result.extraArgs = all.extraArgs;
-  if (all?.addDirs !== undefined) result.addDirs = all.addDirs;
-  return result;
+  const taskDefaults: LocalTaskDefaults = {};
+  if (all?.extraArgs !== undefined) taskDefaults.extraArgs = all.extraArgs;
+  if (all?.addDirs !== undefined) taskDefaults.addDirs = all.addDirs;
+  const session = parseSession(obj.session, LOCAL_CONFIG_FILE, { local: true });
+  const sidebarTabs = parseTabChoices(obj.sidebarTabs);
+  return {
+    ...(Object.keys(taskDefaults).length > 0 && { taskDefaults }),
+    ...(session && { session }),
+    ...(Object.keys(sidebarTabs).length > 0 && { sidebarTabs }),
+  };
 }
 
-/** Set the local-only task defaults in `.dash/config.local.json`, keeping its
- *  other keys; an empty value removes its key. Throws, writing nothing, over a
- *  file that isn't a JSON object. */
-export function writeLocalTaskDefaults(projectPath: string, patch: LocalTaskDefaults): void {
-  const dashDir = path.join(projectPath, DASH_DIR);
-  const localPath = path.join(dashDir, LOCAL_CONFIG_FILE);
-  const base = { ...readObject(projectPath, LOCAL_CONFIG_FILE) };
-  const prev = base.taskDefaults;
-  const defaults: Record<string, unknown> =
-    prev && typeof prev === 'object' && !Array.isArray(prev)
-      ? { ...(prev as Record<string, unknown>) }
-      : {};
-  const extraArgs = patch.extraArgs?.trim();
-  if (extraArgs) defaults.extraArgs = extraArgs;
-  else delete defaults.extraArgs;
-  const addDirs = normalizeAddDirs(patch.addDirs);
-  if (addDirs.length > 0) defaults.addDirs = addDirs;
-  else delete defaults.addDirs;
-  if (Object.keys(defaults).length > 0) base.taskDefaults = defaults;
-  else delete base.taskDefaults;
-
-  if (!fs.existsSync(dashDir)) fs.mkdirSync(dashDir, { recursive: true });
-  fs.writeFileSync(localPath, JSON.stringify(base, null, 2) + '\n', 'utf-8');
+/** `file`'s section with `values` set in it, an undefined one removed; the
+ *  section goes when nothing is left in it. */
+function setInSection(
+  file: Record<string, unknown>,
+  section: keyof LocalWorkspaceConfig,
+  values: Record<string, unknown>,
+): void {
+  const prev = file[section];
+  const next: Record<string, unknown> = {
+    ...(prev && typeof prev === 'object' && !Array.isArray(prev) ? prev : {}),
+    ...values,
+  };
+  for (const key of Object.keys(next)) if (next[key] === undefined) delete next[key];
+  if (Object.keys(next).length > 0) file[section] = next;
+  else delete file[section];
 }
 
-/** `writeLocalTaskDefaults`, then keep the file out of git: it is the person's own. */
-export async function saveLocalTaskDefaults(
+/**
+ * Set local-only keys in `.dash/config.local.json`, keeping the file's other
+ * keys. A section given is set whole (a local-only key it leaves out, or an
+ * empty value, is removed); one left out stays as it is. Dash keeps the file
+ * out of git: it is the person's own. Throws, writing nothing, over a file
+ * that isn't a JSON object.
+ */
+export async function saveLocalConfig(
   projectPath: string,
-  patch: LocalTaskDefaults,
+  config: LocalWorkspaceConfig,
 ): Promise<void> {
-  writeLocalTaskDefaults(projectPath, patch);
+  const base = { ...readObject(projectPath, LOCAL_CONFIG_FILE) };
+  if (config.taskDefaults) {
+    const addDirs = normalizeAddDirs(config.taskDefaults.addDirs);
+    setInSection(base, 'taskDefaults', {
+      extraArgs: config.taskDefaults.extraArgs?.trim() || undefined,
+      addDirs: addDirs.length > 0 ? addDirs : undefined,
+    });
+  }
+  if (config.session) {
+    setInSection(base, 'session', { autoCompactWindow: config.session.autoCompactWindow });
+  }
+  if (config.sidebarTabs) {
+    const { sidebarTabs } = config;
+    setInSection(
+      base,
+      'sidebarTabs',
+      Object.fromEntries(HIDEABLE_TABS.map((tab) => [tab, sidebarTabs[tab]])),
+    );
+  }
+
+  const dashDir = path.join(projectPath, DASH_DIR);
+  if (!fs.existsSync(dashDir)) fs.mkdirSync(dashDir, { recursive: true });
+  const localPath = path.join(dashDir, LOCAL_CONFIG_FILE);
+  fs.writeFileSync(localPath, JSON.stringify(base, null, 2) + '\n', 'utf-8');
   // Best effort: a folder that isn't a repository has nothing to commit it to.
   await ensureGitExcluded(projectPath, LOCAL_CONFIG_EXCLUDE_ENTRY).catch(() => {});
 }
