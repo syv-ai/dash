@@ -121,6 +121,12 @@ export interface IssuePage {
   capped: boolean;
 }
 
+/** The number a search names an item by ("123" or "#123"); null for text to match. */
+export function searchedIssueId(query: string): number | null {
+  const id = query.trim().match(/^#?(\d+)$/)?.[1];
+  return id === undefined ? null : parseInt(id, 10);
+}
+
 /** How many pages `total` items take: one when there are none. */
 export function issuePageCount(total: number): number {
   return Math.max(1, Math.ceil(total / ISSUE_PAGE_SIZE));

@@ -54,10 +54,15 @@ export function loadIssueFilters(): void {
 export const issueFilterOf = (s: IssueFiltersState, projectId: string): IssueFilter =>
   s.byProject[projectId] ?? DEFAULT_ISSUE_FILTER;
 
-/** `filter` without what a project's forge has none of: a type, off Azure
- *  DevOps, kept from when the project's remote was there. */
+const unnamed = (person: PersonFilter): PersonFilter =>
+  typeof person === 'string' ? person : 'anyone';
+
+/** `filter` without what a project's forge can't be asked for, kept from when
+ *  its remote was on the other: a type on GitHub, a person by name on Azure DevOps. */
 export const filterFor = (kind: IssueKind, filter: IssueFilter): IssueFilter =>
-  kind === 'issues' && filter.kind !== null ? { ...filter, kind: null } : filter;
+  kind === 'issues'
+    ? { ...filter, kind: null }
+    : { ...filter, assignee: unnamed(filter.assignee), author: unnamed(filter.author) };
 
 /** Set the project's filter, and keep it. Its listing starts over, on the first page. */
 export function setIssueFilter(projectId: string, filter: IssueFilter): void {

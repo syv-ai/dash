@@ -27,6 +27,7 @@ import {
   issueGroups,
   issueListing,
   listedCount,
+  matchedState,
   shownListing,
   type IssueKind,
   type IssueListing,
@@ -37,6 +38,7 @@ import {
   addingIssues,
   expandedIssues,
   issueList,
+  recoverFilterOptions,
   refreshIssues,
   toggleIssue,
   turnPage,
@@ -78,6 +80,10 @@ export function IssuesView({
   const filters = filterCount(filter);
   const [filtersShown, setFiltersShown] = useState(false);
   const filterToggle = useRef<HTMLButtonElement>(null);
+  const toggleFilters = () => {
+    if (!filtersShown) recoverFilterOptions(projectId);
+    setFiltersShown(!filtersShown);
+  };
   const clearFilters = () => {
     clearIssueFilter(projectId);
     // The button pressed goes with the filters.
@@ -163,7 +169,7 @@ export function IssuesView({
               title={filters > 0 ? `Filter ${many}, ${filters} set` : `Filter ${many}`}
               pressed={filtersShown}
               count={filters}
-              onClick={() => setFiltersShown(!filtersShown)}
+              onClick={toggleFilters}
             >
               <ListFilter size={14} strokeWidth={1.8} />
             </IconButton>
@@ -184,7 +190,11 @@ export function IssuesView({
         onChange={onQuery}
         placeholder={`Search ${many}`}
         busy={found.busy}
-        count={searching && listed ? listedCount(words, listed, filter.state) : undefined}
+        count={
+          searching && listed
+            ? listedCount(words, listed, matchedState(kind, typed, filter.state))
+            : undefined
+        }
       />
       <div ref={listRef} className="contents">
         <div

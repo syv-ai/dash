@@ -94,6 +94,13 @@ export const issueFilterOptions: Resource<string, IssueFilterOptions> = createRe
   fetch: (projectId) => request('issue:filterOptions', { projectId }),
 });
 
+/** Read the options again if some couldn't be: that answer counts as a success,
+ *  so nothing else asks again before a refresh. */
+export function recoverFilterOptions(projectId: string): void {
+  if (issueFilterOptions.get(projectId).data?.labelsFailed)
+    issueFilterOptions.invalidate(projectId);
+}
+
 /** An item's text, read now (or joining the read under way): a fetch superseded meanwhile (a refresh) is joined anew. */
 export async function issueText(key: IssueKey): Promise<IssueDetail> {
   try {

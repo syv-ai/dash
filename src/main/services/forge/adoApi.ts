@@ -1,6 +1,6 @@
 import { trimEnd } from '@shared/trimChars';
 import type { AzureDevOpsWorkItem, AzureDevOpsWorkItemRef } from '@shared/ado';
-import { ADO_CLOSED_STATES, ISSUE_LIST_LIMIT } from '@shared/issues';
+import { ADO_CLOSED_STATES, ISSUE_LIST_LIMIT, searchedIssueId } from '@shared/issues';
 import type { PrCheck } from '@shared/pr';
 import { IpcError } from '@main/utils/errors';
 import { normalizeAdoProject } from '@shared/urls';
@@ -240,9 +240,9 @@ export async function searchAdoWorkItemIds(
   // A number (or "#123") is almost always a work-item id, which title CONTAINS
   // won't match: try the id first, then the title search. Ids are the
   // organization's, so the id query keeps to the project too.
-  const idMatch = trimmed.match(/^#?(\d+)$/);
-  if (idMatch) {
-    const byId = [`[System.Id] = ${parseInt(idMatch[1]!, 10)}`];
+  const id = searchedIssueId(trimmed);
+  if (id !== null) {
+    const byId = [`[System.Id] = ${id}`];
     const ids = await projectWorkItemIds(config, byId, order);
     if (ids.length > 0) return ids;
   }

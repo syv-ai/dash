@@ -1,4 +1,10 @@
-import type { IssueFilter, IssuePage, IssuePhase, IssueSummary } from '@shared/issues';
+import {
+  searchedIssueId,
+  type IssueFilter,
+  type IssuePage,
+  type IssuePhase,
+  type IssueSummary,
+} from '@shared/issues';
 import type { ConnectionNeeded, ForgeCapabilities } from '@shared/pr';
 import { FORGE_CAPABILITIES, forgeCapabilitiesFor } from '@shared/forgeCapabilities';
 import type { LinkedItem, Project } from '@shared/types';
@@ -159,6 +165,14 @@ export function shownListing(
   const data = found.placeholder ? undefined : found.data;
   return issueListing(data, found.error === undefined ? null : { error: found.error });
 }
+
+/** The state every match of a search is in: a work item's number finds it in any, whatever the filter. */
+export const matchedState = (
+  kind: IssueKind,
+  query: string,
+  state: IssueFilter['state'],
+): IssueFilter['state'] =>
+  kind === 'workItems' && searchedIssueId(query) !== null ? 'all' : state;
 
 /** How many items a listing has, on every page, in the `state` listed; past what the forge's pages reach, as "1,000+". */
 export function listedCount(

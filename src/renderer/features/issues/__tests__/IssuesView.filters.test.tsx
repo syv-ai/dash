@@ -171,6 +171,30 @@ describe("the Issues view's filters", () => {
     expect(screen.getByText('0 open issues')).toBeTruthy();
   });
 
+  it("names no state for a work item found by its number, which the filter doesn't hold back", async () => {
+    await show('workItems', '#1234');
+    expect(screen.getByText('0 work items')).toBeTruthy();
+  });
+
+  it('names the state of issues that match a number, which GitHub looks for as text', async () => {
+    await show('issues', '#1234');
+    expect(screen.getByText('0 open issues')).toBeTruthy();
+  });
+
+  it("drops people kept by name from when the project's remote was on GitHub", async () => {
+    setIssueFilter('p1', {
+      ...DEFAULT_ISSUE_FILTER,
+      state: 'all',
+      assignee: { name: 'ana' },
+      author: { name: 'ana' },
+    });
+    await show('workItems');
+    expect(asked()).toEqual({ ...DEFAULT_ISSUE_FILTER, state: 'all' });
+    await press('Filter work items, 1 set');
+    expect(screen.getByRole('button', { name: 'Assigned to: Anyone' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Author: Anyone' })).toBeTruthy();
+  });
+
   it("drops a work item type kept from when the project's remote was on Azure DevOps", async () => {
     setIssueFilter('p1', { ...DEFAULT_ISSUE_FILTER, author: 'me', kind: 'Bug' });
     await show();
@@ -210,6 +234,24 @@ describe("the Issues view's filters", () => {
     await settle();
     await pick('Type: Any type', 'Task');
     expect(asked().kind).toBe('Task');
+  });
+
+  it("reads tags that couldn't be read again as its row unfolds again, and only those", async () => {
+    options.mockResolvedValueOnce({
+      success: true,
+      data: { ...OPTIONS, labels: [], labelsFailed: 'Timed out' } as typeof OPTIONS,
+    });
+    await show('workItems');
+    await press('Filter work items');
+    await press('Filter work items');
+    expect(options).toHaveBeenCalledTimes(1);
+    await press('Filter work items');
+    expect(options).toHaveBeenCalledTimes(2);
+    await pick('Tag', 'bug');
+    expect(asked().labels).toEqual(['bug']);
+    await press('Filter work items, 1 set');
+    await press('Filter work items, 1 set');
+    expect(options).toHaveBeenCalledTimes(2);
   });
 
   it('shows a cut name in full on its chip', async () => {
