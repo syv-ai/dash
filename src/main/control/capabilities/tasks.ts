@@ -122,7 +122,7 @@ export interface TaskCapabilityDeps {
   /** PR `number` of the project as its forge tells it; null when it has none. */
   getPr(projectId: string, number: number): Promise<PullRequestInfo | null>;
   /** The web URL of the repository gh resolves for checkout `cwd`, whose origin is `remote`;
-   *  null when it names none; rejects with why gh couldn't say (offline, signed out). */
+   *  rejects with why gh couldn't say (offline, signed out, no remote on a host it knows). */
   ghRepoUrl(cwd: string, remote: string | null): Promise<string | null>;
   /** A fresh reading of every running session's memory and processes; rejects when there is none. */
   systemRead(): Promise<SystemReport>;
@@ -410,9 +410,9 @@ function workItemRef(project: Project, id: number): LinkedAdoWorkItem {
 /**
  * The web page of the GitHub repository the checkout at `cwd` takes issues
  * and PRs from: the one gh resolves (upstream's in a fork, where gh looks a
- * number up), else a github.com remote's. Neither, and Dash can't tell, for
- * gh's own reason where it failed: any other host may not be GitHub at all, so
- * no pasted URL is taken as the project's.
+ * number up), else a github.com remote's. Neither, and it fails for gh's own
+ * reason (offline, signed out, no remote on a host it knows): any other host
+ * may not be GitHub at all, so no pasted URL is taken as the project's.
  */
 async function githubRepoOf(
   project: Project,

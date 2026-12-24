@@ -3,6 +3,7 @@ import { promisify } from 'util';
 import type { GithubIssue } from '@shared/github';
 import { ISSUE_LIST_LIMIT } from '@shared/issues';
 import type { PullRequest, PullRequestInfo } from '@shared/pr';
+import { githubCliHost } from '@shared/urls';
 import { ghRefusal, type GhCliStatus } from './forgeErrors';
 import { withoutHtmlComments } from './markdownScan';
 import { githubBranchPrsFrom, mapGithubPrList, githubPrListArgs } from './githubPr';
@@ -17,6 +18,7 @@ import {
 import {
   fetchHeadInto,
   fetchOriginBranch,
+  getOriginUrl,
   preparePrBranch,
   runGit,
   type RunGit,
@@ -165,16 +167,22 @@ export function getGithubCheckoutRepoUrl(cwd: string): Promise<string | null> {
  * `gh api` with `args` for the checkout at `cwd`, on the host of the
  * repository gh resolves there. `gh api` goes to gh's default host whatever
  * the checkout (only `gh pr`, `gh issue` and `gh repo` take the host from
- * it), so an Enterprise repository's calls would reach github.com. Where gh
- * names no repository, its default host. Where the lookup itself fails the
- * call isn't made, as another host's answer would hide why; a timeout there
- * comes without `killed`, which says of a post that it may have landed.
+ * it), so an Enterprise repository's calls would reach github.com. Where the
+ * lookup fails, origin's host if its URL names one: the lookup is a GraphQL
+ * call, which can be refused (its quota spent) where a REST call still works.
+ * Else the call isn't made, as another host's answer would hide why; a
+ * timeout there comes without `killed`, which says of a post that it may have
+ * landed.
  */
 async function ghApiArgs(cwd: string, args: string[]): Promise<string[]> {
-  const repoUrl = await readGithubCheckoutRepoUrl(cwd).catch((err: unknown) => {
-    throw ghRefusal(err);
-  });
-  const host = repoUrl ? URL.parse(repoUrl)?.hostname : undefined;
+  const host = await readGithubCheckoutRepoUrl(cwd).then(
+    (repoUrl) => repoUrl && URL.parse(repoUrl)?.hostname,
+    async (err: unknown) => {
+      const originHost = githubCliHost(await getOriginUrl(cwd));
+      if (originHost === null) throw ghRefusal(err);
+      return originHost;
+    },
+  );
   return ['api', ...args, ...(host ? ['--hostname', host] : [])];
 }
 

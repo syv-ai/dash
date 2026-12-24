@@ -31,6 +31,13 @@ const fake = vi.hoisted(() => ({
   runs: [] as { cmd: string; args: string[]; cwd?: string; maxBuffer?: number }[],
   /** The answer for a run, by its command and arguments; '' when nothing matches. */
   answer: (_cmd: string, _args: string[]): Answer => '',
+  /** Origin's URL in every checkout. */
+  origin: null as string | null,
+}));
+
+vi.mock('@main/services/git', async (actual) => ({
+  ...(await actual<typeof import('@main/services/git')>()),
+  getOriginUrl: async () => fake.origin,
 }));
 
 vi.mock('child_process', async (actual) => ({
@@ -78,6 +85,7 @@ beforeEach(() => {
   fake.calls = [];
   fake.runs = [];
   fake.answer = () => '';
+  fake.origin = null;
   expire();
 });
 
@@ -455,32 +463,43 @@ describe("gh api calls go to the checkout's host", () => {
     expect(apiHosts()).toEqual(Array(5).fill(['--hostname', host]));
   });
 
-  it("fails as the repository's lookup did, asking no other host", async () => {
-    const failing = (failure: object) => {
-      fake.answer = (_, args) =>
-        args[0] === 'repo' ? Object.assign(new Error('Command failed: gh repo view'), failure) : '';
-    };
+  describe("when the repository's lookup fails", () => {
     const calls = [
       () => ghGql('/api-failed', 'query { viewer { login } }', {}),
       () => ghRest('/api-failed', 'POST', 'repos/{owner}/{repo}/pulls/1/comments', { body: 'x' }),
       () => getGithubCommitAuthorUrl('/api-failed', 'abc'),
     ];
-    failing({ code: 1, stderr: 'error connecting to ghe.corp.example\ncheck your connection\n' });
-    for (const call of calls)
-      await expect(call()).rejects.toThrow(/^error connecting to ghe\.corp\.example$/);
-    // Nothing was posted, so not the `killed` of a post that may have landed.
-    failing({ code: null, killed: true, stderr: '' });
-    for (const call of calls) {
-      const err = await call().catch((e: unknown) => e);
-      expect(err).toMatchObject({ message: expect.stringMatching(/respond in time/) });
-      expect(err).not.toHaveProperty('killed');
-    }
-    expect(apiHosts()).toEqual([]);
-  });
+    const failing = (failure: object) => {
+      fake.answer = (_, args) =>
+        args[0] === 'repo'
+          ? Object.assign(new Error('Command failed: gh repo view'), failure)
+          : '{}';
+    };
+    const refused = { code: 1, stderr: 'GraphQL: API rate limit exceeded\n' };
 
-  it("leaves the host to gh's default where gh names no repository", async () => {
-    answering({ 'gh api graphql': JSON.stringify({ data: {} }) });
-    await ghGql('/api-unknown', 'query { viewer { login } }', {});
-    expect(runArgs().find(([, sub]) => sub === 'api')).not.toContain('--hostname');
+    it.each([
+      ['https://ghe.corp.example/o/r.git', 'ghe.corp.example'],
+      ['git@github.com:o/r.git', 'github.com'],
+    ])("goes to origin's host where its URL names one (%s)", async (origin, host) => {
+      fake.origin = origin;
+      failing(refused);
+      for (const call of calls) await call();
+      expect(apiHosts()).toEqual(Array(3).fill(['--hostname', host]));
+    });
+
+    it('fails as the lookup did where origin may be an SSH alias, asking no other host', async () => {
+      fake.origin = 'git@ghe-work:o/r.git';
+      failing(refused);
+      for (const call of calls)
+        await expect(call()).rejects.toThrow(/^GraphQL: API rate limit exceeded$/);
+      // Nothing was posted, so not the `killed` of a post that may have landed.
+      failing({ code: null, killed: true, stderr: '' });
+      for (const call of calls) {
+        const err = await call().catch((e: unknown) => e);
+        expect(err).toMatchObject({ message: expect.stringMatching(/respond in time/) });
+        expect(err).not.toHaveProperty('killed');
+      }
+      expect(apiHosts()).toEqual([]);
+    });
   });
 });

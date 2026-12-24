@@ -1153,20 +1153,6 @@ describe('linking issues and work items', () => {
     expect(deps.getGithubIssue).not.toHaveBeenCalled();
   });
 
-  it('400s an issue URL when gh names no repository for a non-github.com project', async () => {
-    projects[0]!.gitRemote = 'git@ghe.corp.example:acme/app.git';
-    await expect(
-      registry.call(orch, 'tasks.link', {
-        taskId: 'sibling',
-        issue: 'https://ghe.corp.example/acme/app/issues/7',
-      }),
-    ).rejects.toMatchObject({
-      status: 400,
-      message: 'gh names no GitHub repository for pA',
-    });
-    expect(deps.getGithubIssue).not.toHaveBeenCalled();
-  });
-
   it("says why gh couldn't tell the repository, unless origin names it", async () => {
     const why = 'error connecting to ghe.corp.example';
     deps.ghRepoUrl.mockRejectedValue(new IpcError(why, 'REMOTE'));
@@ -1250,10 +1236,9 @@ describe('linking PRs', () => {
   it('takes a PR URL on an SSH-alias project only on the host of the repository gh resolves for the task', async () => {
     projects[0]!.gitRemote = 'git@github-work:acme/app.git';
     const pr = (host: string) => ({ taskId: 'sibling', pr: `https://${host}/acme/app/pull/5` });
-    await expect(registry.call(orch, 'tasks.link', pr('evil.example'))).rejects.toMatchObject({
-      status: 400,
-      message: 'gh names no GitHub repository for pA',
-    });
+    const why = 'none of the git remotes point to a known GitHub host';
+    deps.ghRepoUrl.mockRejectedValue(new IpcError(why, 'REMOTE'));
+    await expect(registry.call(orch, 'tasks.link', pr('evil.example'))).rejects.toThrow(why);
     deps.ghRepoUrl.mockResolvedValue('https://github.com/acme/app');
     expect(await status(registry.call(orch, 'tasks.link', pr('evil.example')))).toBe(400);
     expect(deps.linkPr).not.toHaveBeenCalled();
