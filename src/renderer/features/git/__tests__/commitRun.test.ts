@@ -165,9 +165,14 @@ describe('commit run', () => {
     expect(run.stateOf('/wt/a').status).toBe('failed');
   });
 
-  it('cancel stops the running request', async () => {
+  it('cancel stops the running request once, and shows as cancelling until the run closes', async () => {
     await run.start('/wt/a', 'msg', false);
     run.cancel('/wt/a');
-    expect(api['git:commitCancel']).toHaveBeenCalledWith('r1');
+    run.cancel('/wt/a');
+    expect(api['git:commitCancel']).toHaveBeenCalledExactlyOnceWith('r1');
+    emit({ requestId: 'r1', event: { type: 'rawOutput', text: 'Interrupted (^C)' } });
+    expect(run.stateOf('/wt/a')).toMatchObject({ status: 'running', cancelling: true });
+    emit({ requestId: 'r1', event: closed({ cancelled: true }) });
+    expect(run.stateOf('/wt/a').status).toBe('cancelled');
   });
 });

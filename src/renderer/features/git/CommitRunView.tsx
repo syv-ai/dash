@@ -113,7 +113,7 @@ type ShownRun = CommitRunViewProps['state'];
 function headerTitle(state: ShownRun): string {
   switch (state.status) {
     case 'running':
-      return 'Running pre-commit';
+      return state.cancelling ? 'Cancelling…' : 'Running pre-commit';
     case 'cancelled':
       return 'Cancelled';
     case 'committed':
@@ -154,7 +154,7 @@ function Header({ state, onCancel }: { state: ShownRun; onCancel: () => void }) 
         <span className="type-caption">{headerSubtitle(state)}</span>
       </div>
       {state.status === 'running' && (
-        <Button variant="secondary" size="sm" onClick={onCancel}>
+        <Button variant="secondary" size="sm" disabled={state.cancelling} onClick={onCancel}>
           <X size={14} strokeWidth={1.8} />
           Cancel
         </Button>
