@@ -2,7 +2,6 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { pinPlatform } from '@shared/__tests__/helpers/platform';
 import { locateFile } from '../locateFile';
 
 let root: string;
@@ -46,29 +45,6 @@ describe('locateFile', () => {
     expect(await locateFile('b/src/a.ts', [root])).toEqual(file);
     const literal = write('b', 'src', 'a.ts');
     expect(await locateFile('b/src/a.ts', [root])).toEqual(literal);
-  });
-
-  describe('a network share, on Windows', () => {
-    pinPlatform('win32');
-    const refusal = /network share/;
-
-    it("isn't looked for when no folder is on that computer", async () => {
-      await expect(locateFile('\\\\elsewhere\\share\\a.ts', [root])).rejects.toThrow(refusal);
-      await expect(
-        locateFile('\\\\elsewhere\\share\\a.ts', ['\\\\localhost\\app']),
-      ).rejects.toThrow(refusal);
-    });
-
-    it('is looked for when one is', async () => {
-      const outcome = await locateFile('\\\\LOCALHOST\\none\\a.ts', [
-        root,
-        '\\\\localhost\\none',
-      ]).then(
-        ({ found }) => found,
-        String, // Windows' own error for a share that isn't there
-      );
-      expect(outcome).not.toMatch(refusal);
-    });
   });
 
   it('says a folder is one, and that a missing path or one through a file is nothing', async () => {

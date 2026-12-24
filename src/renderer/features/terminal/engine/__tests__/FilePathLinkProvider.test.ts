@@ -103,6 +103,31 @@ describe('FilePathLinkProvider', () => {
     expect((await linksOn(text)).links.map(([shown]) => shown)).toEqual(links);
   });
 
+  // A pattern that backtracks exponentially never ends on these, so the bound can be wide.
+  it.each(
+    [false, true].flatMap((windows) =>
+      [
+        'C:\\repo\\.claude\\worktrees\\fix-login-button-settings',
+        '/repo/.claude/worktrees/fix-login-button-settings',
+        `C:\\${'a'.repeat(8_000)}`,
+        `src/${'a'.repeat(8_000)}`,
+        `\\\\server\\share${'\\long-name'.repeat(800)}`,
+        'C:\\a'.repeat(2_000),
+        `/x${'/[a](b)..'.repeat(900)}`,
+        '中a'.repeat(4_000),
+      ].map((text) => ({ windows, text, shown: text.slice(0, 50) })),
+    ),
+  )('finds no link in $shown at once (Windows: $windows)', async ({ windows, text }) => {
+    const term = new Terminal({ cols: 1_000, rows: 20, allowProposedApi: true });
+    await new Promise<void>((resolve) => term.write(text, resolve));
+    const provider = new FilePathLinkProvider(term as unknown as XTerm, () => {}, windows);
+    const links = vi.fn();
+    const start = performance.now();
+    provider.provideLinks(1, links);
+    expect(performance.now() - start).toBeLessThan(2_000);
+    expect(links).toHaveBeenCalledWith(undefined);
+  });
+
   describe('on Windows', () => {
     const shown = async (text: string) =>
       (await linksOn(text, { windows: true })).links.map(([link]) => link);

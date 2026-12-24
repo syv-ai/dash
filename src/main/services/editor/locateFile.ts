@@ -20,23 +20,35 @@ async function kindOf(abs: string): Promise<'file' | 'folder' | null> {
   }
 }
 
-/** The computer a Windows network path names (`\\server\share\…`); null for any other path. */
-const shareHost = (p: string): string | null =>
-  process.platform === 'win32' ? (/^[\\/]{2}([^\\/]+)/.exec(p)?.[1]?.toLowerCase() ?? null) : null;
+/** WSL's files are this computer's, under either name Windows has for them. */
+const WSL_HOSTS = new Set(['wsl$', 'wsl.localhost']);
+
+/** The other computer a Windows network path names (`\\server\share\…`); null for any other path. */
+function shareHost(p: string): string | null {
+  if (process.platform !== 'win32') return null;
+  const host = /^[\\/]{2}([^\\/]+)/.exec(p)?.[1]?.toLowerCase();
+  return host && !WSL_HOSTS.has(host) ? host : null;
+}
 
 /**
- * Refuses a share on a computer none of `from` is on. Any program can print a
+ * Refuses `places` on a computer none of `from` is on. Any program can print a
  * path, and looking there sends that computer the person's Windows login.
  */
-async function refuseOtherShare(filePath: string, from: readonly string[]): Promise<void> {
-  const host = shareHost(filePath);
-  if (host === null) return;
+async function refuseOtherShares(places: readonly string[], from: readonly string[]) {
+  const hosts = new Set(places.map(shareHost));
+  hosts.delete(null);
+  if (hosts.size === 0) return;
   for (const dir of from) {
+    hosts.delete(shareHost(dir));
     // A mapped drive (`Z:`) is on a share too: its real path names it.
-    const real = await fs.realpath(dir).catch(() => dir);
-    if (shareHost(dir) === host || shareHost(real) === host) return;
+    hosts.delete(shareHost(await fs.realpath(dir).catch(() => dir)));
   }
-  throw new IpcError("Dash doesn't open files on a network share the task isn't on.", 'VALIDATION');
+  if (hosts.size > 0) {
+    throw new IpcError(
+      "Dash doesn't open files on a network share the task isn't on.",
+      'VALIDATION',
+    );
+  }
 }
 
 /**
@@ -46,9 +58,9 @@ async function refuseOtherShare(filePath: string, from: readonly string[]): Prom
  * for only when one of `from` is on that computer.
  */
 export async function locateFile(filePath: string, from: readonly string[]): Promise<LocatedFile> {
-  await refuseOtherShare(filePath, from);
   const names = [filePath, filePath.replace(PATH_MARK, '')];
   const places = names.flatMap((name) => from.map((dir) => resolveFrom(path.resolve(dir), name)));
+  await refuseOtherShares(places, from);
   let folder = false;
   for (const abs of new Set(places)) {
     const kind = await kindOf(abs);

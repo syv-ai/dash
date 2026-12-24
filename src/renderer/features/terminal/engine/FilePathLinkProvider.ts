@@ -16,6 +16,9 @@ const FIRST = `[[${LETTER}.@\\-]--[\\p{scx=Han}\\p{scx=Hira}\\p{scx=Kana}]]`;
 // A route's folder: `[id]`, `[[...slug]]`, `(group)`. Only balanced, as a path is often itself in brackets.
 const BRACKETED = `(?:\\[{1,2}[${LETTER}.@+\\-]*\\]{1,2}|\\([${LETTER}.@+\\-]*\\))`;
 const SEGMENT = `(?:[${LETTER}.@+\\-]|${BRACKETED})+`;
+// A short name has a `~` (`RUNNER~1`). A quantifier around SEGMENT's own would never end on a long
+// name without an extension.
+const WINDOWS_SEGMENT = `(?:[${LETTER}.@+\\-~]|${BRACKETED})+`;
 
 const PATH =
   // optional ~/ or ./ or ../ or / prefix; a / after a name or a bracket is inside a longer path
@@ -24,10 +27,10 @@ const PATH =
   `(?:/${SEGMENT})+`; // at least one dir separator (avoids matching lone filenames)
 
 // `C:\x` or `C:/x`, or a share: `\\server\share\x`, `\\wsl$\Ubuntu\x`. After a `:`, two
-// backslashes are a drive path's own, escaped (`"C:\\x"`). A short name has a `~` (`RUNNER~1`).
+// backslashes are a drive path's own, escaped (`"C:\\x"`).
 const SHARE_NAME = `[${LETTER}][${LETTER}.$\\-]*`;
 const WINDOWS_PATH =
-  `(?:[A-Za-z]:|(?<!:)\\\\\\\\${SHARE_NAME}\\\\${SHARE_NAME})` + `(?:[\\/\\\\](?:${SEGMENT}|~)+)+`;
+  `(?:[A-Za-z]:|(?<!:)\\\\\\\\${SHARE_NAME}\\\\${SHARE_NAME})` + `(?:[\\/\\\\]${WINDOWS_SEGMENT})+`;
 
 // A negative lookbehind (no path character before it) handles Claude Code's TUI
 // characters (⏺, ⎿, box-drawing) without enumerating them
