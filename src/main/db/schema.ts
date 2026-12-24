@@ -89,10 +89,11 @@ export const tasks = sqliteTable(
     denyInsteadOfPrompting: integer('deny_instead_of_prompting', { mode: 'boolean' })
       .notNull()
       .default(false),
-    // Whether the person has Remote Control on for the task, whatever job runs it:
-    // 'on' (its job has a link), 'returning' (on, and the job that replaced that one
-    // has no link yet), 'off' (they turned it off). Null when it was never on.
-    remoteControl: text('remote_control', { enum: ['on', 'returning', 'off'] }),
+    // Whether the person wants Remote Control on for the task, whatever job runs it:
+    // 'on'; 'lost' (wanted, but it went off or didn't come back, and they were told);
+    // 'off' (they turned it off). 'default' is no choice: the task had a link only as
+    // their Claude Code turns it on everywhere. Null when it never had one.
+    remoteControl: text('remote_control', { enum: ['on', 'lost', 'off', 'default'] }),
     parentTaskId: text('parent_task_id'),
     // Pinned to the top of the sidebar's task list.
     favorite: integer('favorite', { mode: 'boolean' }).notNull().default(false),

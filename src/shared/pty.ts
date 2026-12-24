@@ -10,7 +10,16 @@ export interface TerminalSnapshot {
  *  a person's "Put to sleep" or "Sleep idle tasks", or the auto-sleep setting. */
 export type RendererSleepReason = 'manual' | 'auto_sleep';
 
-/** A task's session reachable through remote control, at its claude.ai link. */
+/** Remote control for a task that has a link or whose person wants it on. */
 export interface RemoteControlState {
-  url: string;
+  /** The session's claude.ai link; null while it is wanted but not connected. */
+  url: string | null;
+}
+
+/** Remote control went off, didn't come back, or came back unasked. */
+export interface RemoteControlNotice {
+  taskId: string;
+  projectId: string;
+  title: string;
+  description: string;
 }

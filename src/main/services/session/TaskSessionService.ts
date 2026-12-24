@@ -312,7 +312,7 @@ export class TaskSessionService {
   connect(ports: TaskSessionPorts): void {
     this.ports = ports;
     remoteControlService.connect({
-      refreshSettings: (taskId) => void this.refreshSettings(taskId),
+      refreshSettings: (taskId) => this.refreshSettings(taskId),
       relist: () => supervisorService.refresh('remote-control'),
     });
   }
@@ -612,8 +612,8 @@ export class TaskSessionService {
         const respawn = asleep ? opts.wakeStopped : opts.reload && idle;
         if (respawn) {
           refuseUnwrittenSettings();
+          remoteControlService.starting(opts.id);
           await supervisorService.respawn(opts.jobId, { signal: opts.signal });
-          remoteControlService.expectReturn(opts.id);
           if (asleep && this.unwanted(opts.signal)) {
             // Nothing will attach to it: back to sleep, as it was.
             await supervisorService.stop(opts.jobId).catch(() => {});
@@ -662,7 +662,7 @@ export class TaskSessionService {
     const permissionMode = keptMode ?? opts.permissionMode;
     const prompt = this.consumeInitialPrompt(opts.id);
     const { effort } = opts;
-    remoteControlService.jobReplaced(opts.id);
+    remoteControlService.starting(opts.id);
     let dispatched;
     try {
       dispatched = await supervisorService.dispatch(
@@ -737,7 +737,6 @@ export class TaskSessionService {
     this.untrustedRoots.delete(opts.id);
     this.freshStarts.delete(opts.id);
     setTaskSession(opts.id, { jobId, sessionId: sessionId ?? resumeSessionId });
-    remoteControlService.expectReturn(opts.id);
     if (keptMode && keptMode !== opts.permissionMode) {
       // So the task shows the mode it runs in, and its next restart keeps it.
       databaseService.updateTask(opts.id, { permissionMode: keptMode });
@@ -1304,11 +1303,33 @@ export class TaskSessionService {
     });
   }
 
-  /** Turn on remote control in the task's session: its link arrives through the job's state. */
+  /**
+   * Turn on remote control in the task's session: its link arrives through the
+   * job's state. Not while one is awaited: `/rc` in a session that connects just
+   * then opens Claude Code's panel, which takes the keys typed next.
+   */
   enableRemoteControl(taskId: string): void {
     if (!this.ptys.has(taskId)) return;
+    if (remoteControlService.isAwaited(taskId)) return remoteControlService.askAgain(taskId);
     remoteControlService.expectLink(taskId);
     void this.typeAndSubmit(taskId, '/rc');
+  }
+
+  /**
+   * Turn off remote control. A live link only the session can drop: `/rc` opens
+   * Claude Code's panel in the pane for the person to disconnect it, which the
+   * next listing sees.
+   */
+  disableRemoteControl(taskId: string): { panel: boolean } {
+    if (!remoteControlService.linkOf(taskId)) {
+      remoteControlService.turnOff(taskId);
+      return { panel: false };
+    }
+    if (!this.ptys.has(taskId)) {
+      throw new IpcError('Open the task first: its session has to disconnect it.', 'UNAVAILABLE');
+    }
+    void this.typeAndSubmit(taskId, '/rc');
+    return { panel: true };
   }
 
   /**

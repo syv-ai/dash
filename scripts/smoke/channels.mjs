@@ -21,6 +21,7 @@ export const CHANNELS = {
   'claude:billing': 1,
   'usage:limit': 1,
   'pty:remoteControlChanged': 1,
+  'pty:remoteControlNotice': 1,
   // The update features' state.
   'autoUpdate:status': 1,
   'claudeUpdate:state': 1,

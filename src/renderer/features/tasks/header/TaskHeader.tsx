@@ -1,4 +1,4 @@
-import { ChevronRight, GitBranch, GitGraph, Globe, MoreHorizontal, PanelRight } from 'lucide-react';
+import { ChevronRight, GitBranch, GitGraph, MoreHorizontal, PanelRight } from 'lucide-react';
 import type { ReactNode } from 'react';
 import type { Project, Task } from '@shared/types';
 import { upstreamBranchUrl } from '@shared/urls';
@@ -29,6 +29,7 @@ import { TaskMenuItems, useTaskMenuFocus } from '../TaskMenuItems';
 import { useTaskBilledPerToken, useTaskModelName } from '../modelName';
 import { chordText, cn } from '@renderer/lib';
 import { LinkedItemLinks } from './LinkedItemLinks';
+import { RemoteControlItems } from './RemoteControlItems';
 import { RemoteControlMark } from './RemoteControlMark';
 import { SidebarToggle } from '../SidebarToggle';
 import { HEADER_LABELS, type HeaderLabel, fitTaskHeader, labelShows } from './headerFit';
@@ -223,11 +224,12 @@ export function TaskHeader({
             className="min-w-52"
             onCloseAutoFocus={menuFocus.onCloseAutoFocus}
           >
-            <DropdownMenuItem onSelect={onEnableRemoteControl}>
-              <Globe size={13} strokeWidth={1.8} />
-              Remote control
-              {remoteControl && <DropdownMenuShortcut>On</DropdownMenuShortcut>}
-            </DropdownMenuItem>
+            <RemoteControlItems
+              taskId={task.id}
+              state={remoteControl}
+              onOpen={onEnableRemoteControl}
+              menuFocus={menuFocus}
+            />
             {project.isGitRepo && (
               <DropdownMenuItem onSelect={onShowCommitGraph}>
                 <GitGraph size={13} strokeWidth={1.8} />

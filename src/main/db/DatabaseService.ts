@@ -83,7 +83,7 @@ function mapProject(row: typeof projects.$inferSelect): Project {
   };
 }
 
-type TaskRemoteControl = NonNullable<(typeof tasks.$inferSelect)['remoteControl']>;
+export type TaskRemoteControl = NonNullable<(typeof tasks.$inferSelect)['remoteControl']>;
 
 /** A task row as Dash shows it; `unreadableEnv` holds the vars a session
  *  start found it can't decrypt, per task (`readTaskEnv`). */
@@ -760,7 +760,7 @@ export class DatabaseService {
     this.db().update(tasks).set({ settingsGeneration: generation }).where(eq(tasks.id, id)).run();
   }
 
-  /** Whether the person has Remote Control on for the task (schema.tasks); null for never. */
+  /** Whether the person wants Remote Control on for the task (schema.tasks); null for never. */
   getTaskRemoteControl(id: string): TaskRemoteControl | null {
     const row = this.db()
       .select({ remoteControl: tasks.remoteControl })
@@ -768,6 +768,16 @@ export class DatabaseService {
       .where(eq(tasks.id, id))
       .get();
     return row?.remoteControl ?? null;
+  }
+
+  /** Every task that has one, by id. */
+  getRemoteControlChoices(): Map<string, TaskRemoteControl> {
+    const rows = this.db()
+      .select({ id: tasks.id, remoteControl: tasks.remoteControl })
+      .from(tasks)
+      .where(isNotNull(tasks.remoteControl))
+      .all();
+    return new Map(rows.map((row) => [row.id, row.remoteControl!]));
   }
 
   setTaskRemoteControl(id: string, remoteControl: TaskRemoteControl): void {

@@ -18,13 +18,13 @@ export const remoteControlQr: Resource<string, string> = createResource<string, 
 
 /**
  * Held while a session's remote control dialog is open. Opening it on a
- * session with no remote control state turns it on (sends `/rc`), once per
+ * session with no link turns it on (sends `/rc`), once per
  * open however often the dialog mounts (#231).
  */
 export const remoteControlDialog = createWatch<string>({
   key: (ptyId) => ptyId,
   start(ptyId) {
-    if (!useRuntime.getState().remoteControlStates[ptyId]) {
+    if (!useRuntime.getState().remoteControlStates[ptyId]?.url) {
       void ipc().invoke('pty:enableRemoteControl', ptyId);
     }
   },

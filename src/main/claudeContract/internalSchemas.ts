@@ -61,6 +61,7 @@ const sessionEntrySchema = z.looseObject({
   messagingSocketPath: opt(z.string()),
   status: opt(z.string()),
   updatedAt: opt(z.number()),
+  startedAt: opt(z.number()),
   version: opt(z.string()),
 });
 

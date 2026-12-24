@@ -47,7 +47,7 @@ const generations = vi.hoisted(() => new Map<string, number>());
 vi.mock('@main/db/DatabaseService', () => ({
   databaseService: {
     getListedProjects: () => [],
-    getTaskRemoteControl: () => null,
+    getTaskRemoteControl: () => remoteControl.choice,
     getTask: (id: string) => tasks.get(id),
     readTaskEnv: () => ({ env: {}, unreadable: [] }),
     setTaskSession: (id: string, s: Partial<Task>) => {
@@ -62,6 +62,8 @@ vi.mock('@main/db/DatabaseService', () => ({
     getTaskSessions: () => own.sessions.map((sessionId) => ({ sessionId, transcriptPath: null })),
   },
 }));
+/** What the row says of remote control. */
+const remoteControl = vi.hoisted(() => ({ choice: null as 'on' | null }));
 /** Whether another task works in t1's folder. */
 const folder = vi.hoisted(() => ({ shared: false }));
 /** The sessions recorded as t1's own, the last of them the one that changed last. */
@@ -287,6 +289,17 @@ describe('sendRemoteControl', () => {
     expect(pane.write.mock.calls).toEqual([['/rc']]);
     await vi.advanceTimersByTimeAsync(100);
     expect(pane.write.mock.calls).toEqual([['/rc'], ['\r']]);
+  });
+
+  it('types nothing into a session that is starting with it on, nor twice for one link', async () => {
+    remoteControl.choice = 'on';
+    await service.restart('t1');
+    await service.attach({ id: 't1', cols: 80, rows: 24 });
+    remoteControl.choice = null;
+    const pane = procs().at(-1)!;
+    service.enableRemoteControl('t1');
+    await vi.advanceTimersByTimeAsync(100);
+    expect(pane.write).not.toHaveBeenCalled();
   });
 });
 

@@ -26,6 +26,7 @@ export interface SessionEntry {
   /** Claude Code's own word: `idle`, `busy`, … */
   status: string | null;
   updatedAt: number;
+  startedAt: number | null;
 }
 
 /** A session that runs now. `messagingSocketPath` is null when its socket is gone. */
@@ -35,6 +36,9 @@ export interface LiveSession {
   name: string | null;
   messagingSocketPath: string | null;
   status: string | null;
+  /** When this process took the session on, epoch ms: each respawn's own. The process
+   *  itself can be older, as Claude Code keeps spare ones. */
+  startedAt: number | null;
 }
 
 const str = (v: unknown): string | null => (typeof v === 'string' && v ? v : null);
@@ -59,6 +63,7 @@ function sessionEntryFrom(o: unknown): SessionEntry | null {
     messagingSocketPath: str(r.messagingSocketPath),
     status: str(r.status),
     updatedAt: typeof r.updatedAt === 'number' ? r.updatedAt : 0,
+    startedAt: typeof r.startedAt === 'number' ? r.startedAt : null,
   };
 }
 
@@ -118,6 +123,7 @@ export function readLiveSessions(configDir: string = claudeConfigDir()): Map<str
           ? e.messagingSocketPath
           : null,
       status: e.status,
+      startedAt: e.startedAt,
     });
   }
   return live;

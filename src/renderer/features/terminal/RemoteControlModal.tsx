@@ -29,9 +29,9 @@ interface RemoteControlBodyProps {
 function RemoteControlBody({ ptyId, state }: RemoteControlBodyProps) {
   const [copied, flashCopied] = useFlash();
   useWatch(remoteControlDialog, ptyId);
-  // Opened with no state: the dialog asked for remote control, and says so
+  // Opened with no link: the dialog asked for remote control, and says so
   // until the link arrives.
-  const [askedOnOpen] = useState(state === null);
+  const [askedOnOpen] = useState(!state?.url);
   const enabling = askedOnOpen && !state?.url;
   const qrDataUrl = useResource(remoteControlQr, state?.url ?? null).data ?? null;
 

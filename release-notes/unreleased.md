@@ -13,4 +13,4 @@ A `release-notes/<version>.md` is what the What's-new dialog shows, and the GitH
 
 Lengths count the text as shown, without inline code's backticks. `releaseNotes.test.ts` fails on a file that breaks any of these.
 
-- **Remote control:** It stays on when a task's session restarts, and Dash tells you if it doesn't come back.
+- **Remote control:** It stays on when a task's session restarts, and Dash tells you when it goes off by itself.
