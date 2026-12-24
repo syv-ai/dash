@@ -22,7 +22,6 @@ import {
   selectActiveTask,
   useProjects,
 } from '@renderer/state/projects';
-import { useSettings } from '@renderer/state/settings';
 import { useUi } from '@renderer/state/ui';
 import { cn } from '@renderer/lib';
 import { layout, useLayout } from './layout/layoutStore';
@@ -39,9 +38,9 @@ export function MainContent() {
   // Fresh arrays every call: useShallow, or they loop.
   const tasks = useProjects(useShallow(selectActiveProjectTasks));
   const archivedTasks = useProjects(useShallow((s) => selectArchivedTasks(s, s.activeProjectId)));
-  const sidebarCollapsed = useSettings((s) => s.sidebarCollapsed);
+  const sidebarCollapsed = useLayout((s) => s.shown.leftRailed);
   // On its rail: collapsed, or beside an open editor its column there.
-  const inspectorRailed = useSettings((s) => s.taskSidebarCollapsed);
+  const inspectorRailed = useLayout((s) => s.shown.inspectorRailed);
   const columnFolded = useListFold((s) => s.listRailed);
   const expanded = useLayout((s) => s.expanded);
   const inspectorCollapsed = inspectorRailed || (expanded && columnFolded);

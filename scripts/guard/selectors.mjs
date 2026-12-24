@@ -110,13 +110,18 @@ export const WIDGET_ROLE_OWNERS = {
   slider: { roles: ['slider', 'spinbutton'], use: 'Slider', file: null },
   textbox: { roles: ['textbox', 'searchbox'], use: 'Input or Textarea', file: null },
   grid: { roles: ['grid', 'treegrid', 'gridcell'], use: 'Tree or a list of ListRows', file: null },
-  // Radix has no tree or text field's suggestion list: these two own
-  // theirs, the roles and the presses on their items.
+  // Radix has no tree, text field's suggestion list or window splitter:
+  // these own theirs, the roles and the presses on their items.
   tree: { roles: ['tree', 'treeitem'], use: 'Tree', file: 'src/renderer/ui/blocks/Tree.tsx' },
   listbox: {
     roles: ['listbox', 'option'],
     use: 'Select, Command or SuggestionMenu',
     file: 'src/renderer/ui/primitives/suggestion-menu.tsx',
+  },
+  separator: {
+    roles: ['separator'],
+    use: 'ColumnHandle or ResizableHandle',
+    file: 'src/renderer/ui/primitives/columns.tsx',
   },
 };
 
@@ -160,7 +165,7 @@ export const widgetRoleRule = (widget) => {
  *  the raw controls themselves are `RAW_ELEMENT_OWNERS`'. */
 const NON_CONTROL_NAME = `[name.type='JSXIdentifier'][name.name=/^(?!(a|button|input|textarea|select|option|summary)$)[a-z]/]`;
 /** The roles of a widget Radix doesn't have (a tree's items, a suggestion
- *  list's options), which the role rules confine to their owner. */
+ *  list's options, a row's handles), which the role rules confine to their owner. */
 const OWNED_ROLES = Object.values(WIDGET_ROLE_OWNERS).flatMap(({ roles, file }) =>
   file ? roles : [],
 );

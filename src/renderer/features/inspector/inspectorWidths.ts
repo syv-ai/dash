@@ -1,16 +1,14 @@
 /*
  * The task sidebar's two widths, in % of the window: narrow (one column)
- * and expanded (the editor beside it). It is one panel resized between them,
- * so the shell layout persists whichever is showing; this keeps the other.
+ * and expanded (the editor beside it), as the person last set them.
  */
 import { storage, type StorageKey } from '@renderer/platform';
 
+/** Null: never set, or put back to its default. */
 export interface InspectorWidths {
-  narrow: number;
-  expanded: number;
+  narrow: number | null;
+  expanded: number | null;
 }
-
-const DEFAULTS: InspectorWidths = { narrow: 26, expanded: 50 };
 
 /** As stored: `list` and `reviewList` are the expanded list column's, per
  *  mode. An earlier build's `wide` (the expanded width when the editor sat at
@@ -46,24 +44,17 @@ const readStored = (): Stored => storage.get(WIDTHS);
 const writeStored = (patch: Stored): void => storage.set(WIDTHS, { ...readStored(), ...patch });
 
 export function loadInspectorWidths(): InspectorWidths {
-  const saved = readStored();
+  const { narrow, expanded } = readStored();
   return {
-    narrow: valid(saved.narrow) ? saved.narrow : DEFAULTS.narrow,
-    expanded: storedExpandedWidth() ?? DEFAULTS.expanded,
+    narrow: valid(narrow) ? narrow : null,
+    expanded: valid(expanded) ? expanded : null,
   };
 }
 
-/** The expanded width (%) the user left it at, or null before the first:
- *  expanding then takes `defaultExpandedPct`. */
-export function storedExpandedWidth(): number | null {
-  const { expanded } = readStored();
-  return valid(expanded) ? expanded : null;
-}
-
-/** Remember one of the widths, keeping the other. */
-export function saveInspectorWidth(which: keyof InspectorWidths, pct: number): void {
-  if (!valid(pct)) return;
-  writeStored(which === 'narrow' ? { narrow: pct } : { expanded: pct });
+/** Remember one of the widths, keeping the other; null forgets it. */
+export function saveInspectorWidth(which: keyof InspectorWidths, pct: number | null): void {
+  if (pct !== null && !valid(pct)) return;
+  writeStored({ [which]: pct ?? undefined });
 }
 
 /*
@@ -131,118 +122,10 @@ export function resetListWidth(mode: ListMode): void {
   storeListWidth(mode, LIST_DEFAULTS[mode]);
 }
 
-/**
- * The task sidebar's width (%) once the left sidebar goes from `leftBefore`
- * to `leftAfter`, so the centre keeps its width: the room the left one
- * frees goes to the task sidebar, and the room it takes comes from it,
- * within the task sidebar's bounds (the centre absorbs what's left over).
- */
-export function handOffWidth({
-  inspector,
-  leftBefore,
-  leftAfter,
-  min,
-  max,
-}: {
-  inspector: number;
-  leftBefore: number;
-  leftAfter: number;
-  min: number;
-  max: number;
-}): number {
-  return Math.min(max, Math.max(min, inspector + leftBefore - leftAfter));
-}
-
-/*
- * Collapsing the task sidebar keeps the editor (and its unsaved edits)
- * mounted out of sight; going narrow or expanded is a separate act. These
- * two decide the panel's width when one happens while the other holds.
- */
-
-/**
- * The width (%) to ease to as the sidebar goes `expanded` or narrow, or null
- * to leave the panel be: going narrow behind a collapsed sidebar keeps it
- * collapsed (it shows at the narrow width later), while expanding always
- * shows it.
- */
-export function widthOnExpandedToggle({
-  expanded,
-  collapsed,
-  widths,
-}: {
-  expanded: boolean;
-  collapsed: boolean;
-  widths: InspectorWidths;
-}): number | null {
-  if (collapsed && !expanded) return null;
-  return expanded ? widths.expanded : widths.narrow;
-}
-
-/**
- * The width (%) to take as a collapsed sidebar shows again, or null to keep
- * the one the panel came back at (the width it collapsed from). If it went
- * narrow or expanded meanwhile, that width belongs to the other state: take
- * this state's remembered one. A narrow sidebar never comes back wider than
- * `narrowMax` (a layout persisted expanded).
- */
-export function widthOnShow({
-  expandedAtCollapse,
-  expanded,
-  restored,
-  widths,
-  narrowMax,
-}: {
-  expandedAtCollapse: boolean;
-  expanded: boolean;
-  restored: number;
-  widths: InspectorWidths;
-  narrowMax: number;
-}): number | null {
-  if (expandedAtCollapse !== expanded) return expanded ? widths.expanded : widths.narrow;
-  if (!expanded && restored > narrowMax) return widths.narrow;
-  return null;
-}
-
-/*
- * Narrow ⇄ expanded as one planned motion: the list column keeps its
- * width throughout, so only the panel's edge moves and the editor fades in
- * or out beside the list. Expanding also collapses the left sidebar, its
- * room going to the editor; going narrow gives it back.
- */
-
 /** The task sidebar's padding at its end (px): the narrow column is the
  *  panel less it, and the split's list panel is the column plus the same
  *  gutter before the editor. */
 export const SIDEBAR_GUTTER_PX = 8;
-
-/**
- * Where expanding eases to: the remembered expanded width plus the room the
- * left sidebar frees (`freedPx`), never so narrow that the list (`listPx`,
- * the split's list panel, as wide as the narrow panel) passes `listMaxPct`
- * of the split, nor wider than `maxPx`. `listPct`: the list's share of the
- * split there, so it keeps `listPx` (less only where `maxPx` forbids).
- */
-export function planExpand({
-  groupPx,
-  listPx,
-  expandedPct,
-  freedPx,
-  maxPx,
-  listMaxPct,
-}: {
-  groupPx: number;
-  listPx: number;
-  expandedPct: number;
-  freedPx: number;
-  maxPx: number;
-  listMaxPct: number;
-}): { panelPx: number; panelPct: number; listPct: number } {
-  const want = (expandedPct / 100) * groupPx + freedPx;
-  const floor = (listPx * 100) / listMaxPct + SIDEBAR_GUTTER_PX;
-  const panelPx = Math.round(Math.min(maxPx, Math.max(want, floor)));
-  const listPct = Math.min(listMaxPct, (listPx / (panelPx - SIDEBAR_GUTTER_PX)) * 100);
-  return { panelPx, panelPct: (panelPx / groupPx) * 100, listPct };
-}
 
 /** The expanded width (%) before the user has set one: the list (`listPx`,
  *  the split's list panel) beside an editor `editorPx` wide. */
@@ -256,20 +139,4 @@ export function defaultExpandedPct({
   editorPx: number;
 }): number {
   return ((listPx + editorPx + SIDEBAR_GUTTER_PX) / groupPx) * 100;
-}
-
-/** Where going narrow eases to (%): as wide as the split's list panel
- *  (`listPx`), so the column keeps its width, within `min`–`max`. */
-export function narrowFromList({
-  groupPx,
-  listPx,
-  min,
-  max,
-}: {
-  groupPx: number;
-  listPx: number;
-  min: number;
-  max: number;
-}): number {
-  return Math.min(max, Math.max(min, (listPx / groupPx) * 100));
 }

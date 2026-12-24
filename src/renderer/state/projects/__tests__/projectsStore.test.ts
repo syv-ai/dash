@@ -270,6 +270,20 @@ describe('projectsStore loadProjects / loadTasks', () => {
     expect(useProjects.getState().tasksByProject.p1!.map((t) => t.id)).toEqual(['t1']);
   });
 
+  it("says why a project's tasks failed to load, and still doesn't count them as loaded", async () => {
+    const useProjects = await freshStore();
+    const { toast } = await import('@renderer/platform');
+    vi.mocked(toast.failure).mockClear();
+    useProjects.setState({ projects: [proj('p1', { name: 'Dash' })] });
+    api['task:list'].mockResolvedValue({ success: false, error: 'database is locked' });
+    await useProjects.getState().loadTasks('p1');
+    expect(toast.failure).toHaveBeenCalledExactlyOnceWith(
+      "Failed to load Dash's tasks",
+      expect.objectContaining({ message: 'database is locked' }),
+    );
+    expect(store.selectTasksLoaded(useProjects.getState(), 'p1')).toBe(false);
+  });
+
   it("loadTasks keeps each task's token totals beside it, by id, not on the Task", async () => {
     const useProjects = await freshStore();
     const row = (id: string, totalTokens: number) => ({

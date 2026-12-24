@@ -30,11 +30,18 @@ const COLLAPSED_PX = 44;
 const MIN_PX = 120;
 const DEFAULT_PCT = 40;
 
-/** Opens the drawer to the size it had, or to its default when it has none
- *  (collapsed since launch). Eases only if the caller set its `animate`. */
+/**
+ * Opens the drawer to the size it had, or to its default when it has none
+ * (collapsed since launch), which the library opens at the least. Compared as
+ * shares: they change at once, where the element's height follows a render (and
+ * an ease) later. Eases only if the caller set its `animate`.
+ */
 export function expandShellDrawer(panel: PanelImperativeHandle) {
+  const share = () => panel.getSize().asPercentage;
   panel.expand();
-  if (panel.getSize().inPixels <= MIN_PX) panel.resize(`${DEFAULT_PCT}%`);
+  const opened = share();
+  panel.resize(MIN_PX);
+  panel.resize(`${opened > share() ? opened : DEFAULT_PCT}%`);
 }
 
 /**

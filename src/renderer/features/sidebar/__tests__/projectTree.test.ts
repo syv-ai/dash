@@ -62,6 +62,12 @@ describe('projectTreeRows', () => {
     ]);
   });
 
+  it('says nothing of an active project whose tasks have not loaded', () => {
+    expect(
+      keys({ openProjects: new Set(['b']), activeProjectId: 'b', tasksByProject: {} }),
+    ).toEqual(['p:a', 'p:b', 'g:b']);
+  });
+
   it("adds a project's other sessions after its tasks, when it has some", () => {
     const rows = keys({ openProjects: new Set(['a']), hasOtherSessions: (p) => p.id === 'a' });
     expect(rows).toEqual(['p:a', 't:a1', 't:a2', 's:a', 'a:a', 'g:a', 'p:b']);

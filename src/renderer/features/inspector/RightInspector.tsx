@@ -16,6 +16,7 @@ import {
   useUnpushedCommits,
   useGit,
   useGitStatus,
+  changedFileCount,
   defaultFilesScope,
   loadFilesScope,
   saveFilesScope,
@@ -131,8 +132,9 @@ interface RightInspectorProps {
   /** The list column's share the layout planned (a motion's, or a landed
    *  expand's), till the column has taken it. */
   plannedListPct: number | null;
-  /** The planned share is over: the column took it, or the person set another. */
-  onPlannedListOver: () => void;
+  /** The planned share is over: the column took it, or the person set another
+   *  (`setPct`, of the split). */
+  onPlannedListOver: (setPct?: number) => void;
   terminalTheme: XtermTheme;
   isDark: boolean;
   onViewDiff: (filePath: string, staged: boolean) => void;
@@ -356,7 +358,7 @@ export function RightInspector({
 
   const counts: Partial<Record<TabView, { count?: number; countLabel: string }>> = {
     files: {
-      count: (reviewing ? review.review?.files.length : files.length) || undefined,
+      count: (reviewing ? review.review?.files.length : changedFileCount(files)) || undefined,
       countLabel: 'Changed files',
     },
     threads: { count: tally?.threads || undefined, countLabel: 'Unresolved' },
