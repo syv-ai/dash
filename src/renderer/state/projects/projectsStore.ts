@@ -125,6 +125,8 @@ export interface ProjectsActions {
   /** A person picked this task: select it and its project, and bring it back
    *  into the rotation if it was excluded. */
   selectTask: (projectId: string, taskId: string) => void;
+  /** Show the project with no task open: its overview. Null shows no project. */
+  showProject: (id: string | null) => void;
   clearJustCreatedProject: () => void;
   /** Latest wins: a list that an overlapping load overtook is dropped, and every call resolves once the latest has landed. */
   loadProjects: () => Promise<void>;
@@ -318,6 +320,16 @@ function trackProjectSwitch(prev: string | null, id: string | null) {
     track('project_switched');
 }
 
+/** Select a project and a task of it, or none, in one write: a rule that follows
+ *  the selection never sees one without the other. */
+function select(projectId: string | null, taskId: string | null) {
+  const from = useProjects.getState().activeProjectId;
+  persistActive(ACTIVE_PROJECT_ID, projectId);
+  persistActive(ACTIVE_TASK_ID, taskId);
+  useProjects.setState({ activeProjectId: projectId, activeTaskId: taskId });
+  trackProjectSwitch(from, projectId);
+}
+
 /** Fetch the orchestrator's rows and apply them, unless a later load began meanwhile. */
 async function landOrchestrator(token: Token): Promise<void> {
   const resp = await ipc().invoke('task:orchestrator');
@@ -433,15 +445,10 @@ export const useProjects = create<ProjectsStore>((set, get) => ({
     set({ activeTaskId: id });
   },
   selectTask: (projectId, taskId) => {
-    const from = get().activeProjectId;
-    persistActive(ACTIVE_PROJECT_ID, projectId);
-    persistActive(ACTIVE_TASK_ID, taskId);
-    // One write: a rule that follows the selection never sees the project
-    // without its task.
-    set({ activeProjectId: projectId, activeTaskId: taskId });
-    trackProjectSwitch(from, projectId);
+    select(projectId, taskId);
     useSettings.getState().setRotationExclusions((prev) => withoutTask(prev, taskId));
   },
+  showProject: (id) => select(id, null),
   clearJustCreatedProject: () => set({ justCreatedProjectId: null }),
 
   loadProjects: () => loadProjectList('projects'),
@@ -474,8 +481,7 @@ export const useProjects = create<ProjectsStore>((set, get) => ({
   },
   openCreatedProject: async (projectId) => {
     await get().loadProjects();
-    get().setActiveTask(null);
-    get().setActiveProject(projectId);
+    get().showProject(projectId);
     set({ justCreatedProjectId: projectId });
   },
   applyTokenStats: ({ taskId, totalTokens, totalCostUsd }) =>
@@ -553,11 +559,9 @@ export const useProjects = create<ProjectsStore>((set, get) => ({
       toast.failure('Failed to delete project', e);
       return false;
     }
+    // First, as each task forgotten below would be deselected by itself.
+    if (get().activeProjectId === project.id) get().showProject(null);
     for (const t of projectTasks) forgetDeletedTask(t);
-    if (get().activeProjectId === project.id) {
-      get().setActiveProject(null);
-      get().setActiveTask(null);
-    }
     set((s) => {
       const next = { ...s.tasksByProject };
       delete next[project.id];
@@ -575,10 +579,9 @@ export const useProjects = create<ProjectsStore>((set, get) => ({
       return;
     }
     for (const t of projectTasks) releaseTaskTerminals(t.id, false);
-    const { activeProjectId, activeTaskId, setActiveProject, setActiveTask } = get();
-    if (activeTaskId && projectTasks.some((t) => t.id === activeTaskId)) setActiveTask(null);
+    const { activeProjectId, projects, showProject } = get();
+    if (activeProjectId === id) showProject(projects.find((p) => p.id !== id)?.id ?? null);
     await get().loadProjects();
-    if (activeProjectId === id) setActiveProject(get().projects[0]?.id ?? null);
   },
   restoreProject: async (id) => {
     try {
