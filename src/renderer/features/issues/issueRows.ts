@@ -143,20 +143,17 @@ export function issueListing(
   return error === null ? { kind: 'loading' } : { kind: 'failed', error };
 }
 
-/** Whether a search is asked: the view lists its matches, not the open items. */
-export const isSearching = (found: SearchState<IssuesListed>): boolean =>
-  found.busy || found.data !== undefined || found.error !== undefined;
-
 /**
- * What the view lists: a search's matches while one is asked, else the
- * project's items. A search's answer to an earlier query or page (`placeholder`) reads
- * as loading, never as the one asked.
+ * What the view lists: a search's matches while it is `searching`, else the
+ * project's. A search's answer to an earlier query or page (`placeholder`)
+ * reads as loading, never as the one asked.
  */
 export function shownListing(
+  searching: boolean,
   open: Pick<ResourceState<IssuesListed>, 'data' | 'status' | 'error'>,
   found: SearchState<IssuesListed>,
 ): IssueListing {
-  if (!isSearching(found)) {
+  if (!searching) {
     return issueListing(open.data, open.status === 'error' ? { error: open.error } : null);
   }
   const data = found.placeholder ? undefined : found.data;

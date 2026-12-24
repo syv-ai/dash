@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { expect, it, vi } from 'vitest';
 import {
   DropdownMenu,
@@ -27,4 +27,27 @@ it('ticks the radio row that holds, and closes on a pick of another', () => {
   fireEvent.click(closed!);
   expect(picked).toHaveBeenCalledWith('closed');
   expect(screen.queryAllByRole('menuitemradio')).toEqual([]);
+});
+
+it('opened by key, starts on the radio row that holds; opened by pointer, on none', async () => {
+  render(
+    <DropdownMenu>
+      <DropdownMenuTrigger>Page</DropdownMenuTrigger>
+      <DropdownMenuContent>
+        <DropdownMenuRadioGroup value="9">
+          {['1', '9', '12'].map((page) => (
+            <DropdownMenuRadioItem key={page} value={page}>
+              {page}
+            </DropdownMenuRadioItem>
+          ))}
+        </DropdownMenuRadioGroup>
+      </DropdownMenuContent>
+    </DropdownMenu>,
+  );
+  const trigger = screen.getByText('Page');
+  await act(async () => void fireEvent.keyDown(trigger, { key: 'Enter' }));
+  expect(document.activeElement?.textContent).toBe('9');
+  await act(async () => void fireEvent.keyDown(document.activeElement!, { key: 'Escape' }));
+  await act(async () => void fireEvent.pointerDown(trigger, { button: 0, ctrlKey: false }));
+  expect(document.activeElement?.getAttribute('role')).toBe('menu');
 });

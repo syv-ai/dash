@@ -45,11 +45,25 @@ export function DropdownMenuContent({
         sideOffset={sideOffset}
         align={align}
         className={cn(menuSurface, 'min-w-40', className)}
+        onFocus={focusChecked}
         {...props}
         {...layer}
       />
     </DropdownMenuPrimitive.Portal>
   );
+}
+
+/** A menu opened by key starts on its radio row that holds, where the group has
+ *  scrolled to. Radix answers the menu's own focus by focusing its first row,
+ *  or none after a pointer: which it was is known only once that has run. */
+function focusChecked({ target, currentTarget: menu }: React.FocusEvent<HTMLElement>) {
+  if (target !== menu) return;
+  queueMicrotask(() => {
+    if (document.activeElement === menu || !menu.contains(document.activeElement)) return;
+    menu
+      .querySelector<HTMLElement>('[role=menuitemradio][data-state=checked]')
+      ?.focus({ preventScroll: true });
+  });
 }
 
 export function DropdownMenuItem({

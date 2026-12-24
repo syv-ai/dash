@@ -226,24 +226,32 @@ describe('pages', () => {
     expect(pageOf('t1', { ...openKey, filter: closed })).toBeUndefined();
   });
 
-  it('step back to the last there is when the one shown lies past it', async () => {
-    api['issue:list'] = vi.fn(() => ok({ issues: [], total: 50, capped: false }));
+  /** Main answers every page with nothing on it, of `total` items in all. */
+  const answers = async (page: number, total: number) => {
+    api['issue:list'] = vi.fn(() => ok({ issues: [], total, capped: false }));
+    await issueList.refresh({ ...openKey, page });
+  };
+
+  it('show the last there is while the one asked for lies past it', async () => {
+    const searched = { query: 'crash' };
     turnPage('t1', openKey, 3, 3);
     turnPage('t2', openKey, 2, 3);
-    turnPage('t3', { ...openKey, query: 'crash' }, 3, 3);
-    stops.push(issueList.subscribe({ ...openKey, page: 3 }, () => {}));
-    await settle();
+    turnPage('t3', { ...openKey, ...searched }, 3, 3);
+    await answers(3, 50);
     expect(pageOf('t1', openKey)).toBe(2);
     expect(pageOf('t2', openKey)).toBe(2);
-    expect(pageOf('t3', { ...openKey, query: 'crash' })).toBe(3);
+    expect(pageOf('t3', { ...openKey, ...searched })).toBe(3);
+    await answers(2, 0);
+    expect(pageOf('t1', openKey)).toBe(1);
+    await answers(1, 60);
+    expect(pageOf('t1', openKey)).toBe(3);
   });
 
-  it('step back to the first when nothing is left', async () => {
-    api['issue:list'] = vi.fn(() => ok({ issues: [], total: 0, capped: false }));
-    turnPage('t1', openKey, 2, 2);
-    stops.push(issueList.subscribe({ ...openKey, page: 2 }, () => {}));
-    await settle();
-    expect(pageOf('t1', openKey)).toBe(1);
+  it('go by an answer equal to the last one, too', async () => {
+    await answers(3, 50);
+    turnPage('t1', openKey, 3, 3);
+    await answers(3, 50);
+    expect(pageOf('t1', openKey)).toBe(2);
   });
 });
 
