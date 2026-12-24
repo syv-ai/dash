@@ -45,6 +45,13 @@ describe("a detached pane's card", () => {
     expect(screen.getByText('The session is stopped')).toBeTruthy();
   });
 
+  it('says a session main still restarts is restarting, not stopped', () => {
+    inState('stopped');
+    show({ exitCode: 0, pending: true });
+    expect(screen.getByText('The session is still restarting')).toBeTruthy();
+    expect(screen.queryByText('The session is stopped')).toBeNull();
+  });
+
   it('says the session keeps running until it is known to have stopped', () => {
     inState('idle');
     show({ exitCode: 0 });

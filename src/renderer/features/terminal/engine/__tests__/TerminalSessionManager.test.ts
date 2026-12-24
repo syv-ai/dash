@@ -715,6 +715,9 @@ describe('TerminalSessionManager: scheme links', () => {
 });
 
 describe('TerminalSessionManager: reconnect', () => {
+  /** What the pane was told that shows a card, not "Reconnecting…". */
+  const cardsShown = (detached: ReturnType<typeof vi.fn>) =>
+    detached.mock.calls.map(([info]) => info).filter((info) => info && !info.reconnecting);
   beforeEach(() => {
     vi.stubGlobal(
       'ResizeObserver',
@@ -749,7 +752,7 @@ describe('TerminalSessionManager: reconnect', () => {
     detached.mockClear();
     failLate();
     await flush();
-    expect(detached).not.toHaveBeenCalledWith({ exitCode: 0 });
+    expect(cardsShown(detached)).toEqual([]);
     expect(s.isDetached).toBe(false);
   });
 
@@ -771,7 +774,7 @@ describe('TerminalSessionManager: reconnect', () => {
     );
     api.emitExit('t1', { exitCode: 0, reattach: true });
     await vi.advanceTimersByTimeAsync(wait);
-    if (wait) expect(detached).toHaveBeenLastCalledWith({ exitCode: 0 });
+    if (wait) expect(detached).toHaveBeenLastCalledWith({ exitCode: 0, pending: true });
     refuse();
     await flush();
     expect(detached).toHaveBeenLastCalledWith({ exitCode: 0, failure: 'no room' });
@@ -806,7 +809,7 @@ describe('TerminalSessionManager: reconnect', () => {
     releaseRestart();
     await restart;
     await flush();
-    expect(detached).not.toHaveBeenCalledWith({ exitCode: 0 });
+    expect(cardsShown(detached)).toEqual([]);
     expect(s.isDetached).toBe(false);
     expect(s.isLive).toBe(true);
   });

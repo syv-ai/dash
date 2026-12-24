@@ -2,6 +2,7 @@ import React, { useRef, useState, useCallback } from 'react';
 import { Loader2, PlugZap } from 'lucide-react';
 import { sessionRegistry } from './engine/SessionRegistry';
 import { carriesFiles, droppedPathsText } from './engine/dropPaths';
+import type { DetachedInfo } from './engine/sessionRuns';
 import { useAgentPaneHost } from './engine/useXtermHost';
 import type { ITheme } from '@xterm/xterm';
 import { TerminalSearch } from './TerminalSearch';
@@ -27,11 +28,22 @@ const STOPPED_CARD = {
   body: 'Re-attach to start it again.',
   action: 'Re-attach',
 };
+const RESTARTING_CARD = {
+  title: 'The session is still restarting',
+  body: 'It takes longer than usual. Re-attach to wait for it in the terminal.',
+  action: 'Re-attach',
+};
 const CANCELLED_CARD = {
   title: "The session didn't start",
   body: 'Its start was cancelled before the session came up. Start it again to pick up the task.',
   action: 'Start',
 };
+
+function cardOf(detached: DetachedInfo | null, stopped: boolean) {
+  if (detached?.reason === 'cancelled') return CANCELLED_CARD;
+  if (detached?.pending) return RESTARTING_CARD;
+  return stopped ? STOPPED_CARD : DETACHED_CARD;
+}
 
 interface TerminalPaneProps {
   id: string;
@@ -61,8 +73,7 @@ export function TerminalPane({ id, cwd, terminalTheme, autoFocus = true }: Termi
   const state = useRuntime((s) => s.taskActivity[id]?.state);
   // A session started outside Dash has no state either, but it runs: only a failed start says otherwise.
   const stopped = state === 'stopped' || (!state && !!failure);
-  const card =
-    detached?.reason === 'cancelled' ? CANCELLED_CARD : stopped ? STOPPED_CARD : DETACHED_CARD;
+  const card = cardOf(detached, stopped);
   const pane = usePane(agentPane(() => sessionRegistry.get(id)));
 
   return (

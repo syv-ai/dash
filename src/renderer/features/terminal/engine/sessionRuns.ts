@@ -15,13 +15,26 @@ import { ptyTaskId } from '@shared/ptyIds';
 /**
  * Why an agent pane shows no session. Its attach client exited (`exitCode`;
  * `reconnecting`: Dash cycled the session and the pane is re-attaching on its
- * own, no Re-attach needed; `failure`: why that re-attach got no session), or
+ * own, no Re-attach needed; `failure`: why that re-attach got no session;
+ * `pending`: main still restarts the session, past the wait for it), or
  * main cancelled its start (`reason: 'cancelled'`: a kill superseded it, so
  * nothing ran to exit).
  */
 export type DetachedInfo =
-  | { exitCode: number; reconnecting?: boolean; failure?: string; reason?: never }
-  | { reason: 'cancelled'; exitCode?: never; reconnecting?: never; failure?: never };
+  | {
+      exitCode: number;
+      reconnecting?: boolean;
+      failure?: string;
+      pending?: boolean;
+      reason?: never;
+    }
+  | {
+      reason: 'cancelled';
+      exitCode?: never;
+      reconnecting?: never;
+      failure?: never;
+      pending?: never;
+    };
 
 /** The calls to main a session and its runs make about its PTY (`session:attach`: a foreign session's). */
 export type PtyPort = ChannelPort<

@@ -82,8 +82,9 @@ export class TerminalSessionManager {
   private onRestartingCallback: (() => void) | null = null;
   private onDetachedCallback: ((info: DetachedInfo | null) => void) | null = null;
   private detachedInfo: DetachedInfo | null = null;
-  /** Whether the last startPty got a session, and why not (left out: it was cancelled). */
-  private lastStart: { ok: boolean; failure?: string } = { ok: false };
+  /** Whether the last startPty got a session, and why not (left out: it was
+   *  cancelled); null while a reconnect waits for its own. */
+  private lastStart: { ok: boolean; failure?: string } | null = null;
   private onReadyCallback: (() => void) | null = null;
   private readyFired = false;
   private readyFallbackTimer: ReturnType<typeof setTimeout> | null = null;
@@ -672,8 +673,7 @@ export class TerminalSessionManager {
     // remount, the user's Re-attach) or a detach takes the pane over, and
     // then decides what it shows.
     let mark = -1;
-    // Until this one answers, a card shows no earlier start's failure.
-    this.lastStart = { ok: false };
+    this.lastStart = null;
     const ok = await reattachWithin(async () => {
       this.dataBuffer = null;
       const attaching = this.attach(container, { autoFocus: false });
@@ -682,10 +682,10 @@ export class TerminalSessionManager {
       if (this.lifecycle.paneMark !== mark) return false;
       // Settled after the card was shown.
       if (this.detachedInfo && !this.lifecycle.reconnecting) {
-        if (this.lastStart.ok) this.setDetached(null);
+        if (this.lastStart?.ok) this.setDetached(null);
         else if (token.ptyCurrent) this.offerReattach(exitCode);
       }
-      return this.lastStart.ok;
+      return !!this.lastStart?.ok;
     }, REATTACH_TIMEOUT_MS);
     this.lifecycle.reconnecting = false;
     if (!token.current) return;
@@ -708,11 +708,15 @@ export class TerminalSessionManager {
     this.offerReattach(exitCode);
   }
 
-  /** The Detached card, whose Re-attach starts a new client, with why the last start failed. */
+  /** The Detached card, whose Re-attach starts a new client, with why the last start failed, or that it goes on. */
   private offerReattach(exitCode: number): void {
-    const { failure } = this.lastStart;
+    const failure = this.lastStart?.failure;
     this.lifecycle.stopped();
-    this.setDetached(failure ? { exitCode, failure } : { exitCode });
+    this.setDetached({
+      exitCode,
+      ...(failure && { failure }),
+      ...(!this.lastStart && { pending: true }),
+    });
   }
 
   /** Re-attach after a detach (Detached card → Re-attach). */

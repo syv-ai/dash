@@ -636,6 +636,23 @@ describe('scratch files when a restart is cut short', () => {
     },
   );
 
+  it('leave no activity of a session whose restart retired its job and failed to start another', async () => {
+    const { activityMonitor } = await import('../ActivityMonitor');
+    const { supervisorService } = await import('../SupervisorService');
+    // Slower than the removal: the listing after the stop finds a task without a job.
+    let stopped = false;
+    before.stop = async () => void (stopped = true);
+    before.agents = async () => {
+      if (stopped) await vi.waitFor(() => expect(jobs.size).toBe(0));
+    };
+    before['--bg'] = () => Promise.reject(new Error('unknown option'));
+    expect(activityMonitor.has(taskId)).toBe(true);
+    await expect(restart({ fresh: true })).rejects.toThrow();
+    await supervisorService.refresh('test');
+    expect(dash.db.getTask(taskId)!.jobId).toBeNull();
+    expect(activityMonitor.has(taskId)).toBe(false);
+  });
+
   it('go with the task when it is deleted, read-only folders too', async () => {
     writeReadOnly('mod');
     before['--bg'] = () => Promise.reject(new Error('no'));
