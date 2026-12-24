@@ -32,14 +32,23 @@ const linkedItems = [60, 30].map(
   (id): LinkedItem => ({ provider: 'github', id, title: `Issue ${id}`, url: '', labels: [] }),
 );
 
-const list = vi.fn(({ page }: { projectId: string; query: string; page: number }) =>
-  Promise.resolve({
+/** How many of them are left: the oldest close first. */
+let left = ALL.length;
+/** How long main takes to answer. */
+let answerMs = 0;
+const list = vi.fn(async ({ page }: { projectId: string; query: string; page: number }) => {
+  const issues = ALL.slice(0, left);
+  await new Promise((r) => setTimeout(r, answerMs));
+  return {
     success: true,
-    data: { issues: ALL.slice((page - 1) * 25, page * 25), total: 60, capped: false },
-  }),
-);
+    data: { issues: issues.slice((page - 1) * 25, page * 25), total: left, capped: false },
+  };
+});
 
 beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+  left = ALL.length;
+  answerMs = 0;
   list.mockClear();
   issueList.clear();
   issueDetail.clear();
@@ -55,7 +64,12 @@ beforeEach(() => {
 });
 afterEach(() => vi.useRealTimers());
 
-const settle = () => act(() => new Promise((r) => setTimeout(r, 0)));
+const wait = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
+/** Past what a press waits before it asks, the answer, and what that sets off
+ *  in turn: a render's own timers start only once its `act` is over. */
+const settle = async () => {
+  for (let i = 0; i < 4; i++) await wait(500);
+};
 const press = async (name: string) => {
   fireEvent.click(screen.getByRole('button', { name }));
   await settle();
@@ -103,16 +117,54 @@ describe('IssuesView in pages', () => {
   });
 
   it("starts a search on its matches' first page", async () => {
-    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
-    const wait = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
     const { rerender } = render(view());
-    await wait(0);
-    fireEvent.click(screen.getByRole('button', { name: 'Next page' }));
-    await wait(0);
+    await settle();
+    await press('Next page');
     rerender(view('crash'));
-    await wait(500);
+    await settle();
     expect(list.mock.calls.at(-1)![0]).toMatchObject({ query: 'crash', page: 1 });
     expect(screen.getByText('Page 1 of 3')).toBeTruthy();
     expect(screen.queryByRole('heading', { name: 'Linked to this task' })).toBeNull();
+  });
+
+  it('never leaves the listing as it shrinks and grows under the page shown', async () => {
+    await show();
+    await press('Next page');
+    await press('Next page');
+    left = 50;
+    await press('Refresh issues');
+    expect(screen.getByText('Page 2 of 2')).toBeTruthy();
+    expect(titles()).toEqual(ALL.slice(25, 50).map((i) => i.title));
+    await press('Refresh issues');
+    expect(titles()).toHaveLength(25);
+    left = 60;
+    await press('Refresh issues');
+    expect(screen.getByText('Page 3 of 3')).toBeTruthy();
+    expect(titles()).toEqual(ALL.slice(50).map((i) => i.title));
+  });
+
+  it("turns no further than the latest count, whatever a page's own older answer says", async () => {
+    await show();
+    await press('Next page');
+    await press('Next page');
+    left = 50;
+    answerMs = 500;
+    fireEvent.click(screen.getByRole('button', { name: 'Refresh issues' }));
+    await wait(600);
+    // Page 2 shows as last read, of three pages, while it is read again.
+    fireEvent.click(screen.getByRole('button', { name: 'Next page' }));
+    await settle();
+    expect(screen.getByText('Page 2 of 2')).toBeTruthy();
+    expect(titles()).toEqual(ALL.slice(25, 50).map((i) => i.title));
+  });
+
+  it('asks once for pages turned in a row, for the last of them', async () => {
+    await show();
+    list.mockClear();
+    fireEvent.click(screen.getByRole('button', { name: 'Next page' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Next page' }));
+    expect(screen.getByText('Page 3 of 3')).toBeTruthy();
+    await settle();
+    expect(list.mock.calls.map(([ask]) => ask.page)).toEqual([3]);
   });
 });

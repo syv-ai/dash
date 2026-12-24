@@ -210,7 +210,7 @@ describe('shownListing', () => {
   });
 
   it('lists the open items while no search is asked', () => {
-    expect(shownListing(open, search({}))).toEqual({
+    expect(shownListing(false, open, search({}))).toEqual({
       kind: 'listed',
       page: page(listed(1)),
       error: null,
@@ -219,12 +219,12 @@ describe('shownListing', () => {
 
   it("reads a search answering an earlier query as loading, never as the typed one's matches", () => {
     const earlier = search({ data: page(listed(2)), placeholder: true, busy: true });
-    expect(shownListing(open, earlier)).toEqual({ kind: 'loading' });
+    expect(shownListing(true, open, earlier)).toEqual({ kind: 'loading' });
   });
 
   it("lists a search's own matches", () => {
     const answered = search({ data: page(listed(2)) });
-    expect(shownListing(open, answered)).toMatchObject({ page: page(listed(2)) });
+    expect(shownListing(true, open, answered)).toMatchObject({ page: page(listed(2)) });
   });
 });
 

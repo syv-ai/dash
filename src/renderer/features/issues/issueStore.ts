@@ -49,10 +49,15 @@ export const issueList: Resource<IssueListKey, IssuesListed> = createResource({
   key: (key) => `${listingId(key)}\0${key.page}`,
   // Listed again each time the view starts showing it, the last listing staying meanwhile.
   staleMs: 0,
-  fetch: async (key) => {
+  fetch: async (key, signal) => {
     const reply = await ipc().invoke('issue:list', key);
     const unreachable = reply.success ? null : connectionNeededFor(reply.code);
-    return unreachable ? { unreachable } : unwrap(reply);
+    if (unreachable) return { unreachable };
+    const page = unwrap(reply);
+    // Here, not on a change of the page's data: an answer equal to the last
+    // changes nothing there, yet can be news to a page turned to meanwhile.
+    if (!signal.aborted) countPages(key, issuePageCount(page.total));
+    return page;
   },
 });
 
@@ -107,10 +112,12 @@ type IdsByTask = Readonly<Record<string, readonly number[]>>;
 
 /** The page a task's view was turned to. */
 interface TurnedPage {
-  /** The listing it is a page of (`listingId`): any other shows its first. */
-  listing: string;
+  /** The listing it is a page of. */
+  of: ListingOf;
+  /** As asked for: it can lie past the listing's end since. */
   page: number;
-  /** How many the listing had then, which its pager says while the page loads. */
+  /** How many the listing has by the latest answer for any page of it, as each
+   *  page's own answer is as old as its last read. */
   pages: number;
 }
 
@@ -140,30 +147,38 @@ export const expandedIssues = (s: IssueRowsState, taskId: string): readonly numb
 export const addingIssues = (s: IssueRowsState, taskId: string): readonly number[] =>
   s.adding[taskId] ?? NONE;
 
-/** `turned` where it is a page of `listing`; undefined of any other, which shows its first. */
-export const turnedPage = (
+/**
+ * The page a view turned to `turned` shows of `listing`, and of how many: the
+ * last there is where items closed since leave the page asked for past it.
+ * Undefined where it was turned in another listing: it shows this one's first.
+ */
+export function turnedPage(
   turned: TurnedPage | undefined,
   listing: ListingOf,
-): TurnedPage | undefined => (turned?.listing === listingId(listing) ? turned : undefined);
-
-/** Turn the task's view to `page` of a listing's `pages`. */
-export function turnPage(taskId: string, listing: ListingOf, page: number, pages: number): void {
-  useIssueRows.setState((s) => ({
-    turned: { ...s.turned, [taskId]: { listing: listingId(listing), page, pages } },
-  }));
+): { page: number; pages: number } | undefined {
+  if (!turned || listingId(turned.of) !== listingId(listing)) return undefined;
+  return { page: Math.min(turned.page, turned.pages), pages: turned.pages };
 }
 
-/** Items closed meanwhile can leave a page past the listing's end, which
- *  answers empty: the views on it step back to the last there is. */
-export const installPageStepBack = (): Unsubscribe =>
-  issueList.watch((key, { data }) => {
-    if (!data || 'unreachable' in data) return;
-    const pages = issuePageCount(data.total);
-    if (key.page <= pages) return;
-    for (const [taskId, turned] of Object.entries(useIssueRows.getState().turned)) {
-      if (turnedPage(turned, key)?.page === key.page) turnPage(taskId, key, pages, pages);
-    }
+/** Turn the task's view to `page` of a listing's `pages`. */
+export function turnPage(taskId: string, of: ListingOf, page: number, pages: number): void {
+  useIssueRows.setState((s) => ({ turned: { ...s.turned, [taskId]: { of, page, pages } } }));
+}
+
+/** Keep `pages`, by an answer for one of its pages, for the views turned in the listing. */
+function countPages(listing: ListingOf, pages: number): void {
+  const { turned } = useIssueRows.getState();
+  const recounted = Object.entries(turned).filter(
+    ([, t]) => listingId(t.of) === listingId(listing) && t.pages !== pages,
+  );
+  if (recounted.length === 0) return;
+  useIssueRows.setState({
+    turned: {
+      ...turned,
+      ...Object.fromEntries(recounted.map(([taskId, t]) => [taskId, { ...t, pages }])),
+    },
   });
+}
 
 /** `ids` with `id` in it, or out of it. */
 const withId = (ids: readonly number[], id: number, on: boolean): readonly number[] =>

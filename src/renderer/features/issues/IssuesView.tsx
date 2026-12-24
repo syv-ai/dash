@@ -2,7 +2,8 @@ import { useMemo, useRef, type ReactNode } from 'react';
 import { CircleAlert, CircleDot, RefreshCw } from 'lucide-react';
 import { issuePageCount } from '@shared/issues';
 import type { Task } from '@shared/types';
-import { useResource, useSearch } from '@renderer/platform';
+import { SEARCH_MIN_CHARS } from '@shared/search';
+import { SEARCH_SETTLE_MS, useResource, useSearch, useSettled } from '@renderer/platform';
 import { useListSearch } from '@renderer/state/keyboard';
 import { useShallow } from 'zustand/react/shallow';
 import { SearchField, SearchToggle, TopRow } from '@renderer/ui/blocks';
@@ -15,8 +16,8 @@ import { IssueCard } from './IssueCard';
 import { IssuePager } from './IssuePager';
 import {
   ISSUE_WORDS,
-  isSearching,
   issueGroups,
+  issueListing,
   listedCount,
   shownListing,
   type IssueKind,
@@ -66,15 +67,21 @@ export function IssuesView({
     const listing = { projectId, query: q };
     return { ...listing, page: turnedPage(turnedTo, listing)?.page ?? 1 };
   };
-  const found = useSearch(issueList, query, pageKey);
-  const searching = isSearching(found);
+  const searching = typed.length >= SEARCH_MIN_CHARS;
   const asked = pageKey(searching ? typed : '');
-  const open = useResource(issueList, searching ? null : asked);
-  const listing = shownListing(open, found);
+  // Several presses in a row ask once, for what they end on, as typing does:
+  // GitHub answers thirty searches a minute.
+  const pressed = `${task.id}\0${asked.page}`;
+  const settled = useSettled(pressed, SEARCH_SETTLE_MS);
+  const waiting = settled !== pressed && settled.startsWith(`${task.id}\0`);
+  const found = useSearch(issueList, query, (q) => (waiting ? null : pageKey(q)));
+  const open = useResource(issueList, searching || waiting ? null : asked);
+  const listing = waiting
+    ? issueListing(issueList.get(asked).data, null)
+    : shownListing(searching, open, found);
 
   const listed = listing.kind === 'listed' ? listing.page : null;
-  // While a page loads, or fails to, as many as when it was turned to.
-  const pages = listed ? issuePageCount(listed.total) : (turnedPage(turnedTo, asked)?.pages ?? 1);
+  const pages = turnedPage(turnedTo, asked)?.pages ?? (listed ? issuePageCount(listed.total) : 1);
   const lead = !searching && asked.page === 1;
   const groups = useMemo(
     () => issueGroups(kind, task.linkedItems, listed?.issues ?? null, lead),
