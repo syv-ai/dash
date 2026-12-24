@@ -5,7 +5,7 @@ import type { ClaudeUpdateState } from '../claudeUpdate';
 import type { HeldTaskNotice } from '../types';
 import type { PortLivenessUpdate } from '../ports';
 import type { PrRef } from '../pr';
-import type { RemoteControlState } from '../pty';
+import type { RemoteControlNotice, RemoteControlState } from '../pty';
 import type { UsageLimitHit } from '../rateLimits';
 import type { StatusLineData } from '../statusLine';
 import type { SupervisorSession } from '../supervisor';
@@ -68,6 +68,8 @@ export interface MainEvents {
   'claude:billing': Record<string, ClaudeBilling>;
   /** The account's usage limit hit, or null; sent on every change. */
   'usage:limit': UsageLimitHit | null;
+  /** News of a task's remote control the person should see. */
+  'pty:remoteControlNotice': RemoteControlNotice;
   /** A PTY's remote control state, or null once it has none. */
   'pty:remoteControlChanged': { ptyId: string; state: RemoteControlState | null };
   /** The supervisor's sessions, after every reconcile. */

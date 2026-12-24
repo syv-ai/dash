@@ -20,7 +20,7 @@ export const BRIDGE_ID = /^cse_([A-Za-z0-9]+)$/;
  * The `state.json` fields Dash reads: `cliVersion`, a session's version where
  * its executable doesn't name one (absent before the first turn, which doesn't
  * report), `respawnFlags`, which name the settings file the job starts on, and
- * `bridgeSessionId`, present while remote control is on.
+ * `bridgeSessionId`, present while remote control is on, and `createdAt`.
  */
 export function checkJobState(raw: unknown): DriftFinding[] {
   if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) {
@@ -30,7 +30,8 @@ export function checkJobState(raw: unknown): DriftFinding[] {
     cliVersion: v,
     respawnFlags,
     bridgeSessionId: bridge,
-  } = raw as { cliVersion?: unknown; respawnFlags?: unknown; bridgeSessionId?: unknown };
+    createdAt,
+  } = raw as Record<string, unknown>;
   const findings: DriftFinding[] = [];
   if (v !== undefined) {
     if (typeof v !== 'string') findings.push({ kind: 'wrong-type', path: 'cliVersion' });
@@ -42,6 +43,9 @@ export function checkJobState(raw: unknown): DriftFinding[] {
     !(Array.isArray(respawnFlags) && respawnFlags.every((f) => typeof f === 'string'))
   ) {
     findings.push({ kind: 'wrong-type', path: 'respawnFlags' });
+  }
+  if (createdAt !== undefined && Number.isNaN(Date.parse(String(createdAt)))) {
+    findings.push({ kind: 'unparseable-output', path: 'createdAt' });
   }
   if (bridge !== undefined) {
     if (typeof bridge !== 'string') findings.push({ kind: 'wrong-type', path: 'bridgeSessionId' });
@@ -61,6 +65,7 @@ const sessionEntrySchema = z.looseObject({
   messagingSocketPath: opt(z.string()),
   status: opt(z.string()),
   updatedAt: opt(z.number()),
+  startedAt: opt(z.number()),
   version: opt(z.string()),
 });
 

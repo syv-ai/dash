@@ -42,6 +42,7 @@ export { hookEvents, hookServer } from './HookServer';
 export type { HookEventMap } from './HookServer';
 export type { HookElicitation, HookToolCall } from './hookPorts';
 export { removeLegacyFolderHooks } from './legacyFolderHooks';
+export { readRemoteControlDefault } from './remoteControlDefault';
 export { preGrantsProjectMcp } from './projectMcpGrant';
 export { buildTaskHooks, taskContextHook } from './taskHooks';
 export type { TaskHooks } from './taskHooks';

@@ -15,8 +15,10 @@ vi.mock('@renderer/platform/toast', () => ({
 
 const status = (over: Record<string, unknown> = {}) => ({
   state: 'idle',
-  availableVersion: null,
-  releaseNotes: null,
+  newest: null,
+  installable: null,
+  failed: null,
+  staging: false,
   percent: null,
   lastCheckAt: null,
   checkStartedAt: null,
@@ -42,7 +44,7 @@ afterEach(() => resetWindow());
 
 describe('appUpdate', () => {
   it('seeds the status on init so a pending update is visible at once', async () => {
-    const ready = status({ state: 'ready', availableVersion: '0.16.1' });
+    const ready = status({ state: 'ready', newest: { version: '0.16.1', includes: [] } });
     api['events:snapshot'] = mockSnapshots({ 'autoUpdate:status': ready });
     const { runInit, appUpdateModule, useAppUpdate } = await fresh();
     const stop = runInit(appUpdateModule.init);
@@ -67,11 +69,13 @@ describe('appUpdate', () => {
     const stop = runInit(appUpdateModule.init);
     await Promise.resolve();
 
-    push(status({ state: 'downloading', percent: 40, availableVersion: '0.16.1' }));
+    push(
+      status({ state: 'downloading', percent: 40, newest: { version: '0.16.1', includes: [] } }),
+    );
     expect(useAppUpdate.getState().status?.state).toBe('downloading');
     expect(useAppUpdate.getState().status?.percent).toBe(40);
 
-    push(status({ state: 'ready', percent: 100, availableVersion: '0.16.1' }));
+    push(status({ state: 'ready', percent: 100, newest: { version: '0.16.1', includes: [] } }));
     expect(useAppUpdate.getState().status?.state).toBe('ready');
 
     stop();
@@ -81,7 +85,7 @@ describe('appUpdate', () => {
   // A check that no-ops (cooldown, or an update already in hand) emits nothing,
   // so the action must reconcile or the UI sticks on "Checking…".
   it('re-reads the status after a check that emitted nothing', async () => {
-    const found = status({ state: 'available', availableVersion: '0.16.1' });
+    const found = status({ state: 'available', newest: { version: '0.16.1', includes: [] } });
     api['events:snapshot'] = mockSnapshots({ 'autoUpdate:status': found });
     const { useAppUpdate } = await fresh();
     await useAppUpdate.getState().check();

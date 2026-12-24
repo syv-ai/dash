@@ -28,7 +28,9 @@ function restingNow(): string[] {
     activeTaskId: projects.activeTaskId,
     unseen: useSettings.getState().unseenTaskIds,
     protectedIds,
-    remoteControlIds: new Set(Object.keys(runtime.remoteControlStates)),
+    remoteControlIds: new Set(
+      Object.keys(runtime.remoteControlStates).filter((id) => runtime.remoteControlStates[id]?.url),
+    ),
   });
 }
 

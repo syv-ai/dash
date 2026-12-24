@@ -29,6 +29,7 @@ const tasks = new Map<string, Task>();
 const generations = vi.hoisted(() => new Map<string, number>());
 vi.mock('@main/db/DatabaseService', () => ({
   databaseService: {
+    getTaskRemoteControl: () => null,
     getProject: () => undefined,
     getTask: (id: string) => tasks.get(id),
     readTaskEnv: () => ({ env: {}, unreadable: [] }),

@@ -1,45 +1,14 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, it, expect } from 'vitest';
+import { compareVersions } from '@shared/versions';
 import {
   bundledNotes,
-  compareVersions,
-  normalizeVersion,
   parseReleaseNote,
   notesSince,
+  releaseJump,
   releaseUrl,
 } from '../releaseNotes';
-
-describe('compareVersions', () => {
-  it('orders by major, then minor, then patch', () => {
-    expect(compareVersions('1.0.0', '0.9.9')).toBe(1);
-    expect(compareVersions('0.13.0', '0.12.9')).toBe(1);
-    expect(compareVersions('0.13.1', '0.13.0')).toBe(1);
-    expect(compareVersions('0.13.0', '0.13.1')).toBe(-1);
-    expect(compareVersions('0.13.0', '0.13.0')).toBe(0);
-  });
-
-  it('tolerates a leading v and the .DEV / pre-release suffix', () => {
-    expect(compareVersions('v0.13.0', '0.13.0')).toBe(0);
-    expect(compareVersions('0.13.0.DEV', '0.13.0')).toBe(0);
-    expect(compareVersions('0.14.0-beta.1', '0.13.0')).toBe(1);
-  });
-
-  it('treats missing or malformed parts as 0', () => {
-    expect(compareVersions('0.13', '0.13.0')).toBe(0);
-    expect(compareVersions('garbage', '0.0.0')).toBe(0);
-    expect(compareVersions('1', '0.99.99')).toBe(1);
-  });
-});
-
-describe('normalizeVersion', () => {
-  it('strips the v prefix and any suffix to a clean major.minor.patch', () => {
-    expect(normalizeVersion('v0.13.0')).toBe('0.13.0');
-    expect(normalizeVersion('0.13.0.DEV')).toBe('0.13.0');
-    expect(normalizeVersion('0.14.0-beta.1')).toBe('0.14.0');
-    expect(normalizeVersion('0.13')).toBe('0.13.0');
-  });
-});
 
 describe('notesSince', () => {
   const notes = ['0.24.0', '0.26.0', '0.25.0', '0.27.0'].map((version) => ({
@@ -65,6 +34,27 @@ describe('notesSince', () => {
     expect(versions('0.25.0')).toEqual(['0.25.0']);
     expect(versions('0.25.0.DEV')).toEqual(['0.25.0']);
     expect(versions('0.28.0')).toEqual([]);
+  });
+});
+
+describe('releaseJump', () => {
+  const notes = ['0.36.0', '0.35.0', '0.34.0', '0.33.0'].map((version) => ({
+    version,
+    headline: `notes ${version}`,
+    summary: 'A summary.',
+    steps: [],
+  }));
+
+  it('says from where to where, and how many releases', () => {
+    expect(releaseJump('0.36.0', '0.33.0', notes)).toBe('0.33.0 → 0.36.0 · 3 releases');
+  });
+
+  it('says nothing of a step of one', () => {
+    expect(releaseJump('0.36.0', '0.35.0', notes)).toBeUndefined();
+  });
+
+  it("leaves the count out when the notes don't reach back that far", () => {
+    expect(releaseJump('0.36.0', '0.20.0', notes)).toBe('0.20.0 → 0.36.0');
   });
 });
 

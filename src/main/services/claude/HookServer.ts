@@ -411,7 +411,11 @@ class HookServerImpl {
     'session-start': ({ ptyId }) => void this.ports.activity.endTurn(ptyId),
   };
 
-  private showDesktopNotification(ptyId: string, body?: string): void {
+  /**
+   * A desktop notification about a task, as "finished" is: only with the
+   * notification setting on and Dash behind; a click opens the task.
+   */
+  showDesktopNotification(ptyId: string, body?: string): void {
     if (!this._desktopNotificationEnabled || isAppFocused()) return;
     notifyDesktop({
       title: 'Dash',

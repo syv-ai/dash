@@ -402,9 +402,9 @@ describe('remoteControlUrlFrom', () => {
     );
   });
 
-  it('is null with no bridge, or one Dash cannot link to', () => {
+  it('is null with no bridge, and undefined when the state cannot say', () => {
     expect(remoteControlUrlFrom({ state: 'working' })).toBeNull();
-    expect(remoteControlUrlFrom({ bridgeSessionId: 'session_01Fg' })).toBeNull();
-    expect(remoteControlUrlFrom(null)).toBeNull();
+    expect(remoteControlUrlFrom({ bridgeSessionId: 'session_01Fg' })).toBeUndefined();
+    expect(remoteControlUrlFrom(undefined)).toBeUndefined();
   });
 });

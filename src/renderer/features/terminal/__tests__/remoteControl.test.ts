@@ -48,6 +48,21 @@ describe('remoteControlDialog', () => {
   });
 });
 
+it('closes the dialog and says why when main refuses to turn it on', async () => {
+  const { useUi } = await import('@renderer/state/ui');
+  const { toast } = await import('@renderer/platform');
+  const failure = vi.spyOn(toast, 'failure').mockReturnValue(undefined as never);
+  api['pty:enableRemoteControl'].mockResolvedValue({ success: false, error: 'Answer first.' });
+  useUi.getState().setRemoteControlModalPtyId('t1');
+  rc.remoteControlDialog.acquire('t1')();
+  await vi.advanceTimersByTimeAsync(0);
+  expect(useUi.getState().remoteControlModalPtyId).toBeNull();
+  expect(failure).toHaveBeenCalledWith(
+    "Remote control wasn't turned on",
+    expect.objectContaining({ message: 'Answer first.' }),
+  );
+});
+
 describe('remoteControlQr', () => {
   it("each link gets its own code, never another link's", async () => {
     vi.useRealTimers();

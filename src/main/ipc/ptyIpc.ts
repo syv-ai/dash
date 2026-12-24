@@ -55,6 +55,8 @@ export function registerPtyIpc(): void {
     'pty:restartSession': (_event, taskId) => taskSessionService.restart(taskId),
     'pty:listForTask': (_event, taskId, opts) => ptyRegistry.listForTask(taskId, opts),
     'pty:enableRemoteControl': (_event, ptyId) => taskSessionService.enableRemoteControl(ptyId),
+    'pty:disableRemoteControl': (_event, { taskId }) =>
+      taskSessionService.disableRemoteControl(taskId),
     'pty:getRemoteControlStates': () => remoteControlService.getAllStates(),
     // Shell and service tabs; agent panes repaint on attach.
     'pty:getSnapshot': (_event, id) => terminalSnapshotService.getSnapshot(id),

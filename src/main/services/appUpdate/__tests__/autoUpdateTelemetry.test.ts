@@ -1,5 +1,18 @@
 import { describe, expect, it } from 'vitest';
+import type { AutoUpdateState, AutoUpdateStatus } from '@shared/autoUpdate';
+import { initialStatus } from '../autoUpdateState';
 import { UpdateTelemetry, updateErrorCode } from '../autoUpdateTelemetry';
+
+const status = (
+  state: AutoUpdateState,
+  version: string | null = null,
+  checkStartedAt: number | null = null,
+): AutoUpdateStatus => ({
+  ...initialStatus(true),
+  state,
+  newest: version ? { version, includes: [] } : null,
+  checkStartedAt,
+});
 
 describe('UpdateTelemetry', () => {
   it('reports an available and a downloaded update once per version, with both versions', () => {
@@ -20,7 +33,7 @@ describe('UpdateTelemetry', () => {
     const offline = Object.assign(new Error('net::ERR_INTERNET_DISCONNECTED'), {
       code: 'ERR_UPDATER_LATEST_VERSION_NOT_FOUND',
     });
-    expect(t.failed('checking', offline, null)).toEqual({
+    expect(t.failed(status('checking'), offline)).toEqual({
       event: 'app_update_failed',
       properties: {
         stage: 'check',
@@ -28,8 +41,8 @@ describe('UpdateTelemetry', () => {
         from_version: '0.25.0',
       },
     });
-    expect(t.failed('checking', offline, null)).toBeNull();
-    expect(t.failed('downloading', new Error('x'), '0.26.0')).toEqual({
+    expect(t.failed(status('checking'), offline)).toBeNull();
+    expect(t.failed(status('downloading', '0.26.0'), new Error('x'))).toEqual({
       event: 'app_update_failed',
       properties: {
         stage: 'download',
@@ -38,8 +51,13 @@ describe('UpdateTelemetry', () => {
         to_version: '0.26.0',
       },
     });
-    expect(t.failed('ready', new Error('x'), '0.26.0')?.properties.stage).toBe('install');
-    expect(t.failed('idle', new Error('x'), null)?.properties.stage).toBe('check');
+    expect(t.failed(status('ready', '0.26.0'), new Error('x'))?.properties.stage).toBe('install');
+    expect(t.failed(status('idle'), new Error('x'))?.properties.stage).toBe('check');
+  });
+
+  it('counts a check that fails while an update is ready as a check', () => {
+    const t = new UpdateTelemetry('0.25.0');
+    expect(t.failed(status('ready', '0.26.0', 1), new Error('x'))?.properties.stage).toBe('check');
   });
 });
 

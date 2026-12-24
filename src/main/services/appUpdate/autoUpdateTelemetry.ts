@@ -1,4 +1,4 @@
-import type { AutoUpdateState } from '@shared/autoUpdate';
+import type { AutoUpdateStatus } from '@shared/autoUpdate';
 import type { TelemetryEvent, TelemetryEventName } from '@main/services/telemetry';
 
 /** electron-updater's codes (`ERR_UPDATER_…`) and Node's (`ENOTFOUND`); a path or message never passes. */
@@ -17,7 +17,9 @@ export function updateErrorCode(err: unknown): string {
 }
 
 /** Where in the update a failure happened, from the status it failed in. */
-function stageOf(state: AutoUpdateState): 'check' | 'download' | 'install' {
+function stageOf({ state, checkStartedAt }: AutoUpdateStatus): 'check' | 'download' | 'install' {
+  // Checks go on while an update is available or ready.
+  if (checkStartedAt !== null) return 'check';
   if (state === 'downloading' || state === 'available') return 'download';
   if (state === 'ready') return 'install';
   return 'check';
@@ -26,7 +28,7 @@ function stageOf(state: AutoUpdateState): 'check' | 'download' | 'install' {
 /**
  * Dash's own update as analytics (docs/telemetry.md): an update found and
  * downloaded once per version per run (electron-updater announces it again on
- * every check after a restart), a failure once per stage and code. Pure.
+ * every check), a failure once per stage and code. Pure.
  */
 export class UpdateTelemetry {
   private readonly sent = new Set<string>();
@@ -37,18 +39,18 @@ export class UpdateTelemetry {
     return this.once(`available:${toVersion}`, 'app_update_available', { to_version: toVersion });
   }
 
-  downloaded(toVersion: string | null): TelemetryEvent | null {
-    return this.once(`downloaded:${toVersion}`, 'app_update_downloaded', versionProp(toVersion));
+  downloaded(toVersion: string): TelemetryEvent | null {
+    return this.once(`downloaded:${toVersion}`, 'app_update_downloaded', { to_version: toVersion });
   }
 
-  /** `state` is the status the failure happened in (before it is folded in). */
-  failed(state: AutoUpdateState, err: unknown, toVersion: string | null): TelemetryEvent | null {
-    const stage = stageOf(state);
+  /** `status` is the one the failure happened in (before it is folded in);
+   *  `stage` says where when the status can't. */
+  failed(status: AutoUpdateStatus, err: unknown, stage = stageOf(status)): TelemetryEvent | null {
     const code = updateErrorCode(err);
     return this.once(`failed:${stage}:${code}`, 'app_update_failed', {
       stage,
       error_code: code,
-      ...versionProp(toVersion),
+      ...(status.newest && { to_version: status.newest.version }),
     });
   }
 
@@ -62,6 +64,3 @@ export class UpdateTelemetry {
     return { event, properties: { ...properties, from_version: this.currentVersion } };
   }
 }
-
-const versionProp = (v: string | null): TelemetryEvent['properties'] =>
-  v ? { to_version: v } : {};

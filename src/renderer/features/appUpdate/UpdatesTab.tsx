@@ -7,7 +7,7 @@ import { FormSection, SettingRow, SwitchField } from '@renderer/ui/blocks';
 import { releaseUrl } from './releases';
 import { dashVersion } from './resources';
 import { useAppUpdate } from './store';
-import { updateHeadline } from './updateStatus';
+import { failureLine, includesLine, restartLabel, updateHeadline } from './updateStatus';
 
 /** Settings › Updates: where the updater has got to, and how it behaves. */
 export function UpdatesTab({
@@ -25,6 +25,7 @@ export function UpdatesTab({
   const announce = useSettings((s) => s.updateNotificationsEnabled);
   const setAnnounce = useSettings((s) => s.setUpdateNotificationsEnabled);
   const now = useMinuteClock();
+  const includes = includesLine(status?.newest ?? null);
   const busy = status?.state === 'checking' || status?.state === 'downloading';
 
   return (
@@ -45,10 +46,14 @@ export function UpdatesTab({
             </span>
           }
           control={
-            status?.state === 'ready' ? (
-              <Button size="sm" onClick={() => void install()}>
+            status?.installable ? (
+              <Button
+                size="sm"
+                variant={status.state === 'ready' ? 'primary' : 'secondary'}
+                onClick={() => void install()}
+              >
                 <RefreshCw size={14} strokeWidth={1.8} />
-                Restart to update
+                {restartLabel(status)}
               </Button>
             ) : (
               <Button
@@ -65,18 +70,25 @@ export function UpdatesTab({
           {status?.state === 'downloading' && (
             <Meter role="progressbar" value={status.percent ?? 0} aria-label="Downloading update" />
           )}
-          {status?.lastError && (
+          {(status?.failed || status?.lastError) && (
             <div className="type-caption grid gap-0.5">
-              <ErrorText>{status.lastError}</ErrorText>
+              {status.failed && (
+                <>
+                  <ErrorText>{failureLine(status.failed)}</ErrorText>
+                  <p>{status.failed.error}</p>
+                </>
+              )}
+              {status.lastError && <ErrorText>{status.lastError}</ErrorText>}
               <p>
                 Details: <Code>logs/updater.log</Code> in Dash&rsquo;s data folder.
               </p>
             </div>
           )}
-          {status?.availableVersion && (
-            <p className="type-caption">
-              <TextLink href={releaseUrl(status.availableVersion)}>
-                What&rsquo;s new in {status.availableVersion}
+          {status?.newest && (
+            <p className="type-caption tabular-nums">
+              {includes && <>{includes} · </>}
+              <TextLink href={releaseUrl(status.newest.version)}>
+                What&rsquo;s new in {status.newest.version}
               </TextLink>
             </p>
           )}

@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { bypassAvailability, type SettingsSource } from '../claudeBypassPolicy';
+import { bypassAvailability } from '../claudeBypassPolicy';
+import type { SettingsSource } from '../claudeSettingsSources';
 
 const accepted: SettingsSource = {
   scope: 'user',

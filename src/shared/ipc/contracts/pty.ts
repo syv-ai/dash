@@ -58,6 +58,9 @@ export const ptyContract = {
     returns<string[]>(),
   ),
   'pty:enableRemoteControl': invoke([id]),
+  /** Turn it off: at once with no link; with one, Claude Code's own panel opens in the
+   *  task's terminal, where the person disconnects it. */
+  'pty:disableRemoteControl': invoke([z.object({ taskId })], returns<{ panel: boolean }>()),
   'pty:getRemoteControlStates': invoke([], returns<Record<string, RemoteControlState>>()),
   'pty:getSnapshot': invoke([id], returns<TerminalSnapshot | null>()),
   'pty:clearSnapshot': invoke([id]),
