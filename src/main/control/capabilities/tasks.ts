@@ -1364,7 +1364,7 @@ export function registerTaskCapabilities(registry: Registry, deps: TaskCapabilit
           .min(1)
           .optional()
           .describe(
-            "The new session's first message, as given (e.g. 'Resume: read your state.'); - reads stdin",
+            "The new session's first message, as given (e.g. 'Resume: read HANDOFF.md at the root of this checkout.'); - reads stdin",
           ),
         whenIdle: z
           .boolean()
@@ -1432,7 +1432,7 @@ export function registerTaskCapabilities(registry: Registry, deps: TaskCapabilit
     defineCapability({
       name: 'tasks.configure',
       summary:
-        "Change how a task's Claude Code session launches, as Task settings does: its effort, extra folders (--add-dir), extra arguments, env vars (--env to set, --unset to remove; their values are never shown) and whether it denies instead of prompting; and --protected. Only what is given changes. A task with a session restarts it to resume the same conversation with the launch settings (protecting it needs no restart). Returns the task and whether it restarted. A task cannot configure itself.",
+        "Change how a task's Claude Code session launches, as Task settings does: its effort, extra folders (--add-dir), extra arguments, env vars (--env to set, --unset to remove; their values are never shown) and whether it denies instead of prompting; and --protected. Only what is given changes. A task with a session restarts it at once, cutting its turn and emptying its scratchpad, to resume the same conversation with the launch settings (protecting it needs no restart). Returns the task and whether it restarted. A task cannot configure itself.",
       input: z.object({
         taskId: z.string().describe('The task id'),
         effort: z
