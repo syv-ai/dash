@@ -1,4 +1,5 @@
 import type { CSSProperties } from 'react';
+import { normalizeVersion } from '@shared/versions';
 import { cn } from '@renderer/lib';
 import {
   Button,
@@ -9,7 +10,7 @@ import {
 } from '@renderer/ui/primitives';
 import { Dialog, DialogBody, DialogClose, DialogFooter, DialogHeader } from '@renderer/ui/blocks';
 import { Markdown } from '@renderer/ui/components';
-import { normalizeVersion, releaseUrl, type ReleaseNote, type ReleaseStep } from './releaseNotes';
+import { releaseUrl, type ReleaseNote, type ReleaseStep } from './releaseNotes';
 import { closeWhatsNew, useWhatsNew } from './whatsNew';
 import { WhatsNewScene } from './whatsNewScenes/WhatsNewScene';
 
@@ -19,7 +20,11 @@ export function WhatsNewHost() {
   if (!shown) return null;
   return (
     <Dialog size="showcase" onClose={closeWhatsNew}>
-      <WhatsNewContent version={normalizeVersion(shown.version)} notes={shown.notes} />
+      <WhatsNewContent
+        version={normalizeVersion(shown.version)}
+        notes={shown.notes}
+        jump={shown.jump}
+      />
     </Dialog>
   );
 }
@@ -35,7 +40,15 @@ const place = (i: number) => Math.min(i, LAST_PLACE);
  * a rule, without a scene. The card takes the focus on open (Modal), so a
  * stray Enter at launch closes nothing.
  */
-function WhatsNewContent({ version, notes }: { version: string; notes: ReleaseNote[] }) {
+function WhatsNewContent({
+  version,
+  notes,
+  jump,
+}: {
+  version: string;
+  notes: ReleaseNote[];
+  jump: string | undefined;
+}) {
   const close = useModalClose();
   const [latest, ...earlier] = notes;
   if (!latest) {
@@ -64,7 +77,7 @@ function WhatsNewContent({ version, notes }: { version: string; notes: ReleaseNo
             className="type-caption animate-reveal tabular-nums"
             style={{ '--i': place(0) } as CSSProperties}
           >
-            What’s new in Dash {latest.version}
+            What’s new in Dash {jump ?? latest.version}
           </p>
           <DialogTitle asChild>
             <h2 className="type-title animate-reveal" style={{ '--i': place(1) } as CSSProperties}>

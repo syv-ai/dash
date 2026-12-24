@@ -12,3 +12,7 @@ A `release-notes/<version>.md` is what the What's-new dialog shows, and the GitH
 - `## What changed`: free Markdown, for the GitHub release only; the app doesn't show it.
 
 Lengths count the text as shown, without inline code's backticks. `releaseNotes.test.ts` fails on a file that breaks any of these.
+
+- **Updates:** A newer release replaces one waiting for a restart, so one restart takes you to the newest.
+- **Updates:** The update notice and Settings → Updates say which releases a jump includes.
+- **What's new:** After a jump it says which versions it covers, `0.33.0 → 0.36.0 · 3 releases`.

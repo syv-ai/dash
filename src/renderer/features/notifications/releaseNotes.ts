@@ -2,6 +2,7 @@
 // dialog shows.
 
 import { marked, type Token, type Tokens } from 'marked';
+import { compareVersions, normalizeVersion } from '@shared/versions';
 import { releaseUrl as tagUrl } from '@renderer/features/appUpdate';
 
 /** The scenes a note's `scene:` may name; `WhatsNewScene` draws one for each. */
@@ -115,36 +116,6 @@ export const bundledNotes: ReleaseNote[] = Object.entries(
   }
 });
 
-/** [major, minor, patch], tolerating a `v`, a `-beta.1`/`+build` suffix and the
- *  dev `.DEV` segment; missing or non-numeric parts → 0. */
-function parseVersion(version: string): [number, number, number] {
-  const core = version.replace(/^v/i, '').split(/[-+]/)[0]!;
-  const parts = core.split('.');
-  const at = (i: number) => {
-    const n = parseInt(parts[i] ?? '', 10);
-    return Number.isNaN(n) ? 0 : n;
-  };
-  return [at(0), at(1), at(2)];
-}
-
-/** The clean `major.minor.patch` form, dropping any `v` prefix or suffix. */
-export function normalizeVersion(version: string): string {
-  const [major, minor, patch] = parseVersion(version);
-  return `${major}.${minor}.${patch}`;
-}
-
-/** -1 / 0 / 1 by semantic precedence of the numeric core. Pre-release
- *  suffixes are ignored: `0.14.0-beta.1` equals `0.14.0`. */
-export function compareVersions(a: string, b: string): -1 | 0 | 1 {
-  const pa = parseVersion(a);
-  const pb = parseVersion(b);
-  for (let i = 0; i < 3; i++) {
-    if (pa[i]! > pb[i]!) return 1;
-    if (pa[i]! < pb[i]!) return -1;
-  }
-  return 0;
-}
-
 /** The notes of every version after `since` up to `current`, newest first;
  *  only `current`'s without `since`. Versions with no notes are skipped. */
 export function notesSince(
@@ -157,6 +128,23 @@ export function notesSince(
       ? compareVersions(version, since) === 1 && compareVersions(version, current) <= 0
       : compareVersions(version, current) === 0;
   return notes.filter(shown).sort((a, b) => compareVersions(b.version, a.version));
+}
+
+/**
+ * The releases an update from `since` to `current` jumped over, in one line:
+ * `0.33.0 → 0.36.0 · 3 releases`; undefined for a step of one. The count is
+ * left out when the notes don't reach back to `since`.
+ */
+export function releaseJump(
+  current: string,
+  since: string,
+  notes: readonly ReleaseNote[],
+): string | undefined {
+  const count = notesSince(current, since, notes).length;
+  if (count < 2) return undefined;
+  const jump = `${normalizeVersion(since)} → ${normalizeVersion(current)}`;
+  const reachesBack = notes.some(({ version }) => compareVersions(version, since) <= 0);
+  return reachesBack ? `${jump} · ${count} releases` : jump;
 }
 
 /** A note's GitHub release page, its version normalised (`0.13.0.DEV` → `…/tag/v0.13.0`). */

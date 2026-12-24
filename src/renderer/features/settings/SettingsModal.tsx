@@ -75,7 +75,7 @@ export function SettingsModal({
   const tab: SettingsTab = isTab(id) ? id : 'appearance';
   const appVersion = useResource(dashVersion, 'app').data ?? '';
 
-  const updateAvailable = updateStatus?.state === 'available' || updateStatus?.state === 'ready';
+  const updateAvailable = updateStatus?.state === 'available' || !!updateStatus?.installable;
   const groups = NAV_GROUPS.map((g) => ({
     label: g.label,
     items: g.ids.map(

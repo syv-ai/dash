@@ -13,8 +13,10 @@ const EMPTY_SNAPSHOTS: { [K in SnapshotEvent]: MainEvents[K] } = {
   'session:list': [],
   'autoUpdate:status': {
     state: 'idle',
-    availableVersion: null,
-    releaseNotes: null,
+    newest: null,
+    installable: null,
+    failed: null,
+    staging: false,
     percent: null,
     lastCheckAt: null,
     checkStartedAt: null,
