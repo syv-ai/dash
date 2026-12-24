@@ -12,12 +12,13 @@ import type { OpenOptions } from '@renderer/features/files';
 
 export type GroupIndex = 0 | 1;
 
-/** How a tab shows its file, where its open or the person said; a tab with none
- *  shows it as the view and the standing choice have it. */
-export interface TabMode {
-  rendered: boolean;
-  /** Opened to see the file's change. */
-  change: boolean;
+/** A tab's own state, one record that goes where the tab goes: a split copies it, a closed tab
+ *  comes back with it, and every open of the file starts a new one. Not kept over a restart. */
+export interface TabState {
+  /** What its file was opened for; unset, as a file. */
+  as?: OpenOptions['as'];
+  /** The person's own pick, rendered or its source, in the view it was made in. */
+  picked?: boolean;
 }
 
 export interface EditorGroup {
@@ -25,8 +26,8 @@ export interface EditorGroup {
   active: string | null;
   /** The tab the next preview open replaces (shown in italics), if any. */
   preview: string | null;
-  /** By path, of the tabs that have one. Not kept over a restart. */
-  modes?: Readonly<Record<string, TabMode>>;
+  /** By path; none for a tab restored since the start. */
+  states?: Readonly<Record<string, TabState>>;
 }
 
 export interface EditorLayout {
@@ -47,18 +48,14 @@ function withGroup(layout: EditorLayout, index: number, group: EditorGroup): Edi
   return layout.groups.map((g, i) => (i === index ? group : g));
 }
 
-/** `group` with `path`'s mode set, or dropped, and none of a tab it no longer has. */
-function withMode(group: EditorGroup, path: string, mode: TabMode | null): EditorGroup {
-  const kept = Object.entries(group.modes ?? {}).filter(
+/** `group` with `path`'s state set, or dropped, and none of a tab it no longer has. */
+function withState(group: EditorGroup, path: string, state: TabState | null): EditorGroup {
+  const kept = Object.entries(group.states ?? {}).filter(
     ([p]) => p !== path && group.tabs.includes(p),
   );
-  if (mode) kept.push([path, mode]);
-  return { ...group, modes: kept.length > 0 ? Object.fromEntries(kept) : undefined };
+  if (state) kept.push([path, state]);
+  return { ...group, states: kept.length > 0 ? Object.fromEntries(kept) : undefined };
 }
-
-/** The mode an open gives its tab; opened as a file, none. */
-const modeOf = ({ as }: OpenOptions): TabMode | null =>
-  as ? { rendered: as === 'rendered', change: as === 'change' } : null;
 
 /** Show `path`'s tab in `group` rendered, or in its source: the person's own pick. */
 export function renderTab(
@@ -69,8 +66,24 @@ export function renderTab(
 ): EditorLayout {
   const g = layout.groups[group];
   if (!g?.tabs.includes(path)) return layout;
-  const change = g.modes?.[path]?.change ?? false;
-  return { ...layout, groups: withGroup(layout, group, withMode(g, path, { rendered, change })) };
+  const state = { ...g.states?.[path], picked: rendered };
+  return { ...layout, groups: withGroup(layout, group, withState(g, path, state)) };
+}
+
+/** What a tab's state is once another view is picked: a pick was made on what the last one showed. */
+export function followedState(state: TabState): TabState {
+  return state.picked === undefined ? state : { ...state, picked: undefined };
+}
+
+/** Every tab's state as another view is picked (`followedState`). */
+export function followView(layout: EditorLayout): EditorLayout {
+  const groups = layout.groups.map((g) =>
+    Object.entries(g.states ?? {}).reduce((next, [path, state]) => {
+      const followed = followedState(state);
+      return followed === state ? next : withState(next, path, followed);
+    }, g),
+  );
+  return groups.every((g, i) => g === layout.groups[i]) ? layout : { ...layout, groups };
 }
 
 /** Open `path` in a group and make it active: the focused group, or with
@@ -78,8 +91,14 @@ export function renderTab(
  *  open in that group is activated, not opened twice (and kept, unless this
  *  open is a preview too); a new tab goes right of the active one, or with
  *  `preview` replaces the group's preview tab. With `background` the tab is
- *  only added (the group keeps its active file, unless it had none). */
-export function openTab(layout: EditorLayout, path: string, opts: OpenOptions = {}): EditorLayout {
+ *  only added (the group keeps its active file, unless it had none). `state`
+ *  is the tab's from then on: a new one, unless the open brings a tab's along. */
+export function openTab(
+  layout: EditorLayout,
+  path: string,
+  opts: OpenOptions = {},
+  state: TabState = { as: opts.as },
+): EditorLayout {
   if (opts.background) {
     const group = layout.groups[layout.focused]!;
     if (group.tabs.includes(path)) return layout;
@@ -89,7 +108,7 @@ export function openTab(layout: EditorLayout, path: string, opts: OpenOptions = 
       groups: withGroup(
         layout,
         layout.focused,
-        withMode({ ...group, tabs, active: group.active ?? path }, path, modeOf(opts)),
+        withState({ ...group, tabs, active: group.active ?? path }, path, state),
       ),
     };
   }
@@ -106,7 +125,7 @@ export function openTab(layout: EditorLayout, path: string, opts: OpenOptions = 
     groups: withGroup(
       next,
       target,
-      withMode({ ...group, tabs, active: path, preview }, path, modeOf(opts)),
+      withState({ ...group, tabs, active: path, preview }, path, state),
     ),
   });
   if (group.tabs.includes(path)) {
@@ -159,7 +178,7 @@ export function closeTab(layout: EditorLayout, group: GroupIndex, path: string):
     return { groups: layout.groups.filter((_, j) => j !== group), focused: 0 };
   }
   const preview = g.preview === path ? null : g.preview;
-  const left = withMode({ ...g, tabs, active, preview }, path, null);
+  const left = withState({ ...g, tabs, active, preview }, path, null);
   return { ...layout, groups: withGroup(layout, group, left) };
 }
 
@@ -198,10 +217,24 @@ export function retainTabs(
   return next;
 }
 
-/** Open `path` again in `group`, which it was closed from; in a split again if that group has gone. */
-export function reopenTab(layout: EditorLayout, group: GroupIndex, path: string): EditorLayout {
-  if (!layout.groups[group]) return openTab(layout, path, { toSide: true });
-  return openTab(focusGroup(layout, group), path);
+/** Open `path` again in `group`, which it was closed from, with the state it had; in a split again
+ *  if that group has gone. */
+export function reopenTab(
+  layout: EditorLayout,
+  group: GroupIndex,
+  path: string,
+  state?: TabState,
+): EditorLayout {
+  if (!layout.groups[group]) return openTab(layout, path, { toSide: true }, state);
+  return openTab(focusGroup(layout, group), path, {}, state);
+}
+
+/** Show the focused group's file, as it is shown there, in the other group too (split off first). */
+export function splitTab(layout: EditorLayout): EditorLayout {
+  const path = activePath(layout);
+  if (!path) return layout;
+  const state = layout.groups[layout.focused]!.states?.[path];
+  return openTab(layout, path, { toSide: true }, state);
 }
 
 export function focusGroup(layout: EditorLayout, group: GroupIndex): EditorLayout {

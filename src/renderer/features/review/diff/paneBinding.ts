@@ -31,17 +31,20 @@ export interface ReviewPaneBound extends PaneBound<GroupLayers> {
  */
 export const lendToNav: LayerExtension<GroupLayers> = {
   attach(editor, first) {
+    let ctx = first;
+    const covered = () => ctx.pane.previewing;
     const lend = ({ pane, groups }: typeof first) =>
       groups && pane.inWorktree
         ? {
             attach: groups.attach,
             group: pane.group,
-            release: groups.attach(pane.group, editor.modified, editor.monaco),
+            release: groups.attach(pane.group, editor.modified, editor.monaco, covered),
           }
         : null;
     let lent = lend(first);
     return {
       update(next) {
+        ctx = next;
         const attach = next.groups && next.pane.inWorktree ? next.groups.attach : null;
         if (attach === (lent?.attach ?? null) && (!lent || lent.group === next.pane.group)) return;
         lent?.release();

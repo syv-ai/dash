@@ -31,34 +31,32 @@ function offer(holder: string, handle: EditorHandle): Teardown {
 
 export interface FocusTargetContext {
   holder: string;
-  /** The rendered preview covers the widget: it takes the keyboard instead, as typing would edit unseen. */
-  previewing: boolean;
+  /** The rendered preview over the widget, while one is: it takes the keyboard, as typing would edit unseen. */
   cover: { readonly current: HTMLElement | null };
 }
 
 /**
  * Offers what the pane shows (the widget's modified side, where the cursor is, or the preview over
- * it) to whatever focuses the pane, and what either side has open. The keyboard moves along when a
- * tab step or an open swaps one for the other.
+ * it) to whatever focuses the pane, and what either side has open.
  */
 export function focusTargetExtension(): EditorExtension<FocusTargetContext> {
   return {
     attach({ modified, original, diff }, first) {
       let ctx = first;
       const handle: EditorHandle = {
-        focus: () => (ctx.previewing ? ctx.cover.current : modified)?.focus(),
+        focus: () => (ctx.cover.current ?? modified).focus(),
         showsWidget: () => showsWidget(modified) || showsWidget(original),
       };
       let withdraw = offer(ctx.holder, handle);
       return {
         update(next) {
-          const prev = ctx;
+          const { holder } = ctx;
           ctx = next;
-          if (next.previewing !== prev.previewing) {
-            const left = prev.previewing ? prev.cover.current : diff.getContainerDomNode();
-            if (left?.contains(document.activeElement)) handle.focus();
-          }
-          if (next.holder === prev.holder) return;
+          // Covered with the keyboard in it (a tab step onto a rendered file). The other way needs
+          // nothing: a preview going with focus in it hands focus on (`focus.lost`), back to this pane.
+          const { current: cover } = next.cover;
+          if (cover && diff.getContainerDomNode().contains(document.activeElement)) cover.focus();
+          if (next.holder === holder) return;
           withdraw();
           withdraw = offer(next.holder, handle);
         },

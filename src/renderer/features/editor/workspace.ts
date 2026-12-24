@@ -138,6 +138,10 @@ function patch(next: Partial<Workspace>): void {
 function setView(view: EditorView): void {
   const ws = useWorkspace.getState().current;
   if (!ws) return;
+  // Staged or not, the working tree is one view to a tab.
+  if (ws.picked.kind !== 'working' || view.kind !== 'working') {
+    useEditorTabs.getState().followView(ws.key);
+  }
   patch({ picked: view });
   writeStoredView(ws.cwd, view);
   showHeldReveal();

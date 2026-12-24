@@ -22,6 +22,9 @@ import { editorWorkspaceModule } from '../../workspace';
 
 const TASK = { id: 't1', projectId: 'p1', path: '/wt/t1', archivedAt: null } as unknown as Task;
 
+/** In every version of the tree. */
+const FILES = ['a.html', 'a.md', 'b.html', 'b.md', 'b.ts', 'c.md', 'c.ts'];
+
 /** The task's workspace, its editor open. */
 export const usePageWorkspace = () =>
   useEditorWorkspace({
@@ -60,7 +63,8 @@ export async function openEditorPage(ui: ReactElement = <Page />) {
     'editor:blame': () => Promise.resolve({ success: true, data: [] }),
     'lsp:status': () => Promise.resolve({ success: true, data: null }),
     'editor:readCommit': () => text('# In the commit'),
-    'editor:listRepoFiles': () => Promise.resolve({ success: true, data: { files: [], dirs: [] } }),
+    'editor:listRepoFiles': () =>
+      Promise.resolve({ success: true, data: { files: FILES, dirs: [] } }),
     'editor:listFilesInCommit': () => Promise.resolve({ success: true, data: [] }),
   }) as unknown as typeof window.electronAPI;
   // happy-dom rejects a cancelled animation, which a browser's caller may leave be.

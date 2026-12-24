@@ -3,6 +3,7 @@ import { act, fireEvent, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { commands, paneCommands, TAB_NEXT } from '@renderer/state/keyboard';
 import type { Teardown } from '@renderer/platform';
+import { editorCommands } from '../commands';
 import { useEditorTabs } from '../editorTabsStore';
 import { openTabAt } from '../openFileAt';
 import type { GroupIndex } from '../tabs/editorLayout';
@@ -25,7 +26,7 @@ const LINE = { startLineNumber: 3, startColumn: 1, endLineNumber: 3, endColumn: 
 let page: Awaited<ReturnType<typeof openEditorPage>>;
 let unregister: Teardown;
 beforeEach(async () => {
-  unregister = commands.register(paneCommands);
+  unregister = commands.register([...paneCommands, ...editorCommands]);
   page = await openEditorPage();
 });
 afterEach(() => {
@@ -153,11 +154,53 @@ describe('a tab', () => {
     disconnect();
   });
 
-  it('forgets how it was shown once closed', async () => {
-    await show('a.md', true);
-    await after(() => tabs().close('t1', 0, 'a.md'));
+  it('closed and reopened, or split, is shown as it was', async () => {
+    await open('a.md');
+    await toggle();
+    await after(() => openTabAt(page.task, 'b.md', LINE, {}));
+    await after(() => commands.run('editor.split'));
+    expect(screen.getAllByLabelText('Source')).toHaveLength(2);
+    expect(rendered()).toBe(false);
+    await after(() => tabs().close('t1', 1, 'b.md'));
+
+    await after(() => tabs().close('t1', 0, 'b.md'));
+    expect(rendered()).toBe(true);
     await after(() => tabs().reopen('t1'));
     expect(rendered()).toBe(false);
+  });
+
+  it('shows a commit’s change in its source after a pick in the working tree', async () => {
+    await open('a.md');
+    await toggle();
+    await after(() => editorWorkspace.selectView('t1', COMMIT));
+    expect(source()).toHaveProperty('value', '# In the commit');
+    expect(rendered()).toBe(false);
+  });
+
+  it('closed with a pick, comes back without it in another view', async () => {
+    await open('a.md');
+    await toggle();
+    await after(() => tabs().close('t1', 0, 'a.md'));
+    await after(() => editorWorkspace.selectView('t1', COMMIT));
+    await after(() => tabs().reopen('t1'));
+    expect(rendered()).toBe(false);
+  });
+
+  it('keeps a pick between the staged and unstaged changes', async () => {
+    await open('a.html');
+    await toggle();
+    await after(() => editorWorkspace.selectView('t1', { kind: 'working', ref: 'index' }));
+    expect(rendered()).toBe(true);
+  });
+
+  it('opened again as a file takes the standing choice, made in the other group since', async () => {
+    await open('a.md');
+    await after(() => tabs().open('t1', 'b.md', { toSide: true }));
+    await toggle();
+    await after(() => tabs().focusGroup('t1', 0));
+    expect(previews()).toHaveLength(1);
+    await open('a.md');
+    expect(previews()).toHaveLength(2);
   });
 
   it('beside the same file in the other group shows its own way, also when the first group goes', async () => {
@@ -187,8 +230,8 @@ describe('the keyboard', () => {
   it('leaves the source for the preview when a tab step lands on a rendered file', async () => {
     await show('a.md', true);
     await after(() => tabs().pin('t1', 0, 'a.md'));
-    await after(() => openTabAt(page.task, 'b.ts', undefined, { focus: true }));
-    expect(document.activeElement).toBe(source());
+    await open('b.ts');
+    act(() => source().focus());
     await after(() => commands.run(TAB_NEXT, 'editor:0'));
     expect(document.activeElement).toBe(previews()[0]);
   });

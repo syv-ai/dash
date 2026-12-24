@@ -6,6 +6,8 @@ import {
   closeTab,
   closeTabs,
   focusGroup,
+  followView,
+  followedState,
   openPaths,
   openTab,
   parseLayout,
@@ -14,8 +16,10 @@ import {
   reopenTab,
   retainTabs,
   serializeLayout,
+  splitTab,
   type EditorLayout,
   type GroupIndex,
+  type TabState,
 } from './tabs/editorLayout';
 import type { OpenOptions } from '@renderer/features/files';
 import { storage, track, type StorageKey } from '@renderer/platform';
@@ -53,6 +57,7 @@ export interface Shown {
 export interface ClosedTab {
   group: GroupIndex;
   path: string;
+  state: TabState | undefined;
 }
 
 /** Closed tabs kept per workspace, for reopening: the last few, in memory only. */
@@ -71,9 +76,13 @@ interface EditorTabsState {
   closeMany(key: string, group: GroupIndex, paths: string[]): void;
   /** Per workspace: the tabs closed (by `close` and `closeMany`), newest last. */
   closed: Record<string, readonly ClosedTab[]>;
-  /** Open the tab closed last again, in its group. */
+  /** Open the tab closed last again, in its group, as it was shown. */
   reopen(key: string): void;
   pin(key: string, group: GroupIndex, path: string): void;
+  /** Show the focused group's file in a second group too, as it is shown in the first. */
+  split(key: string): void;
+  /** Another view was picked: what tabs, open and closed, said of the last one ends. */
+  followView(key: string): void;
   /** The person's own pick for the tab: rendered, or its source. */
   setRendered(key: string, group: GroupIndex, path: string, rendered: boolean): void;
   retain(key: string, keep: (path: string, preview: boolean) => boolean): void;
@@ -130,8 +139,10 @@ export const useEditorTabs = create<EditorTabsState>((set, get) => {
   };
   // The tabs of `paths` open in `group`, on the closed stack.
   const remember = (key: string, group: GroupIndex, paths: string[]) => {
-    const open = get().layouts[key]?.groups[group]?.tabs ?? [];
-    const gone = paths.filter((p) => open.includes(p)).map((path) => ({ group, path }));
+    const from = get().layouts[key]?.groups[group];
+    const gone = paths
+      .filter((p) => from?.tabs.includes(p))
+      .map((path) => ({ group, path, state: from?.states?.[path] }));
     if (gone.length === 0) return;
     set((s) => ({
       closed: { ...s.closed, [key]: [...(s.closed[key] ?? []), ...gone].slice(-CLOSED_KEPT) },
@@ -181,9 +192,23 @@ export const useEditorTabs = create<EditorTabsState>((set, get) => {
       const last = stack.at(-1);
       if (!last) return;
       set((s) => ({ closed: { ...s.closed, [key]: stack.slice(0, -1) } }));
-      update(key, (l) => reopenTab(l, last.group, last.path));
+      update(key, (l) => reopenTab(l, last.group, last.path, last.state));
     },
     pin: (key, group, path) => update(key, (l) => pinTab(l, group, path)),
+    split: (key) => {
+      update(key, splitTab);
+      track('file_opened');
+    },
+    followView: (key) => {
+      update(key, followView);
+      const closed = get().closed[key];
+      if (!closed) return;
+      const followed = closed.map((tab) => ({
+        ...tab,
+        state: tab.state && followedState(tab.state),
+      }));
+      set((s) => ({ closed: { ...s.closed, [key]: followed } }));
+    },
     setRendered: (key, group, path, rendered) =>
       update(key, (l) => renderTab(l, group, path, rendered)),
     retain: (key, keep) => update(key, (l) => retainTabs(l, keep)),

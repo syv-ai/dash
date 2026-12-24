@@ -2,7 +2,7 @@ import { useCallback, useMemo, useRef, useState, useSyncExternalStore } from 're
 import { Loader2 } from 'lucide-react';
 import type { ITheme as XtermTheme } from '@xterm/xterm';
 import { readOnlyView, type EditorView } from './types';
-import type { GroupIndex, TabMode } from './tabs/editorLayout';
+import type { GroupIndex, TabState } from './tabs/editorLayout';
 import type { EditorLayers, PaneSurface } from './paneLayers';
 import { useFileFade } from './editor/useFileFade';
 import { useFileLoad, type LoadState } from './editor/useFileLoad';
@@ -65,8 +65,8 @@ interface EditorPaneProps {
   /** Set while this is the file `dashctl show` put here last: it follows the
    *  file on disk, and each new show reads it again and points at its lines. */
   show: Shown | null;
-  /** How the tab shows its file, where its open or the person said. */
-  mode: TabMode | null;
+  /** The tab's own state, if it has any. */
+  tab: TabState | null;
   /** The person showed the tab rendered, or its source. The same function for the pane's life. */
   onRendered: (group: GroupIndex, path: string, rendered: boolean) => void;
 }
@@ -106,7 +106,7 @@ export function EditorPane({
   onRevealed,
   onIsDirectory,
   show,
-  mode,
+  tab,
   onRendered,
 }: EditorPaneProps) {
   const isDirectory = useCallback(
@@ -121,7 +121,7 @@ export function EditorPane({
   const { kind, previewing, setPreviewing } = useFilePreview({
     filePath,
     view,
-    mode,
+    tab,
     onRendered: (on) => onRendered(group, filePath, on),
   });
   const cover = useRef<HTMLDivElement>(null);
@@ -253,7 +253,6 @@ export function EditorPane({
     blame: git && blameEnabled,
     blameable: isFileLoaded && state.kind === 'loaded' && !state.isBinary && !state.isLargeFile,
     layer: { pane: surface, groups: groupLayers },
-    previewing,
     cover,
   });
 
@@ -357,15 +356,14 @@ export function EditorPane({
           </div>
           {/* Rendered preview overlays the editor (kept mounted underneath so
             toggling back to the source preserves scroll, cursor, and comment state). */}
-          <div
-            ref={cover}
-            hidden={!previewing}
-            role="group"
-            aria-label="Rendered preview"
-            tabIndex={-1}
-            className="absolute inset-0 z-30 outline-none"
-          >
-            {kind && previewing && (
+          {kind && previewing && (
+            <div
+              ref={cover}
+              role="group"
+              aria-label="Rendered preview"
+              tabIndex={-1}
+              className="absolute inset-0 z-30 outline-none"
+            >
               <BufferPreview
                 binding={binding}
                 kind={kind}
@@ -374,8 +372,8 @@ export function EditorPane({
                 isDark={isDark}
                 background={terminalTheme.background}
               />
-            )}
-          </div>
+            </div>
+          )}
         </div>
       </EditorContextMenu>
     </div>

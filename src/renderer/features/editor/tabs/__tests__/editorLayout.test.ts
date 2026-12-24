@@ -25,14 +25,14 @@ describe('openTab', () => {
     let l = open('a', 'b');
     l = activateTab(l, 0, 'a');
     l = openTab(l, 'c');
-    expect(l.groups[0]).toEqual({ tabs: ['a', 'c', 'b'], active: 'c', preview: null });
+    expect(l.groups[0]).toMatchObject({ tabs: ['a', 'c', 'b'], active: 'c', preview: null });
   });
 
   it('adds a background tab at the end without activating it', () => {
     const l = openTab(activateTab(open('a', 'b'), 0, 'a'), 'c', { background: true });
-    expect(l.groups[0]).toEqual({ tabs: ['a', 'b', 'c'], active: 'a', preview: null });
+    expect(l.groups[0]).toMatchObject({ tabs: ['a', 'b', 'c'], active: 'a', preview: null });
     expect(openTab(l, 'b', { background: true })).toBe(l);
-    expect(openTab(EMPTY_LAYOUT, 'x', { background: true }).groups[0]).toEqual({
+    expect(openTab(EMPTY_LAYOUT, 'x', { background: true }).groups[0]).toMatchObject({
       tabs: ['x'],
       active: 'x',
       preview: null,
@@ -41,12 +41,12 @@ describe('openTab', () => {
 
   it('activates a file already open instead of opening it twice', () => {
     const l = openTab(open('a', 'b'), 'a');
-    expect(l.groups[0]).toEqual({ tabs: ['a', 'b'], active: 'a', preview: null });
+    expect(l.groups[0]).toMatchObject({ tabs: ['a', 'b'], active: 'a', preview: null });
   });
 
   it('opens to the side into a new second group and focuses it', () => {
     const l = openTab(open('a'), 'b', { toSide: true });
-    expect(l.groups).toEqual([
+    expect(l.groups).toMatchObject([
       { tabs: ['a'], active: 'a', preview: null },
       { tabs: ['b'], active: 'b', preview: null },
     ]);
@@ -74,7 +74,7 @@ describe('two panes: open in new pane, plain open to the last focused', () => {
   it('opens in a new pane as a kept tab, focusing it', () => {
     const l = openTab(open('a'), 'b', { toSide: true });
     expect(l.groups).toHaveLength(2);
-    expect(l.groups[1]).toEqual({ tabs: ['b'], active: 'b', preview: null });
+    expect(l.groups[1]).toMatchObject({ tabs: ['b'], active: 'b', preview: null });
     expect(l.focused).toBe(1);
   });
 
@@ -88,9 +88,9 @@ describe('two panes: open in new pane, plain open to the last focused', () => {
 
   it('a plain open lands in the last focused pane', () => {
     let l = openTab(split(), 'c', { preview: true });
-    expect(l.groups[1]).toEqual({ tabs: ['b', 'c'], active: 'c', preview: 'c' });
+    expect(l.groups[1]).toMatchObject({ tabs: ['b', 'c'], active: 'c', preview: 'c' });
     l = openTab(focusGroup(l, 0), 'd', { preview: true });
-    expect(l.groups[0]).toEqual({ tabs: ['a', 'd'], active: 'd', preview: 'd' });
+    expect(l.groups[0]).toMatchObject({ tabs: ['a', 'd'], active: 'd', preview: 'd' });
     expect(l.focused).toBe(0);
   });
 
@@ -141,14 +141,14 @@ describe('closeTab', () => {
   it('activates the right neighbour, else the left', () => {
     let l = activateTab(open('a', 'b', 'c'), 0, 'b');
     l = closeTab(l, 0, 'b');
-    expect(l.groups[0]).toEqual({ tabs: ['a', 'c'], active: 'c', preview: null });
+    expect(l.groups[0]).toMatchObject({ tabs: ['a', 'c'], active: 'c', preview: null });
     l = closeTab(l, 0, 'c');
-    expect(l.groups[0]).toEqual({ tabs: ['a'], active: 'a', preview: null });
+    expect(l.groups[0]).toMatchObject({ tabs: ['a'], active: 'a', preview: null });
   });
 
   it('keeps the active tab when closing another', () => {
     const l = closeTab(open('a', 'b'), 0, 'a');
-    expect(l.groups[0]).toEqual({ tabs: ['b'], active: 'b', preview: null });
+    expect(l.groups[0]).toMatchObject({ tabs: ['b'], active: 'b', preview: null });
   });
 
   it('leaves one empty group when the last tab closes', () => {
@@ -157,12 +157,12 @@ describe('closeTab', () => {
 
   it('collapses the split when the second group empties', () => {
     const l = closeTab(openTab(open('a'), 'b', { toSide: true }), 1, 'b');
-    expect(l).toEqual({ groups: [{ tabs: ['a'], active: 'a', preview: null }], focused: 0 });
+    expect(l).toMatchObject({ groups: [{ tabs: ['a'], active: 'a', preview: null }], focused: 0 });
   });
 
   it('moves the second group into the first when the first empties', () => {
     const l = closeTab(openTab(open('a'), 'b', { toSide: true }), 0, 'a');
-    expect(l).toEqual({ groups: [{ tabs: ['b'], active: 'b', preview: null }], focused: 0 });
+    expect(l).toMatchObject({ groups: [{ tabs: ['b'], active: 'b', preview: null }], focused: 0 });
   });
 });
 
@@ -180,18 +180,21 @@ describe('tabsInScope / closeTabs', () => {
 
   it('closes others, leaving the tab active', () => {
     const next = closeTabs(l, 0, tabsInScope(l.groups[0]!.tabs, 'b', 'others'));
-    expect(next.groups[0]).toEqual({ tabs: ['b'], active: 'b', preview: null });
+    expect(next.groups[0]).toMatchObject({ tabs: ['b'], active: 'b', preview: null });
   });
 
   it('closes to the right; an active tab among them hands over to the left', () => {
     const next = closeTabs(l, 0, tabsInScope(l.groups[0]!.tabs, 'b', 'right'));
-    expect(next.groups[0]).toEqual({ tabs: ['a', 'b'], active: 'b', preview: null });
+    expect(next.groups[0]).toMatchObject({ tabs: ['a', 'b'], active: 'b', preview: null });
   });
 
   it('closing all of the first pane collapses the split onto the second', () => {
     const split = openTab(l, 'x', { toSide: true });
     const next = closeTabs(split, 0, tabsInScope(split.groups[0]!.tabs, 'a', 'all'));
-    expect(next).toEqual({ groups: [{ tabs: ['x'], active: 'x', preview: null }], focused: 0 });
+    expect(next).toMatchObject({
+      groups: [{ tabs: ['x'], active: 'x', preview: null }],
+      focused: 0,
+    });
   });
 
   it('closing all of the only pane leaves it empty', () => {
@@ -209,7 +212,7 @@ describe('openPaths', () => {
 describe('parseLayout', () => {
   it('round-trips a split layout', () => {
     const l = openTab(open('a', 'b'), 'c', { toSide: true });
-    expect(parseLayout(serializeLayout(l))).toEqual(l);
+    expect(l).toMatchObject(parseLayout(serializeLayout(l))!);
   });
 
   it('rejects what is not a layout', () => {
@@ -228,7 +231,7 @@ describe('parseLayout', () => {
       ],
       focused: 1,
     });
-    expect(parseLayout(raw)).toEqual({
+    expect(parseLayout(raw)).toMatchObject({
       groups: [{ tabs: ['a', 'b'], active: 'a', preview: null }],
       focused: 0,
     });
@@ -240,27 +243,27 @@ describe('preview tabs', () => {
 
   it('opens a preview tab that the next preview open replaces in place', () => {
     let l = peek(open('a'), 'b');
-    expect(l.groups[0]).toEqual({ tabs: ['a', 'b'], active: 'b', preview: 'b' });
+    expect(l.groups[0]).toMatchObject({ tabs: ['a', 'b'], active: 'b', preview: 'b' });
     l = peek(activateTab(l, 0, 'a'), 'c');
-    expect(l.groups[0]).toEqual({ tabs: ['a', 'c'], active: 'c', preview: 'c' });
+    expect(l.groups[0]).toMatchObject({ tabs: ['a', 'c'], active: 'c', preview: 'c' });
   });
 
   it('keeps one preview tab per group', () => {
     let l = peek(open('a'), 'b');
     l = openTab(l, 'c', { toSide: true, preview: true });
     l = openTab(l, 'd', { toSide: true, preview: true });
-    expect(l.groups[0]).toEqual({ tabs: ['a', 'd'], active: 'd', preview: 'd' });
-    expect(l.groups[1]).toEqual({ tabs: ['c'], active: 'c', preview: 'c' });
+    expect(l.groups[0]).toMatchObject({ tabs: ['a', 'd'], active: 'd', preview: 'd' });
+    expect(l.groups[1]).toMatchObject({ tabs: ['c'], active: 'c', preview: 'c' });
   });
 
   it('activates a file already open without making it a preview', () => {
     const l = peek(peek(open('a'), 'b'), 'a');
-    expect(l.groups[0]).toEqual({ tabs: ['a', 'b'], active: 'a', preview: 'b' });
+    expect(l.groups[0]).toMatchObject({ tabs: ['a', 'b'], active: 'a', preview: 'b' });
   });
 
   it('keeps the preview tab when it is opened for good', () => {
     const l = openTab(peek(open('a'), 'b'), 'b');
-    expect(l.groups[0]).toEqual({ tabs: ['a', 'b'], active: 'b', preview: null });
+    expect(l.groups[0]).toMatchObject({ tabs: ['a', 'b'], active: 'b', preview: null });
     expect(peek(l, 'c').groups[0]!.tabs).toEqual(['a', 'b', 'c']);
   });
 
@@ -273,17 +276,17 @@ describe('preview tabs', () => {
 
   it('forgets the preview when its tab closes', () => {
     const l = closeTab(peek(open('a'), 'b'), 0, 'b');
-    expect(l.groups[0]).toEqual({ tabs: ['a'], active: 'a', preview: null });
+    expect(l.groups[0]).toMatchObject({ tabs: ['a'], active: 'a', preview: null });
   });
 
   it('opens a background tab as a kept tab', () => {
     const l = openTab(peek(open('a'), 'b'), 'c', { background: true });
-    expect(l.groups[0]).toEqual({ tabs: ['a', 'b', 'c'], active: 'b', preview: 'b' });
+    expect(l.groups[0]).toMatchObject({ tabs: ['a', 'b', 'c'], active: 'b', preview: 'b' });
   });
 
   it('round-trips and repairs the preview', () => {
     const l = peek(open('a'), 'b');
-    expect(parseLayout(serializeLayout(l))).toEqual(l);
+    expect(l).toMatchObject(parseLayout(serializeLayout(l))!);
     const raw = JSON.stringify({ groups: [{ tabs: ['a'], active: 'a', preview: 'gone' }] });
     expect(parseLayout(raw)!.groups[0]!.preview).toBeNull();
   });
@@ -293,14 +296,17 @@ describe('retainTabs', () => {
   it('closes the tabs turned down, across groups, with closeTab semantics', () => {
     let l = openTab(open('a', 'b', 'c'), 'd', { toSide: true, preview: true });
     l = retainTabs(l, (p) => p === 'a' || p === 'c');
-    expect(l).toEqual({ groups: [{ tabs: ['a', 'c'], active: 'c', preview: null }], focused: 0 });
+    expect(l).toMatchObject({
+      groups: [{ tabs: ['a', 'c'], active: 'c', preview: null }],
+      focused: 0,
+    });
   });
 
   it('tells keep which tab is the preview', () => {
     const l = openTab(open('a'), 'b', { preview: true });
     const seen: [string, boolean][] = [];
     expect(retainTabs(l, (p, preview) => (seen.push([p, preview]), true))).toBe(l);
-    expect(seen).toEqual([
+    expect(seen).toMatchObject([
       ['a', false],
       ['b', true],
     ]);

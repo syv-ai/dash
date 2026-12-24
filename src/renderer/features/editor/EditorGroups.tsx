@@ -176,7 +176,7 @@ export function EditorGroups({
                           // A plain file (outside the worktree) shows as it is on disk.
                           view={plain || show ? WORKING_VIEW : ws.view}
                           show={show}
-                          mode={group.modes?.[filePath] ?? null}
+                          tab={group.states?.[filePath] ?? null}
                           onRendered={setRendered}
                           activeTaskId={plain ? null : ws.activeTaskId}
                           terminalTheme={terminalTheme}
