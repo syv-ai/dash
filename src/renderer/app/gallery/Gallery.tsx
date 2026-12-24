@@ -18,6 +18,7 @@ import { Menus } from './sections/Menus';
 import { Meters } from './sections/Meters';
 import { MovedStrip } from './sections/MovedStrip';
 import { OptionPickers } from './sections/OptionPickers';
+import { PickLists } from './sections/PickLists';
 import { PillTabs } from './sections/PillTabs';
 import { Rails } from './sections/Rails';
 import { Rings } from './sections/Rings';
@@ -97,6 +98,7 @@ export function Gallery({ initialTheme }: { initialTheme: Theme }) {
           <Banners />
           <Dialogs />
           <Comboboxes />
+          <PickLists />
           <Mentions />
           <StretchedControls />
         </div>

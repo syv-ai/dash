@@ -67,7 +67,7 @@ export function useSettled<T>(value: T, ms: number): T {
 }
 
 /** How long a search box's text holds still before main is asked. */
-const SEARCH_SETTLE_MS = 200;
+export const SEARCH_SETTLE_MS = 200;
 
 /** What a view shows of a search main runs: its answer, and whether one runs. */
 export interface SearchState<T> {

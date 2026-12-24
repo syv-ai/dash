@@ -4,7 +4,13 @@ import {
   makeElectronApiMock,
   resetWindow,
 } from '@renderer/platform/__tests__/helpers/electronApiMock';
-import type { IssueDetail, IssueSummary } from '@shared/issues';
+import {
+  DEFAULT_ISSUE_FILTER,
+  type IssueDetail,
+  type IssueFilter,
+  type IssuePage,
+  type IssueSummary,
+} from '@shared/issues';
 import type { Project } from '@shared/types';
 
 /*
@@ -36,9 +42,12 @@ const { issuesModule } = await import('../module');
 const {
   addingIssues,
   issueDetail,
+  issueFilterOptions,
   issueList,
   refreshIssues,
   toggleIssue,
+  turnPage,
+  turnedPage,
   useIssueRows,
   expandedIssues,
 } = await import('../issueStore');
@@ -70,11 +79,12 @@ const detail: IssueDetail = {
   earlierComments: 0,
 };
 const task = { id: 't1', projectId: 'p1' };
-const openKey = { projectId: 'p1', query: '' };
+const openKey = { projectId: 'p1', filter: DEFAULT_ISSUE_FILTER, query: '', page: 1 };
+const onePage: IssuePage = { issues: [three], total: 1, capped: false };
 
 /** The bridge's mocks, with the issue channels each test answers. */
 type Api = ReturnType<typeof makeElectronApiMock> &
-  Partial<Record<'issue:list' | 'issue:get' | 'issue:link', Mock>>;
+  Partial<Record<'issue:list' | 'issue:get' | 'issue:link' | 'issue:filterOptions', Mock>>;
 
 let api: Api;
 let stops: (() => void)[] = [];
@@ -88,7 +98,8 @@ beforeEach(() => {
   });
   issueList.clear();
   issueDetail.clear();
-  useIssueRows.setState({ expanded: {}, adding: {} });
+  issueFilterOptions.clear();
+  useIssueRows.setState({ expanded: {}, adding: {}, turned: {} });
   vi.clearAllMocks();
   stops = [runInit(issuesModule.init)];
 });
@@ -114,7 +125,7 @@ describe('issueList', () => {
   });
 
   it('a refresh lists again and reads the text of the items shown again', async () => {
-    await shown(() => ok([three]));
+    await shown(() => ok(onePage));
     api['issue:get'] = vi.fn(() => ok(detail));
     stops.push(issueDetail.subscribe({ projectId: 'p1', id: 3 }, () => {}));
     await settle();
@@ -146,9 +157,9 @@ describe('kept in step with the forge connection', () => {
   it('once gh is signed in, the Check again of any view lists the issues', async () => {
     await shown(() => fail('GH_SIGNED_OUT'));
     api['github:checkAvailable'] = vi.fn(() => ok(true));
-    api['issue:list'] = vi.fn(() => ok([three]));
+    api['issue:list'] = vi.fn(() => ok(onePage));
     await checkForgeAgain('p1');
-    expect(issueList.get(openKey).data).toEqual([three]);
+    expect(issueList.get(openKey).data).toEqual(onePage);
   });
 
   it('a saved connection forgets the listing and lists again from nothing', async () => {
@@ -158,17 +169,17 @@ describe('kept in step with the forge connection', () => {
     forgeConnectionChanged('p1');
     // No offer kept meanwhile: it would outlive a connection that now works.
     expect(issueList.get(openKey).data).toBeUndefined();
-    answer({ success: true, data: [three] });
+    answer({ success: true, data: onePage });
     await settle();
-    expect(issueList.get(openKey).data).toEqual([three]);
+    expect(issueList.get(openKey).data).toEqual(onePage);
   });
 
   it('Check again asks the listings shown or holding the offer, not every one kept', async () => {
     api['issue:list'] = vi.fn(({ query }: { query: string }) =>
-      query === 'gone' ? ok([three]) : fail('GH_SIGNED_OUT'),
+      query === 'gone' ? ok(onePage) : fail('GH_SIGNED_OUT'),
     );
-    const searched = { projectId: 'p1', query: 'gone' };
-    const offered = { projectId: 'p1', query: 'kept' };
+    const searched = { ...openKey, query: 'gone' };
+    const offered = { ...openKey, query: 'kept' };
     // Each shown once, then left: kept, the one with its answer, the other with the offer.
     for (const key of [searched, offered]) issueList.subscribe(key, () => {})();
     await settle();
@@ -181,13 +192,77 @@ describe('kept in step with the forge connection', () => {
     expect(asked.sort()).toEqual(['', 'kept']);
   });
 
+  it('Check again reads what the filters offer too, once gh is signed in', async () => {
+    api['issue:filterOptions'] = vi.fn(() => fail('GH_SIGNED_OUT'));
+    stops.push(issueFilterOptions.subscribe('p1', () => {}));
+    await settle();
+    const options = { labels: [], people: ['ana'], kinds: [] };
+    api['github:checkAvailable'] = vi.fn(() => ok(true));
+    api['issue:filterOptions'] = vi.fn(() => ok(options));
+    await checkForgeAgain('p1');
+    expect(issueFilterOptions.get('p1').data).toEqual(options);
+  });
+
   it('stops once its module does', async () => {
     await shown(() => fail('GH_SIGNED_OUT'));
     stops.shift()!();
     api['github:checkAvailable'] = vi.fn(() => ok(true));
-    api['issue:list'] = vi.fn(() => ok([three]));
+    api['issue:list'] = vi.fn(() => ok(onePage));
     await checkForgeAgain('p1');
     expect(api['issue:list']).not.toHaveBeenCalled();
+  });
+});
+
+describe('pages', () => {
+  const pageOf = (taskId: string, listing: typeof openKey) =>
+    turnedPage(useIssueRows.getState().turned[taskId], listing)?.page;
+
+  it('are turned per task, and only of the listing they were turned in', () => {
+    turnPage('t1', openKey, 3, 5);
+    expect(pageOf('t1', openKey)).toBe(3);
+    expect(pageOf('t2', openKey)).toBeUndefined();
+    expect(pageOf('t1', { ...openKey, query: 'crash' })).toBeUndefined();
+    const closed: IssueFilter = { ...DEFAULT_ISSUE_FILTER, state: 'closed' };
+    expect(pageOf('t1', { ...openKey, filter: closed })).toBeUndefined();
+  });
+
+  /** Main answers every page with nothing on it, of `total` items in all. */
+  const answers = async (page: number, total: number) => {
+    api['issue:list'] = vi.fn(() => ok({ issues: [], total, capped: false }));
+    await issueList.refresh({ ...openKey, page });
+  };
+
+  it('show the last there is while the one asked for lies past it', async () => {
+    const searched = { query: 'crash' };
+    turnPage('t1', openKey, 3, 3);
+    turnPage('t2', openKey, 2, 3);
+    turnPage('t3', { ...openKey, ...searched }, 3, 3);
+    await answers(3, 50);
+    expect(pageOf('t1', openKey)).toBe(2);
+    expect(pageOf('t2', openKey)).toBe(2);
+    expect(pageOf('t3', { ...openKey, ...searched })).toBe(3);
+    await answers(2, 0);
+    expect(pageOf('t1', openKey)).toBe(1);
+    await answers(1, 60);
+    expect(pageOf('t1', openKey)).toBe(3);
+  });
+
+  it('go by the page asked for last, however late an earlier one answers', async () => {
+    turnPage('t1', openKey, 3, 3);
+    let answerFirst!: (reply: unknown) => void;
+    api['issue:list'] = vi.fn(() => new Promise((r) => (answerFirst = r)));
+    const first = issueList.refresh(openKey);
+    await answers(3, 50);
+    answerFirst({ success: true, data: { issues: [], total: 60, capped: false } });
+    await first;
+    expect(pageOf('t1', openKey)).toBe(2);
+  });
+
+  it('go by an answer equal to the last one, too', async () => {
+    await answers(3, 50);
+    turnPage('t1', openKey, 3, 3);
+    await answers(3, 50);
+    expect(pageOf('t1', openKey)).toBe(2);
   });
 });
 

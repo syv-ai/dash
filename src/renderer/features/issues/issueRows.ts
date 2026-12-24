@@ -1,8 +1,14 @@
-import { ISSUE_LIST_LIMIT, type IssuePhase, type IssueSummary } from '@shared/issues';
+import {
+  searchedIssueId,
+  type IssueFilter,
+  type IssuePage,
+  type IssuePhase,
+  type IssueSummary,
+} from '@shared/issues';
 import type { ConnectionNeeded, ForgeCapabilities } from '@shared/pr';
 import { FORGE_CAPABILITIES, forgeCapabilitiesFor } from '@shared/forgeCapabilities';
 import type { LinkedItem, Project } from '@shared/types';
-import { errorText, plural } from '@renderer/lib';
+import { errorText } from '@renderer/lib';
 import type { ResourceState, SearchState } from '@renderer/platform';
 import type { IssuesListed } from './issueStore';
 
@@ -94,32 +100,31 @@ export interface IssueGroups {
 }
 
 /**
- * The task's linked items first, each as the forge listed it where it did,
- * then the listed ones not linked. Only the links of the project's forge
- * (`kind`) count: an id there names another item. `open` is the project's open
- * items, null until listed: during a search, `listed` is only its matches.
+ * A page's items (`listed`, null until they are), each marked where the task
+ * links it. `lead`, on the first page of the open items: the task's linked
+ * items go first in a group of their own, each as the forge listed it where it
+ * did, and leave the rest. Only the links of the project's forge (`kind`)
+ * count: an id there names another item.
  */
 export function issueGroups(
   kind: IssueKind,
   linkedItems: readonly LinkedItem[] | null,
-  listed: readonly IssueSummary[],
-  open: readonly IssueSummary[] | null,
+  listed: readonly IssueSummary[] | null,
+  lead: boolean,
 ): IssueGroups {
-  const byId = new Map([...(open ?? []), ...listed].map((issue) => [issue.id, issue]));
-  const linked = (linkedItems ?? [])
-    .filter((item) => FORGE_CAPABILITIES[item.provider].linkedItems === kind)
-    .map((item) => {
-      const fresh = byId.get(item.id);
-      return fresh
-        ? { ...fresh, linked: withText(item), unlisted: false }
-        : linkedRow(item, open !== null);
-    });
-  const linkedIds = new Set(linked.map((row) => row.id));
+  const links = (linkedItems ?? []).filter(
+    (item) => FORGE_CAPABILITIES[item.provider].linkedItems === kind,
+  );
+  const linkOf = new Map(links.map((item) => [item.id, item]));
+  const rows = (listed ?? []).map((issue): IssueRow => {
+    const link = linkOf.get(issue.id);
+    return { ...issue, linked: link !== undefined && withText(link), unlisted: false };
+  });
+  if (!lead) return { linked: [], listed: rows };
+  const byId = new Map(rows.map((row) => [row.id, row]));
   return {
-    linked,
-    listed: listed
-      .filter((issue) => !linkedIds.has(issue.id))
-      .map((issue) => ({ ...issue, linked: false, unlisted: false })),
+    linked: links.map((item) => byId.get(item.id) ?? linkedRow(item, listed !== null)),
+    listed: rows.filter((row) => !linkOf.has(row.id)),
   };
 }
 
@@ -131,7 +136,7 @@ export type IssueListing =
   /** No listing yet, and the last ask failed. */
   | { kind: 'failed'; error: string }
   /** `error`: the last ask failed, the items staying as listed before. */
-  | { kind: 'listed'; issues: IssueSummary[]; error: string | null };
+  | { kind: 'listed'; page: IssuePage; error: string | null };
 
 /** A listing as read (`data`, undefined until the first answer) and why its last ask failed, if it did. */
 export function issueListing(
@@ -140,39 +145,42 @@ export function issueListing(
 ): IssueListing {
   const error = failure && errorText(failure.error);
   if (data && 'unreachable' in data) return { kind: 'connect', unreachable: data.unreachable };
-  if (data) return { kind: 'listed', issues: data, error };
+  if (data) return { kind: 'listed', page: data, error };
   return error === null ? { kind: 'loading' } : { kind: 'failed', error };
 }
 
 /**
- * What the view lists, and whether it lists a search's matches: those while
- * a search is asked, else the open items. A search's answer to an earlier
- * query (`placeholder`) reads as loading, never as the typed query's.
+ * What the view lists: a search's matches while it is `searching`, else the
+ * project's. A search's answer to an earlier query or page (`placeholder`)
+ * reads as loading, never as the one asked.
  */
 export function shownListing(
+  searching: boolean,
   open: Pick<ResourceState<IssuesListed>, 'data' | 'status' | 'error'>,
   found: SearchState<IssuesListed>,
-): { listing: IssueListing; searching: boolean } {
-  const searching = found.busy || found.data !== undefined || found.error !== undefined;
+): IssueListing {
   if (!searching) {
-    return {
-      listing: issueListing(open.data, open.status === 'error' ? { error: open.error } : null),
-      searching,
-    };
+    return issueListing(open.data, open.status === 'error' ? { error: open.error } : null);
   }
   const data = found.placeholder ? undefined : found.data;
-  const failure = found.error === undefined ? null : { error: found.error };
-  return { listing: issueListing(data, failure), searching };
+  return issueListing(data, found.error === undefined ? null : { error: found.error });
 }
 
-/**
- * How the view counts a listing of `count` items: a search's matches, or the
- * open ones, which at the forge's cap are only its newest, so it says so
- * rather than read as all there are.
- */
-export function listedCount(words: IssueWords, count: number, searching: boolean): string {
-  if (searching) return plural(count, words.one, words.many);
-  return count >= ISSUE_LIST_LIMIT
-    ? `Newest ${count} open ${words.many}`
-    : plural(count, `open ${words.one}`, `open ${words.many}`);
+/** The state every match of a search is in: a work item's number finds it in any, whatever the filter. */
+export const matchedState = (
+  kind: IssueKind,
+  query: string,
+  state: IssueFilter['state'],
+): IssueFilter['state'] =>
+  kind === 'workItems' && searchedIssueId(query) !== null ? 'all' : state;
+
+/** How many items a listing has, on every page, in the `state` listed; past what the forge's pages reach, as "1,000+". */
+export function listedCount(
+  words: IssueWords,
+  { total, capped }: Pick<IssuePage, 'total' | 'capped'>,
+  state: IssueFilter['state'],
+): string {
+  const noun = total === 1 ? words.one : words.many;
+  const count = `${total.toLocaleString('en')}${capped ? '+' : ''}`;
+  return `${count} ${state === 'all' ? '' : `${state} `}${noun}`;
 }

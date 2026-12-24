@@ -7,8 +7,11 @@
 // task's `feature` branch, its one iteration naming that checkout's commits
 // (so review mode opens on it) and its checks only partly read: a build policy
 // that passed, and a statuses read that fails (connectForge.mjs checks how
-// review mode says so). A work-item query finds `FAKE_ADO_WORK_ITEMS`, each
-// readable with its comments, their types' states read, and every other read is empty.
+// review mode says so). A work-item query finds `FAKE_ADO_WORK_ITEMS`, then
+// `FAKE_ADO_BACKLOG`, up to its `$top`, but for two filters: those closed are
+// none, those assigned to the token's person the first alone. Each is readable
+// with its comments, their types' states and the project's tags read, and every
+// other read is empty.
 
 import { execFileSync } from 'node:child_process';
 import { createServer } from 'node:http';
@@ -40,7 +43,7 @@ const PR = {
   repository: { project: { id: 'smoke-project-id' } },
 };
 
-/** The work items every query finds; the first has a comment. */
+/** The first work items every query finds; the first has a comment. */
 export const FAKE_ADO_WORK_ITEMS = [
   {
     id: 11,
@@ -69,6 +72,30 @@ export const FAKE_ADO_WORK_ITEMS = [
     comments: [],
   },
 ];
+
+/** Older work items: enough for a second page of the Issues view. */
+export const FAKE_ADO_BACKLOG = Array.from({ length: 25 }, (_, i) => ({
+  id: 125 - i,
+  title: `Backlog work item ${125 - i}`,
+  type: 'User Story',
+  state: 'New',
+  author: 'Smoke',
+  prs: [],
+  description: '',
+  acceptanceCriteria: '',
+  comments: [],
+}));
+/** The project's tags. */
+const TAGS = ['design', 'later', 'smoke'].map((name) => ({ name }));
+
+/** The items a work-item query finds. */
+function queried(wiql) {
+  if (/\[System\.State\] IN /.test(wiql)) return [];
+  return wiql.includes('[System.AssignedTo] = @Me') ? workItems().slice(0, 1) : workItems();
+}
+
+/** Read when asked: a demo adds its own items. */
+const workItems = () => [...FAKE_ADO_WORK_ITEMS, ...FAKE_ADO_BACKLOG];
 
 /** The states of every type, as the Agile process has them. */
 const STATES = [
@@ -118,7 +145,7 @@ export function startFakeAdo({ checkout }) {
     sourceRefCommit: { commitId: tip('feature') },
     commonRefCommit: { commitId: tip('main') },
   });
-  const server = createServer((req, res) => {
+  const server = createServer(async (req, res) => {
     const json = (status, body) => {
       res.writeHead(status, {
         'content-type': 'application/json',
@@ -147,15 +174,24 @@ export function startFakeAdo({ checkout }) {
     } else if (/\/pullrequests\/\d+\/statuses$/i.test(path)) {
       json(500, { message: 'The smoke stand-in fails this read.' });
     } else if (/\/_apis\/wit\/wiql$/i.test(path)) {
-      json(200, { workItems: FAKE_ADO_WORK_ITEMS.map(({ id }) => ({ id })) });
+      let body = '';
+      for await (const chunk of req) body += chunk;
+      const top = Number(url.searchParams.get('$top') ?? Infinity);
+      json(200, {
+        workItems: queried(JSON.parse(body).query)
+          .slice(0, top)
+          .map(({ id }) => ({ id })),
+      });
+    } else if (/\/_apis\/wit\/tags$/i.test(path)) {
+      json(200, { count: TAGS.length, value: TAGS });
     } else if (/\/_apis\/wit\/workitemtypes$/i.test(path)) {
       json(200, { count: WORK_ITEM_TYPES.length, value: WORK_ITEM_TYPES });
     } else if (/\/_apis\/wit\/workitems$/i.test(path)) {
       const ids = (url.searchParams.get('ids') ?? '').split(',').map(Number);
-      const items = FAKE_ADO_WORK_ITEMS.filter((item) => ids.includes(item.id));
+      const items = workItems().filter((item) => ids.includes(item.id));
       json(200, { count: items.length, value: items.map((item) => rawWorkItem(item, origin)) });
     } else if (comments) {
-      const item = FAKE_ADO_WORK_ITEMS.find(({ id }) => id === Number(comments[1]));
+      const item = workItems().find(({ id }) => id === Number(comments[1]));
       const list = (item?.comments ?? []).map((c, i) => ({
         id: i + 1,
         text: c.text,

@@ -30,6 +30,7 @@ export { forgeAccessFor, UnsupportedForgeError } from './forgeAccess';
 export type { ForgeAccessOptions } from './forgeAccess';
 export {
   getIssue,
+  getIssueFilterOptions,
   getLinkedAdoWorkItem,
   getLinkedGithubIssue,
   getLinkedIssue,

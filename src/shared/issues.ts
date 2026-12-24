@@ -11,8 +11,18 @@ export interface IssueRef {
 /** The states that end a work item in Azure DevOps' default processes, for where its own process can't be read. */
 export const ADO_CLOSED_STATES: readonly string[] = ['Closed', 'Removed', 'Done'];
 
-/** The most issues or work items a listing holds: the newest. */
+/** The most issues or work items the new-task dialog's picker lists at a time. */
 export const ISSUE_LIST_LIMIT = 20;
+
+/** How many issues or work items a page of the Issues view lists. */
+export const ISSUE_PAGE_SIZE = 25;
+
+/** The most a listing's pages reach on either forge: GitHub's search refuses
+ *  a page past its first 1,000 matches. */
+export const ISSUE_RESULT_CAP = 1000;
+
+/** The last page there can be. */
+export const ISSUE_PAGE_MAX = ISSUE_RESULT_CAP / ISSUE_PAGE_SIZE;
 
 /** A GitHub label or an Azure DevOps tag. */
 export interface IssueLabel {
@@ -59,6 +69,67 @@ export interface IssueSummary extends IssueRef {
   createdAt: string;
   /** The PRs linked to it, newest first; null when they couldn't be read. */
   pullRequests: IssuePr[] | null;
+}
+
+/** `me`: whose login or token Dash reads the forge with; `none`: nobody. */
+export type PersonFilter = 'anyone' | 'me' | 'none' | { name: string };
+
+/** What a listing leaves out: an item passes every part of it. */
+export interface IssueFilter {
+  state: 'open' | 'closed' | 'all';
+  assignee: PersonFilter;
+  author: PersonFilter;
+  /** All of them on the item. */
+  labels: string[];
+  /** The work item's type; null for any, as on GitHub. */
+  kind: string | null;
+}
+
+export const DEFAULT_ISSUE_FILTER: Readonly<IssueFilter> = {
+  state: 'open',
+  assignee: 'anyone',
+  author: 'anyone',
+  labels: [],
+  kind: null,
+};
+
+/** What a project's items can be filtered by. */
+export interface IssueFilterOptions {
+  labels: IssueLabel[];
+  /** Why the labels couldn't be read, where the rest could. */
+  labelsFailed?: string;
+  /** Who can be picked by name; none on Azure DevOps, which lists nobody. */
+  people: string[];
+  /** The work item types; none on GitHub. */
+  kinds: string[];
+}
+
+/** What a listing asks for: a page (from 1) of a project's items that `filter`
+ *  lets through and `query`, unless empty, matches. */
+export interface IssueAsk {
+  query: string;
+  filter: IssueFilter;
+  page: number;
+}
+
+/** One page of a project's issues or work items; none past the last. */
+export interface IssuePage {
+  issues: IssueSummary[];
+  /** How many there are on every page together, at most `ISSUE_RESULT_CAP`. */
+  total: number;
+  /** The forge has more than `total`, which no page reaches. */
+  capped: boolean;
+}
+
+/** The number a search names an item by ("123" or "#123"); null for text to match. */
+export function searchedIssueId(query: string): number | null {
+  const id = query.trim().match(/^#?(\d+)$/)?.[1];
+  return id === undefined ? null : parseInt(id, 10);
+}
+
+/** How many pages `total` items take: one when there are none. */
+export function issuePageCount(total: number): number {
+  return Math.max(1, Math.ceil(total / ISSUE_PAGE_SIZE));
 }
 
 export interface IssueComment {

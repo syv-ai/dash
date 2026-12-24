@@ -1,7 +1,12 @@
 import {
   ADO_CLOSED_STATES,
+  ISSUE_PAGE_SIZE,
+  ISSUE_RESULT_CAP,
+  type IssueAsk,
   type IssueComment,
   type IssueDetail,
+  type IssueFilterOptions,
+  type IssuePage,
   type IssuePhase,
   type IssuePr,
   type IssueSummary,
@@ -19,22 +24,70 @@ import {
   searchAdoWorkItemIds,
   workItemText,
   type AdoAccess,
-  type EndedStates,
   type RawWorkItem,
 } from './adoApi';
+import { adoFilterConditions, type EndedStates } from './adoIssueFilter';
 import { forgeColor } from './forgeColor';
 import { adoTextAsMarkdown } from './htmlToMarkdown';
 
 /** How many of a work item's comments a detail carries: the newest. */
 const COMMENTS_SHOWN = 50;
 
-/** The project's open work items, or those matching `query`, most recently changed first. */
-export async function listAdoWorkItems(config: AdoAccess, query: string): Promise<IssueSummary[]> {
+/** The longest a listing's conditions get: Azure DevOps refuses a query over
+ *  32,000 characters, the rest of ours included. */
+const MAX_CONDITION_CHARS = 30_000;
+
+/** A page of the project's work items a filter and a query let through, newest first.
+ *  Azure DevOps answers a query with the ids alone, all at once: the page is a cut of them. */
+export async function listAdoWorkItems(
+  config: AdoAccess,
+  { query, filter, page }: IssueAsk,
+): Promise<IssuePage> {
   const states = await projectStates(config);
-  const ids = await searchAdoWorkItemIds(config, query, states?.ended);
-  if (ids.length === 0) return [];
-  const items = await readAdoWorkItems(config, ids);
-  return items.map((raw) => workItemSummary(raw, config, states));
+  const found = await searchAdoWorkItemIds(config, query, {
+    conditions: adoFilterConditions(
+      filter,
+      states?.ended ?? [],
+      MAX_CONDITION_CHARS - query.length,
+    ),
+    newestBy: 'System.CreatedDate',
+    // One past the cap, which says whether there are more.
+    top: ISSUE_RESULT_CAP + 1,
+  });
+  const reached = found.slice(0, ISSUE_RESULT_CAP);
+  const ids = reached.slice((page - 1) * ISSUE_PAGE_SIZE, page * ISSUE_PAGE_SIZE);
+  const items = ids.length === 0 ? [] : await readAdoWorkItems(config, ids);
+  return {
+    issues: items.map((raw) => workItemSummary(raw, config, states)),
+    total: reached.length,
+    capped: found.length > reached.length,
+  };
+}
+
+/** What the project's work items can be filtered by: its tags and its types,
+ *  either offered where only the other can't be read. Azure DevOps has no list
+ *  of the people in a project's work items. */
+export async function readAdoIssueFilterOptions(config: AdoAccess): Promise<IssueFilterOptions> {
+  const [tags, states] = await Promise.allSettled([
+    adoRequest(config, `${adoProjectSegment(config)}/_apis/wit/tags`) as Promise<{
+      value: { name: string }[];
+    }>,
+    projectStates(config),
+  ]);
+  const types = states.status === 'fulfilled' ? states.value?.byType : undefined;
+  if (tags.status === 'rejected' && !types) throw tags.reason;
+  const byName = (a: string, b: string) => a.localeCompare(b);
+  return {
+    labels: (tags.status === 'fulfilled' ? tags.value.value : [])
+      .map(({ name }) => name)
+      // WIQL reads one that starts with @ as a macro, so no query can ask for it.
+      .filter((name) => !name.startsWith('@'))
+      .sort(byName)
+      .map((name) => ({ name, color: null })),
+    ...(tags.status === 'rejected' && { labelsFailed: (tags.reason as Error).message }),
+    people: [],
+    kinds: [...(types?.keys() ?? [])].sort(byName),
+  };
 }
 
 /** A work item with its text in Markdown and its newest comments, oldest first. */

@@ -4,12 +4,19 @@
  * settles and on its refresh; an item's text each time its row expands, and
  * a linked item the listing lacks as its card shows.
  *
- * | resource      | key             | from main    |
- * | `issueList`   | project, query  | `issue:list` |
- * | `issueDetail` | project, id     | `issue:get`  |
+ * | resource             | key                          | from main             |
+ * | `issueList`          | project, filter, query, page | `issue:list`          |
+ * | `issueDetail`        | project, id                  | `issue:get`           |
+ * | `issueFilterOptions` | project                      | `issue:filterOptions` |
  */
 import { create } from 'zustand';
-import type { IssueDetail, IssueSummary } from '@shared/issues';
+import {
+  issuePageCount,
+  type IssueAsk,
+  type IssueDetail,
+  type IssueFilterOptions,
+  type IssuePage,
+} from '@shared/issues';
 import type { ConnectionNeeded } from '@shared/pr';
 import { connectionNeededFor } from '@shared/forgeConnection';
 import { addForgeLists, heldList, standingOffer } from '@renderer/state/projects';
@@ -23,11 +30,13 @@ import {
   type Unsubscribe,
 } from '@renderer/platform';
 
-/** A project's open items (an empty query), or those matching the query. */
-export interface IssueListKey {
+/** A page of a project's listing. */
+export interface IssueListKey extends IssueAsk {
   projectId: string;
-  query: string;
 }
+
+/** A listing whatever its page: what a turned page is a page of. */
+type ListingOf = Omit<IssueListKey, 'page'>;
 
 /** One of a project's items. */
 export interface IssueKey {
@@ -35,20 +44,37 @@ export interface IssueKey {
   id: number;
 }
 
-/** A listing: the items, in the forge's order, or the fix the person has to make
+/** A page of a listing: its items, in the forge's order, or the fix the person has to make
  *  first (a forge CLI to sign in, a token to reconnect), as the PR lists hold it. */
-export type IssuesListed = IssueSummary[] | { unreachable: ConnectionNeeded };
+export type IssuesListed = IssuePage | { unreachable: ConnectionNeeded };
 
-/** Per project and query: its items (`IssuesListed`). */
+const listingId = ({ projectId, filter, query }: ListingOf): string =>
+  [projectId, JSON.stringify(filter), query].join('\0');
+
+/** Per listing, the ask made last for any of its pages. Answers can land out of
+ *  order, so only this one's counts them: an older one tells of an older listing. */
+const newestAsk = new Map<string, symbol>();
+
+/** Per project, filter, query and page: its items (`IssuesListed`). */
 export const issueList: Resource<IssueListKey, IssuesListed> = createResource({
   name: 'issueList',
-  key: ({ projectId, query }) => `${projectId}\0${query}`,
+  key: (key) => `${listingId(key)}\0${key.page}`,
   // Listed again each time the view starts showing it, the last listing staying meanwhile.
   staleMs: 0,
-  fetch: async (key) => {
+  fetch: async (key, signal) => {
+    const listing = listingId(key);
+    const ask = Symbol(listing);
+    newestAsk.set(listing, ask);
     const reply = await ipc().invoke('issue:list', key);
+    const newest = newestAsk.get(listing) === ask;
+    if (newest) newestAsk.delete(listing);
     const unreachable = reply.success ? null : connectionNeededFor(reply.code);
-    return unreachable ? { unreachable } : unwrap(reply);
+    if (unreachable) return { unreachable };
+    const page = unwrap(reply);
+    // Here, not on a change of the page's data: an answer equal to the last
+    // changes nothing there, yet can be news to a page turned to meanwhile.
+    if (newest && !signal.aborted) countPages(key, issuePageCount(page.total));
+    return page;
   },
 });
 
@@ -61,6 +87,20 @@ export const issueDetail: Resource<IssueKey, IssueDetail> = createResource({
   fetch: (key) => request('issue:get', key),
 });
 
+/** Per project: what its items can be filtered by. */
+export const issueFilterOptions: Resource<string, IssueFilterOptions> = createResource({
+  name: 'issueFilterOptions',
+  key: (projectId) => projectId,
+  fetch: (projectId) => request('issue:filterOptions', { projectId }),
+});
+
+/** Read the options again if some couldn't be: that answer counts as a success,
+ *  so nothing else asks again before a refresh. */
+export function recoverFilterOptions(projectId: string): void {
+  if (issueFilterOptions.get(projectId).data?.labelsFailed)
+    issueFilterOptions.invalidate(projectId);
+}
+
 /** An item's text, read now (or joining the read under way): a fetch superseded meanwhile (a refresh) is joined anew. */
 export async function issueText(key: IssueKey): Promise<IssueDetail> {
   try {
@@ -71,10 +111,11 @@ export async function issueText(key: IssueKey): Promise<IssueDetail> {
   }
 }
 
-/** List the project's items for `query` again, and read again the text of each
- *  item whose card takes it: unfolded, or not listed. */
+/** List the page again, and read again what the filters offer and the text of
+ *  each item whose card takes it: unfolded, or not listed. */
 export function refreshIssues(key: IssueListKey): void {
   void issueList.refresh(key);
+  issueFilterOptions.invalidate(key.projectId);
   issueDetail.invalidate((item) => item.projectId === key.projectId);
 }
 
@@ -85,21 +126,37 @@ export function refreshIssues(key: IssueListKey): void {
  */
 export const installIssueForgeLists = (): Unsubscribe =>
   addForgeLists({
-    held: (projectId) =>
-      issueList
+    held: (projectId) => [
+      ...issueList
         .keys(
           (key) =>
             key.projectId === projectId &&
             (issueList.subscribed(key) || standingOffer(issueList.get(key).data) !== null),
         )
         .map((key) => heldList(issueList, key)),
+      ...(issueFilterOptions.subscribed(projectId)
+        ? [heldList(issueFilterOptions, projectId)]
+        : []),
+    ],
     connectionChanged: (projectId) => {
       issueList.clear((key) => key.projectId === projectId);
+      issueFilterOptions.clear(projectId);
       issueDetail.invalidate((item) => item.projectId === projectId);
     },
   });
 
 type IdsByTask = Readonly<Record<string, readonly number[]>>;
+
+/** The page a task's view was turned to. */
+interface TurnedPage {
+  /** The listing it is a page of. */
+  of: ListingOf;
+  /** As asked for: it can lie past the listing's end since. */
+  page: number;
+  /** How many the listing has by the answer to the newest ask for any page of it, as each
+   *  page's own answer is as old as its last read. */
+  pages: number;
+}
 
 interface IssueRowsState {
   /** Per task, the items whose rows show their text, by id. The view's only
@@ -107,9 +164,15 @@ interface IssueRowsState {
   expanded: IdsByTask;
   /** Per task, the items whose text is on its way into its prompt, by id. */
   adding: IdsByTask;
+  /** Per task, the page its view was last turned to. */
+  turned: Readonly<Record<string, TurnedPage>>;
 }
 
-export const useIssueRows = create<IssueRowsState>(() => ({ expanded: {}, adding: {} }));
+export const useIssueRows = create<IssueRowsState>(() => ({
+  expanded: {},
+  adding: {},
+  turned: {},
+}));
 
 const NONE: readonly number[] = [];
 
@@ -120,6 +183,48 @@ export const expandedIssues = (s: IssueRowsState, taskId: string): readonly numb
 /** The ids of the items whose text is on its way into the task's prompt. */
 export const addingIssues = (s: IssueRowsState, taskId: string): readonly number[] =>
   s.adding[taskId] ?? NONE;
+
+/**
+ * The page a view turned to `turned` shows of `listing`, and of how many: the
+ * last there is where items closed since leave the page asked for past it.
+ * Undefined where it was turned in another listing: it shows this one's first.
+ */
+export function turnedPage(
+  turned: TurnedPage | undefined,
+  listing: ListingOf,
+): { page: number; pages: number } | undefined {
+  if (!turned || listingId(turned.of) !== listingId(listing)) return undefined;
+  return { page: Math.min(turned.page, turned.pages), pages: turned.pages };
+}
+
+/** Turn the task's view to `page` of a listing's `pages`. */
+export function turnPage(taskId: string, of: ListingOf, page: number, pages: number): void {
+  useIssueRows.setState((s) => ({ turned: { ...s.turned, [taskId]: { of, page, pages } } }));
+}
+
+/** Every view on the project's items starts on the first page again. */
+export function forgetPages(projectId: string): void {
+  useIssueRows.setState((s) => ({
+    turned: Object.fromEntries(
+      Object.entries(s.turned).filter(([, turned]) => turned.of.projectId !== projectId),
+    ),
+  }));
+}
+
+/** Keep `pages`, by an answer for one of its pages, for the views turned in the listing. */
+function countPages(listing: ListingOf, pages: number): void {
+  const { turned } = useIssueRows.getState();
+  const recounted = Object.entries(turned).filter(
+    ([, t]) => listingId(t.of) === listingId(listing) && t.pages !== pages,
+  );
+  if (recounted.length === 0) return;
+  useIssueRows.setState({
+    turned: {
+      ...turned,
+      ...Object.fromEntries(recounted.map(([taskId, t]) => [taskId, { ...t, pages }])),
+    },
+  });
+}
 
 /** `ids` with `id` in it, or out of it. */
 const withId = (ids: readonly number[], id: number, on: boolean): readonly number[] =>

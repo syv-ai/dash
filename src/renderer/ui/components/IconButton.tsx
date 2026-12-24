@@ -22,6 +22,9 @@ interface IconButtonProps extends Omit<React.ComponentProps<'button'>, 'title'> 
   disabled?: boolean;
   /** A toggle that is on (or the current item in a rail); undefined for a plain button. */
   pressed?: boolean;
+  /** How many of something it stands for (the filters set), after its icon; 0
+   *  shows none. Its `title` says of what. */
+  count?: number;
   children: React.ReactNode;
 }
 
@@ -67,6 +70,7 @@ export function IconButton({
   className,
   disabled = false,
   pressed,
+  count = 0,
   children,
   ...rest
 }: IconButtonProps) {
@@ -85,12 +89,14 @@ export function IconButton({
         className={cn(
           variantStyles[variant],
           pressed && pressedTint,
+          count > 0 && 'w-auto gap-1 px-1.5',
           disabled && DISABLED,
           className,
         )}
         {...rest}
       >
         {children}
+        {count > 0 && <span className="text-xs tabular-nums">{count}</span>}
       </Button>
     </Tooltip>
   );

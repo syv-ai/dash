@@ -12,3 +12,8 @@ A `release-notes/<version>.md` is what the What's-new dialog shows, and the GitH
 - `## What changed`: free Markdown, for the GitHub release only; the app doesn't show it.
 
 Lengths count the text as shown, without inline code's backticks. `releaseNotes.test.ts` fails on a file that breaks any of these.
+
+- **Issues:** Cards show label and state colours, linked PRs, who opened them and when, and unfold smoothly.
+- **Issues:** The list pages through all open issues or work items, no longer only the newest 20.
+- **Issues:** Filter the list by state, assignee, author, label or type; each project keeps its filters.
+- **Issues:** An Azure DevOps search by title finds open work items only, unless the state filter says otherwise.

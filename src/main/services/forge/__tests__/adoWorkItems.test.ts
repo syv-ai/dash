@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { DEFAULT_ISSUE_FILTER, type IssueFilter } from '@shared/issues';
 import type * as AdoWorkItems from '../adoWorkItems';
 import '../adoWorkItems';
 
@@ -8,6 +9,9 @@ const config = {
   auth: { kind: 'pat' as const, pat: 'p' },
 };
 const PROJECT = 'https://dev.azure.com/org/My%20Proj';
+
+/** The first page of the open work items. */
+const OPEN = { query: '', filter: DEFAULT_ISSUE_FILTER, page: 1 };
 
 /** The URLs asked, past the organization, and the WIQL sent. */
 let asked: string[];
@@ -65,12 +69,14 @@ const TYPES = {
 
 let listAdoWorkItems: typeof AdoWorkItems.listAdoWorkItems;
 let getAdoWorkItemDetail: typeof AdoWorkItems.getAdoWorkItemDetail;
+let readAdoIssueFilterOptions: typeof AdoWorkItems.readAdoIssueFilterOptions;
 beforeEach(async () => {
   asked = [];
   queries = [];
   // A project's states are kept once read: each test starts with none.
   vi.resetModules();
-  ({ listAdoWorkItems, getAdoWorkItemDetail } = await import('../adoWorkItems'));
+  ({ listAdoWorkItems, getAdoWorkItemDetail, readAdoIssueFilterOptions } =
+    await import('../adoWorkItems'));
 });
 afterEach(() => vi.unstubAllGlobals());
 
@@ -82,7 +88,7 @@ describe('listAdoWorkItems', () => {
       'My%20Proj/_apis/wit/wiql': { workItems: [{ id: item.id }] },
       'My%20Proj/_apis/wit/workitems?': { value: [item] },
     });
-    return (await listAdoWorkItems(config, ''))[0]!;
+    return (await listAdoWorkItems(config, OPEN)).issues[0]!;
   };
 
   it('gives a work item with its people, date, uncoloured tags and its state as its process colours it', async () => {
@@ -106,6 +112,86 @@ describe('listAdoWorkItems', () => {
     });
   });
 
+  describe('in pages', () => {
+    /** Pages of a query that finds `count` work items, 1 the newest. */
+    const paged = (count: number) => {
+      const ids = Array.from({ length: count }, (_, i) => i + 1);
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(async (url: string) => {
+          const { pathname, searchParams } = new URL(url);
+          asked.push(pathname);
+          const read = (searchParams.get('ids') ?? '').split(',').map(Number);
+          const top = Number(searchParams.get('$top') ?? Infinity);
+          const answer = pathname.endsWith('/wiql')
+            ? { workItems: ids.slice(0, top).map((id) => ({ id })) }
+            : { value: pathname.endsWith('/workitems') ? read.map((id) => workItem(id, 'x')) : [] };
+          return new Response(JSON.stringify(answer), {
+            headers: { 'content-type': 'application/json' },
+          });
+        }),
+      );
+      return async (page: number) => {
+        const { issues, ...rest } = await listAdoWorkItems(config, { ...OPEN, page });
+        return { ids: issues.map((i) => i.id), ...rest };
+      };
+    };
+
+    it('cuts the page asked for out of what the query found', async () => {
+      const page = paged(54);
+      expect((await page(1)).ids).toEqual(Array.from({ length: 25 }, (_, i) => i + 1));
+      expect(await page(3)).toEqual({ ids: [51, 52, 53, 54], total: 54, capped: false });
+    });
+
+    it('answers a page past the last with none and the count, reading no item', async () => {
+      expect(await paged(50)(3)).toEqual({ ids: [], total: 50, capped: false });
+      expect(asked.filter((path) => path.endsWith('/workitems'))).toEqual([]);
+    });
+
+    it('counts no more than its pages reach, saying there are more', async () => {
+      expect(await paged(1000)(40)).toMatchObject({ total: 1000, capped: false });
+      expect(await paged(4000)(40)).toMatchObject({ total: 1000, capped: true });
+    });
+  });
+
+  /** The conditions of the query for what `over` lets through and `query` matches. */
+  const conditions = async (over: Partial<IssueFilter>, query = '') => {
+    serve({ 'My%20Proj/_apis/wit/wiql': { workItems: [] } });
+    queries = [];
+    await listAdoWorkItems(config, {
+      ...OPEN,
+      filter: { ...DEFAULT_ISSUE_FILTER, ...over },
+      query,
+    });
+    return queries.map(
+      (q) => q.match(/WHERE \[System\.TeamProject\] = @project(?: AND )?(.*) ORDER BY/)![1],
+    );
+  };
+
+  it.each<[Partial<IssueFilter>, string]>([
+    [{}, ''],
+    [{ assignee: 'me' }, '[System.AssignedTo] = @Me'],
+    [{ assignee: 'none' }, "[System.AssignedTo] = ''"],
+    [{ author: 'me' }, '[System.CreatedBy] = @Me'],
+    [{ author: { name: "O'Hara" } }, "[System.CreatedBy] = 'O''Hara'"],
+    [{ labels: ["it's", 'ui'] }, "[System.Tags] CONTAINS 'it''s' AND [System.Tags] CONTAINS 'ui'"],
+    [{ kind: 'User Story' }, "[System.WorkItemType] = 'User Story'"],
+  ])('asks for what the filter %j lets through', async (over, wiql) => {
+    expect(await conditions({ state: 'all', ...over })).toEqual([wiql]);
+  });
+
+  it('keeps a title search to the filter, and an id to none of it', async () => {
+    expect(await conditions({ state: 'all', assignee: 'me' }, 'crash')).toEqual([
+      "[System.AssignedTo] = @Me AND [System.Title] CONTAINS 'crash'",
+    ]);
+    expect((await conditions({ assignee: 'me' }, '#12'))[0]).toBe('[System.Id] = 12');
+  });
+
+  it('lists the newest created first', async () => {
+    await listing(workItem(3, 'One'));
+    expect(queries[0]).toMatch(/ORDER BY \[System\.CreatedDate\] DESC$/);
+  });
+
   it("reads where a state stands from its own type's process, not from its name", async () => {
     const phaseOf = async (type: string, state: string) =>
       (await listing(workItem(3, 'x', { 'System.WorkItemType': type, 'System.State': state })))
@@ -117,15 +203,30 @@ describe('listAdoWorkItems', () => {
     expect(await phaseOf('Task', 'Unheard of')).toBe('active');
   });
 
-  /** Whether the open listing's WIQL lets through an item of `type` in `state`. */
-  const listsOpen = (type: string, state: string): boolean => {
-    const where = queries[0]!.match(/@project AND (.*) ORDER BY/)![1]!;
-    const holds = (test: string): boolean => {
-      const [, field, not, names] = test.match(/\[System\.(\w+)\] (NOT )?IN \((.*?)\)/)!;
-      const listed = names!.split(', ').includes(`'${field === 'State' ? state : type}'`);
-      return listed !== Boolean(not);
-    };
-    return where.split(' AND ').every((clause) => clause.split(' OR ').some(holds));
+  /** Whether the WIQL for items in `state` lets through an item of `type` standing at `at`. */
+  const passes = (wiql: string, type: string, at: string): boolean => {
+    const where = wiql.match(/@project AND (.*) ORDER BY/)![1]!;
+    const script = where
+      .replace(/\[System\.(\w+)\] (NOT )?IN \((.*?)\)/g, (_, field, not, names: string) => {
+        const listed = names.split(', ').includes(`'${field === 'State' ? at : type}'`);
+        return String(listed !== Boolean(not));
+      })
+      .replace(/ AND /g, ' && ')
+      .replace(/ OR /g, ' || ');
+    expect(script).toMatch(/^(?:true|false|&&|\|\||[() ])+$/);
+    return new Function(`return ${script}`)() as boolean;
+  };
+  /** Whether the open listing has such an item; the closed one must have it exactly when not. */
+  const listsOpen = async (type: string, at: string): Promise<boolean> => {
+    queries = [];
+    await listAdoWorkItems(config, OPEN);
+    await listAdoWorkItems(config, {
+      ...OPEN,
+      filter: { ...DEFAULT_ISSUE_FILTER, state: 'closed' },
+    });
+    const [open, closed] = queries.map((wiql) => passes(wiql, type, at));
+    expect(closed).toBe(!open);
+    return open!;
   };
 
   it("leaves out the items in a state that ends their own type, not another's of the same name", async () => {
@@ -148,13 +249,17 @@ describe('listAdoWorkItems', () => {
         { name: 'Unread' },
       ],
     });
-    const open = (type: string, states: string[]) => states.filter((s) => listsOpen(type, s));
-    expect(open('Bug', ['Active', 'Closed'])).toEqual(['Active']);
-    expect(open('Task', ['Active', 'Closed'])).toEqual(['Active']);
-    expect(open('Door', ['Closed', 'Sold'])).toEqual(['Closed']);
+    const open = async (type: string, states: string[]) => {
+      const listed: string[] = [];
+      for (const at of states) if (await listsOpen(type, at)) listed.push(at);
+      return listed;
+    };
+    expect(await open('Bug', ['Active', 'Closed'])).toEqual(['Active']);
+    expect(await open('Task', ['Active', 'Closed'])).toEqual(['Active']);
+    expect(await open('Door', ['Closed', 'Sold'])).toEqual(['Closed']);
     // By the default processes' names, for a type whose states weren't read.
-    expect(open('Unread', ['Active', 'Closed', 'Done'])).toEqual(['Active']);
-    expect(open('Unheard of', ['Active', 'Removed'])).toEqual(['Active']);
+    expect(await open('Unread', ['Active', 'Closed', 'Done'])).toEqual(['Active']);
+    expect(await open('Unheard of', ['Active', 'Removed'])).toEqual(['Active']);
   });
 
   it('keeps its query within the 32K characters Azure DevOps takes, however many types there are', async () => {
@@ -164,8 +269,22 @@ describe('listAdoWorkItems', () => {
     }));
     await listing(workItem(3, 'One'), { value });
     expect(queries[0]!.length).toBeLessThan(32_000);
-    expect(listsOpen('Task', 'Active')).toBe(true);
-    expect(listsOpen('Task', 'Closed')).toBe(false);
+    expect(await listsOpen('Task', 'Active')).toBe(true);
+    expect(await listsOpen('Task', 'Closed')).toBe(false);
+  });
+
+  it('leaves room in those characters for the labels and people asked for too', async () => {
+    const value = Array.from({ length: 90 }, (_, i) => ({
+      name: `Type ${i} ${'x'.repeat(100)}`,
+      states: [{ name: `Ended ${i}`, category: 'Completed' }],
+    }));
+    await listing(workItem(3, 'One'), { value });
+    expect(queries[0]).toContain('Type 89');
+    const labels = Array.from({ length: 12 }, (_, i) => `${i}${'y'.repeat(398)}`);
+    const filter: IssueFilter = { ...DEFAULT_ISSUE_FILTER, labels, assignee: 'me', author: 'me' };
+    await listAdoWorkItems(config, { ...OPEN, filter });
+    expect(queries[1]).toContain(labels[11]);
+    expect(queries[1]!.length).toBeLessThan(32_000);
   });
 
   it("goes by the default processes' closed states, uncoloured, when the types can't be read", async () => {
@@ -203,6 +322,37 @@ describe('listAdoWorkItems', () => {
         state: null,
       },
     ]);
+  });
+});
+
+describe('readAdoIssueFilterOptions', () => {
+  it("offers the project's tags that a query can name, and its types", async () => {
+    serve({
+      'My%20Proj/_apis/wit/tags': { value: [{ name: 'ui' }, { name: '@later' }, { name: 'auth' }] },
+      'My%20Proj/_apis/wit/workitemtypes': TYPES,
+    });
+    expect(await readAdoIssueFilterOptions(config)).toEqual({
+      labels: [
+        { name: 'auth', color: null },
+        { name: 'ui', color: null },
+      ],
+      people: [],
+      kinds: ['Risk', 'Task'],
+    });
+  });
+});
+
+describe('readAdoIssueFilterOptions, its tags refused', () => {
+  it('still offers the types, saying why there are no tags', async () => {
+    serve({ 'My%20Proj/_apis/wit/workitemtypes': TYPES });
+    const options = await readAdoIssueFilterOptions(config);
+    expect(options).toMatchObject({ labels: [], kinds: ['Risk', 'Task'] });
+    expect(options.labelsFailed).toBeTruthy();
+  });
+
+  it("fails where the types can't be read either", async () => {
+    serve({});
+    await expect(readAdoIssueFilterOptions(config)).rejects.toMatchObject({ status: 404 });
   });
 });
 
