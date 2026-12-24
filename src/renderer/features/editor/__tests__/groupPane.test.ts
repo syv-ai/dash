@@ -122,6 +122,8 @@ describe('an editor group pane', () => {
     const modified = { focus: vi.fn() };
     const mounted = focusTargetExtension().attach({ modified } as never, {
       holder: groupHolder('t1', 0),
+      previewing: false,
+      cover: { current: null },
     });
     expect(own()).toBe(true);
     expect(modified.focus).toHaveBeenCalledOnce();

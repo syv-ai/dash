@@ -10,6 +10,7 @@ import {
   openTab,
   parseLayout,
   pinTab,
+  renderTab,
   reopenTab,
   retainTabs,
   serializeLayout,
@@ -43,8 +44,6 @@ export interface Shown {
   nonce: number;
   /** Lines to scroll to and highlight, in the source. */
   lines: LineRange | null;
-  /** Open rendered (a Markdown or HTML file shown without lines or `--source`). */
-  rendered: boolean;
   /** The sidebar has put it on screen (expanded, the list folded); until
    *  then it waits for its task to be the one open. */
   onScreen: boolean;
@@ -75,6 +74,8 @@ interface EditorTabsState {
   /** Open the tab closed last again, in its group. */
   reopen(key: string): void;
   pin(key: string, group: GroupIndex, path: string): void;
+  /** The person's own pick for the tab: rendered, or its source. */
+  setRendered(key: string, group: GroupIndex, path: string, rendered: boolean): void;
   retain(key: string, keep: (path: string, preview: boolean) => boolean): void;
   focusGroup(key: string, group: GroupIndex): void;
   /** Open `path` in the focused group (as its preview unless `opts` say how), and reveal `range` there. */
@@ -85,7 +86,8 @@ interface EditorTabsState {
   /** Per workspace: the file `dashctl show` put there last, while it is open. */
   shown: Record<string, Shown>;
   /** Show `path` in the workspace's focused group, as its preview tab (the
-   *  next file shown takes its place unless the person kept it). */
+   *  next file shown takes its place unless the person kept it), rendered or
+   *  in its source until the person says otherwise. */
   show(key: string, path: string, opts: { lines: LineRange | null; rendered: boolean }): void;
   /** The sidebar has put the workspace's shown file on screen. */
   markShownOnScreen(key: string, nonce: number): void;
@@ -151,11 +153,11 @@ export const useEditorTabs = create<EditorTabsState>((set, get) => {
     shown: {},
     show: (key, path, { lines, rendered }) => {
       get().load(key, true);
-      update(key, (l) => openTab(l, path, { preview: true }));
+      update(key, (l) => openTab(l, path, { preview: true, as: rendered ? 'rendered' : 'source' }));
       set((s) => ({
         shown: {
           ...s.shown,
-          [key]: { path, nonce: ++nonce, lines, rendered, onScreen: false },
+          [key]: { path, nonce: ++nonce, lines, onScreen: false },
         },
       }));
     },
@@ -182,10 +184,13 @@ export const useEditorTabs = create<EditorTabsState>((set, get) => {
       update(key, (l) => reopenTab(l, last.group, last.path));
     },
     pin: (key, group, path) => update(key, (l) => pinTab(l, group, path)),
+    setRendered: (key, group, path, rendered) =>
+      update(key, (l) => renderTab(l, group, path, rendered)),
     retain: (key, keep) => update(key, (l) => retainTabs(l, keep)),
     focusGroup: (key, group) => update(key, (l) => focusGroup(l, group)),
     openAt: (key, path, range, opts = { preview: true }) => {
-      update(key, (l) => openTab(l, path, opts));
+      // A preview would hide the range.
+      update(key, (l) => openTab(l, path, { ...opts, as: 'source' }));
       track('file_opened');
       const group = (get().layouts[key] ?? EMPTY_LAYOUT).focused;
       set({ reveal: { key, group, path, range, nonce: ++nonce } });

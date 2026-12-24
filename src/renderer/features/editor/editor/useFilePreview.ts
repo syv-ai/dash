@@ -1,16 +1,17 @@
 import { useState } from 'react';
 import { storage } from '@renderer/platform';
-import type { Shown } from '../editorTabsStore';
+import type { TabMode } from '../tabs/editorLayout';
+import type { EditorView } from '../types';
 import { RENDERED_MARKDOWN } from './editorPrefs';
 import { previewKind, type PreviewKind } from './previewDocument';
 
 interface FilePreviewInput {
   filePath: string;
-  /** Set while this is the file `dashctl show` put here last: its own choice wins. */
-  show: Pick<Shown, 'nonce' | 'rendered'> | null;
-  /** What an open pointing into the source asks to reveal (a line's request, a comment), null for
-   *  none: the preview would hide it. A new one shows the source. */
-  target: string | number | null;
+  view: EditorView;
+  /** How the tab shows its file, where its open or the person said. */
+  mode: TabMode | null;
+  /** The person's own pick for the tab. */
+  onRendered(on: boolean): void;
 }
 
 interface FilePreview {
@@ -21,44 +22,36 @@ interface FilePreview {
 }
 
 /**
- * Whether a pane shows its file rendered. A Markdown file opens as the person
- * last chose for any of them; an HTML file, in its source.
+ * Whether a pane shows its file rendered: as its tab says, else a Markdown
+ * file of the working tree as the person last chose for any of them. A commit
+ * or a PR opens in the source, where its changes are.
  */
-export function useFilePreview({ filePath, show, target }: FilePreviewInput): FilePreview {
+export function useFilePreview({
+  filePath,
+  view,
+  mode,
+  onRendered,
+}: FilePreviewInput): FilePreview {
   const kind = previewKind(filePath);
-  const showNonce = show?.nonce ?? null;
-  // Read from storage as the file opens, not held: the other editor group may have changed it.
-  const opensRendered = () =>
-    show ? show.rendered && kind !== null : kind === 'markdown' && storage.get(RENDERED_MARKDOWN);
+  const standing = kind === 'markdown' && view.kind === 'working';
 
-  // State adjusted as the file, the show or the target changes, in the render that sees it.
-  const [state, setState] = useState(() => ({
-    filePath,
-    showNonce,
-    target,
-    on: target === null && opensRendered(),
-  }));
-  let now = state;
-  if (state.filePath !== filePath || state.showNonce !== showNonce || state.target !== target) {
-    // A show that ended (another file was shown) leaves the file as it is.
-    const opened =
-      state.filePath !== filePath || (showNonce !== null && state.showNonce !== showNonce);
-    const aimed = target !== null && state.target !== target;
-    now = {
-      filePath,
-      showNonce,
-      target,
-      on: aimed ? false : opened ? opensRendered() : state.on,
-    };
-    setState(now);
+  // Read as a file opens, not followed: a toggle in the other group leaves the file beside it.
+  const opened = `${filePath}\0${mode === null}`;
+  const readChoice = () => ({ opened, on: storage.get(RENDERED_MARKDOWN) });
+  const [held, setHeld] = useState(readChoice);
+  let choice = held;
+  if (held.opened !== opened) {
+    choice = readChoice();
+    setHeld(choice);
   }
 
   return {
     kind,
-    previewing: now.on,
+    previewing: kind !== null && (mode?.rendered ?? (standing && choice.on)),
     setPreviewing: (on) => {
-      setState({ ...now, on });
-      if (kind === 'markdown') storage.set(RENDERED_MARKDOWN, on);
+      onRendered(on);
+      // A look at one change says nothing of the files opened to read.
+      if (standing && !mode?.change) storage.set(RENDERED_MARKDOWN, on);
     },
   };
 }

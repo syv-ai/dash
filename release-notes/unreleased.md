@@ -13,4 +13,4 @@ A `release-notes/<version>.md` is what the What's-new dialog shows, and the GitH
 
 Lengths count the text as shown, without inline code's backticks. `releaseNotes.test.ts` fails on a file that breaks any of these.
 
-- **Editor:** "Show rendered preview" stays on: every Markdown file opens rendered until you turn it off.
+- **Editor:** "Show rendered preview" stays on: every Markdown file opens rendered until you turn it off, and a change still opens in its source.

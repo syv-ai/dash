@@ -12,11 +12,21 @@ import type { OpenOptions } from '@renderer/features/files';
 
 export type GroupIndex = 0 | 1;
 
+/** How a tab shows its file, where its open or the person said; a tab with none
+ *  shows it as the view and the standing choice have it. */
+export interface TabMode {
+  rendered: boolean;
+  /** Opened to see the file's change. */
+  change: boolean;
+}
+
 export interface EditorGroup {
   tabs: string[];
   active: string | null;
   /** The tab the next preview open replaces (shown in italics), if any. */
   preview: string | null;
+  /** By path, of the tabs that have one. Not kept over a restart. */
+  modes?: Readonly<Record<string, TabMode>>;
 }
 
 export interface EditorLayout {
@@ -37,6 +47,32 @@ function withGroup(layout: EditorLayout, index: number, group: EditorGroup): Edi
   return layout.groups.map((g, i) => (i === index ? group : g));
 }
 
+/** `group` with `path`'s mode set, or dropped, and none of a tab it no longer has. */
+function withMode(group: EditorGroup, path: string, mode: TabMode | null): EditorGroup {
+  const kept = Object.entries(group.modes ?? {}).filter(
+    ([p]) => p !== path && group.tabs.includes(p),
+  );
+  if (mode) kept.push([path, mode]);
+  return { ...group, modes: kept.length > 0 ? Object.fromEntries(kept) : undefined };
+}
+
+/** The mode an open gives its tab; opened as a file, none. */
+const modeOf = ({ as }: OpenOptions): TabMode | null =>
+  as ? { rendered: as === 'rendered', change: as === 'change' } : null;
+
+/** Show `path`'s tab in `group` rendered, or in its source: the person's own pick. */
+export function renderTab(
+  layout: EditorLayout,
+  group: GroupIndex,
+  path: string,
+  rendered: boolean,
+): EditorLayout {
+  const g = layout.groups[group];
+  if (!g?.tabs.includes(path)) return layout;
+  const change = g.modes?.[path]?.change ?? false;
+  return { ...layout, groups: withGroup(layout, group, withMode(g, path, { rendered, change })) };
+}
+
 /** Open `path` in a group and make it active: the focused group, or with
  *  `toSide` the other one (split first if there is only one). A file already
  *  open in that group is activated, not opened twice (and kept, unless this
@@ -50,11 +86,11 @@ export function openTab(layout: EditorLayout, path: string, opts: OpenOptions = 
     const tabs = [...group.tabs, path];
     return {
       ...layout,
-      groups: withGroup(layout, layout.focused, {
-        ...group,
-        tabs,
-        active: group.active ?? path,
-      }),
+      groups: withGroup(
+        layout,
+        layout.focused,
+        withMode({ ...group, tabs, active: group.active ?? path }, path, modeOf(opts)),
+      ),
     };
   }
   let groups = layout.groups;
@@ -65,27 +101,29 @@ export function openTab(layout: EditorLayout, path: string, opts: OpenOptions = 
   }
   const next = { ...layout, groups, focused: target };
   const group = groups[target]!;
+  const opened = (tabs: string[], preview: string | null): EditorLayout => ({
+    ...next,
+    groups: withGroup(
+      next,
+      target,
+      withMode({ ...group, tabs, active: path, preview }, path, modeOf(opts)),
+    ),
+  });
   if (group.tabs.includes(path)) {
     const preview = group.preview === path && !opts.preview ? null : group.preview;
-    return { ...next, groups: withGroup(next, target, { ...group, active: path, preview }) };
+    return opened(group.tabs, preview);
   }
   if (opts.preview && group.preview) {
-    const tabs = group.tabs.map((t) => (t === group.preview ? path : t));
-    return {
-      ...next,
-      groups: withGroup(next, target, { tabs, active: path, preview: path }),
-    };
+    return opened(
+      group.tabs.map((t) => (t === group.preview ? path : t)),
+      path,
+    );
   }
   const at = group.active ? group.tabs.indexOf(group.active) + 1 : group.tabs.length;
-  const tabs = [...group.tabs.slice(0, at), path, ...group.tabs.slice(at)];
-  return {
-    ...next,
-    groups: withGroup(next, target, {
-      tabs,
-      active: path,
-      preview: opts.preview ? path : group.preview,
-    }),
-  };
+  return opened(
+    [...group.tabs.slice(0, at), path, ...group.tabs.slice(at)],
+    opts.preview ? path : group.preview,
+  );
 }
 
 /** The focused group shows `path`, as its preview. */
@@ -121,7 +159,8 @@ export function closeTab(layout: EditorLayout, group: GroupIndex, path: string):
     return { groups: layout.groups.filter((_, j) => j !== group), focused: 0 };
   }
   const preview = g.preview === path ? null : g.preview;
-  return { ...layout, groups: withGroup(layout, group, { tabs, active, preview }) };
+  const left = withMode({ ...g, tabs, active, preview }, path, null);
+  return { ...layout, groups: withGroup(layout, group, left) };
 }
 
 /** Which of a group's tabs a "Close …" command takes, relative to `path`. */
@@ -211,5 +250,6 @@ export function parseLayout(raw: string | null): EditorLayout | null {
 }
 
 export function serializeLayout(layout: EditorLayout): string {
-  return JSON.stringify(layout);
+  const groups = layout.groups.map(({ tabs, active, preview }) => ({ tabs, active, preview }));
+  return JSON.stringify({ ...layout, groups });
 }

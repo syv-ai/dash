@@ -150,7 +150,8 @@ function showHeldReveal(): void {
   wait.reveal = null;
   const ws = useWorkspace.getState().current;
   if (!held || !ws || host()?.scopeOf(ws.picked) !== held.scope) return;
-  useEditorTabs.getState().open(ws.key, held.path);
+  // A preview would hide the comment.
+  useEditorTabs.getState().open(ws.key, held.path, { as: 'source' });
   patch({ revealCommentId: held.commentId });
 }
 
@@ -340,7 +341,7 @@ function holdTabs(ws: Workspace, open: boolean): void {
 
 function applyTarget(key: string, target: EditorTarget): void {
   if (target.initialView) setView(target.initialView);
-  if (target.filePath) useEditorTabs.getState().open(key, target.filePath);
+  if (target.filePath) useEditorTabs.getState().open(key, target.filePath, { as: target.as });
   else wait.wantReadme = openPaths(layoutOf(key)).length === 0;
 }
 

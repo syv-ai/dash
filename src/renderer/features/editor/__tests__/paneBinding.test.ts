@@ -133,6 +133,8 @@ function mountPane(initial: PaneProps, layers: readonly LayerExtension[] = []) {
       const ready = state.kind === 'loaded' && seen === state.loadId && state.filePath === filePath;
       binding.controller.update({
         holder: 'pane:1',
+        previewing: false,
+        cover: { current: null },
         cwd: '/w',
         filePath,
         view,
