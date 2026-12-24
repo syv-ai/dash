@@ -80,10 +80,19 @@ function sessionCell(ctx: ContextUsage | null): LevelCell {
     tooltip: ctx
       ? {
           title: 'Session context',
-          body: "Context used by this task's Claude session.",
+          body: "Context used by this task's Claude session, as a share of its auto-compact window if it has one.",
           lines: [
             { label: 'Used', value: `${Math.round(ctx.percentage)}%` },
-            { label: 'Tokens', value: `${formatTokens(ctx.used)} of ${formatTokens(ctx.total)}` },
+            { label: 'Tokens', value: formatTokens(ctx.used) },
+            ...(ctx.compactWindow
+              ? [
+                  {
+                    label: 'Auto-compact window',
+                    value: `about ${formatTokens(ctx.compactWindow)}`,
+                  },
+                ]
+              : []),
+            { label: "Model's window", value: formatTokens(ctx.total) },
           ],
         }
       : {

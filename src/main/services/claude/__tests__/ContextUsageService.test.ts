@@ -48,20 +48,58 @@ describe('ContextUsageService', () => {
       expect(sl.contextUsage!.total).toBe(200000);
     });
 
-    it('falls back to used_percentage when current_usage is missing (no warning)', () => {
-      const spy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    // A 1M model's lines as Claude Code 2.1.357 sends them: used_percentage is a
+    // whole number of the auto-compact window, context_window_size the model's.
+    const line = (input: number, used_percentage: number) => {
       contextUsageService.updateFromStatusLine('pty1', {
         context_window: {
-          context_window_size: 200000,
+          context_window_size: 1_000_000,
+          total_input_tokens: input,
+          current_usage: { input_tokens: 2, cache_read_input_tokens: input - 2 },
+          used_percentage,
+        },
+      });
+      return contextUsageService.getAllStatusLine()['pty1']!.contextUsage;
+    };
+
+    it("takes Claude Code's percentage, and names the auto-compact window beside the model's", () => {
+      expect(line(336_000, 56)).toEqual({
+        used: 336_000,
+        total: 1_000_000,
+        percentage: 56,
+        compactWindow: 600_000,
+      });
+      expect(line(26_242, 13)).toMatchObject({ percentage: 13, compactWindow: 200_000 });
+    });
+
+    it("names no auto-compact window when the percentage is of the model's own", () => {
+      expect(line(336_000, 34)).toEqual({ used: 336_000, total: 1_000_000, percentage: 34 });
+    });
+
+    it('names no auto-compact window while too little is used to tell its size', () => {
+      expect(line(26_274, 7)).toEqual({ used: 26_274, total: 1_000_000, percentage: 7 });
+    });
+
+    it('counts the tokens from the total when the usage is not broken out', () => {
+      contextUsageService.updateFromStatusLine('pty1', {
+        context_window: {
+          context_window_size: 1_000_000,
+          total_input_tokens: 300_000,
+          current_usage: null,
           used_percentage: 75,
         },
       });
-      const sl = contextUsageService.getAllStatusLine()['pty1']!;
-      expect(sl.contextUsage!.used).toBe(150000);
-      expect(sl.contextUsage!.percentage).toBeCloseTo(75, 0);
-      // used_percentage-only is a valid payload shape, not a warn-worthy event.
-      expect(spy).not.toHaveBeenCalled();
-      spy.mockRestore();
+      expect(contextUsageService.getAllStatusLine()['pty1']!.contextUsage).toMatchObject({
+        used: 300_000,
+        percentage: 75,
+      });
+    });
+
+    it('works out no tokens from a percentage alone, as its window is not named', () => {
+      contextUsageService.updateFromStatusLine('pty1', {
+        context_window: { context_window_size: 1_000_000, used_percentage: 75 },
+      });
+      expect(contextUsageService.getAllStatusLine()['pty1']!.contextUsage).toBeUndefined();
     });
 
     it('reads null usage (no API response yet) as empty, without a warning', () => {
