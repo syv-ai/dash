@@ -1,7 +1,7 @@
 import * as path from 'path';
 import * as fs from 'fs';
 import * as crypto from 'crypto';
-import { removeTree } from '@main/utils/removeTree';
+import { removeTreeOnceFree } from '@main/utils/removeTree';
 import { samePath } from '@main/utils/samePath';
 import { toastRenderer } from '@main/utils/toast';
 import { branchSlug, slugify } from '@shared/slug';
@@ -171,7 +171,7 @@ class WorktreeService {
       // Git lists the main checkout first. Its folder is the repository.
       if (at === 0) throw new Error("Cannot remove a repository's main checkout as worktree");
       if (at === -1) {
-        await removeTree(worktreePath);
+        await removeTreeOnceFree(worktreePath);
         return;
       }
       await deleteWorktree(projectPath, worktreePath);
@@ -420,7 +420,7 @@ class WorktreeService {
  * and a later one leaves the worktree's folder there and reports success.
  */
 async function deleteWorktree(projectPath: string, worktreePath: string): Promise<void> {
-  await removeTree(worktreePath);
+  await removeTreeOnceFree(worktreePath);
   // Best effort. Prune keeps a locked entry, which would keep the branch too.
   for (const args of [['unlock', worktreePath], ['prune']]) {
     await runGit(projectPath, ['worktree', ...args], GIT_LOCAL_TIMEOUT_MS).catch(() => {});
