@@ -21,7 +21,7 @@
 // dispatcher's path; the menu's is checked by hand. cdp.mjs calls this
 // narrow on Files, on the fixture's first task, with no editor open.
 
-import { appShown, listedTasks } from './nav.mjs';
+import { appShown, EDITOR_INPUT, listedTasks } from './nav.mjs';
 
 const META = 4;
 const CTRL = 2;
@@ -51,7 +51,7 @@ export async function keyboardChecks(ctx) {
     const fileRows = () => [...document.querySelectorAll('[data-testid=changes] [role=treeitem][data-key*=":f:"]')];
     const strip = () => document.querySelector('[role=tablist][aria-label="Open files"]');
     const tabs = () => [...(strip()?.querySelectorAll('[role=tab]') ?? [])].map((t) => t.getAttribute('aria-description'));
-    const editorInput = () => document.querySelector('[data-pane^="editor:"] .monaco-editor textarea');
+    const editorInput = () => document.querySelector('[data-pane^="editor:"] ${EDITOR_INPUT}');
     const agentInput = () => document.querySelector('[data-pane=agent] .xterm-helper-textarea');
     ${body}
   }`);
@@ -191,10 +191,16 @@ const ESCAPE = { key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 };
  * keeps the editor, on that file: the split holds expanded through the ease,
  * so the open must not read it as already shown. That editor closed too, the
  * app sidebar it folded is back; whether it is, for the checks that need it.
+ * Both keys are sent from inside the page, Enter as the ease starts: over CDP
+ * a busy machine could bring it after the ease.
  */
 async function openWhileClosing({ run, check, press }) {
   const sidebar = `Math.round(document.getElementById('sidebar').getBoundingClientRect().width)`;
-  const before = await run(`return ${sidebar};`);
+  // The last check's close may still be easing the sidebar back.
+  const before = await run(`
+    await until(() => window.__dashSmoke.useLayout.getState().motionPhase === null);
+    return ${sidebar};
+  `);
   const ready = await run(`
     allFiles(true);
     await until(() => fileRows().length >= 2);
@@ -202,18 +208,6 @@ async function openWhileClosing({ run, check, press }) {
     await until(() => tabs().length === 1 && editorInput());
     await until(() => window.__dashSmoke.useLayout.getState().motionPhase === null);
     const next = fileRows()[1];
-    // Timed in the page, where the keys land: the gap between them and
-    // whether the close was easing when Enter came.
-    window.__dashSmokeRace = {};
-    const onKey = (e) => {
-      const race = window.__dashSmokeRace;
-      if (e.key === 'w') race.closeAt = performance.now();
-      if (e.key !== 'Enter') return;
-      race.within = Math.round(performance.now() - race.closeAt);
-      race.easing = window.__dashSmoke.useLayout.getState().motionPhase;
-      window.removeEventListener('keydown', onKey, true);
-    };
-    window.addEventListener('keydown', onKey, true);
     editorInput()?.focus();
     return { focused: document.activeElement === editorInput(), next: next?.dataset.key ?? null };
   `);
@@ -224,21 +218,32 @@ async function openWhileClosing({ run, check, press }) {
     )
   )
     return false;
-  await press(CLOSE);
-  await run(`fileRows().find((r) => r.dataset.key === ${JSON.stringify(ready.next)})?.focus();`);
-  await press(ENTER);
+  const { modifiers, ...closeKey } = CLOSE;
+  const closeInit = { ...closeKey, metaKey: modifiers === META, ctrlKey: modifiers === CTRL };
   const kept = await run(`
+    const { useLayout } = window.__dashSmoke;
+    const send = (init) =>
+      document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, cancelable: true, ...init }));
+    const easing = new Promise((resolve) => {
+      const off = useLayout.subscribe(({ motionPhase }) => {
+        if (motionPhase !== 'easing') return;
+        off();
+        resolve();
+      });
+    });
+    send(${JSON.stringify(closeInit)});
+    await Promise.race([easing, wait(4000)]);
+    fileRows().find((r) => r.dataset.key === ${JSON.stringify(ready.next)})?.focus();
+    const atEnter = { motion: useLayout.getState().motionPhase, tabs: tabs() };
+    send(${JSON.stringify(ENTER)});
     await wait(1500);
-    const { within, easing } = window.__dashSmokeRace;
-    delete window.__dashSmokeRace;
-    return { within, easing, tabs: tabs(), motion: window.__dashSmoke.useLayout.getState().motionPhase };
+    return { atEnter, tabs: tabs(), motion: useLayout.getState().motionPhase };
   `);
   check(
-    kept.easing != null &&
-      kept.within < 100 &&
+    kept.atEnter.motion === 'easing' &&
       kept.tabs.length === 1 &&
       ready.next.endsWith(`:f:${kept.tabs[0]}`),
-    `keyboard: Enter on a file within 100 ms of the last tab's close keeps the editor, on that file (${JSON.stringify(kept)})`,
+    `keyboard: Enter on a file while the last tab's close eases keeps the editor, on that file (${JSON.stringify(kept)})`,
   );
   // As the next checks expect it: no editor, the sidebar at rest.
   await run(`editorInput()?.focus();`);
@@ -251,7 +256,7 @@ async function openWhileClosing({ run, check, press }) {
   `);
   return check(
     Math.abs(after - before) <= 2,
-    `keyboard: closing the last tab, opening another file ${kept.within} ms later (${kept.easing === 'held' ? 'before' : 'while'} the close moved the sidebars: its motion was "${kept.easing}") and closing that too gives the app sidebar back its width (${before}px before, ${after}px after)`,
+    `keyboard: closing the last tab, opening another file while that eases and closing that too gives the app sidebar back its width (${before}px before, ${after}px after)`,
   );
 }
 
@@ -645,7 +650,7 @@ async function paneTravel({ run, check, press }) {
     for (const dir of ['left', 'right', 'up', 'down']) {
       const start = await run(`
         const pane = document.querySelector('[data-pane="${from}"]');
-        const el = pane?.querySelector('.xterm-helper-textarea, .monaco-editor textarea, [tabindex="0"]');
+        const el = pane?.querySelector('.xterm-helper-textarea, ${EDITOR_INPUT}, [tabindex="0"]');
         el?.focus();
         return ${where};
       `);

@@ -26,6 +26,8 @@ const PAGE_HELPERS = `
     trigger(label).focus();
     key('Enter');
     await wait(300);
+    // It scales in: measured on the way, it is smaller than it opens to.
+    await Promise.all((list(label)?.getAnimations() ?? []).map((a) => a.finished));
   };
   const closeAll = async (label) => {
     for (let i = 0; i < 3 && list(label); i++) {

@@ -312,10 +312,12 @@ export async function galleryPrMenuChecks({ send, inPage, check }) {
   }, LONG_TRIGGER);
   await key('Enter');
   await key('End');
-  const long = await inPage((name) => {
+  const long = await inPage(async (name) => {
     const t = [...document.querySelectorAll('button')].find((b) => b.innerText.trim() === name);
     const list = t && document.getElementById(t.getAttribute('aria-controls'));
     if (!list) return null;
+    // Scaling in, it would measure under its cap whatever its size.
+    await Promise.all(list.getAnimations().map((a) => a.finished));
     const box = list.getBoundingClientRect();
     const card = document.activeElement.getBoundingClientRect();
     return {

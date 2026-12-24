@@ -9,6 +9,8 @@ export async function settingsPageChecks({ inPage, check }) {
     const dialog = document.querySelector('[role=dialog]');
     const nav = dialog?.querySelector('nav');
     if (!nav) return null;
+    // It scales in: measured on the way, its band is off.
+    await Promise.all(dialog.getAnimations().map((a) => a.finished));
     const out = [];
     for (const row of nav.querySelectorAll('button')) {
       row.click();
