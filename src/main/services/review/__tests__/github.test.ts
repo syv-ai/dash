@@ -15,6 +15,8 @@ import {
   type GithubGit,
 } from '../github';
 import {
+  getGithubFailedChecks,
+  getGithubPullRequestHead,
   getGithubPullRequestsFrom,
   GithubCliMissingError,
   GithubSignedOutError,
@@ -27,9 +29,11 @@ import { ensureCommits, type RunGit } from '@main/services/git';
 import { errorResponse } from '@main/utils/errors';
 import { loadPrReview } from '../loadReview';
 
-// gh's PR listings, faked: only the tests of a failing gh read them.
+// gh's PR reads that take no transport, faked: only the tests of a failing gh read them.
 vi.mock('@main/services/forge', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@main/services/forge')>()),
+  getGithubFailedChecks: vi.fn(),
+  getGithubPullRequestHead: vi.fn(),
   getGithubPullRequestsFrom: vi.fn(),
   listGithubPullRequests: vi.fn(),
 }));
@@ -748,6 +752,31 @@ describe('the GitHub listings, when gh fails', () => {
         status: 'rejected',
         reason: { code: 'REMOTE', message: 'gh: Could not resolve to a PullRequest' },
       });
+    }
+  });
+
+  it("says why a PR's branch or its failed checks didn't read in gh's own first line, or that gh has no login", async () => {
+    const refused = Object.assign(
+      new Error('Command failed: gh pr view 4 --json headRefName\nHTTP 502\nTry again'),
+      { code: 1, stderr: 'HTTP 502\nTry again\n' },
+    );
+    vi.mocked(getGithubPullRequestHead).mockRejectedValue(refused);
+    vi.mocked(getGithubFailedChecks).mockRejectedValue(refused);
+    const reads = (status: GhCliStatus) => {
+      const forge = makeGithubProvider(undefined, undefined, undefined, async () => status);
+      return [
+        forge.prepareBranch(ctx, { number: 4, headRefName: 'f/x' }),
+        forge.failedChecks(ctx, 4),
+      ];
+    };
+    for (const read of await Promise.allSettled(reads('signed-in'))) {
+      expect(read).toMatchObject({
+        status: 'rejected',
+        reason: { code: 'REMOTE', message: 'HTTP 502' },
+      });
+    }
+    for (const read of await Promise.allSettled(reads('signed-out'))) {
+      expect(read).toMatchObject({ reason: { code: 'GH_SIGNED_OUT' } });
     }
   });
 

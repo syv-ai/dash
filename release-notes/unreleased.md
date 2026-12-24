@@ -13,4 +13,4 @@ A `release-notes/<version>.md` is what the What's-new dialog shows, and the GitH
 
 Lengths count the text as shown, without inline code's backticks. `releaseNotes.test.ts` fails on a file that breaks any of these.
 
-- **Errors:** A failed PR reply, resolve or reaction, service stop or Azure DevOps call says why in one line. Nothing to do.
+- **Errors:** A failed PR reply, resolve, reaction, checkout or CI read, service stop or Azure DevOps call says why in one line. Nothing to do.

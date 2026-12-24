@@ -674,14 +674,14 @@ export function makeGithubProvider(
 
     listOpen: (ctx) => ghCall(ctx, () => listGithubPullRequests(ctx.cwd)),
 
-    prepareBranch: async (ctx, pr) =>
-      fetchGithubPullRequestBranch(ctx.cwd, {
-        number: pr.number,
-        ...(await getGithubPullRequestHead(ctx.cwd, pr.number)),
-      }),
+    prepareBranch: async (ctx, pr) => {
+      // Only gh's read: a fetch that fails says so in git's own words, whatever gh's login is.
+      const head = await ghCall(ctx, () => getGithubPullRequestHead(ctx.cwd, pr.number));
+      return fetchGithubPullRequestBranch(ctx.cwd, { number: pr.number, ...head });
+    },
 
     failedChecks: async (ctx, number) => ({
-      checks: await getGithubFailedChecks(ctx.cwd, number),
+      checks: await ghCall(ctx, () => getGithubFailedChecks(ctx.cwd, number)),
       incomplete: false,
     }),
 
