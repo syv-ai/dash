@@ -19,7 +19,7 @@ export const MAIN_MIN_PX = SHELL_MIN_PX - 2 * RAIL_PX;
 /** The app sidebar's widest share of the shell (%). */
 export const LEFT_SIDEBAR_MAX_PCT = 28;
 /** The task sidebar's least share (%), and the widest it goes narrow to. */
-export const INSPECTOR_MIN_PCT = 14;
+const INSPECTOR_MIN_PCT = 14;
 export const INSPECTOR_NARROW_MAX_PCT = 40;
 /** The task sidebar's widest (expanded): wide enough that the centre can go
  *  down to its own floor, MAIN_MIN_PX, beside a review. */

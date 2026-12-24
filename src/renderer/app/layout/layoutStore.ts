@@ -20,6 +20,7 @@ import {
 } from '@renderer/features/editor';
 import { anyOf, onSelect, shallowEqual, type StoreModule } from '@renderer/platform';
 import { selectActiveTask, useProjects } from '@renderer/state/projects';
+import { useSettings } from '@renderer/state/settings';
 import { createPlannedMotion, type MotionPlan } from './plannedMotion';
 import {
   dragged,
@@ -61,7 +62,7 @@ export interface LayoutDeps {
   healFocus(): void;
   /** Hand the keyboard to the tab the task's terminal drawer shows. */
   focusDrawer(taskId: string): void;
-  /** Open the terminal drawer, if shut, to the size it had (`expandShellDrawer`). */
+  /** Open the terminal drawer to the size it had (`expandShellDrawer`). */
   expandShellDrawer(drawer: PanelImperativeHandle): void;
   /** Load the editor's chunk (once). */
   loadEditor(): Promise<unknown>;
@@ -253,9 +254,13 @@ export function createLayout() {
     if (cwd && useEditors.getState().byCwd[cwd]?.hidden) useEditors.getState().close(cwd);
   };
 
+  // By the setting too: just out from behind the rail it mounted on, the
+  // library has not laid the drawer out yet, and calls every panel open.
   const openDrawer = () => {
     const drawer = shellDrawerPanel.current;
-    if (drawer) deps.expandShellDrawer(drawer);
+    if (!drawer) return;
+    const shut = drawer.isCollapsed() || useSettings.getState().shellDrawerCollapsed;
+    if (shut) deps.expandShellDrawer(drawer);
   };
 
   // Hide ⇄ show is the planned motion too: hiding, the content stays,

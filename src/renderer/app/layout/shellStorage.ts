@@ -7,7 +7,7 @@ import {
 import { loadInspectorWidths, saveInspectorWidth } from '@renderer/features/inspector';
 import { storage, type StorageKey } from '@renderer/platform';
 import { useSettings } from '@renderer/state/settings';
-import { INSPECTOR_MIN_PCT, INSPECTOR_NARROW_MAX_PCT, type ShellState } from './shellModel';
+import { INSPECTOR_NARROW_MAX_PCT, type ShellState } from './shellModel';
 
 /*
  * What the person asked of the shell, across runs: each sidebar open or on its
@@ -62,15 +62,13 @@ function libraryLeftPct(groupPx: number): number | null {
   return null;
 }
 
-/** The task sidebar's share there as a narrow column: not on its rail, and
- *  no wider than one goes, as it is beside an open editor. */
+/** The task sidebar's share there as a narrow column. On its rail it has none,
+ *  which only the setting says: open in a wide window, its share can be under
+ *  a rail's in a narrow one. Wider than one goes, it is beside an editor. */
 function libraryNarrowPct(): number | null {
+  if (useSettings.getState().taskSidebarCollapsed) return null;
   const { changes } = storage.get(WITH_TASK);
-  return typeof changes === 'number' &&
-    changes >= INSPECTOR_MIN_PCT &&
-    changes <= INSPECTOR_NARROW_MAX_PCT
-    ? changes
-    : null;
+  return typeof changes === 'number' && changes <= INSPECTOR_NARROW_MAX_PCT ? changes : null;
 }
 
 /** Keep the widths only the panel library had, once. The app sidebar's own
@@ -86,12 +84,13 @@ function takeLibraryWidths(groupPx: number): void {
 
 /** What the person asked for in an earlier run, in a shell `groupPx` wide now. */
 export function loadShell(groupPx: number): KeptShell {
+  // Before the settings change: they say how that build last showed a sidebar.
+  takeLibraryWidths(groupPx);
   const settings = useSettings.getState();
   const taken = storage.get(TAKEN);
   if (taken.left === true) settings.setSidebarCollapsed(false);
   if (taken.inspector === true) settings.setTaskSidebarCollapsed(false);
   storage.remove(TAKEN);
-  takeLibraryWidths(groupPx);
   const { narrow, expanded } = loadInspectorWidths();
   const { sidebarCollapsed, taskSidebarCollapsed } = useSettings.getState();
   // A loan ends with the run: no editor is open yet to have the room.

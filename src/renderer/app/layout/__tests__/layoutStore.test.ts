@@ -111,7 +111,11 @@ beforeEach(() => {
   useEditors.setState({ byCwd: {} });
   useEditorTabs.setState({ shown: {} });
   useListFold.setState({ listFolded: false, listRailed: false });
-  useSettings.setState({ sidebarCollapsed: false, taskSidebarCollapsed: false });
+  useSettings.setState({
+    sidebarCollapsed: false,
+    taskSidebarCollapsed: false,
+    shellDrawerCollapsed: false,
+  });
   useProjects.setState({
     tasksByProject: { p1: [task, other] },
     activeProjectId: 'p1',
@@ -546,6 +550,16 @@ describe("the rail's terminal", () => {
     expect(focusDrawer.mock.calls).toEqual([['t1']]);
   });
 
+  it('opens a drawer the library has not laid out, and so calls open', () => {
+    useSettings.setState({ shellDrawerCollapsed: true });
+    layout.refs.shellDrawerPanel.current = {
+      isCollapsed: () => false,
+      expand: () => (drawerShut = false),
+    } as unknown as PanelImperativeHandle;
+    layout.actions.showInspectorNarrow({ terminal: true });
+    expect(drawerShut).toBe(false);
+  });
+
   it('displaced by a file opened and closed, still has its drawer', async () => {
     layout.actions.showInspectorNarrow({ terminal: true });
     openFile();
@@ -699,10 +713,26 @@ describe('across runs', () => {
     });
 
     it.each([
-      ['on its rail', 5],
-      ['as wide as beside an editor', 60],
-    ])('its task sidebar %s leaves the width kept', (_, changes) => {
+      [262, 1920],
+      [330, 2560],
+    ])('its task sidebar dragged to %i px in a window of %i is taken over', (width, windowPx) => {
+      resizeWindow(windowPx);
+      const changes = (width / windowPx) * 100;
       upgrade({ sidebar: 20, main: 80 - changes, changes });
+      launch();
+      layout.actions.setInspectorTabsPx(180);
+      expect(shown().inspector).toBeCloseTo(width, 5);
+    });
+
+    it.each([
+      ['on its rail', 5, true],
+      // The window took it, so it shows again as it widens.
+      ['on its rail in a window of 392 px', (RAIL_PX / 392) * 100, true],
+      ['as wide as beside an editor', 60, false],
+    ])('its task sidebar %s leaves the width kept', (_, changes, collapsed) => {
+      upgrade({ sidebar: 20, main: 80 - changes, changes });
+      useSettings.setState({ taskSidebarCollapsed: collapsed });
+      storage.set('dash:shell-taken', JSON.stringify({ inspector: collapsed }));
       storage.set('dash:inspector-widths', JSON.stringify({ narrow: 30 }));
       launch();
       expect(shown().inspector).toBeCloseTo(px(30), 5);

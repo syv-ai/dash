@@ -96,14 +96,15 @@ const PAGE_HELPERS = `
   const toggleLeft = () =>
     window.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, key: 'b', code: 'KeyB', metaKey: true }));
   // The shell at rest, however slow the machine: its planned motion over, and
-  // the row's own transition, which on a late frame outlasts it. Past the limit
-  // the width read next fails its check.
+  // the row's own transition, which on a late frame outlasts it. Whether
+  // it came to rest within the limit.
   const atRest = async () => {
     const { useLayout } = window.__dashSmoke;
     const moving = () =>
       useLayout.getState().motionPhase !== null ||
       document.querySelector('[data-slot="columns"]').getAnimations().length > 0;
     for (let t = performance.now(); moving() && performance.now() - t < 15_000; ) await frame();
+    return !moving();
   };
   const clickOn = (selector) => () => document.querySelector(selector)?.click();
 `;
@@ -546,12 +547,12 @@ export async function railChecks(ctx) {
       const keptShut = kept();
       const shutOverview = await frames(toOverview);
       toggleLeft();
-      await atRest();
+      const rested = await atRest();
       const reopened = width('sidebar');
       const keptReopened = kept();
       await frames(toTask);
       await drag('sidebar', before - width('sidebar'));
-      return { before, onTask, overview, onOverview, task, shut, shutOverview, reopened, keptShut, keptReopened, after: width('sidebar') };
+      return { before, onTask, overview, onOverview, task, shut, shutOverview, rested, reopened, keptShut, keptReopened, after: width('sidebar') };
     `);
     const said = JSON.stringify(seen);
     const all = (ws, at) => ws.length > 0 && ws.every((w) => Math.abs(w - at) <= 2);
@@ -564,7 +565,10 @@ export async function railChecks(ctx) {
       `rails (overview): the left sidebar dragged on the overview has that width on the task (${said})`,
     );
     check(
-      seen.shut && all(seen.shutOverview, 56) && Math.abs(seen.reopened - seen.onOverview) <= 2,
+      seen.shut &&
+        all(seen.shutOverview, 56) &&
+        seen.rested &&
+        Math.abs(seen.reopened - seen.onOverview) <= 2,
       `rails (overview): the left sidebar dragged onto its rail on the task opens on the overview at the width it had (${said})`,
     );
     check(
@@ -664,13 +668,22 @@ export async function railChecks(ctx) {
       `rails (launch): with no saved layout both sidebars stay on their rails and the terminal drawer shut (${JSON.stringify({ ...unsaved, drawer })})`,
     );
 
-    // The drawer has had no height since the launch, behind the rail.
+    // The drawer has had no height since the launch, behind the rail, and its
+    // kept share is of a lower window: more than a shut drawer's height here.
     await relaunch();
+    const { zoom } = (await send('Page.getLayoutMetrics')).cssVisualViewport;
+    const page = await run(`return { width: innerWidth, height: innerHeight };`);
+    await send('Emulation.setDeviceMetricsOverride', {
+      width: Math.ceil(page.width * zoom),
+      height: Math.ceil(page.height * 1.5 * zoom),
+      deviceScaleFactor: 0,
+      mobile: false,
+    });
     const terminal = await run(`
       const { layout } = window.__dashSmoke;
       toggleLeft();
       await wait(1500);
-      layout.actions.showInspectorNarrow({ terminal: true });
+      clickOn('#changes [aria-label="Terminal"]')();
       await wait(1500);
       const seen = { railed: railed('changes'), drawer: height('task-terminal') };
       if (${before.drawerShut} !== drawerShut()) layout.actions.toggleShellDrawer();
@@ -679,8 +692,9 @@ export async function railChecks(ctx) {
     `);
     check(
       !terminal.railed && terminal.drawer > 100,
-      `rails (launch): the rail's Terminal shows the sidebar with its drawer open (${JSON.stringify(terminal)})`,
+      `rails (launch): in a window taller since, the rail's Terminal shows the sidebar with its drawer open (${JSON.stringify(terminal)})`,
     );
+    await send('Emulation.clearDeviceMetricsOverride');
   }
 
   /**
@@ -713,14 +727,14 @@ export async function railChecks(ctx) {
       await frames(toOverview);
       const lentReacted = reacted.splice(0);
       toggleLeft();
-      await atRest();
+      const rested = await atRest();
       // The person's own toggle does set it: what shows the trace is live.
       const toggleReacted = reacted.splice(0);
       const openedOverview = width('sidebar');
       const openedTask = await frames(toTask);
       const openedChanges = width('changes');
       unsubscribe();
-      return { lent, lentOverview, lentTask, lentChanges, openedOverview, openedTask, openedChanges, lentReacted, openedReacted: reacted, toggleReacted };
+      return { lent, lentOverview, lentTask, lentChanges, rested, openedOverview, openedTask, openedChanges, lentReacted, openedReacted: reacted, toggleReacted };
     `);
     // Hidden on the overview, the editor is open still; the left sidebar is
     // open again by the check's own ⌘B.
@@ -734,7 +748,7 @@ export async function railChecks(ctx) {
       `rails (overview): the lent left sidebar stays on its rail on the overview and the task opened from it (${said})`,
     );
     check(
-      seen.openedOverview > 56 + 100 && openAll(seen.openedTask),
+      seen.rested && seen.openedOverview > 56 + 100 && openAll(seen.openedTask),
       `rails (overview): the left sidebar opened on the overview stays open on the task opened from it (${said})`,
     );
     check(

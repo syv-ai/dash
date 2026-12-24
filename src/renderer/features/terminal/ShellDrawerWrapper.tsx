@@ -30,13 +30,9 @@ const COLLAPSED_PX = 44;
 const MIN_PX = 120;
 const DEFAULT_PCT = 40;
 
-/** Opens the drawer, if it is shut, to the size it had, or to its default when
- *  it has none (collapsed since launch). Eases only if the caller set its
- *  `animate`. */
+/** Opens the drawer to the size it had, or to its default when it has none
+ *  (collapsed since launch). Eases only if the caller set its `animate`. */
 export function expandShellDrawer(panel: PanelImperativeHandle) {
-  // Its height too: just out from behind the rail it launched on, the library
-  // has not laid the group out yet, and calls every panel open until it has.
-  if (!panel.isCollapsed() && panel.getSize().inPixels > COLLAPSED_PX) return;
   panel.expand();
   if (panel.getSize().inPixels <= MIN_PX) panel.resize(`${DEFAULT_PCT}%`);
 }
