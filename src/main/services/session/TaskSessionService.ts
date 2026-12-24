@@ -48,7 +48,7 @@ import { unreadableEnvMessage } from '@shared/taskEnv';
 import type { TaskEffort } from '@shared/effort';
 import { databaseService } from '@main/db';
 import { TASK_SETTINGS_GENERATION, taskSettingsPath, writeTaskSettings } from './taskSettings';
-import { giveScratchBack, setScratchAside } from './keptScratch';
+import { giveScratchBack, scratchSetAside, setScratchAside } from './keptScratch';
 import { syncTaskSkills } from './taskSkills';
 import { DEFAULT_ORCHESTRATOR_PROMPT, isOrchestratorTask } from '@shared/orchestrator';
 import { dropTaskInbox } from './taskInbox';
@@ -268,6 +268,8 @@ async function retireJob(taskId: string, jobId: string, call: CliCall = {}): Pro
   call.signal?.throwIfAborted();
   // A task deleted meanwhile has no next job.
   if (databaseService.getTask(taskId)) await setScratchAside(taskId, jobId, call.signal);
+  // Past the deadline the job stays the task's, and may be woken: its next start gives the files back.
+  call.signal?.throwIfAborted();
   await supervisorService.remove(jobId, call).catch(() => {});
 }
 
@@ -882,6 +884,8 @@ export class TaskSessionService {
     // Hard floor: never start a task session on a missing or too-old CLI.
     // After every await: a start past its deadline touches nothing more.
     await untilAborted(signal, requireSupportedClaude());
+    // Left by a restart that ran out of time.
+    await untilAborted(signal, scratchSetAside(taskId));
     const task = databaseService.getTask(taskId);
     if (!task) throw new Error(`Task not found: ${taskId}`);
     // Never a session quietly missing a secret it was given.

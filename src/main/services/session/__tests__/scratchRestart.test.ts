@@ -137,6 +137,33 @@ function writeReadOnly(...dir: string[]): void {
   fs.chmodSync(scratch(...dir), 0o555);
 }
 
+/**
+ * A folder named `data` among the files set aside, as another user's on Linux
+ * (a container's, left as root): it can be renamed where it is, but not moved
+ * out, changed or deleted. A copy of it is the person's own.
+ */
+function foreignData({ readable }: { readable: boolean }): void {
+  const refused = () => Object.assign(new Error('EACCES'), { code: 'EACCES' });
+  const inside = (file: unknown) =>
+    String(file).startsWith(m.userData) &&
+    /[\\/]data(\.[0-9a-f]{8}\.dash-partial)*([\\/]|$)/.test(String(file));
+  const refuse = (
+    call: 'rename' | 'chmod' | 'access' | 'rm' | 'cp',
+    isRefused: (file: unknown, to: unknown) => boolean,
+  ) => {
+    const real = fs.promises[call] as (...args: unknown[]) => Promise<void>;
+    vi.spyOn(fs.promises, call).mockImplementation(async (...args: unknown[]) => {
+      if (inside(args[0]) && isRefused(args[0], args[1])) throw refused();
+      return real(...args);
+    });
+  };
+  refuse('rename', (from, to) => path.dirname(String(from)) !== path.dirname(String(to)));
+  refuse('chmod', () => true);
+  refuse('access', () => true);
+  refuse('rm', () => true);
+  refuse('cp', () => !readable);
+}
+
 /** So the test's own folder can be deleted. */
 function unlock(dir: string): void {
   if (!fs.existsSync(dir)) return;
@@ -462,6 +489,87 @@ describe('scratch files when a restart is cut short', () => {
     expect(aside()).toEqual(['2-bbbbbbbb']);
   });
 
+  it("reach the next job though another user's unreadable folder among them cannot", async () => {
+    write(scratch('aa.md'), 'before it');
+    write(scratch('data', 'db'), 'x');
+    write(scratch('zz.md'), 'after it');
+    foreignData({ readable: false });
+    await restart();
+    await vi.waitFor(() => expect(read(scratch('zz.md'))).toBe('after it'));
+    expect(read(scratch('aa.md'))).toBe('before it');
+    const [name] = aside();
+    expect(fs.readdirSync(kept(name!))).toEqual(['data']);
+  });
+
+  it("bring another user's folder once, though it cannot be deleted", async () => {
+    write(scratch('data', 'result.json'), 'newer');
+    write(kept('1-aaaaaaaa', 'data', 'result.json'), 'older');
+    foreignData({ readable: true });
+    await restart();
+    for (let n = 0; n < 3; n++) {
+      // The last to arrive: whatever is given back is there with it.
+      write(kept('0-aaaaaaaa', `${n}.md`), '');
+      await dash.sessions.start(taskId);
+      await vi.waitFor(() => expect(fs.existsSync(scratch(`${n}.md`))).toBe(true));
+    }
+    expect(fs.readdirSync(scratch('data'))).toEqual(['result.json']);
+    expect(
+      fs
+        .readdirSync(scratch())
+        .filter((name) => name.startsWith('data'))
+        .sort(),
+    ).toEqual(['data', 'data.before-restart']);
+    expect(read(scratch('data', 'result.json'))).toBe('newer');
+    expect(read(scratch('data.before-restart', 'result.json'))).toBe('older');
+    // What can't be deleted is left as it was the first time.
+    for (const name of aside()) {
+      expect(fs.readdirSync(kept(name))).toEqual([
+        expect.stringMatching(/^data\.[0-9a-f]{8}\.dash-partial$/),
+      ]);
+    }
+  });
+
+  it('are all out of the old job before a start wakes it, after a restart that ran out of time', async () => {
+    splitVolumes();
+    let release!: () => void;
+    const copied = new Promise<void>((resolve) => (release = resolve));
+    const copying = new Promise<void>((resolve) => {
+      onCopy((to) => {
+        if (!to.startsWith(m.userData)) return undefined;
+        resolve();
+        return copied;
+      });
+    });
+    const { jobId } = dash.db.getTask(taskId)!;
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const late = expect(restart()).rejects.toThrow(/took longer/);
+    await copying;
+    await vi.advanceTimersByTimeAsync(3 * dash.START_DEADLINE_MS);
+    await late;
+    // A start waits no longer than its own deadline.
+    const gaveUp = expect(dash.sessions.start(taskId)).rejects.toThrow(/took longer/);
+    await vi.advanceTimersByTimeAsync(dash.START_DEADLINE_MS);
+    await gaveUp;
+    vi.useRealTimers();
+
+    let removed = false;
+    before.rm = () => (removed = true);
+    let awake = false;
+    const start = dash.sessions.start(taskId).then(() => {
+      awake = true;
+      write(scratch('meanwhile.md'), 'new');
+    });
+    // Long enough for a start that doesn't wait to be done.
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(awake).toBe(false);
+    release();
+    await start;
+    await delivered();
+    expect(removed).toBe(false);
+    expect(dash.db.getTask(taskId)!.jobId).toBe(jobId);
+    expect(fs.readdirSync(scratch()).sort()).toEqual(['handoff.md', 'meanwhile.md', 'notes']);
+  });
+
   it.each([
     ['a restart', () => restart({ fresh: true })],
     [
@@ -476,6 +584,9 @@ describe('scratch files when a restart is cut short', () => {
       },
     ],
   ])('stop %s when they cannot be taken out, and the job stays', async (_, again) => {
+    // Where os.homedir() looks, on each platform.
+    vi.stubEnv('HOME', root);
+    vi.stubEnv('USERPROFILE', root);
     const { jobId, sessionId } = dash.db.getTask(taskId)!;
     const inTheWay = path.join(m.userData, 'scratchpads');
     fs.writeFileSync(inTheWay, '');
@@ -483,9 +594,11 @@ describe('scratch files when a restart is cut short', () => {
       () => new Error('it went on'),
       (e) => e,
     );
-    expect(err.message).toContain(scratch());
-    expect(err.message).toMatch(/ENOTDIR|EEXIST/);
-    expect(err.message).not.toContain('\n');
+    // The reason first, then the folder: a toast cuts it after three lines.
+    expect(err.message).toMatch(
+      /^(Not a directory|File already exists) while setting aside the scratchpad ~\S+tmp$/,
+    );
+    expect(err.message).toContain(jobId);
     expect(dash.db.getTask(taskId)).toMatchObject({ jobId, sessionId });
     expect([...jobs.keys()]).toEqual([jobId]);
 

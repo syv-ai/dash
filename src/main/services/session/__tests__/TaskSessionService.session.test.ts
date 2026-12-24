@@ -89,6 +89,7 @@ vi.mock('../taskSettings', () => ({
 // Real file work, which a flush of fake timers doesn't wait for (scratchRestart.test.ts covers it).
 vi.mock('../keptScratch', () => ({
   giveScratchBack: async () => {},
+  scratchSetAside: async () => {},
   setScratchAside: async () => {},
 }));
 vi.mock('../CpuBudgetService', () => ({ cpuBudgetService: { sessionStart: () => [] } }));

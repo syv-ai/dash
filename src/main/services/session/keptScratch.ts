@@ -1,9 +1,12 @@
 import * as crypto from 'crypto';
 import * as fs from 'fs';
+import * as os from 'os';
 import * as path from 'path';
+import { getSystemErrorMap } from 'util';
 import { app } from 'electron';
 import { claudeConfigDir, jobScratchDir } from '@main/services/claude';
 import { IpcError } from '@main/utils/errors';
+import { tildePath } from '@shared/paths';
 
 /**
  * A task's scratch files between two jobs. `claude rm` deletes a job's scratch
@@ -15,12 +18,19 @@ import { IpcError } from '@main/utils/errors';
  * nobody has to wait for a give-back: whatever comes next does.
  */
 
+/** Why a file operation failed, without the paths Node's message adds. */
+function reasonOf(cause: unknown): string {
+  const [, text] = getSystemErrorMap().get((cause as NodeJS.ErrnoException).errno ?? 0) ?? [];
+  const reason = text ?? (cause instanceof Error ? cause.message : String(cause));
+  return reason.charAt(0).toUpperCase() + reason.slice(1);
+}
+
 /** A job's scratch files couldn't be taken out: they are still in its folder. */
 export class ScratchNotKeptError extends IpcError {
   constructor(scratch: string, cause: unknown) {
-    const reason = cause instanceof Error ? cause.message : String(cause);
+    // The reason first, and short: a toast cuts it after three lines.
     super(
-      `Dash couldn't set aside the session's scratchpad ${scratch} (${reason}), so it didn't restart the session.`,
+      `${reasonOf(cause)} while setting aside the scratchpad ${tildePath(scratch, os.homedir())}`,
       'UNAVAILABLE',
     );
     this.name = 'ScratchNotKeptError';
@@ -52,8 +62,14 @@ function keptDir(taskId: string): string {
 /** `<ms>-<jobId>`, so the newest sorts last. */
 const KEPT_NAME = /^\d+-[\w-]+$/;
 
-/** A copy under way, or cut short by a quit: what it was made from is still there. */
+/**
+ * What is only ever deleted: a copy under way or cut short by a quit, whose
+ * source is still there, or a source whose copy has arrived.
+ */
 const PARTIAL_NAME = /\.[0-9a-f]{8}\.dash-partial$/;
+
+const partialName = (file: string) =>
+  `${file}.${crypto.randomBytes(4).toString('hex')}.dash-partial`;
 
 function codeOf(err: unknown): string | undefined {
   return (err as NodeJS.ErrnoException).code;
@@ -107,7 +123,7 @@ async function removeTree(target: string): Promise<void> {
   }
 }
 
-/** Remove the copies a quit cut short in `dir`; best effort, they hold nobody up. */
+/** Delete the partials in `dir`; best effort, they hold nobody up. */
 async function dropPartials(dir: string): Promise<void> {
   for (const { name } of await entriesOf(dir)) {
     if (PARTIAL_NAME.test(name)) await removeTree(path.join(dir, name)).catch(() => {});
@@ -151,7 +167,7 @@ async function move(from: string, file: string): Promise<void> {
     if (codeOf(err) === 'ENOENT') throw err;
   }
   // Another volume, or something in it is open, which Windows won't move but does read.
-  const partial = `${file}.${crypto.randomBytes(4).toString('hex')}.dash-partial`;
+  const partial = partialName(file);
   try {
     await fs.promises.cp(from, partial, {
       recursive: true,
@@ -164,10 +180,35 @@ async function move(from: string, file: string): Promise<void> {
     await removeTree(partial).catch(() => {});
     throw err;
   }
-  await removeTree(from).catch(() => {});
+  // Renamed first: a source that can't be deleted (another user's folder, which
+  // a container leaves) would be copied again at every start.
+  const done = partialName(from);
+  const left = await fs.promises.rename(from, done).then(
+    () => done,
+    () => from,
+  );
+  await removeTree(left).catch(() => {});
 }
 
-/** Move what `from` holds into `into`; what is there already keeps its name. */
+/** Whether entries can be moved in and out of `dir`, made writable for it: not in another user's. */
+async function canChange(dir: string): Promise<boolean> {
+  try {
+    const mode = await makeWritable(dir);
+    try {
+      await fs.promises.access(dir, fs.constants.W_OK);
+    } finally {
+      await fs.promises.chmod(dir, mode);
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Move what `from` holds into `into`; what is there already keeps its name, and
+ * an entry that can't be moved stays, alone.
+ */
 async function mergeInto(from: string, into: string): Promise<void> {
   await makeWritable(from);
   const mode = await makeWritable(into);
@@ -175,18 +216,48 @@ async function mergeInto(from: string, into: string): Promise<void> {
     await dropPartials(from);
     await dropPartials(into);
     for (const entry of await entriesOf(from)) {
+      // Still here when it can't be deleted.
+      if (PARTIAL_NAME.test(entry.name)) continue;
       const source = path.join(from, entry.name);
       const target = path.join(into, entry.name);
-      if (entry.isDirectory() && (await statOf(target))?.isDirectory()) {
-        await mergeInto(source, target);
-      } else {
-        await move(source, target);
+      const bothFolders = entry.isDirectory() && (await statOf(target))?.isDirectory();
+      try {
+        if (bothFolders && (await canChange(source)) && (await canChange(target))) {
+          await mergeInto(source, target);
+        } else {
+          await move(source, target);
+        }
+      } catch (err) {
+        console.warn(`[keptScratch] ${source} waits for the task's next start:`, err);
       }
     }
   } finally {
     await fs.promises.chmod(into, mode);
   }
-  await fs.promises.rmdir(from);
+  // Refused while something in it still waits.
+  await fs.promises.rmdir(from).catch(() => {});
+}
+
+/** The set-aside under way per task; it may outlast the restart that asked for it. */
+const settingAside = new Map<string, Promise<void>>();
+
+/**
+ * Settles once no set-aside is moving the task's files: a session woken on a
+ * folder being copied loses what it writes there when the source is deleted.
+ * Doesn't wait for a give-back, which takes nothing from a session.
+ */
+export async function scratchSetAside(taskId: string): Promise<void> {
+  await settingAside.get(taskId)?.catch(() => {});
+}
+
+async function takeOut(taskId: string, jobId: string, scratch: string): Promise<void> {
+  try {
+    if ((await entriesOf(scratch)).length === 0) return;
+    await fs.promises.mkdir(keptDir(taskId), { recursive: true, mode: 0o700 });
+    await move(scratch, path.join(keptDir(taskId), `${Date.now()}-${jobId}`));
+  } catch (err) {
+    throw new ScratchNotKeptError(scratch, err);
+  }
 }
 
 /**
@@ -203,13 +274,9 @@ export function setScratchAside(
     signal?.throwIfAborted();
     const scratch = jobScratchDir(claudeConfigDir(), jobId);
     if (!scratch) return;
-    try {
-      if ((await entriesOf(scratch)).length === 0) return;
-      await fs.promises.mkdir(keptDir(taskId), { recursive: true, mode: 0o700 });
-      await move(scratch, path.join(keptDir(taskId), `${Date.now()}-${jobId}`));
-    } catch (err) {
-      throw new ScratchNotKeptError(scratch, err);
-    }
+    const work = takeOut(taskId, jobId, scratch);
+    settingAside.set(taskId, work);
+    await work.finally(() => settingAside.delete(taskId));
   });
 }
 
@@ -225,6 +292,8 @@ export function giveScratchBack(taskId: string, jobId: string): Promise<void> {
     const scratch = jobScratchDir(claudeConfigDir(), jobId);
     if (!scratch || (await entriesOf(dir)).length === 0) return;
     await dropPartials(dir);
+    // The old `tmp` of a job whose files were copied out, when that job stayed.
+    await dropPartials(path.dirname(scratch));
     // Not recursive: a job that is gone must not get its folder back.
     await fs.promises.mkdir(scratch).catch((err: unknown) => {
       if (codeOf(err) !== 'EEXIST') throw err;
