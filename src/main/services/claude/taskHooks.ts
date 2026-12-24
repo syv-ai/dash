@@ -16,17 +16,34 @@ import { WAIT_NOTIFICATIONS } from './hookPayload';
  */
 
 /**
- * The session's inbox socket and token as headers (HookServer.inboxFromHeaders),
- * for curl to read on fd 3 (`-H @/dev/fd/3`) from this heredoc, as dashctl
- * sends its token: not in curl's argv, which any process can read with `ps`.
- * The delimiter is unquoted so `sh` expands the variables; curl drops a header
- * whose variable is unset or empty. The command goes on after it on a new line.
+ * How a hook's curl gets the session's inbox socket and token as headers
+ * (HookServer.inboxFromHeaders): `options` among its arguments, `heredoc` after
+ * its redirections, the command going on after it on a new line. Never as values
+ * in curl's argv, which any process can read with `ps`. Either way curl drops a
+ * header whose variable is unset or empty.
  */
-export const INBOX_HEADERS_HEREDOC =
-  ' 3<<DASH_INBOX\n' +
-  'X-Dash-Messaging-Socket: $CLAUDE_CODE_MESSAGING_SOCKET\n' +
-  'X-Dash-Messaging-Token: $CLAUDE_CODE_MESSAGING_TOKEN\n' +
-  'DASH_INBOX\n';
+function inboxHeaders(): { options: string; heredoc: string } {
+  // A Windows curl opens no `/dev/fd/3`: Git Bash rewrites it to a path in its
+  // own folder. So curl reads the variables itself, which takes 8.3 or later.
+  if (process.platform === 'win32') {
+    return {
+      options:
+        " --variable '%CLAUDE_CODE_MESSAGING_SOCKET=' --variable '%CLAUDE_CODE_MESSAGING_TOKEN='" +
+        " --expand-header 'X-Dash-Messaging-Socket: {{CLAUDE_CODE_MESSAGING_SOCKET}}'" +
+        " --expand-header 'X-Dash-Messaging-Token: {{CLAUDE_CODE_MESSAGING_TOKEN}}'",
+      heredoc: '',
+    };
+  }
+  // The delimiter is unquoted so `sh` expands the variables.
+  return {
+    options: ' -H @/dev/fd/3',
+    heredoc:
+      ' 3<<DASH_INBOX\n' +
+      'X-Dash-Messaging-Socket: $CLAUDE_CODE_MESSAGING_SOCKET\n' +
+      'X-Dash-Messaging-Token: $CLAUDE_CODE_MESSAGING_TOKEN\n' +
+      'DASH_INBOX\n',
+  };
+}
 
 export type CommandHook = { type: 'command'; command: string; async?: boolean };
 type HookEntry = { matcher: string; hooks: CommandHook[] };
@@ -79,11 +96,14 @@ type HookCommand = (
  */
 function postCommand(taskId: string): HookCommand {
   const portFile = getHookPortFilePath().replace(/"/g, '\\"');
-  return (endpoint, { inbox = false, query } = {}) =>
-    `P=$(cat "${portFile}" 2>/dev/null) || exit 0; [ -n "$P" ] || exit 0; ` +
-    `curl -s --max-time 2 -X POST -H 'Content-Type: application/json'${inbox ? ' -H @/dev/fd/3' : ''} -d @- "http://127.0.0.1:$P/hook/${endpoint}?ptyId=${taskId}${query ? `&${query}` : ''}" >/dev/null 2>&1` +
-    (inbox ? INBOX_HEADERS_HEREDOC : '; ') +
-    'exit 0';
+  return (endpoint, { inbox = false, query } = {}) => {
+    const { options, heredoc } = inbox ? inboxHeaders() : { options: '', heredoc: '' };
+    return (
+      `P=$(cat "${portFile}" 2>/dev/null) || exit 0; [ -n "$P" ] || exit 0; ` +
+      `curl -s --max-time 2 -X POST -H 'Content-Type: application/json'${options} -d @- "http://127.0.0.1:$P/hook/${endpoint}?ptyId=${taskId}${query ? `&${query}` : ''}" >/dev/null 2>&1${heredoc || '; '}` +
+      'exit 0'
+    );
+  };
 }
 
 /** What a session's settings need to report to Dash. */
