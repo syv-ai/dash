@@ -342,12 +342,24 @@ describe('readAdoIssueFilterOptions', () => {
   });
 });
 
-describe('readAdoIssueFilterOptions, its tags refused', () => {
+describe('readAdoIssueFilterOptions, a part of them refused', () => {
   it('still offers the types, saying why there are no tags', async () => {
     serve({ 'My%20Proj/_apis/wit/workitemtypes': TYPES });
     const options = await readAdoIssueFilterOptions(config);
     expect(options).toMatchObject({ labels: [], kinds: ['Risk', 'Task'] });
-    expect(options.labelsFailed).toBeTruthy();
+    expect(options.failed).toEqual({ labels: expect.stringMatching(/./) });
+  });
+
+  it('still offers the tags, saying why there are no types, and reads the types again when asked again', async () => {
+    const tags = { 'My%20Proj/_apis/wit/tags': { value: [{ name: 'ui' }] } };
+    serve(tags);
+    const options = await readAdoIssueFilterOptions(config);
+    expect(options).toMatchObject({ labels: [{ name: 'ui' }], kinds: [] });
+    expect(options.failed).toEqual({ kinds: expect.stringMatching(/./) });
+    serve({ ...tags, 'My%20Proj/_apis/wit/workitemtypes': TYPES });
+    const again = await readAdoIssueFilterOptions(config);
+    expect(again.kinds).toEqual(['Risk', 'Task']);
+    expect(again.failed).toBeUndefined();
   });
 
   it("fails where the types can't be read either", async () => {
