@@ -1,7 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { placeAsar } from '@shared/__tests__/helpers/asar';
 import { pinPlatform } from '@shared/__tests__/helpers/platform';
 import { removeDir } from '@shared/__tests__/helpers/removeDir';
-import * as fs from 'fs';
+// The one keptScratch uses, for the spies below.
+import * as fs from 'original-fs';
 import * as os from 'os';
 import * as path from 'path';
 
@@ -210,6 +212,20 @@ afterEach(async () => {
 });
 
 describe("a session's scratch files over a restart", () => {
+  it.each([
+    ['renamed', () => {}],
+    ['copied to another volume', splitVolumes],
+  ])('bring a checkout with Electron installed, %s', async (_, disk) => {
+    disk();
+    const file = ['app', 'node_modules', 'electron', 'dist', 'default_app.asar'];
+    fs.mkdirSync(path.dirname(scratch(...file)), { recursive: true });
+    placeAsar(scratch(...file));
+    const asar = fs.readFileSync(scratch(...file));
+    await restart();
+    await delivered();
+    expect(fs.readFileSync(scratch(...file)).equals(asar)).toBe(true);
+  });
+
   it.each([
     ['a fresh restart', { fresh: true }],
     ['a restart that resumes the conversation', { fresh: false }],
@@ -660,8 +676,9 @@ describe('scratch files when a restart is cut short', () => {
     expect(activityMonitor.has(taskId)).toBe(false);
   });
 
-  it('go with the task when it is deleted, read-only folders too', async () => {
+  it('go with the task when it is deleted, read-only folders and an .asar too', async () => {
     writeReadOnly('mod');
+    placeAsar(scratch('app.asar'));
     before['--bg'] = () => Promise.reject(new Error('no'));
     await expect(restart()).rejects.toThrow();
     expect(aside()).toHaveLength(1);
