@@ -293,8 +293,9 @@ class WorktreeService {
           title: `Issue #${num} linked to branch '${branch}'`,
           action: { type: 'openUrl', label: 'Open', url: issueUrl },
         });
-      } catch {
-        // Best effort — gh may not be available
+      } catch (err) {
+        // Best effort (gh may not be available), so it is only logged.
+        console.warn(`[WorktreeService] linking ${branch} to issue #${num} failed:`, err);
       }
     }
   }

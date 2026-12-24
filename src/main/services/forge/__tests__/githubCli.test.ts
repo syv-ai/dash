@@ -406,6 +406,12 @@ describe('linkGithubBranch', () => {
     },
   );
 
+  it("fails as gh did when it can't say which repository the checkout is of", async () => {
+    const offline = new Error('error connecting to api.github.com');
+    fake.answer = (cmd) => (cmd === 'git' ? '' : offline);
+    await expect(linkGithubBranch('/link-offline', 7, 'feat/x')).rejects.toBe(offline);
+  });
+
   it('refuses when gh names no repository, or GitHub no repository or issue', async () => {
     answering({});
     await expect(linkGithubBranch('/link-none', 7, 'feat/x')).rejects.toThrow(
