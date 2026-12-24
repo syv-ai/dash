@@ -260,4 +260,13 @@ describe('the keyboard', () => {
     await after(() => commands.run(TAB_CLOSE, focus.pane()?.id ?? null));
     expect(tabs().layouts.t1?.groups[0]?.tabs).toEqual(['a.md']);
   });
+
+  it('stays where it is when a code file is shown unasked over a preview that does not have it', async () => {
+    await show('a.md', true);
+    await after(() => tabs().pin('t1', 0, 'a.md'));
+    (document.activeElement as HTMLElement | null)?.blur();
+    await show('b.ts', false);
+    expect(rendered()).toBe(false);
+    expect(document.activeElement).toBe(document.body);
+  });
 });
