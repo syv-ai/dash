@@ -13,4 +13,4 @@ A `release-notes/<version>.md` is what the What's-new dialog shows, and the GitH
 
 Lengths count the text as shown, without inline code's backticks. `releaseNotes.test.ts` fails on a file that breaks any of these.
 
-- **Tasks:** On Windows, a task shows as working as soon as you send a prompt. Nothing to do.
+- **Tasks:** On Windows, a task shows as working once you send a prompt (needs curl 8.3, as in Git for Windows 2.43).
