@@ -12,6 +12,7 @@ import {
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
   DropdownMenuTrigger,
+  ErrorText,
 } from '@renderer/ui/primitives';
 import { Dot, PickList, TruncatedText } from '@renderer/ui/components';
 import { filterCount, personChoice, personOf, setIssueFilter } from './issueFilters';
@@ -90,6 +91,7 @@ export function IssueFilterRow({
                   (type) => ({ value: type, label: type }),
                 ),
               ]}
+              error={progress(read, 'kinds').error}
               onPick={(type) => set({ kind: type === ANY_KIND ? null : type })}
             />
           )}
@@ -134,6 +136,7 @@ function MenuFilter({
   set,
   value,
   choices,
+  error,
   onPick,
 }: {
   name: string;
@@ -141,6 +144,8 @@ function MenuFilter({
   set: boolean;
   value: string;
   choices: { value: string; label: string }[];
+  /** Why the rest of them couldn't be read. */
+  error?: string;
   onPick: (value: string) => void;
 }) {
   return (
@@ -161,6 +166,11 @@ function MenuFilter({
             </DropdownMenuRadioItem>
           ))}
         </DropdownMenuRadioGroup>
+        {error && (
+          <div className="type-caption px-3 py-2">
+            <ErrorText>{error}</ErrorText>
+          </div>
+        )}
       </DropdownMenuContent>
     </DropdownMenu>
   );
@@ -168,10 +178,13 @@ function MenuFilter({
 
 type OptionsRead = Pick<ShownState<IssueFilterOptions>, 'data' | 'status' | 'error'>;
 
-/** How far the options are read, as a `PickList` says it. */
-const progress = ({ data, status, error }: OptionsRead) => ({
+/** How far the options, and `part` of them, are read, as a `PickList` says it. */
+const progress = (
+  { data, status, error }: OptionsRead,
+  part?: keyof NonNullable<IssueFilterOptions['failed']>,
+) => ({
   loading: !data && status !== 'error',
-  error: !data && status === 'error' ? errorText(error) : undefined,
+  error: data ? part && data.failed?.[part] : status === 'error' ? errorText(error) : undefined,
 });
 
 /** Who, among `fixed` and the people the forge lists (`people`, null where it lists none). */
@@ -249,8 +262,7 @@ function LabelFilter({
       label={`${word}s`}
       placeholder={`Search ${word.toLowerCase()}s`}
       options={options}
-      {...progress(read)}
-      {...(read.data?.labelsFailed && { error: read.data.labelsFailed })}
+      {...progress(read, 'labels')}
       multiple
       value={picked}
       onValueChange={onPick}

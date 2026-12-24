@@ -222,8 +222,8 @@ describe("the Issues view's filters", () => {
       data: {
         ...OPTIONS,
         labels: [],
-        labelsFailed: 'The token may not read tags',
-      } as typeof OPTIONS,
+        failed: { labels: 'The token may not read tags' },
+      },
     });
     await show('workItems');
     await press('Filter work items');
@@ -236,10 +236,29 @@ describe("the Issues view's filters", () => {
     expect(asked().kind).toBe('Task');
   });
 
+  it("says why the types couldn't be read, and reads them again as its row unfolds again", async () => {
+    options.mockResolvedValueOnce({
+      success: true,
+      data: { ...OPTIONS, kinds: [], failed: { kinds: 'Timed out' } },
+    });
+    await show('workItems');
+    await press('Filter work items');
+    fireEvent.keyDown(screen.getByRole('button', { name: 'Type: Any type' }), { key: 'Enter' });
+    await settle();
+    expect(screen.getByText('Timed out')).toBeTruthy();
+    fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
+    await settle();
+    await press('Filter work items');
+    await press('Filter work items');
+    await pick('Type: Any type', 'Bug');
+    expect(asked().kind).toBe('Bug');
+    expect(options).toHaveBeenCalledTimes(2);
+  });
+
   it("reads tags that couldn't be read again as its row unfolds again, and only those", async () => {
     options.mockResolvedValueOnce({
       success: true,
-      data: { ...OPTIONS, labels: [], labelsFailed: 'Timed out' } as typeof OPTIONS,
+      data: { ...OPTIONS, labels: [], failed: { labels: 'Timed out' } },
     });
     await show('workItems');
     await press('Filter work items');

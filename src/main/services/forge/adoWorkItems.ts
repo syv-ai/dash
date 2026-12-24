@@ -72,10 +72,9 @@ export async function readAdoIssueFilterOptions(config: AdoAccess): Promise<Issu
     adoRequest(config, `${adoProjectSegment(config)}/_apis/wit/tags`) as Promise<{
       value: { name: string }[];
     }>,
-    projectStates(config),
+    readProjectStates(config),
   ]);
-  const types = states.status === 'fulfilled' ? states.value?.byType : undefined;
-  if (tags.status === 'rejected' && !types) throw tags.reason;
+  if (tags.status === 'rejected' && states.status === 'rejected') throw tags.reason;
   const byName = (a: string, b: string) => a.localeCompare(b);
   return {
     labels: (tags.status === 'fulfilled' ? tags.value.value : [])
@@ -84,9 +83,10 @@ export async function readAdoIssueFilterOptions(config: AdoAccess): Promise<Issu
       .filter((name) => !name.startsWith('@'))
       .sort(byName)
       .map((name) => ({ name, color: null })),
-    ...(tags.status === 'rejected' && { labelsFailed: (tags.reason as Error).message }),
     people: [],
-    kinds: [...(types?.keys() ?? [])].sort(byName),
+    kinds: (states.status === 'fulfilled' ? [...states.value.byType.keys()] : []).sort(byName),
+    ...(tags.status === 'rejected' && { failed: { labels: (tags.reason as Error).message } }),
+    ...(states.status === 'rejected' && { failed: { kinds: (states.reason as Error).message } }),
   };
 }
 
@@ -194,23 +194,27 @@ const CATEGORY_PHASE: Readonly<Record<string, IssuePhase>> = {
 const STATES_TTL_MS = 10 * 60_000;
 
 /** Per project, its states as last read: joined while in flight, reused within the TTL. */
-const statesRead = new Map<string, { at: number; states: Promise<ProjectStates | null> }>();
+const statesRead = new Map<string, { at: number; states: Promise<ProjectStates> }>();
 
-/** The project's states, or null when they can't be read, which isn't kept. */
-function projectStates(config: AdoAccess): Promise<ProjectStates | null> {
+/** The project's states, or null when they can't be read. */
+const projectStates = (config: AdoAccess): Promise<ProjectStates | null> =>
+  readProjectStates(config).catch(() => null);
+
+/** The project's states; a failed read isn't kept. */
+function readProjectStates(config: AdoAccess): Promise<ProjectStates> {
   const key = `${trimEnd(config.organizationUrl, '/')}/${adoProjectSegment(config)}`.toLowerCase();
   for (const [k, v] of statesRead) {
     if (Date.now() - v.at >= STATES_TTL_MS) statesRead.delete(k);
   }
   const held = statesRead.get(key);
   if (held) return held.states;
-  const states = adoRequest(config, `${adoProjectSegment(config)}/_apis/wit/workitemtypes`)
-    .then((answer) => statesOf((answer as { value: RawWorkItemType[] }).value))
-    .catch(() => null);
+  const states = adoRequest(config, `${adoProjectSegment(config)}/_apis/wit/workitemtypes`).then(
+    (answer) => statesOf((answer as { value: RawWorkItemType[] }).value),
+  );
   const entry = { at: Date.now(), states };
   statesRead.set(key, entry);
-  void states.then((read) => {
-    if (!read && statesRead.get(key) === entry) statesRead.delete(key);
+  states.catch(() => {
+    if (statesRead.get(key) === entry) statesRead.delete(key);
   });
   return states;
 }

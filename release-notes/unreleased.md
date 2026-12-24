@@ -16,3 +16,4 @@ Lengths count the text as shown, without inline code's backticks. `releaseNotes.
 - **Commit panel:** On Windows, cancelling a commit no longer hangs when a hook left something running. Nothing to do.
 - **Tasks:** On Windows, deleting a task no longer empties a folder its worktree links to. Nothing to do.
 - **Tasks:** Deleting a task whose session is already gone no longer warns that the session may still run.
+- **Issues:** The Type filter says why the work item types couldn't be read, and reads them again as the filters open.
