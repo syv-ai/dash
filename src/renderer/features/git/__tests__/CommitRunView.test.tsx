@@ -65,11 +65,13 @@ const showClosed = (status: HookStatus, over: Partial<CommitClose>) => {
 afterEach(cleanup);
 
 describe('a run that made its commit', () => {
-  it('says so, and names the post-commit hook that failed after it', () => {
+  it('says so, and counts the failed hook without placing it before or after', () => {
     showClosed('Failed', { exitCode: 0 });
     expect(screen.getByText('Commit created')).toBeTruthy();
-    expect(screen.getByText('1 post-commit hook failed')).toBeTruthy();
+    expect(screen.getByText('1 hook failed')).toBeTruthy();
     expect(screen.queryByText(/needs fixes/)).toBeNull();
+    // Some changes may have been left unstaged.
+    expect(screen.getByText('Your staged changes are committed.')).toBeTruthy();
   });
 
   it.each([

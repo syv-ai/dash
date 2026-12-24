@@ -87,11 +87,7 @@ export function CommitRunView({
       )}
       {(state.status === 'cancelled' || state.status === 'committed') && (
         <Footer
-          hint={
-            state.status === 'committed'
-              ? 'Your changes are committed, so there is nothing to commit again.'
-              : undefined
-          }
+          hint={state.status === 'committed' ? 'Your staged changes are committed.' : undefined}
           secondary={{
             label: 'Back to files',
             icon: <ArrowLeft size={11} strokeWidth={2.5} />,

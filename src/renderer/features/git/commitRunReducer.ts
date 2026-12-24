@@ -32,7 +32,7 @@ interface FailedRun {
   hookFixes: string[];
 }
 
-/** A run that made its commit and still went wrong: in a post-commit hook, or in git after it. */
+/** A run that made its commit and still went wrong: in a hook, or in git after the commit. */
 interface CommittedRun {
   status: 'committed';
   hooks: HookRecord[];
@@ -120,11 +120,12 @@ export function retryableFixes(run: FailedRun, autoFixCount: number): number {
   return run.signal ? 0 : autoFixCount;
 }
 
-/** What went wrong in a run that made its commit. A failed hook ran after it: one before it would have blocked it. */
+/** What went wrong in a run that made its commit. Which side of it a failed hook ran on can't be
+ *  told: git's output doesn't say, and a pre-commit wrapper may let a failure through. */
 export function committedRunTrouble(run: CommittedRun): string {
   if (run.signal) return `git was stopped after it (${run.signal})`;
   const failed = failedHooks(run).length;
-  return failed === 0 ? 'git failed after it' : `${plural(failed, 'post-commit hook')} failed`;
+  return failed === 0 ? 'git failed after it' : `${plural(failed, 'hook')} failed`;
 }
 
 /** What to do about a failed run; `autoFixCount` is how many files a hook rewrote. */
