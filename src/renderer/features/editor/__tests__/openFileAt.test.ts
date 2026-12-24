@@ -46,7 +46,7 @@ describe('openFileAt', () => {
     expect(openFileAt('/wt/t1/src/a.ts', range)).toBe(true);
 
     const tabs = useEditorTabs.getState();
-    expect(tabs.layouts.t1!.groups[0]).toEqual({
+    expect(tabs.layouts.t1!.groups[0]).toMatchObject({
       tabs: ['src/a.ts'],
       active: 'src/a.ts',
       preview: 'src/a.ts',
@@ -72,7 +72,7 @@ describe('openFileAt', () => {
     const { useEditorTabs, openFileAt, focus } = await load();
     const enter = vi.spyOn(focus, 'enter').mockImplementation(() => {});
     expect(openFileAt('/wt/t1/src/a.ts', range, { focus: true })).toBe(true);
-    expect(useEditorTabs.getState().layouts.t1!.groups[0]).toEqual({
+    expect(useEditorTabs.getState().layouts.t1!.groups[0]).toMatchObject({
       tabs: ['src/a.ts'],
       active: 'src/a.ts',
       preview: null,

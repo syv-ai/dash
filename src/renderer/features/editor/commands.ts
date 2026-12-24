@@ -64,10 +64,7 @@ export const editorCommands: readonly Command[] = [
     run: () => {
       const task = openEditor();
       if (!task) return;
-      const tabs = useEditorTabs.getState();
-      const path = activePath(selectLayout(task.id)(tabs));
-      if (!path) return;
-      tabs.open(task.id, path, { toSide: true });
+      useEditorTabs.getState().split(task.id);
       // The new group mounts on the next render: the landing waits for it.
       focus.land(editorPaneId(selectLayout(task.id)(useEditorTabs.getState()).focused));
     },

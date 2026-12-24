@@ -75,8 +75,12 @@ export function EditorGroups({
 
   const reveal = useEditorTabs((s) => (s.reveal?.key === tabsKey ? s.reveal : null));
   const shown = useEditorTabs((s) => s.shown[tabsKey] ?? null);
-  const onDisk = useEditorTabs((s) => s.onDisk[tabsKey]);
   const clearReveal = useCallback((n: number) => useEditorTabs.getState().clearReveal(n), []);
+  const setRendered = useCallback(
+    (group: GroupIndex, path: string, rendered: boolean) =>
+      useEditorTabs.getState().setRendered(tabsKey, group, path, rendered),
+    [tabsKey],
+  );
   const split = layout.groups.length > 1;
   const openAt = useCallback(
     (path: string, range: TextRange) => useEditorTabs.getState().openAt(tabsKey, path, range),
@@ -130,7 +134,7 @@ export function EditorGroups({
           const show = shown && shown.path === filePath ? shown : null;
           // A live PR view is on the file on disk already, with its threads.
           const fromDisk =
-            readOnlyView(ws.view) && !!filePath && (onDisk?.includes(filePath) ?? false);
+            readOnlyView(ws.view) && !!filePath && !!group.states?.[filePath]?.onDisk;
           const groupReveal =
             reveal && reveal.group === index && reveal.path === group.active
               ? { range: reveal.range, nonce: reveal.nonce }
@@ -175,6 +179,8 @@ export function EditorGroups({
                           // A plain file (outside the worktree) shows as it is on disk.
                           view={plain || show || fromDisk ? WORKING_VIEW : ws.view}
                           show={show}
+                          tab={group.states?.[filePath] ?? null}
+                          onRendered={setRendered}
                           activeTaskId={plain ? null : ws.activeTaskId}
                           terminalTheme={terminalTheme}
                           isDark={isDark}

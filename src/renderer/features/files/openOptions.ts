@@ -15,4 +15,7 @@ export interface OpenOptions {
   focus?: boolean;
   /** The file as it is on disk (a link's), where the view shows a commit's or a PR's version. */
   onDisk?: boolean;
+  /** What the open is for, where that decides how a file with a rendered preview shows: its
+   *  change or a place in it, both in the source, or as asked (`dashctl show`). Unset, as a file. */
+  as?: 'change' | 'source' | 'rendered';
 }
