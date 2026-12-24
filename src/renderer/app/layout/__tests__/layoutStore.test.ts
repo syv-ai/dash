@@ -437,6 +437,64 @@ describe('closing the editor', () => {
   });
 });
 
+describe("⌘B while the app sidebar's return, as the editor goes narrow,", () => {
+  const goNarrow = () => layout.actions.narrowEditor();
+  const returning = async (narrow: () => void, phase: 'held' | 'easing') => {
+    openFile();
+    await settle();
+    narrow();
+    if (phase === 'easing') await untilEasing();
+    expect(state().motionPhase).toBe(phase);
+  };
+  const railClick = () => {
+    drag('inspector', 0);
+    layout.actions.showInspectorNarrow({ terminal: false });
+  };
+
+  const returns = [
+    ['is held', goNarrow, 'held'],
+    ['eases', goNarrow, 'easing'],
+    ["is held, from the rail's click,", railClick, 'held'],
+    ["eases, from the rail's click,", railClick, 'easing'],
+  ] as const;
+  it.each(
+    returns.flatMap(([name, narrow, phase]) =>
+      [1, 2].map((presses) => [name, presses, narrow, phase] as const),
+    ),
+  )('%s leaves it open, pressed %i times', async (_, presses, narrow, phase) => {
+    await returning(narrow, phase);
+    for (let i = 0; i < presses; i++) layout.actions.toggleSidebar();
+    await settle();
+    expect(shown()).toMatchObject({ leftRailed: false, left: LEFT });
+    expect(useSettings.getState().sidebarCollapsed).toBe(false);
+    // Once it is back, the key folds it.
+    layout.actions.toggleSidebar();
+    await settle();
+    expect(shown().leftRailed).toBe(true);
+  });
+
+  it('was taken back by a file opened again opens it beside the editor, and folds it again', async () => {
+    await returning(goNarrow, 'held');
+    openFile();
+    layout.actions.toggleSidebar();
+    expect(state().expanded).toBe(true);
+    await settle();
+    expect(shown().leftRailed).toBe(false);
+    layout.actions.narrowEditor();
+    layout.actions.toggleSidebar();
+    await settle();
+    expect(shown().leftRailed).toBe(true);
+  });
+});
+
+it('⌘B twice before the app sidebar has moved leaves it on its rail', async () => {
+  drag('left', 0);
+  layout.actions.toggleSidebar();
+  layout.actions.toggleSidebar();
+  await settle();
+  expect(shown().leftRailed).toBe(true);
+});
+
 describe('a task switch', () => {
   it('lands at once, a new task or none, whatever was easing', async () => {
     openFile();

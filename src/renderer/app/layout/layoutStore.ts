@@ -182,6 +182,9 @@ export function createLayout() {
   // content holds through it, if it does.
   let leaving = get().shown;
   let hold: Pick<SidebarMotion, 'to' | 'listPct'> | null = null;
+  // The app sidebar is on its way back from a loan, by the editor going narrow
+  // and not by an act on the sidebar itself.
+  let leftReturning = false;
 
   /** Put the shell on screen, as the motion's `phase` has it. */
   const show = (phase = get().motionPhase) => {
@@ -203,7 +206,10 @@ export function createLayout() {
     });
   };
   const motion = createPlannedMotion((phase) => {
-    if (!phase) hold = null;
+    if (!phase) {
+      hold = null;
+      leftReturning = false;
+    }
     show(phase);
   });
 
@@ -310,6 +316,7 @@ export function createLayout() {
   // render, so the editor never shows for a frame before it clears.
   const expand = () => {
     const next = expanded(shell);
+    leftReturning = false;
     ease(
       next,
       { to: 'expanded', listPct: shownListPct(next) },
@@ -334,9 +341,10 @@ export function createLayout() {
     // leaves the sidebar on its rail, not opened narrow.
     const folded = listFolded();
     const next = narrowed(shell, { listFolded: folded, listPct });
-    const railed = [get().shown.inspectorRailed, shownShell(next).inspectorRailed];
+    const [from, onto] = [get().shown, shownShell(next)];
+    leftReturning = from.leftRailed && !onto.leftRailed;
     // From its rail there is no split to hold, and behind it nothing at all.
-    const to = !railed[0] ? 'narrow' : railed[1] ? null : 'shown';
+    const to = !from.inspectorRailed ? 'narrow' : onto.inspectorRailed ? null : 'shown';
     ease(next, to && { to }, {
       done: () => {
         // Not where a file opened again took the close back.
@@ -434,8 +442,12 @@ export function createLayout() {
     /**
      * ⌘B and the left sidebar's own toggle, through the planned motion:
      * the left sidebar's content is held at its width and faded (`leftHold`).
+     * While it is still coming back from a loan the ask is for it open, as it
+     * will be: it isn't there yet to be hidden.
      */
-    toggleSidebar: () => ease(leftToggled(shell), null),
+    toggleSidebar() {
+      if (!leftReturning) ease(leftToggled(shell), null);
+    },
 
     /** ⌘⌥B and the Hide/Show controls: the sidebar's column to its rail and
      *  back. Beside an open editor only the column folds (`useListFold`), the
