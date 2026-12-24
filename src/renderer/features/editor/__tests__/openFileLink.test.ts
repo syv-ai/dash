@@ -63,14 +63,14 @@ afterEach(() => {
 
 describe('openFileLink', () => {
   it.each<[LocatedFile['found'], string]>([
-    ['nothing', "There's no file at src/a.ts."],
+    ['nothing', "Couldn't find src/a.ts."],
     ['folder', 'src/a.ts is a folder, not a file.'],
   ])('says so and opens nothing when the path names %s', async (found, said) => {
     const app = await load();
     located = { found } as LocatedFile;
     for (const openFilesIn of ['dash', 'ide'] as const) {
       app.useSettings.setState({ openFilesIn });
-      await app.openFileLink('/wt/t1', 'src/a.ts', 3);
+      await app.openFileLink(task('t1'), '/wt/t1', 'src/a.ts', 3);
     }
     expect(app.toasts).toEqual([said, said]);
     expect(app.useEditors.getState().byCwd).toEqual({});
@@ -80,7 +80,7 @@ describe('openFileLink', () => {
 
   it("opens the file found at its line, looked for in the link's folder and the task's", async () => {
     const app = await load();
-    await app.openFileLink('/wt/t1/pkg', 'src/a.ts', 3, 2);
+    await app.openFileLink(task('t1'), '/wt/t1/pkg', 'src/a.ts', 3, 2);
     expect(api['editor:locateFile']).toHaveBeenCalledWith({
       filePath: 'src/a.ts',
       from: ['/wt/t1/pkg', '/wt/t1'],
@@ -94,31 +94,20 @@ describe('openFileLink', () => {
     expect(app.toasts).toEqual([]);
   });
 
-  it('opens it in the task it was clicked in when another is open by the time it is found', async () => {
+  it('opens it in its task, whichever is open by the time it is found', async () => {
     const app = await load();
-    const done = app.openFileLink('/wt/t1', 'src/a.ts');
+    const done = app.openFileLink(task('t1'), '/wt/t1', 'src/a.ts');
     app.useProjects.setState({ activeTaskId: 't2' });
     await done;
     expect(Object.keys(app.useEditorTabs.getState().layouts)).toEqual(['t1']);
     expect(api['app:openInEditor']).not.toHaveBeenCalled();
   });
 
-  it('shows the working tree when the editor is on a commit, which may not have the file', async () => {
-    const app = await load();
-    const { writeStoredView } = await import('../data/viewPersistence');
-    writeStoredView('/wt/t1', { kind: 'commit', hash: 'abc' });
-    await app.openFileLink('/wt/t1', 'src/a.ts');
-    expect(app.useEditors.getState().byCwd['/wt/t1']?.target.initialView).toEqual({
-      kind: 'working',
-      ref: 'HEAD',
-    });
-  });
-
   it("opens a file outside the task in the external editor, and says when that couldn't start", async () => {
     const app = await load();
     located = { found: 'file', path: '/home/me/notes/a.md' };
     api['app:openInEditor'].mockResolvedValueOnce({ success: false, error: 'exited with 1' });
-    await app.openFileLink('/wt/t1', '~/notes/a.md', 4);
+    await app.openFileLink(task('t1'), '/wt/t1', '~/notes/a.md', 4);
     expect(api['app:openInEditor']).toHaveBeenCalledWith(
       expect.objectContaining({ filePath: '/home/me/notes/a.md', line: 4 }),
     );

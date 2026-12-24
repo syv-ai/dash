@@ -261,6 +261,21 @@ describe('openLink', () => {
       expect(api['app:openInEditor']).not.toHaveBeenCalled();
     });
 
+    it('opens in its own task when another is opened while main answers', async () => {
+      const { useProjects } = await import('@renderer/state/projects');
+      const other = { ...task, id: 't2', path: '/wt/t2' };
+      useProjects.setState({ tasksByProject: { p1: [task, other] } });
+      api['links:open'].mockImplementation(() => {
+        useProjects.setState({ activeTaskId: 't2' });
+        return ok(inDash);
+      });
+      (await settings()).setState({ openFilesIn: 'dash' });
+      await platform.openLink('file:///wt/t1/src/a.ts#L3');
+      const { useEditorTabs } = await import('@renderer/features/editor');
+      expect(useEditorTabs.getState().reveal).toMatchObject({ key: 't1', path: 'src/a.ts' });
+      expect(api['app:openInEditor']).not.toHaveBeenCalled();
+    });
+
     it('opens in the external editor otherwise', async () => {
       api['links:open'].mockImplementation(() => ok(inDash));
       (await settings()).setState({ openFilesIn: 'ide' });

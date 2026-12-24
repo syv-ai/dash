@@ -87,6 +87,11 @@ interface EditorTabsState {
   /** Show `path` in the workspace's focused group, as its preview tab (the
    *  next file shown takes its place unless the person kept it). */
   show(key: string, path: string, opts: { lines: LineRange | null; rendered: boolean }): void;
+  /** Per workspace: the open tabs that show their file as it is on disk, whatever
+   *  the view: opened so (`OpenOptions.onDisk`), until opened again as the view's. */
+  onDisk: Record<string, readonly string[]>;
+  /** Every tab shows the workspace's view again: another one was picked. */
+  followView(key: string): void;
   /** The sidebar has put the workspace's shown file on screen. */
   markShownOnScreen(key: string, nonce: number): void;
 }
@@ -113,18 +118,37 @@ function without<T>(record: Record<string, T>, key: string): Record<string, T> {
 }
 
 export const useEditorTabs = create<EditorTabsState>((set, get) => {
-  // A shown file lasts while its tab is open; closing it ends it.
-  const update = (key: string, fn: (layout: EditorLayout) => EditorLayout) => {
+  // A shown file lasts while its tab is open, and so does a tab's mark; closing it ends both.
+  // `mark` rewrites the marks in the same write as the tabs.
+  const update = (
+    key: string,
+    fn: (layout: EditorLayout) => EditorLayout,
+    mark: (onDisk: readonly string[]) => readonly string[] = (onDisk) => onDisk,
+  ) => {
     const prev = get().layouts[key] ?? EMPTY_LAYOUT;
     const next = fn(prev);
     if (next === prev) return;
+    const paths = openPaths(next);
     const shown = get().shown[key];
-    const ended = shown && !openPaths(next).includes(shown.path);
+    const ended = shown && !paths.includes(shown.path);
+    const onDisk = mark(get().onDisk[key] ?? []).filter((path) => paths.includes(path));
     set((s) => ({
       layouts: { ...s.layouts, [key]: next },
+      onDisk: { ...s.onDisk, [key]: onDisk },
       ...(ended ? { shown: without(s.shown, key) } : {}),
     }));
     writeStored(key, next);
+  };
+  const openIn = (key: string, path: string, opts: OpenOptions = {}) => {
+    update(
+      key,
+      (l) => openTab(l, path, opts),
+      (onDisk) => {
+        const others = onDisk.filter((p) => p !== path);
+        return opts.onDisk ? [...others, path] : others;
+      },
+    );
+    track('file_opened');
   };
   // The tabs of `paths` open in `group`, on the closed stack.
   const remember = (key: string, group: GroupIndex, paths: string[]) => {
@@ -144,9 +168,10 @@ export const useEditorTabs = create<EditorTabsState>((set, get) => {
       const layout = persist ? storage.get(editorTabsKey(key)) : EMPTY_LAYOUT;
       set((s) => ({ layouts: { ...s.layouts, [key]: layout } }));
     },
-    open: (key, path, opts) => {
-      update(key, (l) => openTab(l, path, opts));
-      track('file_opened');
+    open: openIn,
+    onDisk: {},
+    followView: (key) => {
+      if (get().onDisk[key]) set((s) => ({ onDisk: without(s.onDisk, key) }));
     },
     shown: {},
     show: (key, path, { lines, rendered }) => {
@@ -185,8 +210,7 @@ export const useEditorTabs = create<EditorTabsState>((set, get) => {
     retain: (key, keep) => update(key, (l) => retainTabs(l, keep)),
     focusGroup: (key, group) => update(key, (l) => focusGroup(l, group)),
     openAt: (key, path, range, opts = { preview: true }) => {
-      update(key, (l) => openTab(l, path, opts));
-      track('file_opened');
+      openIn(key, path, opts);
       const group = (get().layouts[key] ?? EMPTY_LAYOUT).focused;
       set({ reveal: { key, group, path, range, nonce: ++nonce } });
     },

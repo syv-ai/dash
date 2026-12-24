@@ -138,6 +138,7 @@ function patch(next: Partial<Workspace>): void {
 function setView(view: EditorView): void {
   const ws = useWorkspace.getState().current;
   if (!ws) return;
+  useEditorTabs.getState().followView(ws.key);
   patch({ picked: view });
   writeStoredView(ws.cwd, view);
   showHeldReveal();

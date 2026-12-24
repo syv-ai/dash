@@ -13,4 +13,6 @@ export interface OpenOptions {
   toggle?: boolean;
   /** The keyboard goes into the editor with it (a row's Enter); Escape there comes back. */
   focus?: boolean;
+  /** The file as it is on disk (a link's), where the view shows a commit's or a PR's version. */
+  onDisk?: boolean;
 }

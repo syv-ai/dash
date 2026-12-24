@@ -7,6 +7,7 @@ import { dashSmoke, type DashSmoke } from './app/smokeHandle';
 import { bus, installElectronApiStub, reportError, writeClipboard } from './platform';
 import { openFileLink } from '@renderer/features/editor';
 import { setFileLinkOpener } from '@renderer/features/terminal';
+import { selectActiveTask, useProjects } from '@renderer/state/projects';
 import { ClipboardWriteProvider } from '@renderer/ui/blocks';
 import { ErrorBoundary } from './app/ErrorBoundary';
 
@@ -36,7 +37,8 @@ const stop = boot(order);
 // that ever changes.
 import.meta.hot?.dispose(stop);
 
-setFileLinkOpener(openFileLink);
+// A terminal's link is the open task's: read at the click, as another may be open by the time it is found.
+setFileLinkOpener((...link) => openFileLink(selectActiveTask(useProjects.getState()), ...link));
 
 declare global {
   interface Window {
