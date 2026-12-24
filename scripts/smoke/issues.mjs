@@ -133,6 +133,7 @@ const filterList = (inPage) =>
       [...list.querySelectorAll('[aria-label=Filters] button')].find((b) => b.innerText.trim() === 'Clear filters')?.click();
       await settled();
       toggle.click();
+      await wait(600);
       return { mine, none, kept, count: toggle.innerText.trim(), cards: cards().length, folded: toggle.getAttribute('aria-pressed') === 'false' };
     }`,
   );
