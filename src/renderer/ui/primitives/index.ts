@@ -55,7 +55,14 @@ export { HoverCard } from './hover-card';
 export { Input } from './input';
 export { Kbd, Keys } from './kbd';
 export { Label } from './label';
-export { Popover, PopoverAnchor, PopoverArrow, PopoverContent, PopoverTrigger } from './popover';
+export {
+  Popover,
+  PopoverAnchor,
+  PopoverArrow,
+  PopoverContent,
+  PopoverScroll,
+  PopoverTrigger,
+} from './popover';
 export { Meter, clampPercent } from './progress';
 export {
   EXPAND_EASE_MS,

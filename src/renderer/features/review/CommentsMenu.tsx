@@ -1,6 +1,12 @@
 import { useRef, useState } from 'react';
 import { Bot, ChevronUp } from 'lucide-react';
-import { Button, Popover, PopoverContent, PopoverTrigger } from '@renderer/ui/primitives';
+import {
+  Button,
+  Popover,
+  PopoverContent,
+  PopoverScroll,
+  PopoverTrigger,
+} from '@renderer/ui/primitives';
 import { NOTES_SEND } from '@renderer/features/comments';
 import { useCommandHandlers } from '@renderer/state/keyboard';
 import { NotesTray } from './NotesTray';
@@ -60,15 +66,17 @@ export function CommentsMenu({ taskId, unsent, onNavigate }: Props) {
           back.focus({ preventScroll: true });
         }}
       >
-        <div className="scrollbar-thin-hover max-h-130 overflow-y-auto py-2">
-          <NotesTray
-            taskId={taskId}
-            onNavigate={(scope, path, id) => {
-              setOpen(false);
-              onNavigate(scope, path, id);
-            }}
-          />
-        </div>
+        <PopoverScroll>
+          <div className="py-2">
+            <NotesTray
+              taskId={taskId}
+              onNavigate={(scope, path, id) => {
+                setOpen(false);
+                onNavigate(scope, path, id);
+              }}
+            />
+          </div>
+        </PopoverScroll>
       </PopoverContent>
     </Popover>
   );

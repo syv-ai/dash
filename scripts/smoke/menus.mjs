@@ -2,7 +2,7 @@
 // StatusDot" section: `PR #398` (open, checks failing, with a task) lists PRs
 // #412, #398 and #377 as cards in a popover, a "Fix CI" label on #398's;
 // `PR #451` (linked to the task, the branch's #377 merged) lists them in two
-// labelled groups. Under them, the task details' PR rows
+// labelled groups; `PR #540` lists forty, which scroll. Under them, the task details' PR rows
 // (`data-gallery-pr-rows`, and `data-gallery-linked-pr-rows` with Unlink). What it pins
 // is the browser's, Radix's and the list keys' (`useRovingList`'s arrows and
 // type-ahead, the modal popover's Tab trap, Esc and focus return, a press's
@@ -15,6 +15,7 @@ const KEYS = {
   Enter: { key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13, text: '\r' },
   Escape: { key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 },
   ArrowDown: { key: 'ArrowDown', code: 'ArrowDown', windowsVirtualKeyCode: 40 },
+  End: { key: 'End', code: 'End', windowsVirtualKeyCode: 35 },
   Tab: { key: 'Tab', code: 'Tab', windowsVirtualKeyCode: 9 },
   ShiftTab: { key: 'Tab', code: 'Tab', windowsVirtualKeyCode: 9, modifiers: 8 },
   Hash: { key: '#', code: 'Digit3', windowsVirtualKeyCode: 51, text: '#', modifiers: 8 },
@@ -22,6 +23,9 @@ const KEYS = {
 };
 const TRIGGER = 'PR #398';
 const LINKED_TRIGGER = 'PR #451';
+const LONG_TRIGGER = 'PR #540';
+/** The tallest a popover's list gets (`--popover-max-h`). */
+const LIST_MAX = { share: 0.6, px: 520 };
 
 /** The PR list's state: open or not, its group labels, its cards (each its text, whether
  *  it has the focus, its icon's colour, its Fix CI label's name), where the focus is. */
@@ -299,4 +303,38 @@ export async function galleryPrMenuChecks({ send, inPage, check }) {
     linkedRows.length === 2 && linkedRows[1] === 'Unlink #451 from this task',
     `pr rows: a linked PR's row trails an Unlink button (${said(linkedRows)})`,
   );
+
+  // Forty PRs: the list stays within its cap, and the keys scroll it.
+  await inPage((name) => {
+    const t = [...document.querySelectorAll('button')].find((b) => b.innerText.trim() === name);
+    t?.scrollIntoView({ block: 'center' });
+    t?.focus();
+  }, LONG_TRIGGER);
+  await key('Enter');
+  await key('End');
+  const long = await inPage((name) => {
+    const t = [...document.querySelectorAll('button')].find((b) => b.innerText.trim() === name);
+    const list = t && document.getElementById(t.getAttribute('aria-controls'));
+    if (!list) return null;
+    const box = list.getBoundingClientRect();
+    const card = document.activeElement.getBoundingClientRect();
+    return {
+      height: box.height,
+      bottom: box.bottom,
+      window: innerHeight,
+      focused: document.activeElement.innerText.trim().split(/\s+/)[0],
+      inView: card.top >= box.top && card.bottom <= box.bottom,
+    };
+  }, LONG_TRIGGER);
+  check(
+    long &&
+      long.height <= Math.min(long.window * LIST_MAX.share, LIST_MAX.px) + 1 &&
+      long.bottom <= long.window,
+    `pr list: forty PRs stay within its cap and the window (${said(long)})`,
+  );
+  check(
+    long?.inView && long.focused === '#501',
+    `pr list: End scrolls to the last card (${said(long)})`,
+  );
+  await key('Escape');
 }

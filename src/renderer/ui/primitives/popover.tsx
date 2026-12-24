@@ -55,6 +55,16 @@ export function PopoverContent({
   );
 }
 
+/** A popover's body that grows with a list: at most `--popover-max-h` and the room beside its
+ *  trigger, then it scrolls. Its own box, not the content's, whose overflow would cut off a `PopoverArrow`. */
+export function PopoverScroll({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="scrollbar-thin-hover max-h-[min(var(--popover-max-h),var(--radix-popover-content-available-height))] overflow-y-auto">
+      {children}
+    </div>
+  );
+}
+
 export function PopoverArrow({
   width = 14,
   height = 8,
