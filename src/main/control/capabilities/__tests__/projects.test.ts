@@ -88,6 +88,7 @@ describe('projects.add', () => {
         defaultBaseRef: null,
         dashAccessDefault: false,
         appendSystemPrompt: null,
+        autoCompactWindow: null,
         extraArgsDefault: null,
         addDirsDefault: [],
       },
@@ -176,5 +177,25 @@ describe('projects.add', () => {
     ).toMatchObject({
       input: { path: path.join(os.homedir(), 'code/x') },
     });
+  });
+});
+
+describe('projects.configure', () => {
+  const configure = (input: object) =>
+    registry.call(orch, 'projects.configure', { projectId: 'pA', ...input });
+
+  it("sets the person's compact window as typed, and '' leaves it to Claude Code", async () => {
+    const path = projects[0]!.path;
+    await configure({ autoCompactWindow: '500k' });
+    expect(deps.configure).toHaveBeenLastCalledWith(path, { autoCompactWindow: 500_000 });
+    await configure({ autoCompactWindow: 200000 });
+    expect(deps.configure).toHaveBeenLastCalledWith(path, { autoCompactWindow: 200_000 });
+    await configure({ autoCompactWindow: '' });
+    expect(deps.configure).toHaveBeenLastCalledWith(path, { autoCompactWindow: null });
+  });
+
+  it('refuses a window Claude Code would ignore', async () => {
+    expect((await refusal(configure({ autoCompactWindow: '200' }))).status).toBe(400);
+    expect(deps.configure).not.toHaveBeenCalled();
   });
 });

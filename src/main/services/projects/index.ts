@@ -11,10 +11,10 @@ export {
 } from './projectSourcePaths';
 export { startScaffold } from './scaffoldRun';
 export {
-  loadLocalTaskDefaults,
+  loadLocalConfig,
   loadSharedWorkspaceConfig,
   loadWorkspaceConfig,
-  saveLocalTaskDefaults,
+  saveLocalConfig,
   writeWorkspaceConfig,
 } from './workspaceConfig';
 

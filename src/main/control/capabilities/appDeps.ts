@@ -36,10 +36,10 @@ import {
 import { worktreeService } from '@main/services/worktree';
 import { systemHealthService } from '@main/services/health';
 import {
-  loadLocalTaskDefaults,
+  loadLocalConfig,
   loadSharedWorkspaceConfig,
   loadWorkspaceConfig,
-  saveLocalTaskDefaults,
+  saveLocalConfig,
   writeWorkspaceConfig,
   broadcastProjectChanged,
   projectDefaultBranch,
@@ -182,10 +182,17 @@ export function projectDeps(): ProjectCapabilityDeps {
         });
       }
       if (patch.extraArgs !== undefined || patch.addDirs !== undefined) {
-        const own = loadLocalTaskDefaults(projectPath);
-        await saveLocalTaskDefaults(projectPath, {
-          extraArgs: patch.extraArgs ?? own.extraArgs,
-          addDirs: patch.addDirs ?? own.addDirs,
+        const own = loadLocalConfig(projectPath).taskDefaults;
+        await saveLocalConfig(projectPath, {
+          taskDefaults: {
+            extraArgs: patch.extraArgs ?? own?.extraArgs,
+            addDirs: patch.addDirs ?? own?.addDirs,
+          },
+        });
+      }
+      if (patch.autoCompactWindow !== undefined) {
+        await saveLocalConfig(projectPath, {
+          session: { autoCompactWindow: patch.autoCompactWindow ?? undefined },
         });
       }
     },

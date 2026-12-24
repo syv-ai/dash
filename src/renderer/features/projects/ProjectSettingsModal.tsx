@@ -92,7 +92,7 @@ function ProjectSettingsForm({
       try {
         await request('workspaceConfig:writeLocal', {
           projectPath: project.path,
-          defaults: valuesToLocal(own),
+          config: valuesToLocal(own),
         });
       } catch (error) {
         toast.failure('Couldn’t save your own project settings', error);

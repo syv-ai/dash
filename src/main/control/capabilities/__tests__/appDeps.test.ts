@@ -1,3 +1,6 @@
+import * as fs from 'fs';
+import * as os from 'os';
+import * as path from 'path';
 import { describe, it, expect, vi } from 'vitest';
 import { messageAddress } from '@main/services/claude';
 import { resolveEditorPath } from '@main/services/editor';
@@ -7,7 +10,7 @@ import { taskNoticeBoard } from '@main/services/tasks';
 import { FolderOccupiedError } from '@main/db';
 import { IpcError } from '@main/utils/errors';
 import type { IpcErrorCode } from '@shared/ipcResponse';
-import { registryDeps, reviewDeps, serviceDeps, showDeps, taskDeps } from '../appDeps';
+import { projectDeps, registryDeps, reviewDeps, serviceDeps, showDeps, taskDeps } from '../appDeps';
 
 vi.mock('@main/utils/broadcast', () => ({ broadcast: vi.fn() }));
 
@@ -98,6 +101,25 @@ describe('appDeps', () => {
   it('a dashctl capability that needs a service runner gets the one the drawer uses', () => {
     expect(serviceDeps().runner).toBe(getServiceRunner());
     expect(getServiceRunner()).toBe(getServiceRunner());
+  });
+
+  it("keeps a project's own compact window through its other settings, out of the shared file", async () => {
+    const project = fs.mkdtempSync(path.join(os.tmpdir(), 'dash-appdeps-'));
+    const read = (file: string) =>
+      JSON.parse(fs.readFileSync(path.join(project, '.dash', file), 'utf-8')) as unknown;
+    try {
+      const { configure, sessionConfig } = projectDeps();
+      await configure(project, { appendSystemPrompt: 'Use pnpm.', autoCompactWindow: 600_000 });
+      expect(read('config.json')).toEqual({ session: { appendSystemPrompt: 'Use pnpm.' } });
+      await configure(project, { extraArgs: '--chrome' });
+      await configure(project, { appendSystemPrompt: '' });
+      expect(sessionConfig(project)).toEqual({ autoCompactWindow: 600_000 });
+      expect(read('config.json')).toEqual({});
+      await configure(project, { autoCompactWindow: null });
+      expect(read('config.local.json')).toEqual({ taskDefaults: { extraArgs: '--chrome' } });
+    } finally {
+      fs.rmSync(project, { recursive: true, force: true });
+    }
   });
 
   it("gives show the editor's own path rule", () => {

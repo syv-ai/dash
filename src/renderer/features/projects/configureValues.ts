@@ -1,5 +1,9 @@
 import type { PermissionMode } from '@shared/types';
-import type { LocalTaskDefaults, WorkspaceConfig } from '@shared/workspaceConfig';
+import {
+  parseAutoCompactWindow,
+  type LocalWorkspaceConfig,
+  type WorkspaceConfig,
+} from '@shared/workspaceConfig';
 import { validateExtraArgs } from '@shared/extraArgs';
 import { addDirProblem, normalizeAddDirs } from '@shared/addDirs';
 
@@ -47,27 +51,41 @@ export function valuesToConfig(value: ConfigureValues): WorkspaceConfig {
   return { taskDefaults, session: appendSystemPrompt ? { appendSystemPrompt } : undefined };
 }
 
-/** The personal, local-only defaults (`.dash/config.local.json`) as the form edits them. */
+/** The personal, local-only settings (`.dash/config.local.json`) as the form edits them. */
 export interface LocalValues {
   extraArgs: string;
   /** The draft, blank rows included. */
   addDirs: string[];
+  /** As typed (`parseAutoCompactWindow`); empty leaves it to Claude Code's own settings. */
+  autoCompactWindow: string;
 }
 
-export function localToValues(defaults: LocalTaskDefaults | undefined): LocalValues {
-  return { extraArgs: defaults?.extraArgs ?? '', addDirs: defaults?.addDirs ?? [] };
+export function localToValues(config: LocalWorkspaceConfig): LocalValues {
+  return {
+    extraArgs: config.taskDefaults?.extraArgs ?? '',
+    addDirs: config.taskDefaults?.addDirs ?? [],
+    autoCompactWindow: config.session?.autoCompactWindow?.toString() ?? '',
+  };
 }
 
 /** Empty fields are dropped (main removes their keys). */
-export function valuesToLocal(value: LocalValues): LocalTaskDefaults {
+export function valuesToLocal(value: LocalValues): LocalWorkspaceConfig {
   const addDirs = normalizeAddDirs(value.addDirs);
+  const compact = parseAutoCompactWindow(value.autoCompactWindow);
   return {
-    extraArgs: value.extraArgs.trim() || undefined,
-    addDirs: addDirs.length > 0 ? addDirs : undefined,
+    taskDefaults: {
+      extraArgs: value.extraArgs.trim() || undefined,
+      addDirs: addDirs.length > 0 ? addDirs : undefined,
+    },
+    session: { autoCompactWindow: compact.ok ? compact.window : undefined },
   };
 }
 
 /** Whether the form can be saved: what a task could launch with. */
 export function localValuesOk(value: LocalValues): boolean {
-  return validateExtraArgs(value.extraArgs).ok && value.addDirs.every((d) => !addDirProblem(d));
+  return (
+    validateExtraArgs(value.extraArgs).ok &&
+    value.addDirs.every((d) => !addDirProblem(d)) &&
+    parseAutoCompactWindow(value.autoCompactWindow).ok
+  );
 }

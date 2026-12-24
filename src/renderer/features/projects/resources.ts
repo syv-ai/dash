@@ -4,7 +4,7 @@
  */
 import type { PathFacts } from '@shared/pathFacts';
 import type { Task } from '@shared/types';
-import type { LocalTaskDefaults, WorkspaceConfig } from '@shared/workspaceConfig';
+import type { LocalWorkspaceConfig, WorkspaceConfig } from '@shared/workspaceConfig';
 import { createResource, ipc, request } from '@renderer/platform';
 
 /** What a typed path is on disk, and the project it belongs to; read again each time it is typed. */
@@ -18,8 +18,8 @@ export const pathFacts = createResource<string, PathFacts>({
 export interface ProjectSettingsLoad {
   /** `config.json` alone: saving writes it, so `config.local.json`'s overrides must not be read in. Null: none. */
   shared: WorkspaceConfig | null;
-  /** The personal, local-only defaults from `config.local.json`. */
-  local: LocalTaskDefaults;
+  /** The personal, local-only settings from `config.local.json`. */
+  local: LocalWorkspaceConfig;
 }
 
 /**

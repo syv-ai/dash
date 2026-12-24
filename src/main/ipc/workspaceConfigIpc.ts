@@ -1,10 +1,10 @@
 import { workspaceConfigContract } from '@shared/ipc/contracts';
 import { implement } from './implement';
 import {
-  loadLocalTaskDefaults,
+  loadLocalConfig,
   loadSharedWorkspaceConfig,
   loadWorkspaceConfig,
-  saveLocalTaskDefaults,
+  saveLocalConfig,
   writeWorkspaceConfig,
 } from '@main/services/projects';
 import { knownProject } from './known';
@@ -18,8 +18,8 @@ export function registerWorkspaceConfigIpc(): void {
     'workspaceConfig:write': (_event, { projectPath, config }) =>
       writeWorkspaceConfig(knownProject({ path: projectPath }).path, config),
     'workspaceConfig:readLocal': (_event, projectPath) =>
-      loadLocalTaskDefaults(knownProject({ path: projectPath }).path),
-    'workspaceConfig:writeLocal': (_event, { projectPath, defaults }) =>
-      saveLocalTaskDefaults(knownProject({ path: projectPath }).path, defaults),
+      loadLocalConfig(knownProject({ path: projectPath }).path),
+    'workspaceConfig:writeLocal': (_event, { projectPath, config }) =>
+      saveLocalConfig(knownProject({ path: projectPath }).path, config),
   });
 }

@@ -66,6 +66,7 @@ export interface SessionSettings {
   attribution?: { commit: string };
   enableAllProjectMcpServers?: true;
   remoteControlAtStartup?: boolean;
+  autoCompactWindow?: number;
 }
 
 /**
@@ -97,6 +98,9 @@ export function buildSessionSettings(opts: {
    * again, so it would come back on after the person turned it off (2.1.357).
    */
   remoteControl?: boolean;
+  /** Tokens at which the session compacts; over every window the person's own
+   *  settings files set, a model's own one included. Undefined leaves it to those. */
+  autoCompactWindow?: number;
 }): SessionSettings {
   const settings: SessionSettings = {};
   const permissions: NonNullable<SessionSettings['permissions']> = {};
@@ -119,6 +123,7 @@ export function buildSessionSettings(opts: {
   if (opts.attribution) settings.attribution = opts.attribution;
   if (opts.preGrantProjectMcp) settings.enableAllProjectMcpServers = true;
   if (opts.remoteControl !== undefined) settings.remoteControlAtStartup = opts.remoteControl;
+  if (opts.autoCompactWindow !== undefined) settings.autoCompactWindow = opts.autoCompactWindow;
   return settings;
 }
 

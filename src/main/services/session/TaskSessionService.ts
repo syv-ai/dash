@@ -58,6 +58,7 @@ import {
   type StoredTask,
   type TaskModel,
 } from '@shared/types';
+import type { WorkspaceSessionConfig } from '@shared/workspaceConfig';
 import type { RendererSleepReason } from '@shared/pty';
 import { sessionPtyId } from '@shared/ptyIds';
 
@@ -148,6 +149,7 @@ function samePath(a: string, b: string): boolean {
 /** What a task's settings file is built from: its row, and its env once decrypted. */
 interface TaskSettingsSource {
   id: string;
+  projectId: string;
   cwd: string;
   dashAccess: boolean;
   taskEnv: Record<string, string>;
@@ -184,11 +186,11 @@ function promptArg(text: string): string | undefined {
   return text.trim() || undefined;
 }
 
-/** The project's `session.appendSystemPrompt`, read fresh at each start; none on a read error. */
-function projectAppendSystemPrompt(task: { projectId: string }): string | undefined {
+/** The project's `session` config, read fresh at each start; none on a read error. */
+function projectSessionConfig(task: { projectId: string }): WorkspaceSessionConfig | undefined {
   try {
     const project = databaseService.getProject(task.projectId);
-    return project ? loadWorkspaceConfig(project.path)?.session?.appendSystemPrompt : undefined;
+    return project ? loadWorkspaceConfig(project.path)?.session : undefined;
   } catch (err) {
     console.warn('[taskSessions] could not read the project session config:', err);
     return undefined;
@@ -370,7 +372,7 @@ export class TaskSessionService {
   /** The task's `--append-system-prompt`: the orchestrator's role, which the
    *  person may clear, else its project's. */
   private appendSystemPromptFor(task: { id: string; projectId: string }): string | undefined {
-    if (!isOrchestratorTask(task)) return projectAppendSystemPrompt(task);
+    if (!isOrchestratorTask(task)) return projectSessionConfig(task)?.appendSystemPrompt;
     return promptArg(this.orchestratorPrompt ?? DEFAULT_ORCHESTRATOR_PROMPT);
   }
 
@@ -429,7 +431,7 @@ export class TaskSessionService {
    * Write the task's settings file and return its path: everything its session
    * needs from Dash (env, dashctl access, the hooks and statusLine that report
    * it, its CPU budget and command priority, its context on a reset, commit
-   * attribution, Remote Control). Throws when it can't.
+   * attribution, Remote Control, its project's compact window). Throws when it can't.
    */
   private writeSettingsFor(task: TaskSettingsSource): string {
     const dash = this.ports.sessionAccess({ id: task.id, dashAccess: task.dashAccess });
@@ -443,6 +445,7 @@ export class TaskSessionService {
         attribution: sessionAttribution(),
         preGrantProjectMcp: preGrantsProjectMcp(task.cwd),
         remoteControl: remoteControlService.isWanted(task.id),
+        autoCompactWindow: projectSessionConfig(task)?.autoCompactWindow,
         sessionStart: [
           // First: a low command starts its shell again there, and what comes before runs twice.
           ...commandPriorityService.sessionStart(),
