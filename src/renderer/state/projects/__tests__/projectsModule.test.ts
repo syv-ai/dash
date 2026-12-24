@@ -54,6 +54,12 @@ async function boot() {
   const { projectsModule, useProjects, ghLogin, adoConfigured, knownBranches } =
     await import('@renderer/state/projects');
   const { useSettings } = await import('@renderer/state/settings');
+  // Ahead of the module's own rules, which could settle a passing state before a later one saw it.
+  const selections: string[] = [];
+  useProjects.subscribe((s) => {
+    const now = `${s.activeProjectId}/${s.activeTaskId}`;
+    if (now !== selections.at(-1)) selections.push(now);
+  });
   stop = platform.runInit(projectsModule.init);
   const settled = () =>
     vi.waitFor(() => expect(useProjects.getState().projects).toHaveLength(projects.length));
@@ -61,7 +67,16 @@ async function boot() {
   await vi.waitFor(() =>
     expect(Object.keys(useProjects.getState().tasksByProject)).toHaveLength(projects.length),
   );
-  return { bus: platform.bus, useProjects, useSettings, ghLogin, adoConfigured, knownBranches };
+  return {
+    bus: platform.bus,
+    useProjects,
+    useSettings,
+    ghLogin,
+    adoConfigured,
+    knownBranches,
+    /** Each project and task a subscriber saw selected, in order. */
+    selections,
+  };
 }
 
 beforeEach(() => {
@@ -284,13 +299,6 @@ describe('projectsModule', () => {
       expect(api['task:list']).not.toHaveBeenCalled();
     });
 
-    it('put to sleep while open, the first project shows, not an overview of its own', async () => {
-      const { useProjects } = await boot();
-      useProjects.getState().selectTask(ORCHESTRATOR_PROJECT_ID, ORCHESTRATOR_TASK_ID);
-      useProjects.getState().setActiveTask(null);
-      expect(useProjects.getState().activeProjectId).toBe('p1');
-    });
-
     const expectSelected = (
       useProjects: Awaited<ReturnType<typeof boot>>['useProjects'],
       projectId: string | null,
@@ -305,6 +313,17 @@ describe('projectsModule', () => {
     };
     const loaded = (useProjects: Awaited<ReturnType<typeof boot>>['useProjects']) =>
       vi.waitFor(() => expect(useProjects.getState().orchestrator).not.toBeNull());
+
+    const OWN = `${ORCHESTRATOR_PROJECT_ID}/${ORCHESTRATOR_TASK_ID}`;
+
+    it('put to sleep while open, the first project shows at once, never its own without it', async () => {
+      const { useProjects, selections } = await boot();
+      await loaded(useProjects);
+      useProjects.getState().selectTask(ORCHESTRATOR_PROJECT_ID, ORCHESTRATOR_TASK_ID);
+      await useProjects.getState().closeTask(ORCHESTRATOR_TASK_ID);
+      expect(selections.slice(-2)).toEqual([OWN, 'p1/null']);
+      expectSelected(useProjects, 'p1', null);
+    });
 
     it('picked from a project overview, it and its project are selected', async () => {
       const { useProjects } = await boot();
@@ -348,12 +367,13 @@ describe('projectsModule', () => {
     });
 
     it('its setting turned off takes it away and deselects it; on, it comes back', async () => {
-      const { useProjects, useSettings } = await boot();
+      const { useProjects, useSettings, selections } = await boot();
+      await loaded(useProjects);
       useProjects.getState().selectTask(ORCHESTRATOR_PROJECT_ID, ORCHESTRATOR_TASK_ID);
       useSettings.getState().setOrchestratorEnabled(false);
       await vi.waitFor(() => expect(useProjects.getState().orchestrator).toBeNull());
-      expect(useProjects.getState().activeProjectId).toBe('p1');
-      expect(useProjects.getState().activeTaskId).toBeNull();
+      expect(selections.slice(-2)).toEqual([OWN, 'p1/null']);
+      expectSelected(useProjects, 'p1', null);
       useSettings.getState().setOrchestratorEnabled(true);
       await vi.waitFor(() => expect(useProjects.getState().orchestrator).not.toBeNull());
     });
