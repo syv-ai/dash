@@ -51,6 +51,10 @@ export type IssuesListed = IssuePage | { unreachable: ConnectionNeeded };
 const listingId = ({ projectId, filter, query }: ListingOf): string =>
   [projectId, JSON.stringify(filter), query].join('\0');
 
+/** Per listing, the ask made last for any of its pages. Answers can land out of
+ *  order, so only this one's counts them: an older one tells of an older listing. */
+const newestAsk = new Map<string, symbol>();
+
 /** Per project, filter, query and page: its items (`IssuesListed`). */
 export const issueList: Resource<IssueListKey, IssuesListed> = createResource({
   name: 'issueList',
@@ -58,13 +62,18 @@ export const issueList: Resource<IssueListKey, IssuesListed> = createResource({
   // Listed again each time the view starts showing it, the last listing staying meanwhile.
   staleMs: 0,
   fetch: async (key, signal) => {
+    const listing = listingId(key);
+    const ask = Symbol(listing);
+    newestAsk.set(listing, ask);
     const reply = await ipc().invoke('issue:list', key);
+    const newest = newestAsk.get(listing) === ask;
+    if (newest) newestAsk.delete(listing);
     const unreachable = reply.success ? null : connectionNeededFor(reply.code);
     if (unreachable) return { unreachable };
     const page = unwrap(reply);
     // Here, not on a change of the page's data: an answer equal to the last
     // changes nothing there, yet can be news to a page turned to meanwhile.
-    if (!signal.aborted) countPages(key, issuePageCount(page.total));
+    if (newest && !signal.aborted) countPages(key, issuePageCount(page.total));
     return page;
   },
 });
@@ -137,7 +146,7 @@ interface TurnedPage {
   of: ListingOf;
   /** As asked for: it can lie past the listing's end since. */
   page: number;
-  /** How many the listing has by the latest answer for any page of it, as each
+  /** How many the listing has by the answer to the newest ask for any page of it, as each
    *  page's own answer is as old as its last read. */
   pages: number;
 }
