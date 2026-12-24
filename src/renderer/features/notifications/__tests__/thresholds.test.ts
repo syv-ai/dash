@@ -86,7 +86,7 @@ describe('alertThresholds: context window', () => {
     ctx({ t1: 79 });
     ctx({ t1: 80.4 });
     ctx({ t1: 95 });
-    expect(toasts()).toEqual([['Alpha: Context window at 80%', 'threshold:t1:context']]);
+    expect(toasts()).toEqual([['Alpha: Context at 80%', 'threshold:t1:context']]);
   });
 
   it('toasts again only after dropping below 90% of the threshold', () => {
@@ -103,10 +103,7 @@ describe('alertThresholds: context window', () => {
   it('each session counts on its own', () => {
     mount();
     ctx({ t1: 90, t2: 90 });
-    expect(toasts().map(([l]) => l)).toEqual([
-      'Alpha: Context window at 90%',
-      'Beta: Context window at 90%',
-    ]);
+    expect(toasts().map(([l]) => l)).toEqual(['Alpha: Context at 90%', 'Beta: Context at 90%']);
   });
 
   it('a session with no task name waits, and fires once the name is known', () => {
@@ -114,14 +111,14 @@ describe('alertThresholds: context window', () => {
     ctx({ t1: 90 });
     expect(s.warning).not.toHaveBeenCalled();
     h.rerender({ t: thresholds(), n: names });
-    expect(toasts()).toEqual([['Alpha: Context window at 90%', 'threshold:t1:context']]);
+    expect(toasts()).toEqual([['Alpha: Context at 90%', 'threshold:t1:context']]);
   });
 
   it("names the orchestrator's session, which no project list holds", () => {
     mount();
     s.useProjects.setState({ orchestrator: { task: { id: 'o', name: 'Orchestrator' } } });
     ctx({ o: 90 });
-    expect(toasts()).toEqual([['Orchestrator: Context window at 90%', 'threshold:o:context']]);
+    expect(toasts()).toEqual([['Orchestrator: Context at 90%', 'threshold:o:context']]);
   });
 
   it('a session that goes away forgets it fired, so a new one at the same id fires', () => {
