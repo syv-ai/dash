@@ -30,6 +30,7 @@ const sup = vi.hoisted(() => {
     respawn: vi.fn(async () => {}),
     // Its state file can't say what it starts with: the job is kept.
     launchOf: vi.fn(async (): Promise<undefined> => undefined),
+    noteRemoteControl: async () => {},
   };
 });
 vi.mock('../SupervisorService', () => ({
@@ -46,6 +47,7 @@ const generations = vi.hoisted(() => new Map<string, number>());
 vi.mock('@main/db/DatabaseService', () => ({
   databaseService: {
     getListedProjects: () => [],
+    getTaskRemoteControl: () => remoteControl.choice,
     getTask: (id: string) => tasks.get(id),
     readTaskEnv: () => ({ env: {}, unreadable: [] }),
     setTaskSession: (id: string, s: Partial<Task>) => {
@@ -60,6 +62,8 @@ vi.mock('@main/db/DatabaseService', () => ({
     getTaskSessions: () => own.sessions.map((sessionId) => ({ sessionId, transcriptPath: null })),
   },
 }));
+/** What the row says of remote control. */
+const remoteControl = vi.hoisted(() => ({ choice: null as 'on' | null }));
 /** Whether another task works in t1's folder. */
 const folder = vi.hoisted(() => ({ shared: false }));
 /** The sessions recorded as t1's own, the last of them the one that changed last. */
@@ -147,6 +151,7 @@ import { TaskSessionService, START_DEADLINE_MS } from '../TaskSessionService';
 import { PtyRegistry } from '../PtyRegistry';
 
 import { activityMonitor } from '../ActivityMonitor';
+import { remoteControlService } from '../RemoteControlService';
 import { contextUsageService } from '@main/services/claude';
 
 const PORTS = { sessionAccess: () => null, taskListChanged: () => {} };
@@ -285,6 +290,35 @@ describe('sendRemoteControl', () => {
     expect(pane.write.mock.calls).toEqual([['/rc']]);
     await vi.advanceTimersByTimeAsync(100);
     expect(pane.write.mock.calls).toEqual([['/rc'], ['\r']]);
+  });
+
+  it('types nothing into a session that is starting with it on, nor twice for one link', async () => {
+    remoteControl.choice = 'on';
+    await service.restart('t1');
+    await service.attach({ id: 't1', cols: 80, rows: 24 });
+    remoteControl.choice = null;
+    const pane = procs().at(-1)!;
+    service.enableRemoteControl('t1');
+    await vi.advanceTimersByTimeAsync(100);
+    expect(pane.write).not.toHaveBeenCalled();
+  });
+});
+
+describe('remote control while the session asks something', () => {
+  it.each([
+    ['on', () => service.enableRemoteControl('t1')],
+    ['off', () => service.disableRemoteControl('t1')],
+  ])('is not turned %s: typing would answer the question', async (_, turn) => {
+    const linkOf = vi.spyOn(remoteControlService, 'linkOf').mockReturnValue('https://claude.ai/x');
+    const isAwaited = vi.spyOn(remoteControlService, 'isAwaited').mockReturnValue(false);
+    await service.attach({ id: 't1', cols: 80, rows: 24 });
+    activityMonitor.register('t1', 1);
+    activityMonitor.applySupervisor('t1', { state: 'waiting' }, 15_000);
+    expect(turn).toThrow(/Answer what Claude asks/);
+    await vi.advanceTimersByTimeAsync(100);
+    expect(procs()[0]!.write).not.toHaveBeenCalled();
+    linkOf.mockRestore();
+    isAwaited.mockRestore();
   });
 });
 

@@ -36,7 +36,14 @@ vi.mock('@main/services/claude/claudeCli', () => ({
 const taskRows = vi.hoisted(() => [] as Array<{ id: string; jobId: string; shelved: boolean }>);
 const db = vi.hoisted(() => ({ setTaskSession: vi.fn(), noteTaskSession: vi.fn() }));
 vi.mock('@main/db/DatabaseService', () => ({
-  databaseService: { getTasksWithSessions: () => taskRows, ...db },
+  databaseService: {
+    getTasksWithSessions: () => taskRows,
+    getTask: () => undefined,
+    getTaskRemoteControl: () => null,
+    getRemoteControlChoices: () => new Map(),
+    setTaskRemoteControl: () => {},
+    ...db,
+  },
 }));
 const activity = vi.hoisted(() => ({ applySupervisor: vi.fn(), unregister: vi.fn() }));
 vi.mock('../ActivityMonitor', () => ({ activityMonitor: activity }));
@@ -247,6 +254,13 @@ describe("a listing's remote control", () => {
     configDir = fs.mkdtempSync(path.join(os.tmpdir(), 'dash-supervisor-'));
     vi.stubEnv('CLAUDE_CONFIG_DIR', configDir);
     taskRows.push({ id: 't1', jobId: 'j1', shelved: false });
+    // Up for longer than a new process gets to say whether it connected.
+    const startedAt = Date.now() - 10 * 60_000;
+    fs.mkdirSync(path.join(configDir, 'sessions'));
+    fs.writeFileSync(
+      path.join(configDir, 'sessions', 'j1.json'),
+      JSON.stringify({ pid: process.pid, jobId: 'j1', sessionId: 'j1-s', startedAt }),
+    );
   });
   afterEach(async () => {
     responses = [listing([])];

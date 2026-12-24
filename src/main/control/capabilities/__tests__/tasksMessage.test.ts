@@ -48,6 +48,7 @@ const live = (status = 'idle'): LiveSession => ({
   sessionId: 'sess-1',
   name: 't',
   messagingSocketPath: SOCK,
+  startedAt: null,
   status,
 });
 const inbox = (socket = SOCK): TaskInbox => ({ socket, token: 'tok', transcriptPath: TRANSCRIPT });

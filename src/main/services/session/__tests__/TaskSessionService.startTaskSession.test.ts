@@ -41,6 +41,7 @@ vi.mock('../SupervisorService', () => ({
     remove: sup.remove,
     respawn: sup.respawn,
     launchOf: sup.launchOf,
+    noteRemoteControl: async () => {},
   },
 }));
 
@@ -55,6 +56,7 @@ const generations = vi.hoisted(() => new Map<string, number>());
 vi.mock('@main/db/DatabaseService', () => ({
   databaseService: {
     getListedProjects: () => [],
+    getTaskRemoteControl: () => null,
     getTask: (id: string) => tasks.get(id),
     readTaskEnv: (id: string) => taskEnvs.get(id) ?? { env: {}, unreadable: [] },
     isTaskShelved: () => false,

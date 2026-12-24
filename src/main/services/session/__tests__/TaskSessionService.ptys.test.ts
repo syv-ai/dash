@@ -24,6 +24,7 @@ const sup = vi.hoisted(() => {
     respawn: vi.fn(async () => {}),
     // Its state file can't say what it starts with: the job is kept.
     launchOf: vi.fn(async (): Promise<undefined> => undefined),
+    noteRemoteControl: async () => {},
   };
 });
 vi.mock('../SupervisorService', () => ({
@@ -39,6 +40,7 @@ const db = vi.hoisted(() => ({
 vi.mock('@main/db/DatabaseService', () => ({
   databaseService: {
     getListedProjects: () => [],
+    getTaskRemoteControl: () => null,
     getTask: (id: string) => tasks.get(id),
     readTaskEnv: () => ({ env: {}, unreadable: [] }),
     setTaskSession: () => {},

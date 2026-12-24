@@ -36,24 +36,58 @@ const remoteMark = ({ until }, want) =>
     return shown === wanted ? { shown } : null;
   }, want);
 
+/** What the header and its More menu offer for remote control that is wanted but not connected. */
+async function wantedMenu({ inPage }) {
+  const found = await inPage(async () => {
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+    const header = document.querySelector('h1')?.closest('.titlebar-drag');
+    const o = { bubbles: true, cancelable: true, button: 0, pointerType: 'mouse', isPrimary: true };
+    header
+      ?.querySelector('button[aria-label="More"]')
+      ?.dispatchEvent(new PointerEvent('pointerdown', { ...o, buttons: 1 }));
+    await wait(400);
+    const items = [...document.querySelectorAll('[role=menuitem]')].map((i) => i.innerText);
+    return {
+      mark: !!header?.querySelector('[aria-label="Remote control not connected"]'),
+      notConnected: items.some((t) => /^Remote control\s+Not connected$/.test(t.trim())),
+      turnOff: items.some((t) => t.trim() === 'Turn off remote control'),
+    };
+  });
+  await inPage(async () => {
+    document.activeElement?.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }),
+    );
+    for (let i = 0; i < 20 && document.querySelector('[role=menu]'); i++) {
+      await new Promise((r) => setTimeout(r, 100));
+    }
+  });
+  return found;
+}
+
 /** The header's remote-control mark, its runtime state set the way main's event sets it. */
 async function remoteControlChecks(ctx) {
-  const setState = (on) =>
-    ctx.inPage((link) => {
+  const setState = (state) =>
+    ctx.inPage((state) => {
       const { selectActiveTask, useProjects, useRuntime } = window.__dashSmoke;
       const id = selectActiveTask(useProjects.getState()).id;
       useRuntime.setState((s) => {
         const next = { ...s.remoteControlStates };
-        if (link) next[id] = { url: link };
+        if (state) next[id] = state;
         else delete next[id];
         return { remoteControlStates: next };
       });
-    }, on && 'https://claude.ai/code/session_smoke');
+    }, state);
   ctx.check(await remoteMark(ctx, false), 'task header: no remote-control mark while it is off');
-  await setState(true);
+  await setState({ url: 'https://claude.ai/code/session_smoke' });
   ctx.check(await remoteMark(ctx, true), 'task header: a remote-control link shows its mark');
-  await setState(false);
+  await setState({ url: null });
   ctx.check(await remoteMark(ctx, false), 'task header: the mark goes when the link does');
+  const menu = await wantedMenu(ctx);
+  ctx.check(
+    menu.mark && menu.notConnected && menu.turnOff,
+    `task header: remote control wanted but not connected says so and can be turned off (${JSON.stringify(menu)})`,
+  );
+  await setState(null);
 }
 
 /** The selected task's Restart session, with its runtime state set to

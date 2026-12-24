@@ -23,7 +23,7 @@ What a search matched in a row's text (the task sidebar's search boxes, the ⌘P
 The state colours also say a process's outcome, read the way an agent's is, and nothing else:
 
 - A port's liveness dot (`features/ports/PortsPanel`) shows a running service as `state-idle` green, a live process at rest; down and unknown stay neutral. The service's terminal tab and the drawer bar's dot show the same service the same way; a plain shell's dot is neutral.
-- A live remote-control link (`features/tasks/header/RemoteControlMark`, the task row's `RowMark` in `features/sidebar/TaskCard`): the Globe in `state-idle` green while the session can be reached from claude.ai, a live connection at rest as a running service's dot is. The row's mark matches the header's, so one link reads the same in both places.
+- A live remote-control link (`features/tasks/header/RemoteControlMark`, the task row's `RowMark` in `features/sidebar/TaskCard`): the Globe in `state-idle` green while the session can be reached from claude.ai, a live connection at rest as a running service's dot is. The row's mark matches the header's, so one link reads the same in both places. Wanted but not connected, or connecting, the header's Globe is a plain icon and the row has none.
 - A commit hook's result (`features/git/CommitRunView`) shows in its mark alone, beside a hook's name and beside a count: Passed in `state-idle`, Failed in `state-fail`, Skipped neutral. The names and counts keep their ink.
 - A PR's checks (`ciText`, `checkLook` in `features/review/prStatus`) are the remote's hooks: failing `state-fail`, running `state-work`, passing `state-idle`; skipped and unread stay neutral.
 - A failure's mark (Errors, below).

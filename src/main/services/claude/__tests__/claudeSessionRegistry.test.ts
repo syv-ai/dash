@@ -49,6 +49,7 @@ describe('readLiveSessions', () => {
       name: 'fix/login',
       messagingSocketPath: sock,
       status: 'idle',
+      startedAt: null,
     });
   });
 

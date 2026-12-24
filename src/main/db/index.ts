@@ -2,6 +2,7 @@ export { FolderOccupiedError } from './FolderOccupiedError';
 export {
   databaseService,
   type SessionTokenRead,
+  type TaskRemoteControl,
   type TaskSession,
   type TokenStatsRead,
 } from './DatabaseService';

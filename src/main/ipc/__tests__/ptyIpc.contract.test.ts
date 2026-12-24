@@ -23,6 +23,7 @@ const pty = vi.hoisted(() => {
     resize: vi.fn(),
     kill: vi.fn(),
     enableRemoteControl: vi.fn(),
+    disableRemoteControl: vi.fn(() => ({ panel: true })),
     listForTask: vi.fn(),
     restart: vi.fn(),
     stop: vi.fn(),
@@ -283,6 +284,21 @@ describe('ptyIpc contract', () => {
     it('pty:enableRemoteControl delegates to enableRemoteControl', async () => {
       expect(await invoke('pty:enableRemoteControl', 't1')).toEqual({ success: true });
       expect(pty.enableRemoteControl).toHaveBeenCalledWith('t1');
+    });
+  });
+
+  describe('pty:disableRemoteControl', () => {
+    it('pty:disableRemoteControl rejects a malformed argument', async () => {
+      expect(await invoke('pty:disableRemoteControl', 't1')).toMatchObject(validation);
+      expect(pty.disableRemoteControl).not.toHaveBeenCalled();
+    });
+
+    it('pty:disableRemoteControl answers whether the session has to disconnect it', async () => {
+      expect(await invoke('pty:disableRemoteControl', { taskId: 't1' })).toEqual({
+        success: true,
+        data: { panel: true },
+      });
+      expect(pty.disableRemoteControl).toHaveBeenCalledWith('t1');
     });
   });
 

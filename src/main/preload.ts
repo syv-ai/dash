@@ -53,6 +53,7 @@ const STATIC_EVENTS = [
   'project:changed',
   'pty:activity',
   'pty:remoteControlChanged',
+  'pty:remoteControlNotice',
   'pty:statusLine',
   'scaffold:exit',
   'service:changed',

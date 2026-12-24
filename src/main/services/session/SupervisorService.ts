@@ -22,10 +22,11 @@ import {
   jobLaunchFrom,
   type JobLaunch,
   isJobRunning,
+  jobCreatedAt,
   remoteControlUrlFrom,
   sameSessions,
 } from './supervisorSession';
-import { remoteControlService } from './RemoteControlService';
+import { remoteControlService, type JobLink } from './RemoteControlService';
 import {
   checkAgentsJson,
   checkDispatchOutput,
@@ -330,21 +331,45 @@ class SupervisorServiceImpl extends EventEmitter {
 
   /**
    * Each running job's remote-control link, from its `state.json` (the listing
-   * doesn't carry it). A stopped job keeps the bridge it had in its state, so
-   * only a running one is read.
+   * doesn't carry it), for RemoteControlService to judge. A task whose job Dash
+   * changed while these were read waits for the next listing.
    */
   private async syncRemoteControl(
-    running: ReadonlyMap<string, string>,
+    running: ReadonlyMap<string, SupervisorSession>,
     unsettled: ReadonlySet<string>,
+    since: number,
   ): Promise<void> {
-    const links = new Map<string, string>();
-    await Promise.all(
-      [...running].map(async ([taskId, jobId]) => {
-        const url = remoteControlUrlFrom(await this.jobState(jobId));
-        if (url) links.set(taskId, url);
-      }),
+    const looks = await remoteControlService.look(
+      await Promise.all(
+        [...running].map(([taskId, row]) => this.remoteControlJob(taskId, row.id!)),
+      ),
     );
-    remoteControlService.update(links, unsettled);
+    const skipped = new Set(unsettled);
+    const settled = looks.filter(({ taskId, jobId }) => {
+      if ((this.changedAt.get(jobId) ?? 0) <= since) return true;
+      skipped.add(taskId);
+      return false;
+    });
+    remoteControlService.update(settled, skipped);
+  }
+
+  /**
+   * Take what the job's state and transcript say of remote control now, running
+   * or not: the person may have turned it on or off since the last listing, or
+   * while Dash was closed, and a start or a restart acts on it. Never throws:
+   * remote control doesn't hold up a session.
+   */
+  async noteRemoteControl(taskId: string, jobId: string): Promise<void> {
+    try {
+      await remoteControlService.settle(await this.remoteControlJob(taskId, jobId));
+    } catch (err) {
+      console.warn(`[Supervisor] reading remote control of ${taskId} failed:`, err);
+    }
+  }
+
+  private async remoteControlJob(taskId: string, jobId: string): Promise<JobLink> {
+    const state = await this.jobState(jobId);
+    return { taskId, jobId, url: remoteControlUrlFrom(state), createdAt: jobCreatedAt(state) };
   }
 
   // ── Reconcile loop ────────────────────────────────────────
@@ -468,7 +493,7 @@ class SupervisorServiceImpl extends EventEmitter {
           this.emit('sessions', rows);
           broadcast('session:list', rows);
         }
-        await this.syncRemoteControl(reconciled.running, reconciled.unsettled);
+        await this.syncRemoteControl(reconciled.running, reconciled.unsettled, since);
         return rows;
       } catch (err) {
         console.warn(`[Supervisor] refresh (${reason}) failed:`, err);
@@ -493,8 +518,8 @@ class SupervisorServiceImpl extends EventEmitter {
   private reconcile(
     rows: SupervisorSession[],
     since: number,
-  ): { running: Map<string, string>; unsettled: Set<string> } {
-    const running = new Map<string, string>();
+  ): { running: Map<string, SupervisorSession>; unsettled: Set<string> } {
+    const running = new Map<string, SupervisorSession>();
     const unsettled = new Set<string>();
     let tasks;
     try {
@@ -524,7 +549,7 @@ class SupervisorServiceImpl extends EventEmitter {
         noteTaskSession(task.id, row.sessionId);
       }
       activityMonitor.applySupervisor(task.id, activityFromSupervisor(row), pollMs);
-      if (isJobRunning(row)) running.set(task.id, task.jobId!);
+      if (row && isJobRunning(row)) running.set(task.id, row);
     }
     return { running, unsettled };
   }

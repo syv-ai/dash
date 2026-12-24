@@ -88,7 +88,7 @@ export function TaskCard(props: TaskCardProps) {
   // Its own entries, not the maps: one task's hook or status line re-renders its row only.
   const activityInfo = useRuntime((s) => s.taskActivity[task.id]);
   const usage = useRuntime((s) => s.contextUsage[task.id]);
-  const hasRemoteControl = useRuntime((s) => !!s.remoteControlStates[task.id]);
+  const hasRemoteControl = useRuntime((s) => !!s.remoteControlStates[task.id]?.url);
   // Reading them holds the lookup: a row that shows is kept up to date (`prSync`).
   const branchPrs = useBranchPrs(task.id);
   const projectName = useProjects((s) => s.projects.find((p) => p.id === task.projectId)?.name);

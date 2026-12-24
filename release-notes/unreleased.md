@@ -16,3 +16,4 @@ Lengths count the text as shown, without inline code's backticks. `releaseNotes.
 - **Updates:** A newer release replaces one waiting for a restart, so one restart takes you to the newest.
 - **Updates:** The update notice and Settings → Updates say which releases a jump includes.
 - **What's new:** After a jump it says which versions it covers, `0.33.0 → 0.36.0 · 3 releases`.
+- **Remote control:** It stays on when a task's session restarts, and Dash tells you when it goes off by itself.

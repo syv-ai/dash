@@ -490,6 +490,7 @@ describe('IPC channel set', () => {
           "project:restore",
           "project:save",
           "pty:clearSnapshot",
+          "pty:disableRemoteControl",
           "pty:enableRemoteControl",
           "pty:getRemoteControlStates",
           "pty:getSnapshot",

@@ -206,6 +206,12 @@ export const START_DEADLINE_MS =
 /** A restart-and-start: the restart's find, stop and rm, then a whole start. */
 const RESTART_START_DEADLINE_MS = 3 * LIST_TIMEOUT_MS + START_DEADLINE_MS;
 
+/** `/rc` and its Enter would answer what the session asks. */
+function refuseWhileAsking(taskId: string): void {
+  if (!activityMonitor.isWaiting(taskId)) return;
+  throw new IpcError('Answer what Claude asks in the terminal first.', 'UNAVAILABLE');
+}
+
 /**
  * `work`, unless `signal` aborts first: for a start's awaits on what takes no
  * signal (the shared CLI probe). Throws the signal's reason, once aborted, even
@@ -311,6 +317,10 @@ export class TaskSessionService {
   /** Called once from main.ts, before any task session starts. */
   connect(ports: TaskSessionPorts): void {
     this.ports = ports;
+    remoteControlService.connect({
+      refreshSettings: (taskId) => this.refreshSettings(taskId),
+      relist: () => supervisorService.refresh('remote-control'),
+    });
   }
 
   /** The first prompt the task's next dispatch submits (consumed by it). */
@@ -418,8 +428,8 @@ export class TaskSessionService {
   /**
    * Write the task's settings file and return its path: everything its session
    * needs from Dash (env, dashctl access, the hooks and statusLine that report
-   * it, its CPU budget and command priority, its context on a reset, commit attribution). Throws
-   * when it can't.
+   * it, its CPU budget and command priority, its context on a reset, commit
+   * attribution, Remote Control). Throws when it can't.
    */
   private writeSettingsFor(task: TaskSettingsSource): string {
     const dash = this.ports.sessionAccess({ id: task.id, dashAccess: task.dashAccess });
@@ -432,6 +442,7 @@ export class TaskSessionService {
         taskHooks: buildTaskHooks(task.id),
         attribution: sessionAttribution(),
         preGrantProjectMcp: preGrantsProjectMcp(task.cwd),
+        remoteControl: remoteControlService.isWanted(task.id),
         sessionStart: [
           // First: a low command starts its shell again there, and what comes before runs twice.
           ...commandPriorityService.sessionStart(),
@@ -607,6 +618,7 @@ export class TaskSessionService {
         const respawn = asleep ? opts.wakeStopped : opts.reload && idle;
         if (respawn) {
           refuseUnwrittenSettings();
+          remoteControlService.starting(opts.id);
           await supervisorService.respawn(opts.jobId, { signal: opts.signal });
           if (asleep && this.unwanted(opts.signal)) {
             // Nothing will attach to it: back to sleep, as it was.
@@ -656,6 +668,7 @@ export class TaskSessionService {
     const permissionMode = keptMode ?? opts.permissionMode;
     const prompt = this.consumeInitialPrompt(opts.id);
     const { effort } = opts;
+    remoteControlService.starting(opts.id);
     let dispatched;
     try {
       dispatched = await supervisorService.dispatch(
@@ -861,6 +874,10 @@ export class TaskSessionService {
     const wasShelved = databaseService.isTaskShelved(task);
 
     try {
+      // Before the settings file is written: it says how the job starts.
+      if (task.jobId) {
+        await untilAborted(signal, supervisorService.noteRemoteControl(taskId, task.jobId));
+      }
       const jobId = await this.ensureTaskSession({
         ...this.launchOf(task),
         id: taskId,
@@ -1223,6 +1240,8 @@ export class TaskSessionService {
     }
     // A new conversation: the old one's context and cost no longer apply.
     if (opts.fresh) contextUsageService.unregister(taskId);
+    // Before the job goes, and its state with it.
+    await supervisorService.noteRemoteControl(taskId, task.jobId);
     await supervisorService.stop(task.jobId, call).catch(() => {});
     await supervisorService.remove(task.jobId, call).catch(() => {});
     opts.signal?.throwIfAborted();
@@ -1290,11 +1309,38 @@ export class TaskSessionService {
     });
   }
 
-  /** Turn on remote control in the task's session: its link arrives through the job's state. */
+  /**
+   * Turn on remote control in the task's session: its link arrives through the
+   * job's state. Not while one is awaited: `/rc` in a session that connects just
+   * then opens Claude Code's panel, which takes the keys typed next.
+   */
   enableRemoteControl(taskId: string): void {
     if (!this.ptys.has(taskId)) return;
+    if (remoteControlService.isAwaited(taskId)) return remoteControlService.askAgain(taskId);
+    refuseWhileAsking(taskId);
     remoteControlService.expectLink(taskId);
     void this.typeAndSubmit(taskId, '/rc');
+  }
+
+  /**
+   * Turn off remote control. A live link only the session can drop: `/rc` opens
+   * Claude Code's panel in the pane for the person to disconnect it, which the
+   * next listing sees.
+   */
+  disableRemoteControl(taskId: string): { panel: boolean } {
+    if (!remoteControlService.linkOf(taskId)) {
+      if (remoteControlService.isExpected(taskId)) {
+        throw new IpcError('It is still connecting. Turn it off once it is on.', 'UNAVAILABLE');
+      }
+      remoteControlService.turnOff(taskId);
+      return { panel: false };
+    }
+    if (!this.ptys.has(taskId)) {
+      throw new IpcError('Open the task first: its session has to disconnect it.', 'UNAVAILABLE');
+    }
+    refuseWhileAsking(taskId);
+    void this.typeAndSubmit(taskId, '/rc');
+    return { panel: true };
   }
 
   /**

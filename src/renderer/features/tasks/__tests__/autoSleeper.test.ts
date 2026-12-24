@@ -110,7 +110,7 @@ describe('autoSleep', () => {
     useSettings.setState({ autoSleepAfter: '1h', unseenTaskIds: new Set(['u']) });
     useRuntime.setState({
       taskActivity: { shown: idle, u: idle, rc: idle, free: idle },
-      remoteControlStates: { rc: { on: true } },
+      remoteControlStates: { rc: { url: 'https://claude.ai/rc/x' } },
     });
     useProjects.setState({ activeTaskId: 'shown' });
     renderHook(autoSleep);

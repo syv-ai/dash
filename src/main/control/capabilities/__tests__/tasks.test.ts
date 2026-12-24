@@ -225,6 +225,7 @@ const live = (socket: string | null = '/tmp/cc-socks/7.sock'): LiveSession => ({
   sessionId: 'sess-1',
   name: 't',
   messagingSocketPath: socket,
+  startedAt: null,
   status: 'idle',
 });
 

@@ -1,20 +1,124 @@
+import { databaseService, type TaskRemoteControl } from '@main/db';
+import {
+  hookServer,
+  readLiveSessions,
+  readRemoteControlDefault,
+  sessionTranscriptPath,
+} from '@main/services/claude';
+import { isAppFocused } from '@main/utils/appWindow';
 import { broadcast } from '@main/utils/broadcast';
 import type { RemoteControlState } from '@shared/pty';
 import { claudeVersionFor } from '@main/claudeContract/claudeVersions';
 import { reportFindings } from '@main/claudeContract/driftReporter';
+import { readRemoteControlLog, type RemoteControlLog } from '@main/claudeContract/remoteControlLog';
+import {
+  judgeRemoteControl,
+  type RemoteControlFacts,
+  type RemoteControlNews,
+} from './remoteControlVerdict';
 
 const ENABLE_TIMEOUT = 15_000;
 
+/** What remote control asks of the sessions (TaskSessionService connects them). */
+interface RemoteControlPorts {
+  /** Rewrite the task's settings file, which its job reads at every start,
+   *  Dash's or not. False when it wasn't written. */
+  refreshSettings(taskId: string): boolean;
+  /** Read the supervisor's listing now; `update` hears it. */
+  relist(): Promise<unknown>;
+}
+
+/** Until connected. */
+const NO_PORTS: RemoteControlPorts = { refreshSettings: () => true, relist: async () => {} };
+
+/** A task's job as a listing, or a start, finds it. */
+export interface JobLink {
+  taskId: string;
+  jobId: string;
+  /** The link its state names; null for none, undefined when the state can't say. */
+  url: string | null | undefined;
+  /** When the job was made, epoch ms: what its conversation says from before is another job's. */
+  createdAt: number | null;
+}
+
+/** What Dash knows of one process of a task's job. */
+interface Seen {
+  /** When it took the session on, by Claude Code's registry; null when that doesn't say. */
+  startedAt: number | null;
+  firstSeenAt: number;
+  log: RemoteControlLog | null;
+  /** Dash saw it linked. */
+  linked: boolean;
+  /** Since when a link is gone, or back, with no word why (epoch ms). */
+  unexplainedAt: number | null;
+  /** The person was told it came back unasked. */
+  toldReturned: boolean;
+}
+
+interface Look extends JobLink {
+  startedAt: number | null;
+  seen: Seen;
+  /** Whether the person's Claude Code turns it on everywhere; read only for a first link. */
+  byDefault: boolean;
+}
+
 /**
- * Which tasks' sessions are reachable through remote control, keyed by task.
- * Claude Code records the bridge in the job's `state.json` however it was
- * turned on (Dash's `/rc`, a command typed or picked from the slash menu, the
- * phone), so SupervisorService reads it from there on every listing.
+ * Remote control per task. A link belongs to one job; that the person wants it
+ * is the task's (`remote_control` in its row), so every later job starts with
+ * it on. Claude Code names the link in the job's `state.json` however it was
+ * turned on, and in the transcript why it went; `judgeRemoteControl` reads the
+ * two together on every listing.
  * @internal exported for its tests; the app uses `remoteControlService`.
  */
 export class RemoteControlService {
+  private ports = NO_PORTS;
   private states = new Map<string, RemoteControlState>();
+  private seen = new Map<string, Seen>();
+  /** Tasks whose settings file still says what the person wanted before. */
+  private staleSettings = new Set<string>();
+  /** Tasks whose job is starting with it on, and may still connect. */
+  private connecting = new Set<string>();
+  /** Per task, the timer until the link of a typed `/rc` is missed. */
   private enabling = new Map<string, ReturnType<typeof setTimeout>>();
+  private relist: { timer: ReturnType<typeof setTimeout>; at: number } | null = null;
+
+  connect(ports: RemoteControlPorts): void {
+    this.ports = ports;
+  }
+
+  /**
+   * Whether the task's next job starts with remote control: undefined with no
+   * choice made here, which leaves it to the person's Claude Code default.
+   */
+  isWanted(taskId: string): boolean | undefined {
+    const choice = databaseService.getTaskRemoteControl(taskId);
+    return choice === null || choice === 'default' ? undefined : choice !== 'off';
+  }
+
+  /** The task's live link. */
+  linkOf(taskId: string): string | null {
+    return this.states.get(taskId)?.url ?? null;
+  }
+
+  /** Whether a link is on its way: its job is connecting, or `/rc` was just typed. */
+  isAwaited(taskId: string): boolean {
+    return this.enabling.has(taskId) || this.connecting.has(taskId);
+  }
+
+  /** Whether `/rc` was just typed: the link it brings turns remote control on. */
+  isExpected(taskId: string): boolean {
+    return this.enabling.has(taskId);
+  }
+
+  /** The person asks for a link that is on its way: they hear of it if it doesn't come. */
+  askAgain(taskId: string): void {
+    if (databaseService.getTaskRemoteControl(taskId) === 'lost') this.choose(taskId, 'on');
+  }
+
+  /** Dash is starting a job for the task, which connects by itself when it is wanted. */
+  starting(taskId: string): void {
+    if (this.isWanted(taskId)) this.connecting.add(taskId);
+  }
 
   /**
    * Dash typed `/rc` into the task's session: its link should follow. None in
@@ -27,7 +131,7 @@ export class RemoteControlService {
       taskId,
       setTimeout(() => {
         this.enabling.delete(taskId);
-        if (this.states.has(taskId)) return;
+        this.show(taskId, this.stateWith(taskId, null));
         reportFindings(
           'remote-control',
           [{ kind: 'missing-field', path: 'bridgeSessionId' }],
@@ -35,36 +139,224 @@ export class RemoteControlService {
         );
       }, ENABLE_TIMEOUT),
     );
+    this.show(taskId, this.stateWith(taskId, this.linkOf(taskId)));
+  }
+
+  /** The person turned it off from Dash's menu, with no link to disconnect. */
+  turnOff(taskId: string): void {
+    this.choose(taskId, 'off');
+    this.show(taskId, null);
   }
 
   /**
-   * Every task's link from one listing: `links` holds those whose running job
-   * names a bridge; a task in `unsettled` (one the listing can't speak for)
-   * keeps what it had; any other is off.
+   * Read what the jobs' transcripts say, for `update` to judge. `earlier` takes
+   * in what the job's earlier processes wrote, for one that isn't running.
    */
-  update(links: ReadonlyMap<string, string>, unsettled: ReadonlySet<string>): void {
-    for (const taskId of this.states.keys()) {
-      if (!links.has(taskId) && !unsettled.has(taskId)) {
-        this.states.delete(taskId);
-        this.emit(taskId, null);
+  async look(jobs: readonly JobLink[], { earlier = false } = {}): Promise<Look[]> {
+    const choices = databaseService.getRemoteControlChoices();
+    let live: ReturnType<typeof readLiveSessions> | undefined;
+    return Promise.all(
+      jobs.map(async (job) => {
+        const choice = choices.get(job.taskId) ?? null;
+        const known = this.seen.get(job.taskId);
+        // Never had it, and has no link now: no transcript to read.
+        if (!choice && !job.url && !known?.linked)
+          return { ...job, startedAt: null, seen: fresh(null), byDefault: false };
+        const session = (live ??= readLiveSessions()).get(job.jobId);
+        const startedAt = session?.startedAt ?? null;
+        const seen = known && known.startedAt === startedAt ? known : fresh(startedAt);
+        const task = databaseService.getTask(job.taskId);
+        const file =
+          task &&
+          sessionTranscriptPath({
+            ...task,
+            // Looked up already: the live session's id, which a /clear changed.
+            jobId: null,
+            sessionId: session?.sessionId ?? task.sessionId,
+          });
+        const since = startedAt ?? (earlier ? (job.createdAt ?? 0) : seen.firstSeenAt);
+        const log = file ? await readRemoteControlLog(file, seen.log, since) : seen.log;
+        const byDefault =
+          !choice && !!job.url && !!task && (await readRemoteControlDefault(task.path));
+        return { ...job, startedAt, seen: { ...seen, log }, byDefault };
+      }),
+    );
+  }
+
+  /**
+   * Take one listing: `looks` holds the tasks whose job is running; a task in
+   * `unsettled` (one the listing can't speak for) keeps what it had; any other
+   * isn't running, and has no link.
+   */
+  update(looks: readonly Look[], unsettled: ReadonlySet<string>): void {
+    const links = new Map(looks.map((look) => [look.taskId, this.judge(look)]));
+    const choices = databaseService.getRemoteControlChoices();
+    for (const taskId of new Set([...this.states.keys(), ...links.keys(), ...choices.keys()])) {
+      if (unsettled.has(taskId)) continue;
+      if (!links.has(taskId)) {
+        this.seen.delete(taskId);
+        this.connecting.delete(taskId);
+        this.stopExpecting(taskId);
       }
+      this.show(taskId, this.stateWith(taskId, links.get(taskId) ?? null));
     }
-    for (const [taskId, url] of links) {
-      if (this.states.get(taskId)?.url === url) continue;
-      const state: RemoteControlState = { url };
-      this.states.set(taskId, state);
-      this.emit(taskId, state);
-      clearTimeout(this.enabling.get(taskId));
-      this.enabling.delete(taskId);
+    for (const taskId of this.staleSettings) {
+      // Without a job there is no file to mend: the next start writes it.
+      if (databaseService.getTask(taskId)?.jobId) this.writeSettings(taskId);
+      else this.staleSettings.delete(taskId);
     }
+  }
+
+  /**
+   * Take the job as it is, running or not, before a start or a restart acts on
+   * it. Nothing explains it later, so a link gone with no word why counts at
+   * once; one that is back unasked is the next job's to tell.
+   */
+  async settle(job: JobLink): Promise<void> {
+    const [look] = await this.look([job], { earlier: true });
+    const { taskId, url, startedAt, seen } = look!;
+    if (url === undefined) return;
+    // A job that isn't running keeps the link it had, whatever an earlier process
+    // wrote, but for the person ending it from another device.
+    const event = seen.log?.event ?? null;
+    const past = startedAt === null && url !== null && event?.kind !== 'disconnected';
+    const verdict = judgeRemoteControl({
+      ...this.factsOf(look!, url),
+      event: past ? null : event,
+      unexplainedMs: Infinity,
+    });
+    if (verdict.choice) this.choose(taskId, verdict.choice);
+    if (verdict.news && verdict.news.kind !== 'returned') this.tell(taskId, verdict.news);
+  }
+
+  /** Judge one look and store what it says; the task's live link, or null. */
+  private judge(look: Look): string | null {
+    const { taskId, seen, url } = look;
+    if (url === undefined) return this.linkOf(taskId);
+    const verdict = judgeRemoteControl(this.factsOf(look, url));
+    seen.linked ||= verdict.link !== null;
+    seen.unexplainedAt = verdict.unexplained ? (seen.unexplainedAt ?? Date.now()) : null;
+    if (verdict.connecting) this.connecting.add(taskId);
+    else this.connecting.delete(taskId);
+    if (verdict.recheckMs !== undefined) this.relistIn(verdict.recheckMs);
+    if (verdict.choice) this.choose(taskId, verdict.choice);
+    if (verdict.news && !(verdict.news.kind === 'returned' && seen.toldReturned)) {
+      seen.toldReturned ||= verdict.news.kind === 'returned';
+      this.tell(taskId, verdict.news);
+    }
+    this.seen.set(taskId, seen);
+    return verdict.link;
+  }
+
+  private factsOf(look: Look, url: string | null): RemoteControlFacts {
+    const { seen } = look;
+    const now = Date.now();
+    return {
+      choice: databaseService.getTaskRemoteControl(look.taskId),
+      url,
+      event: seen.log?.event ?? null,
+      wasLinked: seen.linked,
+      byDefault: look.byDefault,
+      runningMs: now - (look.startedAt ?? seen.firstSeenAt),
+      unexplainedMs: seen.unexplainedAt === null ? 0 : now - seen.unexplainedAt,
+    };
+  }
+
+  private choose(taskId: string, choice: TaskRemoteControl): void {
+    const before = this.isWanted(taskId);
+    databaseService.setTaskRemoteControl(taskId, choice);
+    // At once: the supervisor can restart the job by itself, on the file as it is.
+    if (this.isWanted(taskId) !== before) this.writeSettings(taskId);
+  }
+
+  private writeSettings(taskId: string): void {
+    if (this.ports.refreshSettings(taskId)) this.staleSettings.delete(taskId);
+    else this.staleSettings.add(taskId);
+  }
+
+  /** A toast in Dash, which waits for its focus, and a desktop notification while it is behind. */
+  private tell(taskId: string, news: RemoteControlNews): void {
+    const task = databaseService.getTask(taskId);
+    if (!task) return;
+    const { title, description } = wording(task.name, news);
+    broadcast('pty:remoteControlNotice', { taskId, projectId: task.projectId, title, description });
+    if (!isAppFocused()) hookServer.showDesktopNotification(taskId, `${title}. ${description}`);
+  }
+
+  /** Look again in `ms`: polls are minutes apart with no window on screen. */
+  private relistIn(ms: number): void {
+    const at = Date.now() + ms;
+    if (this.relist && this.relist.at <= at) return;
+    if (this.relist) clearTimeout(this.relist.timer);
+    const timer = setTimeout(() => {
+      this.relist = null;
+      void this.ports.relist();
+    }, ms);
+    this.relist = { timer, at };
   }
 
   getAllStates(): Record<string, RemoteControlState> {
     return Object.fromEntries(this.states);
   }
 
-  private emit(taskId: string, state: RemoteControlState | null): void {
+  /** What Dash shows of the task with this link, or none. */
+  private stateWith(taskId: string, url: string | null): RemoteControlState | null {
+    if (url) return { url };
+    if (this.enabling.has(taskId)) return { url, connecting: true };
+    return this.isWanted(taskId) ? { url } : null;
+  }
+
+  private stopExpecting(taskId: string): void {
+    clearTimeout(this.enabling.get(taskId));
+    this.enabling.delete(taskId);
+  }
+
+  private show(taskId: string, state: RemoteControlState | null): void {
+    const before = this.states.get(taskId);
+    if (state?.url) this.stopExpecting(taskId);
+    const same = before?.url === state?.url && before?.connecting === state?.connecting;
+    if (same && !before === !state) return;
+    if (state) this.states.set(taskId, state);
+    else this.states.delete(taskId);
     broadcast('pty:remoteControlChanged', { ptyId: taskId, state });
+  }
+}
+
+function fresh(startedAt: number | null): Seen {
+  return {
+    startedAt,
+    firstSeenAt: Date.now(),
+    log: null,
+    linked: false,
+    unexplainedAt: null,
+    toldReturned: false,
+  };
+}
+
+function wording(name: string, news: RemoteControlNews): { title: string; description: string } {
+  switch (news.kind) {
+    case 'lost':
+      return {
+        title: `Remote control went off in ${name}`,
+        description: `${news.reason} Turn it on again from the task's menu.`,
+      };
+    case 'missed':
+      return {
+        title: `Remote control didn't come back in ${name}`,
+        description: "Its session started without a link. Turn it on again from the task's menu.",
+      };
+    case 'gone':
+      return {
+        title: `Remote control went off in ${name}`,
+        description:
+          "Claude Code doesn't say why, so it stays off. Turn it on again from the task's menu.",
+      };
+    case 'returned':
+      return {
+        title: `Remote control is on again in ${name}`,
+        description:
+          "Claude Code reconnected it as the session started. Turn it off from the task's menu.",
+      };
   }
 }
 
