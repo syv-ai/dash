@@ -1,5 +1,8 @@
+import type { AzureDevOpsWorkItem } from '@shared/ado';
 import {
   ADO_CLOSED_STATES,
+  DEFAULT_ISSUE_FILTER,
+  ISSUE_LIST_LIMIT,
   ISSUE_PAGE_SIZE,
   ISSUE_RESULT_CAP,
   type IssueAsk,
@@ -19,6 +22,7 @@ import {
   identityName,
   isMarkdown,
   listedWorkItem,
+  listedWorkItems,
   readAdoWorkItem,
   readAdoWorkItems,
   searchAdoWorkItemIds,
@@ -62,6 +66,27 @@ export async function listAdoWorkItems(
     total: reached.length,
     capped: found.length > reached.length,
   };
+}
+
+/** The work items matching `query` whatever their state, or for `''` the open
+ *  ones, as the Issues view's own listing tells them; the last changed first. */
+export async function searchAdoWorkItems(
+  config: AdoAccess,
+  query: string,
+): Promise<AzureDevOpsWorkItem[]> {
+  const conditions = query.trim()
+    ? []
+    : adoFilterConditions(
+        DEFAULT_ISSUE_FILTER,
+        (await projectStates(config))?.ended ?? [],
+        MAX_CONDITION_CHARS,
+      );
+  const ids = await searchAdoWorkItemIds(config, query, {
+    conditions,
+    newestBy: 'System.ChangedDate',
+    top: ISSUE_LIST_LIMIT,
+  });
+  return ids.length === 0 ? [] : listedWorkItems(config, ids);
 }
 
 /** What the project's work items can be filtered by: its tags and its types,

@@ -4,9 +4,9 @@ import {
   getAdoWorkItem,
   hasAdoCredential,
   postAdoBranchComment,
-  searchAdoWorkItems,
   testAdoConnection,
 } from '../adoApi';
+import { searchAdoWorkItems } from '../adoWorkItems';
 import { formatTaskContextPrompt, linkedAdoWorkItem } from '@shared/taskContext';
 
 const config = {
@@ -159,15 +159,6 @@ describe('Azure DevOps work items', () => {
     expect(seen[0]!.body).toEqual({
       query:
         "SELECT [System.Id] FROM WorkItems WHERE [System.TeamProject] = @project AND [System.Title] CONTAINS 'Kør Åses <rapport> it''s' ORDER BY [System.ChangedDate] DESC",
-    });
-  });
-
-  it("lists the project's open items for an empty query, Done ones left out", async () => {
-    serve({ 'My%20Proj/_apis/wit/wiql': { workItems: [] } });
-    expect(await searchAdoWorkItems(config, ' ')).toEqual([]);
-    expect(seen[0]!.body).toEqual({
-      query:
-        "SELECT [System.Id] FROM WorkItems WHERE [System.TeamProject] = @project AND [System.State] NOT IN ('Closed', 'Removed', 'Done') ORDER BY [System.ChangedDate] DESC",
     });
   });
 

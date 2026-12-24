@@ -68,6 +68,7 @@ const TYPES = {
 };
 
 let listAdoWorkItems: typeof AdoWorkItems.listAdoWorkItems;
+let searchAdoWorkItems: typeof AdoWorkItems.searchAdoWorkItems;
 let getAdoWorkItemDetail: typeof AdoWorkItems.getAdoWorkItemDetail;
 let readAdoIssueFilterOptions: typeof AdoWorkItems.readAdoIssueFilterOptions;
 beforeEach(async () => {
@@ -75,7 +76,7 @@ beforeEach(async () => {
   queries = [];
   // A project's states are kept once read: each test starts with none.
   vi.resetModules();
-  ({ listAdoWorkItems, getAdoWorkItemDetail, readAdoIssueFilterOptions } =
+  ({ listAdoWorkItems, searchAdoWorkItems, getAdoWorkItemDetail, readAdoIssueFilterOptions } =
     await import('../adoWorkItems'));
 });
 afterEach(() => vi.unstubAllGlobals());
@@ -322,6 +323,38 @@ describe('listAdoWorkItems', () => {
         state: null,
       },
     ]);
+  });
+});
+
+describe('searchAdoWorkItems', () => {
+  const PROCESS = { 'My%20Proj/_apis/wit/workitemtypes': TYPES };
+  const wiql = { 'My%20Proj/_apis/wit/wiql': { workItems: [] } };
+  const typeReads = () => asked.filter((path) => path.includes('workitemtypes')).length;
+  const where = (query: string) => /WHERE (.*) ORDER BY/.exec(query)![1];
+
+  it.each([
+    ["by each type's own states", PROCESS, "NOT IN ('Removed', 'Shipped')"],
+    [
+      "by the default processes' where the types can't be read",
+      {},
+      "[System.State] NOT IN ('Closed', 'Removed', 'Done')",
+    ],
+  ])('lists as open what the Issues view does, %s', async (_, process, condition) => {
+    serve({ ...process, ...wiql });
+    await searchAdoWorkItems(config, ' ');
+    await listAdoWorkItems(config, OPEN);
+    expect(where(queries[0]!)).toBe(where(queries[1]!));
+    expect(queries[0]).toContain(condition);
+    expect(queries[0]).toMatch(/ORDER BY \[System\.ChangedDate\] DESC$/);
+  });
+
+  it("reads the project's types once for several listings, and none for a search, which finds closed ones too", async () => {
+    serve({ ...PROCESS, ...wiql });
+    await searchAdoWorkItems(config, 'crash');
+    expect(typeReads()).toBe(0);
+    await searchAdoWorkItems(config, '');
+    await searchAdoWorkItems(config, '');
+    expect(typeReads()).toBe(1);
   });
 });
 

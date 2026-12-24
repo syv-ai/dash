@@ -12,8 +12,13 @@ import {
 import { connectionNeededFor } from '@shared/forgeConnection';
 import { githubCliHost } from '@shared/urls';
 import { IpcError } from '@main/utils/errors';
-import { getAdoWorkItem, searchAdoWorkItems, type AdoAccess } from './adoApi';
-import { getAdoWorkItemDetail, listAdoWorkItems, readAdoIssueFilterOptions } from './adoWorkItems';
+import { getAdoWorkItem, type AdoAccess } from './adoApi';
+import {
+  getAdoWorkItemDetail,
+  listAdoWorkItems,
+  readAdoIssueFilterOptions,
+  searchAdoWorkItems,
+} from './adoWorkItems';
 import { forgeAccessFor, type ForgeProject } from './forgeAccess';
 import { adoAuthFailure, githubCliFailure } from './forgeErrors';
 import { getGithubCliStatus, getGithubIssue, searchGithubIssues } from './githubCli';

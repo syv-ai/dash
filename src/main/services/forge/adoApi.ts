@@ -1,6 +1,6 @@
 import { trimEnd } from '@shared/trimChars';
 import type { AzureDevOpsWorkItem, AzureDevOpsWorkItemRef } from '@shared/ado';
-import { ADO_CLOSED_STATES, ISSUE_LIST_LIMIT, searchedIssueId } from '@shared/issues';
+import { searchedIssueId } from '@shared/issues';
 import type { PrCheck } from '@shared/pr';
 import { IpcError } from '@main/utils/errors';
 import { normalizeAdoProject } from '@shared/urls';
@@ -207,18 +207,6 @@ export async function getMyAdoId(config: AdoAccess): Promise<string> {
 /** Resolves when the config works; rejects with a message saying what to fix. */
 export async function testAdoConnection(config: AdoAccess): Promise<void> {
   await adoRequest(config, `${adoProjectSegment(config)}/_apis/wit/queries`, { method: 'GET' });
-}
-
-export async function searchAdoWorkItems(
-  config: AdoAccess,
-  query: string,
-): Promise<AzureDevOpsWorkItem[]> {
-  const ids = await searchAdoWorkItemIds(config, query, {
-    conditions: query.trim() ? [] : [`[System.State] NOT IN ${wiqlList(ADO_CLOSED_STATES)}`],
-    newestBy: 'System.ChangedDate',
-    top: ISSUE_LIST_LIMIT,
-  });
-  return ids.length === 0 ? [] : listedWorkItems(config, ids);
 }
 
 /** The order a query's work items come in, the newest first by `newestBy`, and how many at most. */
@@ -446,7 +434,10 @@ const LISTED_FIELDS = [
 ].join(',');
 
 /** Work items `ids` as a listing shows them. */
-async function listedWorkItems(config: AdoAccess, ids: number[]): Promise<AzureDevOpsWorkItem[]> {
+export async function listedWorkItems(
+  config: AdoAccess,
+  ids: number[],
+): Promise<AzureDevOpsWorkItem[]> {
   const result = (await adoRequest(
     config,
     `${adoProjectSegment(config)}/_apis/wit/workitems?ids=${ids.join(',')}&fields=${LISTED_FIELDS}`,
