@@ -286,7 +286,7 @@ class SupervisorServiceImpl extends EventEmitter {
       await this.run(['rm', jobId], { timeout: LIST_TIMEOUT_MS, ...call });
     } catch (err) {
       const text = String((err as { stderr?: unknown }).stderr ?? err);
-      if (!/not found|no such|unknown/i.test(text)) throw err;
+      if (!/no session matching|not found|no such|unknown/i.test(text)) throw err;
     }
     this.changed(jobId);
     void this.refresh('remove');

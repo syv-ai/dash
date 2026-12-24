@@ -174,9 +174,17 @@ describe('SupervisorService verbs', () => {
     expect(await supervisorService.logs('a1')).toBe('partial');
   });
 
-  it('remove tolerates an already-removed job', async () => {
-    responses = [{ error: new Error('exit 1'), stderr: 'No such job: a1' }, listing([])];
-    await expect(supervisorService.remove('a1')).resolves.toBeUndefined();
+  it.each(["No session matching 'a1'", 'No such job: a1'])(
+    'remove tolerates an already-removed job: %s',
+    async (stderr) => {
+      responses = [{ error: new Error('exit 1'), stderr }, listing([])];
+      await expect(supervisorService.remove('a1')).resolves.toBeUndefined();
+    },
+  );
+
+  it('remove fails when the job may still be there', async () => {
+    responses = [{ error: new Error('exit 1'), stderr: "Couldn't reach the supervisor" }];
+    await expect(supervisorService.remove('a1')).rejects.toThrow('exit 1');
   });
 });
 
