@@ -114,7 +114,11 @@ async function makeTreeWritable(dir: string): Promise<void> {
   }
 }
 
-/** Delete `target`, a tree with read-only folders in it too (Go's module cache makes them). */
+/**
+ * Delete `target`, a tree with read-only folders in it too (Go's module cache
+ * makes them). Doesn't wait for one in use: a process still at work in an old
+ * scratchpad would lose all it writes there meanwhile.
+ */
 async function removeLockedTree(target: string): Promise<void> {
   try {
     await removeTree(target);
