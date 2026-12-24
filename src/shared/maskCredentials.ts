@@ -239,10 +239,10 @@ const PROGRAM_SECRETS = [
     flag: String.raw`-p(?=\S)(?!["']?(?:\s|$)|[\d.:]*\d:\d)`,
   },
 ].map(({ program, flag }) => {
-  // By name or from a `bin` folder, but for what a flag names (`--name mysql`, `go test -run mysql`).
-  const start = String.raw`(?:(?<![^\s'"]|\s(?:--?name|-run)\s)|(?<=bin[/\\]))${program}(?:\.exe)?(?=\\{0,7}["']|\s|$)`;
-  // No `;`, which can be in an argument whose quotes `ps` dropped: SQL, a `User-Agent`.
-  const end = String.raw`(?<!\S)(?:&&|\|\|?)(?!\S)|(?<!\\)\n`;
+  // By name or from a program folder, but for what a flag names (`--name mysql`, `go test -run mysql`).
+  const start = String.raw`(?:(?<![^\s'"]|\s(?:--?name|-run)\s)|(?<=(?:bin|System32)[/\\]))${program}(?:\.exe)?(?=\\{0,7}["']|\s|$)`;
+  // No `;` or newline, which can be in an argument whose quotes `ps` dropped: SQL, a JSON body.
+  const end = String.raw`(?<!\S)(?:&&|\|\|?)(?!\S)`;
   const jsonValue = String.raw`(?<=,\s*")(?:[^"\\]|\\.)+|(?<=,\s*\\+")(?:[^"\\]|\\(?!"))+`;
   const value = String.raw`(?:${jsonValue}|(?<="-\w+)[^"]+|(?<='-\w+)[^']+|(?:[^\s'"]+:)?(?:"[^"]*"|'[^']*')|\S+)`;
   return new RegExp(`(${start})|${end}|(?<![^\\s'"])(${flag})${value}`, 'g');

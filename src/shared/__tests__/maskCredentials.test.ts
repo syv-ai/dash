@@ -317,10 +317,9 @@ describe('maskCommandSecrets', () => {
     ],
     [`sh -c curl --user me:"S3 C" h`, `sh -c curl --user *** h`],
     [`sh -c curl -u 'user:S3 C' h`, `sh -c curl -u *** h`],
-    [
-      'sh -c curl \\\\012 -u me:S3C h\\012sudo -u me ls',
-      'sh -c curl \\\\012 -u *** h\\012sudo -u me ls',
-    ],
+    ['curl -d {\\012"a":1\\012} -u me:S3C h', 'curl -d {\\012"a":1\\012} -u *** h'],
+    ['mysql -e select 1\\012from a -pS3C', 'mysql -e select 1\\012from a -p***'],
+    ['C:\\Windows\\System32\\curl.exe -u me:S3C h', 'C:\\Windows\\System32\\curl.exe -u *** h'],
     ['x {"args":["curl","-u","me:S\\"3C","h"]}', 'x {"args":["curl","-u","***","h"]}'],
     [
       'sh -c "[\\"curl\\",\\"-u\\",\\"me:S3C\\",\\"h\\"]"',
@@ -392,7 +391,6 @@ describe('maskCommandSecrets', () => {
     'java -url:jdbc:x',
     'curl -XPUT -HUser-Agent:x --user-agent a:b https://h/x | sudo -u me tee f',
     'curl h && docker run -u node:node img',
-    'mysql -u root db\\012ssh -p22 h',
     'go test -run mysql -parallel 4',
     'find . -name mysql -prune',
     'ffmpeg -multipass 2 -lowpass 200 --highpass=9',
