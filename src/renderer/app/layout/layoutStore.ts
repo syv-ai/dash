@@ -61,7 +61,7 @@ export interface LayoutDeps {
   healFocus(): void;
   /** Hand the keyboard to the tab the task's terminal drawer shows. */
   focusDrawer(taskId: string): void;
-  /** Open the terminal drawer to the size it had (`expandShellDrawer`). */
+  /** Open the terminal drawer, if shut, to the size it had (`expandShellDrawer`). */
   expandShellDrawer(drawer: PanelImperativeHandle): void;
   /** Load the editor's chunk (once). */
   loadEditor(): Promise<unknown>;
@@ -255,7 +255,7 @@ export function createLayout() {
 
   const openDrawer = () => {
     const drawer = shellDrawerPanel.current;
-    if (drawer?.isCollapsed()) deps.expandShellDrawer(drawer);
+    if (drawer) deps.expandShellDrawer(drawer);
   };
 
   // Hide ⇄ show is the planned motion too: hiding, the content stays,
@@ -274,7 +274,8 @@ export function createLayout() {
     }
     const taskId = useProjects.getState().activeTaskId;
     // A hide still held: the drawer is on screen, and the show over at once.
-    if (!get().shown.inspectorRailed) openDrawer();
+    const onScreen = !get().shown.inspectorRailed;
+    if (onScreen) openDrawer();
     // Rendered here, not after: behind the rail the drawer's group has no
     // height to open in, and the held layout gives it one.
     flushSync(() =>
@@ -292,7 +293,7 @@ export function createLayout() {
         },
       ),
     );
-    openDrawer();
+    if (!onScreen) openDrawer();
   };
 
   // Planned so nothing arrives mid-ease: the sidebar takes its expanded layout
