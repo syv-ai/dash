@@ -24,11 +24,27 @@ export class MemoryDates {
    * now, and answer it. The memories of a folder never looked at before get no
    * date; one that came since gets its file's modified time, which is right for
    * one added while Dash was closed too. Reads and writes in one turn, so two
-   * looks at once can't undo each other.
+   * looks at once can't undo each other. A failure of the database costs the
+   * dates alone: it answers what is held.
    */
   record(projectId: string, dir: string): AddedDates {
-    const repo = this.repo();
-    const held = repo.get(projectId, dir);
+    let held: AddedDates | null = null;
+    try {
+      const repo = this.repo();
+      held = repo.get(projectId, dir);
+      return this.look(repo, held, projectId, dir);
+    } catch (err) {
+      console.error('[MemoryDates] cannot record when memories were added', dir, err);
+      return held ?? new Map();
+    }
+  }
+
+  private look(
+    repo: MemoryDatesRepo,
+    held: AddedDates | null,
+    projectId: string,
+    dir: string,
+  ): AddedDates {
     const files = memoryFilesIn(dir);
     if (!files) return held ?? new Map();
     if (!held) {
@@ -36,14 +52,17 @@ export class MemoryDates {
       repo.save(projectId, dir, unknown);
       return unknown;
     }
+    const missing = [...held.keys()].filter((file) => !files.includes(file));
+    const fresh = files.filter((file) => !held.has(file));
+    // One gone and one new may be a rename, which keeps the file's modified time:
+    // that time says nothing of when a memory of unknown date was added.
+    const renamed = fresh.length === 1 && missing.length === 1 && held.get(missing[0]!) === null;
     const added = new Map(held);
-    for (const file of files) {
-      if (added.has(file)) continue;
+    for (const file of fresh) {
       const at = modifiedAt(path.join(dir, file));
-      if (at !== null) added.set(file, at);
+      if (at !== null) added.set(file, renamed ? null : at);
     }
     if (added.size > held.size) repo.save(projectId, dir, added);
-    const missing = [...held.keys()].filter((file) => !files.includes(file));
     if (missing.length > 0) this.checkLater(projectId, dir, missing);
     return added;
   }
@@ -59,7 +78,11 @@ export class MemoryDates {
     clearTimeout(this.checks.get(key));
     const check = () => {
       this.checks.delete(key);
-      this.forget(projectId, dir, missing);
+      try {
+        this.forget(projectId, dir, missing);
+      } catch (err) {
+        console.error('[MemoryDates] cannot drop deleted memories', dir, err);
+      }
     };
     this.checks.set(key, setTimeout(check, GONE_MS));
   }
@@ -78,12 +101,14 @@ export class MemoryDates {
 
 export const memoryDates = new MemoryDates(memoryDatesRepo);
 
-/** The memories' file names in `dir`, none where it doesn't exist; null when it can't be read. */
+/** The memories' file names in `dir`; null when they can't be told. A folder that isn't there
+ *  is empty only while Claude's `projects` folder is: else the whole drive may be away. */
 function memoryFilesIn(dir: string): string[] | null {
   try {
     return fs.readdirSync(dir).filter(isMemoryFileName);
   } catch (err) {
-    if ((err as NodeJS.ErrnoException).code === 'ENOENT') return [];
+    if ((err as NodeJS.ErrnoException).code === 'ENOENT')
+      return fs.existsSync(path.dirname(path.dirname(dir))) ? [] : null;
     console.warn('[MemoryDates] cannot read memory folder', dir, err);
     return null;
   }

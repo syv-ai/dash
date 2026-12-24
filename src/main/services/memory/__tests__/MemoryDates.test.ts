@@ -33,7 +33,8 @@ const look = (folder = dir) => Object.fromEntries(dates.record('p', folder));
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
   tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'dash-memdates-'));
-  dir = path.join(tmp, 'memory');
+  dir = path.join(tmp, 'claude', 'projects', 'p', 'memory');
+  fs.mkdirSync(path.join(tmp, 'claude', 'projects'), { recursive: true });
   db = new Database(':memory:');
   runMigrations({ hasGit: () => false }, db);
   db.prepare(`INSERT INTO projects (id, name, path) VALUES ('p', 'p', '/p')`).run();
@@ -43,6 +44,7 @@ beforeEach(() => {
 afterEach(async () => {
   dates.dispose();
   vi.useRealTimers();
+  vi.restoreAllMocks();
   db.close();
   await removeDir(tmp);
 });
@@ -103,6 +105,57 @@ describe('when a memory was added', () => {
     fs.unlinkSync(dir);
     fs.renameSync(`${dir}-aside`, dir);
     expect(look()).toEqual({ 'a.md': LONG_AGO });
+  });
+
+  /** Claude's config folder on a drive that is unmounted, and mounted again. */
+  const unmount = () => fs.renameSync(path.join(tmp, 'claude'), path.join(tmp, 'away'));
+  const mount = () => fs.renameSync(path.join(tmp, 'away'), path.join(tmp, 'claude'));
+
+  it("is kept while Claude's whole folder is away", () => {
+    write('old.md', LONG_AGO);
+    look();
+    write('new.md', LATER);
+    look();
+    unmount();
+    expect(look()).toEqual({ 'old.md': null, 'new.md': LATER });
+    vi.runAllTimers();
+    mount();
+    expect(look()).toEqual({ 'old.md': null, 'new.md': LATER });
+  });
+
+  it("is not guessed for a folder that was away with Claude's at the first look", () => {
+    write('old.md', LONG_AGO);
+    unmount();
+    expect(look()).toEqual({});
+    mount();
+    expect(look()).toEqual({ 'old.md': null });
+  });
+
+  it('stays unknown for a memory that is renamed', () => {
+    write('old.md', LONG_AGO);
+    look();
+    fs.renameSync(path.join(dir, 'old.md'), path.join(dir, 'renamed.md'));
+    look();
+    vi.runAllTimers();
+    expect(look()).toEqual({ 'renamed.md': null });
+  });
+
+  it('is what is held, with the failure logged, when the database cannot be written', () => {
+    look();
+    write('a.md', LONG_AGO);
+    look();
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    db.pragma('query_only = ON');
+    write('b.md', LATER);
+    remove('a.md');
+    expect(look()).toEqual({ 'a.md': LONG_AGO });
+    expect(error).toHaveBeenCalledOnce();
+    db.pragma('query_only = OFF');
+    expect(look()).toMatchObject({ 'b.md': LATER });
+    // The check on what is gone, too.
+    db.pragma('query_only = ON');
+    expect(() => vi.runAllTimers()).not.toThrow();
+    expect(error).toHaveBeenCalledTimes(2);
   });
 
   it('is held per folder, for a project whose memory folder changes and changes back', () => {
