@@ -280,7 +280,11 @@ export class AutoUpdateService {
     const source = opts.source ?? 'user';
     // Not an error: a check or download is running, or we checked a moment ago.
     // The renderer re-reads the status either way.
-    if (!shouldCheck(this.status, source, Date.now())) return;
+    if (!shouldCheck(this.status, source, Date.now())) {
+      // The check under way answers this ask too: it may stage what Squirrel refused.
+      if (source === 'user' && this.status.checkStartedAt !== null) this.checkSource = 'user';
+      return;
+    }
     this.lastFailure = null;
     this.installing = false;
     this.checkSource = source;

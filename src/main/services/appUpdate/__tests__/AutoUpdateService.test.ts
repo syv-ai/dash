@@ -367,6 +367,26 @@ describe('a release newer than the one ready', () => {
     expect(updater.downloadUpdate).toHaveBeenCalledTimes(2);
   });
 
+  it('stages a refused update when the person checks during a background check', async () => {
+    macService();
+    await find('2.1.0');
+    updater.emit('update-downloaded');
+    updater.emit('error', new Error('not authorized'));
+    vi.advanceTimersByTime(5 * 60_000);
+    let answer = () => {};
+    updater.checkForUpdates.mockImplementationOnce(async () => {
+      await new Promise<void>((resolve) => (answer = resolve));
+      updater.emit('update-available', { version: '2.1.0' });
+      return { cancellationToken: { cancel: vi.fn() } };
+    });
+    const background = service.checkForUpdates({ source: 'background' });
+    await service.checkForUpdates();
+    answer();
+    await background;
+    expect(updater.checkForUpdates).toHaveBeenCalledTimes(2);
+    expect(updater.downloadUpdate).toHaveBeenCalledTimes(2);
+  });
+
   // Without Squirrel the older file is deleted as the download starts, and an
   // install on quit from its path would take the running AppImage with it.
   it('installs nothing on quit without Squirrel until its download is in', async () => {

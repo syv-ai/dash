@@ -18,6 +18,7 @@ import { failureLine, includesLine, restartLabel, updateName } from './updateSta
 export function UpdateBanner() {
   const status = useAppUpdate((s) => s.status);
   const installUpdate = useAppUpdate((s) => s.install);
+  const check = useAppUpdate((s) => s.check);
   const dismissedVersion = useAppUpdate((s) => s.dismissedVersion);
   const [installing, setInstalling] = useState(false);
 
@@ -93,6 +94,9 @@ export function UpdateBanner() {
             </p>
           </div>
         </div>
+        <Button size="sm" variant="secondary" className="w-full mt-2" onClick={() => void check()}>
+          Try again
+        </Button>
       </Shell>
     );
   }
