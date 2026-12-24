@@ -10,6 +10,7 @@ import { claudeConfigDir, jobScratchDir } from '@main/services/claude';
 import { IpcError } from '@main/utils/errors';
 import { removeTree } from '@main/utils/removeTree';
 import { tildePath } from '@shared/paths';
+import { retryWhileHeld } from '@shared/whileHeld';
 
 /**
  * A task's scratch files between two jobs. `claude rm` deletes a job's scratch
@@ -319,7 +320,8 @@ export function giveScratchBack(taskId: string, jobId: string): Promise<void> {
 /** Drop what is set aside for a deleted task. */
 export function removeKeptScratch(taskId: string): void {
   // Not awaited: a scratch folder can hold whole checkouts.
-  void inTurn(taskId, () => removeLockedTree(keptDir(taskId))).catch((err) =>
+  // Tried again while held: no session writes here now, and nothing deletes it later.
+  void inTurn(taskId, () => retryWhileHeld(() => removeLockedTree(keptDir(taskId)))).catch((err) =>
     console.warn(`[keptScratch] removing ${taskId}'s failed:`, err),
   );
 }
