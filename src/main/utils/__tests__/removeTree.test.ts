@@ -11,6 +11,8 @@ import { removeTree, removeTreeOnceFree } from '../removeTree';
 const refused = vi.hoisted(() => new Map<string, string>());
 /** Names of folders Windows would list as links, as it does one kept in OneDrive. */
 const listedAsLinks = vi.hoisted(() => new Set<string>());
+/** Names of folders whose listing fails on an entry that vanished under it. */
+const losingEntries = vi.hoisted(() => new Set<string>());
 
 vi.mock('original-fs', async (importOriginal) => {
   const real = await importOriginal<typeof import('original-fs')>();
@@ -30,6 +32,8 @@ vi.mock('original-fs', async (importOriginal) => {
       await real.promises.unlink(target);
     }),
     readdir: async (...args: Parameters<typeof real.promises.readdir>) => {
+      if (losingEntries.has(path.basename(String(args[0]))))
+        throw Object.assign(new Error('ENOENT: an entry'), { code: 'ENOENT' });
       const entries = (await real.promises.readdir(...args)) as unknown as fs.Dirent[];
       for (const entry of entries) {
         if (!listedAsLinks.has(String(entry.name))) continue;
@@ -93,6 +97,7 @@ describe('removeTree', () => {
   afterEach(async () => {
     refused.clear();
     listedAsLinks.clear();
+    losingEntries.clear();
     await removeDir(root);
   });
 
@@ -144,6 +149,22 @@ describe('removeTree', () => {
     }
     await removeTree(tree);
     expect(fs.existsSync(tree)).toBe(false);
+  });
+
+  it.each(['', '.', 'a'])('refuses "%s", no full path, and deletes nothing', async (dir) => {
+    const cwd = process.cwd();
+    process.chdir(tree);
+    try {
+      await expect(removeTree(dir)).rejects.toThrow('full path');
+    } finally {
+      process.chdir(cwd);
+    }
+    expect(fs.existsSync(path.join(tree, 'a', 'b'))).toBe(true);
+  });
+
+  it('says so when a folder stays because an entry vanished as it was listed', async () => {
+    losingEntries.add('tree');
+    await expect(removeTree(tree)).rejects.toMatchObject({ code: 'ENOTEMPTY' });
   });
 
   it('is fine with nothing there', async () => {
