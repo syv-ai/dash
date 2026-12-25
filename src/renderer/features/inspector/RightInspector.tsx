@@ -54,7 +54,7 @@ import { AgentView } from '@renderer/features/agent/views';
 import { IssuesView } from '@renderer/features/issues/views';
 import { selectIssueKind } from '@renderer/features/issues';
 import { cn } from '@renderer/lib';
-import { clock, track, useSettledReport } from '@renderer/platform';
+import { clock, track, useDailyReport, useSettledReport } from '@renderer/platform';
 import { commentScope, useNotesOnScreen } from '@renderer/features/comments';
 import { EditorGroups } from '@renderer/features/editor/views';
 import { useEditorWorkspace } from '@renderer/features/editor/browser';
@@ -267,13 +267,7 @@ export function RightInspector({
   const reviewing = mode !== null;
   // Review mode's tabs are its own, whatever they share a name with.
   const tabOnShow = railed || reviewing || !isNormalView(sidebarView) ? null : sidebarView;
-  useSettledReport<NormalView | null>(
-    tabOnShow,
-    (tab) => {
-      if (tab) track('sidebar_tab_shown', { tab });
-    },
-    { baseline: null },
-  );
+  useDailyReport(tabOnShow, (tab) => track('sidebar_tab_shown', { tab }));
   const tally = useReviewTally(task.id, review.review);
 
   // The collapsed sidebar's rail: the pick, then show.

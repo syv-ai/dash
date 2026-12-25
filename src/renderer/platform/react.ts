@@ -203,15 +203,15 @@ export function useMinuteClock(): number {
 
 /**
  * Pass `value` to `report` once it has held for `settleMs` and differs from the
- * last one passed, so a state gone through on the way isn't counted. `baseline`
- * counts as passed: the first value, unless another is given.
+ * last one passed, so a state gone through mid-ease isn't counted; the first is
+ * the baseline.
  */
-export function useSettledReport<T extends string | null>(
+export function useSettledReport<T extends string>(
   value: T,
   report: (value: T) => void,
-  { baseline = value, settleMs = 1_000 }: { baseline?: T; settleMs?: number } = {},
+  settleMs = 1_000,
 ): void {
-  const reported = useRef(baseline);
+  const reported = useRef(value);
   const reportRef = useRef(report);
   reportRef.current = report;
   useEffect(() => {
@@ -222,3 +222,40 @@ export function useSettledReport<T extends string | null>(
     });
   }, [value, settleMs]);
 }
+
+/**
+ * Pass what is on show to `report` once it has been for a second with the window
+ * in front, and again on each UTC day it still is; null is nothing on show.
+ */
+export function useDailyReport<T extends string>(
+  value: T | null,
+  report: (value: T) => void,
+): void {
+  const reportRef = useRef(report);
+  reportRef.current = report;
+  useEffect(() => {
+    if (value === null) return;
+    let reportedOn: string | null = null;
+    let cancel = () => {};
+    const look = () => {
+      cancel();
+      if (!document.hasFocus() || reportedOn === utcDay()) return;
+      cancel = clock.after(1_000, () => {
+        if (!document.hasFocus()) return;
+        reportedOn = utcDay();
+        reportRef.current(value);
+      });
+    };
+    look();
+    window.addEventListener('focus', look);
+    const stopTicks = clock.every(60_000, look);
+    return () => {
+      cancel();
+      stopTicks();
+      window.removeEventListener('focus', look);
+    };
+  }, [value]);
+}
+
+/** The day telemetry counts by, as main's `today`. */
+const utcDay = () => new Date(clock.now()).toISOString().slice(0, 10);

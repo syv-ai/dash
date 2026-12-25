@@ -239,7 +239,12 @@ it('leaves an unfolded list column that mounted folded open on a double click ju
 
 describe('the tabs shown', () => {
   // happy-dom rejects a cancelled animation's `finished`, which nobody reads.
-  beforeEach(() => void vi.spyOn(HTMLElement.prototype, 'getAnimations').mockReturnValue([]));
+  beforeEach(() => {
+    vi.spyOn(HTMLElement.prototype, 'getAnimations').mockReturnValue([]);
+    vi.spyOn(document, 'hasFocus').mockImplementation(() => focused);
+    focused = true;
+  });
+  let focused: boolean;
   const shownTabs = () =>
     capture.mock.calls
       .filter(([event]) => event === 'sidebar_tab_shown')
@@ -260,9 +265,41 @@ describe('the tabs shown', () => {
     expect(shownTabs()).toEqual([{ tab: 'files' }, { tab: 'history' }]);
   });
 
+  it('are counted again each day a window left open is in front, and not on one it is not', async () => {
+    vi.setSystemTime(Date.UTC(2026, 0, 1, 23, 58));
+    renderPlanned();
+    await second();
+    expect(shownTabs()).toHaveLength(1);
+    const minutes = (n: number) => act(() => vi.advanceTimersByTimeAsync(n * 60_000));
+    await minutes(4);
+    expect(shownTabs()).toEqual([{ tab: 'files' }, { tab: 'files' }]);
+    await minutes(30);
+    expect(shownTabs()).toHaveLength(2);
+    focused = false;
+    vi.setSystemTime(Date.UTC(2026, 0, 3, 0, 1));
+    await minutes(5);
+    expect(shownTabs()).toHaveLength(2);
+    focused = true;
+    act(() => void window.dispatchEvent(new Event('focus')));
+    await second();
+    expect(shownTabs()).toHaveLength(3);
+  });
+
   it('are not counted while the sidebar rests on its rail', async () => {
     renderPlanned(TASK, { railed: true });
     await second();
     expect(shownTabs()).toEqual([]);
   });
+});
+
+it('counts a tab hidden in Details', async () => {
+  taskSidebar.showDetails();
+  renderPlanned();
+  await frame();
+  fireEvent.keyDown(screen.getByRole('combobox', { name: 'History tab' }), { key: 'Enter' });
+  await frame();
+  fireEvent.click(screen.getByRole('option', { name: 'Hide' }));
+  expect(capture.mock.calls.filter(([event]) => event === 'sidebar_tab_hidden')).toEqual([
+    ['sidebar_tab_hidden', { tab: 'history', level: 'task' }],
+  ]);
 });
