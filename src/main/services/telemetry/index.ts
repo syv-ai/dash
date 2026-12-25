@@ -1,7 +1,7 @@
 import { telemetryService } from './TelemetryService';
 
 export { installGlobalErrorHandlers } from './globalErrorHandler';
-export { reportLostProcesses } from './processEvents';
+export { followRun } from './processEvents';
 export { countBucket, durationBucket, memoryBucket } from './telemetryBuckets';
 export { rendererEvent } from './rendererEvents';
 export { telemetryService } from './TelemetryService';

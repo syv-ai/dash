@@ -24,7 +24,12 @@ const APP_ROOT = path.join(os.homedir(), 'repos', 'dash');
 const captured = vi.fn();
 const exceptions = vi.fn();
 const shutdowns = vi.fn(async () => {});
-const client = { capture: captured, captureException: exceptions, shutdown: shutdowns };
+const client = {
+  capture: captured,
+  captureException: exceptions,
+  flush: vi.fn(async () => {}),
+  shutdown: shutdowns,
+};
 const constructed = vi.fn<NonNullable<TelemetryServiceDeps['createClient']>>(() => client);
 
 /** A run of the service, its PostHog client the fake above. */
@@ -369,6 +374,42 @@ describe('error tracking', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it('tells two errors apart that share the frames of a dependency on top', () => {
+    const telemetry = packaged();
+    const from = (place: string) => {
+      const at = (file: string) => `    at run (/app.asar/${file}:5:21)`;
+      const stack = `Error: x\n${at('node_modules/better-sqlite3/lib/methods/wrappers.js')}`;
+      const error = Object.assign(new Error('x'), { stack: `${stack}\n${at(place)}` });
+      return telemetry.captureException(error, { source: 'control.capability' });
+    };
+    expect([from('dist/a.js'), from('dist/b.js'), from('dist/a.js')]).toEqual([true, true, false]);
+  });
+
+  it('sends a lost process once an hour per kind and reason', () => {
+    const telemetry = packaged();
+    const sent = [
+      telemetry.captureProcessGone('gpu', 'crashed'),
+      telemetry.captureProcessGone('gpu', 'crashed'),
+      telemetry.captureProcessGone('gpu', 'oom'),
+    ];
+    expect(sent).toEqual([true, false, true]);
+  });
+
+  it('sends an uncaught error before the queue would', async () => {
+    const requests = vi.fn(async () => new Response('{}'));
+    const posthog = new PostHog('phc_test', {
+      host: 'http://127.0.0.1:9',
+      fetch: requests,
+      flushAt: 100,
+      flushInterval: 60_000,
+      before_send: beforeSend(APP_ROOT),
+    });
+    constructed.mockReturnValueOnce(posthog);
+    packaged().captureUncaught(new Error('x'), 'uncaughtException');
+    await vi.waitFor(() => expect(requests).toHaveBeenCalled());
+    await posthog.shutdown();
   });
 
   it('sends one error object once, however often it is reported', () => {

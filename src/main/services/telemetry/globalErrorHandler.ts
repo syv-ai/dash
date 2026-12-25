@@ -28,7 +28,7 @@ export function reportMainProcessError(kind: ErrorKind, error: unknown): void {
   const err = error instanceof Error ? error : new Error(String(error));
   // Always log (stderr is EPIPE-guarded in boot.ts).
   console.error(`[globalError] ${kind}:`, err);
-  telemetryService.captureException(err, { source: kind, severity: 'error' });
+  telemetryService.captureUncaught(err, kind);
 }
 
 /** Install the process-wide handlers. Idempotent. */

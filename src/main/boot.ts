@@ -2,7 +2,7 @@ import { app } from 'electron';
 import * as path from 'path';
 import * as os from 'os';
 import { setFaultSink } from '@shared/caught';
-import { installGlobalErrorHandlers, telemetryService } from '@main/services/telemetry';
+import { followRun, installGlobalErrorHandlers, telemetryService } from '@main/services/telemetry';
 import { fixLaunchEnv, setLaunchEnv, shellEnvFile } from '@main/utils/loginShellEnv';
 
 /**
@@ -21,10 +21,12 @@ process.stderr.on('error', (err) => {
 // ── Global Error Handlers ────────────────────────────────────
 // Last-resort uncaughtException / unhandledRejection handlers: log + report to
 // telemetry, then keep running. Telemetry starts here and not once the app is
-// ready, so an error while main.ts and its imports load is reported too.
+// ready, so an error while main.ts and its imports load is reported too, and
+// the run's end is told whether or not they loaded.
 installGlobalErrorHandlers();
 telemetryService.initialize();
 setFaultSink((where, error) => void telemetryService.captureException(error, { source: where }));
+followRun(app, telemetryService);
 
 // ── PATH Fix ──────────────────────────────────────────────────
 function fixPath(): Promise<boolean> {

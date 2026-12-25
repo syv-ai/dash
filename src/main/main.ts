@@ -3,14 +3,13 @@ import { bringToFront, isAppFocused, mainWindow } from '@main/utils/appWindow';
 import { createLinkOpener } from '@main/utils/linkOpener';
 import { realData } from '@main/utils/realData';
 import { isControlSupported } from '@main/utils/controlSupport';
-import { disposeTelemetry, reportLostProcesses, telemetryService } from '@main/services/telemetry';
-import { flushDriftLog, installDriftReporter } from '@main/claudeContract';
+import { telemetryService } from '@main/services/telemetry';
+import { installDriftReporter } from '@main/claudeContract';
 import { databaseService, MigrationRefusedError } from '@main/db';
-import { disposeMemory, memoryWatcher, startMemoryBadges } from '@main/services/memory';
-import { disposeGit, hasGit } from '@main/services/git';
+import { memoryWatcher, startMemoryBadges } from '@main/services/memory';
+import { hasGit } from '@main/services/git';
 import {
   detectClaudeCli,
-  disposeClaude,
   redetectClaudeCli,
   folderTranscripts,
   hookEvents,
@@ -22,7 +21,6 @@ import {
   activityMonitor,
   commandPriorityService,
   cpuBudgetService,
-  disposeSession,
   noteHookSession,
   ptyRegistry,
   sessionCounts,
@@ -33,18 +31,13 @@ import {
   trackActivity,
 } from '@main/services/session';
 import type { TaskSessionPorts } from '@main/services/session';
-import { disposeUsage, limitNotice, logLimitEvent, usageLimitService } from '@main/services/usage';
+import { limitNotice, logLimitEvent, usageLimitService } from '@main/services/usage';
 import { ensureOrchestratorTask, setTaskLifecyclePort, taskEvents } from '@main/services/tasks';
 import { appLinkCreatedPrs } from '@main/services/review';
-import {
-  disposeProjects,
-  gitPresenceWatcher,
-  startProjectGitWatches,
-} from '@main/services/projects';
-import { disposePorts, portsConfigWatcher } from '@main/services/ports';
-import { claudeUpdateService, disposeClaudeUpdate } from '@main/services/claude/update';
-import { autoUpdateService, disposeAppUpdate } from '@main/services/appUpdate';
-import { disposeHealth } from '@main/services/health';
+import { gitPresenceWatcher, startProjectGitWatches } from '@main/services/projects';
+import { portsConfigWatcher } from '@main/services/ports';
+import { claudeUpdateService } from '@main/services/claude/update';
+import { autoUpdateService } from '@main/services/appUpdate';
 import { languageServers } from '@main/lsp';
 import { wizardHost } from '@main/wizard';
 import { cleanupWizardsAtBoot, registerAllIpc } from '@main/ipc';
@@ -52,6 +45,7 @@ import { linkOpenerDeps } from './linkOpenerDeps';
 import { createWindow } from './window';
 import { launchPathSettled } from './boot';
 import { installAppMenu, setAppMenu } from './menu';
+import { installQuit } from './quit';
 import { startDevMemoryLog } from './devMemory';
 import { caught } from '@shared/caught';
 
@@ -80,14 +74,6 @@ function openWindow(): Promise<void> {
     });
   return opening;
 }
-
-// Before any window opens or process starts.
-let quitting = false;
-reportLostProcesses(
-  app,
-  (event, properties) => telemetryService.capture(event, properties),
-  () => quitting,
-);
 
 const booted = app.whenReady().then(async () => {
   // The auto-updater (the packaged app only, so never a run on its data under
@@ -290,67 +276,4 @@ app.on('activate', () => {
   });
 });
 
-/**
- * What quit disposes, in order: the hook server stops before the PTYs die, and
- * telemetry goes last, to send what the others reported. Nothing closes the
- * database: the process's exit closes it and folds the WAL in, and a close
- * before that would refuse a task start still landing in the exit window.
- */
-const QUIT_STEPS: readonly (readonly [name: string, run: () => unknown])[] = [
-  ['appUpdate', disposeAppUpdate],
-  ['claude', disposeClaude],
-  // Removes the control API's port file.
-  ['control', async () => (await import('@main/control')).stopControl()],
-  ['claudeUpdate', disposeClaudeUpdate],
-  ['health', disposeHealth],
-  ['usage', disposeUsage],
-  ['session', disposeSession],
-  // A shutdown handshake, SIGKILL after each server's budget.
-  ['lsp', () => languageServers.shutdownAll()],
-  ['git', disposeGit],
-  ['projects', disposeProjects],
-  ['ports', disposePorts],
-  ['memory', disposeMemory],
-  ['claudeContract', flushDriftLog],
-  ['telemetry', disposeTelemetry],
-];
-
-// Set once cleanup has finished so the re-issued quit passes straight through.
-let quitCleanupComplete = false;
-
-app.on('before-quit', (event) => {
-  // Second pass (after cleanup re-issues app.quit()): let the quit proceed.
-  if (quitCleanupComplete) return;
-  quitting = true;
-  telemetryService.noteQuitting();
-  // Hold the quit so the attach clients and shells can exit gracefully (and,
-  // with stopSessionsOnQuit, the supervisor gets its `claude stop` calls).
-  event.preventDefault();
-
-  // Hard safety net: never let a hung cleanup wedge the quit. app.exit bypasses
-  // before-quit entirely and force-terminates.
-  const forceExit = setTimeout(() => app.exit(0), 8000);
-
-  const started = Date.now();
-  void (async () => {
-    // One step failing must not keep the rest from running.
-    for (const [name, run] of QUIT_STEPS) {
-      try {
-        await run();
-      } catch (err) {
-        caught(`quit.${name}`, err, 'not disposed');
-      }
-    }
-
-    // Cleanup done — cancel the safety net and let the re-issued quit through.
-    clearTimeout(forceExit);
-    // The smoke run reads this line: Dash's own share of a quit, up to where
-    // Electron takes over (its teardown after that stretches to seconds under
-    // load), logged only once the re-issued quit has gone through.
-    app.once('will-quit', () => console.log(`[main] quit: through in ${Date.now() - started}ms`));
-    quitCleanupComplete = true;
-    // Not inline: a quick cleanup ends inside Electron's own quit call, which
-    // would reset its quitting flag after this nested one, leaving Dash up.
-    setImmediate(() => app.quit());
-  })();
-});
+installQuit();

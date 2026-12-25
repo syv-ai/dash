@@ -58,7 +58,7 @@ export interface UsageSource {
 }
 
 /** What of posthog-node the service drives. */
-type TelemetryClient = Pick<PostHog, 'capture' | 'captureException' | 'shutdown'>;
+type TelemetryClient = Pick<PostHog, 'capture' | 'captureException' | 'flush' | 'shutdown'>;
 
 /** What the service needs outside itself. */
 export interface TelemetryServiceDeps {
@@ -182,8 +182,9 @@ export class TelemetryService {
       const { channel, severity } = context;
       const named = { source: sourceName(context.source), channel, severity };
       const value = reportValue(named, parts.code);
-      const top = parts.frames.find((line) => !line.includes('node:')) ?? '';
-      if (!this.exceptions.allow(`${value}|${parts.name}|${top}`, Date.now())) return false;
+      // All the frames: the top one can be a dependency's or a helper's, which many places share.
+      const key = [value, parts.name, ...parts.frames].join('\n');
+      if (!this.exceptions.allow(key, Date.now())) return false;
       this.client.captureException(sentError(parts, value), this.config.instanceId, {
         ...this.getBaseProperties(),
         ...this.sanitizeProperties({ ...named, error_code: parts.code }),
@@ -192,6 +193,22 @@ export class TelemetryService {
     } catch {
       return false;
     }
+  }
+
+  /**
+   * An error no catch took, sent at once: Dash may not last the half minute the
+   * queue waits, and one that kept main.ts from loading leaves no quit step to
+   * flush it.
+   */
+  captureUncaught(error: unknown, source: string): void {
+    if (!this.captureException(error, { source, severity: 'error' })) return;
+    this.client?.flush().catch(() => {});
+  }
+
+  /** A process of Dash's that ended without an error, by Electron's own words for it. */
+  captureProcessGone(kind: string, reason: string): boolean {
+    if (!this.exceptions.allow(`process:${kind}:${reason}`, Date.now())) return false;
+    return this.capture('process_gone', { kind, reason });
   }
 
   /** `app_started`, once a run, as the first window is ready to show `bootMs`
@@ -252,9 +269,20 @@ export class TelemetryService {
     }
   }
 
-  /** A quit began. Written at once, so the next launch can tell one that never ended. */
+  /** A quit began. Written at once, so the next launch can tell one that never
+   *  ended. Only from `running`: Electron says it again as a quit goes through. */
   noteQuitting(): void {
-    this.markRun('quitting');
+    if (this.config?.run === 'running') this.markRun('quitting');
+  }
+
+  /** The system is ending Dash with the person's session: no quit follows, and none failed. */
+  noteSessionEnd(): void {
+    this.markRun('clean');
+  }
+
+  /** Whether Dash is on its way out, and ends its own processes. */
+  isEnding(): boolean {
+    return this.config?.run !== 'running';
   }
 
   /** The last quit step: what is queued goes out, and the run ends `clean`. */
