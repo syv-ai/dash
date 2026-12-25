@@ -292,6 +292,45 @@ describe('LanguageServerManager (fake server)', () => {
     expect(unhandled.mock.calls).toEqual([]);
   });
 
+  it('restarts a server that closes its output but keeps running, with no fault', async () => {
+    const wt = worktree('w1');
+    make();
+    const uri = uriIn(wt);
+    manager.open(1, { worktree: wt, uri, version: 1, text: 'alive' });
+    const { pid } = await hover(uri);
+    const sink = vi.fn();
+    setFaultSink(sink);
+    try {
+      manager.change({ uri, version: 2, text: 'CLOSE' });
+      // What the next server is given.
+      manager.change({ uri, version: 3, text: 'typed since' });
+      await waitFor(() => statuses.some((s) => s.servers[0]?.state === 'restarting'));
+      const again = await hover(uri);
+      expect(again.pid).not.toBe(pid);
+      expect(again).toMatchObject({ version: 3, text: 'typed since' });
+    } finally {
+      setFaultSink(null);
+    }
+    expect(isAlive(pid)).toBe(false);
+    const restarting = statuses.flatMap((s) => s.servers).find((s) => s.state === 'restarting');
+    expect(restarting?.message).toMatch(/closed its connection/);
+    expect(sink.mock.calls).toEqual([]);
+  });
+
+  it('gives up on a server that closes its output each time, and says so once', async () => {
+    const wt = worktree('w1');
+    const failed: string[] = [];
+    make({
+      restart: { maxRestarts: 2, baseDelayMs: 5, maxDelayMs: 10 },
+      onFailed: (id) => failed.push(id),
+    });
+    const uri = uriIn(wt);
+    manager.open(1, { worktree: wt, uri, version: 1, text: 'CLOSE on every replay' });
+    await waitFor(() => stateOf(wt) === 'failed');
+    expect(failed).toEqual(['fake']);
+    await expect(hover(uri)).rejects.toMatchObject({ code: 'UNAVAILABLE' });
+  });
+
   it('gives up after too many crashes and reports the server failed', async () => {
     const wt = worktree('w1');
     const failed: string[] = [];

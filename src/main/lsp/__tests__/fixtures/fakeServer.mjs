@@ -2,9 +2,11 @@
 // A tiny stdio language server for the LanguageServerManager tests.
 // - didOpen/didChange push diagnostics echoing the text (pull with FAKE_PULL=1).
 // - Text containing CRASH makes the process exit(3).
+// - Text containing CLOSE makes it close its output and run on, saying nothing more.
 // - hover answers {pid, uri, version, text, config}.
 // - completion hangs until cancelled.
 // - FAKE_HANG_SHUTDOWN=1 ignores shutdown/exit (to prove the SIGKILL fallback).
+import { closeSync } from 'fs';
 import rpc from 'vscode-jsonrpc/node';
 
 const conn = rpc.createMessageConnection(
@@ -24,6 +26,13 @@ const diagnosticsFor = (doc) => [
 
 function update(uri, version, text) {
   if (text.includes('CRASH')) process.exit(3);
+  if (text.includes('CLOSE')) {
+    conn.dispose();
+    closeSync(1);
+    // Its open input keeps the process alive.
+    process.stdin.resume();
+    return;
+  }
   const doc = { uri, version, text };
   docs.set(uri, doc);
   if (!pull) {

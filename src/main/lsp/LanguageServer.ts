@@ -249,9 +249,11 @@ export class LanguageServer {
     });
     // A failed spawn (ENOENT, EACCES) emits 'error' and maybe no 'exit'.
     child.on('error', (err) => this.onExit(child, `could not start: ${err.message}`));
-    child.on('exit', (code, signal) =>
-      this.onExit(child, `exited (${signal ?? `code ${code ?? '?'}`})`),
-    );
+    let hasClosed = false;
+    child.on('exit', (code, signal) => {
+      const exited = `exited (${signal ?? `code ${code ?? '?'}`})`;
+      this.onExit(child, hasClosed ? `closed its connection and ${exited}` : exited);
+    });
     child.stdin?.on('error', () => {
       // EPIPE on a dying server; the exit handler takes it from here.
     });
@@ -263,6 +265,13 @@ export class LanguageServer {
     );
     this.connection = connection;
     this.registerHandlers(child, connection);
+    // Nothing reaches a server that closed its end, though it may run on: its exit is made to
+    // follow, and tells of both. One on its way out by itself keeps the exit code it has, and
+    // one Dash is stopping has `stop`'s budget.
+    connection.onClose(() => {
+      if (child.killed || this.disposing) return;
+      hasClosed = child.kill('SIGKILL');
+    });
     connection.listen();
     void this.initialize(child, connection);
   }
