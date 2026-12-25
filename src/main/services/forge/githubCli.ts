@@ -6,6 +6,7 @@ import type { PullRequest, PullRequestInfo } from '@shared/pr';
 import { githubCliHost } from '@shared/urls';
 import { caught, caughtAs, caughtParts, ExpectedError } from '@shared/caught';
 import { GhCallError, ghRefusal, ghRunError, type GhCliStatus } from './forgeErrors';
+import { getGhVersion } from './ghVersion';
 import { withoutHtmlComments } from './markdownScan';
 import { githubBranchPrsFrom, mapGithubPrList, githubPrListArgs } from './githubPr';
 import {
@@ -51,7 +52,7 @@ async function ghOutput(
     });
     return stdout;
   } catch (err) {
-    throw ghRunError(args, err);
+    throw await ghRunError(args, err, () => getGhVersion(cwd));
   }
 }
 

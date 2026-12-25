@@ -347,6 +347,15 @@ describe('before_send', () => {
     expect(exception(report({ canary: 1 }, 'ipc git:push'))).toBeNull();
   });
 
+  it("lets out gh's version only as numbers, or unknown", () => {
+    const versioned = (version: unknown) =>
+      exception({ ...report('Error', 'ipc git:push'), gh_version: version });
+    expect(versioned('2.106.0')!.properties).toMatchObject({ gh_version: '2.106.0' });
+    expect(versioned('unknown')!.properties).toMatchObject({ gh_version: 'unknown' });
+    expect(versioned('2.106.0 (canary)')).toBeNull();
+    expect(versioned(['2.106.0'])).toBeNull();
+  });
+
   it('lets out no event, and no property of one, that Dash does not name', () => {
     const event = (name: string) =>
       filter({
@@ -425,6 +434,15 @@ describe('error tracking', () => {
       false,
       true,
     ]);
+  });
+
+  it("sends a call gh couldn't read once an hour, whatever gh's version", () => {
+    const telemetry = packaged();
+    const from = (ghVersion: string) => {
+      const error = Object.assign(new Error('x'), { ghVersion, stack: 'Error: x' });
+      return telemetry.captureException(error, { source: 'ipc' });
+    };
+    expect([from('2.40.1'), from('2.106.0')]).toEqual([true, false]);
   });
 
   it('sends a lost process once an hour per kind and reason', () => {
@@ -595,6 +613,13 @@ describe('error tracking', () => {
         'platform',
         'source',
       ]);
+    });
+
+    it("sends the version of a gh that couldn't read a call, and nothing else as one", async () => {
+      const refused = (ghVersion: string) =>
+        new ExpectedError('no', { cause: Object.assign(new Error('x'), { ghVersion }) });
+      expect(await reported(refused('2.106.0'))).toMatchObject({ gh_version: '2.106.0' });
+      expect(await reported(refused('2.106.0 canary'))).not.toHaveProperty('gh_version');
     });
 
     it("keeps a dev checkout's own frames, and none from beside or inside it", async () => {
