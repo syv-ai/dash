@@ -124,7 +124,10 @@ export class RemoteControlService {
   starting(taskId: string): void {
     if (!this.isWanted(taskId)) return;
     this.connecting.add(taskId);
-    const wasLost = databaseService.getTaskRemoteControl(taskId) === 'lost';
+    // A start before this one that hasn't settled knows of a loss `askAgain` has since cleared.
+    const wasLost =
+      databaseService.getTaskRemoteControl(taskId) === 'lost' ||
+      this.restoring.get(taskId)?.wasLost === true;
     this.restoring.set(taskId, { since: Date.now(), wasLost });
   }
 

@@ -366,6 +366,19 @@ describe('remote control the person turned on', () => {
     expect(dash.restored()).toHaveLength(3);
   });
 
+  it('is one loss though the person asks for it again and restarts before it is back', async () => {
+    claude.connects = 'silent';
+    await restart({ fresh: true });
+    await later(60_000);
+    expect(dash.restored()).toEqual(['lost']);
+    await restart({ fresh: true });
+    await dash.list();
+    dash.remoteControlService.askAgain(taskId);
+    await restart({ fresh: true });
+    await later(60_000);
+    expect(dash.restored()).toEqual(['lost']);
+  });
+
   it('comes back in the job after one that crashed and is no longer listed', async () => {
     claude.end(job());
     claude.jobs.clear();
