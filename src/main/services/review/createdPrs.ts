@@ -1,3 +1,4 @@
+import { caught } from '@shared/caught';
 import { samePr, type PrRef } from '@shared/pr';
 import { isAdoRepoOf, parseAdoRemote } from '@shared/urls';
 
@@ -80,8 +81,9 @@ function* jsonObjects(text: string): Generator<Record<string, unknown>> {
           start = end;
           break;
         }
-      } catch {
+      } catch (err) {
         // Not the object's end yet, or not JSON at all.
+        caught('createdPrs.json', err);
       }
     }
   }

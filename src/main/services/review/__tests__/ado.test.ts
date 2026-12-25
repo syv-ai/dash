@@ -609,7 +609,7 @@ describe('adoProvider', () => {
     try {
       const forge = makeAdoProvider({
         ...deps,
-        getMyId: async () => Promise.reject(new Error('no')),
+        getMyId: async () => Promise.reject(new AdoRequestError('no', 401)),
       });
       const review = await forge.load(pctx, 7204);
       await forge.load(pctx, 7204);

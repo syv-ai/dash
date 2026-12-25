@@ -5,6 +5,7 @@ import {
   type RelevantPrs,
   type TaskPrs,
 } from '@shared/pr';
+import { caught } from '@shared/caught';
 import { connectionNeededFor } from '@shared/forgeConnection';
 import { IpcError } from '@main/utils/errors';
 import { UnsupportedForgeError } from '@main/services/forge';
@@ -66,6 +67,7 @@ export async function settleReviewMode(taskId: string, deps: ReviewModeDeps): Pr
     const mode = deps.storedMode(taskId);
     if (err instanceof UnsupportedForgeError)
       return { relevant: NO_FORGE, unreachable: null, mode };
+    caught('reviewMode.relevantPrs', err);
     return { relevant: null, unreachable: unreachable(err), mode };
   }
   return { relevant, unreachable: null, mode: liveMode(taskId, relevant, deps) };

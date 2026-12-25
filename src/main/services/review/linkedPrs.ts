@@ -1,3 +1,4 @@
+import { caught } from '@shared/caught';
 import { samePr, type PrRef, type PullRequestInfo, type RelevantPr } from '@shared/pr';
 import type { PrSnapshot, TaskPrLink } from './taskPrsRepo';
 
@@ -42,7 +43,8 @@ async function freshPrs(asked: readonly TaskPrLink[], reads: LinkedPrReads) {
     const moved = fresh.filter((p) => !asked.some((l) => samePr(l, p) && sameSnapshot(l, p)));
     if (moved.length > 0) reads.note(moved);
     return fresh;
-  } catch {
+  } catch (err) {
+    caught('linkedPrs.read', err);
     return null;
   }
 }

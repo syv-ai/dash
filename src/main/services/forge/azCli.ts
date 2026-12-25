@@ -1,5 +1,6 @@
 import { spawn } from 'child_process';
 import * as os from 'os';
+import { caught } from '@shared/caught';
 import { killTree } from '@main/utils/killTree';
 
 /** Azure DevOps' Entra resource id: a token for it is what its REST API takes as a Bearer. */
@@ -78,7 +79,8 @@ function tokenFrom(stdout: string): Extract<AzToken, { status: 'signed-in' }> | 
     if (typeof json.accessToken !== 'string' || !json.accessToken) return null;
     const expiresAt = expiryOf(json) ?? Date.now() + UNDATED_TOKEN_MS + EXPIRY_MARGIN_MS;
     return { status: 'signed-in', token: json.accessToken, expiresAt };
-  } catch {
+  } catch (err) {
+    caught('azCli.token', err);
     return null;
   }
 }

@@ -1,5 +1,7 @@
 import { EventEmitter } from 'node:events';
+import { isExpected } from '@shared/caught';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { ghRefusal } from '../forgeErrors';
 import {
   checkGithubAvailableAfresh,
   fetchGithubPullRequestBranch,
@@ -552,5 +554,82 @@ describe("gh api calls go to the checkout's host", () => {
       }
       expect(apiHosts()).toEqual([]);
     });
+  });
+});
+
+// Each `stderr` and `stdout` is what gh 2.106 printed for such a call.
+describe('a call gh or GitHub refuses', () => {
+  const exited = (stderr: string, stdout = '') =>
+    Object.assign(new Error('Command failed: gh …'), { code: 1, stderr, stdout });
+  const query = (cwd = '/repo') => ghGql(cwd, '{ nope }', {});
+  const refusalOf = async (call: () => Promise<unknown>, how: Error, repo = 'github.com') => {
+    answering({ 'gh repo view': `https://${repo}/o/r`, gh: how });
+    return ghRefusal(await call().then(null, (err: unknown) => err));
+  };
+  const unknownField = JSON.stringify({
+    errors: [
+      {
+        path: ['query', 'nope'],
+        extensions: { code: 'undefinedField', typeName: 'Query', fieldName: 'nope' },
+        locations: [{ line: 1, column: 3 }],
+        message: "Field 'nope' doesn't exist on type 'Query'",
+      },
+    ],
+  });
+
+  it.each([
+    [
+      'a field gh has not',
+      () => getGithubIssue('/repo', 7),
+      exited('Unknown JSON field: "nope"\nAvailable fields:\n  assignees\n'),
+      'Unknown JSON field: "nope"',
+    ],
+    [
+      'a flag gh has not',
+      () => searchGithubIssues('/repo', ''),
+      exited('unknown flag: --limt\n\nUsage:  gh issue list [flags]\n'),
+      'unknown flag: --limt',
+    ],
+    [
+      'a flag gh has not, as gh prints it to an agent',
+      () => searchGithubIssues('/repo', ''),
+      exited('unknown flag: --limt\n\nList issues.\n\nUSAGE\n  gh issue list [flags]\n'),
+      'unknown flag: --limt',
+    ],
+    [
+      'a query with a field GitHub has not',
+      () => query(),
+      exited("gh: Field 'nope' doesn't exist on type 'Query'\n", unknownField),
+      "gh: Field 'nope' doesn't exist on type 'Query'",
+    ],
+  ])('is a fault for %s, told in the same words', async (_what, call, how, said) => {
+    const refusal = await refusalOf(call, how);
+    expect(refusal).toMatchObject({ code: 'REMOTE', message: said });
+    expect(isExpected(refusal)).toBe(false);
+  });
+
+  it.each([
+    [
+      'an issue that is not there',
+      exited(
+        'gh: Could not resolve to an Issue with the number of 9.\n',
+        '{"data":{"repository":{"issue":null}},"errors":[{"type":"NOT_FOUND","path":["repository","issue"],"locations":[{"line":1,"column":57}],"message":"Could not resolve to an Issue with the number of 9."}]}',
+      ),
+    ],
+    [
+      'a spent quota',
+      exited(
+        'gh: API rate limit exceeded\n',
+        '{"errors":[{"type":"RATE_LIMITED","message":"API rate limit exceeded"}]}',
+      ),
+    ],
+    ['a host out of reach', exited('error connecting to api.github.com\n')],
+  ])('is an answer for %s', async (_what, how) => {
+    expect(isExpected(await refusalOf(() => query(), how))).toBe(true);
+  });
+
+  it("is an answer for a field an owner's own server is too old for", async () => {
+    const how = exited("gh: Field 'nope' doesn't exist on type 'Query'\n", unknownField);
+    expect(isExpected(await refusalOf(() => query('/ghe'), how, 'ghe.corp.example'))).toBe(true);
   });
 });

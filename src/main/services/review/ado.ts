@@ -55,7 +55,7 @@ import {
   type DiffCommentLines,
   type NoLines,
 } from '@shared/diffComments';
-import { ExpectedError } from '@shared/caught';
+import { caught, ExpectedError } from '@shared/caught';
 import type { ForgeDetails, ForgeReview, PrContext, ForgeProvider } from './types';
 
 const execFileAsync = promisify(execFile);
@@ -808,7 +808,8 @@ export function makeAdoProvider(deps: AdoDeps = defaultDeps): ForgeProvider {
           responseType: 'text',
         });
         log = typeof text === 'string' ? adoLogExcerpt(text) : undefined;
-      } catch {
+      } catch (err) {
+        caught('adoReview.taskLog', err);
         notice = 'The task log could not be fetched (it may have been deleted); open the link.';
       }
     }
@@ -891,7 +892,10 @@ export function makeAdoProvider(deps: AdoDeps = defaultDeps): ForgeProvider {
           if (!diffs.has(key))
             diffs.set(
               key,
-              deps.diffHunks(cwd, o.commit, head, paths).catch(() => ''),
+              deps.diffHunks(cwd, o.commit, head, paths).catch((err: unknown) => {
+                caught('adoReview.diffHunks', err);
+                return '';
+              }),
             );
           if (linesChanged(await diffs.get(key)!, o.start, o.end)) changed.add(o.threadId);
         }),
@@ -929,7 +933,7 @@ export function makeAdoProvider(deps: AdoDeps = defaultDeps): ForgeProvider {
       deps.getMyId(ado).catch((e: unknown) => {
         if (!warnedNoId.has(ado.organizationUrl)) {
           warnedNoId.add(ado.organizationUrl);
-          console.warn('[prReview] could not read your ADO id', e);
+          caught('adoReview.myId', e, 'your Azure DevOps id was not read');
         }
         return '';
       }),
@@ -939,7 +943,10 @@ export function makeAdoProvider(deps: AdoDeps = defaultDeps): ForgeProvider {
       deps.request(ado, `${at}/threads?$iteration=${id}&$baseIteration=0`),
       deps.checks(ado, number, (pr as RawPr | null)?.repository?.project?.id),
       // Never fails the read: none when ADO won't say.
-      workItems(ado, at).catch((): PrIssue[] => []),
+      workItems(ado, at).catch((err: unknown): PrIssue[] => {
+        caught('adoReview.workItems', err);
+        return [];
+      }),
     ]);
     return {
       pr,
@@ -1090,7 +1097,10 @@ export function makeAdoProvider(deps: AdoDeps = defaultDeps): ForgeProvider {
           : listingRead(
               deps.request(ado, `${repoPath(ado)}/pullrequests?${adoPrListQuery(filter)}`),
             ).then((res) => list<RawPr>(res)),
-        deps.getMyId(ado).catch(() => ''),
+        deps.getMyId(ado).catch((err: unknown) => {
+          caught('adoReview.listMyId', err);
+          return '';
+        }),
       ]);
       const rows = mapAdoRelevantPrs(raw, repoContext(ado)).map((row, i) => ({
         ...row,
@@ -1204,7 +1214,10 @@ export function makeAdoProvider(deps: AdoDeps = defaultDeps): ForgeProvider {
         const lines = new Map<string, string[]>();
         const lineLength = async (path: string, line: number) => {
           if (!lines.has(path)) {
-            const text = await deps.showFile(ctx.cwd, head, path).catch(() => '');
+            const text = await deps.showFile(ctx.cwd, head, path).catch((err: unknown) => {
+              caught('adoReview.showFile', err);
+              return '';
+            });
             lines.set(path, text.split('\n'));
           }
           return lines.get(path)![line - 1]?.length ?? 0;
@@ -1245,6 +1258,7 @@ export function makeAdoProvider(deps: AdoDeps = defaultDeps): ForgeProvider {
         }
         return { postedDraftIds: posted };
       } catch (err) {
+        caught('adoReview.submit', err);
         const error = adoWriteError(err);
         if (posted.length > 0 && error.kind === 'other') {
           error.message = `Comments posted; ${error.message}`;

@@ -1,3 +1,4 @@
+import { caught } from '@shared/caught';
 import type { AzureDevOpsWorkItem } from '@shared/ado';
 import {
   ADO_CLOSED_STATES,
@@ -223,7 +224,10 @@ const statesRead = new Map<string, { at: number; states: Promise<ProjectStates> 
 
 /** The project's states, or null when they can't be read. */
 const projectStates = (config: AdoAccess): Promise<ProjectStates | null> =>
-  readProjectStates(config).catch(() => null);
+  readProjectStates(config).catch((err: unknown) => {
+    caught('adoWorkItems.states', err);
+    return null;
+  });
 
 /** The project's states; a failed read isn't kept. */
 function readProjectStates(config: AdoAccess): Promise<ProjectStates> {
@@ -238,7 +242,7 @@ function readProjectStates(config: AdoAccess): Promise<ProjectStates> {
   );
   const entry = { at: Date.now(), states };
   statesRead.set(key, entry);
-  states.catch(() => {
+  void states.then(undefined, () => {
     if (statesRead.get(key) === entry) statesRead.delete(key);
   });
   return states;

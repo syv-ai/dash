@@ -1,3 +1,4 @@
+import { caught } from '@shared/caught';
 import type { DiffComment } from '@shared/diffComments';
 import type { PrRef, PrReviewComment, PrReviewSummary, PrVerdict, SubmitResult } from '@shared/pr';
 import { prScope } from '@shared/prScope';
@@ -99,6 +100,7 @@ export function createTaskReviews({ comments, summaries, changed }: TaskReviewDe
     async submit(taskId, pr, { adapter, ctx, prFiles }, verdict, body) {
       const drafts = comments.listPrDrafts(taskId, pr.provider, pr.number);
       const refused = (err: unknown) => {
+        caught('taskReview.check', err);
         const why = err instanceof Error ? err.message : String(err);
         const message = `Couldn't check whether the PR changed since the comments were written, so nothing was posted: ${why}`;
         return { postedDraftIds: [], error: { kind: 'other' as const, message } };
