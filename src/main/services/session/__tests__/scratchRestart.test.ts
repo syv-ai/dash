@@ -377,6 +377,46 @@ describe("a session's scratch files over a restart", () => {
         expect(written).toEqual([scratch('not-yet.md'), outside, 'notes']);
       });
 
+      it('lead into the job after next when the next one could not take them', async () => {
+        write(scratch('app', 'index.js'), '');
+        fs.symlinkSync(scratch('notes'), scratch('app', 'x'));
+        let full = '';
+        before.started = (jobId) => {
+          full ||= path.join(jobDir(jobId), 'tmp', 'app');
+        };
+        for (const call of ['rename', 'cp'] as const) {
+          const real = fs.promises[call] as (...args: unknown[]) => Promise<void>;
+          vi.spyOn(fs.promises, call).mockImplementation(async (...args: unknown[]) => {
+            if (path.basename(String(args[0])) === 'app' && String(args[1]).startsWith(full))
+              throw Object.assign(new Error('ENOSPC'), { code: 'ENOSPC' });
+            return real(...args);
+          });
+        }
+        vi.spyOn(console, 'error').mockImplementation(() => {});
+        await restart();
+        await vi.waitFor(() => expect(dash.carried()).toEqual(['waited']));
+        await restart();
+        await delivered();
+        expect(scratch('app')).not.toBe(full);
+        expect(read(scratch('app', 'x', 'plan.md'))).toBe('step one');
+      });
+
+      it('are never gone while they are made again, should Dash quit there', async () => {
+        fs.symlinkSync(scratch('notes'), scratch('plans'));
+        const rename = fs.promises.rename;
+        const quit = new Promise<string>((resolve) => {
+          vi.spyOn(fs.promises, 'rename').mockImplementation(async (from, to) => {
+            if (String(from).endsWith('.dash-partial') && path.basename(String(to)) === 'plans') {
+              resolve(String(to));
+              return new Promise(() => {});
+            }
+            return rename(from, to);
+          });
+        });
+        void restart();
+        expect(path.basename(fs.readlinkSync(await quit))).toBe('notes');
+      });
+
       it('know the scratchpad by another path to it, and not a folder that only ends alike', async () => {
         const alias = path.join(root, 'alias');
         fs.symlinkSync(path.join(root, 'claude'), alias);

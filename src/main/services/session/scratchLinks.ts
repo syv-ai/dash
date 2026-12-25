@@ -97,9 +97,13 @@ async function replaceLink(at: string, target: string): Promise<void> {
   const made = partialName(at);
   await fs.promises.symlink(target, made, 'junction');
   try {
-    // Windows renames nothing over a junction.
-    await fs.promises.unlink(at);
-    await fs.promises.rename(made, at);
+    try {
+      await fs.promises.rename(made, at);
+    } catch {
+      // Windows renames nothing over a junction.
+      await fs.promises.unlink(at);
+      await fs.promises.rename(made, at);
+    }
   } catch (err) {
     await fs.promises
       .unlink(made)

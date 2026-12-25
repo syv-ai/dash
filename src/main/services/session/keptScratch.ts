@@ -248,6 +248,8 @@ async function mergeInto(from: string, into: string, links: ScratchMove): Promis
         }
       } catch (err) {
         caught('keptScratch.moveEntry', err, `${source} waits for the task's next start`);
+        // That may be another job's, which knows its links by the path they had.
+        await repointLinks(source, entry, { ...links, named: links.next, next: links.named });
       }
     }
   } finally {
