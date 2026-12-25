@@ -26,6 +26,7 @@ import { app, type WebContents } from 'electron';
 import { devMemoryLog } from '@main/utils/devMemoryLog';
 import { errorResponse, IpcError } from '@main/utils/errors';
 import { samePath } from '@main/utils/samePath';
+import { TASK_TAG, taskTag } from '@main/utils/taskTag';
 import { telemetryService } from '@main/services/telemetry';
 import { activityMonitor } from './ActivityMonitor';
 import { createBannerFilter } from './bannerFilter';
@@ -455,8 +456,12 @@ export class TaskSessionService {
       task.id,
       buildSessionSettings({
         allowTools: dash?.allow,
-        // Dash's own last: a task's env never replaces its dashctl access.
-        env: { ...buildSessionEnv(task.cwd, task.taskEnv), ...dash?.env },
+        // Dash's own last: a task's env never replaces its dashctl access or its tag.
+        env: {
+          ...buildSessionEnv(task.cwd, task.taskEnv),
+          ...dash?.env,
+          [TASK_TAG]: taskTag(app.getPath('userData'), task.id),
+        },
         taskHooks: buildTaskHooks(task.id),
         attribution: sessionAttribution(),
         preGrantProjectMcp: preGrantsProjectMcp(task.cwd),

@@ -126,5 +126,8 @@ export async function stopLeftRunning(
  *  session asleep or started since, and none while the health icon is off. */
 export function useSessionMemory(): ReadonlyMap<string, number> {
   const tasks = useSystemHealthStore((s) => s.snapshot?.tasks);
-  return useMemo(() => new Map(tasks?.map((t) => [t.taskId, t.bytes])), [tasks]);
+  return useMemo(
+    () => new Map(tasks?.flatMap((t) => (t.bytes === null ? [] : [[t.taskId, t.bytes]]))),
+    [tasks],
+  );
 }

@@ -2,7 +2,7 @@
  *  signals processes stays a thin shell. */
 import { maskCommandSecrets } from '@shared/maskCredentials';
 import { isLeftRunning, type TaskProcess } from '@shared/systemHealth';
-import type { TaskOwned } from './taskOwnership';
+import type { Detached, TaskOwned } from './taskOwnership';
 import { childIndex, descend } from './treeWalk';
 
 /** One process of a `ps` listing. Its pid and start time together are its identity: a pid is
@@ -202,20 +202,20 @@ export function shownCommand(command: string): string {
 }
 
 /**
- * What a session has started, heaviest first: one entry per
- * top of `owned`, with everything under it the task owns. Each is named after
+ * What a task has started, under its session (`owned`) or on its own, heaviest first: one entry
+ * per top, with everything under it that is the task's. Each is named after
  * the first program below its shells, down the heaviest branch: a Bash call's
  * direct child is a shell whose command line is Claude Code's setup, and what
  * it runs is below that. Only a shell with nothing under it gives its own name.
- * `flag` false marks none as left running; the one this Dash runs under never is.
+ * `flag` false marks none by its size as left running; the one this Dash runs under never is.
  */
 export function taskProcesses(
   rows: readonly ProcRow[],
-  owned: TaskOwned,
+  { owned, detached }: { owned?: TaskOwned; detached?: Detached },
   bytesByPid: ReadonlyMap<number, number>,
   { now, flag }: { now: number; flag: boolean },
 ): TaskProcess[] {
-  const held = rows.filter((r) => owned.pids.has(r.pid));
+  const held = rows.filter((r) => owned?.pids.has(r.pid) || detached?.pids.has(r.pid));
   const children = childIndex(held);
   const byPid = new Map(held.map((r) => [r.pid, r]));
 
@@ -235,9 +235,11 @@ export function taskProcesses(
     }
   };
 
-  return owned.tops
+  const alone = new Set(detached?.tops);
+  return [...(owned?.tops ?? []), ...alone]
     .flatMap((pid) => byPid.get(pid) ?? [])
     .map(({ pid, startedAt }) => {
+      const isDetached = alone.has(pid);
       const tree = descend(children, [pid]);
       const ageSec = Math.max(0, Math.floor((now - startedAt) / 1000));
       const memoryBytes = bytesOf(tree);
@@ -248,7 +250,11 @@ export function taskProcesses(
         ageSec,
         memoryBytes,
         processCount: tree.size,
-        leftRunning: flag && pid !== owned.dashTop && isLeftRunning({ ageSec, memoryBytes }),
+        detached: isDetached,
+        leftRunning:
+          (flag || isDetached) &&
+          pid !== owned?.dashTop &&
+          isLeftRunning({ ageSec, memoryBytes, detached: isDetached }),
       };
     })
     .sort((a, b) => b.memoryBytes - a.memoryBytes);

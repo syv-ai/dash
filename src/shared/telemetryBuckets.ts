@@ -15,6 +15,18 @@ export function durationBucket(ms: number): (typeof DURATION_BUCKETS)[number] {
   return 'gt_1h';
 }
 
+export const AGE_BUCKETS = ['lt_1h', '1h_4h', '4h_1d', '1d_7d', 'gt_7d'] as const;
+
+/** How long something has run, in seconds. */
+export function ageBucket(sec: number): (typeof AGE_BUCKETS)[number] {
+  const hours = sec / 3600;
+  if (!(hours >= 1)) return 'lt_1h';
+  if (hours < 4) return '1h_4h';
+  if (hours < 24) return '4h_1d';
+  if (hours < 7 * 24) return '1d_7d';
+  return 'gt_7d';
+}
+
 export const BOOT_BUCKETS = ['lt_500ms', '500ms_1s', '1s_2s', '2s_5s', 'gt_5s'] as const;
 
 /** Launch time in ms, process start to the window ready to show. */

@@ -12,3 +12,6 @@ A `release-notes/<version>.md` is what the What's-new dialog shows, and the GitH
 - `## What changed`: free Markdown, for the GitHub release only; the app doesn't show it.
 
 Lengths count the text as shown, without inline code's backticks. `releaseNotes.test.ts` fails on a file that breaks any of these.
+
+- **System health:** its popover also shows what a task left running on its own, ten minutes on. Not on Windows.
+- **Sessions:** each idle session restarts once after this update, its conversation kept. Nothing to do.

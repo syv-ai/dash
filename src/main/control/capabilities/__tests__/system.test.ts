@@ -12,12 +12,14 @@ const proc = (pid: number, over: Partial<TaskProcess> = {}): TaskProcess => ({
   ageSec: 60,
   memoryBytes: BYTES_PER_GB,
   processCount: 9,
+  detached: false,
   leftRunning: false,
   ...over,
 });
 const usage = (taskId: string, gb: number) => ({
   taskId,
   name: `Task ${taskId}`,
+  archived: false,
   memoryBytes: gb * BYTES_PER_GB,
   processes: [proc(4711)],
 });
@@ -81,6 +83,7 @@ describe('system.get', () => {
       ageSec: 60,
       memoryBytes: BYTES_PER_GB,
       processCount: 9,
+      detached: false,
       leftRunning: false,
     };
     expect(await registry.call(asTask('me'), 'system.get', {})).toEqual({
@@ -104,6 +107,13 @@ describe('system.get', () => {
 
   it('gives the orchestrator every task Dash knows', async () => {
     expect(await taskIds(orch)).toEqual(['other', 'me', 'child']);
+  });
+
+  it('lists what a deleted task left for the orchestrator alone', async () => {
+    const left = { ...usage('gone', 0), name: null, memoryBytes: null };
+    report = makeReport({ tasks: [usage('me', 5), left] });
+    expect(await taskIds(orch)).toEqual(['me', 'gone']);
+    expect(await taskIds(asTask('me'))).toEqual(['me']);
   });
 
   it("lists a task's five heaviest processes, and one left running below them", async () => {
@@ -293,6 +303,7 @@ describe('system.watch', () => {
         ageSec: 60,
         memoryBytes: BYTES_PER_GB,
         processCount: 9,
+        detached: false,
       },
     };
     const ended = { event: 'left-running-ended', taskId: 'me', pid: 7 };

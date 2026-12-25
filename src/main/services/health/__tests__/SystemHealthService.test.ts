@@ -7,7 +7,10 @@ import {
 } from '@main/claudeContract/claudeVersions';
 import { installDriftReporter } from '@main/claudeContract/driftReporter';
 import type { DriftReport } from '@main/claudeContract/types';
+import { taskTag } from '@main/utils/taskTag';
 import { restartTree } from './helpers/restartTree';
+
+const DATA = '/data/Dash';
 
 const window = vi.hoisted(() => ({ onScreen: true }));
 const broadcast = vi.hoisted(() => vi.fn());
@@ -31,6 +34,11 @@ const listing = vi.hoisted(() => ({
   footprints: '',
   /** What reading the footprints fails with, if it does. */
   footprintsError: null as Error | null,
+  /** The task each process names in its environment, and how often that was read. */
+  tags: new Map<number, string>(),
+  tagReads: 0,
+  /** What reading them fails with, if it does. */
+  tagsError: null as Error | null,
   /** When the ages in `ps` were read. */
   at: 0,
 }));
@@ -81,11 +89,19 @@ vi.mock('electron', () => ({
   app: {
     on: (event: string, listener: () => void) => void appEvents.set(event, listener),
     getAppMetrics: () => [],
+    getPath: () => DATA,
   },
 }));
-// Linux's `/proc/meminfo`: fake timers don't wait for a real read.
+// Linux's `/proc`: fake timers don't wait for a real read.
 vi.mock('fs/promises', () => ({
-  readFile: async () => 'MemTotal: 16000000 kB\nMemAvailable: 8000000 kB\n',
+  readFile: async (file: string) => {
+    const pid = /^\/proc\/(\d+)\/environ$/.exec(file)?.[1];
+    if (!pid) return 'MemTotal: 16000000 kB\nMemAvailable: 8000000 kB\n';
+    if (listing.tagsError) throw listing.tagsError;
+    listing.tagReads += 1;
+    const task = listing.tags.get(Number(pid));
+    return task ? `A=1\0DASH_TASK=${taskTag(DATA, task)}\0` : 'A=1\0';
+  },
 }));
 vi.mock('@main/utils/appWindow', () => ({
   isAppOnScreen: () => window.onScreen,
@@ -95,12 +111,17 @@ vi.mock('@main/utils/appWindow', () => ({
 }));
 vi.mock('@main/utils/broadcast', () => ({ broadcast }));
 vi.mock('@main/utils/devMemoryLog', () => ({ devMemoryLog: {} }));
-vi.mock('@main/services/telemetry', () => ({ telemetryService: {} }));
+const capture = vi.hoisted(() => vi.fn());
+vi.mock('@main/services/telemetry', () => ({ telemetryService: { capture } }));
 vi.mock('@main/db', () => ({
   databaseService: {
     getTasksWithSessions: () => [{ id: 't1', name: 'One', jobId: 'job1' }],
     // `shelved` is archived with a session that still runs.
-    getTask: (id: string) => (id === 't1' || id === 'shelved' ? { id, jobId: 'job1' } : undefined),
+    getTask: (id: string) => {
+      if (id === 't1' || id === 'shelved') return { id, name: 'One', jobId: 'job1' };
+      return id === 'old' ? { id, name: 'Old', archivedAt: '2026-12-01' } : undefined;
+    },
+    getProject: () => undefined,
   },
 }));
 vi.mock('@main/services/session', () => ({
@@ -127,6 +148,12 @@ vi.mock('child_process', () => ({
     _opts: unknown,
     done: (err: Error | null, out?: { stdout: string }) => void,
   ) => {
+    if (args[1]?.includes('DASH_TASK')) {
+      if (listing.tagsError) return done(listing.tagsError);
+      listing.tagReads += 1;
+      const lines = [...listing.tags].map(([pid, task]) => `${pid} ${taskTag(DATA, task)}`);
+      return done(null, { stdout: lines.join('\n') });
+    }
     if (file !== 'ps') return done(listing.footprintsError, { stdout: listing.footprints });
     listing.reads.push(args[2]!);
     const answer = () => {
@@ -209,6 +236,9 @@ describe.each(['darwin', 'linux'] as const)('SystemHealthService on %s', (os) =>
     listing.born = new Map();
     listing.footprints = '';
     listing.footprintsError = null;
+    listing.tags = new Map();
+    listing.tagReads = 0;
+    listing.tagsError = null;
     listing.at = Date.now();
     supervisor.listed = true;
     supervisor.last = [{ id: 'job1', pid: 200, startedAt: 0, kind: 'background' }];
@@ -323,6 +353,91 @@ describe.each(['darwin', 'linux'] as const)('SystemHealthService on %s', (os) =>
     expect(snapshot.tasks).toMatchObject([
       { taskId: 't1', leftRunning: [{ pid: 201, command: 'electron .', ageSec: 7_205 }] },
     ]);
+  });
+
+  describe('what runs on its own', () => {
+    /** A task's with a session, an archived one's and a deleted one's, and one of nobody's. */
+    const alone = [
+      '200 1 1024 03:00:00 claude',
+      '300 1 1024 20:00 python serve.py',
+      '301 300 1024 20:00 sleep 9',
+      '310 1 1024 02:00:00 node old.js',
+      '320 1 1024 20:00 node gone.js',
+      '330 1 1024 20:00 node mine.js',
+    ].join('\n');
+    const shown = () => {
+      const [, snapshot] = broadcast.mock.calls
+        .filter(([c]) => c === 'systemHealth:snapshot')
+        .at(-1)!;
+      return snapshot.tasks;
+    };
+    beforeEach(() => {
+      listing.ps = alone;
+      listing.tags = new Map([
+        [300, 't1'],
+        [310, 'old'],
+        [320, 'gone'],
+      ]);
+      capture.mockClear();
+    });
+
+    it('is under its task in the snapshot, with the task archived or deleted too, and counted once for the day', async () => {
+      settings(true);
+      await vi.advanceTimersByTimeAsync(10_000);
+      expect(shown()).toMatchObject([
+        { taskId: 't1', bytes: 1024 ** 2, leftRunning: [{ pid: 300, processCount: 2 }] },
+        { taskId: 'old', name: 'Old', archived: true, bytes: null, leftRunning: [{ pid: 310 }] },
+        { taskId: 'gone', name: null, bytes: null, leftRunning: [{ pid: 320 }] },
+      ]);
+      expect(capture.mock.calls).toEqual([
+        ['left_processes_found', { count: '2_3', tasks: '2_3', oldest: '1h_4h' }],
+      ]);
+    });
+
+    it('is asked of the system at most every 45 seconds, while the popover samples every 5', async () => {
+      settings(true);
+      await vi.advanceTimersByTimeAsync(10_000);
+      const first = listing.tagReads;
+      systemHealthService.setLive(true);
+      await vi.advanceTimersByTimeAsync(20_000);
+      expect(snapshots()).toBeGreaterThan(3);
+      expect(listing.tagReads).toBe(first);
+      expect(shown()).toHaveLength(3);
+      await vi.advanceTimersByTimeAsync(SAMPLE_MS);
+      expect(listing.tagReads).toBe(first * 2);
+    });
+
+    it('is not another program on its pid, by a tag read before', async () => {
+      settings(true);
+      await vi.advanceTimersByTimeAsync(10_000);
+      listing.ps = alone.replace('300 1 1024 20:00 python', '300 1 1024 15:00 vim');
+      systemHealthService.setLive(true);
+      await vi.advanceTimersByTimeAsync(1_000);
+      expect(shown()[0]).toMatchObject({ taskId: 't1', leftRunning: [] });
+    });
+
+    it('is what it was last known to be when the tags cannot be read, and a fault is told once', async () => {
+      const faults: string[] = [];
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+      setFaultSink((where) => void faults.push(where));
+      await systemHealthService.read();
+      listing.tagsError = Object.assign(new Error('x'), { code: 'EMFILE' });
+      const reports = watch();
+      await vi.advanceTimersByTimeAsync(SAMPLE_MS * 3);
+      setFaultSink(null);
+      expect(reports.length).toBeGreaterThan(2);
+      for (const { tasks } of reports) {
+        expect(tasks.map((t) => t.taskId)).toEqual(['t1', 'old', 'gone']);
+      }
+      // Once a run, and both platforms are in this one.
+      expect(faults).toEqual(os === 'darwin' ? ['systemHealth.tags'] : []);
+    });
+
+    it('is nothing an archive or a delete ends', async () => {
+      listing.ps = `${alone}\n201 200 2048 05:00 node app.js`;
+      const started = await systemHealthService.sessionProcesses('t1');
+      expect(started!.processes.map((p) => p.pid)).toEqual([201]);
+    });
   });
 
   it('does not call what this Dash runs under left running, and still counts it', async () => {

@@ -9,10 +9,10 @@ import type { SessionSettings } from './supervisorSession';
  * running session must take, such as a new hook: Claude Code reads the file
  * only as a job starts, so a job on an older generation is restarted in place
  * at its next idle moment (sessionRollover.ts).
- * Windows is one ahead: its inbox hooks changed alone, and no other platform's
- * jobs should restart for that. The next bump is 6 for all.
+ * Windows is one behind: Dash has no process list there to read a session's tag from, so
+ * nothing is worth a restart. The next bump is 7 for all.
  */
-export const TASK_SETTINGS_GENERATION = process.platform === 'win32' ? 5 : 4;
+export const TASK_SETTINGS_GENERATION = process.platform === 'win32' ? 5 : 6;
 
 /** `<userData>/task-settings/<taskId>.json`: each task's `--settings` file. */
 export function taskSettingsPath(taskId: string): string {

@@ -1,11 +1,12 @@
 import { Fragment, useCallback, useMemo, useState } from 'react';
 import { HeartPulse, Power, Square } from 'lucide-react';
 import { useShallow } from 'zustand/react/shallow';
-import type {
-  HealthPoint,
-  SystemHealthSnapshot,
-  TaskHealth,
-  TaskProcess,
+import {
+  appNameOf,
+  type HealthPoint,
+  type SystemHealthSnapshot,
+  type TaskHealth,
+  type TaskProcess,
 } from '@shared/systemHealth';
 import { AUTO_SLEEP_LABELS, useSettings } from '@renderer/state/settings';
 import { cn } from '@renderer/lib';
@@ -141,7 +142,9 @@ export function HealthPanel({
   );
   const sleepLabel = sleepIdleLabel(idle.size);
   const listed = snapshot ? listedTasks(snapshot.tasks) : [];
-  const anyButton = listed.some((t) => idle.has(t.taskId) || t.leftRunning.length > 0);
+  const anyButton = listed.some(
+    (t) => idle.has(t.taskId) || t.leftRunning.some((p) => !p.detached),
+  );
 
   function openAutoSleep() {
     onOpenSettings();
@@ -179,12 +182,15 @@ export function HealthPanel({
                       <ListRow
                         size="xs"
                         labelButton={{
-                          disabled: !task,
+                          // An archived task has no view to open.
+                          disabled: !task || t.archived,
                           onClick: () => task && onSelectTask(task.projectId, task.id),
                         }}
                         trailing={
                           <>
-                            <span className="tabular-nums">{formatMemory(t.bytes)}</span>
+                            <span className="tabular-nums">
+                              {t.bytes === null ? withoutSession(t) : formatMemory(t.bytes)}
+                            </span>
                             {idle.has(t.taskId) ? (
                               <IconButton
                                 title="Put to sleep"
@@ -201,10 +207,15 @@ export function HealthPanel({
                           </>
                         }
                       >
-                        {task?.name ?? t.name}
+                        {task?.name ?? t.name ?? 'From a deleted task'}
                       </ListRow>
                       {t.leftRunning.map((p) => (
-                        <LeftRunningRow key={p.pid} taskId={t.taskId} process={p} />
+                        <LeftRunningRow
+                          key={p.pid}
+                          taskId={t.taskId}
+                          process={p}
+                          anyButton={anyButton}
+                        />
                       ))}
                     </Fragment>
                   );
@@ -237,9 +248,26 @@ export function HealthPanel({
   );
 }
 
-/** An old, heavy process under its task's row: what it runs, for how long, its memory and Stop. */
-function LeftRunningRow({ taskId, process }: { taskId: string; process: TaskProcess }) {
+/** What a task's row says in its memory's place when no session runs. */
+function withoutSession({ name, archived }: TaskHealth): string | null {
+  if (name === null) return null;
+  return archived ? 'Archived' : 'Not running';
+}
+
+/** A process left running, under its task's row: what it runs, for how long, its memory, and Stop
+ *  for one under the task's session. */
+function LeftRunningRow({
+  taskId,
+  process,
+  anyButton,
+}: {
+  taskId: string;
+  process: TaskProcess;
+  /** Another row has a button, so the figures line up. */
+  anyButton: boolean;
+}) {
   const [stopping, setStopping] = useState(false);
+  const app = appNameOf(process.command);
 
   async function stop() {
     setStopping(true);
@@ -252,23 +280,27 @@ function LeftRunningRow({ taskId, process }: { taskId: string; process: TaskProc
       as="div"
       size="xs"
       indent={1}
-      description={`Running ${duration(process.ageSec * 1000)}`}
+      description={`Running ${duration(process.ageSec * 1000)}${process.detached ? ' on its own' : ''}`}
       trailing={
         <>
           <span className="tabular-nums">{formatMemory(process.memoryBytes)}</span>
-          <IconButton
-            title="Stop"
-            description="Ends this process and what it runs, but nothing it started detached"
-            size="sm"
-            disabled={stopping}
-            onClick={() => void stop()}
-          >
-            <Square size={12} strokeWidth={1.8} />
-          </IconButton>
+          {process.detached ? (
+            anyButton && <span aria-hidden className="size-6" />
+          ) : (
+            <IconButton
+              title="Stop"
+              description="Ends this process and what it runs, but nothing it started detached"
+              size="sm"
+              disabled={stopping}
+              onClick={() => void stop()}
+            >
+              <Square size={12} strokeWidth={1.8} />
+            </IconButton>
+          )}
         </>
       }
     >
-      <TruncatedText text={process.command} />
+      <TruncatedText text={app ? `${app}.app` : process.command} />
     </ListRow>
   );
 }

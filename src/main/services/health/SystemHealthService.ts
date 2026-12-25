@@ -31,6 +31,7 @@ import {
   type StopProcessOutcome,
   type SystemReport,
   type TaskHealth,
+  type TaskLabel,
   type TaskMemory,
 } from '@shared/systemHealth';
 import type { SupervisorSession } from '@shared/supervisor';
@@ -39,7 +40,7 @@ import { reportDrift } from '@main/claudeContract/driftReporter';
 import { databaseService } from '@main/db';
 import { isJobRunning, supervisorService } from '@main/services/session';
 import { telemetryService } from '@main/services/telemetry';
-import { countBucket, memoryBucket } from '@shared/telemetryBuckets';
+import { ageBucket, countBucket, memoryBucket } from '@shared/telemetryBuckets';
 import {
   FOOTPRINT_PERL,
   SYSTEM_PERL,
@@ -57,6 +58,7 @@ import {
 } from './processTree';
 import { endProcesses } from './endProcesses';
 import { listProcesses, listProcessesToSignal } from './processListing';
+import { NO_TAGS, readProcessTags } from './processTags';
 import {
   DARWIN_SYSCTL_NAMES,
   darwinMachineMemory,
@@ -70,21 +72,22 @@ import {
   type AlertState,
 } from './memoryAlertState';
 import { buildMemoryRecord, type MainCounts } from './memoryRecord';
-import { buildSystemReport, sumMemory, withLeftRunning } from './systemReport';
+import { buildSystemReport, sumMemory, withLeftRunning, type TaskDetached } from './systemReport';
 import {
   isClaudesOwn,
   processOwnership,
   type ListedSession,
   type ProcessOwnership,
+  type ProcessTags,
   type TaskOwned,
 } from './taskOwnership';
 
 const execFileAsync = promisify(execFile);
 
 /** One sample costs a `ps` (~25 ms of CPU for 800 processes), on macOS a
- *  footprint read of Dash's own trees (~5 ms) and a `sysctl` (~2 ms) for
- *  the pressure and the available memory together; on Linux a read of
- *  `/proc/meminfo`. */
+ *  footprint read of Dash's own trees (~5 ms), a `ps` of every environment
+ *  in a child (~100 ms) and a `sysctl` (~2 ms) for the pressure and the
+ *  available memory together; on Linux reads of `/proc`. */
 export const SAMPLE_MS = 45_000;
 /** While no Dash window is on screen: the icon can't be seen, so only the
  *  warning (a desktop notification then) needs a reading. Focusing a window
@@ -114,6 +117,8 @@ interface Sample {
   pressure: MemoryPressure | null;
   machine: MachineMemory | null;
   tasks: TaskHealth[];
+  /** The heaviest sessions, for the warning. */
+  topTasks: TaskMemory[];
 }
 
 /** The processes to sample; none where they can't be read. */
@@ -128,9 +133,20 @@ async function sampleProcesses(): Promise<ProcRow[]> {
   }
 }
 
-/** Whether a failed footprint read was told, for an expected failure and for a fault:
- *  each once a run, so a timeout doesn't keep a fault after it quiet. */
-const footprintsTold = { expected: false, fault: false };
+/** Whether a failure of a read every sample makes is still to be told: an expected one and a
+ *  fault once a run each, so a timeout doesn't keep a fault after it quiet. */
+function untold(): (err: unknown) => boolean {
+  const told = { expected: false, fault: false };
+  return (err) => {
+    const kind = isExpected(err) ? 'expected' : 'fault';
+    const isFirst = !told[kind];
+    told[kind] = true;
+    return isFirst;
+  };
+}
+
+const footprintsUntold = untold();
+const tagsUntold = untold();
 
 /** Physical footprint per pid (macOS), or null when it can't be read (no
  *  Perl, say): the sample then falls back to RSS. */
@@ -147,9 +163,7 @@ async function readFootprints(pids: Iterable<number>): Promise<Map<number, numbe
     const footprints = parseFootprints(String(stdout));
     return footprints.size > 0 ? footprints : null;
   } catch (err) {
-    const kind = isExpected(err) ? 'expected' : 'fault';
-    if (!footprintsTold[kind]) caught('systemHealth.footprints', err, 'using RSS');
-    footprintsTold[kind] = true;
+    if (footprintsUntold(err)) caught('systemHealth.footprints', err, 'using RSS');
     return null;
   }
 }
@@ -174,6 +188,8 @@ interface Measurement extends SystemMemory {
   flagsProcesses: boolean;
   /** What each session, and Dash, holds of `rows`. */
   ownership: ProcessOwnership;
+  /** What runs on its own, by the task that started it. */
+  detached: TaskDetached[];
   /** Dash and every session together. */
   totalBytes: number;
   /** What each task holds, heaviest first. */
@@ -229,6 +245,28 @@ function reportNotClaude(taskId: string): void {
     source: 'process-tree',
     // Its own: it can be older than the one installed.
     claudeVersion: claudeVersionFor(taskId),
+  });
+}
+
+/** A task by its id alone, as a tag names it. */
+function labelOf(taskId: string): TaskLabel {
+  const task = databaseService.getTask(taskId);
+  if (!task) return { taskId, name: null, archived: false };
+  const isShelved = task.archivedAt ?? databaseService.getProject(task.projectId)?.archivedAt;
+  return { taskId, name: task.name, archived: Boolean(isShelved) };
+}
+
+/** Once a day: how much runs on its own that a person is shown. */
+function countDetached(tasks: readonly TaskHealth[]): void {
+  const found = tasks
+    .map((t) => t.leftRunning.filter((p) => p.detached))
+    .filter((of) => of.length > 0);
+  if (found.length === 0) return;
+  const processes = found.flat();
+  telemetryService.capture('left_processes_found', {
+    count: countBucket(processes.length),
+    tasks: countBucket(found.length),
+    oldest: ageBucket(Math.max(...processes.map((p) => p.ageSec))),
   });
 }
 
@@ -348,6 +386,9 @@ class SystemHealthServiceImpl {
   /** The popover's timeline: every sample, two hours back, at most one per
    *  LIVE_SAMPLE_MS's worth (1,440 points, ~60 KB). */
   private readonly history = new HealthHistory(HEALTH_HISTORY_POINTS, HEALTH_HISTORY_MS);
+  /** What `processTags` last answered, with the listing it was asked for: a process keeps the
+   *  environment it started with, so an answer holds as long as its process. */
+  private tagged: { at: number; tags: ProcessTags; rows: readonly ProcRow[] } | null = null;
   private loggedSource = false;
   private watchingFocus = false;
   private logTimer: ReturnType<typeof setInterval> | null = null;
@@ -433,7 +474,7 @@ class SystemHealthServiceImpl {
     if (this.lastReport && age >= 0 && age < REPORT_FRESH_MS) {
       return Promise.resolve(this.lastReport);
     }
-    this.reading ??= this.measure()
+    this.reading ??= this.measure({ freshTags: true })
       .then((m) => this.report(m))
       .finally(() => {
         this.reading = null;
@@ -745,11 +786,13 @@ class SystemHealthServiceImpl {
   private feedRenderer(m: Measurement): void {
     const { at, metric, totalBytes, pressure, machine } = m;
     const tasks = withLeftRunning(m.tasks, m);
-    const sample: Sample = { at, metric, totalBytes, pressure, machine, tasks };
+    const topTasks = m.tasks.slice(0, TOP_TASKS);
+    const sample: Sample = { at, metric, totalBytes, pressure, machine, tasks, topTasks };
     this.last = sample;
     this.history.push({ at, totalBytes });
     if (this.config.indicator) this.sendSnapshot(sample);
     if (this.config.alerts) this.checkAlert(sample);
+    countDetached(tasks);
   }
 
   private report(m: Measurement): SystemReport {
@@ -788,7 +831,7 @@ class SystemHealthServiceImpl {
         totalBytes: sample.totalBytes,
         thresholdBytes,
         pressure: sample.pressure,
-        topTasks: sample.tasks.slice(0, TOP_TASKS),
+        topTasks: sample.topTasks,
       });
     }
   }
@@ -825,8 +868,33 @@ class SystemHealthServiceImpl {
     return sessions;
   }
 
+  /** What each of `rows` that no session is above carries. Read at most every SAMPLE_MS unless
+   *  `fresh`, so the popover's faster samples cost nothing here. */
+  private async processTags(
+    rows: readonly ProcRow[],
+    pids: ReadonlySet<number>,
+    fresh: boolean,
+  ): Promise<ProcessTags> {
+    const age = this.tagged ? Date.now() - this.tagged.at : Infinity;
+    if (fresh || age < 0 || age >= SAMPLE_MS) {
+      try {
+        const tags = await readProcessTags(pids, app.getPath('userData'));
+        this.tagged = { at: Date.now(), tags, rows };
+      } catch (err) {
+        if (tagsUntold(err)) caught('systemHealth.tags', err, 'the tags were not read');
+      }
+    }
+    if (!this.tagged) return NO_TAGS;
+    const { taskOf, hidden } = this.tagged.tags;
+    const same = new Set(stillRunning(this.tagged.rows, rows).map((r) => r.pid));
+    return {
+      taskOf: new Map([...taskOf].filter(([pid]) => same.has(pid) && pids.has(pid))),
+      hidden: new Set([...hidden].filter((pid) => same.has(pid) && pids.has(pid))),
+    };
+  }
+
   /** Every process Dash holds and its memory, read once and summed. */
-  private async measure(): Promise<Measurement> {
+  private async measure({ freshTags = false } = {}): Promise<Measurement> {
     const metrics = app.getAppMetrics();
     const [rows, { pressure, machine }] = await Promise.all([
       sampleProcesses(),
@@ -843,7 +911,17 @@ class SystemHealthServiceImpl {
     for (const { taskId, pid } of sessions) {
       if (ownership.task(pid).doubt) reportNotClaude(taskId);
     }
-    const roots = [process.pid, ...sessions.map((s) => s.pid), ...metrics.map((m) => m.pid)];
+    const tags = await this.processTags(rows, ownership.unplaced(), freshTags);
+    const detached = [...ownership.detached(tags)].map(([taskId, held]) => ({
+      ...labelOf(taskId),
+      ...held,
+    }));
+    const roots = [
+      process.pid,
+      ...sessions.map((s) => s.pid),
+      ...detached.flatMap((d) => d.tops),
+      ...metrics.map((m) => m.pid),
+    ];
     const { metric, bytesByPid } = await this.readMemory(rows, roots, metrics);
     const dashPids = [process.pid, ...metrics.map((m) => m.pid)];
     this.rssSamples = process.platform === 'darwin' && metric === 'rss' ? this.rssSamples + 1 : 0;
@@ -859,6 +937,7 @@ class SystemHealthServiceImpl {
       sessionsListed,
       flagsProcesses: this.rssSamples === 0 || this.rssSamples >= LASTING_RSS_SAMPLES,
       ownership,
+      detached,
       ...sumMemory({ bytesByPid, sessions, ownership, dashPids }),
     };
   }

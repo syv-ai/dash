@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ProcRow } from '../processTree';
-import { buildSystemReport, sumMemory, withLeftRunning } from '../systemReport';
+import { buildSystemReport, sumMemory, withLeftRunning, type TaskDetached } from '../systemReport';
 import { processOwnership } from '../taskOwnership';
 import { background, RESTART_SESSIONS, restartTree } from './helpers/restartTree';
 
@@ -35,9 +35,14 @@ const sessions = [
 const ownershipOf = (listing: ProcRow[]) =>
   processOwnership(listing, { listed: background(...sessions.map((s) => s.pid)), dashPid: 100 });
 
-function report(listing: ProcRow[], thresholdBytes = 1_000, bytes = bytesByPid) {
+function report(
+  listing: ProcRow[],
+  thresholdBytes = 1_000,
+  bytes = bytesByPid,
+  detached: TaskDetached[] = [],
+) {
   const ownership = ownershipOf(listing);
-  const held = { bytesByPid: bytes, sessions, ownership, flagsProcesses: true };
+  const held = { bytesByPid: bytes, sessions, ownership, detached, flagsProcesses: true };
   return buildSystemReport({
     ...held,
     rows: listing,
@@ -66,6 +71,7 @@ describe('buildSystemReport', () => {
         {
           taskId: 'a',
           name: 'Heavy',
+          archived: false,
           memoryBytes: 531,
           processes: [
             {
@@ -75,11 +81,12 @@ describe('buildSystemReport', () => {
               ageSec: 700,
               memoryBytes: 501,
               processCount: 2,
+              detached: false,
               leftRunning: false,
             },
           ],
         },
-        { taskId: 'b', name: 'Light', memoryBytes: 40, processes: [] },
+        { taskId: 'b', name: 'Light', archived: false, memoryBytes: 40, processes: [] },
       ],
     });
   });
@@ -141,6 +148,7 @@ describe('a process left running', () => {
       bytesByPid: bytes,
       sessions,
       ownership: ownershipOf(listing),
+      detached: [],
       flagsProcesses: true,
     };
     const { tasks } = sumMemory({ ...held, dashPids: [] });
@@ -158,6 +166,7 @@ describe('a process left running', () => {
       bytesByPid: bytes,
       sessions,
       ownership: ownershipOf(listing),
+      detached: [],
       flagsProcesses: false,
     };
     const { tasks } = sumMemory({ ...held, dashPids: [] });
@@ -167,6 +176,62 @@ describe('a process left running', () => {
   it("is nothing under a session whose pid is another program's by now", () => {
     const taken = listing.map((r) => (r.pid === 200 ? { ...r, command: 'vim' } : r));
     expect(report(taken, 1_000, bytes).tasks[0]!.processes).toEqual([]);
+  });
+});
+
+describe('what runs on its own', () => {
+  // Beside the two sessions: 400 ten minutes old with 401 under it, 500 a second younger.
+  const listing = [
+    ...rows,
+    { pid: 400, ppid: 1, rssKb: 0, command: 'python serve.py', startedAt: NOW - 600 * 1000 },
+    { pid: 401, ppid: 400, rssKb: 0, command: 'python', startedAt: NOW - 1000 },
+    { pid: 500, ppid: 1, rssKb: 0, command: 'node watch.js', startedAt: NOW - 599 * 1000 },
+  ].map((r): ProcRow => ({ ...r, leadsSession: false }));
+  const bytes = new Map([...bytesByPid, [400, 7], [401, 2], [500, 9_000]]);
+  const old = { tops: [400], pids: new Set([400, 401]) };
+  const young = { tops: [500], pids: new Set([500]) };
+  const label = (taskId: string, archived = false) => ({ taskId, name: taskId, archived });
+
+  it("is told with its own size, and is in neither the task's figure nor Dash's", () => {
+    const got = report(listing, 1_000, bytes, [{ ...label('a'), ...old }]);
+    expect(got.dashBytes).toBe(report(rows).dashBytes);
+    expect(got.tasks[0]).toMatchObject({ taskId: 'a', memoryBytes: 531 });
+    expect(got.tasks[0]!.processes).toMatchObject([
+      { pid: 201, detached: false },
+      { pid: 400, detached: true, leftRunning: true, memoryBytes: 9, processCount: 2 },
+    ]);
+  });
+
+  it('lists a task that has nothing else, after the sessions and with no figure of its own', () => {
+    const got = report(listing, 1_000, bytes, [{ ...label('c', true), ...young }]);
+    expect(got.tasks.map((t) => [t.taskId, t.archived, t.memoryBytes])).toEqual([
+      ['a', false, 531],
+      ['b', false, 40],
+      ['c', true, null],
+    ]);
+  });
+
+  it("is in the icon's snapshot from ten minutes on, at any size, also while the metric may be a stray one", () => {
+    const held = {
+      at: NOW,
+      rows: listing,
+      bytesByPid: bytes,
+      sessions,
+      ownership: ownershipOf(listing),
+      detached: [
+        { ...label('c'), ...old },
+        { ...label('d'), ...young },
+      ],
+      flagsProcesses: false,
+    };
+    const { tasks } = sumMemory({ ...held, dashPids: [] });
+    expect(
+      withLeftRunning(tasks, held).map((t) => [t.taskId, t.leftRunning.map((p) => p.pid)]),
+    ).toEqual([
+      ['a', []],
+      ['b', []],
+      ['c', [400]],
+    ]);
   });
 });
 
@@ -201,6 +266,7 @@ describe("after Claude Code's supervisor came to hang under a task", () => {
     const report = buildSystemReport({
       ...held(),
       ...sumMemory(held()),
+      detached: [],
       flagsProcesses: true,
       rows: tree,
       at: 0,

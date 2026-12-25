@@ -55,6 +55,7 @@ const window = () => {
 beforeAll(async () => {
   m.userData = mkdtempSync(path.join(tmpdir(), 'dash-boot-test-'));
   vi.stubEnv('TELEMETRY_ENABLED', undefined);
+  vi.stubEnv('DASH_TASK', '0123456789ab.outer');
   vi.spyOn(console, 'error').mockImplementation(() => {});
   await import('../boot');
 });
@@ -77,6 +78,10 @@ beforeEach(() => vi.clearAllMocks());
 
 const sources = () =>
   m.captureException.mock.calls.map(([, , props]) => (props as { source: string }).source);
+
+it('hands nothing it starts the tag of the task it was itself started in', () => {
+  expect(process.env.DASH_TASK).toBeUndefined();
+});
 
 it('reports a caught fault, and an uncaught error at once', () => {
   const fault = new TypeError('x');

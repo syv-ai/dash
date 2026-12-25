@@ -23,6 +23,7 @@ import { HealthPanel } from '../SystemHealthButton';
 const task = (name: string, gb: number, leftRunning: TaskHealth['leftRunning'] = []) => ({
   taskId: name,
   name,
+  archived: false,
   bytes: gb * BYTES_PER_GB,
   leftRunning,
 });
@@ -55,6 +56,7 @@ describe('HealthPanel, what tasks left running', () => {
     ageSec: 37 * 3600,
     memoryBytes: 13 * BYTES_PER_GB,
     processCount: 4,
+    detached: false,
     leftRunning: true,
   };
 
@@ -66,6 +68,25 @@ describe('HealthPanel, what tasks left running', () => {
     expect(row).toContain('13 GB');
     expect(row).toContain('aria-label="Stop"');
     expect(html.slice(html.indexOf('>two<'))).not.toContain('aria-label="Stop"');
+  });
+
+  it('lists what runs on its own under a task with a session, one with none, an archived and a deleted one', () => {
+    const python = { ...electron, command: 'python serve.py', detached: true };
+    const none = { bytes: null, leftRunning: [python] };
+    const html = markup([
+      task('one', 23, [python]),
+      { taskId: 'two', name: 'two', archived: false, ...none },
+      { taskId: 'three', name: 'three', archived: true, ...none },
+      { taskId: 'four', name: null, archived: false, ...none },
+    ]);
+    const said = `|${html
+      .split(/<[^<>]*>/)
+      .filter(Boolean)
+      .join('|')}|`;
+    expect(said).toMatch(/\|one\|23 GB\|python serve.py\|Running 37 h on its own\|13 GB\|/);
+    expect(said).toMatch(/\|two\|Not running\|python/);
+    expect(said).toMatch(/\|three\|Archived\|python/);
+    expect(said).toMatch(/\|From a deleted task\|python/);
   });
 
   it('keeps a button’s place in a row without one, only when another row has one', () => {

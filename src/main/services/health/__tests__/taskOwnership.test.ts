@@ -328,3 +328,78 @@ describe('what of a task may be ended', () => {
     expect(endable([94475], 26905)).toEqual(new Set([94475, 24811, 24833, 24971, 27329]));
   });
 });
+
+describe('what runs on its own', () => {
+  const tagged = (taskOf: Record<number, string>, ...hidden: number[]) => ({
+    taskOf: new Map(Object.entries(taskOf).map(([pid, task]) => [Number(pid), task])),
+    hidden: new Set(hidden),
+  });
+  const detached = (rows: Row[], tags: ReturnType<typeof tagged>, listed: number[] = []) =>
+    Object.fromEntries(
+      [
+        ...processOwnership(rows, { listed: background(3, ...listed), dashPid: DASH }).detached(
+          tags,
+        ),
+      ].map(([task, { tops, pids }]) => [task, { tops, pids: sorted(pids) }]),
+    );
+
+  it("is the task's whose tag it carries, with what is under it that shows none", () => {
+    const rows = [...session(), row(40, 1, 'python x.py'), row(41, 40, '/bin/sleep 9'), row(50, 1)];
+    expect(detached(rows, tagged({ 40: 'a' }, 41))).toEqual({ a: { tops: [40], pids: [40, 41] } });
+  });
+
+  it("is nothing under a session, whatever its tag: that is the session's", () => {
+    const rows = session(row(10, 3, 'node x.js'), row(11, 10));
+    expect(detached(rows, tagged({ 10: 'b', 11: 'b' }))).toEqual({});
+    expect(
+      sorted(processOwnership(rows, { listed: background(3), dashPid: DASH }).unplaced()),
+    ).toEqual([]);
+  });
+
+  it("is nothing of Claude Code's own, nor under it, where a supervisor carries a tag from its start", () => {
+    const rows = [
+      row(1, 0, 'launchd'),
+      row(30, 1, SUPERVISOR),
+      row(31, 30, HOST),
+      row(32, 31, SESSION),
+      row(33, 32, 'node x.js'),
+      row(40, 1, 'claude -p x'),
+    ];
+    const tags = tagged({ 30: 'a', 31: 'a', 32: 'a', 33: 'a', 40: 'a' });
+    expect(detached(rows, tags, [40])).toEqual({});
+  });
+
+  it('stops at a session that hangs under it', () => {
+    const rows = [row(40, 1, 'node x.js'), row(41, 40, SUPERVISOR), row(42, 41), row(43, 40)];
+    expect(detached(rows, tagged({ 40: 'a', 42: 'a' }))).toEqual({
+      a: { tops: [40], pids: [40, 43] },
+    });
+  });
+
+  it('is nothing that is Dash, runs under it, or that Dash runs under', () => {
+    const rows = [row(40, 1, 'pnpm dev'), row(DASH, 40, 'electron .'), row(901, DASH, 'zsh')];
+    expect(detached(rows, tagged({ 40: 'a', [DASH]: 'a', 901: 'a' }))).toEqual({});
+  });
+
+  it('is one with the tagged process it hangs under, also of another task', () => {
+    const rows = [row(40, 1), row(41, 40), row(42, 41), row(50, 1)];
+    expect(detached(rows, tagged({ 40: 'a', 42: 'b', 50: 'a' }))).toEqual({
+      a: { tops: [40, 50], pids: [40, 41, 42, 50] },
+    });
+  });
+
+  it('starts at the shells above it whose environment is hidden, and at no process that shows one', () => {
+    const rows = [row(39, 1), row(40, 39, 'sh run.sh'), row(41, 40, 'sh'), row(42, 41, 'node x')];
+    expect(detached(rows, tagged({ 42: 'a' }, 40, 41))).toEqual({
+      a: { tops: [40], pids: [40, 41, 42] },
+    });
+  });
+
+  it('counts to no figure and to nothing that ends with the session', () => {
+    const rows = [...session(row(10, 3)), row(40, 1)];
+    const ownership = processOwnership(rows, { listed: background(3), dashPid: DASH });
+    expect(ownership.detached(tagged({ 40: 'a' })).get('a')?.tops).toEqual([40]);
+    expect(ownership.task(3).tops).toEqual([10]);
+    expect(sorted(ownership.endable(ownership.task(3).tops, 3))).toEqual([10]);
+  });
+});
