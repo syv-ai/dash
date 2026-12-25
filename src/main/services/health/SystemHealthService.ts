@@ -86,7 +86,7 @@ const execFileAsync = promisify(execFile);
 
 /** One sample costs a `ps` (~25 ms of CPU for 800 processes), on macOS a
  *  footprint read of Dash's own trees (~5 ms), a `ps` of every environment
- *  in a child (~100 ms) and a `sysctl` (~2 ms) for the pressure and the
+ *  and one without them in a child (~200 ms) and a `sysctl` (~2 ms) for the pressure and the
  *  available memory together; on Linux reads of `/proc`. */
 export const SAMPLE_MS = 45_000;
 /** While no Dash window is on screen: the icon can't be seen, so only the
@@ -474,7 +474,7 @@ class SystemHealthServiceImpl {
     if (this.lastReport && age >= 0 && age < REPORT_FRESH_MS) {
       return Promise.resolve(this.lastReport);
     }
-    this.reading ??= this.measure({ freshTags: true })
+    this.reading ??= this.measure({ tagsFrom: 'now' })
       .then((m) => this.report(m))
       .finally(() => {
         this.reading = null;
@@ -703,7 +703,8 @@ class SystemHealthServiceImpl {
       const memoryUsage = process.memoryUsage();
       const mainCounts = counts();
       const [m, renderer] = await Promise.all([
-        this.measure(),
+        // The record says nothing of what runs on its own.
+        this.measure({ tagsFrom: 'nowhere' }),
         devMemoryLog.requestRenderer(
           () => broadcast('devMemory:requestReport'),
           RENDERER_REPORT_TIMEOUT_MS,
@@ -876,7 +877,8 @@ class SystemHealthServiceImpl {
     fresh: boolean,
   ): Promise<ProcessTags> {
     const age = this.tagged ? Date.now() - this.tagged.at : Infinity;
-    if (fresh || age < 0 || age >= SAMPLE_MS) {
+    // A `ps` that failed lists nothing: an answer for that would stand for a good one until the next.
+    if (rows.length > 0 && (fresh || age < 0 || age >= SAMPLE_MS)) {
       try {
         const tags = await readProcessTags(pids, app.getPath('userData'));
         this.tagged = { at: Date.now(), tags, rows };
@@ -894,7 +896,9 @@ class SystemHealthServiceImpl {
   }
 
   /** Every process Dash holds and its memory, read once and summed. */
-  private async measure({ freshTags = false } = {}): Promise<Measurement> {
+  private async measure({
+    tagsFrom = 'lately',
+  }: { tagsFrom?: 'now' | 'lately' | 'nowhere' } = {}): Promise<Measurement> {
     const metrics = app.getAppMetrics();
     const [rows, { pressure, machine }] = await Promise.all([
       sampleProcesses(),
@@ -911,7 +915,10 @@ class SystemHealthServiceImpl {
     for (const { taskId, pid } of sessions) {
       if (ownership.task(pid).doubt) reportNotClaude(taskId);
     }
-    const tags = await this.processTags(rows, ownership.unplaced(), freshTags);
+    const tags =
+      tagsFrom === 'nowhere'
+        ? NO_TAGS
+        : await this.processTags(rows, ownership.unplaced(), tagsFrom === 'now');
     const detached = [...ownership.detached(tags)].map(([taskId, held]) => ({
       ...labelOf(taskId),
       ...held,

@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import {
-  appNameOf,
   clampMemoryWarningGb,
   healthLevel,
   memoryWarningDefaultGb,
@@ -66,17 +65,6 @@ describe('isLeftRunning', () => {
     [599, bytes, true, false],
   ])('%d s and %d bytes, on its own %s: %s', (ageSec, memoryBytes, detached, expected) => {
     expect(isLeftRunning({ ageSec, memoryBytes, detached })).toBe(expected);
-  });
-});
-
-describe('appNameOf', () => {
-  it.each([
-    ['/Applications/Docker.app/Contents/MacOS/com.docker.backend services', 'Docker'],
-    ['/Users/me/Applications/My App.app/Contents/MacOS/My App', 'My App'],
-    ['/repo/node_modules/electron/dist/Electron.app/Contents/MacOS/Electron .', null],
-    ['node server.js', null],
-  ])('%s: %s', (command, name) => {
-    expect(appNameOf(command)).toBe(name);
   });
 });
 

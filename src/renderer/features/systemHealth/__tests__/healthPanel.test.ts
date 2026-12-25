@@ -53,6 +53,7 @@ describe('HealthPanel, what tasks left running', () => {
     pid: 7,
     startedAt: 5,
     command: 'electron .',
+    program: { name: 'electron', isApp: false },
     ageSec: 37 * 3600,
     memoryBytes: 13 * BYTES_PER_GB,
     processCount: 4,
@@ -83,8 +84,10 @@ describe('HealthPanel, what tasks left running', () => {
       .split(/<[^<>]*>/)
       .filter(Boolean)
       .join('|')}|`;
-    expect(said).toMatch(/\|one\|23 GB\|python serve.py\|Running 37 h on its own\|13 GB\|/);
-    expect(said).toMatch(/\|two\|Not running\|python/);
+    expect(said).toMatch(
+      /\|one\|23 GB\|python serve.py\|Running 37 h · its session may still use it\|13 GB\|/,
+    );
+    expect(said).toMatch(/\|two\|Not running\|python serve.py\|Running 37 h on its own\|/);
     expect(said).toMatch(/\|three\|Archived\|python/);
     expect(said).toMatch(/\|From a deleted task\|python/);
   });

@@ -17,9 +17,9 @@ const READ_TIMEOUT_MS = 5_000;
 export const NO_TAGS: ProcessTags = { taskOf: new Map(), hidden: new Set() };
 
 /**
- * Prints `<pid> <tag>` for each process that carries one, and `<pid> -` for one whose line shows
- * no environment: neither a `PATH` nor a `HOME`, as a shell would not write them in a command
- * (`PATH="…"`, `HOME=$x`). Its arguments: this Dash's tag id, its data folder, then the `ps` to run.
+ * Prints `<pid> <tag>` for each process that carries one, and `<pid> -` for one whose environment
+ * `ps` doesn't show: its line is the one it has in a listing without them. Its arguments: this
+ * Dash's tag id, its data folder, then the `ps` to run.
  *
  * The environment follows the arguments on a line, so the last match is the environment's. A tag
  * in the arguments alone (`env DASH_TASK=… cmd`) is taken where the environment is hidden: that
@@ -29,21 +29,22 @@ export const NO_TAGS: ProcessTags = { taskOf: new Map(), hidden: new Set() };
  * `DASH_CONTROL_DIR` is this Dash's. Goes a few releases after 0.44.0.
  */
 export const TAGS_PERL = [
-  'my ($dash, $data, @ps) = @ARGV;',
+  'my ($dash, $data, $ps) = @ARGV;',
+  "my @what = ('-ax', '-o', 'pid=,command=');",
   "open(STDERR, '>', '/dev/null');",
-  "open(my $list, '-|', @ps) or exit 1;",
+  "open(my $bare, '-|', $ps, '-ww', @what) or exit 1;",
+  "open(my $list, '-|', $ps, '-Eww', @what) or exit 1;",
+  'my %bare = map { /^\\s*(\\d+)\\s/ ? ($1 => $_) : () } <$bare>;',
   'while (my $line = <$list>) {',
   '  my ($pid) = $line =~ /^\\s*(\\d+)\\s/ or next;',
   `  my @tags = $line =~ /\\s${TASK_TAG}=([0-9a-f]{12}\\.[A-Za-z0-9_-]{1,128})(?=\\s|$)/g;`,
   '  my @callers = $line =~ /\\sDASH_CALLER=task:([A-Za-z0-9_-]{1,128})(?=\\s|$)/g;',
   '  if (@tags) { print "$pid $tags[-1]\\n" }',
   '  elsif (@callers && index($line, " DASH_CONTROL_DIR=$data/") >= 0) { print "$pid $dash.$callers[-1]\\n" }',
-  `  elsif ($line !~ /\\s(?:PATH|HOME)=[^\\s"'\\$]/) { print "$pid -\\n" }`,
+  '  elsif (($bare{$pid} // "") eq $line) { print "$pid -\\n" }',
   '}',
-  'close($list) or exit 1;',
+  'close($bare) && close($list) or exit 1;',
 ].join('\n');
-
-const DARWIN_PS = ['/bin/ps', '-Eww', '-ax', '-o', 'pid=,command='];
 
 /** Parse TAGS_PERL's lines for `pids`; anything else is skipped. */
 function parseTags(stdout: string, pids: ReadonlySet<number>, userData: string): ProcessTags {
@@ -64,24 +65,28 @@ function parseTags(stdout: string, pids: ReadonlySet<number>, userData: string):
 export async function readDarwinTags(
   pids: ReadonlySet<number>,
   userData: string,
-  ps: readonly string[] = DARWIN_PS,
+  ps = '/bin/ps',
 ): Promise<ProcessTags> {
   // All of them, as asking for a few saves little and a listing of many pids can be too long.
   const { stdout } = await execFileAsync(
     SYSTEM_PERL,
-    ['-e', TAGS_PERL, dashTagId(userData), userData, ...ps],
+    ['-e', TAGS_PERL, dashTagId(userData), userData, ps],
     { timeout: READ_TIMEOUT_MS, maxBuffer: 1024 * 1024 },
   );
   return parseTags(String(stdout), pids, userData);
 }
 
-/** The task a Linux `environ` names: its variables end in a NUL each. */
-export function taskOfEnviron(environ: string, userData: string): string | null {
-  const valueOf = (name: string): string | undefined =>
-    environ
-      .split('\0')
-      .find((entry) => entry.startsWith(`${name}=`))
-      ?.slice(name.length + 1);
+/** The task a Linux `environ` names: its variables end in a NUL each. Only the values it asks for
+ *  become strings: a piece cut out of a string keeps the whole of it, secrets included, in memory. */
+export function taskOfEnviron(environ: Buffer, userData: string): string | null {
+  const valueOf = (name: string): string | undefined => {
+    const key = `${name}=`;
+    let at = environ.indexOf(key);
+    while (at > 0 && environ[at - 1] !== 0) at = environ.indexOf(key, at + 1);
+    if (at === -1) return undefined;
+    const end = environ.indexOf(0, at);
+    return environ.toString('utf8', at + key.length, end === -1 ? environ.length : end);
+  };
   const tag = valueOf(TASK_TAG);
   if (tag !== undefined) return taskOfTag(userData, tag);
   // As TAGS_PERL reads one from before 0.44.0.
@@ -98,7 +103,7 @@ async function readLinuxTags(pids: ReadonlySet<number>, userData: string): Promi
   const taskOf = new Map<number, string>();
   for (const pid of pids) {
     try {
-      const taskId = taskOfEnviron(await readFile(`/proc/${pid}/environ`, 'utf8'), userData);
+      const taskId = taskOfEnviron(await readFile(`/proc/${pid}/environ`), userData);
       if (taskId) taskOf.set(pid, taskId);
     } catch (err) {
       if (!UNREADABLE.has((err as NodeJS.ErrnoException).code)) throw err;

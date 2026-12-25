@@ -2,6 +2,7 @@
  *  signals processes stays a thin shell. */
 import { maskCommandSecrets } from '@shared/maskCredentials';
 import { isLeftRunning, type TaskProcess } from '@shared/systemHealth';
+import { programOf } from './program';
 import type { Detached, TaskOwned } from './taskOwnership';
 import { childIndex, descend } from './treeWalk';
 
@@ -224,12 +225,13 @@ export function taskProcesses(
     for (const pid of tree) bytes += bytesByPid.get(pid) ?? 0;
     return bytes;
   };
-  const commandOf = (childPid: number): string => {
+  /** The command line of what `childPid` runs below its shells. */
+  const lineOf = (childPid: number): string => {
     let pid = childPid;
     for (;;) {
       const command = byPid.get(pid)?.command ?? '';
       const below = children.get(pid) ?? [];
-      if (below.length === 0 || !isShellCommand(command)) return shownCommand(command);
+      if (below.length === 0 || !isShellCommand(command)) return command;
       const weighed = below.map((p) => ({ pid: p, bytes: bytesOf(descend(children, [p])) }));
       pid = weighed.reduce((a, b) => (b.bytes > a.bytes ? b : a)).pid;
     }
@@ -243,10 +245,13 @@ export function taskProcesses(
       const tree = descend(children, [pid]);
       const ageSec = Math.max(0, Math.floor((now - startedAt) / 1000));
       const memoryBytes = bytesOf(tree);
+      const line = lineOf(pid);
+      const { name, isApp } = programOf(line);
       return {
         pid,
         startedAt,
-        command: commandOf(pid),
+        command: shownCommand(line),
+        program: { name: shownCommand(name), isApp },
         ageSec,
         memoryBytes,
         processCount: tree.size,

@@ -184,6 +184,14 @@ export interface SystemHealthSnapshot extends HealthReading {
   sampledAt: number;
 }
 
+/** The program a process runs, to call it by. */
+export interface Program {
+  /** Its file's name, or the app's (`Docker`). */
+  name: string;
+  /** An installed macOS app. */
+  isApp: boolean;
+}
+
 /** One thing a task's session started, with everything under it: a direct child of the
  *  session's process, or what runs on its own since (`detached`). */
 export interface TaskProcess {
@@ -194,13 +202,17 @@ export interface TaskProcess {
   /** The command line of the first program below its shells, down the heaviest branch:
    *  secrets masked, cut to 200 characters. */
   command: string;
-  /** How long the topmost process has run. */
+  /** That program. */
+  program: Program;
+  /** How long ago the topmost process started, which says nothing of how long it has been
+   *  `detached`. */
   ageSec: number;
   /** The whole subtree's memory. */
   memoryBytes: number;
   processCount: number;
   /** No session is above it any more: the command that started it ended, or the session did. Not
-   *  in the task's memory. */
+   *  in the task's memory. A session restarted in place may still be using it, as it goes on
+   *  waiting for the background commands it had. */
   detached: boolean;
   /** Worth a line of its own (`isLeftRunning`). */
   leftRunning: boolean;
@@ -213,18 +225,12 @@ const DETACHED_MIN_AGE_SEC = 10 * 60;
 
 /** Whether a process is worth showing by itself. Under a session by both age and size: MCP and
  *  language servers run as long as their session and cost little, and a build is heavy but soon
- *  over. One that runs on its own nobody waits for, so there age alone says it. */
+ *  over. One that runs on its own shows by age alone, whatever it holds. */
 export function isLeftRunning(
   p: Pick<TaskProcess, 'ageSec' | 'memoryBytes' | 'detached'>,
 ): boolean {
   if (p.detached) return p.ageSec >= DETACHED_MIN_AGE_SEC;
   return p.ageSec >= LEFT_RUNNING_MIN_AGE_SEC && p.memoryBytes >= LEFT_RUNNING_MIN_BYTES;
-}
-
-/** The installed macOS app a command line runs a program of (`Docker`), or null. Not one in a
- *  build folder (an Electron under development), whose path says more. */
-export function appNameOf(command: string): string | null {
-  return /\/Applications\/([^/]+)\.app\/Contents\//.exec(command)?.[1] ?? null;
 }
 
 /** What came of asking to stop a process a task's session started. */
