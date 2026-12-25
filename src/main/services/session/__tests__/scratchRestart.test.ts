@@ -6,6 +6,7 @@ import { removeDir } from '@shared/__tests__/helpers/removeDir';
 import * as fs from 'original-fs';
 import * as os from 'os';
 import * as path from 'path';
+import { execFileSync } from 'child_process';
 
 const m = vi.hoisted(() => ({
   userData: '',
@@ -290,6 +291,41 @@ describe("a session's scratch files over a restart", () => {
     expect(read(scratch('mod', 'go.mod'))).toBe('module x');
     expect(fs.statSync(scratch('mod')).mode).toBe(mode);
     expect(fs.readdirSync(scratch()).sort()).toEqual(['handoff.md', 'mod', 'notes']);
+  });
+
+  // Whether a link is a junction shows nowhere but here: CI's Windows runner may make symlinks too.
+  const isJunction = (link: string) =>
+    execFileSync('fsutil', ['reparsepoint', 'query', link], { encoding: 'utf8' })
+      .toLowerCase()
+      .includes('0xa0000003');
+
+  describe.runIf(process.platform === 'win32')('with junctions in them', () => {
+    it.each([
+      ['renamed, into a new job', () => {}, { fresh: true }],
+      ['copied, into a new job', splitVolumes, { fresh: true }],
+      ['copied, into the job of the same conversation', splitVolumes, { fresh: false }],
+    ])('keep them as junctions, and a relative symlink as it is, %s', async (_, disk, opts) => {
+      disk();
+      const outside = path.join(root, 'store');
+      write(path.join(outside, 'index.js'), 'outside');
+      write(scratch('app', 'store', 'x', 'index.js'), 'inside');
+      fs.mkdirSync(scratch('app', 'node_modules'));
+      const links = ['app/node_modules/x', 'app/node_modules/out', 'top'];
+      fs.symlinkSync(scratch('app', 'store', 'x'), scratch(links[0]!), 'junction');
+      fs.symlinkSync(outside, scratch(links[1]!), 'junction');
+      // An entry of the scratchpad itself, moved on its own.
+      fs.symlinkSync(scratch('app', 'store', 'x'), scratch(links[2]!), 'junction');
+      fs.symlinkSync('notes', scratch('plans'), 'dir');
+
+      await restart(opts);
+      await delivered();
+
+      const readAll = links.map((link) => read(scratch(link, 'index.js')));
+      expect(readAll).toEqual(['inside', 'outside', 'inside']);
+      expect(links.map((link) => isJunction(scratch(link)))).toEqual([true, true, true]);
+      expect(isJunction(scratch('plans'))).toBe(false);
+      expect(fs.readlinkSync(scratch('plans'))).toBe('notes');
+    });
   });
 
   it('hold up no start, and a restart meanwhile waits for them', async () => {

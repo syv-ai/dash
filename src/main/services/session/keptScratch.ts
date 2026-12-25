@@ -11,6 +11,7 @@ import { IpcError } from '@main/utils/errors';
 import { removeTree } from '@main/utils/removeTree';
 import { tildePath } from '@shared/paths';
 import { retryWhileHeld } from '@shared/whileHeld';
+import { copyTree, repointJunctions } from './scratchLinks';
 
 /**
  * A task's scratch files between two jobs. `claude rm` deletes a job's scratch
@@ -64,7 +65,7 @@ function keptDir(taskId: string): string {
 }
 
 /** `<ms>-<jobId>`, so the newest sorts last. */
-const KEPT_NAME = /^\d+-[\w-]+$/;
+const KEPT_NAME = /^\d+-([\w-]+)$/;
 
 /**
  * What is only ever deleted: a copy under way or cut short by a quit, whose
@@ -89,12 +90,6 @@ async function entriesOf(dir: string): Promise<fs.Dirent[]> {
     if (codeOf(err) === 'ENOENT') return [];
     throw err;
   }
-}
-
-/** Sockets and pipes can't be copied, and are nothing without their process. */
-async function isCopyable(file: string): Promise<boolean> {
-  const stat = await fs.promises.lstat(file);
-  return stat.isFile() || stat.isDirectory() || stat.isSymbolicLink();
 }
 
 async function statOf(file: string): Promise<fs.Stats | null> {
@@ -176,12 +171,7 @@ async function move(from: string, file: string): Promise<void> {
   // Another volume, or something in it is open, which Windows won't move but does read.
   const partial = partialName(file);
   try {
-    await fs.promises.cp(from, partial, {
-      recursive: true,
-      preserveTimestamps: true,
-      verbatimSymlinks: true,
-      filter: isCopyable,
-    });
+    await copyTree(from, partial);
     await renameTo(partial, file);
   } catch (err) {
     await removeLockedTree(partial).catch(() => {});
@@ -310,6 +300,10 @@ export function giveScratchBack(taskId: string, jobId: string): Promise<void> {
       .filter((name) => KEPT_NAME.test(name));
     // The newest first, so its files are the ones that keep their names.
     for (const name of kept.sort().reverse()) {
+      const before = jobScratchDir(claudeConfigDir(), KEPT_NAME.exec(name)?.[1] ?? '');
+      if (before && before !== scratch) {
+        await repointJunctions(path.join(dir, name), before, scratch).catch(waits);
+      }
       await mergeInto(path.join(dir, name), scratch).catch(waits);
     }
     // Refused while something in it still waits.
