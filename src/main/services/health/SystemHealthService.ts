@@ -7,7 +7,7 @@ import { isAppFocused, isAppOnScreen, mainWindow, notifyDesktop } from '@main/ut
 import { broadcast } from '@main/utils/broadcast';
 import { devMemoryLog } from '@main/utils/devMemoryLog';
 import { IpcError } from '@main/utils/errors';
-import { caught } from '@shared/caught';
+import { caught, caughtAs } from '@shared/caught';
 import {
   BYTES_PER_GB,
   HEALTH_HISTORY_MS,
@@ -144,7 +144,7 @@ async function readFootprints(pids: Iterable<number>): Promise<Map<number, numbe
     const footprints = parseFootprints(String(stdout));
     return footprints.size > 0 ? footprints : null;
   } catch (err) {
-    caught('systemHealth.footprints', err, footprintFailed ? undefined : 'using RSS');
+    if (!footprintFailed) caught('systemHealth.footprints', err, 'using RSS');
     footprintFailed = true;
     return null;
   }
@@ -570,10 +570,7 @@ class SystemHealthServiceImpl {
   ): Promise<{ failed: ProcRow[]; apart: ProcRow[] }> {
     return stillStarted(
       started,
-      await listProcessesToSignal().catch((err: unknown) => {
-        caught('systemHealth.runningOf', err);
-        return last;
-      }),
+      await listProcessesToSignal().catch(caughtAs('systemHealth.runningOf', last)),
     );
   }
 

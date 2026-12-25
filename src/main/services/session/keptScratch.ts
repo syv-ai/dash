@@ -8,7 +8,7 @@ import { app } from 'electron';
 import { claudeConfigDir, jobScratchDir } from '@main/services/claude';
 import { IpcError } from '@main/utils/errors';
 import { removeTree } from '@main/utils/removeTree';
-import { caught } from '@shared/caught';
+import { caught, caughtAs } from '@shared/caught';
 import { tildePath } from '@shared/paths';
 import { retryWhileHeld } from '@shared/whileHeld';
 import { copyTree, repointJunctions, type ScratchMove } from './scratchLinks';
@@ -86,10 +86,7 @@ async function entriesOf(dir: string): Promise<fs.Dirent[]> {
 }
 
 async function statOf(file: string): Promise<fs.Stats | null> {
-  return fs.promises.lstat(file).catch((err: unknown) => {
-    caught('keptScratch.stat', err);
-    return null;
-  });
+  return fs.promises.lstat(file).catch(caughtAs('keptScratch.stat', null));
 }
 
 /** Let the owner change what `dir` holds; returns the mode it had. */
@@ -124,6 +121,15 @@ async function removeLockedTree(target: string): Promise<void> {
     if (!isRefused(err) || !(await statOf(target))?.isDirectory()) throw err;
     await makeTreeWritable(target);
     await removeTree(target);
+  }
+}
+
+/** Delete a folder whose files have moved on; it stays while something in it still waits. */
+async function removeIfEmpty(dir: string): Promise<void> {
+  try {
+    await fs.promises.rmdir(dir);
+  } catch (err) {
+    if (codeOf(err) !== 'ENOTEMPTY') caught('keptScratch.removeEmpty', err);
   }
 }
 
@@ -242,11 +248,7 @@ async function mergeInto(from: string, into: string, links: ScratchMove): Promis
   } finally {
     await fs.promises.chmod(into, mode);
   }
-  try {
-    await fs.promises.rmdir(from);
-  } catch {
-    // Refused while something in it still waits.
-  }
+  await removeIfEmpty(from);
 }
 
 /** The set-aside under way per task; it may outlast the restart that asked for it. */
@@ -320,11 +322,7 @@ export function giveScratchBack(taskId: string, jobId: string): Promise<void> {
       const named = jobScratchDir(claudeConfigDir(), KEPT_NAME.exec(name)?.[1] ?? '') ?? scratch;
       await mergeInto(held, scratch, { named, held, next: scratch }).catch(waits);
     }
-    try {
-      await fs.promises.rmdir(dir);
-    } catch {
-      // Refused while something in it still waits.
-    }
+    await removeIfEmpty(dir);
   }).catch(waits);
 }
 

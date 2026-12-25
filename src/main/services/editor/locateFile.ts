@@ -1,6 +1,6 @@
 import { promises as fs } from 'fs';
 import path from 'path';
-import { caught } from '@shared/caught';
+import { caughtAs } from '@shared/caught';
 import type { LocatedFile } from '@shared/editor';
 import { IpcError } from '@main/utils/errors';
 import { resolveFrom } from '@main/utils/projectPaths';
@@ -44,14 +44,7 @@ async function isOnOtherShare(places: readonly string[], from: readonly string[]
   for (const dir of from) {
     hosts.delete(shareHost(dir));
     // A mapped drive (`Z:`) is on a share too: its real path names it.
-    hosts.delete(
-      shareHost(
-        await fs.realpath(dir).catch((err: unknown) => {
-          caught('locateFile.realpath', err);
-          return dir;
-        }),
-      ),
-    );
+    hosts.delete(shareHost(await fs.realpath(dir).catch(caughtAs('locateFile.realpath', dir))));
   }
   return hosts.size > 0;
 }

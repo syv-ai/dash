@@ -1,4 +1,4 @@
-import { caught } from '@shared/caught';
+import { caughtAs } from '@shared/caught';
 import type { BypassAvailability, Task } from '@shared/types';
 import { useProjects } from '@renderer/state/projects';
 import { planSessionSettingChange, type SessionSettingChange } from './sessionSettingPlan';
@@ -8,10 +8,7 @@ import { activityOf, hasSession, restartNow } from './restartSession';
 
 /** Whether Claude Code's settings let a session in `cwd` skip permissions, read now; null when unknown. */
 function readBypassAvailability(cwd: string): Promise<BypassAvailability | null> {
-  return bypassAvailability.refresh(cwd).catch((err: unknown) => {
-    caught('sessionSetting.bypass', err);
-    return null;
-  });
+  return bypassAvailability.refresh(cwd).catch(caughtAs('sessionSetting.bypass', null));
 }
 
 function save(task: Task, change: SessionSettingChange): Promise<Task | null> {

@@ -83,7 +83,7 @@ import {
   readLinkedItems,
 } from '@main/services/forge';
 import { broadcast } from '@main/utils/broadcast';
-import { caught } from '@shared/caught';
+import { caught, caughtAs } from '@shared/caught';
 import type { HeldTaskNotice } from '@shared/types';
 import type { IpcErrorCode } from '@shared/ipcResponse';
 import { githubCliHost } from '@shared/urls';
@@ -292,10 +292,7 @@ export function taskDeps(): TaskCapabilityDeps {
     isUndelivered: (err) => err instanceof InboxWriteError && err.delivered === 'no',
     transcriptPathFor: sessionTranscriptPath,
     readTranscript: (file) =>
-      fs.promises.readFile(file, 'utf8').catch((err: unknown) => {
-        caught('control.readTranscript', err);
-        return null;
-      }),
+      fs.promises.readFile(file, 'utf8').catch(caughtAs('control.readTranscript', null)),
     showHeldNotice: (task, notice) =>
       broadcast('task:noticeHeld', {
         taskId: task.id,

@@ -626,9 +626,14 @@ describe('scratch files when a restart is cut short', () => {
         return real(from, ...rest);
       });
     }
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
     await dash.sessions.start(taskId);
     await vi.waitFor(() => expect(read(scratch('older.md'))).toBe('older'));
     expect(aside()).toEqual(['2-bbbbbbbb']);
+    // The folder that still holds a file refuses to go, which is no fault of its own.
+    const faults = error.mock.calls.map(([line]) => String(line));
+    expect(faults).toContainEqual(expect.stringContaining('[keptScratch.moveEntry]'));
+    expect(faults).not.toContainEqual(expect.stringContaining('[keptScratch.removeEmpty]'));
   });
 
   it("reach the next job though another user's unreadable folder among them cannot", async () => {
@@ -640,7 +645,8 @@ describe('scratch files when a restart is cut short', () => {
     await vi.waitFor(() => expect(read(scratch('zz.md'))).toBe('after it'));
     expect(read(scratch('aa.md'))).toBe('before it');
     const [name] = aside();
-    expect(fs.readdirSync(kept(name!))).toEqual(['data']);
+    // The folders beside it move after the files.
+    await vi.waitFor(() => expect(fs.readdirSync(kept(name!))).toEqual(['data']));
   });
 
   it("bring another user's folder once, though it cannot be deleted", async () => {
