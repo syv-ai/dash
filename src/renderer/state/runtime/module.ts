@@ -72,12 +72,12 @@ function followActivity({ add }: InitScope): void {
 function limitsRead(s: RuntimeState, limits: RateLimits | undefined, now: number) {
   const rateLimits = replaceEqualDeep(s.rateLimits, limits);
   const limitHistories = rateLimits
-    ? recordLimits(s.limitHistories, rateLimits, now)
+    ? recordLimits(s.limitHistories, { limits: rateLimits, before: s.rateLimits }, now)
     : s.limitHistories;
   return {
     rateLimits,
     limitHistories,
-    paces: replaceEqualDeep(s.paces, limitPaces(limitHistories, rateLimits ?? {})),
+    paces: replaceEqualDeep(s.paces, limitPaces(limitHistories, rateLimits ?? {}, now)),
     shownLimits: replaceEqualDeep(s.shownLimits, withLimitHit(rateLimits, s.usageLimit, now)),
   };
 }

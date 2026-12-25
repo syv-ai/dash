@@ -325,7 +325,7 @@ class HookServerImpl {
     context: ({ ptyId, payload }) => {
       const line = contextUsageService.updateFromStatusLine(ptyId, payload);
       if (line && typeof payload.session_id === 'string') {
-        void this.ports.usage.noteLimits(payload.session_id, line.rateLimits ?? {});
+        void this.ports.usage.noteLimits(ptyId, payload.session_id, line.rateLimits ?? {});
       }
       scratchpadWatcher.note(ptyId, payload);
       // The one payload that names the session's Claude Code version.

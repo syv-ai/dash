@@ -38,6 +38,11 @@ export function sameWindow(
   return Math.abs(a.resetsAt - b.resetsAt) <= SAME_WINDOW_S;
 }
 
+/** Whether two readings say the same of the same window. */
+export function sameReading(a: RateLimitInfo, b: RateLimitInfo | undefined): boolean {
+  return !!b && sameWindow(a, b) && a.usedPercentage === b.usedPercentage;
+}
+
 /** At or above this a window counts as the one a limit hit that names none was on. */
 const NEAR_LIMIT_PCT = 90;
 
