@@ -1,4 +1,4 @@
-import { readdirSync, readFileSync } from 'fs';
+import { existsSync, readdirSync, readFileSync } from 'fs';
 import * as path from 'path';
 import { listWorktrees } from './gitBranches';
 import { gitDirs, NotAGitRepoError } from './gitPresence';
@@ -23,7 +23,8 @@ function returnsTo(gitDir: string, branch: string): boolean {
     // The other branches a `rebase --update-refs` moves.
     lines('rebase-merge', 'update-refs').includes(ref) ||
     lines('rebase-apply', 'head-name').includes(ref) ||
-    lines('BISECT_START').includes(branch)
+    // A `bisect reset` cut short can leave the second file alone, and git then sees no bisect.
+    (existsSync(path.join(gitDir, 'BISECT_LOG')) && lines('BISECT_START').includes(branch))
   );
 }
 
