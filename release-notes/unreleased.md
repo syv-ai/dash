@@ -13,7 +13,7 @@ A `release-notes/<version>.md` is what the What's-new dialog shows, and the GitH
 
 Lengths count the text as shown, without inline code's backticks. `releaseNotes.test.ts` fails on a file that breaks any of these.
 
-- **System health:** its popover also shows what a task left running on its own, ten minutes on. Not on Windows.
+- **System health:** its popover also shows what a task left running, once ten minutes old (not on Windows).
 - **Sessions:** each idle session restarts once after this update, its conversation kept. Nothing to do.
 - **System health:** Stop ends what a task left running on its own, once you confirm it.
 - **Tasks:** archiving or deleting a task also names what it had left running on its own.

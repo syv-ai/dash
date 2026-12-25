@@ -7,6 +7,7 @@ import type { Task } from '@shared/types';
 
 // No windows under test (utils/__mocks__/broadcast.ts).
 vi.mock('@main/utils/broadcast');
+vi.mock('electron', () => import('./helpers/electronApp'));
 
 const sup = vi.hoisted(() => {
   class DispatchError extends Error {

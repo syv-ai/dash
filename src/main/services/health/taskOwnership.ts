@@ -57,7 +57,8 @@ export interface TaskOwned {
 export interface ProcessTags {
   /** The task each process names, by its pid; the task may be deleted. Not another Dash's. */
   taskOf: ReadonlyMap<number, string>;
-  /** Those whose environment the system doesn't show: on macOS, every program of Apple's. */
+  /** Those whose environment the system doesn't show: on macOS every program of
+   *  Apple's, and any that has written its title over it. */
   hidden: ReadonlySet<number>;
 }
 

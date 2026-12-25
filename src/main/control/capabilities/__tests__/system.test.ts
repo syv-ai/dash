@@ -9,6 +9,7 @@ const proc = (pid: number, over: Partial<TaskProcess> = {}): TaskProcess => ({
   pid,
   startedAt: 1,
   command: 'electron .',
+  program: { name: 'electron', isApp: false },
   ageSec: 60,
   memoryBytes: BYTES_PER_GB,
   processCount: 9,
@@ -76,7 +77,7 @@ describe('system.get', () => {
     ((await registry.call(caller, 'system.get', {})) as SystemReport).tasks.map((t) => t.taskId);
 
   it('gives a task the whole machine, and only its own and its children’s usage', async () => {
-    // Without `startedAt`: `ageSec` says it.
+    // Without `startedAt` and `program`: `ageSec` and `command` say them.
     const shown = {
       pid: 4711,
       command: 'electron .',

@@ -2,7 +2,6 @@ import { useMemo } from 'react';
 import { create } from 'zustand';
 import { caught } from '@shared/caught';
 import {
-  appNameOf,
   HEALTH_HISTORY_MS,
   HEALTH_HISTORY_POINTS,
   HealthHistory,
@@ -105,15 +104,16 @@ export function sleepTaskFromHealth(taskId: string): void {
 
 /** Ask before stopping what runs on its own: nothing tells Docker from a forgotten server but the
  *  person. */
-export function confirmStop(taskName: string | null, process: TaskProcess): Promise<boolean> {
-  const { command, processCount, ageSec } = process;
-  const app = appNameOf(command);
-  const program = command.split(' ', 1)[0]!.split('/').at(-1)!;
+export function confirmStop(
+  task: { name: string | null; hasSession: boolean },
+  { program, processCount, ageSec }: TaskProcess,
+): Promise<boolean> {
   const under = processCount - 1;
+  const use = task.hasSession ? 'its session may still be using it' : 'it runs on its own';
   return confirm({
-    title: app ? `Stop the app ${app}?` : `Stop ${program}?`,
+    title: `Stop ${program.isApp ? 'the app ' : ''}${program.name}?`,
     message: [
-      `${taskName ?? 'A deleted task'} started it ${duration(ageSec * 1000)} ago, and it runs on its own.`,
+      `${task.name ?? 'A deleted task'} started it ${duration(ageSec * 1000)} ago, and ${use}.`,
       under > 0 && `Stopping it also ends the ${plural(under, 'process', 'processes')} under it.`,
     ]
       .filter(Boolean)

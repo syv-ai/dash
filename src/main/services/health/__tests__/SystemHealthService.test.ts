@@ -92,18 +92,19 @@ vi.mock('electron', () => ({
     on: (event: string, listener: () => void) => void appEvents.set(event, listener),
     getAppMetrics: () => [],
     getPath: () => DATA,
+    getVersion: () => '0.0.0-test',
   },
 }));
 // Linux's `/proc`: fake timers don't wait for a real read.
 vi.mock('fs/promises', () => ({
-  readFile: async (file: string) => {
+  readFile: async (file: string): Promise<string | Buffer> => {
     const pid = /^\/proc\/(\d+)\/environ$/.exec(file)?.[1];
     if (!pid) return 'MemTotal: 16000000 kB\nMemAvailable: 8000000 kB\n';
     if (listing.tagsError) throw listing.tagsError;
     listing.duringTags?.();
     listing.tagReads += 1;
     const task = listing.tags.get(Number(pid));
-    return task ? `A=1\0DASH_TASK=${taskTag(DATA, task)}\0` : 'A=1\0';
+    return Buffer.from(task ? `A=1\0DASH_TASK=${taskTag(DATA, task)}\0` : 'A=1\0');
   },
 }));
 vi.mock('@main/utils/appWindow', () => ({
@@ -113,7 +114,10 @@ vi.mock('@main/utils/appWindow', () => ({
   notifyDesktop: vi.fn(),
 }));
 vi.mock('@main/utils/broadcast', () => ({ broadcast }));
-vi.mock('@main/utils/devMemoryLog', () => ({ devMemoryLog: {} }));
+const logged = vi.hoisted(() => vi.fn());
+vi.mock('@main/utils/devMemoryLog', () => ({
+  devMemoryLog: { sample: logged, requestRenderer: async () => null },
+}));
 const capture = vi.hoisted(() => vi.fn());
 vi.mock('@main/services/telemetry', () => ({ telemetryService: { capture } }));
 vi.mock('@main/db', () => ({
@@ -175,6 +179,7 @@ vi.mock('child_process', () => ({
   },
 }));
 
+import type { MainCounts } from '../memoryRecord';
 import { HIDDEN_SAMPLE_MS, SAMPLE_MS, systemHealthService } from '../SystemHealthService';
 
 /** `tree` for `listing.ps`: 1 MB a process, ten minutes old. */
@@ -250,6 +255,7 @@ describe.each(['darwin', 'linux'] as const)('SystemHealthService on %s', (os) =>
     supervisor.now = supervisor.last;
     release = [];
     broadcast.mockClear();
+    logged.mockClear();
   });
   afterEach(async () => {
     for (const off of release) off();
@@ -410,6 +416,25 @@ describe.each(['darwin', 'linux'] as const)('SystemHealthService on %s', (os) =>
       expect(shown()).toHaveLength(3);
       await vi.advanceTimersByTimeAsync(SAMPLE_MS);
       expect(listing.tagReads).toBe(first * 2);
+    });
+
+    it('is not forgotten over one ps that fails', async () => {
+      settings(true);
+      await vi.advanceTimersByTimeAsync(10_000);
+      systemHealthService.setLive(true);
+      listing.ps = null;
+      await vi.advanceTimersByTimeAsync(SAMPLE_MS);
+      listing.ps = alone;
+      await vi.advanceTimersByTimeAsync(6_000);
+      expect(shown()).toHaveLength(3);
+    });
+
+    it('is not read for the memory log, which says nothing of it', async () => {
+      systemHealthService.startMemoryLog(() => ({}) as MainCounts);
+      await vi.advanceTimersByTimeAsync(61_000);
+      systemHealthService.stop();
+      expect(logged).toHaveBeenCalledOnce();
+      expect(listing.tagReads).toBe(0);
     });
 
     it('is not another program on its pid, by a tag read before', async () => {

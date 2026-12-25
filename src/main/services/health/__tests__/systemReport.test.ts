@@ -78,6 +78,7 @@ describe('buildSystemReport', () => {
               pid: 201,
               startedAt: NOW - 700 * 1000,
               command: 'electron .',
+              program: { name: 'electron', isApp: false },
               ageSec: 700,
               memoryBytes: 501,
               processCount: 2,

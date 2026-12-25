@@ -52,7 +52,7 @@ export type SystemWatchEvent =
       event: 'left-running';
       taskId: string;
       name: string | null;
-      process: Omit<TaskProcess, 'leftRunning' | 'startedAt'>;
+      process: Omit<TaskProcess, 'leftRunning' | 'startedAt' | 'program'>;
     }
   | { event: 'left-running-ended'; taskId: string; pid: number };
 

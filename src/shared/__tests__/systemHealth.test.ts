@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import {
-  appNameOf,
   clampMemoryWarningGb,
   healthLevel,
   memoryWarningDefaultGb,
@@ -78,17 +77,6 @@ describe('whyLeft', () => {
     expect(whyLeft({ unended: [a!], apart: [], alone: [b!] })).toBe(
       'Dash could not end pid 1. Pid 2 runs on its own: stop it in System health.',
     );
-  });
-});
-
-describe('appNameOf', () => {
-  it.each([
-    ['/Applications/Docker.app/Contents/MacOS/com.docker.backend services', 'Docker'],
-    ['/Users/me/Applications/My App.app/Contents/MacOS/My App', 'My App'],
-    ['/repo/node_modules/electron/dist/Electron.app/Contents/MacOS/Electron .', null],
-    ['node server.js', null],
-  ])('%s: %s', (command, name) => {
-    expect(appNameOf(command)).toBe(name);
   });
 });
 
