@@ -394,14 +394,26 @@ describe('the limits an account has', () => {
     });
   });
 
-  it('are not forgotten where the plan is not named', async () => {
+  it('are not forgotten while the plan is not named, nor those reported under none', async () => {
     login('one', 'org', 'max');
     await report('a', { five: [30, now() - 60], week: [40, WEEKLY] });
     login('one');
-    await report('a', { week: [41, WEEKLY] });
-    login('one', 'org', 'max');
+    await restartDash();
+    expect(known()).toEqual(['fiveHour', 'sevenDay']);
+    await report('a', { five: [31, now() - 60], week: [41, WEEKLY] });
+    login('one', 'org', 'other');
     await report('a', { week: [42, WEEKLY] });
     expect(known()).toEqual(['fiveHour', 'sevenDay']);
+  });
+
+  it('go by the plan last read while the state file cannot be read', async () => {
+    login('one', 'org', 'max');
+    await report('a', { five: [30, now() - 60], week: [40, WEEKLY] });
+    login('one', 'org', 'other');
+    await report('a', { week: [41, WEEKLY] });
+    fs.writeFileSync(path.join(root, '.claude.json'), '{"oauthAcc');
+    await report('a', { week: [42, WEEKLY] });
+    expect(known()).toEqual(['sevenDay']);
   });
 });
 
