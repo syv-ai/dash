@@ -5,6 +5,7 @@
  */
 import { errorText } from '@renderer/lib';
 import { create } from 'zustand';
+import { caught } from '@shared/caught';
 import type { PullRequest } from '@shared/pr';
 import { preparePrBranch, type PreparedPr, type PrSource } from './resources';
 
@@ -33,6 +34,9 @@ export function startPrPick(start: PrSource | null): void {
   };
   preparePrBranch({ projectId, cwd, pr }).then(
     (prepared) => settle({ projectId, pr, status: 'ready', prepared }),
-    (err: unknown) => settle({ projectId, pr, status: 'error', error: errorText(err) }),
+    (err: unknown) => {
+      caught('prPick.prepare', err);
+      settle({ projectId, pr, status: 'error', error: errorText(err) });
+    },
   );
 }

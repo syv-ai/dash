@@ -18,6 +18,7 @@ const ISSUES: Issue[] = [
 const picker = (selected: Issue[] = []) =>
   createElement(Combobox<Issue>, {
     search: () => Promise.resolve(ISSUES),
+    onError: () => {},
     value: selected,
     onValueChange: () => {},
     getKey: (i) => i.number,

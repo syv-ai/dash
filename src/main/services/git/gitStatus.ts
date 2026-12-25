@@ -206,7 +206,10 @@ async function worktreeStamps(cwd: string, files: FileChange[]): Promise<string[
     read.map((f) =>
       fsPromises.stat(join(cwd, f.path)).then(
         (st) => `${st.size}:${st.mtimeMs}:${st.ctimeMs}`,
-        () => '-',
+        (err: unknown) => {
+          caught('gitStatus.stamp', readRefusal(err));
+          return '-';
+        },
       ),
     ),
   );

@@ -18,6 +18,7 @@ import { useGitStatus } from './gitStore';
 import { push as pushBranch } from './actions';
 import type { CommitRun } from './commitRun';
 import { chordKeys, isSubmitChord, plural, submitChord } from '@renderer/lib';
+import { caught } from '@shared/caught';
 
 /**
  * A key in the commit message: the submit chord commits, and every key but Esc
@@ -66,6 +67,7 @@ export function CommitPopover({ cwd, run }: { cwd: string; run: CommitRun }) {
       setAllowEmpty(false);
       setOpen(false);
     } catch (err) {
+      caught('commitPopover.commit', err);
       setError(problemOf(err));
     } finally {
       setCommitting(false);
@@ -78,6 +80,7 @@ export function CommitPopover({ cwd, run }: { cwd: string; run: CommitRun }) {
     try {
       await pushBranch(cwd);
     } catch (err) {
+      caught('commitPopover.push', err);
       setError(problemOf(err));
     } finally {
       setPushing(false);

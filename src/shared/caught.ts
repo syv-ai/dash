@@ -120,6 +120,11 @@ export function caught(where: string, error: unknown, note = ''): void {
   sink?.(where, error);
 }
 
+/** `caught` for each part that `Promise.allSettled` answers as rejected. */
+export function caughtParts(where: string, parts: readonly PromiseSettledResult<unknown>[]): void {
+  for (const part of parts) if (part.status === 'rejected') caught(where, part.reason);
+}
+
 /** `caught` for a promise that goes on with `instead`: `.catch(caughtAs('demo.read', null))`. */
 export const caughtAs =
   <T>(where: string, instead: T) =>

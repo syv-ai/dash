@@ -1,5 +1,5 @@
 import { GIT_LOCAL_TIMEOUT_MS, runGit, type RunGit } from './gitCommand';
-import { caught } from '@shared/caught';
+import { caught, caughtAs } from '@shared/caught';
 import type { CheckoutVsHead, PrFile } from '@shared/pr';
 import { prTaskBranch } from '@shared/prBranch';
 import { gitStderr } from './gitStderr';
@@ -11,7 +11,7 @@ import { RemoteError, remoteFailure, type RemoteFailure } from './remoteFailure'
 export const remoteUrl = (cwd: string, run: RunGit = runGit, remote?: string) =>
   run(cwd, ['ls-remote', '--get-url', ...(remote ? [remote] : [])], GIT_LOCAL_TIMEOUT_MS).then(
     (out) => out.trim() || undefined,
-    () => undefined,
+    caughtAs('localCommits.remoteUrl', undefined),
   );
 
 /**
@@ -24,7 +24,7 @@ export async function pushUrl(cwd: string, run: RunGit = runGit): Promise<string
   const read = (args: string[]) =>
     run(cwd, args, GIT_LOCAL_TIMEOUT_MS).then(
       (out) => out.trim() || undefined,
-      () => undefined,
+      caughtAs('localCommits.pushUrl', undefined),
     );
   const config = (key: string) => read(['config', '--get', key]);
   const branch = await read(['symbolic-ref', '--short', 'HEAD']);
@@ -39,7 +39,7 @@ export async function pushUrl(cwd: string, run: RunGit = runGit): Promise<string
 const has = (cwd: string, sha: string, run: RunGit) =>
   run(cwd, ['cat-file', '-e', `${sha}^{commit}`], GIT_LOCAL_TIMEOUT_MS).then(
     () => true,
-    () => false,
+    caughtAs('localCommits.has', false),
   );
 
 /**
@@ -125,7 +125,7 @@ const isFastForwardConflict = (err: unknown): boolean =>
 const hasRef = (cwd: string, ref: string, run: RunGit) =>
   run(cwd, ['rev-parse', '--verify', '--quiet', ref], GIT_LOCAL_TIMEOUT_MS).then(
     () => true,
-    () => false,
+    caughtAs('localCommits.hasRef', false),
   );
 
 /**
@@ -180,10 +180,7 @@ export async function fetchOriginBranch(
     cwd,
     ['config', '--get', `branch.${branch}.merge`],
     GIT_LOCAL_TIMEOUT_MS,
-  ).then(
-    (out) => !!out.trim(),
-    () => false,
-  );
+  ).then((out) => !!out.trim(), caughtAs('localCommits.tracks', false));
   if (!tracks)
     await run(cwd, ['branch', `--set-upstream-to=${remote}`, branch], GIT_LOCAL_TIMEOUT_MS);
 }
@@ -304,7 +301,7 @@ export async function prLocalStats(
     baseTip
       ? run(cwd, ['rev-list', '--count', `${head}..${baseTip}`], GIT_LOCAL_TIMEOUT_MS).then(
           countOf,
-          () => null,
+          caughtAs('localCommits.behindBase', null),
         )
       : Promise.resolve(null),
   ]);

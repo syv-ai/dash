@@ -46,6 +46,7 @@ function IssuePicker({
   return (
     <Combobox<GalleryIssue>
       search={search}
+      onError={() => {}}
       value={selected}
       onValueChange={setSelected}
       getKey={(i) => i.number}

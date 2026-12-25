@@ -7,6 +7,7 @@ import {
   ArrowDown,
   ArrowRight,
 } from 'lucide-react';
+import { caught } from '@shared/caught';
 import type { BranchInfo } from '@shared/git';
 import type { PullRequest, PullRequestState } from '@shared/pr';
 import {
@@ -131,6 +132,7 @@ export function BranchPrPicker({
       onSelectPr(prepared.branch, pr.title, prepared.checkedOut);
       setOpen(false);
     } catch (err) {
+      caught('branchPrPicker.prepare', err);
       setPrepareError(errorText(err));
     } finally {
       setPreparingId(null);

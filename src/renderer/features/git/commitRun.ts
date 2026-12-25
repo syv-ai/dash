@@ -6,6 +6,7 @@
  */
 import { useMemo } from 'react';
 import { create } from 'zustand';
+import { ExpectedError } from '@shared/caught';
 import type { CommitStreamEvent } from '@shared/git';
 import { bus, clock, ipc, unwrap, type Unsubscribe } from '@renderer/platform';
 import { commitRunReducer, initialRunningState, type CommitRunState } from './commitRunReducer';
@@ -92,7 +93,7 @@ export const useCommitRuns = create<CommitRuns>((set, get) => {
         put(cwd, { message, allowEmpty });
         return begin(cwd);
       });
-      if (!started) throw new Error('A commit is already running here.');
+      if (!started) throw new ExpectedError('A commit is already running here.');
     },
     cancel: (cwd) => {
       const state = get().stateOf(cwd);

@@ -1,3 +1,4 @@
+import { caught } from '@shared/caught';
 import { trimEnd } from '@shared/trimChars';
 import { isTenantId } from './azCli';
 
@@ -48,7 +49,8 @@ export function orgTenant(
     (t) => {
       if (!t) entry.until = Date.now() + NO_TENANT_TTL_MS;
     },
-    () => {
+    (err: unknown) => {
+      caught('adoTenant.lookUp', err);
       if (lookups.get(key) === entry) lookups.delete(key);
     },
   );

@@ -59,6 +59,7 @@ import { CURSOR_SKIP, LIST_ACT, useChordKeys, useListSearch } from '@renderer/st
 import { filesSearchSource } from './filesSearch';
 import type { CommitRun } from './commitRun';
 import type { CommitRunState } from './commitRunReducer';
+import { caught } from '@shared/caught';
 import type { FileChange } from '@shared/git';
 import type { RepoListing } from '@shared/editor';
 import { useGitStatus } from './gitStore';
@@ -441,6 +442,7 @@ function ChangedFiles({
           onBackToFiles={run.dismiss}
           onStageFixesAndRetry={() => {
             run.stageFixesAndRetry(autoFixPaths).catch((err: unknown) => {
+              caught('workingFiles.retryCommit', err);
               toast.error(errorText(err, 'Retry failed'));
             });
           }}

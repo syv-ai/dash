@@ -1,3 +1,4 @@
+import { caught } from '@shared/caught';
 import { parsePtyId } from '@shared/ptyIds';
 
 export type PtyExitFallback =
@@ -53,7 +54,8 @@ export function reattachWithin(
         clearTimeout(timer);
         resolve(ok);
       },
-      () => {
+      (err: unknown) => {
+        caught('terminal.reattach', err);
         clearTimeout(timer);
         resolve(false);
       },

@@ -1,4 +1,4 @@
-import { caughtAs } from '@shared/caught';
+import { caught, caughtAs } from '@shared/caught';
 import { forgeCommitUrl, parseForgeRepo } from '@shared/urls';
 import type { CommitLinks } from '@shared/git';
 import { getOriginUrl, isCommitOnRemote } from '@main/services/git';
@@ -25,7 +25,10 @@ export function commitLinks(cwd: string, sha: string): Promise<CommitLinks> {
     return links;
   });
   cache.set(key, pending);
-  void pending.then(undefined, () => cache.delete(key));
+  pending.catch((err: unknown) => {
+    caught('commitLinks.resolve', err);
+    cache.delete(key);
+  });
   return pending;
 }
 

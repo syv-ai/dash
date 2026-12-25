@@ -17,7 +17,7 @@ import '../sessionCommands';
 
 const h = vi.hoisted(() => ({
   restartAgent: vi.fn((_taskId: string) => Promise.resolve()),
-  toastError: vi.fn(),
+  toastFailure: vi.fn(),
 }));
 vi.mock('@renderer/features/terminal/engine/SessionRegistry', () => ({
   sessionRegistry: {
@@ -28,7 +28,7 @@ vi.mock('@renderer/features/terminal/engine/SessionRegistry', () => ({
   },
 }));
 vi.mock('@renderer/platform/toast', () => ({
-  toast: { info: vi.fn(), success: vi.fn(), warning: vi.fn(), error: h.toastError },
+  toast: { info: vi.fn(), success: vi.fn(), warning: vi.fn(), failure: h.toastFailure },
 }));
 vi.mock('@renderer/platform/sounds', () => ({
   playPeonSound: vi.fn(),
@@ -67,7 +67,7 @@ const settle = () => new Promise((r) => setTimeout(r, 0));
 
 beforeEach(() => {
   h.restartAgent.mockClear();
-  h.toastError.mockClear();
+  h.toastFailure.mockClear();
   installWindow(makeElectronApiMock());
 });
 afterEach(() => resetWindow());
@@ -124,8 +124,9 @@ describe('Restart session', () => {
     const c = await setup(task(), 'idle');
     c.run();
     await settle();
-    expect(h.toastError).toHaveBeenCalledWith(
-      expect.stringContaining('Failed to restart the session'),
+    expect(h.toastFailure).toHaveBeenCalledWith(
+      'Failed to restart the session',
+      expect.objectContaining({ message: 'no supervisor' }),
     );
   });
 });

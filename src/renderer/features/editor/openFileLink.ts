@@ -1,4 +1,3 @@
-import { errorText } from '@renderer/lib';
 import { request, toast } from '@renderer/platform';
 import { useSettings } from '@renderer/state/settings';
 import { linkRange, type LinkFolders } from '@renderer/features/terminal';
@@ -46,6 +45,6 @@ export async function openFileLink(
     }
     await request('app:openInEditor', { cwd, filePath: located.path, line, col });
   } catch (error) {
-    toast.error("Couldn't open the file", { description: errorText(error) });
+    toast.failure("Couldn't open the file", error);
   }
 }

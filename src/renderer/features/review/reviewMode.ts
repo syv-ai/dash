@@ -315,6 +315,7 @@ export const useReviewModes = create<ReviewModes>((set, get) => {
       await request('prReview:setMode', { taskId, pr });
       dispatch(taskId, { type: 'saved', pr });
     } catch (error) {
+      caught('reviewMode.save', error);
       dispatch(taskId, { type: 'saveFailed', change, error: errorText(error) });
     }
   };

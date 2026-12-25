@@ -4,7 +4,7 @@ import type { GithubIssue } from '@shared/github';
 import { ISSUE_LIST_LIMIT } from '@shared/issues';
 import type { PullRequest, PullRequestInfo } from '@shared/pr';
 import { githubCliHost } from '@shared/urls';
-import { caught, caughtAs, ExpectedError } from '@shared/caught';
+import { caught, caughtAs, caughtParts, ExpectedError } from '@shared/caught';
 import { GhCallError, ghRefusal, ghRunError, type GhCliStatus } from './forgeErrors';
 import { withoutHtmlComments } from './markdownScan';
 import { githubBranchPrsFrom, mapGithubPrList, githubPrListArgs } from './githubPr';
@@ -168,9 +168,15 @@ export async function readGithubCheckoutRepoUrl(cwd: string): Promise<string | n
   const forget = () => {
     if (checkoutRepos.get(cwd) === entry) checkoutRepos.delete(cwd);
   };
-  void entry.url.then((url) => {
-    if (!url) forget();
-  }, forget);
+  void entry.url.then(
+    (url) => {
+      if (!url) forget();
+    },
+    (err: unknown) => {
+      caught('githubCli.checkoutUrl', err);
+      forget();
+    },
+  );
   return entry.url;
 }
 
@@ -357,9 +363,7 @@ export async function getGithubFailedChecks(cwd: string, prNumber: number): Prom
         api(`repos/{owner}/{repo}/check-runs/${jobId}/annotations`),
         ghOutput(cwd, ['run', 'view', '--job', jobId, '--log'], { maxBuffer: 64 * 1024 * 1024 }),
       ]);
-      for (const read of [job, annotations, log]) {
-        if (read.status === 'rejected') caught('githubCli.failedJob', read.reason);
-      }
+      caughtParts('githubCli.failedJob', [job, annotations, log]);
       const json = (r: PromiseSettledResult<string>): unknown => {
         try {
           return r.status === 'fulfilled' ? JSON.parse(r.value) : null;
