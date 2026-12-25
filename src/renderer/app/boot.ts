@@ -22,7 +22,7 @@ import { notificationsModule } from '@renderer/features/notifications/browser';
 import { agentModule } from '@renderer/features/agent';
 import { appUpdateModule } from '@renderer/features/appUpdate';
 import { claudeUpdateModule } from '@renderer/features/claudeUpdate';
-import { limitsExpectedModule, tokenStatsModule } from '@renderer/features/usage';
+import { tokenStatsModule } from '@renderer/features/usage';
 import { sessionsModule, taskSwitcherModule } from '@renderer/features/sidebar';
 import { projectCommandsModule, projectViewModule } from '@renderer/features/projects';
 import { paletteModule } from '@renderer/features/palette';
@@ -98,7 +98,6 @@ export const BOOT_ORDER: readonly StoreModule[] = [
   agentModule,
   appUpdateModule,
   claudeUpdateModule,
-  limitsExpectedModule,
   tokenStatsModule,
   controlModule,
   notificationsModule,

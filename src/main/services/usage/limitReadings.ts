@@ -3,9 +3,11 @@ import {
   LIMIT_KEYS,
   sameReading,
   sameWindow,
+  type AccountLimits,
   type RateLimitInfo,
   type RateLimits,
 } from '@shared/rateLimits';
+import type { ClaudeAccount } from '@main/services/claude';
 
 /*
  * The usage limits of each account: one reading per limit, which every session
@@ -23,6 +25,11 @@ import {
  * - A task's first figures since Dash started may be of any age: they are taken
  *   only when higher, or of a later window.
  *
+ * A status line leaves out a limit the account doesn't have and one whose
+ * window has ended alike. So an account keeps every limit it ever reported, each
+ * with the plan it was last reported under: another plan may not have it, so
+ * once its window ends it shows only on that one.
+ *
  * Pure: LimitReadingsService holds the state and saves it.
  */
 
@@ -31,18 +38,26 @@ const limitsSchema = z.object({
   fiveHour: infoSchema.optional(),
   sevenDay: infoSchema.optional(),
 });
+/** An account's reading of a limit, and the plan it was last reported under; null where Claude Code named none. */
+const heldSchema = infoSchema.extend({ plan: z.string().nullable().default(null) });
+const accountSchema = z.object({
+  fiveHour: heldSchema.optional(),
+  sevenDay: heldSchema.optional(),
+});
 const readingsSchema = z.object({
   /** The account last heard from (`claudeAccount`), the one on show; null before the first. */
   account: z.string().nullable(),
-  /** Each account's reading of its limits. */
-  accounts: z.record(z.string(), limitsSchema),
+  /** The plan that account is on; null where Claude Code names none. */
+  plan: z.string().nullable().default(null),
+  /** Each account's reading of each limit it has reported. */
+  accounts: z.record(z.string(), accountSchema),
   /** The last figures each session reported, by Claude session id. */
   sessions: z.record(z.string(), limitsSchema),
 });
 
 export type LimitReadings = z.infer<typeof readingsSchema>;
 
-export const NO_READINGS: LimitReadings = { account: null, accounts: {}, sessions: {} };
+export const NO_READINGS: LimitReadings = { account: null, plan: null, accounts: {}, sessions: {} };
 
 /** True while the window `info` describes is still running at `nowMs`. An
  *  unknown reset time (0) counts as running. */
@@ -87,30 +102,38 @@ export function noteSession(
 /** The readings after a report with news, for its session and its account. */
 export function noteReport(
   state: LimitReadings,
-  report: { account: string; sessionId: string; limits: RateLimits; fresh: boolean },
+  report: { account: ClaudeAccount; sessionId: string; limits: RateLimits; fresh: boolean },
   nowMs: number,
 ): LimitReadings {
-  const account = { ...state.accounts[report.account] };
+  const { key: account, plan } = report.account;
+  const limits = { ...state.accounts[account] };
   for (const key of LIMIT_KEYS) {
     const info = report.limits[key];
-    if (!info || !isRunning(info, nowMs)) continue;
-    const held = account[key];
-    if (!held || !isRunning(held, nowMs) || replaces(info, held, report.fresh)) account[key] = info;
+    if (!info) continue;
+    const held = limits[key];
+    const taken =
+      !held ||
+      (isRunning(info, nowMs) && (!isRunning(held, nowMs) || replaces(info, held, report.fresh)));
+    limits[key] = { ...(taken ? info : held), plan };
   }
   return {
     ...noteSession(state, report, nowMs),
-    account: report.account,
-    accounts: { ...state.accounts, [report.account]: account },
+    account,
+    plan,
+    accounts: { ...state.accounts, [account]: limits },
   };
 }
 
-/** The limits of the account on show whose window is running; null when there is none. */
-export function shownReadings(state: LimitReadings, nowMs: number): RateLimits | null {
+/** The limits of the account on show, null for one with no window running; null when there is none. */
+export function shownReadings(state: LimitReadings, nowMs: number): AccountLimits | null {
   const limits = state.accounts[state.account ?? ''];
-  const shown: RateLimits = {};
+  const shown: AccountLimits = {};
   for (const key of LIMIT_KEYS) {
-    const info = limits?.[key];
-    if (info && isRunning(info, nowMs)) shown[key] = info;
+    const held = limits?.[key];
+    if (!held) continue;
+    const { plan, ...info } = held;
+    if (isRunning(info, nowMs)) shown[key] = info;
+    else if (!plan || !state.plan || plan === state.plan) shown[key] = null;
   }
   return Object.keys(shown).length > 0 ? shown : null;
 }

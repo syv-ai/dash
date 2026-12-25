@@ -1,6 +1,6 @@
-import type { RateLimitInfo, RateLimits } from '@shared/rateLimits';
+import type { AccountLimits, RateLimitInfo } from '@shared/rateLimits';
 import type { ContextUsage, RequestTokens } from '@shared/statusLine';
-import { resetClock } from '@shared/rateLimits';
+import { LIMIT_KEYS, resetClock } from '@shared/rateLimits';
 import { formatResetAt, formatTokens, formatTtr, TTR_MEANING } from '@renderer/lib';
 import type { LimitKey } from '@renderer/state/runtime';
 import type { RichTooltip, TooltipLine } from '@renderer/ui/primitives';
@@ -24,13 +24,10 @@ export interface UsageColumn {
 export type LevelCell = UsageColumn & { kind: 'level'; pct: number | null; aria: string };
 
 /**
- * A limit's column. A window missing from the account's limits is one that
- * isn't running: Claude Code drops a window from its status line once its
- * reset time passes (as main drops an ended window), and the
- * next message starts a new one. Nothing has been used in it, so it reads
- * 0%, not "—".
+ * A limit's column. With no window running (it ended, and no message has
+ * started the next) nothing has been used, so it reads 0%, not "—".
  */
-function limitCell(limit: LimitKey, info: RateLimitInfo | undefined, now: number): LevelCell {
+function limitCell(limit: LimitKey, info: RateLimitInfo | null, now: number): LevelCell {
   const long = LIMIT_LABELS[limit];
   const pct = info ? Math.round(info.usedPercentage) : 0;
   const resetsAt = info?.resetsAt ?? 0;
@@ -128,7 +125,7 @@ export function levelCells({
   now,
 }: {
   contextUsage?: ContextUsage;
-  rateLimits?: RateLimits;
+  rateLimits?: AccountLimits;
   showSession: boolean;
   showLimits: boolean;
   now: number;
@@ -137,11 +134,12 @@ export function levelCells({
   if (showSession) {
     cells.push(sessionCell(contextUsage ?? null));
   }
-  // Both limits show once the account reports either: a window that isn't
-  // running (it reset, and no message has started the next) reads 0%.
   if (showLimits && rateLimits) {
-    cells.push(limitCell('fiveHour', rateLimits.fiveHour, now));
-    cells.push(limitCell('sevenDay', rateLimits.sevenDay, now));
+    for (const key of LIMIT_KEYS) {
+      const info = rateLimits[key];
+      // A limit the account never reported is one it may not have: no column.
+      if (info !== undefined) cells.push(limitCell(key, info, now));
+    }
   }
   return cells;
 }

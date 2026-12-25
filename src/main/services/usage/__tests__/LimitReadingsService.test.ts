@@ -57,10 +57,10 @@ async function report(
   await limitReadingsService.noteLimits('settle', 'settle', {});
 }
 
-const login = (accountUuid: string, organizationUuid = 'org') =>
+const login = (accountUuid: string, organizationUuid = 'org', userRateLimitTier?: string) =>
   fs.writeFileSync(
     path.join(root, '.claude.json'),
-    JSON.stringify({ oauthAccount: { accountUuid, organizationUuid } }),
+    JSON.stringify({ oauthAccount: { accountUuid, organizationUuid, userRateLimitTier } }),
   );
 const restartDash = () => {
   limitReadingsService.stop();
@@ -227,7 +227,10 @@ describe('windows', () => {
     try {
       powerMonitor.emit('resume');
       expect(broadcast.mock.calls).toEqual([
-        ['usage:rateLimits', { sevenDay: { usedPercentage: 40, resetsAt: WEEKLY } }],
+        [
+          'usage:rateLimits',
+          { fiveHour: null, sevenDay: { usedPercentage: 40, resetsAt: WEEKLY } },
+        ],
       ]);
     } finally {
       vi.useRealTimers();
@@ -250,9 +253,10 @@ describe('windows', () => {
     }
   });
 
-  it('reads nothing of a window that has ended', async () => {
+  it('reads no window that has ended', async () => {
     await report('a', { five: [80, now() - 60], week: [40, WEEKLY] });
     expect(limitReadingsService.get()).toEqual({
+      fiveHour: null,
       sevenDay: { usedPercentage: 40, resetsAt: WEEKLY },
     });
   });
@@ -267,7 +271,10 @@ describe('windows', () => {
       broadcast.mockClear();
       vi.advanceTimersByTime(4 * HOUR * 1000);
       expect(broadcast.mock.calls).toEqual([
-        ['usage:rateLimits', { sevenDay: { usedPercentage: 40, resetsAt: WEEKLY } }],
+        [
+          'usage:rateLimits',
+          { fiveHour: null, sevenDay: { usedPercentage: 40, resetsAt: WEEKLY } },
+        ],
       ]);
     } finally {
       vi.useRealTimers();
@@ -278,6 +285,135 @@ describe('windows', () => {
     await report('a', { week: [40, WEEKLY] });
     await report('a', { week: [undefined as unknown as number, WEEKLY] });
     expect(week()).toBe(40);
+  });
+});
+
+describe('the limits an account has', () => {
+  const known = () => Object.keys(limitReadingsService.get() ?? {});
+
+  it('are none before the first report', async () => {
+    await report('a', {});
+    expect(limitReadingsService.get()).toBeNull();
+  });
+
+  it('are those it has reported, not one it never did', async () => {
+    await report('a', { week: [40, WEEKLY] });
+    await report('a', { week: [41, WEEKLY] });
+    expect(known()).toEqual(['sevenDay']);
+  });
+
+  it('keep one that ended and is left out since, over a restart of Dash', async () => {
+    await report('a', { five: [30, now() - 60], week: [40, WEEKLY] });
+    await report('a', { week: [41, WEEKLY] });
+    await restartDash();
+    expect(limitReadingsService.get()).toEqual({
+      fiveHour: null,
+      sevenDay: { usedPercentage: 41, resetsAt: WEEKLY },
+    });
+  });
+
+  it('are kept over a restart when no window is running', async () => {
+    await report('a', { five: [30, now() - 60], week: [40, now() - 60] });
+    await restartDash();
+    expect(limitReadingsService.get()).toEqual({ fiveHour: null, sevenDay: null });
+  });
+
+  it('are kept when a window ends while Dash is closed', async () => {
+    await report('a', { five: [30, FIVE], week: [40, WEEKLY] });
+    limitReadingsService.stop();
+    vi.useFakeTimers({ toFake: ['Date'], now: (FIVE + 60) * 1000 });
+    try {
+      await limitReadingsService.start(data);
+      expect(limitReadingsService.get()).toEqual({
+        fiveHour: null,
+        sevenDay: { usedPercentage: 40, resetsAt: WEEKLY },
+      });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("are the new account's after a login as another", async () => {
+    await report('a', { five: [30, FIVE], week: [40, WEEKLY] });
+    login('two');
+    await report('a', { week: [5, WEEKLY] });
+    expect(known()).toEqual(['sevenDay']);
+  });
+
+  it('are learned again after a change of plan, but for a window still running', async () => {
+    login('one', 'org', 'max');
+    await report('a', { five: [30, now() - 60], week: [40, WEEKLY] });
+    expect(known()).toEqual(['fiveHour', 'sevenDay']);
+    login('one', 'org', 'other');
+    await report('b', { week: [1, WEEKLY] });
+    expect(limitReadingsService.get()).toEqual({
+      sevenDay: { usedPercentage: 40, resetsAt: WEEKLY },
+    });
+  });
+
+  it("are the new plan's once a window it doesn't have ends, over a restart of Dash", async () => {
+    login('one', 'org', 'max');
+    await report('a', { five: [30, FIVE], week: [40, WEEKLY] });
+    login('one', 'org', 'other');
+    await report('a', { week: [41, WEEKLY] });
+    expect(known()).toEqual(['fiveHour', 'sevenDay']);
+    vi.useFakeTimers({ toFake: ['Date'], now: (FIVE + 60) * 1000 });
+    try {
+      expect(known()).toEqual(['sevenDay']);
+      fs.writeFileSync(path.join(root, '.claude.json'), '{"oauthAcc');
+      await restartDash();
+      expect(known()).toEqual(['sevenDay']);
+      login('one', 'org', 'max');
+      await restartDash();
+      expect(known()).toEqual(['fiveHour', 'sevenDay']);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("go by the organization's plan where the person has none of their own", async () => {
+    const organizationPlan = (organizationRateLimitTier: string) =>
+      fs.writeFileSync(
+        path.join(root, '.claude.json'),
+        JSON.stringify({ oauthAccount: { accountUuid: 'one', organizationRateLimitTier } }),
+      );
+    organizationPlan('max');
+    await report('a', { five: [30, now() - 60], week: [40, WEEKLY] });
+    organizationPlan('other');
+    await report('a', { week: [41, WEEKLY] });
+    expect(known()).toEqual(['sevenDay']);
+  });
+
+  it('are not learned from the figures a session carries over a login, as after /clear', async () => {
+    await report('idle', { five: [30, FIVE], week: [40, WEEKLY] });
+    login('two');
+    await report('a', { week: [5, WEEKLY] });
+    await report('cleared', { five: [30, FIVE], week: [40, WEEKLY] }, 'task-idle');
+    expect(limitReadingsService.get()).toEqual({
+      sevenDay: { usedPercentage: 5, resetsAt: WEEKLY },
+    });
+  });
+
+  it('are not forgotten while the plan is not named, nor those reported under none', async () => {
+    login('one', 'org', 'max');
+    await report('a', { five: [30, now() - 60], week: [40, WEEKLY] });
+    login('one');
+    await restartDash();
+    expect(known()).toEqual(['fiveHour', 'sevenDay']);
+    await report('a', { five: [31, now() - 60], week: [41, WEEKLY] });
+    login('one', 'org', 'other');
+    await report('a', { week: [42, WEEKLY] });
+    expect(known()).toEqual(['fiveHour', 'sevenDay']);
+  });
+
+  it('go by the plan last read while the state file cannot be read', async () => {
+    login('one', 'org', 'max');
+    await report('a', { five: [30, now() - 60], week: [40, WEEKLY] });
+    login('one', 'org', 'other');
+    await report('a', { week: [41, WEEKLY] });
+    fs.writeFileSync(path.join(root, '.claude.json'), '{"oauthAcc');
+    await report('a', { week: [42, WEEKLY] });
+    expect(known()).toEqual(['sevenDay']);
   });
 });
 

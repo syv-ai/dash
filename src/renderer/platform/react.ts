@@ -160,28 +160,6 @@ export function usePassed(at: number | null): boolean {
 }
 
 /**
- * Whether this window loaded less than `windowMs` ago; it turns false once, on
- * time: the deadline for a placeholder whose value may never come.
- */
-export function useStartupWindow(windowMs: number): boolean {
-  const [open, setOpen] = useState(() => closesIn(windowMs, performance.now()) !== null);
-  useEffect(() => {
-    if (!open) return;
-    return clock.after(closesIn(windowMs, performance.now()) ?? 0, () => setOpen(false));
-  }, [open, windowMs]);
-  return open;
-}
-
-/**
- * How long a window of `windowMs` from load is still open at `now` (ms since
- * load); null once it has closed, when nothing is left to wait for.
- * @internal Test seam: startupWindow.test.ts checks the deadline without React.
- */
-export function closesIn(windowMs: number, now: number): number | null {
-  return now < windowMs ? windowMs - now : null;
-}
-
-/**
  * Attach `draw` as the toast queue's host while mounted (`attachToastHost`).
  * Call it in the component that renders the toaster: a child's effects run
  * first, so the toaster has subscribed before the toasts raised earlier

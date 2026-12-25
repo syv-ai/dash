@@ -11,6 +11,9 @@ export interface RateLimits {
   sevenDay?: RateLimitInfo;
 }
 
+/** An account's limits: null for one it has with no window running, absent for one it never reported. */
+export type AccountLimits = { [K in keyof RateLimits]?: RateLimitInfo | null };
+
 /**
  * A usage limit the account has hit (a StopFailure `rate_limit`), held in
  * main until the window resets, auto-resume fires or a turn succeeds.
@@ -39,7 +42,7 @@ export function sameWindow(
 }
 
 /** Whether two readings say the same of the same window. */
-export function sameReading(a: RateLimitInfo, b: RateLimitInfo | undefined): boolean {
+export function sameReading(a: RateLimitInfo, b: RateLimitInfo | null | undefined): boolean {
   return !!b && sameWindow(a, b) && a.usedPercentage === b.usedPercentage;
 }
 
@@ -47,7 +50,7 @@ export function sameReading(a: RateLimitInfo, b: RateLimitInfo | undefined): boo
 const NEAR_LIMIT_PCT = 90;
 
 /** The window closest to full, when it is at least NEAR_LIMIT_PCT; else null. */
-export function nearestLimit(limits: RateLimits | undefined): keyof RateLimits | null {
+export function nearestLimit(limits: AccountLimits | undefined): keyof RateLimits | null {
   let best: keyof RateLimits | null = null;
   for (const key of LIMIT_KEYS) {
     const pct = limits?.[key]?.usedPercentage ?? -1;
@@ -63,10 +66,10 @@ export function nearestLimit(limits: RateLimits | undefined): keyof RateLimits |
  * 97% while the limit is hit. A hit on an unknown window changes nothing.
  */
 export function withLimitHit(
-  limits: RateLimits | undefined,
+  limits: AccountLimits | undefined,
   hit: UsageLimitHit | null,
   nowMs: number,
-): RateLimits | undefined {
+): AccountLimits | undefined {
   if (!hit?.limit) return limits;
   const resetsAt = hit.resetsAt || limits?.[hit.limit]?.resetsAt || 0;
   // Past its reset (main's timer runs late after a sleep): over.

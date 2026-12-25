@@ -172,7 +172,12 @@ export function checkInstalledPlugins(raw: unknown): DriftFinding[] {
 const claudeStateSchema = z.looseObject({
   projects: opt(z.record(z.string(), z.unknown())),
   oauthAccount: z
-    .looseObject({ accountUuid: z.string().nullish(), organizationUuid: z.string().nullish() })
+    .looseObject({
+      accountUuid: z.string().nullish(),
+      organizationUuid: z.string().nullish(),
+      userRateLimitTier: z.string().nullish(),
+      organizationRateLimitTier: z.string().nullish(),
+    })
     .nullish(),
 });
 const claudeStateProjectSchema = z.looseObject({ hasTrustDialogAccepted: opt(z.boolean()) });
