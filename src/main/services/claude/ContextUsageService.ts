@@ -53,10 +53,11 @@ function windowOf(
   const smallest = (input / (percentage + 0.5)) * 100;
   const largest = (input / (percentage - 0.5)) * 100;
   if (known && known !== total) {
+    // A name rounded past what one reading allows would else give way to the model's own at the next.
     const rounding = roundingOf(known);
     if (known + rounding >= smallest && known - rounding <= largest) return known;
   }
-  if (Math.round((input / total) * 100) >= percentage) return total;
+  if (total <= largest) return total;
   const nearest = Math.min(largest, Math.max(smallest, known ?? (input / percentage) * 100));
   // More digits than two would only be the percentage's rounding.
   return Number(nearest.toPrecision(2));

@@ -139,7 +139,7 @@ describe('ContextUsageService', () => {
     const changes = (named: (number | undefined)[]) =>
       named.filter((window, i) => i > 0 && window !== named[i - 1]).length;
 
-    it.each([400_000, 605_000, 800_000, 950_000])(
+    it.each([400_000, 605_000, 800_000, 942_500, 950_000])(
       'settles on one name for a window of %i, and keeps it after a compact',
       (window) => {
         const climbed = climb(window);
