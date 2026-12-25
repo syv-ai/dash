@@ -16,6 +16,9 @@ export default defineConfig({
     // Locally the suite shares the machine with dev Dash and other agents' runs,
     // where an uncapped pool starves them and trips timing tests; a CI runner is the job's own.
     maxWorkers: process.env.CI ? undefined : 4,
+    // Starting a process takes several times as long on Windows, and a test of
+    // git's behaviour starts dozens.
+    testTimeout: process.platform === 'win32' ? 20_000 : 5_000,
     env: {
       // The tests' own repos: Git for Windows checks out CRLF unless told not to. This
       // outranks a repo's own config and any GIT_CONFIG_* the caller set, so no test
