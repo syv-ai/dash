@@ -24,7 +24,8 @@ const scrollToStart = (el: HTMLElement | null) => el?.scrollIntoView({ block: 's
 
 /** What Dash and its sessions cost the machine, and what keeps it down:
  *  Memory (the health icon, the warning, their threshold; SystemHealthService),
- *  Sessions (auto-sleep, whether they outlive Dash, and on macOS their commands' priority) and Terminals (how many stay ready). */
+ *  Sessions (auto-sleep, whether they outlive Dash, and on macOS their commands' priority)
+ *  and Terminals (how many stay ready). */
 export function PerformanceTab({ landing }: { landing: string | undefined }) {
   const landOn = (name: string) => (name === landing ? scrollToStart : undefined);
   const healthIcon = useSettings((s) => s.systemHealthIcon);

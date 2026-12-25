@@ -50,8 +50,8 @@ function OwnOrchestratorSection() {
   );
 }
 
-/** Whether agents outside Dash may control it and, when on, where `dashctl` is, for one
- *  to run. Hidden where the control API doesn't run (win32). */
+/** Whether agents outside Dash may control it and, when on, where `dashctl` is, for one to run.
+ *  Hidden where the control API doesn't run (win32). */
 function OutsideAgentsSection() {
   const enabled = useSettings((s) => s.orchestratorAccess);
   const setEnabled = useSettings((s) => s.setOrchestratorAccess);

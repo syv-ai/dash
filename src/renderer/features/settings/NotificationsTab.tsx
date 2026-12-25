@@ -25,7 +25,7 @@ export function NotificationsTab() {
         />
         <SettingRow
           label="Sound"
-          hint="Plays when a task finishes, and once when picked, so you can hear it."
+          hint="Plays when a task finishes, and once when picked, so you can hear it. Peon also speaks when you send a prompt or create a task."
           control={
             <Select
               aria-label="Sound"
