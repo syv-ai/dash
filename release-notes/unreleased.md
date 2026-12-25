@@ -12,18 +12,3 @@ A `release-notes/<version>.md` is what the What's-new dialog shows, and the GitH
 - `## What changed`: free Markdown, for the GitHub release only; the app doesn't show it.
 
 Lengths count the text as shown, without inline code's backticks. `releaseNotes.test.ts` fails on a file that breaks any of these.
-
-- **Tabs:** a tab picked from a menu, or while a menu or dialog is open, keeps its selected mark. Nothing to do.
-- **Tasks:** On a custom Azure DevOps process, New task lists the same open work items as the Issues tab. Nothing to do.
-- **dashctl:** `dashctl show` keeps its file in front when a commit was picked with the editor closed. Nothing to do.
-- **Pull requests:** A PR card folds its description out and back in, as the other cards do. Nothing to do.
-- **Tasks:** On Windows, a task shows as working once you send a prompt (needs curl 8.3, as in Git for Windows 2.43).
-- **Terminal:** On Windows, a file's full path (`C:\x\a.ts` or `C:/x/a.ts`) is a link that opens it.
-- **Folds:** a section's content fills the space it opens, with no empty band under it on the way. Nothing to do.
-- **Editor:** Close tab works right after you step from a rendered file to a code file. Nothing to do.
-- **GitHub:** When `gh` can't reach your repository, `dashctl` and PR views give its reason, not a login or another host.
-- **Tasks:** A toast says why a new task's branch couldn't be linked to its GitHub issue. Nothing to do.
-- **Memories:** A memory's card says when it was added, for those added from now on. Nothing to do.
-- **Tasks:** On Windows, deleting a task also deletes its branch and git's worktree entry.
-- **Tasks:** On Windows, a task's folder counts as trusted once you have trusted its project in Claude Code.
-- **Sessions:** A restart keeps a scratchpad with Electron in it, and deleting its task clears those files. Nothing to do.
