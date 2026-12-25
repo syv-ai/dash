@@ -12,11 +12,13 @@ import { fixLaunchEnv, setLaunchEnv, shellEnvFile } from '@main/utils/loginShell
  * PATH fix doesn't wait on main's modules.
  */
 
-// ── Stderr EPIPE Guard ───────────────────────────────────────
-process.stderr.on('error', (err) => {
-  if ((err as NodeJS.ErrnoException).code === 'EPIPE') return;
-  throw err;
-});
+// ── EPIPE Guard ──────────────────────────────────────────────
+// A log line after whoever read Dash's output is gone is no error.
+for (const stream of [process.stdout, process.stderr]) {
+  stream.on('error', (err: NodeJS.ErrnoException) => {
+    if (err.code !== 'EPIPE') throw err;
+  });
+}
 
 // ── Global Error Handlers ────────────────────────────────────
 // Last-resort uncaughtException / unhandledRejection handlers: log + report to
