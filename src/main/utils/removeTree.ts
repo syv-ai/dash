@@ -48,7 +48,8 @@ export async function removeTree(dir: string): Promise<void> {
       await ifThere(fs.rmdir(folder));
       return;
     } catch (err) {
-      if (codeOf(err) !== 'ENOTEMPTY') throw err;
+      // Either says it isn't empty, by POSIX. `EPERM` doesn't.
+      if (codeOf(err) !== 'ENOTEMPTY' && codeOf(err) !== 'EEXIST') throw err;
     }
     // Names stay bytes: Linux allows ones that aren't UTF-8, which a string can't hold.
     // An `ENOENT` can be an entry's, where the file system gives no types and Node

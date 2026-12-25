@@ -11,6 +11,8 @@ import { removeTree, removeTreeOnceFree } from '../removeTree';
 const refused = vi.hoisted(() => new Map<string, string>());
 /** Names of folders Windows would list as links, as it does one kept in OneDrive. */
 const listedAsLinks = vi.hoisted(() => new Set<string>());
+/** Names of folders on a file system that says `EEXIST` of one that isn't empty. */
+const sayingExists = vi.hoisted(() => new Set<string>());
 /** Names of folders whose listing fails on an entry that vanished under it. */
 const losingEntries = vi.hoisted(() => new Set<string>());
 
@@ -24,7 +26,15 @@ vi.mock('original-fs', async (importOriginal) => {
     };
   const promises = {
     ...real.promises,
-    rmdir: unlessRefused(real.promises.rmdir),
+    rmdir: unlessRefused(async (target) => {
+      try {
+        await real.promises.rmdir(target);
+      } catch (err) {
+        if ((err as NodeJS.ErrnoException).code !== 'ENOTEMPTY') throw err;
+        const code = sayingExists.has(path.basename(String(target))) ? 'EEXIST' : 'ENOTEMPTY';
+        throw Object.assign(new Error(code), { code });
+      }
+    }),
     unlink: unlessRefused(async (target) => {
       // Linux says EISDIR.
       if (listedAsLinks.has(path.basename(String(target))))
@@ -98,6 +108,7 @@ describe('removeTree', () => {
     refused.clear();
     listedAsLinks.clear();
     losingEntries.clear();
+    sayingExists.clear();
     await removeDir(root);
   });
 
@@ -132,6 +143,12 @@ describe('removeTree', () => {
     refused.set('a', 'EBUSY');
     await expect(removeTree(tree)).rejects.toMatchObject({ code: 'EBUSY' });
     expect(fs.readdirSync(path.join(tree, 'a')).sort()).toEqual(['b', 'on another volume']);
+  });
+
+  it('deletes a folder said to hold something by the other code POSIX has for it', async () => {
+    sayingExists.add('a');
+    await removeTree(tree);
+    expect(fs.existsSync(tree)).toBe(false);
   });
 
   it('deletes a folder of its own that is listed as a link', async () => {

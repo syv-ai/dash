@@ -10,3 +10,6 @@ export const PARTIAL_NAME = /\.[0-9a-f]{8}\.dash-partial$/;
 /** A free `PARTIAL_NAME` beside `file`. */
 export const partialName = (file: string): string =>
   `${file}.${crypto.randomBytes(4).toString('hex')}.dash-partial`;
+
+/** What the older of two files with one name has after it, before any number. */
+export const BESIDE = '.before-restart';
