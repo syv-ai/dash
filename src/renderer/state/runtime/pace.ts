@@ -1,4 +1,5 @@
 import {
+  sameReading,
   sameWindow,
   type AccountLimits,
   type RateLimitInfo,
@@ -99,16 +100,24 @@ export function recordSample(
   return { resetsAt: history.resetsAt, samples: kept };
 }
 
-/** Every limit in `limits` recorded into `histories`; limits not reported keep theirs. */
+/**
+ * Every limit in `limits` recorded into `histories`; limits not reported keep
+ * theirs. A history starts with the first reading other than the one `before`:
+ * that may be one main saved an earlier run, and taken as read now it would make
+ * the next look like a sudden climb.
+ */
 export function recordLimits(
   histories: LimitHistories,
-  limits: AccountLimits,
+  { limits, before }: { limits: AccountLimits; before: AccountLimits | undefined },
   now: number,
 ): LimitHistories {
   const next = { ...histories };
   for (const key of Object.keys(LOOK_BACK_MS) as LimitKey[]) {
     const info = limits[key];
-    if (info) next[key] = recordSample(histories[key], info, now, LOOK_BACK_MS[key]);
+    if (!info) continue;
+    const moved = before && !sameReading(info, before[key]);
+    if (histories[key] || moved)
+      next[key] = recordSample(histories[key], info, now, LOOK_BACK_MS[key]);
   }
   return next;
 }
@@ -153,17 +162,16 @@ export function projectAverage(
   };
 }
 
-/** Each reported limit's pace as of its latest reading. */
-export function limitPaces(histories: LimitHistories, limits: AccountLimits): LimitPaces {
+/** Each reported limit's pace at `now`. */
+export function limitPaces(
+  histories: LimitHistories,
+  limits: AccountLimits,
+  now: number,
+): LimitPaces {
   const out: LimitPaces = {};
   for (const key of Object.keys(LOOK_BACK_MS) as LimitKey[]) {
     const info = limits[key];
     if (!info) continue;
-    const now = histories[key]?.samples.at(-1)?.at;
-    if (now === undefined) {
-      out[key] = { perHour: null, projection: null };
-      continue;
-    }
     const rate = ratePerHour(histories[key], now, LOOK_BACK_MS[key]);
     out[key] = {
       perHour: rate !== null && rate >= MIN_RATE ? rate : null,

@@ -239,6 +239,7 @@ describe('runtimeModule — limits', () => {
     const { bus, useRuntime, init } = await freshStores();
     const cleanup = runInit(init);
     const perHour = () => useRuntime.getState().paces.sevenDay?.perHour;
+    bus.emit('usage:rateLimits', weekly(9));
     bus.emit('usage:rateLimits', weekly(10));
     vi.advanceTimersByTime(10 * 60_000);
     bus.emit('usage:rateLimits', weekly(12));
@@ -246,6 +247,38 @@ describe('runtimeModule — limits', () => {
     vi.advanceTimersByTime(10 * 60_000);
     bus.emit('pty:statusLine', line(12));
     expect(perHour()).toBeCloseTo(6);
+    cleanup();
+  });
+});
+
+describe("runtimeModule — the reading of Dash's last run", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    resetWindow();
+  });
+
+  it('is no start for a pace, though status lines come while it stands', async () => {
+    vi.useFakeTimers({ now: 1_800_000_000_000 });
+    const weekly = (usedPercentage: number) => ({
+      sevenDay: { usedPercentage, resetsAt: 1_800_000_000 + 90 * 3600 },
+    });
+    installWindow(
+      makeElectronApiMock({
+        'events:snapshot': mockSnapshots({ 'usage:rateLimits': weekly(30) }),
+      }),
+    );
+    const { bus, useRuntime, init } = await freshStores();
+    const cleanup = runInit(init);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(useRuntime.getState().rateLimits).toEqual(weekly(30));
+
+    bus.emit('pty:statusLine', { a: { updatedAt: 1 } } as never);
+    vi.advanceTimersByTime(6 * 60_000);
+    bus.emit('usage:rateLimits', weekly(60));
+    expect(useRuntime.getState().paces.sevenDay?.perHour).toBeNull();
+    vi.advanceTimersByTime(6 * 60_000);
+    bus.emit('usage:rateLimits', weekly(61));
+    expect(useRuntime.getState().paces.sevenDay?.perHour).toBeCloseTo(10);
     cleanup();
   });
 });

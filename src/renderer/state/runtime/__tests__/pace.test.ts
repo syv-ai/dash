@@ -128,16 +128,12 @@ describe('projectAverage', () => {
 
 describe('recordLimits', () => {
   it('records each reported limit over its own window and keeps the others', () => {
-    const first = recordLimits(
-      {},
-      {
-        fiveHour: { usedPercentage: 1, resetsAt: RESETS },
-        sevenDay: { usedPercentage: 5, resetsAt: RESETS },
-      },
-      T0,
-    );
+    const at = (pct: number) => ({ usedPercentage: pct, resetsAt: RESETS });
+    const before = { fiveHour: at(0), sevenDay: at(4) };
+    const limits = { fiveHour: at(1), sevenDay: at(5) };
+    const first = recordLimits({}, { limits, before }, T0);
     const later = T0 + LOOK_BACK_MS.fiveHour + MIN;
-    const next = recordLimits(first, { fiveHour: { usedPercentage: 2, resetsAt: RESETS } }, later);
+    const next = recordLimits(first, { limits: { fiveHour: at(2) }, before: limits }, later);
     // The 5-hour reading at T0 aged out of its 30-minute window; weekly is untouched.
     expect(next.fiveHour?.samples.map((s) => s.pct)).toEqual([2]);
     expect(next.sevenDay).toBe(first.sevenDay);
@@ -145,16 +141,22 @@ describe('recordLimits', () => {
 });
 
 describe('limitPaces', () => {
-  it('reads each reported limit as of its latest reading, barometer and projection apart', () => {
+  it('reads each reported limit, barometer and projection apart', () => {
     const histories = { fiveHour: history([10, 12, 14], 10 * MIN) };
-    const paces = limitPaces(histories, {
-      fiveHour: { usedPercentage: 14, resetsAt: RESETS },
-      sevenDay: { usedPercentage: 3, resetsAt: RESETS },
-    });
+    const paces = limitPaces(
+      histories,
+      {
+        fiveHour: { usedPercentage: 14, resetsAt: RESETS },
+        sevenDay: { usedPercentage: 3, resetsAt: RESETS },
+      },
+      T0 + 20 * MIN,
+    );
     expect(paces.fiveHour?.perHour).toBeCloseTo(12);
-    // Resets 5 h after T0, read at T0 + 20 min: 20 min of the window gone.
+    // Resets 5 h after T0: 20 min of the window gone.
     expect(paces.fiveHour?.projection?.perHour).toBeCloseTo(14 / (20 / 60));
-    expect(paces.sevenDay).toEqual({ perHour: null, projection: null });
+    // No reading since Dash started: nothing to climb from, but an average so far.
+    expect(paces.sevenDay?.perHour).toBeNull();
+    expect(paces.sevenDay?.projection).not.toBeNull();
   });
 
   it('looks back 30 minutes on the 5-hour limit and an hour on the weekly', () => {
@@ -163,7 +165,8 @@ describe('limitPaces', () => {
 
   it('leaves out a barometer that is not rising, keeping the projection', () => {
     const histories = { fiveHour: history([20, 20, 20], 10 * MIN) };
-    const paces = limitPaces(histories, { fiveHour: { usedPercentage: 20, resetsAt: RESETS } });
+    const limits = { fiveHour: { usedPercentage: 20, resetsAt: RESETS } };
+    const paces = limitPaces(histories, limits, T0 + 20 * MIN);
     expect(paces.fiveHour?.perHour).toBeNull();
     expect(paces.fiveHour?.projection).not.toBeNull();
   });

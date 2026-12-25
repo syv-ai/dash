@@ -5,20 +5,22 @@ import * as path from 'path';
 
 // The account's limits from the status lines Claude Code posts, over the real hook server, to
 // what the windows are sent.
-vi.mock('electron', () => ({
+vi.mock('electron', async () => ({
   app: { getPath: () => '/tmp/dash-limit-readings-test', getLocale: () => 'en-US' },
   BrowserWindow: { getAllWindows: () => [] },
   Notification: class {
     static isSupported = () => false;
   },
+  powerMonitor: new (await import('events')).EventEmitter(),
 }));
 const broadcast = vi.hoisted(() => vi.fn());
 vi.mock('@main/utils/broadcast', () => ({ broadcast, sendTo: vi.fn() }));
 vi.mock('@main/services/session', () => ({ activityMonitor: { clearError: vi.fn() } }));
 
+import { powerMonitor } from 'electron';
 import type { RateLimits } from '@shared/rateLimits';
 import { hookServer } from '@main/services/claude';
-import { limitReadingsService } from '..';
+import { limitReadingsService, usageLimitService } from '..';
 
 const HOUR = 3600;
 const now = () => Math.floor(Date.now() / 1000);
@@ -33,9 +35,13 @@ let data: string;
 
 type Limit = [pct: number, resetsAt: number];
 /** A session's status line, as its task's hook posts it; the reading is settled after. */
-async function report(session: string, limits: { five?: Limit; week?: Limit }) {
+async function report(
+  session: string,
+  limits: { five?: Limit; week?: Limit },
+  task = `task-${session}`,
+) {
   const window = ([used_percentage, resets_at]: Limit) => ({ used_percentage, resets_at });
-  await fetch(`http://127.0.0.1:${port}/hook/context?ptyId=task-${session}`, {
+  await fetch(`http://127.0.0.1:${port}/hook/context?ptyId=${task}`, {
     method: 'POST',
     body: JSON.stringify({
       session_id: session,
@@ -48,7 +54,7 @@ async function report(session: string, limits: { five?: Limit; week?: Limit }) {
   });
   await new Promise((r) => setImmediate(r));
   // One more in the same queue: it settles after the report's own.
-  await limitReadingsService.noteLimits('settle', {});
+  await limitReadingsService.noteLimits('settle', 'settle', {});
 }
 
 const login = (accountUuid: string, organizationUuid = 'org', userRateLimitTier?: string) =>
@@ -61,6 +67,7 @@ const restartDash = () => {
   return limitReadingsService.start(data);
 };
 const week = () => limitReadingsService.get()?.sevenDay?.usedPercentage;
+const readingsFile = () => path.join(data, 'limit-readings.json');
 
 beforeAll(async () => {
   port = await hookServer.start();
@@ -69,7 +76,8 @@ beforeAll(async () => {
     isHookTarget: () => true,
     noteHookSession: () => {},
     usage: {
-      noteLimits: (id: string, limits: RateLimits) => limitReadingsService.noteLimits(id, limits),
+      noteLimits: (task: string, id: string, limits: RateLimits) =>
+        limitReadingsService.noteLimits(task, id, limits),
     },
   } as unknown as HookPorts);
 });
@@ -114,10 +122,66 @@ describe('the limits a reset lowers', () => {
   });
 });
 
+describe('the figures a process keeps under another session id', () => {
+  /** Task a's process last heard 81%; since, the limit was reset and b replied. */
+  const resetSinceA = async () => {
+    await report('a', { week: [81, WEEKLY] });
+    await report('b', {});
+    await report('b', { week: [2, WEEKLY] });
+  };
+
+  it('change nothing after /clear or /branch, over a restart of Dash, until its next reply', async () => {
+    await resetSinceA();
+    await report('cleared', { week: [81, WEEKLY] }, 'task-a');
+    expect(week()).toBe(2);
+    await restartDash();
+    await report('cleared', { week: [81, WEEKLY] }, 'task-a');
+    expect(week()).toBe(2);
+    await report('cleared', { week: [30, WEEKLY] }, 'task-a');
+    expect(week()).toBe(30);
+  });
+
+  it('change nothing after /resume of a session that last said another', async () => {
+    await report('a', { week: [70, WEEKLY] });
+    await report('later', { week: [81, WEEKLY] }, 'task-a');
+    await report('b', {});
+    await report('b', { week: [2, WEEKLY] });
+    await report('a', { week: [81, WEEKLY] }, 'task-a');
+    expect(week()).toBe(2);
+  });
+
+  it("are not a /fork copy's, which runs beside its idle parent in one task", async () => {
+    await resetSinceA();
+    await report('fork', {}, 'task-a');
+    await report('fork', { week: [9, WEEKLY] }, 'task-a');
+    await report('a', { week: [81, WEEKLY] });
+    expect(week()).toBe(9);
+  });
+});
+
+describe("a process's first reply", () => {
+  it('is believed when lower, as the process said nothing before it', async () => {
+    await report('a', { week: [81, WEEKLY] });
+    await report('new', {});
+    await report('new', { week: [2, WEEKLY] });
+    expect(week()).toBe(2);
+  });
+});
+
+describe('replies that land out of order', () => {
+  it('step the reading back by none of the few points a slower one is behind', async () => {
+    await report('slow', { week: [55, WEEKLY] });
+    await report('a', { week: [55, WEEKLY] });
+    await report('a', { week: [60, WEEKLY] });
+    await report('slow', { week: [56, WEEKLY] });
+    expect(week()).toBe(60);
+  });
+});
+
 describe('a report of unknown age', () => {
-  it("is a new session's first: taken when higher, not when lower", async () => {
+  it("is a task's first: taken when higher, not when lower", async () => {
     await report('a', { five: [5, FIVE], week: [37, WEEKLY] });
-    await report('resumed', { week: [25, WEEKLY] });
+    await report('running', { week: [25, WEEKLY] });
     expect(limitReadingsService.get()).toEqual({
       fiveHour: { usedPercentage: 5, resetsAt: FIVE },
       sevenDay: { usedPercentage: 37, resetsAt: WEEKLY },
@@ -144,6 +208,51 @@ describe('windows', () => {
     expect(limitReadingsService.get()?.fiveHour?.usedPercentage).toBe(2);
   });
 
+  it('takes no earlier window from a report that may be old', async () => {
+    await report('a', { five: [2, FIVE] });
+    await report('b', { five: [90, FIVE - HOUR] });
+    expect(limitReadingsService.get()?.fiveHour?.usedPercentage).toBe(2);
+  });
+
+  it('keeps the running window when a reply still names the one that ended', async () => {
+    await report('a', { five: [2, FIVE], week: [40, WEEKLY] });
+    await report('a', { five: [90, now() - 60], week: [41, WEEKLY] });
+    expect(limitReadingsService.get()?.fiveHour?.usedPercentage).toBe(2);
+  });
+
+  it('sends the limits again as the machine wakes, where a timer runs late', async () => {
+    await report('a', { five: [80, FIVE], week: [40, WEEKLY] });
+    broadcast.mockClear();
+    vi.useFakeTimers({ toFake: ['Date'], now: (FIVE + 60) * 1000 });
+    try {
+      powerMonitor.emit('resume');
+      expect(broadcast.mock.calls).toEqual([
+        [
+          'usage:rateLimits',
+          { fiveHour: null, sevenDay: { usedPercentage: 40, resetsAt: WEEKLY } },
+        ],
+      ]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('sends nothing once stopped, neither as a window ends nor as the machine wakes', async () => {
+    vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'], now: Date.now() });
+    try {
+      await limitReadingsService.noteLimits('task-a', 'a', {
+        fiveHour: { usedPercentage: 80, resetsAt: FIVE },
+      });
+      limitReadingsService.stop();
+      broadcast.mockClear();
+      vi.advanceTimersByTime(5 * HOUR * 1000);
+      powerMonitor.emit('resume');
+      expect(broadcast).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('reads no window that has ended', async () => {
     await report('a', { five: [80, now() - 60], week: [40, WEEKLY] });
     expect(limitReadingsService.get()).toEqual({
@@ -155,7 +264,7 @@ describe('windows', () => {
   it('tells the windows of Dash as one ends, with no session reporting', async () => {
     vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'], now: Date.now() });
     try {
-      await limitReadingsService.noteLimits('a', {
+      await limitReadingsService.noteLimits('task-a', 'a', {
         fiveHour: { usedPercentage: 80, resetsAt: FIVE },
         sevenDay: { usedPercentage: 40, resetsAt: WEEKLY },
       });
@@ -294,12 +403,52 @@ describe('accounts', () => {
   });
 });
 
-it('starts empty on a file it does not know', async () => {
-  vi.spyOn(console, 'error').mockImplementation(() => {});
+it('names the limit a hit that names none was on: the one nearest full', async () => {
+  await report('a', { five: [30, FIVE], week: [95, WEEKLY] });
+  const hit = usageLimitService.noteRateLimited('task-a', undefined);
+  usageLimitService.stop();
+  expect(hit).toMatchObject({ limit: 'sevenDay', resetsAt: WEEKLY });
+});
+
+describe('the saved readings', () => {
+  it('are neither written nor sent for a status line that says nothing new', async () => {
+    await report('a', { week: [81, WEEKLY] });
+    fs.rmSync(readingsFile());
+    broadcast.mockClear();
+    await report('a', { week: [81, WEEKLY] });
+    expect(fs.existsSync(readingsFile())).toBe(false);
+    expect(broadcast).not.toHaveBeenCalled();
+  });
+
+  it('keep no session whose windows have all ended', async () => {
+    const saved = () =>
+      Object.keys(
+        (JSON.parse(fs.readFileSync(readingsFile(), 'utf8')) as { sessions: object }).sessions,
+      );
+    await report('five', { five: [80, FIVE] });
+    await report('week', { week: [40, WEEKLY] });
+    expect(saved()).toEqual(['five', 'week']);
+    vi.useFakeTimers({ toFake: ['Date'], now: (FIVE + 60) * 1000 });
+    try {
+      await report('week', { week: [41, WEEKLY] });
+      expect(saved()).toEqual(['week']);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+
+it('starts empty on a file it does not know, and logs none of its keys', async () => {
+  const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
   limitReadingsService.stop();
-  fs.writeFileSync(path.join(data, 'limit-readings.json'), '{"accounts":[]}');
+  fs.writeFileSync(
+    readingsFile(),
+    JSON.stringify({ account: null, accounts: { 'account-key': 1 }, sessions: {} }),
+  );
   await limitReadingsService.start(data);
   expect(limitReadingsService.get()).toBeNull();
+  expect(logged).toHaveBeenCalledOnce();
+  expect(logged.mock.calls.flat().map(String).join()).not.toContain('account-key');
   await report('a', { week: [81, WEEKLY] });
   expect(week()).toBe(81);
 });
