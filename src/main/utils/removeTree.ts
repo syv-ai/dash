@@ -1,6 +1,7 @@
 import { promises as fs, type Dirent, type Stats } from 'original-fs';
 import * as path from 'path';
 import { retryWhileHeld } from '@shared/whileHeld';
+import { sideBySide } from './sideBySide';
 
 /** How many entries are deleted at once: with no more than libuv's four threads those stand idle between two. */
 const SIDE_BY_SIDE = 64;
@@ -25,30 +26,7 @@ const codeOf = (err: unknown) => (err as NodeJS.ErrnoException).code;
  *   empties the folder it points to, and it refuses read-only files.
  */
 export async function removeTree(dir: string): Promise<void> {
-  let spare = SIDE_BY_SIDE;
-
-  // Names stay bytes: Linux allows ones that aren't UTF-8, which a string can't hold.
-  const removeChildren = async (folder: Buffer): Promise<void> => {
-    const refusals: unknown[] = [];
-    const underWay = new Set<Promise<void>>();
-    for (const entry of await fs.readdir(folder, { withFileTypes: true, encoding: 'buffer' })) {
-      const removed = removeEntry(Buffer.concat([folder, SEPARATOR, entry.name]), entry).catch(
-        (err: unknown) => void refusals.push(err),
-      );
-      if (spare === 0) {
-        await removed;
-        continue;
-      }
-      spare--;
-      underWay.add(removed);
-      void removed.then(() => {
-        spare++;
-        underWay.delete(removed);
-      });
-    }
-    await Promise.all(underWay);
-    if (refusals.length > 0) throw refusals[0];
-  };
+  const forEach = sideBySide(SIDE_BY_SIDE);
 
   // Entered only once the system says it holds something: that is never so for a
   // junction, nor for a folder another volume is mounted on.
@@ -59,7 +37,11 @@ export async function removeTree(dir: string): Promise<void> {
     } catch (err) {
       if (codeOf(err) !== 'ENOTEMPTY') throw err;
     }
-    await removeChildren(folder);
+    // Names stay bytes: Linux allows ones that aren't UTF-8, which a string can't hold.
+    const entries = await fs.readdir(folder, { withFileTypes: true, encoding: 'buffer' });
+    await forEach(entries, (entry) =>
+      removeEntry(Buffer.concat([folder, SEPARATOR, entry.name]), entry),
+    );
     await fs.rmdir(folder);
   };
 

@@ -14,3 +14,4 @@ A `release-notes/<version>.md` is what the What's-new dialog shows, and the GitH
 Lengths count the text as shown, without inline code's backticks. `releaseNotes.test.ts` fails on a file that breaks any of these.
 
 - **Tasks:** On Windows deleting a task can no longer empty a folder outside it that a link in it leads to.
+- **Sessions:** On macOS and Linux a full-path link into the scratchpad still works after a fresh restart.
