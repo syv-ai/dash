@@ -21,6 +21,13 @@ describe('isExpected', () => {
   it.each([
     ['a class that says so', new Refused('no')],
     ['an aborted call', new DOMException('stop', 'AbortError')],
+    ["Monaco's cancelled call", Object.assign(new Error('Canceled'), { name: 'Canceled' })],
+    ['a refusal made of an answer', new Refused('no', { cause: coded('ENOENT') })],
+    ['a refusal of a refusal', new Refused('no', { cause: new Refused('no') })],
+    [
+      'a fetch with no network',
+      Object.assign(new TypeError('fetch failed'), { cause: coded('ENOTFOUND') }),
+    ],
     ["Node's abort code", coded('ABORT_ERR')],
     ['a file that is not there', coded('ENOENT')],
     ['a host out of reach', coded('ENOTFOUND')],
@@ -39,6 +46,11 @@ describe('isExpected', () => {
 
   it.each([
     ['a bare Error', new Error('x')],
+    ['a refusal made of a bug', new ExpectedError('no', { cause: new TypeError('x') })],
+    [
+      'a refusal of one made of what the system refused',
+      new ExpectedError('no', { cause: new ExpectedError('no', { cause: coded('EPERM') }) }),
+    ],
     ['a TypeError', new TypeError('x')],
     ['what the system refused', coded('EPERM')],
     ['a path too long', coded('ENAMETOOLONG')],

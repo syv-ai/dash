@@ -7,12 +7,13 @@ import { installErrorReporting, reportError } from '../telemetry';
 const invoke = vi.fn(async (_channel: string, _report: RendererErrorReport) => ({ success: true }));
 const reports = () => invoke.mock.calls.map(([, report]) => report);
 
+let page: EventTarget;
+const fire = (type: string, fields: object) =>
+  page.dispatchEvent(Object.assign(new Event(type), fields));
+
 beforeEach(() => {
-  vi.stubGlobal('window', {
-    electronAPI: { invoke },
-    addEventListener: vi.fn(),
-    removeEventListener: vi.fn(),
-  });
+  page = Object.assign(new EventTarget(), { electronAPI: { invoke } });
+  vi.stubGlobal('window', page);
 });
 afterEach(() => {
   invoke.mockClear();
@@ -40,4 +41,30 @@ it('reports a caught fault while installed, once however often it is caught, and
   caught('demo', new TypeError('y'));
   expect(reports()).toHaveLength(1);
   vi.restoreAllMocks();
+});
+
+it('reports a rejection nobody handled, but for a call that was given up', () => {
+  const stop = installErrorReporting();
+  fire('unhandledrejection', {
+    reason: Object.assign(new Error('Canceled'), { name: 'Canceled' }),
+  });
+  fire('unhandledrejection', { reason: new DOMException('x', 'AbortError') });
+  fire('unhandledrejection', { reason: new IpcFailure('no', 'NOT_FOUND') });
+  expect(reports()).toEqual([expect.objectContaining({ source: 'unhandledrejection' })]);
+  expect(reports()[0]!.name).toBe('IpcFailure');
+  stop();
+});
+
+it('gives the place of an error event that came without its error, and not its words', () => {
+  const stop = installErrorReporting();
+  const place = { filename: 'file:///app.asar/dist/renderer/x.js', lineno: 3, colno: 7 };
+  fire('error', { message: 'secret words', ...place });
+  expect(reports()).toEqual([
+    {
+      source: 'window',
+      name: 'Error',
+      frames: ['    at ? (file:///app.asar/dist/renderer/x.js:3:7)'],
+    },
+  ]);
+  stop();
 });

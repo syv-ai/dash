@@ -405,7 +405,7 @@ export async function getGithubPullRequestHead(
     { cwd, timeout: TIMEOUT_MS, env: process.env as Record<string, string> },
   );
   const pr = JSON.parse(stdout) as { headRefName?: string; isCrossRepository?: boolean };
-  if (!pr.headRefName) throw new Error(`gh names no head branch for PR #${prNumber}`);
+  if (!pr.headRefName) throw new ExpectedError(`gh names no head branch for PR #${prNumber}`);
   return { headRefName: pr.headRefName, fromFork: pr.isCrossRepository === true };
 }
 
@@ -481,7 +481,7 @@ export class GithubNoLinkError extends ExpectedError {
 
 /** `err` for a call that isn't tried again: a timeout says only that. */
 function withoutRetry(err: unknown): unknown {
-  return isTimeout(err) ? new Error("GitHub didn't answer in time") : err;
+  return isTimeout(err) ? new ExpectedError("GitHub didn't answer in time") : err;
 }
 
 const isTimeout = (err: unknown) => (err as { killed?: unknown } | null)?.killed === true;
@@ -502,7 +502,7 @@ export async function linkGithubBranch(
   const repoUrl = await readGithubCheckoutRepoUrl(cwd).catch((err: unknown) => {
     throw withoutRetry(err);
   });
-  if (!repoUrl) throw new Error('gh names no repository for this checkout');
+  if (!repoUrl) throw new ExpectedError('gh names no repository for this checkout');
   const ids = await ghGql(cwd, LINK_IDS_QUERY, {
     owner: '{owner}',
     repo: '{repo}',
@@ -518,7 +518,7 @@ export async function linkGithubBranch(
   const repoId = repository?.id;
   const issueId = repository?.issue?.id;
   if (!repoId || !issueId) {
-    throw new Error('Could not resolve repository or issue ID');
+    throw new ExpectedError('Could not resolve repository or issue ID');
   }
   if (CANNOT_PUSH.has(repository.viewerPermission)) throw new GithubNoPushError();
 

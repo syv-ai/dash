@@ -38,17 +38,19 @@ async function editorPath(
   let plain: boolean;
   try {
     ({ abs, plain } = deps.resolveEditorPath(task.path, named, outside, 'read'));
-  } catch {
+  } catch (err) {
     throw new ControlError(
       403,
       `${filePath} is outside the task's worktree, its scratchpad and its project's memory`,
+      undefined,
+      { cause: err },
     );
   }
   let stat: fs.Stats;
   try {
     stat = fs.statSync(abs);
-  } catch {
-    throw new ControlError(404, `no file at ${filePath}`);
+  } catch (err) {
+    throw new ControlError(404, `no file at ${filePath}`, undefined, { cause: err });
   }
   if (!stat.isFile()) throw new ControlError(400, `${filePath} is not a file`);
   if (lines && stat.size <= LARGE_FILE_BYTES) {

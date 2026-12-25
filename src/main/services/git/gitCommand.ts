@@ -51,12 +51,9 @@ export function gitRead(cwd: string, args: string[]): Promise<string> {
   return git(cwd, ['--no-optional-locks', '-c', 'diff.autoRefreshIndex=false', ...args]);
 }
 
-/** A git failure in other words, the original as its `cause`: still a `CommandError`, an answer and no fault. */
+/** A git failure in other words, the original as its `cause`: still a `CommandError`. */
 export function wrapGitError(message: string, cause: unknown): Error {
-  const err = new CommandError(message);
-  // ES2022 has Error.cause built-in, but we target ES2020 — assign manually.
-  (err as Error & { cause?: unknown }).cause = cause;
-  return err;
+  return new CommandError(message, { cause });
 }
 
 /**

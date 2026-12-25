@@ -318,7 +318,7 @@ export function registerReviewCapabilities(registry: Registry, deps: ReviewCapab
     try {
       return await call();
     } catch (err) {
-      throw new ControlError(502, `could not ${what}: ${message(err)}`);
+      throw new ControlError(502, `could not ${what}: ${message(err)}`, undefined, { cause: err });
     }
   }
 

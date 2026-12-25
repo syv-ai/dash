@@ -288,6 +288,18 @@ describe('boot', () => {
     expect(log.slice(2)).toEqual(['stop c', 'stop a']);
   });
 
+  it('boots with the platform first, which reports a caught fault from then on', async () => {
+    const telemetryException = vi.fn((_report: unknown) => Promise.resolve({ success: true }));
+    installWindow({}, { 'telemetry:exception': telemetryException });
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const { boot, BOOT_ORDER } = await freshBoot();
+    const { caught } = await import('@shared/caught');
+    const stop = boot(BOOT_ORDER.slice(0, 1));
+    caught('demo', new TypeError('x'));
+    expect(telemetryException).toHaveBeenCalledWith(expect.objectContaining({ source: 'demo' }));
+    stop();
+  });
+
   it('an init that throws half way leaves nothing behind', async () => {
     installWindow();
     const { boot, startedModules } = await freshBoot();

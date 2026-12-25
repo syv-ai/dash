@@ -122,6 +122,7 @@ export class TaskSettingsError extends IpcError {
     super(
       `Dash couldn't write this task's session settings (${cause instanceof Error ? cause.message : String(cause)}), so its session wasn't started.`,
       'UNAVAILABLE',
+      { cause },
     );
     this.name = 'TaskSettingsError';
   }

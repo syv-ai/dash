@@ -6,6 +6,7 @@ import { isAppOnScreen } from '@main/utils/appWindow';
 import { IpcError } from '@main/utils/errors';
 import { broadcast } from '@main/utils/broadcast';
 import type { SupervisorSession } from '@shared/supervisor';
+import { ExpectedError } from '@shared/caught';
 import {
   findClaudePath,
   claudeConfigDir,
@@ -68,14 +69,15 @@ export interface DispatchOptions extends DispatchArgsOptions {
 }
 
 /** `claude --bg` started no session. `UNAVAILABLE` over IPC, answered rather
- *  than reported: its message carries Claude Code's output, which the pane
- *  shows and no exception report may hold. */
+ *  than reported unless its cause is a fault (a spawn that was refused): its
+ *  message carries Claude Code's output, which the pane shows. */
 export class DispatchError extends IpcError {
   constructor(
     message: string,
     readonly output: string,
+    options?: { cause?: unknown },
   ) {
-    super(message, 'UNAVAILABLE');
+    super(message, 'UNAVAILABLE', options);
     this.name = 'DispatchError';
   }
 }
@@ -124,7 +126,7 @@ class SupervisorServiceImpl extends EventEmitter {
   ): Promise<{ stdout: string; stderr: string }> {
     const claudePath = await findClaudePath();
     if (!claudePath) {
-      throw new Error(
+      throw new ExpectedError(
         'Claude CLI not found. Install with: npm install -g @anthropic-ai/claude-code',
       );
     }
@@ -168,6 +170,7 @@ class SupervisorServiceImpl extends EventEmitter {
         throw new DispatchError(
           `claude --bg failed: ${output.trim() || e.message || String(err)}`,
           output,
+          { cause: err },
         );
       }
       // Non-zero exit, but the job was created.
@@ -243,7 +246,7 @@ class SupervisorServiceImpl extends EventEmitter {
    *  means there are none. */
   async listAll(): Promise<SupervisorSession[]> {
     const rows = await this.readListing({ all: true });
-    if (!rows) throw new Error('claude agents printed no listing');
+    if (!rows) throw new ExpectedError('claude agents printed no listing');
     return rows;
   }
 
@@ -490,7 +493,7 @@ class SupervisorServiceImpl extends EventEmitter {
       try {
         const rows = await this.readListing({ all: true });
         // The catch keeps the last rows: no listing doesn't mean no sessions.
-        if (!rows) throw new Error('the output is not a listing');
+        if (!rows) throw new ExpectedError('the output is not a listing');
         const changed = !this.listed || !sameSessions(this.lastRows, rows);
         this.listed = true;
         this.lastRows = rows;

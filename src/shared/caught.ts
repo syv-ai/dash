@@ -3,8 +3,16 @@
  * processes may use it, Dash's git process included.
  */
 
-/** A refusal, or a state of the world, known to the code that throws it: never an error report. */
-export class ExpectedError extends Error {}
+/** A refusal, or a state of the world, known to the code that throws it: no
+ *  error report, unless the `cause` it was made of is a fault. */
+export class ExpectedError extends Error {
+  declare readonly cause?: unknown;
+
+  constructor(message?: string, { cause }: { cause?: unknown } = {}) {
+    super(message);
+    if (cause !== undefined) this.cause = cause;
+  }
+}
 
 /** Takes a fault: `where` in the code it was caught, and the error. */
 export type FaultSink = (where: string, error: unknown) => void;
@@ -32,19 +40,27 @@ const ABSENT_OR_OFFLINE: ReadonlySet<unknown> = new Set([
   'EHOSTUNREACH',
 ]);
 
+/** Whether an error says its caller gave up on the call (Monaco's is `Canceled`). */
+export function isAborted(error: unknown): boolean {
+  if (typeof error !== 'object' || error === null) return false;
+  const { name, code } = error as Record<string, unknown>;
+  return name === 'AbortError' || name === 'Canceled' || code === 'ABORT_ERR';
+}
+
 /**
  * Whether an error is an answer rather than a fault in Dash: its class says so
- * (`ExpectedError`), its caller gave up, a program Dash ran failed, something
+ * (`ExpectedError`, as far as its cause does), its caller gave up, a program Dash ran failed, something
  * is absent or offline, or text from outside did not parse. The one place that
  * decides it: a catch never tests an error to choose whether to report it.
  */
 export function isExpected(error: unknown): boolean {
-  if (error instanceof ExpectedError || error instanceof SyntaxError) return true;
+  if (error instanceof SyntaxError || isAborted(error)) return true;
   if (typeof error !== 'object' || error === null) return false;
-  const { name, code, killed, signal, cmd } = error as Record<string, unknown>;
+  const { code, killed, signal, cmd, cause } = error as Record<string, unknown>;
+  if (error instanceof ExpectedError) return cause === undefined || isExpected(cause);
+  // `fetch` says it couldn't reach a host with a TypeError, the reason its cause.
+  if (error instanceof TypeError && cause !== undefined) return isExpected(cause);
   return (
-    name === 'AbortError' ||
-    code === 'ABORT_ERR' ||
     code === 'ERR_INVALID_URL' ||
     ABSENT_OR_OFFLINE.has(code) ||
     // A child process's exit code. Its own property: a DOMException (a full

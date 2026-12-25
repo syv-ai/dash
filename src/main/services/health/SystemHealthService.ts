@@ -632,7 +632,9 @@ class SystemHealthServiceImpl {
       return await supervisorService.listAll();
     } catch (err) {
       console.warn('[SystemHealth] listing the sessions failed:', err);
-      throw new IpcError("Dash could not read Claude Code's sessions; try again", 'UNAVAILABLE');
+      throw new IpcError("Dash could not read Claude Code's sessions; try again", 'UNAVAILABLE', {
+        cause: err,
+      });
     }
   }
 

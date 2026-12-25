@@ -2,6 +2,7 @@ import type { PrProvider } from '@shared/pr';
 import type { Project } from '@shared/types';
 import { forgeAccessFor, type ForgeAccessOptions } from '@main/services/forge';
 import { parseAdoRemote, providerForRemote } from '@shared/urls';
+import { ExpectedError } from '@shared/caught';
 import { githubProvider } from './github';
 import { adoProvider } from './ado';
 import type { PrContext, ForgeProvider } from './types';
@@ -43,7 +44,7 @@ export function prContextWith(
   const ctx: PrContext = { cwd, projectId, remote };
   if (forge.provider === 'ado') {
     const repository = remote ? parseAdoRemote(remote)?.repository : undefined;
-    if (!repository) throw new Error('Could not determine repository from remote');
+    if (!repository) throw new ExpectedError('Could not determine repository from remote');
     ctx.ado = { ...forge.access, repository };
   }
   return { provider, adapter: adapters[provider], ctx };

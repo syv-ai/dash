@@ -1,4 +1,4 @@
-import { setFaultSink } from '@shared/caught';
+import { isAborted, setFaultSink } from '@shared/caught';
 import { errorParts, type RendererErrorReport } from '@shared/telemetry';
 import { ipc } from './ipc';
 
@@ -44,13 +44,22 @@ export function reportError(source: string, error: unknown): void {
  */
 const RESIZE_OBSERVER_LOOP = /^ResizeObserver loop/;
 
+/** An `error` event that came without its error, as one with the event's place for its only frame. */
+function eventError({ filename, lineno, colno }: ErrorEvent): Error {
+  const error = new Error();
+  error.stack = `Error\n    at ? (${filename}:${lineno}:${colno})`;
+  return error;
+}
+
 /** Report the renderer's uncaught errors, unhandled rejections and caught faults (`caught`), until the returned stop. */
 export function installErrorReporting(): () => void {
   const onError = (e: ErrorEvent) => {
     if (!e.error && RESIZE_OBSERVER_LOOP.test(e.message)) return;
-    reportError('window', e.error ?? e.message);
+    reportError('window', e.error ?? eventError(e));
   };
-  const onRejection = (e: PromiseRejectionEvent) => reportError('unhandledrejection', e.reason);
+  const onRejection = (e: PromiseRejectionEvent) => {
+    if (!isAborted(e.reason)) reportError('unhandledrejection', e.reason);
+  };
   window.addEventListener('error', onError);
   window.addEventListener('unhandledrejection', onRejection);
   setFaultSink(reportError);

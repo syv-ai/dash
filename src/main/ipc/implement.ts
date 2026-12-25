@@ -22,8 +22,8 @@ type Listener = (event: IpcMainEvent, args: unknown[]) => void;
  * Through `ipcMain.handle`, so `instrumentIpc` wraps it. A bad argument answers
  * `{ success: false, code: 'VALIDATION' }` without running `answer`, and a throw
  * answers through `errorResponse`, never a rejected invoke: an `IpcError` as its
- * coded failure, anything else as `UNKNOWN`; a fault (`isExpected`) also goes to
- * the exception sink.
+ * coded failure, anything else as `UNKNOWN`; a fault (`isExpected`), an
+ * `IpcError`'s cause too, also goes to the exception sink.
  */
 export function handleChannel(
   channel: string,
@@ -36,7 +36,7 @@ export function handleChannel(
     } catch (error) {
       // Not `caught`, which has no place for the channel a report names.
       const fault = !isExpected(error);
-      if (!(error instanceof IpcError)) {
+      if (fault || !(error instanceof IpcError)) {
         console.error(`${fault ? '[fault] ' : ''}[ipc] ${channel} failed:`, error);
       }
       if (fault) reportIpcException(error, channel, raw);
@@ -45,14 +45,16 @@ export function handleChannel(
   });
 }
 
-/** Through `ipcMain.on`. With no caller to answer, a bad argument is logged and the message dropped. */
+/** Through `ipcMain.on`. With no caller to answer, a bad argument drops the message, and is
+ *  reported: only Dash's own renderer sends, so it is a fault whatever its class. */
 function listenChannel(channel: string, schemas: readonly z.ZodType[], listener: Listener): void {
   ipcMain.on(channel, (event, ...raw: unknown[]) => {
     let args: unknown[];
     try {
       args = parseArgs(channel, schemas, raw);
     } catch (error) {
-      caught('ipc.argument', error, `dropping ${channel}`);
+      console.error(`[fault] [ipc] dropping ${channel}:`, error);
+      reportIpcException(error, channel, raw);
       return;
     }
     listener(event, args);

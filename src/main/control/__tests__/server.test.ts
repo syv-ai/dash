@@ -65,12 +65,15 @@ beforeEach(async () => {
     defineCapability({
       name: 'echo.break',
       summary: 'Fail as asked',
-      input: z.object({ how: z.enum(['bug', 'refusal', 'bug later']) }),
+      input: z.object({ how: z.enum(['bug', 'refusal', 'refusal of a bug', 'bug later']) }),
       callers: ['orchestrator'],
       readOnly: false,
       stream: true,
       handler: async (_ctx, { how }, stream) => {
         if (how === 'refusal') throw new ControlError(409, 'not now');
+        if (how === 'refusal of a bug') {
+          throw new ControlError(404, 'none', undefined, { cause: new TypeError('a bug') });
+        }
         if (how === 'bug later') stream.emit({ n: 0 });
         throw new TypeError('a bug');
       },
@@ -264,9 +267,11 @@ describe('ControlServer', () => {
     expect(faults).not.toHaveBeenCalled();
     expect((await broken('bug')).status).toBe(500);
     await (await broken('bug later')).text();
+    expect((await broken('refusal of a bug')).status).toBe(404);
     expect(faults.mock.calls).toEqual([
       ['control.capability', expect.any(TypeError)],
       ['control.capability', expect.any(TypeError)],
+      ['control.capability', expect.any(ControlError)],
     ]);
     setFaultSink(null);
     error.mockRestore();

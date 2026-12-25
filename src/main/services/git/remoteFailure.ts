@@ -2,6 +2,7 @@ import { maskCredentials } from '@shared/maskCredentials';
 import type { FixPage } from '@shared/fixPages';
 import { IpcError } from '@main/utils/errors';
 import { trim } from '@shared/trimChars';
+import { ExpectedError } from '@shared/caught';
 import { gitStderr, gitWords } from './gitStderr';
 
 /** Why git couldn't reach or use a remote, as far as its stderr tells. */
@@ -209,14 +210,24 @@ export function remoteFailure(err: unknown, ctx: RemoteContext = {}): RemoteFail
   return line ? { kind: 'other', message: line } : null;
 }
 
-/** `err` with every message and stream on it masked: a `cause` may be logged or reported. */
+/** `err` with every message and stream on it masked, as a `cause` may be logged,
+ *  and still an answer or a fault as `err` is (`isExpected`). */
 function maskedCause(err: unknown): unknown {
   if (!(err instanceof Error)) return typeof err === 'string' ? maskCredentials(err) : err;
-  const copy = new Error(maskCredentials(err.message));
+  const { cause, cmd, stderr, stdout, code, killed, signal } = err as Partial<
+    Record<'cause' | 'cmd' | 'stderr' | 'stdout' | 'code' | 'killed' | 'signal', unknown>
+  >;
+  const message = maskCredentials(err.message);
+  const copy =
+    err instanceof ExpectedError
+      ? new ExpectedError(message, { cause: maskedCause(cause) })
+      : new Error(message);
   copy.name = err.name;
   copy.stack = err.stack && maskCredentials(err.stack);
-  const { cmd, stderr, stdout } = err as { cmd?: unknown; stderr?: unknown; stdout?: unknown };
   return Object.assign(copy, {
+    ...Object.fromEntries(
+      Object.entries({ code, killed, signal }).filter(([, value]) => value !== undefined),
+    ),
     ...(typeof cmd === 'string' ? { cmd: maskCredentials(cmd) } : {}),
     ...(typeof stderr === 'string' ? { stderr: maskCredentials(stderr) } : {}),
     ...(typeof stdout === 'string' ? { stdout: maskCredentials(stdout) } : {}),
@@ -233,10 +244,9 @@ export class RemoteError extends IpcError {
   readonly failure: RemoteFailure | null;
 
   constructor(message: string, failure: RemoteFailure | null, cause?: unknown) {
-    super(message, 'REMOTE', { link: failure?.link });
+    super(message, 'REMOTE', { link: failure?.link, cause: maskedCause(cause) });
     this.name = 'RemoteError';
     this.failure = failure;
-    if (cause !== undefined) (this as Error & { cause?: unknown }).cause = maskedCause(cause);
   }
 
   /** "`what`: why", from git's error `err`. */

@@ -19,6 +19,7 @@ import { reviewVerdict, type ReviewVerdict } from '@shared/prVerdict';
 import { quoteReply, type GeneralReplyTarget } from '@shared/prGeneralReply';
 import { FORGE_CAPABILITIES } from '@shared/forgeCapabilities';
 import { isFileComment } from '@shared/diffComments';
+import { ExpectedError } from '@shared/caught';
 import {
   fetchGithubPullRequestBranch,
   getGithubFailedChecks,
@@ -508,7 +509,12 @@ async function posting(what: string, body: string, step: () => Promise<unknown>)
   } catch (err) {
     const text = body.replace(/\s+/g, ' ').trim();
     const quote = text.length > 40 ? `${text.slice(0, 40)}…` : text;
-    throw new Error(`${what} ("${quote}"): ${err instanceof Error ? err.message : String(err)}`);
+    throw new ExpectedError(
+      `${what} ("${quote}"): ${err instanceof Error ? err.message : String(err)}`,
+      {
+        cause: err,
+      },
+    );
   }
 }
 
@@ -655,7 +661,7 @@ export function makeGithubProvider(
   const fetchDetails = async (ctx: PrContext, number: number) => {
     const data = await ghCall(ctx, () => gql(ctx.cwd, PR_REVIEW_QUERY, repoVars(number)));
     const pr = pick(data, 'repository', 'pullRequest') as Node | undefined;
-    if (!pr) throw new Error(`PR #${number} not found`);
+    if (!pr) throw new ExpectedError(`PR #${number} not found`);
     const viewer = str(pick(data, 'viewer', 'login'));
     return { details: githubDetailsFrom(pr, { number, viewer }), baseTip: str(pr.baseRefOid) };
   };
@@ -704,7 +710,7 @@ export function makeGithubProvider(
     async reply(ctx, number, threadId, body) {
       const data = await ghCall(ctx, () => gql(ctx.cwd, THREAD_ROOT_QUERY, { thread: threadId }));
       const root = num(nodes(pick(data, 'node', 'comments'))[0]?.databaseId);
-      if (root === null) throw new Error('The thread has no comment to reply to');
+      if (root === null) throw new ExpectedError('The thread has no comment to reply to');
       const req = githubReplyRequest(number, root, body);
       return postReply(ctx, req);
     },
@@ -719,7 +725,7 @@ export function makeGithubProvider(
     },
 
     async react(ctx, _number, commentId, content, on) {
-      if (content === 'LIKE') throw new Error('GitHub has no "like" reaction');
+      if (content === 'LIKE') throw new ExpectedError('GitHub has no "like" reaction');
       const req = githubReactionRequest(commentId, content, on);
       await ghCall(ctx, () => gql(ctx.cwd, req.query, req.vars));
     },
@@ -727,7 +733,7 @@ export function makeGithubProvider(
     async head(ctx, number) {
       const data = await ghCall(ctx, () => gql(ctx.cwd, HEAD_QUERY, repoVars(number)));
       const head = str(pick(data, 'repository', 'pullRequest', 'headRefOid'));
-      if (!head) throw new Error(`PR #${number} not found`);
+      if (!head) throw new ExpectedError(`PR #${number} not found`);
       return head;
     },
 
@@ -737,7 +743,7 @@ export function makeGithubProvider(
         const vars = { ...repoVars(number), ...(after ? { after } : {}) };
         const data = await ghCall(ctx, () => gql(ctx.cwd, THREAD_IDS_QUERY, vars));
         const pr = pick(data, 'repository', 'pullRequest') as Node | undefined;
-        if (!pr) throw new Error(`PR #${number} not found`);
+        if (!pr) throw new ExpectedError(`PR #${number} not found`);
         const thread = nodes(pr.reviewThreads).find((t) => threadMatches(t, ref));
         if (thread) return str(thread.id);
         const page = pick(pr, 'reviewThreads', 'pageInfo') as Node | undefined;
@@ -767,7 +773,7 @@ export function makeGithubProvider(
       try {
         const data = await gql(ctx.cwd, PR_ID_QUERY, repoVars(number));
         const pr = pick(data, 'repository', 'pullRequest') as Node | undefined;
-        if (!pr) throw new Error(`PR #${number} not found`);
+        if (!pr) throw new ExpectedError(`PR #${number} not found`);
         if (nodes(pr.reviews).length > 0)
           return { postedDraftIds: [], error: { kind: 'pending-review' } };
 

@@ -110,6 +110,21 @@ describe('implement', () => {
     error.mockRestore();
   });
 
+  it('answers an IpcError made of a fault with its code, and reports it', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const refused = new IpcError('not written', 'UNAVAILABLE', { cause: new TypeError('x') });
+    handlers['test:clear'].mockImplementationOnce(() => {
+      throw refused;
+    });
+    expect(await call('test:clear')).toEqual({
+      success: false,
+      error: 'not written',
+      code: 'UNAVAILABLE',
+    });
+    expect(sink.exception).toHaveBeenCalledWith(refused, 'test:clear');
+    error.mockRestore();
+  });
+
   it('answers a program that failed as UNKNOWN, counted and logged, with no exception', async () => {
     const error = vi.spyOn(console, 'error').mockImplementation(() => {});
     const failed = new CommandError('fatal: no such ref');
@@ -123,17 +138,14 @@ describe('implement', () => {
     error.mockRestore();
   });
 
-  it('hands a send its parsed argument, and drops and logs a bad one', () => {
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+  it('hands a send its parsed argument, and drops and reports a bad one', () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
     listeners.get('test:push')!({} as IpcMainEvent, { on: true, extra: 1 });
     expect(handlers['test:push']).toHaveBeenCalledWith({}, { on: true });
     listeners.get('test:push')!({} as IpcMainEvent, { on: 'yes' });
     expect(handlers['test:push']).toHaveBeenCalledOnce();
-    expect(warn).toHaveBeenCalledWith(
-      expect.stringContaining('dropping test:push'),
-      expect.any(IpcError),
-    );
-    warn.mockRestore();
+    expect(sink.exception.mock.calls).toEqual([[expect.any(IpcError), 'test:push']]);
+    error.mockRestore();
   });
 
   it('reports a send handler that throws or rejects, and keeps listening', async () => {

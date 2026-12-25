@@ -1,3 +1,4 @@
+import { isExpected } from '@shared/caught';
 import { describe, it, expect } from 'vitest';
 import { CommandError, errorResponse, IpcError } from '@main/utils/errors';
 import { RemoteError, remoteFailure } from '../remoteFailure';
@@ -235,12 +236,14 @@ describe('RemoteError', () => {
     expect(cause.cmd).toBe('git clone https://***@dev.azure.com/o/p');
   });
 
-  it("keeps a git failure's name on its cause, by which telemetry withholds git's words", () => {
-    const git = Object.assign(new CommandError("fatal: couldn't find remote ref secret-plan"), {
-      stderr: "fatal: couldn't find remote ref secret-plan\n",
-    });
-    const { cause } = RemoteError.of('Could not fetch', git) as { cause?: unknown };
-    expect(cause).toMatchObject({ name: 'CommandError' });
+  it('is an answer when git failed or was stopped, and a fault when Dash did', () => {
+    const of = (err: unknown) => isExpected(RemoteError.of('Could not fetch', err));
+    const words = new CommandError("fatal: couldn't find remote ref x");
+    expect(of(words)).toBe(true);
+    expect(of(Object.assign(new Error('failed'), { code: 128 }))).toBe(true);
+    expect(of(Object.assign(new Error('too long'), { killed: true }))).toBe(true);
+    expect(of(Object.assign(new Error('spawn git EPERM'), { code: 'EPERM' }))).toBe(false);
+    expect(of(new CommandError('no', { cause: new TypeError('a bug') }))).toBe(false);
   });
 
   it('takes no link but a fix page', () => {

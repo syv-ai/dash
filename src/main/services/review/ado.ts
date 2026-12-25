@@ -55,6 +55,7 @@ import {
   type DiffCommentLines,
   type NoLines,
 } from '@shared/diffComments';
+import { ExpectedError } from '@shared/caught';
 import type { ForgeDetails, ForgeReview, PrContext, ForgeProvider } from './types';
 
 const execFileAsync = promisify(execFile);
@@ -168,11 +169,12 @@ export function latestIteration(iterations: unknown): {
   base: string;
 } {
   const its = list<RawIteration>(iterations).filter((i) => typeof i.id === 'number');
-  if (its.length === 0) throw new Error('The pull request has no iterations');
+  if (its.length === 0) throw new ExpectedError('The pull request has no iterations');
   const last = its.reduce((a, b) => (b.id! > a.id! ? b : a));
   const head = last.sourceRefCommit?.commitId;
   const base = last.commonRefCommit?.commitId;
-  if (!head || !base) throw new Error("The pull request's latest iteration names no commits");
+  if (!head || !base)
+    throw new ExpectedError("The pull request's latest iteration names no commits");
   return { id: last.id!, head, base };
 }
 
@@ -327,7 +329,7 @@ export function adoRootCommentId(thread: unknown): number {
   );
   const roots = comments.filter((c) => !c.parentCommentId);
   const ids = (roots.length > 0 ? roots : comments).map((c) => c.id!);
-  if (ids.length === 0) throw new Error('The thread has no comment to reply to');
+  if (ids.length === 0) throw new ExpectedError('The thread has no comment to reply to');
   return Math.min(...ids);
 }
 
@@ -618,7 +620,7 @@ export const adoSummaryBody = (body: string) => ({
 export function adoCommentRef(commentId: string): { threadId: string; commentId: string } {
   const [tid, cid, ...rest] = commentId.split(':');
   if (!tid || !cid || rest.length > 0 || !/^\d+$/.test(tid) || !/^\d+$/.test(cid))
-    throw new Error(`Not an Azure DevOps comment id: ${commentId}`);
+    throw new ExpectedError(`Not an Azure DevOps comment id: ${commentId}`);
   return { threadId: tid, commentId: cid };
 }
 
@@ -732,7 +734,7 @@ const ROW_FACTS_CONCURRENCY = 4;
 const ROW_FACTS_TTL_MS = 60_000;
 
 function adoOf(ctx: PrContext): NonNullable<PrContext['ado']> {
-  if (!ctx.ado) throw new Error('Azure DevOps not configured');
+  if (!ctx.ado) throw new ExpectedError('Azure DevOps not configured');
   return ctx.ado;
 }
 
@@ -1138,7 +1140,7 @@ export function makeAdoProvider(deps: AdoDeps = defaultDeps): ForgeProvider {
       reply(ctx, number, adoCommentRef(to.id).threadId, body),
 
     async react(ctx, number, commentId, content: PrReactionContent, on) {
-      if (content !== 'LIKE') throw new Error('Azure DevOps has only likes');
+      if (content !== 'LIKE') throw new ExpectedError('Azure DevOps has only likes');
       const req = adoLikeRequest(prPath(ctx, number), commentId, on);
       await deps.request(adoOf(ctx), req.path, { method: req.method });
     },
@@ -1153,7 +1155,7 @@ export function makeAdoProvider(deps: AdoDeps = defaultDeps): ForgeProvider {
     async head(ctx, number) {
       const at = `${prPath(ctx, number)}/iterations`;
       const { head } = latestIteration(await deps.request(adoOf(ctx), at));
-      if (!head) throw new Error(`PR #${number} has no head commit`);
+      if (!head) throw new ExpectedError(`PR #${number} has no head commit`);
       return head;
     },
 

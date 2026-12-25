@@ -8,7 +8,8 @@ import { ExpectedError } from '../../shared/caught';
 /**
  * A known refusal, answered to the renderer as an `IpcFailure` with its code
  * (and `data`, for a channel whose coded failure carries some) rather than
- * reported as an exception.
+ * reported as an exception. One made of another error takes it as `cause`,
+ * which is reported when it is a fault.
  */
 export class IpcError extends ExpectedError {
   readonly code: IpcErrorCode;
@@ -17,8 +18,12 @@ export class IpcError extends ExpectedError {
   /** What the channel's coded failure carries (see `IpcResponse`'s `Coded`). */
   readonly data?: unknown;
 
-  constructor(message: string, code: IpcErrorCode, extra: { link?: FixPage; data?: unknown } = {}) {
-    super(message);
+  constructor(
+    message: string,
+    code: IpcErrorCode,
+    extra: { link?: FixPage; data?: unknown; cause?: unknown } = {},
+  ) {
+    super(message, extra);
     this.name = 'IpcError';
     this.code = code;
     if (extra.link) this.link = extra.link;
@@ -31,8 +36,8 @@ export class IpcError extends ExpectedError {
  * Dash's for them.
  */
 export class CommandError extends ExpectedError {
-  constructor(message: string) {
-    super(message);
+  constructor(message: string, options?: { cause?: unknown }) {
+    super(message, options);
     this.name = 'CommandError';
   }
 }
