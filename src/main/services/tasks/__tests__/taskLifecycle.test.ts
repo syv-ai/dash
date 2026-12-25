@@ -853,6 +853,7 @@ describe.each([
     health.sessionProcesses.mockReset().mockResolvedValue(started);
     health.endSurvivors.mockClear();
     vi.spyOn(console, 'warn').mockImplementation(() => {});
+    vi.spyOn(console, 'error').mockImplementation(() => {});
   });
 
   it('is read twice while the session runs, and ended once it has stopped', async () => {
@@ -882,8 +883,8 @@ describe.each([
     endsSession.mockClear();
     await run();
     expect(endsSession).toHaveBeenCalledOnce();
-    expect(console.warn).toHaveBeenCalledWith(
-      expect.stringContaining("could not read the session's processes"),
+    expect(console.error).toHaveBeenCalledWith(
+      expect.stringContaining("the session's processes were not read"),
       expect.any(Error),
     );
     expect(toasts.mock.calls).toEqual([

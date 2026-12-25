@@ -1,5 +1,6 @@
 import { promises as fs } from 'fs';
 import * as path from 'path';
+import { caught } from '@shared/caught';
 import {
   CONTENT_MAX_FILES,
   CONTENT_MAX_MATCHES,
@@ -226,7 +227,8 @@ async function readText(abs: string, realRoot: string): Promise<string | null> {
     const bytes = await fs.readFile(real);
     if (bytes.subarray(0, BINARY_SNIFF_BYTES).includes(0)) return null;
     return bytes.toString('utf8');
-  } catch {
+  } catch (err) {
+    caught('contentSearch.read', err);
     return null;
   }
 }

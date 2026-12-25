@@ -1,4 +1,5 @@
 import { GIT_LOCAL_TIMEOUT_MS, runGit, type RunGit } from './gitCommand';
+import { caught } from '@shared/caught';
 import type { CheckoutVsHead, PrFile } from '@shared/pr';
 import { prTaskBranch } from '@shared/prBranch';
 import { gitStderr } from './gitStderr';
@@ -217,7 +218,8 @@ export async function localDiffStat(
     const out = await run(cwd, ['diff', '--shortstat', `${base}...${head}`], GIT_LOCAL_TIMEOUT_MS);
     const count = (what: string) => Number(new RegExp(`(\\d+) ${what}`).exec(out)?.[1] ?? 0);
     return { additions: count('insertion'), deletions: count('deletion') };
-  } catch {
+  } catch (err) {
+    caught('localCommits.diffStat', err);
     return null;
   }
 }
@@ -327,7 +329,8 @@ export async function checkoutVsHead(
     ]);
     const [behind = 0, ahead = 0] = counts.trim().split(/\s+/).map(Number);
     return { atHead: sha.trim() === head, ahead, behind };
-  } catch {
+  } catch (err) {
+    caught('localCommits.vsHead', err);
     return null;
   }
 }

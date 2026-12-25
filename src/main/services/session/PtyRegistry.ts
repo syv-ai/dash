@@ -1,5 +1,6 @@
 import type { IPty } from 'node-pty';
 import type { WebContents } from 'electron';
+import { caught } from '@shared/caught';
 import { sendTo } from '@main/utils/broadcast';
 import { gracefulKillProc, type EndSignal } from './ptyKill';
 import { createOutputBatcher, type OutputBatcher } from './ptyOutputBatcher';
@@ -135,11 +136,13 @@ function persistMirrorSync(id: string, mirror: TerminalMirror): void {
     const { cols, rows } = mirror.dims();
     terminalSnapshotService
       .saveSnapshot(id, { version: 1, createdAt: new Date().toISOString(), cols, rows, data })
-      .catch(() => {
+      .catch((err: unknown) => {
         // Persistence is best-effort (also: no `app` under test env).
+        caught('ptyRegistry.saveSnapshot', err);
       });
-  } catch {
+  } catch (err) {
     // Persistence is best-effort.
+    caught('ptyRegistry.persistMirror', err);
   }
 }
 

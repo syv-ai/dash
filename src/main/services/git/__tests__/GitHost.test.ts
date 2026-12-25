@@ -86,7 +86,7 @@ describe('GitHost', () => {
   });
 
   it('runs git in-process for the rest of the run once two hosts in a row die unanswered', async () => {
-    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const info = vi.spyOn(console, 'info').mockImplementation(() => {});
     const { gitHost, children, fellBack } = host();
     for (let i = 0; i < 2; i++) {
       const run = gitHost.exec(['status'], opts);
@@ -97,9 +97,9 @@ describe('GitHost', () => {
     const inProcess = await gitHost.exec(['rev-parse', '--git-dir'], opts).catch((e: unknown) => e);
     expect(children).toHaveLength(2);
     expect(isGitHostLost(inProcess)).toBe(false);
-    expect(error).toHaveBeenCalledTimes(1);
+    expect(info).toHaveBeenCalledTimes(1);
     expect(fellBack).toHaveBeenCalledTimes(1);
-    error.mockRestore();
+    info.mockRestore();
   });
 
   it('keeps hosting after a host that had answered dies', async () => {

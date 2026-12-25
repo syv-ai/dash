@@ -5,6 +5,7 @@ import { app } from 'electron';
 import type { EventEmitter } from 'events';
 import { writeFileAtomic } from '@main/utils/atomicWrite';
 import { sourceFileHook } from '@main/utils/envFileHook';
+import { caught } from '@shared/caught';
 import type { ActivityInfo } from '@shared/activity';
 import { activityEvents, activityMonitor, type ActivityEventMap } from './ActivityMonitor';
 import { cpuBudget, cpuBudgetScript, tasksMidTurn } from './cpuBudget';
@@ -94,7 +95,7 @@ export class CpuBudgetService {
       writeFileAtomic(file, cpuBudgetScript(budget));
       this.written = budget;
     } catch (err) {
-      console.error('[CpuBudget] writing the budget failed:', err);
+      caught('cpuBudget.write', err, 'the budget was not written');
     }
   }
 }

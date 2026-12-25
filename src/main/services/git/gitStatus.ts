@@ -3,6 +3,7 @@ import { join } from 'path';
 import { parseNumstat } from './commitHistory';
 import { getCurrentBranch } from './gitBranches';
 import { git, gitRead } from './gitCommand';
+import { caught } from '@shared/caught';
 import type {
   FileChange,
   FileChangeStatus,
@@ -278,7 +279,8 @@ export async function getGitUpstream(cwd: string, branch: string): Promise<GitUp
       `refs/heads/${branch}`,
     ]);
     return parseUpstream(out);
-  } catch {
+  } catch (err) {
+    caught('gitStatus.upstream', err);
     return null;
   }
 }
@@ -292,7 +294,8 @@ export async function getUpstreamCommits(cwd: string): Promise<UpstreamCommits> 
       git(cwd, ['rev-parse', '@{upstream}']),
     ]);
     return { unpushed: unpushed.split('\n').filter(Boolean), upstreamHead: head.trim() };
-  } catch {
+  } catch (err) {
+    caught('gitStatus.upstreamCommits', err);
     return { unpushed: [], upstreamHead: null };
   }
 }
@@ -340,8 +343,9 @@ async function enrichUntrackedLineCounts(cwd: string, files: FileChange[]): Prom
         }
         if (buffer.length > 0 && buffer[buffer.length - 1] !== 0x0a) count++;
         file.additions = count;
-      } catch {
+      } catch (err) {
         // File vanished, unreadable, or permission denied — leave 0.
+        caught('gitStatus.untrackedLines', err);
       }
     }),
   );
@@ -350,8 +354,14 @@ async function enrichUntrackedLineCounts(cwd: string, files: FileChange[]): Prom
 async function enrichWithNumstat(cwd: string, files: FileChange[]): Promise<void> {
   // Staged and unstaged numstat; both only read, so they run side by side.
   const [stagedOut, unstagedOut] = await Promise.all([
-    gitRead(cwd, ['diff', '--cached', '--numstat']).catch(() => ''),
-    gitRead(cwd, ['diff', '--numstat']).catch(() => ''),
+    gitRead(cwd, ['diff', '--cached', '--numstat']).catch((err: unknown) => {
+      caught('gitStatus.stagedNumstat', err);
+      return '';
+    }),
+    gitRead(cwd, ['diff', '--numstat']).catch((err: unknown) => {
+      caught('gitStatus.numstat', err);
+      return '';
+    }),
   ]);
   applyNumstat(stagedOut, files, true);
   applyNumstat(unstagedOut, files, false);

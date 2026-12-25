@@ -3,6 +3,7 @@ import * as path from 'path';
 import { app } from 'electron';
 import { writeFileAtomic } from '@main/utils/atomicWrite';
 import { sourceFileHook } from '@main/utils/envFileHook';
+import { caught } from '@shared/caught';
 import { DEFAULT_COMMAND_PRIORITY, type CommandPriority } from '@shared/commandPriority';
 import { commandPriorityScript } from './commandPriority';
 
@@ -40,7 +41,7 @@ export class CommandPriorityService {
       writeFileAtomic(file, commandPriorityScript(priority));
       this.written = priority;
     } catch (err) {
-      console.error('[CommandPriority] writing the priority failed:', err);
+      caught('commandPriority.write', err, 'the priority was not written');
     }
   }
 

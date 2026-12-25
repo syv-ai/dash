@@ -9,6 +9,7 @@ import { app } from 'electron';
 import { claudeConfigDir, jobScratchDir } from '@main/services/claude';
 import { IpcError } from '@main/utils/errors';
 import { removeTree } from '@main/utils/removeTree';
+import { caught } from '@shared/caught';
 import { tildePath } from '@shared/paths';
 import { retryWhileHeld } from '@shared/whileHeld';
 
@@ -99,7 +100,10 @@ async function isCopyable(file: string): Promise<boolean> {
 }
 
 async function statOf(file: string): Promise<fs.Stats | null> {
-  return fs.promises.lstat(file).catch(() => null);
+  return fs.promises.lstat(file).catch((err: unknown) => {
+    caught('keptScratch.stat', err);
+    return null;
+  });
 }
 
 /** Let the owner change what `dir` holds; returns the mode it had. */
@@ -134,7 +138,10 @@ async function removeLockedTree(target: string): Promise<void> {
 /** Delete the partials in `dir`; best effort, they hold nobody up. */
 async function dropPartials(dir: string): Promise<void> {
   for (const { name } of await entriesOf(dir)) {
-    if (PARTIAL_NAME.test(name)) await removeLockedTree(path.join(dir, name)).catch(() => {});
+    if (PARTIAL_NAME.test(name))
+      await removeLockedTree(path.join(dir, name)).catch((err: unknown) =>
+        caught('keptScratch.dropPartial', err),
+      );
   }
 }
 
@@ -185,7 +192,7 @@ async function move(from: string, file: string): Promise<void> {
     });
     await renameTo(partial, file);
   } catch (err) {
-    await removeLockedTree(partial).catch(() => {});
+    await removeLockedTree(partial).catch((err: unknown) => caught('keptScratch.dropCopy', err));
     throw err;
   }
   // Renamed first: a source that can't be deleted (another user's folder, which
@@ -195,7 +202,7 @@ async function move(from: string, file: string): Promise<void> {
     () => done,
     () => from,
   );
-  await removeLockedTree(left).catch(() => {});
+  await removeLockedTree(left).catch((err: unknown) => caught('keptScratch.dropSource', err));
 }
 
 /** Whether entries can be moved in and out of `dir`, made writable for it: not in another user's. */
@@ -208,7 +215,8 @@ async function canChange(dir: string): Promise<boolean> {
       await fs.promises.chmod(dir, mode);
     }
     return true;
-  } catch {
+  } catch (err) {
+    caught('keptScratch.canChange', err);
     return false;
   }
 }
@@ -236,14 +244,17 @@ async function mergeInto(from: string, into: string): Promise<void> {
           await move(source, target);
         }
       } catch (err) {
-        console.warn(`[keptScratch] ${source} waits for the task's next start:`, err);
+        caught('keptScratch.moveEntry', err, `${source} waits for the task's next start`);
       }
     }
   } finally {
     await fs.promises.chmod(into, mode);
   }
-  // Refused while something in it still waits.
-  await fs.promises.rmdir(from).catch(() => {});
+  try {
+    await fs.promises.rmdir(from);
+  } catch {
+    // Refused while something in it still waits.
+  }
 }
 
 /** The set-aside under way per task; it may outlast the restart that asked for it. */
@@ -255,7 +266,7 @@ const settingAside = new Map<string, Promise<void>>();
  * Doesn't wait for a give-back, which takes nothing from a session.
  */
 export async function scratchSetAside(taskId: string): Promise<void> {
-  await settingAside.get(taskId)?.catch(() => {});
+  await Promise.allSettled([settingAside.get(taskId)]);
 }
 
 async function takeOut(taskId: string, jobId: string, scratch: string): Promise<void> {
@@ -294,7 +305,7 @@ export function setScratchAside(
  */
 export function giveScratchBack(taskId: string, jobId: string): Promise<void> {
   const waits = (err: unknown) =>
-    console.warn(`[keptScratch] task ${taskId}'s scratch files wait for its next start:`, err);
+    caught('keptScratch.giveBack', err, `task ${taskId}'s scratch files wait for its next start`);
   return inTurn(taskId, async () => {
     const dir = keptDir(taskId);
     const scratch = jobScratchDir(claudeConfigDir(), jobId);
@@ -313,8 +324,11 @@ export function giveScratchBack(taskId: string, jobId: string): Promise<void> {
     for (const name of kept.sort().reverse()) {
       await mergeInto(path.join(dir, name), scratch).catch(waits);
     }
-    // Refused while something in it still waits.
-    await fs.promises.rmdir(dir).catch(() => {});
+    try {
+      await fs.promises.rmdir(dir);
+    } catch {
+      // Refused while something in it still waits.
+    }
   }).catch(waits);
 }
 
@@ -323,6 +337,6 @@ export function removeKeptScratch(taskId: string): void {
   // Not awaited: a scratch folder can hold whole checkouts.
   // Tried again while held: no session writes here now, and nothing deletes it later.
   void inTurn(taskId, () => retryWhileHeld(() => removeLockedTree(keptDir(taskId)))).catch((err) =>
-    console.warn(`[keptScratch] removing ${taskId}'s failed:`, err),
+    caught('keptScratch.remove', err, `task ${taskId}'s stay`),
   );
 }

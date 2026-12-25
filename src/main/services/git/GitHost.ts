@@ -124,7 +124,7 @@ export class GitHost {
     child.once('exit', (code) => {
       if (this.child === child) this.child = null;
       if (!answered && !this.closed && ++this.failedStarts === FAILED_STARTS_LIMIT) {
-        console.error(`[git] the git host exits before answering (${code}); git runs in main`);
+        console.info(`[git] the git host exits before answering (${code}); git runs in main`);
         this.onFallback();
       }
       const failure = {

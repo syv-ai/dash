@@ -1,3 +1,4 @@
+import { caught } from '@shared/caught';
 import type { SupervisorSession } from '@shared/supervisor';
 import { databaseService } from '@main/db';
 import { taskSessionService } from './TaskSessionService';
@@ -35,7 +36,7 @@ class SessionRolloverImpl {
     try {
       tasks = databaseService.getTasksWithSessions();
     } catch (err) {
-      console.warn('[SessionRollover] task lookup failed:', err);
+      caught('sessionRollover.tasks', err, 'the tasks were not read');
       return;
     }
     const byId = new Map(rows.filter((r) => r.id).map((r) => [r.id!, r] as const));
@@ -58,7 +59,7 @@ class SessionRolloverImpl {
         .then(() => taskSessionService.reload(task.id))
         // Not reloaded after all (a turn began meanwhile): a later listing tries again.
         .then(() => void this.tried.delete(task.id))
-        .catch((err) => console.warn(`[SessionRollover] reloading task ${task.id} failed:`, err));
+        .catch((err) => caught('sessionRollover.reload', err, `task ${task.id} was not reloaded`));
     }
   };
 }

@@ -1,5 +1,6 @@
 import { promises as fs } from 'fs';
 import * as path from 'path';
+import { caught } from '@shared/caught';
 import type { DirEntry, RepoListing } from '@shared/editor';
 
 /** How many entries a plain folder's listing walks before it stops descending. */
@@ -25,7 +26,12 @@ export async function listPlainFolder(
       dirs.push(rel);
       continue;
     }
-    const entries = await fs.readdir(path.join(root, rel), { withFileTypes: true }).catch(() => []);
+    const entries = await fs
+      .readdir(path.join(root, rel), { withFileTypes: true })
+      .catch((err: unknown) => {
+        caught('plainFolder.list', err);
+        return [];
+      });
     if (entries.length === 0 && rel) dirs.push(rel);
     for (const e of entries) {
       if (e.name === '.git') continue;

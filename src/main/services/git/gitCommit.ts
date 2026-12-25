@@ -6,6 +6,7 @@ import { pushUrl } from './localCommits';
 import { createParser } from './preCommitParser';
 import { RemoteError } from './remoteFailure';
 import { endGroup, inOwnGroup } from '@main/utils/killTree';
+import { caught } from '@shared/caught';
 import type { CommitClose, HookEvent } from '@shared/git';
 
 /** HEAD's commit and its first parent; both null before the first commit. */
@@ -22,7 +23,8 @@ async function readHead(cwd: string): Promise<Head | null> {
     const revs = await git(cwd, ['rev-parse', '--revs-only', 'HEAD', 'HEAD^@']);
     const [sha = null, parent = null] = revs.split('\n').filter(Boolean);
     return { sha, parent };
-  } catch {
+  } catch (err) {
+    caught('gitCommit.head', err);
     return null;
   }
 }
@@ -43,7 +45,8 @@ async function readTrackedChanges(cwd: string): Promise<TrackedChanges | null> {
       staged: files.filter((f) => f.staged).map((f) => f.path),
       unstaged: new Set(files.filter((f) => !f.staged).map((f) => f.path)),
     };
-  } catch {
+  } catch (err) {
+    caught('gitCommit.trackedChanges', err);
     return null;
   }
 }
@@ -171,7 +174,8 @@ export async function headHasMovedPast(cwd: string, sha: string): Promise<boolea
     if (head === sha) return false;
     await git(cwd, ['merge-base', '--is-ancestor', sha, 'HEAD']);
     return true;
-  } catch {
+  } catch (err) {
+    caught('gitCommit.hasMovedPast', err);
     return false;
   }
 }
