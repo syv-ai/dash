@@ -6,6 +6,7 @@ import { removeDir } from '@shared/__tests__/helpers/removeDir';
 import * as fs from 'original-fs';
 import * as os from 'os';
 import * as path from 'path';
+import { execFileSync } from 'child_process';
 
 const m = vi.hoisted(() => ({
   userData: '',
@@ -290,6 +291,93 @@ describe("a session's scratch files over a restart", () => {
     expect(read(scratch('mod', 'go.mod'))).toBe('module x');
     expect(fs.statSync(scratch('mod')).mode).toBe(mode);
     expect(fs.readdirSync(scratch()).sort()).toEqual(['handoff.md', 'mod', 'notes']);
+  });
+
+  // Whether a link is a junction shows nowhere but here: CI's Windows runner may make symlinks too.
+  const isJunction = (link: string) =>
+    execFileSync('fsutil', ['reparsepoint', 'query', link], { encoding: 'utf8' })
+      .toLowerCase()
+      .includes('0xa0000003');
+
+  describe.runIf(process.platform === 'win32')('with junctions in them', () => {
+    it.each([
+      ['renamed, into a new job', () => {}, { fresh: true }],
+      ['copied, into a new job', splitVolumes, { fresh: true }],
+      ['copied, into the job of the same conversation', splitVolumes, { fresh: false }],
+    ])('keep them as junctions, and a relative symlink as it is, %s', async (_, disk, opts) => {
+      disk();
+      const outside = path.join(root, 'store');
+      write(path.join(outside, 'index.js'), 'outside');
+      write(scratch('app', 'store', 'x', 'index.js'), 'inside');
+      fs.mkdirSync(scratch('app', 'node_modules'));
+      const links = ['app/node_modules/x', 'app/node_modules/out', 'top'];
+      fs.symlinkSync(scratch('app', 'store', 'x'), scratch(links[0]!), 'junction');
+      fs.symlinkSync(outside, scratch(links[1]!), 'junction');
+      // An entry of the scratchpad itself, moved on its own.
+      fs.symlinkSync(scratch('app', 'store', 'x'), scratch(links[2]!), 'junction');
+      fs.symlinkSync('notes', scratch('plans'), 'dir');
+
+      await restart(opts);
+      await delivered();
+
+      const readAll = links.map((link) => read(scratch(link, 'index.js')));
+      expect(readAll).toEqual(['inside', 'outside', 'inside']);
+      expect(links.map((link) => isJunction(scratch(link)))).toEqual([true, true, true]);
+      expect(isJunction(scratch('plans'))).toBe(false);
+      expect(fs.readlinkSync(scratch('plans'))).toBe('notes');
+    });
+
+    it.each([
+      ['the same conversation', { fresh: false }],
+      ['a new job', { fresh: true }],
+    ])('keep a symlink to a file that moves after it one, copied into %s', async (_, opts) => {
+      splitVolumes();
+      fs.symlinkSync(scratch('notes', 'plan.md'), scratch('a-link'), 'file');
+      await restart(opts);
+      await delivered();
+      expect(isJunction(scratch('a-link'))).toBe(false);
+    });
+
+    it('keep the old link where a new one is refused, and nothing half made', async () => {
+      const target = scratch('notes');
+      fs.mkdirSync(scratch('app'));
+      fs.symlinkSync(target, scratch('app', 'x'), 'junction');
+      vi.spyOn(fs.promises, 'symlink').mockRejectedValue(new Error('refused'));
+      await restart();
+      await delivered();
+      expect(fs.readdirSync(scratch('app'))).toEqual(['x']);
+      expect(path.relative(target, fs.readlinkSync(scratch('app', 'x')))).toBe('');
+    });
+
+    it('drop a link Dash quit before it put in place', async () => {
+      write(kept('1-aaaaaaaa', 'app', 'a.md'), '');
+      const half = kept('1-aaaaaaaa', 'app', 'x.0123abcd.dash-partial');
+      fs.symlinkSync(root, half, 'junction');
+      await dash.sessions.start(taskId);
+      await delivered();
+      expect(fs.readdirSync(scratch('app'))).toEqual(['a.md']);
+    });
+  });
+
+  it('are there, the files, before a folder beside them is looked through or moved', async () => {
+    write(scratch('app', 'index.js'), '');
+    let release!: () => void;
+    const released = new Promise<void>((resolve) => (release = resolve));
+    for (const call of ['readdir', 'rename'] as const) {
+      const real = fs.promises[call] as (from: unknown, ...rest: unknown[]) => Promise<unknown>;
+      vi.spyOn(fs.promises, call).mockImplementation((async (from: unknown, ...rest: unknown[]) => {
+        const isKeptApp =
+          String(from).startsWith(m.userData) && path.basename(String(from)) === 'app';
+        if (isKeptApp) await released;
+        return real(from, ...rest);
+      }) as never);
+    }
+    await restart();
+    await vi.waitFor(() => expect(read(scratch('handoff.md'))).toBe('read me'));
+    expect(fs.existsSync(scratch('app'))).toBe(false);
+    release();
+    await delivered();
+    expect(fs.existsSync(scratch('app', 'index.js'))).toBe(true);
   });
 
   it('hold up no start, and a restart meanwhile waits for them', async () => {
@@ -674,6 +762,25 @@ describe('scratch files when a restart is cut short', () => {
     await supervisorService.refresh('test');
     expect(dash.db.getTask(taskId)!.jobId).toBeNull();
     expect(activityMonitor.has(taskId)).toBe(false);
+  });
+
+  it('go with the task though folders vanish while the rest is made deletable', async () => {
+    before['--bg'] = () => Promise.reject(new Error('no'));
+    await expect(restart()).rejects.toThrow();
+    const [name] = aside();
+    // As a refused `rm` on macOS: its other deletes go on after it has rejected.
+    const refused = Object.assign(new Error('EACCES'), { code: 'EACCES' });
+    vi.spyOn(fs.promises, 'rm').mockRejectedValueOnce(refused);
+    const { readdir } = fs.promises;
+    vi.spyOn(fs.promises, 'readdir').mockImplementation((async (
+      ...args: Parameters<typeof readdir>
+    ) => {
+      const entries = await readdir(...args);
+      if (args[0] === kept(name!)) fs.rmSync(kept(name!, 'notes'), { recursive: true });
+      return entries;
+    }) as typeof readdir);
+    dash.forgetSessionTask(taskId);
+    await vi.waitFor(() => expect(aside()).toEqual([]));
   });
 
   it('go with the task when it is deleted, read-only folders and an .asar too', async () => {

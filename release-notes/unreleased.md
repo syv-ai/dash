@@ -19,3 +19,4 @@ Lengths count the text as shown, without inline code's backticks. `releaseNotes.
 - **Tasks:** Deleting a task no longer deletes its branch on the remote while another task or worktree has that branch.
 - **Terminal:** On Windows a program can't make Dash look on a network share by naming one as its folder. Nothing to do.
 - **Terminal:** On Windows a path as Git Bash prints it (`/c/app/a.ts`) opens the file on that drive.
+- **Sessions:** On Windows a restart works again with a `node_modules` in the scratchpad while a file there is open.
