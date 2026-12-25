@@ -2,7 +2,7 @@ import { gitHost } from './GitHost';
 import { gitStatusWatcher } from './GitStatusWatcher';
 import { workingTreeWatcher } from './WorkingTreeWatcher';
 
-export { worktreesHolding } from './branchHolders';
+export { whereInUse, worktreesHolding } from './branchHolders';
 export { buildSourceCommand } from './cloneMethods';
 export { getCommitDetail, getCommitGraph } from './commitGraph';
 export { listCommitFiles, listCommits } from './commitHistory';
@@ -15,10 +15,8 @@ export {
   branchLocation,
   checkoutBranch,
   fetchAndListBranches,
-  getCheckedOutBranches,
   getCurrentBranch,
   listKnownBranches,
-  listWorktrees,
   remoteBranchExists,
   updateBranchToRemote,
 } from './gitBranches';
@@ -33,6 +31,7 @@ export {
 } from './gitIndex';
 export { gitDirs, hasGit, mainCheckout, withinGitRepo } from './gitPresence';
 export { gitStderr } from './gitStderr';
+export { listWorktrees } from './gitWorktrees';
 export { GitPresenceWatcher } from './GitPresenceWatcher';
 export { detectRepo, ensureGitExcluded, getOriginUrl, initGitRepo } from './gitRepo';
 export type { GitDetection } from './gitRepo';

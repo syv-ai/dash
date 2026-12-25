@@ -27,6 +27,7 @@ import {
   listWorktrees,
   RemoteError,
   runGit,
+  whereInUse,
   worktreesHolding,
   WORKTREES_EXCLUDE_ENTRY,
   wrapGitError,
@@ -392,7 +393,8 @@ class WorktreeService {
       const stderr = gitStderr(error);
       caught('worktree.addExisting', error, `${branch} was not checked out at ${worktreePath}`);
       if (/already (checked out|used by worktree)/i.test(stderr)) {
-        throw wrapGitError(`Branch '${branch}' is already checked out in another worktree`, error);
+        const where = await whereInUse(projectPath, branch);
+        throw wrapGitError(`Branch '${branch}' is ${where}`, error);
       }
       throw error;
     }

@@ -101,6 +101,34 @@ describe('WorktreeService.createWorktreeFromExistingBranch', () => {
   });
 });
 
+describe('WorktreeService.createWorktreeFromExistingBranch on a branch in use', () => {
+  const create = (repo: string) =>
+    worktreeService.createWorktreeFromExistingBranch(repo, 'T', 'feat/local', { projectId: 'p' });
+  const bisect = (cwd: string) => {
+    git(cwd, '-c', 'user.email=t@t', '-c', 'user.name=t', 'commit', '-q', '--allow-empty', '-mx');
+    git(cwd, 'bisect', 'start', 'HEAD', 'HEAD~1');
+    git(cwd, 'checkout', '-q', '--detach');
+  };
+
+  it('names the worktree that bisects it', async () => {
+    const repo = cloneWithBranches();
+    const other = path.join(path.dirname(repo), 'other');
+    git(repo, 'worktree', 'add', '-q', other, 'feat/local');
+    bisect(other);
+    await expect(create(repo)).rejects.toThrow(
+      `Branch 'feat/local' is in use in the worktree at ${fs.realpathSync(other)}`,
+    );
+  });
+
+  it("names the project's own checkout that has it", async () => {
+    const repo = cloneWithBranches();
+    git(repo, 'checkout', '-q', 'feat/local');
+    await expect(create(repo)).rejects.toThrow(
+      "Branch 'feat/local' is in use in the project's own checkout",
+    );
+  });
+});
+
 describe('WorktreeService.createWorktree', () => {
   it('undoes a failed add: no worktree, folder or new branch is left', async () => {
     const repo = cloneWithBranches();

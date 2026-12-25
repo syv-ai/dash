@@ -15,3 +15,4 @@ Lengths count the text as shown, without inline code's backticks. `releaseNotes.
 
 - **Tasks:** On Windows deleting a task can no longer empty a folder outside it that a link in it leads to.
 - **Sessions:** On macOS and Linux a full-path link into the scratchpad still works after a fresh restart.
+- **Tasks:** New task's branch list now marks a branch as in use while another worktree rebases or bisects it.

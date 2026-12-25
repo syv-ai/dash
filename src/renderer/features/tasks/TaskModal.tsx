@@ -258,9 +258,9 @@ function TaskModalBody({
     !gitReady || repoHasNoCommits ? sharedFolderWarning(inPlaceTasks.map((t) => t.name)) : null;
 
   const directCheckout = isDirectCheckout({ createNewBranch, useWorktree });
-  // Git refuses a worktree on a branch checked out elsewhere, so block it up
-  // front. In-place checkout is exempt: switching the primary repo to its own
-  // current branch is legal.
+  // No second worktree on a branch one already has, so block it up front.
+  // In-place checkout is exempt: switching the primary repo to its own current
+  // branch is legal.
   const branchInUse = useWorktree && !createNewBranch && !!selectedBranch?.checkedOut;
   // Name the holder; `tasksByProject` includes archived tasks.
   const projectTasks = useProjects((s) => (projectId ? s.tasksByProject[projectId] : undefined));
@@ -476,11 +476,11 @@ function TaskModalBody({
                   initialPick={fromPr}
                 />
 
-                {/* A worktree on it would fail: point at "New branch". */}
+                {/* No second worktree goes on it: point at "New branch". */}
                 {branchInUse && (
                   <Notice icon={<GitBranch size={14} strokeWidth={1.8} />}>
-                    {selectedBranch?.name} is checked out{branchHolder ? ` ${branchHolder}` : ''}.
-                    Turn on New branch to start from it, or pick a free branch.
+                    {selectedBranch?.name} is in use{branchHolder ? ` ${branchHolder}` : ''}. Turn
+                    on New branch to start from it, or pick a free branch.
                   </Notice>
                 )}
 

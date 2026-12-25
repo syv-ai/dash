@@ -7,7 +7,6 @@ import * as path from 'path';
 import {
   branchLocation,
   getBranchAheadBehind,
-  getCheckedOutBranches,
   remoteBranchExists,
   updateBranchToRemote,
 } from '../gitBranches';
@@ -198,26 +197,52 @@ describe('updateBranchToRemote', () => {
     }
   });
 
+  describe('of a branch it cannot move', () => {
+    const bisect = (cwd: string) => {
+      git(cwd, 'bisect', 'start', 'HEAD', 'HEAD~1');
+      git(cwd, 'checkout', '-q', '--detach');
+    };
+    /** `repo` one commit behind origin on `branch`, which has a commit to bisect. */
+    const behind = (branch: string) => {
+      pushElsewhere('first', branch);
+      git(repo, 'fetch', '-q');
+      git(repo, 'branch', '-f', branch, `origin/${branch}`);
+      pushElsewhere('second', branch);
+    };
+
+    it('names the worktree that has it checked out, or bisects it', async () => {
+      behind('elsewhere');
+      const wt = path.join(root, 'wt-elsewhere');
+      git(repo, 'worktree', 'add', '-q', wt, 'elsewhere');
+      const message = `Cannot update 'elsewhere' from remote — it is in use in the worktree at ${fs.realpathSync(wt)}.`;
+      try {
+        await expect(updateBranchToRemote(repo, 'elsewhere')).rejects.toMatchObject({ message });
+        bisect(wt);
+        await expect(updateBranchToRemote(repo, 'elsewhere')).rejects.toMatchObject({ message });
+      } finally {
+        git(repo, 'worktree', 'remove', '--force', wt);
+      }
+    });
+
+    it("names the project's own checkout while that bisects it", async () => {
+      behind('own');
+      git(repo, 'checkout', '-q', 'own');
+      bisect(repo);
+      try {
+        await expect(updateBranchToRemote(repo, 'own')).rejects.toMatchObject({
+          message: "Cannot update 'own' from remote — it is in use in the project's own checkout.",
+        });
+      } finally {
+        git(repo, 'bisect', 'reset');
+      }
+    });
+  });
+
   it('throws a RemoteError for a branch origin lacks', async () => {
     await expect(updateBranchToRemote(repo, 'nope')).rejects.toMatchObject({
       name: 'RemoteError',
       message: expect.stringMatching(/^Could not fetch nope from origin/),
     });
-  });
-});
-
-describe('getCheckedOutBranches', () => {
-  it('maps each checked-out branch to its worktree, and reads no repository as none', async () => {
-    const wt = path.join(root, 'wt');
-    git(repo, 'worktree', 'add', '-q', '-b', 'side', wt);
-    try {
-      const out = await getCheckedOutBranches(repo);
-      expect(out.get('main')).toBe(fs.realpathSync(repo));
-      expect(out.get('side')).toBe(fs.realpathSync(wt));
-    } finally {
-      git(repo, 'worktree', 'remove', '--force', wt);
-    }
-    expect(await getCheckedOutBranches(plain)).toEqual(new Map());
   });
 });
 

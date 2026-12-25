@@ -6,9 +6,10 @@ export interface BranchInfo {
   // Present iff the branch tracks a remote and we successfully measured.
   // Both fields move together — never one without the other.
   upstream?: { ahead: number; behind: number };
-  // True when this branch is currently checked out in the primary repo or any
-  // worktree. Git refuses a second worktree on an already-checked-out branch, so
-  // the New Task modal steers worktree-existing away from these.
+  // True when the primary repo or any worktree has this branch: checked out, or in
+  // a rebase or bisect that comes back to it. Git refuses a second worktree on it,
+  // but for one a `rebase --update-refs` moves, which would change under that
+  // worktree; the New Task modal steers worktree-existing away from them all.
   checkedOut?: boolean;
   // The worktree holding it (the project path itself for the primary checkout),
   // so the modal can say *who* has the branch instead of a bare "in use".
