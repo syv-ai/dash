@@ -38,6 +38,11 @@ const ABSENT_OR_OFFLINE: ReadonlySet<unknown> = new Set([
   'ETIMEDOUT',
   'ENETUNREACH',
   'EHOSTUNREACH',
+  // Node's `fetch`: a host too slow, or one that hung up.
+  'UND_ERR_CONNECT_TIMEOUT',
+  'UND_ERR_HEADERS_TIMEOUT',
+  'UND_ERR_BODY_TIMEOUT',
+  'UND_ERR_SOCKET',
 ]);
 
 /** Whether an error says its caller gave up on the call (Monaco's is `Canceled`). */
@@ -59,8 +64,10 @@ const MAX_DEPTH = 8;
  */
 export function isExpected(error: unknown, depth = 1): boolean {
   if (depth > MAX_DEPTH) return false;
-  if (error instanceof SyntaxError || isAborted(error)) return true;
+  if (error instanceof SyntaxError || error instanceof URIError || isAborted(error)) return true;
   if (typeof error !== 'object' || error === null) return false;
+  // What `AbortSignal.timeout` ends a call with.
+  if ((error as { name?: unknown }).name === 'TimeoutError') return true;
   const { code, killed, signal, cmd, cause } = error as Record<string, unknown>;
   if (error instanceof ExpectedError) return cause === undefined || isExpected(cause, depth + 1);
   // `fetch` says it couldn't reach a host with a TypeError, the reason its cause.

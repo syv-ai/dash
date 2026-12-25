@@ -38,6 +38,12 @@ describe('isExpected', () => {
     ['a host out of reach', coded('ENOTFOUND')],
     ['text that is not JSON', thrownBy(() => JSON.parse('{'))],
     ['text that is not an address', thrownBy(() => new URL('::'))],
+    ['text that is not percent-encoded', thrownBy(() => decodeURIComponent('%'))],
+    ['a call out of its time', new DOMException('late', 'TimeoutError')],
+    [
+      'a host that never took the connection',
+      Object.assign(new TypeError('fetch failed'), { cause: coded('UND_ERR_CONNECT_TIMEOUT') }),
+    ],
   ])('takes %s for an answer', (_what, error) => {
     expect(isExpected(error)).toBe(true);
   });

@@ -313,13 +313,9 @@ export function classifyLink(raw: unknown, ctx: LinkContext): LinkVerdict {
 
 function parseUrl(raw: unknown): URL | null {
   if (typeof raw !== 'string' || raw.length > MAX_URL_LENGTH || raw.trim() === '') return null;
-  try {
-    const url = new URL(raw);
-    // Percent-encoding grows a link (é is %C3%A9); a confirm shows the parsed href whole.
-    return url.href.length > MAX_URL_LENGTH ? null : url;
-  } catch {
-    return null;
-  }
+  const url = URL.parse(raw);
+  // Percent-encoding grows a link (é is %C3%A9); a confirm shows the parsed href whole.
+  return url && url.href.length <= MAX_URL_LENGTH ? url : null;
 }
 
 function classifyMailto(url: URL): LinkVerdict {
@@ -423,12 +419,13 @@ function fileUrlTarget(url: URL): FileTarget | Refused {
 }
 
 function decodeOnce(encoded: string): string | null {
+  let decoded: string;
   try {
-    const decoded = decodeURIComponent(encoded);
-    return decoded.includes('\0') ? null : decoded;
+    decoded = decodeURIComponent(encoded);
   } catch {
     return null;
   }
+  return decoded.includes('\0') ? null : decoded;
 }
 
 function positiveInt(value: string | null | undefined): number | undefined {
