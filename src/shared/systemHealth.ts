@@ -184,6 +184,14 @@ export interface SystemHealthSnapshot extends HealthReading {
   sampledAt: number;
 }
 
+/** The program a process runs, to call it by. */
+export interface Program {
+  /** Its file's name, or the app's (`Docker`). */
+  name: string;
+  /** An installed macOS app. */
+  isApp: boolean;
+}
+
 /** One thing a task's session started, with everything under it: a direct child of the
  *  session's process, or what runs on its own since (`detached`). */
 export interface TaskProcess {
@@ -194,7 +202,10 @@ export interface TaskProcess {
   /** The command line of the first program below its shells, down the heaviest branch:
    *  secrets masked, cut to 200 characters. */
   command: string;
-  /** How long the topmost process has run. */
+  /** That program. */
+  program: Program;
+  /** How long ago the topmost process started, which says nothing of how long it has been
+   *  `detached`. */
   ageSec: number;
   /** The whole subtree's memory. */
   memoryBytes: number;
@@ -202,8 +213,11 @@ export interface TaskProcess {
   /** The TCP ports the whole subtree listens on, lowest first. Asked for as the popover opens and
    *  by `dashctl system get`; empty in every other reading. */
   ports: number[];
+  /** How many of them Stop ends: it spares Claude Code's own, and what leads a kernel session. */
+  endCount: number;
   /** No session is above it any more: the command that started it ended, or the session did. Not
-   *  in the task's memory. */
+   *  in the task's memory. A session restarted in place may still be using it, as it goes on
+   *  waiting for the background commands it had. */
   detached: boolean;
   /** Worth a line of its own (`isLeftRunning`). */
   leftRunning: boolean;
@@ -216,7 +230,7 @@ const DETACHED_MIN_AGE_SEC = 10 * 60;
 
 /** Whether a process is worth showing by itself. Under a session by both age and size: MCP and
  *  language servers run as long as their session and cost little, and a build is heavy but soon
- *  over. One that runs on its own nobody waits for, so there age alone says it. */
+ *  over. One that runs on its own shows by age alone, whatever it holds. */
 export function isLeftRunning(
   p: Pick<TaskProcess, 'ageSec' | 'memoryBytes' | 'detached'>,
 ): boolean {
@@ -224,16 +238,14 @@ export function isLeftRunning(
   return p.ageSec >= LEFT_RUNNING_MIN_AGE_SEC && p.memoryBytes >= LEFT_RUNNING_MIN_BYTES;
 }
 
-/** The installed macOS app a command line runs a program of (`Docker`), or null. Not one in a
- *  build folder (an Electron under development), whose path says more. */
-export function appNameOf(command: string): string | null {
-  return /\/Applications\/([^/]+)\.app\/Contents\//.exec(command)?.[1] ?? null;
-}
-
 /** What came of asking to stop a process a task started. */
 export type StopProcessOutcome =
   /** `apart`: what it had started that Dash doesn't end and that still runs. */
-  { kind: 'stopped'; apart: LeftApart[] } | { kind: 'already-ended' } | { kind: 'no-session' };
+  | { kind: 'stopped'; apart: LeftApart[] }
+  /** An app that was asked to quit hasn't, and what else goes on. */
+  | { kind: 'still-running'; left: LeftBehind }
+  | { kind: 'already-ended' }
+  | { kind: 'no-session' };
 
 /** A process a task started that Dash left running. */
 export interface LeftApart {
@@ -250,28 +262,38 @@ export interface LeftBehind {
   reason: string;
 }
 
-/** Why processes go on: `unended` ones Dash could not end, `apart` ones it doesn't. No advice to
+/** Why processes go on: `unended` ones Dash could not end, `open` apps it only asks, `apart` ones
+ *  it doesn't end. No advice to
  *  end an `apart` one: it can be what another task's session runs under. An `alone` one the person
  *  can stop, where Dash still shows it. */
 export function whyLeft({
   unended,
+  open = [],
   apart,
   alone = [],
   checked = true,
 }: {
   unended: readonly LeftApart[];
+  open?: readonly LeftApart[];
   apart: readonly LeftApart[];
   /** What had been running on its own before (`TaskProcess.detached`). */
   alone?: readonly LeftApart[];
   /** Whether Dash could look for them, and so tried to end any. */
   checked?: boolean;
 }): string {
-  const mixed = [unended, apart, alone].filter((some) => some.length > 0).length > 1;
+  const mixed = [unended, open, apart, alone].filter((some) => some.length > 0).length > 1;
   const pids = (some: readonly LeftApart[]) =>
     `${some.length > 1 ? 'pids' : 'pid'} ${some.map((p) => p.pid).join(', ')}`;
   const said: string[] = [];
   if (checked && unended.length > 0) {
     said.push(`Dash could not end ${mixed ? pids(unended) : unended.length > 1 ? 'them' : 'it'}.`);
+  }
+  if (open.length > 0) {
+    const many = open.length > 1;
+    const who = mixed ? pids(open).replace('p', 'P') : many ? 'They' : 'It';
+    said.push(
+      `${who} ${many ? 'were' : 'was'} asked to quit and ${many ? 'are' : 'is'} still running.`,
+    );
   }
   if (apart.length > 0) {
     const many = apart.length > 1;

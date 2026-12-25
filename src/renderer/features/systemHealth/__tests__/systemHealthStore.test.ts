@@ -138,6 +138,16 @@ describe('stopLeftRunning', () => {
     });
   });
 
+  it('says that an app it asked to quit goes on', async () => {
+    const left = { processes: [{ pid: 7, command: 'x' }], reason: 'It was asked to quit.' };
+    api['systemHealth:stopProcess'].mockResolvedValueOnce(ok({ kind: 'still-running', left }));
+    await store.stopLeftRunning('t1', { pid: 7, startedAt: 5, detached: true });
+    expect(toast.info).toHaveBeenCalledWith('Asked to quit, but still running', {
+      description: 'x (pid 7). It was asked to quit.',
+      whole: expect.any(String),
+    });
+  });
+
   it('says so when it had already ended, when the session does not run, and when it could not be stopped', async () => {
     api['systemHealth:stopProcess'].mockResolvedValueOnce(ok({ kind: 'already-ended' }));
     await store.stopLeftRunning('t1', { pid: 7, startedAt: 5, detached: false });
