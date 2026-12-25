@@ -133,7 +133,7 @@ export class GitHost {
       const isCutByQuit = this.closed || this.isQuitting();
       // One fault, told here: the runs it takes with it only fail with its code.
       if (!isCutByQuit) caught('gitHost.exit', new Error(`the git host exited (${code})`));
-      if (!answered && !this.closed && ++this.failedStarts === FAILED_STARTS_LIMIT) {
+      if (!answered && !isCutByQuit && ++this.failedStarts === FAILED_STARTS_LIMIT) {
         console.info(`[git] the git host exits before answering (${code}); git runs in main`);
         this.onFallback();
       }
