@@ -3,7 +3,7 @@
 // buttons (on the rail, its orb above them); a click from a project's overview
 // selects it with its own project and shows its header, with no project crumb,
 // and its terminal; its More menu offers no Archive or Delete, Task settings
-// offers Yolo, Settings → Claude shows the command its session runs, and its
+// offers Yolo, Settings → Orchestrator shows the command its session runs, and its
 // Memories shows its memory pane; it is in neither the
 // project tree, the Tasks list nor the palette's tasks; a reload keeps it
 // selected; a project jump from it selects that project's own task, and Open
@@ -286,7 +286,7 @@ export async function orchestratorUiChecks(ctx) {
     `orchestrator: Task settings offers Yolo, as a task's do (${modes})`,
   );
 
-  await inPage(() => window.__dashSmoke.useUi.getState().openSettings('claude-code'));
+  await inPage(() => window.__dashSmoke.useUi.getState().openSettings('orchestrator'));
   const command = await until(
     () =>
       [...document.querySelectorAll('[role=dialog] code')]
@@ -295,7 +295,7 @@ export async function orchestratorUiChecks(ctx) {
   );
   check(
     command && command.includes('--append-system-prompt'),
-    `orchestrator: Settings → Claude shows the command its session runs (${command})`,
+    `orchestrator: Settings → Orchestrator shows the command its session runs (${command})`,
   );
   await inPage(() => window.__dashSmoke.useUi.getState().closeSettings());
 

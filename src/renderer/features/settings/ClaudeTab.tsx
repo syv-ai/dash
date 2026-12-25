@@ -1,8 +1,6 @@
 import React from 'react';
 import { AlertCircle } from 'lucide-react';
 import type { ClaudeCliInfo } from '@shared/claude';
-import { shellQuote } from '@shared/shellQuote';
-import { useControlInfo } from '@renderer/features/control';
 import { useResource } from '@renderer/platform';
 import { claudeAttribution } from './resources';
 import { useSettings } from '@renderer/state/settings';
@@ -11,11 +9,10 @@ import { selectActiveProject, useProjects } from '@renderer/state/projects';
 import {
   DefaultEffortPicker,
   ModelPicker,
-  OrchestratorSettings,
   PermissionModePicker,
 } from '@renderer/features/tasks/views';
 import { Code, Notice, Textarea, TextLink } from '@renderer/ui/primitives';
-import { CopyButton, EnvVarList, FormSection, SettingRow, SwitchField } from '@renderer/ui/blocks';
+import { EnvVarList, Field, FormSection, SettingRow, SwitchField } from '@renderer/ui/blocks';
 import { Segmented } from '@renderer/ui/components';
 
 const DASH_DEFAULT_ATTRIBUTION =
@@ -36,10 +33,6 @@ export function ClaudeTab() {
   const claudeInfo = useResource(claudeCli, 'cli').data ?? null;
   // Whose Claude Code settings name the default commit trailer.
   const activeProjectPath = useProjects((s) => selectActiveProject(s)?.path);
-  const syncShellEnv = useSettings((s) => s.syncShellEnv);
-  const setSyncShellEnv = useSettings((s) => s.setSyncShellEnv);
-  const stopSessionsOnQuit = useSettings((s) => s.stopSessionsOnQuit);
-  const setStopSessionsOnQuit = useSettings((s) => s.setStopSessionsOnQuit);
 
   return (
     <>
@@ -47,45 +40,18 @@ export function ClaudeTab() {
         <CliStatus info={claudeInfo} />
       </FormSection>
 
-      <NewTaskDefaults />
-
-      <FormSection title="Sessions">
-        <SwitchField
-          label="Inherit shell environment"
-          hint={
-            syncShellEnv
-              ? 'Claude gets every variable Dash has; the ones below override them.'
-              : 'Claude gets a minimal environment plus the variables below.'
-          }
-          checked={syncShellEnv}
-          onCheckedChange={setSyncShellEnv}
-        />
-        <SwitchField
-          label="Stop sessions on quit"
-          hint={
-            stopSessionsOnQuit
-              ? 'Quitting Dash stops every task session. Opening a task resumes it from its transcript.'
-              : 'Sessions keep running after Dash quits and are picked up on the next launch. Claude Code parks idle ones after about an hour.'
-          }
-          checked={stopSessionsOnQuit}
-          onCheckedChange={setStopSessionsOnQuit}
-        />
-      </FormSection>
-
-      <OrchestratorSection />
+      <TaskDefaults />
 
       <CommitsSection activeProjectPath={activeProjectPath} />
 
-      <EnvVarsSection />
-
-      <OrchestratorAccessSection />
+      <EnvironmentSection />
     </>
   );
 }
 
-/** What a new task starts with: its model, permission mode and effort. Each
- *  task changes its own; a project's permission mode default comes first. */
-function NewTaskDefaults() {
+/** What a task runs on until it says otherwise: a new one opens on the model
+ *  and permission mode; every one left on Default follows the effort. */
+function TaskDefaults() {
   const model = useSettings((s) => s.newTaskModel);
   const setModel = useSettings((s) => s.setNewTaskModel);
   const mode = useSettings((s) => s.newTaskPermissionMode);
@@ -95,10 +61,10 @@ function NewTaskDefaults() {
 
   return (
     <FormSection
-      title="New tasks"
+      title="Task defaults"
       hint={{
-        title: 'Where a task starts',
-        body: "New task opens on these. A task changes its own in New task or later in Task settings (its … menu), and a project's own defaults (Project settings → New tasks) come before these.",
+        title: 'Until a task has its own',
+        body: "New task opens on this model and permission mode; a project's own permission mode (Project settings → New tasks) comes first. The effort is for every task left on Default, those you already have too, from their next start. Change one task's in New task, or later in Task settings (its … menu).",
       }}
     >
       <ModelPicker value={model} onChange={setModel} />
@@ -189,85 +155,36 @@ function CliStatus({ info }: { info: ClaudeCliInfo | null }) {
   );
 }
 
-/**
- * Dash's orchestrator: on or off, and while there is one, how its session
- * runs. It works through the control API, so where that doesn't run there is
- * none, and the section says so.
- */
-function OrchestratorSection() {
-  const info = useControlInfo();
-  const enabled = useSettings((s) => s.orchestratorEnabled);
-  const setEnabled = useSettings((s) => s.setOrchestratorEnabled);
-  const task = useProjects((s) => s.orchestrator?.task);
-  if (!info) return null;
-
-  return (
-    <FormSection title="Orchestrator">
-      {info.supported ? (
-        <>
-          <SwitchField
-            label="Orchestrator"
-            hint="A session of Dash's own at the foot of the sidebar that sees every project and task, and starts or steers tasks when you ask it to."
-            checked={enabled}
-            onCheckedChange={setEnabled}
-          />
-          {task && <OrchestratorSettings task={task} />}
-        </>
-      ) : (
-        <p className="type-body">
-          There is no orchestrator on Windows: it works through Dash&rsquo;s control API, which
-          doesn&rsquo;t run there.
-        </p>
-      )}
-    </FormSection>
-  );
-}
-
-/** The orchestrator switch and, when on, where `dashctl` is, for a session
- *  outside Dash to run. Hidden where the control API doesn't run (win32). */
-function OrchestratorAccessSection() {
-  const enabled = useSettings((s) => s.orchestratorAccess);
-  const setEnabled = useSettings((s) => s.setOrchestratorAccess);
-  const info = useControlInfo();
-  if (!info?.supported) return null;
-  const command = shellQuote(info.dashctlPath);
-
-  return (
-    <FormSection title="Other agents">
-      <SwitchField
-        label="Let other agents control Dash"
-        hint={
-          <>
-            A Claude Code session outside Dash can create and drive tasks with <Code>dashctl</Code>.
-            Holi&rsquo;s Dash plugin finds it by itself; elsewhere, run it by this path.
-          </>
-        }
-        checked={enabled}
-        onCheckedChange={setEnabled}
-      >
-        {enabled && (
-          <div className="flex h-7.5 items-center gap-1 rounded-md bg-well pr-0.5 pl-2.5">
-            <code className="type-caption min-w-0 flex-1 truncate font-mono select-all">
-              {command}
-            </code>
-            <CopyButton text={command} title="Copy path" />
-          </div>
-        )}
-      </SwitchField>
-    </FormSection>
-  );
-}
-
-function EnvVarsSection() {
+/** What every session's environment holds: the shell's variables or a minimal
+ *  set, then the person's own over them. */
+function EnvironmentSection() {
+  const syncShellEnv = useSettings((s) => s.syncShellEnv);
+  const setSyncShellEnv = useSettings((s) => s.setSyncShellEnv);
   const vars = useSettings((s) => s.customClaudeEnvVars);
   const setVars = useSettings((s) => s.setCustomClaudeEnvVars);
+
   return (
     <FormSection
-      title="Environment variables"
-      hint="Passed to every task's session when it starts. A task adds its own in Task settings › Advanced."
+      title="Environment"
       action={<TextLink href="https://code.claude.com/docs/en/env-vars">Reference</TextLink>}
     >
-      <EnvVarList value={vars} onChange={setVars} />
+      <SwitchField
+        label="Inherit shell environment"
+        hint={
+          syncShellEnv
+            ? 'Claude gets every variable Dash has; the ones below override them.'
+            : 'Claude gets a minimal environment plus the variables below.'
+        }
+        checked={syncShellEnv}
+        onCheckedChange={setSyncShellEnv}
+      />
+      <Field
+        group
+        label="Environment variables"
+        hint="Passed to every task's session when it starts. A task adds its own in Task settings › Advanced."
+      >
+        <EnvVarList value={vars} onChange={setVars} />
+      </Field>
     </FormSection>
   );
 }

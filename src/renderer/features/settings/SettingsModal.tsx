@@ -9,6 +9,7 @@ import {
   Info,
   Keyboard,
   Link2,
+  Orbit,
   Palette,
   Sparkles,
 } from 'lucide-react';
@@ -27,6 +28,7 @@ import { IdeTab } from './IdeTab';
 import { KEYBINDINGS_HINT, KeybindingsTab, ResetAllKeybindings } from './KeybindingsTab';
 import { LinksTab } from './LinksTab';
 import { NotificationsTab } from './NotificationsTab';
+import { OrchestratorTab } from './OrchestratorTab';
 import { PerformanceTab } from './PerformanceTab';
 import { TelemetryTab } from './TelemetryTab';
 import { SETTINGS_TABS, type SettingsTab } from './tabs';
@@ -42,6 +44,7 @@ const ICONS: Record<SettingsTab, React.ReactNode> = {
   ide: icon(Code2),
   links: icon(Link2),
   'claude-code': icon(Sparkles),
+  orchestrator: icon(Orbit),
   keybindings: icon(Keyboard),
   usage: icon(Activity),
   performance: icon(HeartPulse),
@@ -52,7 +55,7 @@ const ICONS: Record<SettingsTab, React.ReactNode> = {
 
 const NAV_GROUPS: Array<{ label: string; ids: SettingsTab[] }> = [
   { label: 'Interface', ids: ['appearance', 'notifications', 'keybindings'] },
-  { label: 'Workflow', ids: ['claude-code', 'ide', 'links', 'usage'] },
+  { label: 'Workflow', ids: ['claude-code', 'orchestrator', 'ide', 'links', 'usage'] },
   { label: 'System', ids: ['performance', 'updates', 'telemetry', 'about'] },
 ];
 
@@ -106,6 +109,7 @@ export function SettingsModal({
         {tab === 'ide' && <IdeTab />}
         {tab === 'links' && <LinksTab />}
         {tab === 'claude-code' && <ClaudeTab />}
+        {tab === 'orchestrator' && <OrchestratorTab />}
         {tab === 'keybindings' && <KeybindingsTab />}
         {tab === 'usage' && <UsageTab />}
         {tab === 'performance' && <PerformanceTab landing={landing} />}

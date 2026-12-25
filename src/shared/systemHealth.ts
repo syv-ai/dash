@@ -1,6 +1,6 @@
 /**
  * System health: how much memory Dash and its task sessions hold, the warning
- * and the sidebar's health icon (Settings → System health). Main samples and
+ * and the sidebar's health icon (Settings → Performance). Main samples and
  * decides when to warn (`SystemHealthService`); the renderer shows the warning
  * and the icon and owns the settings.
  */

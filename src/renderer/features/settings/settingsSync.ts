@@ -40,7 +40,7 @@ const SYNCED: { [K in SyncedKey]: (s: Settings) => MainSettings[K] } = {
   // The orchestrator's --append-system-prompt, read as its session starts.
   orchestratorPrompt: (s) => s.orchestratorPrompt,
   claudeEnvVars: (s) => s.customClaudeEnvVars,
-  // Settings → System health, for main's SystemHealthService.
+  // Settings → Performance's Memory, for main's SystemHealthService.
   systemHealth: (s) => ({
     alerts: s.memoryWarning,
     indicator: s.systemHealthIcon,

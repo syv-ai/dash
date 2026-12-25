@@ -12,7 +12,7 @@ export function OrchestratorAccessPrompt() {
     <ConfirmModal
       key={requestId}
       title="Let an outside agent control Dash?"
-      message="It could create and drive tasks, read what they show, and run their services. Turn it off again in Settings → Claude."
+      message="It could create and drive tasks, read what they show, and run their services. Turn it off again in Settings → Orchestrator."
       confirmLabel="Allow"
       cancelLabel="Deny"
       onConfirm={() => answerAccessRequest(requestId, true)}
