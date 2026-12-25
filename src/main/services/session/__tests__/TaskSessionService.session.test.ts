@@ -47,13 +47,21 @@ const stoppedRows = vi.hoisted(() => [] as string[]);
 const sessions: Array<[string, unknown]> = [];
 /** The settings generation recorded for each task's job. */
 const generations = vi.hoisted(() => new Map<string, number>());
+/** Each task's first prompt no session has taken, as its row keeps it. */
+const pendingPrompts = vi.hoisted(() => new Map<string, string>());
 vi.mock('@main/db/DatabaseService', () => ({
   databaseService: {
     getListedProjects: () => [],
     getTaskRemoteControl: () => remoteControl.choice,
     getTask: (id: string) => tasks.get(id),
     readTaskEnv: () => ({ env: {}, unreadable: [] }),
-    setTaskSession: (id: string, s: Partial<Task>) => {
+    setPendingPrompt: (id: string, prompt: string) => pendingPrompts.set(id, prompt),
+    getPendingPrompt: (id: string) => pendingPrompts.get(id) ?? null,
+    setTaskSession: (
+      id: string,
+      { promptSent, ...s }: Partial<Task> & { promptSent?: boolean },
+    ) => {
+      if (promptSent) pendingPrompts.delete(id);
       sessions.push([id, s]);
       Object.assign(tasks.get(id) ?? {}, s);
     },
@@ -188,6 +196,7 @@ beforeEach(() => {
   activityMonitor.unregister('t1');
   tasks.clear();
   sessions.length = 0;
+  pendingPrompts.clear();
   for (const fn of [sup.find, sup.dispatch, sup.stop, sup.remove, sup.respawn]) fn.mockClear();
   stoppedRows.length = 0;
   claude.removeLegacyFolderHooks.mockClear();
@@ -690,6 +699,44 @@ describe('a session lifecycle op during a session start', () => {
     expect(jobsOf(sup.remove)).toEqual(['job-a']);
     await service.start('t1');
     expect(sup.dispatch.mock.lastCall?.[0]).toEqual(expect.objectContaining({ prompt: 'Go on.' }));
+  });
+
+  it.each([
+    ['cuts its dispatch off', false],
+    ['undoes the job it lands with', true],
+  ])("a first prompt goes with the next Dash's start when a quit %s", async (_what, lands) => {
+    service.setInitialPrompt('t1', 'Go on.');
+    service.setStopOnQuit(true);
+    const dispatched = holdDispatch();
+    const start = service.start('t1');
+    start.catch(() => {});
+    await flush();
+    await service.quit();
+    if (lands) {
+      dispatched('job-a');
+      await expect(start).rejects.toMatchObject({ code: 'CANCELLED' });
+    }
+    fresh();
+    await service.start('t1');
+    expect(sup.dispatch).toHaveBeenCalledTimes(2);
+    expect(sup.dispatch.mock.lastCall?.[0]).toMatchObject({ prompt: 'Go on.' });
+  });
+
+  it("a late dispatch undone after another start sent its prompt doesn't bring the prompt back", async () => {
+    service.setInitialPrompt('t1', 'Go on.');
+    const dispatched = holdDispatch();
+    const start = service.start('t1');
+    const late = expect(start).rejects.toThrow(/took longer than/);
+    await vi.advanceTimersByTimeAsync(START_DEADLINE_MS);
+    await late;
+    await service.start('t1');
+    expect(sup.dispatch.mock.lastCall?.[0]).toMatchObject({ prompt: 'Go on.' });
+    dispatched('job-a');
+    await flush();
+    expect(jobsOf(sup.remove)).toEqual(['job-a']);
+    await service.restartAndStart('t1');
+    expect(sup.dispatch).toHaveBeenCalledTimes(3);
+    expect(sup.dispatch.mock.lastCall?.[0].prompt).toBeUndefined();
   });
 
   it('a restart during a start re-dispatches', async () => {

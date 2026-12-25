@@ -53,6 +53,8 @@ const sessions: Array<[string, unknown]> = [];
 const patches: Array<[string, unknown]> = [];
 /** The settings generation recorded for each task's job. */
 const generations = vi.hoisted(() => new Map<string, number>());
+/** Each task's first prompt no session has taken, as its row keeps it. */
+const pendingPrompts = vi.hoisted(() => new Map<string, string>());
 vi.mock('@main/db/DatabaseService', () => ({
   databaseService: {
     getListedProjects: () => [],
@@ -60,7 +62,12 @@ vi.mock('@main/db/DatabaseService', () => ({
     getTask: (id: string) => tasks.get(id),
     readTaskEnv: (id: string) => taskEnvs.get(id) ?? { env: {}, unreadable: [] },
     isTaskShelved: () => false,
-    setTaskSession: (id: string, s: unknown) => sessions.push([id, s]),
+    setTaskSession: (id: string, { promptSent, ...s }: { promptSent?: boolean }) => {
+      sessions.push([id, s]);
+      if (promptSent) pendingPrompts.delete(id);
+    },
+    setPendingPrompt: (id: string, prompt: string) => pendingPrompts.set(id, prompt),
+    getPendingPrompt: (id: string) => pendingPrompts.get(id) ?? null,
     updateTask: (id: string, patch: unknown) => patches.push([id, patch]),
     sharesTranscriptDir: () => false,
     setTaskSettingsGeneration: (id: string, generation: number) => generations.set(id, generation),
@@ -140,6 +147,7 @@ const ptySpawn = vi.hoisted(() => vi.fn());
 
 import { TaskSessionService, type TaskSessionPorts } from '../TaskSessionService';
 import { PtyRegistry } from '../PtyRegistry';
+import { ExtraArgsError } from '../supervisorSession';
 
 const listChanges: string[] = [];
 const PORTS: TaskSessionPorts = {
@@ -200,6 +208,7 @@ beforeEach(() => {
   settingsWrites.length = 0;
   settingsDisk.error = null;
   generations.clear();
+  pendingPrompts.clear();
   supported.reject = null;
   trust.trusted = false;
   defaultEffort.value = null;
@@ -487,6 +496,56 @@ describe('startTaskSession', () => {
     expect(sup.dispatch.mock.lastCall?.[0]).toEqual(
       expect.objectContaining({ prompt: 'do the thing' }),
     );
+  });
+
+  describe('a first prompt', () => {
+    const promptSent = () => sup.dispatch.mock.lastCall?.[0].prompt;
+
+    it.each([
+      ['`claude --bg` fails', () => new sup.DispatchError('refused', 'no space left on device')],
+      ['the start is cut short', () => new Error('The operation was aborted')],
+      ['its extra arguments are refused', () => new ExtraArgsError('--settings is set by Dash')],
+    ])('goes with the next start when %s', async (_why, failure) => {
+      seed();
+      service.setInitialPrompt('t1', 'do the thing');
+      sup.dispatch.mockRejectedValueOnce(failure());
+      await expect(service.start('t1')).rejects.toThrow();
+      await service.start('t1');
+      expect(promptSent()).toBe('do the thing');
+    });
+
+    it('outlives a quit while the task waits on the trust prompt', async () => {
+      seed();
+      service.setInitialPrompt('t1', 'do the thing');
+      sup.dispatch.mockRejectedValueOnce(
+        new sup.DispatchError(
+          'refused',
+          'Workspace not trusted. Run `claude` in /wt/fix-login once to trust it.',
+        ),
+      );
+      expect(await service.start('t1')).toEqual({ needsTrust: '/wt/fix-login' });
+      fresh();
+      await service.start('t1');
+      expect(promptSent()).toBe('do the thing');
+    });
+
+    it('goes with one session only', async () => {
+      seed();
+      service.setInitialPrompt('t1', 'do the thing');
+      await service.start('t1');
+      expect(promptSent()).toBe('do the thing');
+      await service.start('t1');
+      expect(sup.dispatch).toHaveBeenCalledTimes(2);
+      expect(promptSent()).toBeUndefined();
+    });
+
+    it("of a restart goes with the next start when the restart's own fails", async () => {
+      seed();
+      sup.dispatch.mockRejectedValueOnce(new sup.DispatchError('refused', 'spawn failed'));
+      await expect(service.restartAndStart('t1', { prompt: 'start over' })).rejects.toThrow();
+      await service.start('t1');
+      expect(promptSent()).toBe('start over');
+    });
   });
 
   it('clears the needs-trust mark once a dispatch succeeds', async () => {

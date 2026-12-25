@@ -332,6 +332,8 @@ export function runMigrations(
   // A task's own env vars (JSON), and whether its session denies instead of prompting.
   addColumn('tasks', 'env', 'TEXT');
   addColumn('tasks', 'deny_instead_of_prompting', 'INTEGER NOT NULL DEFAULT 0');
+  // A first prompt its task's session hasn't taken yet (schema.ts).
+  addColumn('tasks', 'pending_prompt', 'TEXT');
   // Whether the person has Remote Control on for the task (schema.ts).
   addColumn('tasks', 'remote_control', 'TEXT');
   // A protected task: agents (dashctl) can't archive or delete it.

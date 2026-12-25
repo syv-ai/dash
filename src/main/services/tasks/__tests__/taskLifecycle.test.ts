@@ -106,7 +106,6 @@ vi.mock('@main/services/session/TaskSessionService', async (importOriginal) => (
     setInitialPrompt: (taskId: string, prompt: string) => {
       initialPrompts[taskId] = prompt;
     },
-    discardInitialPrompt: vi.fn(),
     start: (id: string) => startTaskSession(id),
     stop: (id: string, reason: string, whileRunning: () => Promise<void>) =>
       inQueue(whileRunning, () => stopTaskSession(id, reason)),

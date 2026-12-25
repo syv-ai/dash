@@ -53,6 +53,9 @@ export const tasks = sqliteTable(
     model: text('model').notNull().default('default'),
     linkedItems: text('linked_items'),
     contextPrompt: text('context_prompt'),
+    // The first prompt no session has taken yet; null once one is recorded with
+    // it. Left out of StoredTask: only the dispatch reads it (getPendingPrompt).
+    pendingPrompt: text('pending_prompt'),
     branchCreatedByDash: integer('branch_created_by_dash', { mode: 'boolean' }).default(false),
     // The pre-0.16 worktree path of a moved task, or null. Resume and token totals
     // look in both transcript dirs.

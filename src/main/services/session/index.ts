@@ -38,11 +38,10 @@ export type { TaskMessageRecord } from './taskInbox';
 export { TerminalMirror } from './TerminalMirror';
 export { terminalSnapshotService } from './TerminalSnapshotService';
 
-/** Drop what session holds for a deleted task: its inbox, unsent first prompt, shell history, settings file and kept scratch files. */
+/** Drop what session holds for a deleted task: its inbox, shell history, settings file and kept scratch files. */
 export function forgetSessionTask(taskId: string): void {
   const steps: readonly [string, (taskId: string) => void][] = [
     ['inbox', forgetInbox],
-    ['initial prompt', (id) => taskSessionService.discardInitialPrompt(id)],
     ['shell history', removeShellHistory],
     ['settings file', removeTaskSettings],
     ['kept scratch files', removeKeptScratch],

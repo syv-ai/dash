@@ -91,6 +91,24 @@ describe('runMigrations: sidebar tabs', () => {
   });
 });
 
+describe('runMigrations: a pending first prompt', () => {
+  it('adds pending_prompt to an install from before it, null for its tasks, and keeps one on the next start', () => {
+    runMigrations({ hasGit: () => false }, db);
+    db.prepare(`INSERT INTO projects (id, name, path) VALUES ('p1', 'p', '/repo')`).run();
+    db.prepare(
+      `INSERT INTO tasks (id, project_id, name, branch, path) VALUES ('t1', 'p1', 'old', 'b', '/w')`,
+    ).run();
+    db.exec(`ALTER TABLE tasks DROP COLUMN pending_prompt`);
+    const row = () => db.prepare(`SELECT name, pending_prompt FROM tasks WHERE id = 't1'`).get();
+
+    runMigrations({ hasGit: () => false }, db);
+    expect(row()).toEqual({ name: 'old', pending_prompt: null });
+    db.prepare(`UPDATE tasks SET pending_prompt = 'Go.'`).run();
+    runMigrations({ hasGit: () => false }, db);
+    expect(row()).toEqual({ name: 'old', pending_prompt: 'Go.' });
+  });
+});
+
 describe('runMigrations: PR review draft columns on diff comments', () => {
   type Col = { name: string; type: string; notnull: number; dflt_value: string | null };
   const column = (name: string) =>
