@@ -154,8 +154,8 @@ export interface Task {
    *  under Dash's own (buildSessionEnv); {} for none. Checked by taskEnv.ts.
    *  Names only: the values stay in main, encrypted where there is a keychain. */
   env: Record<string, TaskEnvValue>;
-  /** Deny a tool call that would wait on a permission prompt, instead of
-   *  waiting (`permissions.denyInsteadOfPrompting` in the task's settings file). */
+  /** Nobody watches the session: what would wait on them is denied
+   *  (`permissions.denyInsteadOfPrompting` in the task's settings file), and it is told so. */
   denyInsteadOfPrompting: boolean;
   /** The task that created this one through the control API; null when a
    *  person created it. Fixed at creation. */

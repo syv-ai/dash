@@ -222,14 +222,10 @@ export function buildTaskHooks(taskId: string): TaskHooks {
   };
 }
 
-/**
- * The SessionStart hook that re-injects a task's context on compact and clear,
- * which drop it. Not on startup (the initial prompt already submits it) or
- * resume.
- */
-export function taskContextHook(contextPrompt: string): CommandHook {
+/** A SessionStart hook that puts `context` in the session's conversation. */
+export function taskContextHook(context: string): CommandHook {
   const hookPayload = JSON.stringify({
-    hookSpecificOutput: { hookEventName: 'SessionStart', additionalContext: contextPrompt },
+    hookSpecificOutput: { hookEventName: 'SessionStart', additionalContext: context },
   });
   // Base64 embeds user-controlled content in a shell command safely; quote
   // escaping is fragile with content from GitHub issues and ADO work items.

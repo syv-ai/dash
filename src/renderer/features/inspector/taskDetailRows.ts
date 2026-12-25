@@ -194,7 +194,7 @@ export function taskDetailSections(input: TaskDetailsInput): TaskDetailSections 
       task.denyInsteadOfPrompting && {
         label: 'Prompts',
         value: 'Denied, not asked',
-        title: 'A tool call that would wait on a permission prompt is denied, and the turn goes on',
+        title: 'For a session nobody watches: permission prompts are denied and questions are off',
       },
       {
         label: 'State',

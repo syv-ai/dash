@@ -14,3 +14,5 @@ A `release-notes/<version>.md` is what the What's-new dialog shows, and the GitH
 Lengths count the text as shown, without inline code's backticks. `releaseNotes.test.ts` fails on a file that breaks any of these.
 
 - **Settings:** the orchestrator and outside agents have their own page; Stop sessions on quit moved to Performance.
+- **dashctl:** Tasks you create may now ask questions; pass `--deny-instead-of-prompting` if nobody watches.
+- **Tasks:** A task's first prompt is no longer lost when its session fails to start or Dash quits first.

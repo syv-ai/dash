@@ -53,6 +53,9 @@ export const tasks = sqliteTable(
     model: text('model').notNull().default('default'),
     linkedItems: text('linked_items'),
     contextPrompt: text('context_prompt'),
+    // The first prompt no session has taken yet; null once one is recorded with
+    // it. Left out of StoredTask: only the dispatch reads it (getPendingPrompt).
+    pendingPrompt: text('pending_prompt'),
     branchCreatedByDash: integer('branch_created_by_dash', { mode: 'boolean' }).default(false),
     // The pre-0.16 worktree path of a moved task, or null. Resume and token totals
     // look in both transcript dirs.
@@ -84,8 +87,8 @@ export const tasks = sqliteTable(
     // The task's own env vars for its session, a JSON object with each value
     // encrypted where there is a keychain (taskEnvColumn.ts); null when none.
     env: text('env'),
-    // Deny a call that would wait on a permission prompt (the settings file's
-    // permissions.denyInsteadOfPrompting).
+    // Nobody watches the session: what would wait on them is denied (the settings
+    // file's permissions.denyInsteadOfPrompting), and it is told so.
     denyInsteadOfPrompting: integer('deny_instead_of_prompting', { mode: 'boolean' })
       .notNull()
       .default(false),

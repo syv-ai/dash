@@ -41,7 +41,6 @@ import {
   buildDispatchArgs,
   buildSessionSettings,
   checkExtraArgs,
-  ExtraArgsError,
 } from './supervisorSession';
 import { parseUntrustedAddDir, parseUntrustedRoot } from '@main/claudeContract/supervisorOutput';
 import { extraArgFlagNames, validateExtraArgs } from '@shared/extraArgs';
@@ -139,6 +138,15 @@ function supportsDenyInsteadOfPrompting(): boolean {
   console.info('[taskSessions] deny instead of prompting needs Claude Code 2.1.319 or later');
   return false;
 }
+
+/**
+ * What a session whose task denies instead of prompting is told at each start.
+ * Facts, not commands: Claude Code may take a hook's orders for a prompt
+ * injection. The last sentence covers a person who joins, and a setting turned
+ * off later, as what a conversation was told stays in it.
+ */
+const UNATTENDED_CONTEXT =
+  'This session runs unattended: nobody is expected to be watching it, so a question may get no answer. Work continues on stated assumptions. If the person writes in this session, they are there and can be asked.';
 
 /** What a task's settings file is built from: its row, and its env once decrypted. */
 interface TaskSettingsSource {
@@ -287,12 +295,6 @@ const SUBMIT_ENTER_DELAY_MS = 100;
  */
 export class TaskSessionService {
   private ports: TaskSessionPorts = NO_PORTS;
-  /**
-   * Per-task first prompt, passed as the first dispatch's positional argument so
-   * Claude Code submits it at start, with no keystroke injection after the spawn
-   * (the ports migrate path). Single-use: the first dispatch consumes it.
-   */
-  private readonly pendingInitialPrompts = new Map<string, string>();
   /** Tasks whose next dispatch starts a new conversation: restarted with no
    *  transcript to resume (restart). Cleared by that dispatch. */
   private readonly freshStarts = new Set<string>();
@@ -341,9 +343,13 @@ export class TaskSessionService {
     });
   }
 
-  /** The first prompt the task's next dispatch submits (consumed by it). */
+  /**
+   * The first prompt the task's next dispatch submits, as its positional argument:
+   * no keystroke injection after the spawn. On the task's row until a session
+   * that carries it is recorded, so a failed start or a quit doesn't lose it.
+   */
   setInitialPrompt(taskId: string, prompt: string): void {
-    this.pendingInitialPrompts.set(taskId, prompt);
+    databaseService.setPendingPrompt(taskId, prompt);
   }
 
   /** The trust root the task's last dispatch was refused for, if it still waits
@@ -362,17 +368,6 @@ export class TaskSessionService {
     if (!(await isWorkspaceTrusted(root))) return false;
     if (this.untrustedRoots.get(taskId) === root) this.untrustedRoots.delete(taskId);
     return true;
-  }
-
-  private consumeInitialPrompt(taskId: string): string | undefined {
-    const prompt = this.pendingInitialPrompts.get(taskId);
-    if (prompt !== undefined) this.pendingInitialPrompts.delete(taskId);
-    return prompt;
-  }
-
-  /** Drop a stashed first prompt without spawning (a deleted task). */
-  discardInitialPrompt(taskId: string): void {
-    this.pendingInitialPrompts.delete(taskId);
   }
 
   /** The `stopSessionsOnQuit` setting. */
@@ -446,8 +441,8 @@ export class TaskSessionService {
   /**
    * Write the task's settings file and return its path: everything its session
    * needs from Dash (env, dashctl access, the hooks and statusLine that report
-   * it, its CPU budget and command priority, its context on a reset, commit
-   * attribution, Remote Control, its project's compact window). Throws when it can't.
+   * it, its CPU budget and command priority, that nobody watches it, its context
+   * on a reset, commit attribution, Remote Control, its project's compact window). Throws when it can't.
    */
   private writeSettingsFor(task: TaskSettingsSource): string {
     const dash = this.ports.sessionAccess({ id: task.id, dashAccess: task.dashAccess });
@@ -467,7 +462,10 @@ export class TaskSessionService {
           ...commandPriorityService.sessionStart(),
           ...(dash?.sessionStart ?? []),
           ...cpuBudgetService.sessionStart(),
+          // Here, not in the system prompt: a resume keeps the one its conversation began with.
+          ...(task.denyInsteadOfPrompting ? [taskContextHook(UNATTENDED_CONTEXT)] : []),
         ],
+        // Not on startup, where the first prompt holds it, or resume, which keeps it.
         onReset: task.contextPrompt ? [taskContextHook(task.contextPrompt)] : undefined,
         denyInsteadOfPrompting: task.denyInsteadOfPrompting && supportsDenyInsteadOfPrompting(),
       }),
@@ -689,7 +687,7 @@ export class TaskSessionService {
     // be wider than what the person started it with.
     const keptMode = otherLaunch?.permissionMode ?? null;
     const permissionMode = keptMode ?? opts.permissionMode;
-    const prompt = this.consumeInitialPrompt(opts.id);
+    const prompt = databaseService.getPendingPrompt(opts.id) ?? undefined;
     const { effort } = opts;
     remoteControlService.starting(opts.id);
     let dispatched;
@@ -714,19 +712,10 @@ export class TaskSessionService {
         { signal: opts.signal, created: (jobId) => void giveScratchBack(opts.id, jobId) },
       );
     } catch (err) {
-      // Extra arguments Dash refuses: nothing was dispatched, so the first
-      // prompt waits for the start that follows the fix.
-      if (err instanceof ExtraArgsError) {
-        if (prompt !== undefined) this.setInitialPrompt(opts.id, prompt);
-        throw err;
-      }
       if (!(err instanceof DispatchError)) throw err;
       const root = parseUntrustedRoot(err.output);
       const addDir = root ? null : parseUntrustedAddDir(err.output);
       if (!root && !addDir) throw err;
-      // No job was created, so the first prompt is still unsent: keep it for
-      // the dispatch that follows the trust prompt.
-      if (prompt !== undefined) this.setInitialPrompt(opts.id, prompt);
       if (addDir) {
         console.info(
           `[taskSessions] task ${opts.id}: Claude Code refused the added folder ${addDir} as untrusted`,
@@ -744,11 +733,9 @@ export class TaskSessionService {
     const { jobId, sessionId } = dispatched;
     if (this.unwanted(opts.signal)) {
       // Landed after the start's deadline or the quit: whatever ran since did
-      // not see this job, so it is never recorded. Undo it, and keep its first
-      // prompt for the start that follows (unless the task is gone).
+      // not see this job, so it is never recorded, and its first prompt waits for
+      // the start that follows: one that runs twice is better than one lost.
       await this.undoDispatch(opts.id, jobId);
-      if (prompt !== undefined && databaseService.getTask(opts.id))
-        this.setInitialPrompt(opts.id, prompt);
       throw unwantedError(opts.id, opts.signal);
     }
     const extra = validateExtraArgs(opts.extraArgs);
@@ -765,7 +752,11 @@ export class TaskSessionService {
     // Dash, or after the trust prompt).
     this.untrustedRoots.delete(opts.id);
     this.freshStarts.delete(opts.id);
-    setTaskSession(opts.id, { jobId, sessionId: sessionId ?? resumeSessionId });
+    setTaskSession(opts.id, {
+      jobId,
+      sessionId: sessionId ?? resumeSessionId,
+      promptSent: prompt !== undefined,
+    });
     if (keptMode && keptMode !== opts.permissionMode) {
       // So the task shows the mode it runs in, and its next restart keeps it.
       databaseService.updateTask(opts.id, { permissionMode: keptMode });

@@ -22,6 +22,33 @@ const wholeRead = (sessionId: string, totalTokens: number, totalCostUsd: number)
 
 const base = { projectId: 'p1', branch: 'b', path: '/repo/wt' };
 
+describe("DatabaseService tasks: a task's pending prompt", () => {
+  it('is kept in the file until a session is recorded as having taken it', () => {
+    const t = database.saveTask({ ...base, name: 'a' });
+    expect(database.getPendingPrompt(t.id)).toBeNull();
+    database.setPendingPrompt(t.id, 'Go.');
+
+    const reopened = new DatabaseService({ open: () => new Database(raw.serialize()) });
+    reopened.initialize({
+      hasGit: () => false,
+      watches: { syncMemoryWatches: () => {}, syncGitPresenceWatches: () => {} },
+    });
+    expect(reopened.getPendingPrompt(t.id)).toBe('Go.');
+
+    database.setTaskSession(t.id, { jobId: null, sessionId: 's0' });
+    expect(database.getPendingPrompt(t.id)).toBe('Go.');
+    database.setTaskSession(t.id, { jobId: 'j1', sessionId: 's1', promptSent: true });
+    expect(database.getPendingPrompt(t.id)).toBeNull();
+    expect(database.getTask(t.id)).toMatchObject({ jobId: 'j1', sessionId: 's1' });
+  });
+
+  it('is no part of the task Dash shows', () => {
+    const t = database.saveTask({ ...base, name: 'a' });
+    database.setPendingPrompt(t.id, 'a secret plan');
+    expect(JSON.stringify(database.getTask(t.id))).not.toContain('a secret plan');
+  });
+});
+
 describe('DatabaseService tasks: Dash access and parent task', () => {
   it('defaults to no Dash access and no parent', () => {
     const t = database.saveTask({ ...base, name: 'a' });

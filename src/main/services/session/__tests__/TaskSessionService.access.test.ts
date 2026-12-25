@@ -41,6 +41,7 @@ vi.mock('@main/db/DatabaseService', () => ({
     readTaskEnv: () => ({ env: {}, unreadable: [] }),
     isTaskShelved: () => false,
     setTaskSession: () => {},
+    getPendingPrompt: () => null,
     sharesTranscriptDir: () => false,
     setTaskSettingsGeneration: (id: string, generation: number) => generations.set(id, generation),
     getTaskSessions: () => [],

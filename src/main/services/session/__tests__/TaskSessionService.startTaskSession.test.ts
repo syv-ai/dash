@@ -53,6 +53,8 @@ const sessions: Array<[string, unknown]> = [];
 const patches: Array<[string, unknown]> = [];
 /** The settings generation recorded for each task's job. */
 const generations = vi.hoisted(() => new Map<string, number>());
+/** Each task's first prompt no session has taken, as its row keeps it. */
+const pendingPrompts = vi.hoisted(() => new Map<string, string>());
 vi.mock('@main/db/DatabaseService', () => ({
   databaseService: {
     getListedProjects: () => [],
@@ -60,7 +62,12 @@ vi.mock('@main/db/DatabaseService', () => ({
     getTask: (id: string) => tasks.get(id),
     readTaskEnv: (id: string) => taskEnvs.get(id) ?? { env: {}, unreadable: [] },
     isTaskShelved: () => false,
-    setTaskSession: (id: string, s: unknown) => sessions.push([id, s]),
+    setTaskSession: (id: string, { promptSent, ...s }: { promptSent?: boolean }) => {
+      sessions.push([id, s]);
+      if (promptSent) pendingPrompts.delete(id);
+    },
+    setPendingPrompt: (id: string, prompt: string) => pendingPrompts.set(id, prompt),
+    getPendingPrompt: (id: string) => pendingPrompts.get(id) ?? null,
     updateTask: (id: string, patch: unknown) => patches.push([id, patch]),
     sharesTranscriptDir: () => false,
     setTaskSettingsGeneration: (id: string, generation: number) => generations.set(id, generation),
@@ -140,6 +147,7 @@ const ptySpawn = vi.hoisted(() => vi.fn());
 
 import { TaskSessionService, type TaskSessionPorts } from '../TaskSessionService';
 import { PtyRegistry } from '../PtyRegistry';
+import { ExtraArgsError } from '../supervisorSession';
 
 const listChanges: string[] = [];
 const PORTS: TaskSessionPorts = {
@@ -200,6 +208,7 @@ beforeEach(() => {
   settingsWrites.length = 0;
   settingsDisk.error = null;
   generations.clear();
+  pendingPrompts.clear();
   supported.reject = null;
   trust.trusted = false;
   defaultEffort.value = null;
@@ -489,6 +498,56 @@ describe('startTaskSession', () => {
     );
   });
 
+  describe('a first prompt', () => {
+    const promptSent = () => sup.dispatch.mock.lastCall?.[0].prompt;
+
+    it.each([
+      ['`claude --bg` fails', () => new sup.DispatchError('refused', 'no space left on device')],
+      ['the start is cut short', () => new Error('The operation was aborted')],
+      ['its extra arguments are refused', () => new ExtraArgsError('--settings is set by Dash')],
+    ])('goes with the next start when %s', async (_why, failure) => {
+      seed();
+      service.setInitialPrompt('t1', 'do the thing');
+      sup.dispatch.mockRejectedValueOnce(failure());
+      await expect(service.start('t1')).rejects.toThrow();
+      await service.start('t1');
+      expect(promptSent()).toBe('do the thing');
+    });
+
+    it('outlives a quit while the task waits on the trust prompt', async () => {
+      seed();
+      service.setInitialPrompt('t1', 'do the thing');
+      sup.dispatch.mockRejectedValueOnce(
+        new sup.DispatchError(
+          'refused',
+          'Workspace not trusted. Run `claude` in /wt/fix-login once to trust it.',
+        ),
+      );
+      expect(await service.start('t1')).toEqual({ needsTrust: '/wt/fix-login' });
+      fresh();
+      await service.start('t1');
+      expect(promptSent()).toBe('do the thing');
+    });
+
+    it('goes with one session only', async () => {
+      seed();
+      service.setInitialPrompt('t1', 'do the thing');
+      await service.start('t1');
+      expect(promptSent()).toBe('do the thing');
+      await service.start('t1');
+      expect(sup.dispatch).toHaveBeenCalledTimes(2);
+      expect(promptSent()).toBeUndefined();
+    });
+
+    it("of a restart goes with the next start when the restart's own fails", async () => {
+      seed();
+      sup.dispatch.mockRejectedValueOnce(new sup.DispatchError('refused', 'spawn failed'));
+      await expect(service.restartAndStart('t1', { prompt: 'start over' })).rejects.toThrow();
+      await service.start('t1');
+      expect(promptSent()).toBe('start over');
+    });
+  });
+
   it('clears the needs-trust mark once a dispatch succeeds', async () => {
     seed();
     sup.dispatch.mockRejectedValueOnce(
@@ -631,6 +690,64 @@ describe('startTaskSession', () => {
     expect(Buffer.from(starts[0]!.hooks[0]!.command.split("'")[1]!, 'base64').toString()).toContain(
       'Issue #7: fix login',
     );
+  });
+
+  describe('a task that denies instead of prompting', () => {
+    const TOLD =
+      'This session runs unattended: nobody is expected to be watching it, so a question may get no answer. Work continues on stated assumptions. If the person writes in this session, they are there and can be asked.';
+    /** What the last written settings file puts in the conversation, by SessionStart matcher. */
+    const told = (): Array<[string, string]> => {
+      const { hooks } = settingsWrites.at(-1)![1] as {
+        hooks: { SessionStart?: Array<{ matcher: string; hooks: Array<{ command: string }> }> };
+      };
+      return (hooks.SessionStart ?? []).flatMap((entry) =>
+        entry.hooks.flatMap(({ command }): Array<[string, string]> => {
+          const encoded = command.match(/'([A-Za-z0-9+/=]{40,})'/)?.[1];
+          if (!encoded) return [];
+          const output = JSON.parse(Buffer.from(encoded, 'base64').toString());
+          return [[entry.matcher, output.hookSpecificOutput.additionalContext]];
+        }),
+      );
+    };
+
+    it('is told at every start that nobody watches, for as long as the setting is on', async () => {
+      seed({ denyInsteadOfPrompting: true });
+      await service.start('t1');
+      expect(told()).toEqual([['', TOLD]]);
+      seed({ denyInsteadOfPrompting: false });
+      await service.start('t1');
+      expect(told()).toEqual([]);
+    });
+
+    it("is told beside dashctl's own hook and its context on a reset", async () => {
+      seed({ denyInsteadOfPrompting: true, dashAccess: true, contextPrompt: 'Issue #7' });
+      await service.start('t1');
+      expect(told()).toEqual([
+        ['', TOLD],
+        ['clear', 'Issue #7'],
+        ['compact', 'Issue #7'],
+      ]);
+      expect(settingsWrites.at(-1)![1]).toMatchObject({
+        hooks: {
+          SessionStart: expect.arrayContaining([{ matcher: '', hooks: [hook, expect.anything()] }]),
+        },
+      });
+    });
+
+    it('is told on a CLI too old to deny', async () => {
+      seed({ denyInsteadOfPrompting: true });
+      supported.denyVersion = false;
+      await service.start('t1');
+      supported.denyVersion = true;
+      expect(told()).toEqual([['', TOLD]]);
+      expect(settingsWrites.at(-1)![1]).not.toHaveProperty('permissions');
+    });
+
+    it('is still told after its settings file is rewritten for its next wake', () => {
+      seed({ jobId: 'job-live', denyInsteadOfPrompting: true });
+      service.refreshSettings('t1');
+      expect(told()).toEqual([['', TOLD]]);
+    });
   });
 
   describe('when the settings file cannot be written', () => {

@@ -29,7 +29,7 @@ export function noteTaskSession(taskId: string, sessionId: string, transcriptPat
  */
 export function setTaskSession(
   taskId: string,
-  session: { jobId: string | null; sessionId: string | null },
+  session: { jobId: string | null; sessionId: string | null; promptSent?: boolean },
 ): void {
   if (databaseService.setTaskSession(taskId, session)) {
     void tokenStatsService.recomputeForTask(taskId);

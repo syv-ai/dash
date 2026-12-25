@@ -732,13 +732,28 @@ export class DatabaseService {
     db.update(tasks).set({ favorite }).where(eq(tasks.id, id)).run();
   }
 
+  /** The first prompt the task's next dispatch submits, kept until `setTaskSession` says it was sent. */
+  setPendingPrompt(id: string, prompt: string): void {
+    this.db().update(tasks).set({ pendingPrompt: prompt }).where(eq(tasks.id, id)).run();
+  }
+
+  getPendingPrompt(id: string): string | null {
+    const row = this.db()
+      .select({ pendingPrompt: tasks.pendingPrompt })
+      .from(tasks)
+      .where(eq(tasks.id, id))
+      .get();
+    return row?.pendingPrompt ?? null;
+  }
+
   /** After a dispatch, or after `claude rm` with `jobId: null` (keep `sessionId` so
    *  the next dispatch resumes). Resets `sessionStoppedAt` (markTaskSessionStopped sets it).
+   *  `promptSent`: the session took the pending prompt, forgotten in the same write.
    *  True when the session is new to the task (noteTaskSession): call it
    *  through session's `setTaskSession`, which has the token total read then. */
   setTaskSession(
     id: string,
-    session: { jobId: string | null; sessionId: string | null } | null,
+    session: { jobId: string | null; sessionId: string | null; promptSent?: boolean } | null,
   ): boolean {
     const db = this.db();
     db.update(tasks)
@@ -746,6 +761,7 @@ export class DatabaseService {
         jobId: session?.jobId ?? null,
         sessionId: session?.sessionId ?? null,
         sessionStoppedAt: null,
+        ...(session?.promptSent && { pendingPrompt: null }),
         updatedAt: new Date().toISOString(),
       })
       .where(eq(tasks.id, id))

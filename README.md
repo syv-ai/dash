@@ -134,7 +134,7 @@ Claude Code's own `SendMessage` to a task's `messageAddress` still works too. A 
 ### Safety rules
 
 - Tasks created through the API never run in `bypassPermissions`: a project that defaults to it gives them auto mode instead.
-- A task created through the API gets one line before its first prompt. It says the task may be running unattended, shouldn't use `AskUserQuestion`, and that the reply to a message from an orchestrator through Dash is its last message of that turn.
+- Dash doesn't assume a task created through the API is unattended. For one nobody watches, pass `--deny-instead-of-prompting`: it can't wait on a permission prompt or a question, and is told to state its assumptions and continue.
 - Dash doesn't set Claude Code to accept messages from other sessions without asking for a task in `bypassPermissions`. That would let any local session feed input to a session that has permission prompts off. `dashctl tasks message` is delivered with the task's own inbox token instead, which only Dash holds (in memory), so only a caller Dash lets in (the orchestrator token, or a task with Dash access acting on a task it created) gets a message to a task that way. Claude Code still tells the task the message came from another session, so it can't approve anything on the person's behalf.
 - Dash never accepts Claude Code's workspace trust prompt for an agent. A task that needs it reports `needs-trust` until you open it in Dash.
 - Anything running as your user on this machine can read the tokens under Dash's data folder, so the API trusts the local user. Leave orchestrator access off when you don't use it.
