@@ -15,10 +15,13 @@ export default defineConfig(({ command }) => ({
     emptyOutDir: true,
     // Written beside the bundle and named nowhere in it: an error report holds
     // the bundle's frames, which only these read back to source. Not packaged
-    // (package.json `files`); CI keeps them (build.yml).
+    // (package.json `files`); CI keeps them and uploads them to PostHog (build.yml).
     sourcemap: 'hidden',
     rollupOptions: {
       output: {
+        // An id in each script and its map: an error report's frames carry the
+        // script's (rendererChunkId.ts), and PostHog finds the map by it.
+        sourcemapDebugIds: true,
         manualChunks(id) {
           if (id.includes('/monaco-editor/') || id.includes('/@monaco-editor/react/')) {
             return 'monaco';
@@ -28,6 +31,8 @@ export default defineConfig(({ command }) => ({
       },
     },
   },
+  // Monaco's workers are bundled apart, on none of the output options above.
+  worker: { rolldownOptions: { output: { sourcemapDebugIds: true } } },
   resolve: {
     alias: {
       '@main': resolve(__dirname, './src/main'),
