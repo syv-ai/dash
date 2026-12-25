@@ -57,11 +57,12 @@ export async function treeFocusChecks({ inPage, check, send }) {
     keyed.wash === '1' && keyed.ring === 'none',
     `tree: the row focused by key shows the focus wash, no ring (${JSON.stringify(keyed)})`,
   );
-  const at = await run(`
-    const r = folder().getBoundingClientRect();
-    return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
-  `);
   for (let i = 0; i < 2; i++) {
+    // Measured for each press: a file that comes or goes meanwhile moves the row.
+    const at = await run(`
+      const r = folder().getBoundingClientRect();
+      return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+    `);
     for (const type of ['mousePressed', 'mouseReleased'])
       await send('Input.dispatchMouseEvent', { type, ...at, button: 'left', clickCount: 1 });
     await run(`await wait(300);`);
@@ -69,7 +70,7 @@ export async function treeFocusChecks({ inPage, check, send }) {
   const pressed = await run(`
     await until(() => open() === 'false');
     await wait(400);
-    return { focused: document.activeElement === folder(), open: open(), ...(${washOf})(folder()) };
+    return { focused: document.activeElement === folder(), open: open(), ...(${washOf})(folder()), at: document.activeElement?.dataset.key ?? null, keys: rows().map((r) => r.dataset.key) };
   `);
   check(
     pressed.focused && pressed.open === 'false' && pressed.wash === '1' && pressed.ring === 'none',
