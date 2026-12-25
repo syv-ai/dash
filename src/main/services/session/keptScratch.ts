@@ -235,7 +235,7 @@ async function mergeInto(from: string, into: string, links: ScratchMove): Promis
         const bothFolders = entry.isDirectory() && (await statOf(target))?.isDirectory();
         if (bothFolders && (await canChange(source)) && (await canChange(target))) {
           await mergeInto(source, target, links);
-          await links.landed(rel, rel);
+          await links.landedInOwn(rel);
         } else {
           const as = path.basename(await move(source, target, links));
           await links.landed(rel, path.join(path.dirname(rel), as));
