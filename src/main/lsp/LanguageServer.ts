@@ -104,6 +104,21 @@ export const CLIENT_CAPABILITIES: ClientCapabilities = {
   window: { workDoneProgress: true, showMessage: {} },
 };
 
+/** Whether a server has let go of its input, as a crash does before its `exit` is heard:
+ *  what fails to reach it then is that exit, which `onExit` tells. */
+const isGone = (child: ChildProcess) => child.stdin?.destroyed !== false;
+
+function send(
+  child: ChildProcess,
+  connection: MessageConnection,
+  method: string,
+  params: object,
+): void {
+  connection.sendNotification(method, params).catch((err: unknown) => {
+    if (!isGone(child)) caught('lsp.notify', err);
+  });
+}
+
 export class LanguageServer {
   private readonly opts: LanguageServerOptions;
   private readonly restartPolicy: RestartPolicy;
@@ -140,26 +155,29 @@ export class LanguageServer {
   }
 
   didOpen(doc: TextDocumentItem): void {
-    if (!this.connection || this.stateValue !== 'running') return;
-    void this.connection.sendNotification('textDocument/didOpen', { textDocument: doc });
+    if (!this.notify('textDocument/didOpen', { textDocument: doc })) return;
     this.pullDiagnostics(doc.uri, doc.version);
   }
 
   /** Full-document sync: every server must accept a range-less change. */
   didChange(uri: string, version: number, text: string): void {
-    if (!this.connection || this.stateValue !== 'running') return;
-    void this.connection.sendNotification('textDocument/didChange', {
-      textDocument: { uri, version },
-      contentChanges: [{ text }],
-    });
+    const change = { textDocument: { uri, version }, contentChanges: [{ text }] };
+    if (!this.notify('textDocument/didChange', change)) return;
     this.pullDiagnostics(uri, version);
   }
 
   didClose(uri: string): void {
     this.pulls.get(uri)?.cancel();
     this.pulls.delete(uri);
-    if (!this.connection || this.stateValue !== 'running') return;
-    void this.connection.sendNotification('textDocument/didClose', { textDocument: { uri } });
+    this.notify('textDocument/didClose', { textDocument: { uri } });
+  }
+
+  /** Tells a running server something; false when there is none. */
+  private notify(method: string, params: object): boolean {
+    const { child, connection } = this;
+    if (!child || !connection || this.stateValue !== 'running') return false;
+    send(child, connection, method, params);
+    return true;
   }
 
   /** Waits for a starting/restarting server; rejects when it failed or stopped. */
@@ -240,7 +258,7 @@ export class LanguageServer {
       new StreamMessageWriter(child.stdin),
     );
     this.connection = connection;
-    this.registerHandlers(connection);
+    this.registerHandlers(child, connection);
     connection.listen();
     void this.initialize(child, connection);
   }
@@ -268,20 +286,20 @@ export class LanguageServer {
       await connection.sendNotification('initialized', {});
       // Replay and flip to running in one tick, so nothing opened meanwhile is missed or sent twice.
       for (const doc of this.opts.documents()) {
-        void connection.sendNotification('textDocument/didOpen', { textDocument: doc });
+        send(child, connection, 'textDocument/didOpen', { textDocument: doc });
       }
       this.setState('running');
       for (const doc of this.opts.documents()) this.pullDiagnostics(doc.uri, doc.version);
     } catch (err) {
       if (this.child !== child || this.disposing) return;
-      caught('lsp.initialize', err, `${this.opts.spec.id} did not start`);
+      if (!isGone(child)) caught('lsp.initialize', err, `${this.opts.spec.id} did not start`);
       child.kill('SIGKILL');
     } finally {
       clearTimeout(timer);
     }
   }
 
-  private registerHandlers(connection: MessageConnection): void {
+  private registerHandlers(child: ChildProcess, connection: MessageConnection): void {
     const tag = `[lsp:${this.opts.spec.id}]`;
     connection.onRequest('workspace/configuration', (params: ConfigurationParams) => {
       const settings = this.opts.spec.settings?.(this.opts.root);
@@ -313,9 +331,9 @@ export class LanguageServer {
         this.opts.onDiagnostics(params.uri, params.version, params.diagnostics);
       },
     );
-    connection.onError(([err]) =>
-      caught('lsp.connection', err, `${this.opts.spec.id}'s connection failed`),
-    );
+    connection.onError(([err]) => {
+      if (!isGone(child)) caught('lsp.connection', err, `${this.opts.spec.id}'s connection failed`);
+    });
   }
 
   /** Servers with `diagnosticProvider` (TS 7) only answer pulls; a newer version
@@ -399,7 +417,8 @@ export class LanguageServer {
       } else {
         child.kill('SIGTERM');
       }
-    } catch {
+    } catch (err) {
+      if (!isGone(child)) caught('lsp.stop', err);
       child.kill('SIGKILL');
     }
     await exited;

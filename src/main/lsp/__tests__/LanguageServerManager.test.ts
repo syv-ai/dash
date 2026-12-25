@@ -1,4 +1,5 @@
-import { describe, it, expect, afterEach, beforeEach } from 'vitest';
+import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest';
+import { setFaultSink } from '@shared/caught';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
@@ -222,6 +223,31 @@ describe('LanguageServerManager (fake server)', () => {
     const again = await hover(uri);
     expect(again.pid).not.toBe(pid);
     expect(again.text).toBe('alive');
+  });
+
+  it('reports no fault for what is typed as a server crashes', async () => {
+    const wt = worktree('w1');
+    make({ restart: { baseDelayMs: 1000, maxDelayMs: 1000 } });
+    const uri = uriIn(wt);
+    manager.open(1, { worktree: wt, uri, version: 1, text: 'alive' });
+    const { pid } = await hover(uri);
+    const sink = vi.fn();
+    const unhandled = vi.fn();
+    setFaultSink(sink);
+    process.on('unhandledRejection', unhandled);
+    try {
+      process.kill(pid, 'SIGKILL');
+      for (let version = 2; stateOf(wt) !== 'restarting'; version++) {
+        manager.change({ uri, version, text: `typed ${version}` });
+        await new Promise((resolve) => setImmediate(resolve));
+      }
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    } finally {
+      process.off('unhandledRejection', unhandled);
+      setFaultSink(null);
+    }
+    expect(sink.mock.calls).toEqual([]);
+    expect(unhandled.mock.calls).toEqual([]);
   });
 
   it('gives up after too many crashes and reports the server failed', async () => {
