@@ -1,9 +1,11 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { windowsLacks } from '@shared/__tests__/helpers/platform';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import { findOnPath } from '../findOnPath';
+
+vi.mock('fs', async (original) => ({ ...(await original<typeof import('fs')>()) }));
 
 let tmp: string;
 
@@ -35,6 +37,22 @@ describe('findOnPath', () => {
       expect(findOnPath('other', pathEnv, 'linux')).toBeNull();
     },
   );
+
+  it('goes past a program it may not ask about, as a Windows app alias is', () => {
+    write(path.join(tmp, 'a', 'code.exe'), 0o755);
+    write(path.join(tmp, 'b', 'code.exe'), 0o755);
+    const real = fs.statSync;
+    const stat = vi.spyOn(fs, 'statSync').mockImplementation(((file: string, options: never) => {
+      if (file === path.join(tmp, 'a', 'code.exe')) {
+        throw Object.assign(new Error('EACCES: permission denied, stat'), { code: 'EACCES' });
+      }
+      return real(file, options);
+    }) as typeof fs.statSync);
+    const pathEnv = `${path.join(tmp, 'a')};${path.join(tmp, 'b')}`;
+    expect(findOnPath('code', pathEnv, 'win32')).toBe(path.join(tmp, 'b', 'code.exe'));
+    expect(stat).toHaveBeenCalled();
+    stat.mockRestore();
+  });
 
   it('looks for the .exe, then the .cmd shim, on Windows', () => {
     write(path.join(tmp, 'a', 'code.cmd'), 0o755);
