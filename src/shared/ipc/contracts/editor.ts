@@ -69,9 +69,10 @@ export const editorContract = {
   ),
   /** One directory's entries, for a folder the tree lists lazily. */
   'editor:listDir': invoke([z.object({ cwd, dirPath: z.string() })], returns<DirEntry[]>()),
-  /** The file a link's path names, in the first of the `from` folders that has it (`locateFile.ts`). */
+  /** The file a link's path names, in the first folder that has it: `reported`, a terminal
+   *  program's word for where it is, then the `from` ones, which Dash knows (`locateFile.ts`). */
   'editor:locateFile': invoke(
-    [z.object({ filePath, from: z.array(z.string()).min(1) })],
+    [z.object({ filePath, from: z.array(z.string()).min(1), reported: z.string().optional() })],
     returns<LocatedFile>(),
   ),
   /** The images a rendered preview names, each `paths` entry resolved from the

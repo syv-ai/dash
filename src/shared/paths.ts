@@ -32,6 +32,15 @@ export function homeRelative(input: string, windows: boolean): string | null {
   return (windows ? /^~[\\/]/ : /^~\//).test(input) ? input.slice(2) : null;
 }
 
+/**
+ * A path as Git Bash and MSYS print it on Windows, where a drive is a folder of
+ * the root (`/c/x`), as Windows takes it (`C:/x`); any other as it is.
+ */
+export function fromMsysPath(path: string): string {
+  const drive = /^\/([A-Za-z])(?=\/|$)/.exec(path)?.[1];
+  return drive ? `${drive.toUpperCase()}:/${path.slice(3)}` : path;
+}
+
 /** The length of `path`'s root (`/`, `C:\`, `\\server\share`); 0 for a relative one. */
 function rootLength(path: string): number {
   if (path.startsWith('\\\\')) {

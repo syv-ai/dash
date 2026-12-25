@@ -1,4 +1,5 @@
 import type { TextRange } from '@renderer/lib';
+import { fromMsysPath } from '@shared/paths';
 
 /**
  * The folder an OSC 7 report (`file://host/path`) names; null for anything
@@ -14,10 +15,9 @@ export function osc7Path(data: string, windows: boolean): string | null {
     // A Windows shell names `/C:/…`: the drive starts the path.
     if (/^\/[A-Za-z]:/.test(pathname)) return pathname.slice(1);
     if (windows) {
-      // Git Bash, MSYS and Cygwin name the drive as a folder (`/c/…`), with
-      // the machine's own name as the host.
-      const msys = /^\/([A-Za-z])(?:\/|$)/.exec(pathname);
-      if (msys) return `${msys[1]!.toUpperCase()}:/${pathname.slice(3)}`;
+      // Git Bash names the machine itself as the host, so its drive isn't a share's.
+      const local = fromMsysPath(pathname);
+      if (local !== pathname) return local;
     }
     if (windows && url.hostname && url.hostname !== 'localhost') {
       return `\\\\${url.hostname}${pathname.replace(/\//g, '\\')}`;

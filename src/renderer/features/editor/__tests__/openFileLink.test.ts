@@ -70,7 +70,7 @@ describe('openFileLink', () => {
     located = { found } as LocatedFile;
     for (const openFilesIn of ['dash', 'ide'] as const) {
       app.useSettings.setState({ openFilesIn });
-      await app.openFileLink(task('t1'), '/wt/t1', 'src/a.ts', 3);
+      await app.openFileLink(task('t1'), { cwd: '/wt/t1' }, 'src/a.ts', 3);
     }
     expect(app.toasts).toEqual([said, said]);
     expect(app.useEditors.getState().byCwd).toEqual({});
@@ -78,12 +78,19 @@ describe('openFileLink', () => {
     expect(api['app:openInEditor']).not.toHaveBeenCalled();
   });
 
-  it("opens the file found at its line, looked for in the link's folder and the task's", async () => {
+  it("opens the file found at its line, looked for in the link's folders and the task's", async () => {
     const app = await load();
-    await app.openFileLink(task('t1'), '/wt/t1/pkg', 'src/a.ts', 3, 2);
+    await app.openFileLink(
+      task('t1'),
+      { cwd: '/wt/t1/pkg', reported: '/wt/t1/lib' },
+      'src/a.ts',
+      3,
+      2,
+    );
     expect(api['editor:locateFile']).toHaveBeenCalledWith({
       filePath: 'src/a.ts',
       from: ['/wt/t1/pkg', '/wt/t1'],
+      reported: '/wt/t1/lib',
     });
     expect(app.useEditorTabs.getState().reveal).toMatchObject({
       key: 't1',
@@ -96,7 +103,7 @@ describe('openFileLink', () => {
 
   it('opens it in its task, whichever is open by the time it is found', async () => {
     const app = await load();
-    const done = app.openFileLink(task('t1'), '/wt/t1', 'src/a.ts');
+    const done = app.openFileLink(task('t1'), { cwd: '/wt/t1' }, 'src/a.ts');
     app.useProjects.setState({ activeTaskId: 't2' });
     await done;
     expect(Object.keys(app.useEditorTabs.getState().layouts)).toEqual(['t1']);
@@ -107,7 +114,7 @@ describe('openFileLink', () => {
     const app = await load();
     located = { found: 'file', path: '/home/me/notes/a.md' };
     api['app:openInEditor'].mockResolvedValueOnce({ success: false, error: 'exited with 1' });
-    await app.openFileLink(task('t1'), '/wt/t1', '~/notes/a.md', 4);
+    await app.openFileLink(task('t1'), { cwd: '/wt/t1' }, '~/notes/a.md', 4);
     expect(api['app:openInEditor']).toHaveBeenCalledWith(
       expect.objectContaining({ filePath: '/home/me/notes/a.md', line: 4 }),
     );

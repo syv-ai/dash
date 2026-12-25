@@ -88,8 +88,8 @@ export class TerminalSessionManager {
   private onReadyCallback: (() => void) | null = null;
   private readyFired = false;
   private readyFallbackTimer: ReturnType<typeof setTimeout> | null = null;
-  /** Where the shell is now (OSC 7); file links resolve against it. */
-  private liveCwd: string;
+  /** Where the shell says it is now (OSC 7); file links resolve against it first. */
+  private reportedCwd: string | undefined;
   private onFindKey: (() => void) | null = null;
   private readonly onActivity: ((activity: TerminalActivity) => void) | null;
   private readonly onShown: (() => void) | null;
@@ -155,7 +155,6 @@ export class TerminalSessionManager {
     this.onShown = opts.onShown ?? null;
     this.onLive = opts.onLive ?? null;
     this.cwd = opts.cwd;
-    this.liveCwd = opts.cwd;
     this.isDark = opts.isDark ?? true;
     this.shellOnly = opts.shellOnly ?? false;
     this.mainOwned = opts.mainOwned ?? false;
@@ -218,7 +217,8 @@ export class TerminalSessionManager {
       new FilePathLinkProvider(
         this.terminal,
         (filePath, line, col) => {
-          openTerminalFileLink(this.liveCwd, filePath, line, col).catch((err) => {
+          const where = { cwd: this.cwd, reported: this.reportedCwd };
+          openTerminalFileLink(where, filePath, line, col).catch((err) => {
             console.warn('[FilePathLink] open failed:', err);
           });
         },
@@ -261,7 +261,7 @@ export class TerminalSessionManager {
     // Track cwd via OSC 7 (emitted by zsh on macOS by default)
     this.terminal.parser.registerOscHandler(7, (data) => {
       const path = osc7Path(data, os === 'win32');
-      if (path) this.liveCwd = path;
+      if (path) this.reportedCwd = path;
       return false;
     });
 

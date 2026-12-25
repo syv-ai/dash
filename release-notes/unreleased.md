@@ -17,3 +17,5 @@ Lengths count the text as shown, without inline code's backticks. `releaseNotes.
 - **Tasks:** Deleting a task whose folder can't be deleted now says which folder is left, and why.
 - **Tasks:** Deleting a task whose worktree git had already dropped now deletes its branch too, when you ask for that.
 - **Tasks:** Deleting a task no longer deletes its branch on the remote while another task or worktree has that branch.
+- **Terminal:** On Windows a program can't make Dash look on a network share by naming one as its folder. Nothing to do.
+- **Terminal:** On Windows a path as Git Bash prints it (`/c/app/a.ts`) opens the file on that drive.
