@@ -283,12 +283,14 @@ export function propertiesOf(event: TelemetryEventName): ReadonlySet<string> {
 }
 
 /** The properties of an `$exception` event beside its list of errors: every
- *  event's own, where it was caught, and posthog-node's level. */
+ *  event's own, where it was caught, gh's version where gh couldn't read a call, and
+ *  posthog-node's level. */
 export const EXCEPTION_PROPERTIES: ReadonlySet<string> = new Set([
   ...BASE_PROPERTIES,
   'source',
   'channel',
   'error_code',
+  'gh_version',
   'severity',
   '$exception_level',
 ]);

@@ -9,6 +9,7 @@ import { writeFileAtomic } from '@main/utils/atomicWrite';
 import { realData, type RealData } from '@main/utils/realData';
 import {
   beforeSend,
+  ghVersionOf,
   reportValue,
   sentError,
   sourceName,
@@ -209,7 +210,11 @@ export class TelemetryService {
       const value = reportValue(named, parts.code);
       const key = [value, ...faultLines(parts)].join('\n');
       if (!this.exceptions.allow(key, Date.now())) return false;
-      const own = Object.entries({ ...named, error_code: parts.code });
+      const own = Object.entries({
+        ...named,
+        error_code: parts.code,
+        gh_version: ghVersionOf(parts),
+      });
       this.client.captureException(sentError(parts, value), this.config.instanceId, {
         ...this.getBaseProperties(),
         ...Object.fromEntries(own.filter(([, given]) => given !== undefined)),

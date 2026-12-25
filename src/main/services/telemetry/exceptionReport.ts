@@ -1,6 +1,6 @@
 import * as path from 'path';
 import type { BeforeSendFn } from 'posthog-node';
-import { ERROR_CODE, ERROR_NAME, type ErrorParts } from '@shared/telemetry';
+import { ERROR_CODE, ERROR_NAME, GH_VERSION, type ErrorParts } from '@shared/telemetry';
 import { EXCEPTION_PROPERTIES, isTelemetryEventName, propertiesOf } from './telemetryEvent';
 
 /** Where an error was caught, in the words of Dash's code. */
@@ -22,6 +22,11 @@ export function sourceName(source: string): string {
 /** What stands where an error's message would: where it was caught, and its code. */
 export function reportValue({ source, channel }: ExceptionContext, code?: string): string {
   return [source, channel, code].filter(Boolean).join(' ');
+}
+
+/** The version of the `gh` an error, or a cause of it, is about. */
+export function ghVersionOf({ ghVersion, cause }: ErrorParts): string | undefined {
+  return ghVersion ?? (cause && ghVersionOf(cause));
 }
 
 /** The error posthog-node is given: made of `parts` alone, with `value` for its message. */
@@ -81,12 +86,15 @@ export const beforeSend =
 
 const CAUSE_VALUE = /^cause(?: (\S+))?$/;
 
-/** Whether each error's class and words are ones `captureReport` and `sentError` build. */
+/** Whether each error's class and words, and gh's version, are ones `captureReport` and `sentError` build. */
 function isDashReport(
-  { source, channel, error_code: code }: Record<string, unknown>,
+  { source, channel, error_code: code, gh_version: ghVersion }: Record<string, unknown>,
   errors: SentException[],
 ): boolean {
   if (typeof source !== 'string' || source !== sourceName(source)) return false;
+  if (ghVersion !== undefined && !(typeof ghVersion === 'string' && GH_VERSION.test(ghVersion))) {
+    return false;
+  }
   const value = [source, channel, code].filter(Boolean).join(' ');
   return errors.every((e, i) => {
     if (typeof e.type !== 'string' || !ERROR_NAME.test(e.type)) return false;

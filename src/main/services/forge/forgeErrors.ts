@@ -86,18 +86,21 @@ const UNREAD_CALL =
  * gh or GitHub couldn't read a call: a field, flag or command gh doesn't know,
  * a query GitHub can't parse. Dash wrote the call, so this is a fault and not
  * an answer. An old gh refuses a newer field in the same words, so that is
- * reported too.
+ * reported too, and the report takes `ghVersion` to tell the two apart.
  */
 export class GhCallError extends Error {
   /** What gh printed, as on the exec error it was made of. */
   readonly stderr: string;
   readonly stdout: string;
+  /** The version of the gh that ran it, `M.m.p` or `unknown`: sent with the report (`errorParts`). */
+  readonly ghVersion: string;
 
-  constructor(stderr: string, stdout: string) {
+  constructor(stderr: string, stdout: string, ghVersion: string) {
     super(stderr.trim() || stdout.trim());
     this.name = 'GhCallError';
     this.stderr = stderr;
     this.stdout = stdout;
+    this.ghVersion = ghVersion;
   }
 }
 
@@ -109,12 +112,17 @@ function asksOwnServer(args: readonly string[]): boolean {
   return at >= 0 && !/(?:^|\.)(?:github|ghe)\.com$/i.test(args[at + 1] ?? '');
 }
 
-/** `err` of a run of `gh args` as a `GhCallError` when that is what it says, else as it is. */
-export function ghRunError(args: readonly string[], err: unknown): unknown {
+/** `err` of a run of `gh args` as a `GhCallError` when that is what it says, else as it is.
+ *  `ghVersion` is asked for the first alone. */
+export async function ghRunError(
+  args: readonly string[],
+  err: unknown,
+  ghVersion: () => Promise<string>,
+): Promise<unknown> {
   const { code, stderr, stdout } = (err ?? {}) as Record<string, unknown>;
   if (code !== 1 || typeof stderr !== 'string' || typeof stdout !== 'string') return err;
   const isUnread = UNREAD_CALL.test(stderr) || (!asksOwnServer(args) && isUnreadQuery(stdout));
-  return isUnread ? new GhCallError(stderr, stdout) : err;
+  return isUnread ? new GhCallError(stderr, stdout, await ghVersion()) : err;
 }
 
 const firstLine = (text: string) => text.trim().split('\n')[0]!;
