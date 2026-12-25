@@ -33,8 +33,8 @@ export function homeRelative(input: string, windows: boolean): string | null {
 }
 
 /**
- * A path as Git Bash, MSYS and Cygwin print it on Windows, where a drive is a
- * folder of the root (`/c/x`), as Windows takes it (`C:/x`); any other as it is.
+ * A path as Git Bash and MSYS print it on Windows, where a drive is a folder of
+ * the root (`/c/x`), as Windows takes it (`C:/x`); any other as it is.
  */
 export function fromMsysPath(path: string): string {
   const drive = /^\/([A-Za-z])(?=\/|$)/.exec(path)?.[1];
