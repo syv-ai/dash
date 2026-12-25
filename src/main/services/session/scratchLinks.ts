@@ -72,7 +72,6 @@ export async function copyTree(from: string, to: string, move: ScratchMove): Pro
 
 /** Puts a junction to `target` in place of the one at `at`, which stays when that is refused. */
 async function replaceJunction(at: string, target: string): Promise<void> {
-  const old = await fs.promises.readlink(at);
   const made = partialName(at);
   await fs.promises.symlink(target, made, 'junction');
   try {
@@ -82,8 +81,9 @@ async function replaceJunction(at: string, target: string): Promise<void> {
   } catch (err) {
     await fs.promises.unlink(made).catch(() => {});
     // Refused in its turn where the old one is still there.
-    await fs.promises.symlink(old, at, 'junction').catch(() => {});
-    throw err;
+    await fs.promises.symlink(target, at, 'junction').catch(() => {
+      throw err;
+    });
   }
 }
 
