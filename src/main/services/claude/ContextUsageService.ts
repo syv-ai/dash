@@ -30,16 +30,36 @@ export interface RawStatusLinePayload {
 /** From this share on the window comes out within 10%: half a point of the share is up to 5%, the two digits the rest. */
 const MIN_PERCENTAGE_FOR_WINDOW = 10;
 
+/** How far a window named to two digits can be off for that: half the step to the next. */
+const roundingOf = (window: number) => 10 ** (Math.floor(Math.log10(window)) - 1) / 2;
+
 /**
  * The window `percentage` is measured against, which no field names: the
  * model's own where it fits, else the auto-compact window, worked back from the
- * tokens, to two digits. Undefined where the percentage is too small to tell, or
- * is full: a capped 100% no longer says how far past the window the tokens are.
+ * tokens. The percentage is a whole number, so a reading fits a range of
+ * windows: one known to be an auto-compact window (`known`) stays while it fits,
+ * the model's own fitting too, and then moves no further than it must. Taken anew
+ * from each reading, it would change with most replies. `known` too where the
+ * percentage is too small to tell, or is full: a capped 100% no longer says how
+ * far past the window the tokens are.
  */
-function windowOf(input: number, percentage: number, total: number): number | undefined {
-  if (percentage < MIN_PERCENTAGE_FOR_WINDOW || percentage >= 100) return undefined;
+function windowOf(
+  input: number,
+  percentage: number,
+  total: number,
+  known: number | undefined,
+): number | undefined {
+  if (percentage < MIN_PERCENTAGE_FOR_WINDOW || percentage >= 100) return known;
+  const smallest = (input / (percentage + 0.5)) * 100;
+  const largest = (input / (percentage - 0.5)) * 100;
+  if (known && known !== total) {
+    const rounding = roundingOf(known);
+    if (known + rounding >= smallest && known - rounding <= largest) return known;
+  }
   if (Math.round((input / total) * 100) >= percentage) return total;
-  return Number(((input / percentage) * 100).toPrecision(2));
+  const nearest = Math.min(largest, Math.max(smallest, known ?? (input / percentage) * 100));
+  // More digits than two would only be the percentage's rounding.
+  return Number(nearest.toPrecision(2));
 }
 
 /** `current_usage` broken out; none unless all four are named, or when all are
@@ -66,11 +86,13 @@ function lastRequestOf(usage: unknown): RequestTokens | undefined {
 }
 
 /**
- * The context a status line reports; none without a window size or any token
- * count, as a percentage of an unknown window is unknown, not 0%.
+ * The context a status line reports, `known` its session's window so far; none
+ * without a window size or any token count, as a percentage of an unknown window
+ * is unknown, not 0%.
  */
 function contextUsageOf(
   cw: NonNullable<RawStatusLinePayload['context_window']>,
+  known: number | undefined,
 ): ContextUsage | undefined {
   const total = typeof cw.context_window_size === 'number' ? cw.context_window_size : 0;
   if (total <= 0) return undefined;
@@ -99,12 +121,12 @@ function contextUsageOf(
     used = 0;
   }
   const percentage = Math.max(0, Math.min(100, reported ?? (used / total) * 100));
-  let window: number | undefined;
+  let window = known;
   if (reported === undefined) {
     // Dash's own share, of the model's window; at 0 there was no reply to go by.
     if (used > 0) window = total;
   } else if (input !== undefined) {
-    window = windowOf(input, reported, total);
+    window = windowOf(input, reported, total, known);
   }
   const lastRequest = lastRequestOf(cw.current_usage);
   return {
@@ -149,7 +171,14 @@ class ContextUsageServiceImpl {
     if (!cw) return undefined;
 
     const now = Date.now();
-    const usage = this.withKnownWindow(ptyId, data.session_id, contextUsageOf(cw));
+    const last = this.windows.get(ptyId);
+    // Another session, or another model, may measure against another window.
+    const same = last?.sessionId === data.session_id && last?.total === cw.context_window_size;
+    const usage = contextUsageOf(cw, same ? last?.window : undefined);
+    if (usage?.window) {
+      const { total, window } = usage;
+      this.windows.set(ptyId, { sessionId: data.session_id, total, window });
+    }
 
     let cost: SessionCost | undefined;
     if (data.cost && typeof data.cost === 'object') {
@@ -181,30 +210,17 @@ class ContextUsageServiceImpl {
     return statusLine;
   }
 
-  /** `usage` with the session's last known window, where its own reading can't tell. */
-  private withKnownWindow(
-    ptyId: string,
-    sessionId: string | undefined,
-    usage: ContextUsage | undefined,
-  ): ContextUsage | undefined {
-    if (!usage) return undefined;
-    const { total, window } = usage;
-    if (window) {
-      this.windows.set(ptyId, { sessionId, total, window });
-      return usage;
-    }
-    const known = this.windows.get(ptyId);
-    // Another session, or another model, may measure against another window.
-    if (known?.sessionId !== sessionId || known?.total !== total) return usage;
-    return { ...usage, window: known.window };
-  }
-
   getAllStatusLine(): Record<string, StatusLineData> {
     return Object.fromEntries(this.statusLineData);
   }
 
-  /** Forget the model `ptyId`'s status line named, as the job that reported it is gone. */
-  forgetModel(ptyId: string): void {
+  /**
+   * Forget the model `ptyId`'s status line named and the window worked out from
+   * its readings, as the job that reported them is gone: the next one may run
+   * another model, or with another auto-compact window.
+   */
+  forgetJob(ptyId: string): void {
+    this.windows.delete(ptyId);
     const line = this.statusLineData.get(ptyId);
     if (!line?.model) return;
     this.statusLineData.set(ptyId, { ...line, model: undefined });

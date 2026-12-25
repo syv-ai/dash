@@ -1224,7 +1224,7 @@ export class TaskSessionService {
     } finally {
       // Last: a listing during the stop or rm can make the entry again.
       activityMonitor.unregister(taskId);
-      contextUsageService.forgetModel(taskId);
+      contextUsageService.forgetJob(taskId);
       claudeBillingService.forget(taskId);
     }
   }
@@ -1291,7 +1291,7 @@ export class TaskSessionService {
     // model at its first status line: it may run another (a model change restarts).
     dropTaskInbox(taskId);
     activityMonitor.clearPermissionMode(taskId);
-    contextUsageService.forgetModel(taskId);
+    contextUsageService.forgetJob(taskId);
     await this.ptys.remove(taskId, { notify: opts.reattach ? 'reattach' : 'exit' });
     const task = databaseService.getTask(taskId);
     if (!task) return;

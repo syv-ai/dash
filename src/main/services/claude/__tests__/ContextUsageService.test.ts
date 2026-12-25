@@ -97,7 +97,10 @@ describe('ContextUsageService', () => {
         percentage: 56,
         window: 600_000,
       });
-      expect(line(26_242, 13)).toMatchObject({ percentage: 13, window: 200_000 });
+      expect(line(26_242, 13, { session_id: 's2' })).toMatchObject({
+        percentage: 13,
+        window: 200_000,
+      });
     });
 
     it("names the model's own window when the percentage is of that", () => {
@@ -123,6 +126,36 @@ describe('ContextUsageService', () => {
       });
       const usage = contextUsageService.getAllStatusLine()['pty1']!.contextUsage;
       expect(usage).toEqual({ used: 0, total: 1_000_000, percentage: 0, window: 600_000 });
+    });
+
+    /** The windows named for a session that climbs by 5k tokens a reply, from `from`% of `window` to full. */
+    const climb = (window: number, from = 4) => {
+      const named: (number | undefined)[] = [];
+      for (let input = (window * from) / 100; input < window * 0.995; input += 5_000) {
+        named.push(line(input, Math.round((input / window) * 100))?.window);
+      }
+      return named;
+    };
+    const changes = (named: (number | undefined)[]) =>
+      named.filter((window, i) => i > 0 && window !== named[i - 1]).length;
+
+    it.each([400_000, 605_000, 800_000, 950_000])(
+      'settles on one name for a window of %i, and keeps it after a compact',
+      (window) => {
+        const climbed = climb(window);
+        // One is the first; at 950k the model's own window fits a while too.
+        expect(changes(climbed)).toBeLessThanOrEqual(4);
+        const settled = climbed.at(-1)!;
+        expect(Math.abs(settled - window)).toBeLessThanOrEqual(5_000);
+        expect(new Set(climb(window))).toEqual(new Set([settled]));
+      },
+    );
+
+    it('follows a window that was changed, to another size or off', () => {
+      line(336_000, 56);
+      expect(line(99_000, 99)?.window).toBe(100_000);
+      expect(line(500_000, 50)?.window).toBe(1_000_000);
+      expect(line(594_000, 99)?.window).toBe(600_000);
     });
 
     it("keeps no window for another session, or another model's", () => {

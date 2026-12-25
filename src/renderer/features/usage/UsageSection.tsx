@@ -49,14 +49,16 @@ const OUTLOOK_TEXT: Record<PaceOutlook, string> = {
 /** One column: the figure on top, its label below, then any caption. Its
  *  tooltip, unless it is a measuring copy (`bare`). */
 function Column({ cell, density, bare }: { cell: Cell; density: UsageDensity; bare?: boolean }) {
-  const caption = density === 'compact' ? undefined : cell.caption;
   const column = (
     <div className="flex min-w-0 flex-col items-center gap-2">
       <Figure cell={cell} density={density} />
       <span className="flex w-full flex-col items-center">
         <span className="max-w-full truncate type-label">{cell.label}</span>
-        {caption && (
-          <span className="max-w-full truncate type-caption tabular-nums">{caption}</span>
+        {density !== 'compact' && (
+          // A column with none keeps its line: what is below the row would move as the only one comes or goes.
+          <span className="max-w-full truncate type-caption tabular-nums">
+            {cell.caption ?? '\u00a0'}
+          </span>
         )}
       </span>
     </div>
