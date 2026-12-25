@@ -1,4 +1,4 @@
-import { caughtAs } from '@shared/caught';
+import { caught, caughtAs, caughtParts } from '@shared/caught';
 import type { AzureDevOpsWorkItem } from '@shared/ado';
 import {
   ADO_CLOSED_STATES,
@@ -100,6 +100,7 @@ export async function readAdoIssueFilterOptions(config: AdoAccess): Promise<Issu
     }>,
     readProjectStates(config),
   ]);
+  caughtParts('adoWorkItems.filterOptions', [tags, states]);
   if (tags.status === 'rejected' && states.status === 'rejected') throw tags.reason;
   const byName = (a: string, b: string) => a.localeCompare(b);
   return {
@@ -130,6 +131,7 @@ export async function getAdoWorkItemDetail(config: AdoAccess, id: number): Promi
   ]);
   if (item.status === 'rejected') throw item.reason;
   const text = workItemText(item.value);
+  caughtParts('adoWorkItems.comments', [page]);
   // The item still shows when only its comments can't be read, with none.
   const comments = page.status === 'fulfilled' ? page.value : null;
   const raw = comments?.comments ?? [];
@@ -239,7 +241,8 @@ function readProjectStates(config: AdoAccess): Promise<ProjectStates> {
   );
   const entry = { at: Date.now(), states };
   statesRead.set(key, entry);
-  void states.then(undefined, () => {
+  states.catch((err: unknown) => {
+    caught('adoWorkItems.states', err);
     if (statesRead.get(key) === entry) statesRead.delete(key);
   });
   return states;

@@ -10,7 +10,7 @@ vi.mock('@renderer/features/terminal/engine/SessionRegistry', () => ({
   sessionRegistry: { dispose: vi.fn(), disposeTaskServices: vi.fn(), restartAllForTask: vi.fn() },
 }));
 vi.mock('@renderer/platform/toast', () => ({
-  toast: { info: vi.fn(), success: vi.fn(), warning: vi.fn(), error: vi.fn() },
+  toast: { info: vi.fn(), success: vi.fn(), warning: vi.fn(), failure: vi.fn() },
 }));
 vi.mock('@renderer/platform/sounds', () => ({
   playPeonSound: vi.fn(),
@@ -144,7 +144,10 @@ describe('commit run', () => {
     expect(api['git:commitStart']).toHaveBeenLastCalledWith(
       expect.objectContaining({ message: 'fix: x' }),
     );
-    await expect(run.start('/wt/a', 'other', false)).rejects.toThrow('already running');
+    // An answer, which the popover shows and nobody is sent.
+    const { isExpected } = await import('@shared/caught');
+    const refused = await run.start('/wt/a', 'other', false).catch((err: unknown) => err);
+    expect(isExpected(refused)).toBe(true);
   });
 
   it('a failed stage says why and commits nothing more, the failed run left on screen', async () => {
@@ -158,9 +161,10 @@ describe('commit run', () => {
 
     await run.stageFixesAndRetry('/wt/a', ['src/a.ts']);
 
-    expect(platform.toast.error).toHaveBeenCalledWith('Couldn’t stage a.ts', {
-      description: locked,
-    });
+    expect(platform.toast.failure).toHaveBeenCalledWith(
+      'Couldn’t stage a.ts',
+      expect.objectContaining({ message: locked }),
+    );
     expect(api['git:commitStart']).toHaveBeenCalledTimes(1);
     expect(run.stateOf('/wt/a').status).toBe('failed');
   });

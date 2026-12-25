@@ -194,7 +194,11 @@ async function move(from: string, file: string, links: ScratchMove): Promise<voi
   const done = partialName(from);
   const left = await fs.promises.rename(from, done).then(
     () => done,
-    () => from,
+    (err: unknown) => {
+      // Refused, it is deleted in place, which reports for itself.
+      if (!isRefused(err)) caught('keptScratch.renameSource', err);
+      return from;
+    },
   );
   await removeLockedTree(left).catch((err: unknown) => caught('keptScratch.dropSource', err));
 }

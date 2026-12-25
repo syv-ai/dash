@@ -20,6 +20,7 @@ import {
   SettingRow,
   SwitchField,
 } from '@renderer/ui/blocks';
+import { caught, caughtAs } from '@shared/caught';
 import type { BranchInfo } from '@shared/git';
 import type { CreateTaskOptions, LinkedItem } from '@shared/types';
 import type { GithubIssue } from '@shared/github';
@@ -78,6 +79,9 @@ interface TaskModalProps {
   onClose: () => void;
   onCreate: (options: CreateTaskOptions) => Promise<boolean>;
 }
+
+/** The issue pickers show why a search failed; a fault among them is reported. */
+const searchFailed = caughtAs('taskModal.search', undefined);
 
 export function TaskModal({ onClose, ...body }: TaskModalProps) {
   return (
@@ -232,6 +236,7 @@ function TaskModalBody({
       dispatch({ type: 'gitInitialized' });
     } catch (err) {
       // The button stays; a second press tries again.
+      caught('taskModal.gitInit', err);
       toast.error(errorText(err, 'git init failed'));
     } finally {
       setGitInitLoading(false);
@@ -583,6 +588,7 @@ function TaskModalBody({
                 {showGithub && (
                   <Combobox<GithubIssue>
                     search={searchGithubIssues}
+                    onError={searchFailed}
                     value={issues}
                     onValueChange={setter('issues')}
                     getKey={(i) => i.number}
@@ -601,6 +607,7 @@ function TaskModalBody({
                 {showAdo && (
                   <Combobox<AzureDevOpsWorkItem>
                     search={searchAdoWorkItems}
+                    onError={searchFailed}
                     value={workItems}
                     onValueChange={setter('workItems')}
                     getKey={(i) => i.id}

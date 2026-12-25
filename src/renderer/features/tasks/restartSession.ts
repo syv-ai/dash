@@ -1,6 +1,5 @@
 import type { ActivityState } from '@shared/activity';
 import type { Task } from '@shared/types';
-import { errorText } from '@renderer/lib';
 import { confirm, toast } from '@renderer/platform';
 import { selectTaskById, useProjects } from '@renderer/state/projects';
 import { useRuntime } from '@renderer/state/runtime';
@@ -26,7 +25,7 @@ export const activityOf = (taskId: string): ActivityState | undefined =>
 /** Restart the task's session now, unasked; a failure shows a toast. */
 export function restartNow(taskId: string): void {
   void sessionRegistry.restartAgent(taskId).catch((err: unknown) => {
-    toast.error(`Failed to restart the session: ${errorText(err)}`);
+    toast.failure('Failed to restart the session', err);
   });
 }
 

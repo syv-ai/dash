@@ -1,3 +1,4 @@
+import { caughtAs } from '@shared/caught';
 import type { FileChange, UpstreamCommits } from '@shared/git';
 import type { Task } from '@shared/types';
 import { upstreamCommits, useGit, viewOfSection, type FilesScope } from '@renderer/features/git';
@@ -202,7 +203,9 @@ export function useSidebarNavigation({
   };
   // A fresh read (`staleMs` 0): the counts may have moved since the last.
   const withUpstream = (show: (commits: UpstreamCommits) => void) => () => {
-    void upstreamCommits.ensure(task.path).then(show, () => {});
+    void upstreamCommits
+      .ensure(task.path)
+      .then(show, caughtAs('sidebarNavigation.upstream', undefined));
   };
 
   return {

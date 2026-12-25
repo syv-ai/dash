@@ -4,7 +4,7 @@ import { searchedIssueId } from '@shared/issues';
 import type { PrCheck } from '@shared/pr';
 import { IpcError } from '@main/utils/errors';
 import { normalizeAdoProject } from '@shared/urls';
-import { caught, caughtAs, ExpectedError } from '@shared/caught';
+import { caught, caughtAs, caughtParts, ExpectedError } from '@shared/caught';
 import {
   AzCliMissingError,
   AzSignedOutError,
@@ -379,6 +379,7 @@ export async function getAdoPullRequestChecks(
       `${adoProjectSegment(config)}/_apis/git/repositories/${encodeURIComponent(repositoryName)}/pullRequests/${prId}/statuses`,
     ),
   ]);
+  caughtParts('adoApi.checks', [evaluations, statuses]);
   const failures: unknown[] = [];
   if (statuses.status === 'rejected') failures.push(statuses.reason);
   if (evaluations.status === 'rejected' && !evaluationsRefused(evaluations.reason)) {

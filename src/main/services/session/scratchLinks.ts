@@ -1,7 +1,7 @@
 // Not Electron's `fs`, as in keptScratch.ts.
 import * as fs from 'original-fs';
 import * as path from 'path';
-import { caught } from '@shared/caught';
+import { caught, caughtAs } from '@shared/caught';
 import { pathIn } from '@shared/paths';
 import { PARTIAL_NAME, partialName } from './scratchPartial';
 
@@ -26,10 +26,7 @@ export interface ScratchMove {
 const DRIVE_PATH = /^[A-Za-z]:[\\/]/;
 
 const isFile = async (file: string): Promise<boolean> =>
-  fs.promises.stat(file).then(
-    (stat) => stat.isFile(),
-    () => false,
-  );
+  fs.promises.stat(file).then((stat) => stat.isFile(), caughtAs('scratchLinks.target', false));
 
 /** Where a link to `target` is to lead, and whether that is a file, which no junction can lead to. */
 async function leadsTo(

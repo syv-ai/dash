@@ -55,7 +55,7 @@ import {
   type DiffCommentLines,
   type NoLines,
 } from '@shared/diffComments';
-import { caught, caughtAs, ExpectedError } from '@shared/caught';
+import { caught, caughtAs, caughtParts, ExpectedError } from '@shared/caught';
 import type { ForgeDetails, ForgeReview, PrContext, ForgeProvider } from './types';
 
 const execFileAsync = promisify(execFile);
@@ -787,6 +787,7 @@ export function makeAdoProvider(deps: AdoDeps = defaultDeps): ForgeProvider {
       deps.request(ado, at),
       deps.request(ado, `${at}/timeline`),
     ]);
+    caughtParts('adoReview.build', [build, timeline]);
     const b =
       build.status === 'fulfilled'
         ? ((build.value ?? {}) as { result?: string; definition?: { name?: string } })
@@ -874,10 +875,7 @@ export function makeAdoProvider(deps: AdoDeps = defaultDeps): ForgeProvider {
       (
         await Promise.all(
           commits.map((c) =>
-            deps.ensureCommits(cwd, [c]).then(
-              () => c,
-              () => null,
-            ),
+            deps.ensureCommits(cwd, [c]).then(() => c, caughtAs('adoReview.originCommit', null)),
           ),
         )
       ).filter((c): c is string => !!c),
@@ -984,9 +982,7 @@ export function makeAdoProvider(deps: AdoDeps = defaultDeps): ForgeProvider {
         deps.diffStat(ctx.cwd, pr.lastMergeTargetCommit?.commitId ?? '', head),
         deps.request(ado, `${at}/commits?$top=1000`),
       ]);
-      for (const read of [threads, checks, issues, lines, commits]) {
-        if (read.status === 'rejected') caught('adoReview.rowFacts', read.reason);
-      }
+      caughtParts('adoReview.rowFacts', [threads, checks, issues, lines, commits]);
       const stat = lines.status === 'fulfilled' ? lines.value : null;
       return {
         ...(threads.status === 'fulfilled' ? adoRowFacts(pr, threads.value) : {}),

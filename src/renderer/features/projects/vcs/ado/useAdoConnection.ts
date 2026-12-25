@@ -1,3 +1,4 @@
+import { caught } from '@shared/caught';
 import { trimEnd } from '@shared/trimChars';
 import { errorText } from '@renderer/lib';
 import { useState } from 'react';
@@ -77,6 +78,7 @@ export function useAdoConnection({
           : { error: resp.error || 'Connection failed. Check the details above.' },
       );
     } catch (err) {
+      caught('adoConnection.test', err);
       setTestResult({ error: errorText(err) });
     } finally {
       setTesting(false);
@@ -95,6 +97,7 @@ export function useAdoConnection({
       setOrgUrl(normalized);
       onSaved?.(tokenKept);
     } catch (err) {
+      caught('adoConnection.save', err);
       setTestResult({ error: errorText(err) });
     } finally {
       setSaving(false);

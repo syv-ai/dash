@@ -1,6 +1,14 @@
 import { execFile } from 'node:child_process';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { caught, caughtAs, ExpectedError, isExpected, setFaultSink, TakenErrors } from '../caught';
+import {
+  caught,
+  caughtAs,
+  caughtParts,
+  ExpectedError,
+  isExpected,
+  setFaultSink,
+  TakenErrors,
+} from '../caught';
 
 /** What Node really rejects with, for a program run with `args`. */
 const childFailure = (args: string[], options = {}) =>
@@ -107,6 +115,13 @@ describe('caught', () => {
   it('goes on with a value', async () => {
     const error = new TypeError('x');
     await expect(Promise.reject(error).catch(caughtAs('demo.read', null))).resolves.toBeNull();
+    expect(sink.mock.calls).toEqual([['demo.read', error]]);
+  });
+
+  it('sends what of several reads was a fault', async () => {
+    const error = new TypeError('x');
+    const reads = [Promise.resolve(1), Promise.reject(error), Promise.reject(coded('ENOENT'))];
+    caughtParts('demo.read', await Promise.allSettled(reads));
     expect(sink.mock.calls).toEqual([['demo.read', error]]);
   });
 

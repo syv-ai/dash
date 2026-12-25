@@ -1,4 +1,3 @@
-import { errorText } from '@renderer/lib';
 import {
   type ConfirmOptions,
   confirmQueue,
@@ -35,9 +34,7 @@ export async function openLink(url: string, { text }: LinkOptions = {}): Promise
     const taskId = selectActiveTask(useProjects.getState())?.id;
     await settle(await request('links:open', { url, taskId, text }));
   } catch (error) {
-    toast.error("Couldn't open the link", {
-      description: errorText(error),
-    });
+    toast.failure("Couldn't open the link", error);
   }
 }
 

@@ -64,7 +64,7 @@ import {
 import type { WorkspaceSessionConfig } from '@shared/workspaceConfig';
 import type { RendererSleepReason } from '@shared/pty';
 import { sessionPtyId } from '@shared/ptyIds';
-import { caught, ExpectedError } from '@shared/caught';
+import { caught, caughtAs, ExpectedError } from '@shared/caught';
 
 /** What a task with Dash access needs in its session (control/taskAccess builds it). */
 export interface SessionAccess {
@@ -1206,10 +1206,9 @@ export class TaskSessionService {
     try {
       if (!task?.jobId) return;
       await whileRunning();
-      const stopped = await supervisorService.stop(task.jobId).then(
-        () => true,
-        () => false,
-      );
+      const stopped = await supervisorService
+        .stop(task.jobId)
+        .then(() => true, caughtAs('taskSessions.removeStop', false));
       try {
         await supervisorService.remove(task.jobId);
       } catch (err) {

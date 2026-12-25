@@ -1,5 +1,6 @@
 import React, { useId, useRef, useState } from 'react';
 import { Loader2 } from 'lucide-react';
+import { caught } from '@shared/caught';
 import { CLONE_METHODS, getCloneMethod } from '@shared/cloneMethods';
 import { useShallow } from 'zustand/react/shallow';
 import { useProjects } from '@renderer/state/projects';
@@ -197,6 +198,7 @@ function NewProjectBody({ onCreated }: { onCreated: (id: string) => void }) {
     try {
       await run(source);
     } catch (e) {
+      caught('newProject.create', e);
       setError(problemOf(e));
     } finally {
       setBusy(false);
@@ -270,9 +272,10 @@ function NewProjectBody({ onCreated }: { onCreated: (id: string) => void }) {
                   });
                   return;
                 }
-                void addFolder(resultPath, basename(resultPath)).catch((e: unknown) =>
-                  setError(problemOf(e)),
-                );
+                void addFolder(resultPath, basename(resultPath)).catch((e: unknown) => {
+                  caught('newProject.addScaffolded', e);
+                  setError(problemOf(e));
+                });
               }}
             />
           )}

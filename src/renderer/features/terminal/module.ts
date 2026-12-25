@@ -1,4 +1,3 @@
-import { errorText } from '@renderer/lib';
 import { bus, devMemoryProbe, toast, type StoreModule } from '@renderer/platform';
 import { onTaskTerminalsReleased } from '@renderer/state/projects';
 import { sessionRegistry } from './engine/SessionRegistry';
@@ -24,7 +23,7 @@ export const terminalModule: StoreModule = {
     add(
       bus.on('ports:restartRequested', ({ taskId }) => {
         void sessionRegistry.restartAllForTask(taskId).catch((err: unknown) => {
-          toast.error(`Failed to restart the task's terminals: ${errorText(err)}`);
+          toast.failure("Failed to restart the task's terminals", err);
         });
       }),
     );

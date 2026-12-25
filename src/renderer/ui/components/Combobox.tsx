@@ -18,6 +18,8 @@ import {
 interface ComboboxProps<T> {
   /** The items matching a query (`''`: the recent ones); rejects with the reason a search failed. */
   search: (query: string) => Promise<T[]>;
+  /** Each search that failed, for the caller to report: the list only shows its reason. */
+  onError: (error: unknown) => void;
   value: T[];
   onValueChange: (items: T[]) => void;
   getKey: (item: T) => string | number;
@@ -42,6 +44,7 @@ const SEARCH_DELAY_MS = 400;
  */
 export function Combobox<T>({
   search,
+  onError,
   value,
   onValueChange,
   getKey,
@@ -94,6 +97,7 @@ export function Combobox<T>({
             if (typed && q.trim()) setEngaged(true);
           },
           (err: unknown) => {
+            onError(err);
             if (!mine()) return;
             setResults([]);
             setResultsFor(q);

@@ -7,7 +7,7 @@
  */
 import type { GitIndexOp, GitIndexRequest } from '@shared/git';
 import type { IpcResponse } from '@shared/ipcResponse';
-import { ipc, problemOf, request, toast, unwrap } from '@renderer/platform';
+import { ipc, request, toast, unwrap } from '@renderer/platform';
 import { gitStatus } from './gitStore';
 
 /** `git init` in a folder; throws main's failure. */
@@ -29,8 +29,7 @@ async function act(cwd: string, failed: string, run: Promise<IpcResponse>): Prom
   try {
     unwrap(await run);
   } catch (error) {
-    const { message, link } = problemOf(error);
-    toast.error(failed, { description: message, link });
+    toast.failure(failed, error);
     done = false;
   }
   await reread(cwd);
