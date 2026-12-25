@@ -254,13 +254,14 @@ export async function copyTree(from: string, to: string, move: ScratchMove): Pro
 const dropMade = (made: string): Promise<void> =>
   fs.promises.unlink(made).catch((err: unknown) => caught('scratchLinks.dropMade', err));
 
-/** Whether `at` is a link that holds `target`. Throws where it is none. */
+/** Whether `at` is a link that holds `target`. */
 const holds = async (at: string, target: string): Promise<boolean> =>
+  (await fs.promises.lstat(at)).isSymbolicLink() &&
   path.relative(target, await fs.promises.readlink(at)) === '';
 
 /**
  * Puts a link to `target` in place of the one to `now` at `at`, which stays
- * when that is refused. Answers false where another link is there by now.
+ * when that is refused. Answers false where something else is there by now.
  */
 async function replaceLink(at: string, now: string, target: string): Promise<boolean> {
   const made = partialName(at);
