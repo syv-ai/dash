@@ -74,6 +74,14 @@ export interface TelemetryServiceDeps {
   realData?: () => RealData;
 }
 
+/** What tells one fault from another: all the frames, as the top one can be a
+ *  dependency's, and the causes, as many faults are wrapped in one place. */
+const faultLines = ({ name, code = '', frames, cause }: ErrorParts): string[] => [
+  `${name} ${code}`,
+  ...frames,
+  ...(cause ? faultLines(cause) : []),
+];
+
 /**
  * PostHog for main: the client, the opt-out, the allowlists, the daily
  * usage reports and their timers (docs/telemetry.md).
@@ -182,8 +190,7 @@ export class TelemetryService {
       const { channel, severity } = context;
       const named = { source: sourceName(context.source), channel, severity };
       const value = reportValue(named, parts.code);
-      // All the frames: the top one can be a dependency's or a helper's, which many places share.
-      const key = [value, parts.name, ...parts.frames].join('\n');
+      const key = [value, ...faultLines(parts)].join('\n');
       if (!this.exceptions.allow(key, Date.now())) return false;
       this.client.captureException(sentError(parts, value), this.config.instanceId, {
         ...this.getBaseProperties(),
@@ -275,9 +282,11 @@ export class TelemetryService {
     if (this.config?.run === 'running') this.markRun('quitting');
   }
 
-  /** The system is ending Dash with the person's session: no quit follows, and none failed. */
+  /** The system is ending Dash with the person's session: no quit follows, and
+   *  none failed. What is queued goes out if there is still time. */
   noteSessionEnd(): void {
     this.markRun('clean');
+    this.client?.flush().catch(() => {});
   }
 
   /** Whether Dash is on its way out, and ends its own processes. */

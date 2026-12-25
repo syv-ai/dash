@@ -16,6 +16,11 @@ const thrownBy = (run: () => unknown): unknown => {
   }
 };
 
+const circular = () => {
+  const error = new ExpectedError('no');
+  return Object.assign(error, { cause: error });
+};
+
 describe('isExpected', () => {
   class Refused extends ExpectedError {}
   it.each([
@@ -51,6 +56,7 @@ describe('isExpected', () => {
       'a refusal of one made of what the system refused',
       new ExpectedError('no', { cause: new ExpectedError('no', { cause: coded('EPERM') }) }),
     ],
+    ['a refusal whose cause leads back to itself', circular()],
     ['a TypeError', new TypeError('x')],
     ['what the system refused', coded('EPERM')],
     ['a path too long', coded('ENAMETOOLONG')],

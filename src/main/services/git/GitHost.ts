@@ -36,9 +36,13 @@ const forkGitHostProcess = (): GitHostChild =>
 /** Where a utility process can start: Electron's main, once ready (not the tests). */
 const canHost = () => process.type === 'browser' && app.isReady();
 
+/** The code of a run Dash's own quit cut off: lost too, but no fault. */
+const CUT_BY_QUIT = 'ABORT_ERR';
+
 /** Whether `error` is a run the git host lost, rather than git's own failure. */
 export function isGitHostLost(error: unknown): boolean {
-  return (error as { code?: unknown } | null)?.code === GIT_HOST_LOST;
+  const code = (error as { code?: unknown } | null)?.code;
+  return code === GIT_HOST_LOST || code === CUT_BY_QUIT;
 }
 
 /**
@@ -123,7 +127,10 @@ export class GitHost {
         console.error(`[git] the git host exits before answering (${code}); git runs in main`);
         this.onFallback();
       }
-      const failure = { message: `git host exited (${code})`, code: GIT_HOST_LOST };
+      const failure = {
+        message: `git host exited (${code})`,
+        code: this.closed ? CUT_BY_QUIT : GIT_HOST_LOST,
+      };
       for (const resolve of this.pending.values()) resolve({ stdout: '', stderr: '', failure });
       this.pending.clear();
     });

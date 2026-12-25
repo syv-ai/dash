@@ -53,7 +53,7 @@ interface SentException {
   type?: string;
   value?: string;
   /** posthog-node's own: how it was captured, and which entry it is the cause of. */
-  mechanism?: unknown;
+  mechanism?: Record<string, unknown>;
   stacktrace?: { type?: string; frames?: Frame[] };
 }
 
@@ -100,10 +100,16 @@ function ownException(
   { type, value, mechanism, stacktrace }: SentException,
   appRoot: string,
 ): SentException {
-  const sent = { type, value, mechanism };
+  const sent = { type, value, mechanism: ownMechanism(mechanism) };
   if (!stacktrace?.frames) return sent;
   const frames = stacktrace.frames.flatMap((frame) => ownFrame(frame, appRoot) ?? []);
   return { ...sent, stacktrace: { type: stacktrace.type, frames } };
+}
+
+/** The flags, ids and fixed words posthog-node puts there, and nothing it may add. */
+function ownMechanism(mechanism: SentException['mechanism'] = {}): SentException['mechanism'] {
+  const { type, handled, synthetic, source, exception_id, parent_id } = mechanism;
+  return { type, handled, synthetic, source, exception_id, parent_id };
 }
 
 /**

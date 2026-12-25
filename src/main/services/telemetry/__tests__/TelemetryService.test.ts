@@ -4,6 +4,7 @@ import os from 'os';
 import path from 'path';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'fs';
 
+import { ExpectedError } from '@shared/caught';
 import { errorParts } from '@shared/telemetry';
 import { checkMemoryFrontmatter } from '@main/claudeContract/agentFileSchemas';
 import { beforeSend } from '../exceptionReport';
@@ -385,6 +386,21 @@ describe('error tracking', () => {
       return telemetry.captureException(error, { source: 'control.capability' });
     };
     expect([from('dist/a.js'), from('dist/b.js'), from('dist/a.js')]).toEqual([true, true, false]);
+  });
+
+  it('tells two faults apart that one refusal wraps in one place', () => {
+    const telemetry = packaged();
+    const from = (cause: Error) => {
+      const error = new ExpectedError('no', { cause });
+      error.stack = 'Error: no\n    at write (/app.asar/dist/settings.js:5:21)';
+      return telemetry.captureException(error, { source: 'ipc' });
+    };
+    const refused = () => Object.assign(new Error('x'), { code: 'EPERM', stack: 'Error: x' });
+    expect([from(refused()), from(refused()), from(new TypeError('x'))]).toEqual([
+      true,
+      false,
+      true,
+    ]);
   });
 
   it('sends a lost process once an hour per kind and reason', () => {
