@@ -96,6 +96,13 @@ describe('syncTaskSkills', () => {
     expect(fs.existsSync(skill(FEEDBACK_SKILL_DIR))).toBe(true);
   });
 
+  it('keeps the skills for the last of two tasks that start in one checkout at once', async () => {
+    await sync(true);
+    await Promise.all([sync(false), sync(true)]);
+    expect(fs.existsSync(skill())).toBe(true);
+    expect(fs.existsSync(skill(REVIEW_SKILL_DIR))).toBe(true);
+  });
+
   it("leaves the repo's own skills of the same names alone", async () => {
     for (const dir of [DASH_SKILL_DIR, REVIEW_SKILL_DIR, FEEDBACK_SKILL_DIR]) {
       fs.mkdirSync(path.dirname(skill(dir)), { recursive: true });
