@@ -3,7 +3,7 @@ import { join } from 'path';
 import { parseNumstat } from './commitHistory';
 import { getCurrentBranch } from './gitBranches';
 import { git, gitRead } from './gitCommand';
-import { caught } from '@shared/caught';
+import { caught, caughtAs } from '@shared/caught';
 import type {
   FileChange,
   FileChangeStatus,
@@ -11,6 +11,7 @@ import type {
   GitUpstream,
   UpstreamCommits,
 } from '@shared/git';
+import { readRefusal } from './personsFile';
 
 function statusFromChar(c: string): FileChangeStatus {
   switch (c) {
@@ -345,7 +346,7 @@ async function enrichUntrackedLineCounts(cwd: string, files: FileChange[]): Prom
         file.additions = count;
       } catch (err) {
         // File vanished, unreadable, or permission denied — leave 0.
-        caught('gitStatus.untrackedLines', err);
+        caught('gitStatus.untrackedLines', readRefusal(err));
       }
     }),
   );
@@ -354,14 +355,8 @@ async function enrichUntrackedLineCounts(cwd: string, files: FileChange[]): Prom
 async function enrichWithNumstat(cwd: string, files: FileChange[]): Promise<void> {
   // Staged and unstaged numstat; both only read, so they run side by side.
   const [stagedOut, unstagedOut] = await Promise.all([
-    gitRead(cwd, ['diff', '--cached', '--numstat']).catch((err: unknown) => {
-      caught('gitStatus.stagedNumstat', err);
-      return '';
-    }),
-    gitRead(cwd, ['diff', '--numstat']).catch((err: unknown) => {
-      caught('gitStatus.numstat', err);
-      return '';
-    }),
+    gitRead(cwd, ['diff', '--cached', '--numstat']).catch(caughtAs('gitStatus.stagedNumstat', '')),
+    gitRead(cwd, ['diff', '--numstat']).catch(caughtAs('gitStatus.numstat', '')),
   ]);
   applyNumstat(stagedOut, files, true);
   applyNumstat(unstagedOut, files, false);

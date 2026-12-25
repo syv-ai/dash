@@ -1,7 +1,9 @@
-import { mkdtempSync, mkdirSync, rmSync, symlinkSync, writeFileSync } from 'fs';
+import { chmodSync, mkdtempSync, mkdirSync, rmSync, symlinkSync, writeFileSync } from 'fs';
 import { tmpdir } from 'os';
 import * as path from 'path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { windowsLacks } from '@shared/__tests__/helpers/platform';
+import { setFaultSink } from '@shared/caught';
 import { listPlainFolder } from '../plainFolder';
 
 describe('listPlainFolder', () => {
@@ -23,6 +25,21 @@ describe('listPlainFolder', () => {
       dirs: ['empty', 'linked'],
     });
   });
+
+  it.skipIf(windowsLacks('file modes'))(
+    "lists a folder the person's user may not read, and takes that for no fault",
+    async () => {
+      const locked = path.join(root, 'locked');
+      mkdirSync(locked);
+      chmodSync(locked, 0);
+      const sink = vi.fn();
+      setFaultSink(sink);
+      expect(await listPlainFolder(root)).toEqual({ files: [], dirs: ['locked'] });
+      expect(sink).not.toHaveBeenCalled();
+      setFaultSink(null);
+      chmodSync(locked, 0o700);
+    },
+  );
 
   it('stops descending past the cap, leaving the rest to list when opened', async () => {
     mkdirSync(path.join(root, 'a/b'), { recursive: true });
