@@ -10,12 +10,12 @@ import type {
   Task,
   TaskPatch,
 } from '@shared/types';
-import type { RemoveWorktreeOptions } from '@main/services/worktree';
+import type { FolderKept, RemoveWorktreeOptions } from '@main/services/worktree';
 import { leftByTaskToast, leftToast, type LeftBehind } from '@shared/systemHealth';
 import { buildTaskContext, relinkTaskContext } from '@shared/taskContext';
 import { ExpectedError } from '@shared/caught';
 import { databaseService, FolderOccupiedError } from '@main/db';
-import { worktreeService } from '@main/services/worktree';
+import { FolderKeptError, worktreeService } from '@main/services/worktree';
 import {
   checkoutBranch,
   getCurrentBranch,
@@ -38,6 +38,7 @@ import { launchOptionsProblem } from '@shared/launchOptions';
 import { sessionPtyId } from '@shared/ptyIds';
 import { isOrchestratorProject, isOrchestratorTask } from '@shared/orchestrator';
 import { IpcError } from '@main/utils/errors';
+import { samePath } from '@main/utils/samePath';
 import { toastRenderer } from '@main/utils/toast';
 import {
   taskSessionService,
@@ -50,6 +51,7 @@ import {
 import { taskEvents } from './taskEvents';
 import { taskLifecyclePort } from './taskLifecyclePort';
 import { forgetTaskNotices } from './taskNotices';
+import { tellFoldersKept, type TaskFolderKept } from './tellFoldersKept';
 
 // Task lifecycle: create, update, archive, restore, delete, adopt. The task
 // dialog and the control API both come here, so the side effects happen the
@@ -148,6 +150,15 @@ function tellLeftByTask(
 ): void {
   const told = tasks.flatMap(({ name, left }) => (left ? { name, left } : []));
   if (told.length > 0) tellLeftRunning(project, leftByTaskToast(told));
+}
+
+/** Tells the person what deleting one task left on the machine. */
+function tellLeftBehind(
+  task: { id: string; name: string },
+  { left, folderKept }: DeletedTask,
+): void {
+  if (left) tellLeftRunning(task, leftToast(left));
+  if (folderKept) tellFoldersKept(task.id, [{ name: task.name, kept: folderKept }]);
 }
 
 function leftRunningOf(taskId: string, why: string): LeftRunning {
@@ -479,36 +490,60 @@ export async function restoreTask(id: string): Promise<void> {
   taskEvents.emitChanged(task.projectId);
 }
 
-/** Delete the task's worktree (as `options` asks), supervisor session and row.
- *  Branches go only when Dash created them; a missing flag means "keep". Returns what the session
- *  may have left running. */
-export async function deleteTask(
-  id: string,
-  options: DeleteTaskOptions,
-): Promise<LeftBehind | null> {
-  const task = databaseService.getTask(id);
-  const left = await deleteTaskUntold(id, options);
-  if (task && left) tellLeftRunning(task, leftToast(left));
-  return left;
+/** What a deleted task leaves on the machine, null for nothing. */
+export interface DeletedTask {
+  /** What its session may have left running. */
+  left: LeftBehind | null;
+  /** Its folder, when that was to go and could not. */
+  folderKept: FolderKept | null;
 }
 
-/** `deleteTask`, but what may still run is the caller's to tell the person. */
-async function deleteTaskUntold(
-  id: string,
-  options: DeleteTaskOptions,
-): Promise<LeftBehind | null> {
+/** Delete the task's worktree (as `options` asks), supervisor session and row.
+ *  Branches go only when Dash created them; a missing flag means "keep". */
+export async function deleteTask(id: string, options: DeleteTaskOptions): Promise<DeletedTask> {
+  const task = databaseService.getTask(id);
+  const deleted = await deleteTaskUntold(id, options);
+  if (task) tellLeftBehind(task, deleted);
+  return deleted;
+}
+
+/**
+ * Whether another task of the same repository, archived ones and those of
+ * another project on it too, has `task`'s branch. Git can't say: it knows
+ * worktrees, and a task whose worktree is gone still needs its branch.
+ */
+function hasBranchInOtherTask(task: StoredTask): boolean {
+  const projects = databaseService.getListedProjects();
+  const own = projects.find((p) => p.id === task.projectId);
+  const repo = own && gitDirs(own.path)?.commonDir;
+  const isSameRepo = (project: Project) => {
+    if (project === own) return true;
+    const other = repo && gitDirs(project.path)?.commonDir;
+    return !!other && samePath(repo, other);
+  };
+  return projects.some(
+    (project) =>
+      databaseService
+        .getTasks(project.id)
+        .some((t) => t.id !== task.id && t.branch === task.branch) && isSameRepo(project),
+  );
+}
+
+/** `deleteTask`, but what it leaves is the caller's to tell the person. */
+async function deleteTaskUntold(id: string, options: DeleteTaskOptions): Promise<DeletedTask> {
   assertNotOrchestrator({ taskId: id });
   const task = databaseService.getTask(id);
-  if (!task) return null;
-  const { removed, left } = await discardTask(task, {
+  if (!task) return { left: null, folderKept: null };
+  const mayDeleteBranch = task.branchCreatedByDash && !hasBranchInOtherTask(task);
+  const { removed, left, folderKept } = await discardTask(task, {
     deleteWorktreeDir: options.deleteWorktreeDir === true,
-    deleteLocalBranch: options.deleteLocalBranch === true && task.branchCreatedByDash,
-    deleteRemoteBranch: options.deleteRemoteBranch === true && task.branchCreatedByDash,
+    deleteLocalBranch: options.deleteLocalBranch === true && mayDeleteBranch,
+    deleteRemoteBranch: options.deleteRemoteBranch === true && mayDeleteBranch,
   });
   if (removed) telemetryService.capture('worktree_removed');
   telemetryService.capture('task_deleted');
   taskEvents.emitChanged(task.projectId);
-  return left;
+  return { left, folderKept };
 }
 
 /**
@@ -571,12 +606,16 @@ export async function deleteProject(projectId: string, options: DeleteTaskOption
   assertNotOrchestrator({ projectId });
   const project = databaseService.getProject(projectId);
   const deleted: { name: string; left: LeftBehind | null }[] = [];
+  const foldersKept: TaskFolderKept[] = [];
   try {
     for (const { id, name } of databaseService.getTasks(projectId)) {
-      deleted.push({ name, left: await deleteTaskUntold(id, options) });
+      const { left, folderKept } = await deleteTaskUntold(id, options);
+      deleted.push({ name, left });
+      if (folderKept) foldersKept.push({ name, kept: folderKept });
     }
   } finally {
     tellLeftByTask({ id: projectId, name: project?.name ?? 'A project' }, deleted);
+    tellFoldersKept(projectId, foldersKept);
   }
   databaseService.deleteProject(projectId);
   connectionConfigService.removeAdoConfig(projectId);
@@ -587,12 +626,12 @@ export async function deleteProject(projectId: string, options: DeleteTaskOption
  * Everything a delete does but announce it: end the task's processes and
  * session, remove its worktree as `options` says, and drop its row and what
  * each package holds for it. Says whether the worktree was removed, and
- * what may still run.
+ * what is left.
  */
 async function discardTask(
   task: StoredTask,
   options: RemoveWorktreeOptions,
-): Promise<{ removed: boolean; left: LeftBehind | null }> {
+): Promise<DeletedTask & { removed: boolean }> {
   const project = databaseService.getProject(task.projectId);
   // The ports.json watch holds .dash/ open (Windows refuses to delete it), and
   // its debounced re-read must not run in a folder being deleted; forgetting
@@ -611,7 +650,7 @@ async function discardTask(
     wouldNotStop: leftRunning.sessionGoesOn,
     discard: async () => {
       const left = await leftRunning.end();
-      return { removed: await discardFolderAndRow(task, project, options), left };
+      return { ...(await discardFolderAndRow(task, project, options)), left };
     },
   });
 }
@@ -621,8 +660,9 @@ async function discardFolderAndRow(
   task: StoredTask,
   project: Project | undefined,
   options: RemoveWorktreeOptions,
-): Promise<boolean> {
+): Promise<{ removed: boolean; folderKept: FolderKept | null }> {
   let removed = false;
+  let folderKept: FolderKept | null = null;
   if (task.useWorktree && project) {
     try {
       await worktreeService.removeWorktree(project.path, task.path, task.branch, options);
@@ -631,6 +671,7 @@ async function discardFolderAndRow(
       // The row still goes: a task whose worktree is half-gone is worse
       // than a leftover directory.
       console.error(`[taskLifecycle] worktree removal failed for ${task.name}:`, err);
+      if (options.deleteWorktreeDir && err instanceof FolderKeptError) folderKept = err.kept;
     }
   }
   databaseService.deleteTask(task.id);
@@ -641,7 +682,7 @@ async function discardFolderAndRow(
   forgetTaskNotices(task.id);
   scratchpadWatcher.forget(task.id);
   void taskLifecyclePort().cancelWizards(task.id);
-  return removed;
+  return { removed, folderKept };
 }
 
 /**
@@ -662,8 +703,7 @@ async function discardFailedCreate(
   };
   try {
     if (task) {
-      const { left } = await discardTask(task, options);
-      if (left) tellLeftRunning(task, leftToast(left));
+      tellLeftBehind(task, await discardTask(task, options));
     } else if (worktree) {
       await worktreeService.removeWorktree(projectPath, worktree.path, worktree.branch, options);
     }

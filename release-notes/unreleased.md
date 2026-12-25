@@ -14,3 +14,6 @@ A `release-notes/<version>.md` is what the What's-new dialog shows, and the GitH
 Lengths count the text as shown, without inline code's backticks. `releaseNotes.test.ts` fails on a file that breaks any of these.
 
 - **Privacy:** Error reports no longer hold any message text, only what failed and where in Dash. Nothing to do.
+- **Tasks:** Deleting a task whose folder can't be deleted now says which folder is left, and why.
+- **Tasks:** Deleting a task whose worktree git had already dropped now deletes its branch too, when you ask for that.
+- **Tasks:** Deleting a task no longer deletes its branch on the remote while another task or worktree has that branch.
