@@ -2,6 +2,7 @@ import fs from 'fs';
 import path from 'path';
 import { gitDirs } from '@main/services/git';
 import { removeTree } from '@main/utils/removeTree';
+import { createTurns } from '@main/utils/turns';
 import { DASH_REPO_URL } from '@shared/urls';
 
 /*
@@ -287,16 +288,18 @@ async function syncSkill(cwd: string, dir: string, content: string | null): Prom
   }
 }
 
+/** By checkout: two tasks can share one, and differ in what they have there. */
+const inTurn = createTurns();
+
 /** Bring a task's checkout's skills up to date at a session start. */
-export async function syncTaskSkills(
+export function syncTaskSkills(
   cwd: string,
   opts: { dashAccess: boolean; scope: DashSkillScope; dashctl: string | null; dashVersion: string },
 ): Promise<void> {
-  await syncSkill(
-    cwd,
-    DASH_SKILL_DIR,
-    opts.dashAccess ? dashSkill(opts.dashctl, opts.scope) : null,
-  );
-  await syncSkill(cwd, REVIEW_SKILL_DIR, opts.dashAccess ? reviewSkill(opts.dashctl) : null);
-  await syncSkill(cwd, FEEDBACK_SKILL_DIR, feedbackSkill(opts.dashVersion));
+  const { dashAccess, scope, dashctl, dashVersion } = opts;
+  return inTurn(cwd, async () => {
+    await syncSkill(cwd, DASH_SKILL_DIR, dashAccess ? dashSkill(dashctl, scope) : null);
+    await syncSkill(cwd, REVIEW_SKILL_DIR, dashAccess ? reviewSkill(dashctl) : null);
+    await syncSkill(cwd, FEEDBACK_SKILL_DIR, feedbackSkill(dashVersion));
+  });
 }

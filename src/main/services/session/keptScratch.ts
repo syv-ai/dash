@@ -9,6 +9,7 @@ import { claudeConfigDir, jobScratchDir } from '@main/services/claude';
 import { telemetryService } from '@main/services/telemetry';
 import { IpcError } from '@main/utils/errors';
 import { removeTree } from '@main/utils/removeTree';
+import { createTurns } from '@main/utils/turns';
 import { caught, caughtAs } from '@shared/caught';
 import { tildePath } from '@shared/paths';
 import { retryWhileHeld } from '@shared/whileHeld';
@@ -45,22 +46,8 @@ export class ScratchNotKeptError extends IpcError {
   }
 }
 
-const turns = new Map<string, Promise<unknown>>();
-
-/** Run `work` once all that was asked for the task's files before it has settled. */
-function inTurn<T>(taskId: string, work: () => Promise<T>): Promise<T> {
-  const turn = (turns.get(taskId) ?? Promise.resolve()).then(work);
-  // Never rejects: the next turn comes either way.
-  const settled = turn.then(
-    () => {},
-    () => {},
-  );
-  turns.set(taskId, settled);
-  void settled.then(() => {
-    if (turns.get(taskId) === settled) turns.delete(taskId);
-  });
-  return turn;
-}
+/** By task. */
+const inTurn = createTurns();
 
 /** `<userData>/scratchpads/<taskId>`: one folder in it per job the files were taken from. */
 function keptDir(taskId: string): string {

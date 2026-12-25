@@ -73,7 +73,8 @@ export async function removeTree(dir: string): Promise<void> {
       await ifThere(fs.rmdir(folder));
       return;
     } catch (err) {
-      if (codeOf(err) !== 'ENOTEMPTY') throw err;
+      // Either says it isn't empty, by POSIX. `EPERM` doesn't.
+      if (codeOf(err) !== 'ENOTEMPTY' && codeOf(err) !== 'EEXIST') throw err;
     }
     await removeChildren(folder);
     await ifThere(fs.rmdir(folder));
