@@ -11,6 +11,7 @@ import {
   type TaskMemory,
   type TaskProcess,
 } from '@shared/systemHealth';
+import type { PortsByPid } from './listeningPorts';
 import { taskProcesses, type ProcRow } from './processTree';
 import type { Detached, ProcessOwnership } from './taskOwnership';
 
@@ -30,6 +31,8 @@ interface HeldProcesses {
   ownership: ProcessOwnership;
   /** What of the listing runs on its own, by task: in no figure. */
   detached: readonly TaskDetached[];
+  /** What they listen on, where this reading asked. */
+  portsByPid: PortsByPid;
   /** Main, then Electron's other processes. */
   dashPids: readonly number[];
 }
@@ -37,7 +40,7 @@ interface HeldProcesses {
 /** Dash and every session together, and what each task holds, heaviest first. Each process
  *  counts once. A root counts itself even where the listing hasn't got it (Windows has no `ps`). */
 export function sumMemory(
-  held: Omit<HeldProcesses, 'at' | 'rows' | 'flagsProcesses' | 'detached'>,
+  held: Omit<HeldProcesses, 'at' | 'rows' | 'flagsProcesses' | 'detached' | 'portsByPid'>,
 ): {
   totalBytes: number;
   tasks: TaskMemory[];
@@ -78,6 +81,7 @@ function tasksWithProcesses(
     sessions,
     ownership,
     detached,
+    portsByPid,
     flagsProcesses,
   }: Omit<HeldProcesses, 'dashPids'>,
 ): (TaskLabel & { bytes: number | null; processes: TaskProcess[] })[] {
@@ -90,6 +94,7 @@ function tasksWithProcesses(
     return taskProcesses(rows, { owned, detached: alone.get(taskId) }, bytesByPid, {
       now: at,
       flag: flagsProcesses,
+      portsByPid,
     });
   };
   return [
@@ -124,6 +129,7 @@ export interface SystemReportInput {
   flagsProcesses: boolean;
   ownership: ProcessOwnership;
   detached: HeldProcesses['detached'];
+  portsByPid: PortsByPid;
   totalBytes: number;
   tasks: readonly TaskMemory[];
   machine: MachineMemory | null;

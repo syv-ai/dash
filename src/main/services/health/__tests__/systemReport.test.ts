@@ -31,6 +31,12 @@ const sessions = [
   { taskId: 'a', name: 'Heavy', pid: 200 },
 ];
 
+/** One listens under a task's shell, and Dash itself. */
+const portsByPid = new Map([
+  [202, [3000]],
+  [100, [9222]],
+]);
+
 /** What each session and Dash hold of `listing`. */
 const ownershipOf = (listing: ProcRow[]) =>
   processOwnership(listing, { listed: background(...sessions.map((s) => s.pid)), dashPid: 100 });
@@ -42,7 +48,14 @@ function report(
   detached: TaskDetached[] = [],
 ) {
   const ownership = ownershipOf(listing);
-  const held = { bytesByPid: bytes, sessions, ownership, detached, flagsProcesses: true };
+  const held = {
+    bytesByPid: bytes,
+    sessions,
+    ownership,
+    detached,
+    portsByPid,
+    flagsProcesses: true,
+  };
   return buildSystemReport({
     ...held,
     rows: listing,
@@ -81,6 +94,7 @@ describe('buildSystemReport', () => {
               ageSec: 700,
               memoryBytes: 501,
               processCount: 2,
+              ports: [3000],
               detached: false,
               leftRunning: false,
             },
@@ -149,6 +163,7 @@ describe('a process left running', () => {
       sessions,
       ownership: ownershipOf(listing),
       detached: [],
+      portsByPid: new Map(),
       flagsProcesses: true,
     };
     const { tasks } = sumMemory({ ...held, dashPids: [] });
@@ -167,6 +182,7 @@ describe('a process left running', () => {
       sessions,
       ownership: ownershipOf(listing),
       detached: [],
+      portsByPid: new Map(),
       flagsProcesses: false,
     };
     const { tasks } = sumMemory({ ...held, dashPids: [] });
@@ -222,6 +238,7 @@ describe('what runs on its own', () => {
         { ...label('c'), ...old },
         { ...label('d'), ...young },
       ],
+      portsByPid: new Map(),
       flagsProcesses: false,
     };
     const { tasks } = sumMemory({ ...held, dashPids: [] });
@@ -267,6 +284,7 @@ describe("after Claude Code's supervisor came to hang under a task", () => {
       ...held(),
       ...sumMemory(held()),
       detached: [],
+      portsByPid: new Map(),
       flagsProcesses: true,
       rows: tree,
       at: 0,

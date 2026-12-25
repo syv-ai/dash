@@ -12,6 +12,7 @@ const proc = (pid: number, over: Partial<TaskProcess> = {}): TaskProcess => ({
   ageSec: 60,
   memoryBytes: BYTES_PER_GB,
   processCount: 9,
+  ports: [],
   detached: false,
   leftRunning: false,
   ...over,
@@ -83,6 +84,7 @@ describe('system.get', () => {
       ageSec: 60,
       memoryBytes: BYTES_PER_GB,
       processCount: 9,
+      ports: [],
       detached: false,
       leftRunning: false,
     };

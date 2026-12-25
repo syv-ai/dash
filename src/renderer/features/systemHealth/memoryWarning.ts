@@ -42,6 +42,17 @@ export function sleepIdleLabel(idleCount: number): string | null {
   return `Sleep ${plural(idleCount, 'idle task')}`;
 }
 
+const PORTS_NAMED = 3;
+
+/** "listens on 3000 and 8080", for a process's row and its Stop question; null for none. */
+export function portsLabel(ports: readonly number[]): string | null {
+  if (ports.length === 0) return null;
+  const named = ports.slice(0, PORTS_NAMED).map(String);
+  const more = ports.length - named.length;
+  const last = more > 0 ? `${more} more` : named.length > 1 ? named.pop() : null;
+  return `listens on ${named.join(', ')}${last ? ` and ${last}` : ''}`;
+}
+
 export const PRESSURE_LABEL: Record<MemoryPressure, string> = {
   normal: 'Normal',
   warn: 'Warning',

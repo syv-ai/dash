@@ -57,6 +57,7 @@ describe('HealthPanel, what tasks left running', () => {
     ageSec: 37 * 3600,
     memoryBytes: 13 * BYTES_PER_GB,
     processCount: 4,
+    ports: [] as number[],
     detached: false,
     leftRunning: true,
   };
@@ -88,6 +89,14 @@ describe('HealthPanel, what tasks left running', () => {
     expect(said).toMatch(/\|two\|Not running\|python/);
     expect(said).toMatch(/\|three\|Archived\|python/);
     expect(said).toMatch(/\|From a deleted task\|python/);
+  });
+
+  it('says what one listens on', () => {
+    const listening = (...ports: number[]) => markup([task('one', 23, [{ ...electron, ports }])]);
+    expect(listening(3000)).toContain('Running 37 h · listens on 3000<');
+    expect(listening(3000, 8080)).toContain('listens on 3000 and 8080<');
+    expect(listening(1, 2, 3, 4, 5)).toContain('listens on 1, 2, 3 and 2 more<');
+    expect(listening()).toContain('Running 37 h<');
   });
 
   it('keeps a button’s place in a row without one, only when another row has one', () => {
@@ -153,10 +162,11 @@ describe('HealthPanel, what tasks left running', () => {
     });
 
     it('asks first, by the program, its age and what is under it, and stops nothing on a no', async () => {
-      const python = { ...docker, command: '/usr/local/bin/python3 -m http.server' };
+      const command = '/usr/local/bin/python3 -m http.server';
+      const python = { ...docker, command, ports: [8080] };
       expect(await press(python, 'Fix login', false)).toEqual({
         asked:
-          'Stop python3? Fix login started it 34 h ago, and it runs on its own. Stopping it also ends the 3 processes under it.',
+          'Stop python3? Fix login started it 34 h ago, and it runs on its own. It listens on 8080. Stopping it also ends the 3 processes under it.',
         stopped: [],
       });
     });

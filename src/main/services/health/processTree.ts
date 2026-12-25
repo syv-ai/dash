@@ -2,6 +2,7 @@
  *  signals processes stays a thin shell. */
 import { maskCommandSecrets } from '@shared/maskCredentials';
 import { isLeftRunning, type TaskProcess } from '@shared/systemHealth';
+import type { PortsByPid } from './listeningPorts';
 import type { Detached, TaskOwned } from './taskOwnership';
 import { childIndex, descend } from './treeWalk';
 
@@ -213,7 +214,7 @@ export function taskProcesses(
   rows: readonly ProcRow[],
   { owned, detached }: { owned?: TaskOwned; detached?: Detached },
   bytesByPid: ReadonlyMap<number, number>,
-  { now, flag }: { now: number; flag: boolean },
+  { now, flag, portsByPid }: { now: number; flag: boolean; portsByPid: PortsByPid },
 ): TaskProcess[] {
   const held = rows.filter((r) => owned?.pids.has(r.pid) || detached?.pids.has(r.pid));
   const children = childIndex(held);
@@ -250,6 +251,9 @@ export function taskProcesses(
         ageSec,
         memoryBytes,
         processCount: tree.size,
+        ports: [...new Set([...tree].flatMap((p) => portsByPid.get(p) ?? []))].sort(
+          (a, b) => a - b,
+        ),
         detached: isDetached,
         leftRunning:
           (flag || isDetached) &&

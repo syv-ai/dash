@@ -221,7 +221,11 @@ describe('taskProcesses', () => {
   ) => {
     const facts = { listed: background(sessionPid), dashPid: 1 };
     const owned = processOwnership(processes, facts).task(sessionPid);
-    return taskProcesses(processes, { owned }, bytesByPid, { now, flag: true });
+    return taskProcesses(processes, { owned }, bytesByPid, {
+      now,
+      flag: true,
+      portsByPid: new Map(),
+    });
   };
   const WRAPPER = "/bin/zsh -c source /snapshots/x.sh && eval 'pnpm dev # langserver'";
   const tree = [
@@ -261,6 +265,7 @@ describe('taskProcesses', () => {
         ageSec: 133_200,
         memoryBytes: 852,
         processCount: 5,
+        ports: [],
         detached: false,
         leftRunning: false,
       },
@@ -272,6 +277,7 @@ describe('taskProcesses', () => {
         ageSec: 30,
         memoryBytes: 403,
         processCount: 3,
+        ports: [],
         detached: false,
         leftRunning: false,
       },
@@ -282,6 +288,7 @@ describe('taskProcesses', () => {
         ageSec: 60,
         memoryBytes: 300,
         processCount: 1,
+        ports: [],
         detached: false,
         leftRunning: false,
       },
@@ -292,6 +299,7 @@ describe('taskProcesses', () => {
         ageSec: 5,
         memoryBytes: 3,
         processCount: 1,
+        ports: [],
         detached: false,
         leftRunning: false,
       },
@@ -356,6 +364,7 @@ describe('taskProcesses', () => {
     const got = taskProcesses(nested, { owned: processOwnership(nested, facts).task(500) }, heavy, {
       now,
       flag: true,
+      portsByPid: new Map(),
     });
     expect(got[0]).toMatchObject({ pid: 510, memoryBytes: 852, processCount: 5 });
   });

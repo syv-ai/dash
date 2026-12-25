@@ -15,6 +15,7 @@ import {
 import { plural } from '@renderer/lib';
 import { duration } from '@shared/time';
 import { confirm, createWatch, ipc, request, toast, track } from '@renderer/platform';
+import { portsLabel } from './memoryWarning';
 import { idleTaskIds, useRuntime } from '@renderer/state/runtime';
 import { useProjects } from '@renderer/state/projects';
 
@@ -106,7 +107,8 @@ export function sleepTaskFromHealth(taskId: string): void {
 /** Ask before stopping what runs on its own: nothing tells Docker from a forgotten server but the
  *  person. */
 export function confirmStop(taskName: string | null, process: TaskProcess): Promise<boolean> {
-  const { command, processCount, ageSec } = process;
+  const { command, processCount, ageSec, ports } = process;
+  const listens = portsLabel(ports);
   const app = appNameOf(command);
   const program = command.split(' ', 1)[0]!.split('/').at(-1)!;
   const under = processCount - 1;
@@ -114,6 +116,7 @@ export function confirmStop(taskName: string | null, process: TaskProcess): Prom
     title: app ? `Stop the app ${app}?` : `Stop ${program}?`,
     message: [
       `${taskName ?? 'A deleted task'} started it ${duration(ageSec * 1000)} ago, and it runs on its own.`,
+      listens && `It ${listens}.`,
       under > 0 && `Stopping it also ends the ${plural(under, 'process', 'processes')} under it.`,
     ]
       .filter(Boolean)

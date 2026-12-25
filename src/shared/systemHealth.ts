@@ -199,6 +199,9 @@ export interface TaskProcess {
   /** The whole subtree's memory. */
   memoryBytes: number;
   processCount: number;
+  /** The TCP ports the whole subtree listens on, lowest first. Asked for as the popover opens and
+   *  by `dashctl system get`; empty in every other reading. */
+  ports: number[];
   /** No session is above it any more: the command that started it ended, or the session did. Not
    *  in the task's memory. */
   detached: boolean;

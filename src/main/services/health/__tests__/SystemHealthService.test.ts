@@ -41,6 +41,9 @@ const listing = vi.hoisted(() => ({
   tagsError: null as Error | null,
   /** What happens while they are read. */
   duringTags: null as (() => void) | null,
+  /** The port each pid listens on, and how often that was read. */
+  ports: new Map<number, number>(),
+  portReads: 0,
   /** When the ages in `ps` were read. */
   at: 0,
 }));
@@ -151,6 +154,15 @@ vi.mock('child_process', () => ({
     _opts: unknown,
     done: (err: Error | null, out?: { stdout: string }) => void,
   ) => {
+    if (file === 'lsof' || file === 'ss') {
+      listing.portReads += 1;
+      const lines = [...listing.ports].map(([pid, port]) =>
+        file === 'ss'
+          ? `LISTEN 0 1 *:${port} *:* users:(("x",pid=${pid},fd=1))`
+          : `p${pid}\nn*:${port}`,
+      );
+      return done(null, { stdout: lines.join('\n') });
+    }
     if (args[1]?.includes('DASH_TASK')) {
       if (listing.tagsError) return done(listing.tagsError);
       listing.duringTags?.();
@@ -244,6 +256,8 @@ describe.each(['darwin', 'linux'] as const)('SystemHealthService on %s', (os) =>
     listing.tagReads = 0;
     listing.tagsError = null;
     listing.duringTags = null;
+    listing.ports = new Map();
+    listing.portReads = 0;
     listing.at = Date.now();
     supervisor.listed = true;
     supervisor.last = [{ id: 'job1', pid: 200, startedAt: 0, kind: 'background' }];
@@ -410,6 +424,21 @@ describe.each(['darwin', 'linux'] as const)('SystemHealthService on %s', (os) =>
       expect(shown()).toHaveLength(3);
       await vi.advanceTimersByTimeAsync(SAMPLE_MS);
       expect(listing.tagReads).toBe(first * 2);
+    });
+
+    it('shows its ports, read once as the popover opens and for each dashctl reading', async () => {
+      listing.ports = new Map([[301, 8080]]);
+      settings(true);
+      await vi.advanceTimersByTimeAsync(10_000);
+      expect(listing.portReads).toBe(0);
+      systemHealthService.setLive(true);
+      await vi.advanceTimersByTimeAsync(20_000);
+      expect(listing.portReads).toBe(1);
+      expect(shown()[0].leftRunning).toMatchObject([{ pid: 300, ports: [8080] }]);
+      systemHealthService.setLive(false);
+      const [task] = (await systemHealthService.read()).tasks;
+      expect(task!.processes).toMatchObject([{ pid: 300, ports: [8080] }]);
+      expect(listing.portReads).toBe(2);
     });
 
     it('is not another program on its pid, by a tag read before', async () => {

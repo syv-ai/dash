@@ -57,6 +57,7 @@ import {
   type ProcRow,
 } from './processTree';
 import { endProcesses, type Ending } from './endProcesses';
+import { readListeningPorts, type PortsByPid } from './listeningPorts';
 import { listProcesses, listProcessesToSignal } from './processListing';
 import { NO_TAGS, readProcessTags, tagsStillOf } from './processTags';
 import {
@@ -190,6 +191,8 @@ interface Measurement extends SystemMemory {
   ownership: ProcessOwnership;
   /** What runs on its own, by the task that started it. */
   detached: TaskDetached[];
+  /** What the tasks' processes listen on, where this reading asked. */
+  portsByPid: PortsByPid;
   /** Dash and every session together. */
   totalBytes: number;
   /** What each task holds, heaviest first. */
@@ -427,6 +430,10 @@ class SystemHealthServiceImpl {
   private readonly history = new HealthHistory(HEALTH_HISTORY_POINTS, HEALTH_HISTORY_MS);
   /** What `processTags` last answered, with the listing it was asked for. */
   private tagged: { at: number; tags: ProcessTags; rows: readonly ProcRow[] } | null = null;
+  /** The popover has opened and its rows' ports are still to be read; once, not every 5 seconds. */
+  private portsDue = false;
+  /** What was read then, while the popover stays open. */
+  private listening: { ports: PortsByPid; rows: readonly ProcRow[] } | null = null;
   private loggedSource = false;
   private watchingFocus = false;
   private logTimer: ReturnType<typeof setInterval> | null = null;
@@ -474,6 +481,8 @@ class SystemHealthServiceImpl {
   setLive(live: boolean): void {
     if (live === this.live) return;
     this.live = live;
+    this.portsDue = live;
+    if (!live) this.listening = null;
     if (live && this.config.indicator) this.sampleNow();
   }
 
@@ -512,7 +521,7 @@ class SystemHealthServiceImpl {
     if (this.lastReport && age >= 0 && age < REPORT_FRESH_MS) {
       return Promise.resolve(this.lastReport);
     }
-    this.reading ??= this.measure({ freshTags: true })
+    this.reading ??= this.measure({ freshTags: true, askPorts: true })
       .then((m) => this.report(m))
       .finally(() => {
         this.reading = null;
@@ -999,8 +1008,19 @@ class SystemHealthServiceImpl {
     return this.tagged ? tagsStillOf(this.tagged.tags, this.tagged.rows, rows) : NO_TAGS;
   }
 
+  private knownPorts(rows: readonly ProcRow[]): PortsByPid {
+    if (!this.listening) return new Map();
+    const { ports } = this.listening;
+    return new Map(
+      stillRunning(this.listening.rows, rows).flatMap(({ pid }) => {
+        const known = ports.get(pid);
+        return known ? [[pid, known] as const] : [];
+      }),
+    );
+  }
+
   /** Every process Dash holds and its memory, read once and summed. */
-  private async measure({ freshTags = false } = {}): Promise<Measurement> {
+  private async measure({ freshTags = false, askPorts = false } = {}): Promise<Measurement> {
     const metrics = app.getAppMetrics();
     const [rows, { pressure, machine }] = await Promise.all([
       sampleProcesses(),
@@ -1028,7 +1048,14 @@ class SystemHealthServiceImpl {
       ...detached.flatMap((d) => d.tops),
       ...metrics.map((m) => m.pid),
     ];
-    const { metric, bytesByPid } = await this.readMemory(rows, roots, metrics);
+    const started = new Set([
+      ...sessions.flatMap((s) => [...ownership.task(s.pid).pids]),
+      ...detached.flatMap((d) => [...d.pids]),
+    ]);
+    const [{ metric, bytesByPid }, portsByPid] = await Promise.all([
+      this.readMemory(rows, roots, metrics),
+      askPorts ? readListeningPorts(started) : this.knownPorts(rows),
+    ]);
     const dashPids = [process.pid, ...metrics.map((m) => m.pid)];
     this.rssSamples = process.platform === 'darwin' && metric === 'rss' ? this.rssSamples + 1 : 0;
     return {
@@ -1044,13 +1071,17 @@ class SystemHealthServiceImpl {
       flagsProcesses: this.rssSamples === 0 || this.rssSamples >= LASTING_RSS_SAMPLES,
       ownership,
       detached,
+      portsByPid,
       ...sumMemory({ bytesByPid, sessions, ownership, dashPids }),
     };
   }
 
   private async sample(): Promise<Measurement> {
     const startedAt = performance.now();
-    const m = await this.measure();
+    const askPorts = this.portsDue;
+    this.portsDue = false;
+    const m = await this.measure({ askPorts });
+    if (askPorts && this.live) this.listening = { ports: m.portsByPid, rows: m.rows };
     if (!this.loggedSource) {
       this.loggedSource = true;
       const { metric, rows, totalBytes, tasks, pressure, machine } = m;

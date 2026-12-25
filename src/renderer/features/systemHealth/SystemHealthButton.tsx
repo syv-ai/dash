@@ -16,6 +16,7 @@ import {
   headroomLabel,
   healthSummary,
   machineShare,
+  portsLabel,
   PRESSURE_LABEL,
   sleepIdleLabel,
 } from './memoryWarning';
@@ -280,7 +281,13 @@ function LeftRunningRow({
       as="div"
       size="xs"
       indent={1}
-      description={`Running ${duration(process.ageSec * 1000)}${process.detached ? ' on its own' : ''}`}
+      description={[
+        `Running ${duration(process.ageSec * 1000)}${process.detached ? ' on its own' : ''}`,
+        portsLabel(process.ports),
+      ]
+        .filter(Boolean)
+        .join(' · ')}
+      descriptionWraps
       trailing={
         <>
           <span className="tabular-nums">{formatMemory(process.memoryBytes)}</span>
