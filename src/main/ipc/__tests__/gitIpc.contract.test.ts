@@ -173,7 +173,7 @@ describe('malformed arguments', () => {
     expect(mocks.git.fetchAndListBranches).not.toHaveBeenCalled();
   });
 
-  it("git:listBranches answers in git's words, and reports the failure as git's", async () => {
+  it("git:listBranches answers in git's words, and reports no exception", async () => {
     const stderr = 'fatal: not a git repository\n';
     const failure = Object.assign(new CommandError(stderr.trim()), { stderr });
     mocks.git.fetchAndListBranches.mockRejectedValue(failure);
@@ -182,8 +182,8 @@ describe('malformed arguments', () => {
       error: 'fatal: not a git repository',
       code: 'UNKNOWN',
     });
-    // Telemetry withholds git's words by this name.
-    expect(sink.exception.mock.calls[0]![0]).toMatchObject({ name: 'CommandError' });
+    expect(sink.failure).toHaveBeenCalledWith('git:listBranches', 'UNKNOWN');
+    expect(sink.exception).not.toHaveBeenCalled();
   });
 
   it('git:commitCancel rejects a malformed argument', async () => {

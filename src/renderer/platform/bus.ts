@@ -2,7 +2,7 @@
  * A typed publish/subscribe bus: the renderer's one implementation. `M` maps
  * each channel to its payload (`void` for none).
  *
- * - A handler that throws does not stop the others (caught, `console.error`).
+ * - A handler that throws does not stop the others (`caught`).
  * - An `emit` made inside a handler is delivered after the event in hand has
  *   reached every handler, so events arrive in the order they were emitted.
  * - Unsubscribing inside a handler is safe; a handler removed before its turn
@@ -10,6 +10,7 @@
  */
 
 import type { PayloadArgs, Unsubscribe } from '@shared/ipc';
+import { caught } from '@shared/caught';
 
 export type { Unsubscribe };
 
@@ -50,7 +51,7 @@ export function createBus<M>(options: BusOptions<M> = {}): EventBus<M> {
       try {
         subscription.handler(...args);
       } catch (error) {
-        console.error(`[bus] a handler of ${String(channel)} threw`, error);
+        caught('bus.handler', error, `a handler of ${String(channel)} threw`);
       }
     }
   }

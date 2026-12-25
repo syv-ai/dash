@@ -53,6 +53,7 @@ import { createWindow } from './window';
 import { launchPathSettled } from './boot';
 import { installAppMenu, setAppMenu } from './menu';
 import { startDevMemoryLog } from './devMemory';
+import { caught } from '@shared/caught';
 
 // The single-instance lock is taken in entry.ts, before this loads. Every
 // module is imported here, before `ready`, so none may touch the app at load;
@@ -155,7 +156,7 @@ const booted = app.whenReady().then(async () => {
   // rows as one more project. Never blocks boot.
   if (realData() === 'off' && isControlSupported()) {
     await ensureOrchestratorTask(app.getPath('userData')).catch((err: unknown) =>
-      console.error('[main] The orchestrator failed to set up:', err),
+      caught('main.orchestrator', err, 'the orchestrator failed to set up'),
     );
   }
 
@@ -165,7 +166,7 @@ const booted = app.whenReady().then(async () => {
     controlAccess = control.sessionAccessPort;
     await control.startControl();
   } catch (err) {
-    console.error('[main] Control API failed to start:', err);
+    caught('main.control', err, 'the control API failed to start');
   }
 
   // Before IPC, so the renderer's drawer tabs carry none of the last run's dead
@@ -277,8 +278,7 @@ app.on('activate', () => {
     if (!mainWindow()) await openWindow();
   })().catch((err: unknown) => {
     // Dash stays up, windowless; the Dock icon tries again on the next click.
-    console.error('[main] reopening the window failed:', err);
-    telemetryService.captureException(err, { source: 'activate', severity: 'error' });
+    caught('main.activate', err, 'reopening the window failed');
   });
 });
 
@@ -293,7 +293,7 @@ const QUIT_STEPS: readonly (readonly [name: string, run: () => unknown])[] = [
   ['claude', disposeClaude],
   // Removes the control API's port file.
   ['control', async () => (await import('@main/control')).stopControl()],
-  ['claude/update', disposeClaudeUpdate],
+  ['claudeUpdate', disposeClaudeUpdate],
   ['health', disposeHealth],
   ['usage', disposeUsage],
   ['session', disposeSession],
@@ -328,7 +328,7 @@ app.on('before-quit', (event) => {
       try {
         await run();
       } catch (err) {
-        console.error(`[main] quit: disposing ${name} failed:`, err);
+        caught(`quit.${name}`, err, 'not disposed');
       }
     }
 

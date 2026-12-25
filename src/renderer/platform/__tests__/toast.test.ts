@@ -1,3 +1,4 @@
+import { setFaultSink } from '@shared/caught';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { setLinkHandler } from '../links';
 import { attachToastHost, setToastPolicy, toast, type ToastCommand } from '../toast';
@@ -38,7 +39,11 @@ describe('platform toast', () => {
   it('says a failure with its error under the title, and the fix page main named', async () => {
     host = recordingHost();
     const { IpcFailure } = await import('../ipc');
-    toast.failure('Couldn’t start web', new Error('port taken'));
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const faults = vi.fn();
+    setFaultSink(faults);
+    const bug = new Error('port taken');
+    toast.failure('Couldn’t start web', bug);
     const page = 'https://aka.ms/ado-ssh-public-key-expired' as const;
     toast.failure('Couldn’t push', new IpcFailure('key expired', 'REMOTE', page));
     expect(host.shown()).toMatchObject([
@@ -46,6 +51,10 @@ describe('platform toast', () => {
       { kind: 'error', title: 'Couldn’t push', description: 'key expired', link: page },
     ]);
     expect(host.shown()[0]).not.toHaveProperty('link');
+    // Main reported what it refused.
+    expect(faults.mock.calls).toEqual([['toast', bug]]);
+    setFaultSink(null);
+    vi.restoreAllMocks();
   });
 
   it('hands the host the onDismiss, under the key it collapses by', () => {

@@ -53,6 +53,7 @@ import { settingsModule } from '@renderer/state/settings';
 import { settingsSyncModule } from '@renderer/features/settings/browser';
 import { sessionRegistry, terminalModule } from '@renderer/features/terminal/browser';
 import { layout, layoutModule } from './layout/layoutStore';
+import { caught } from '@shared/caught';
 
 /** The app's boot order. A module's `after` must all sit above it. */
 export const BOOT_ORDER: readonly StoreModule[] = [
@@ -165,7 +166,7 @@ export function boot(modules: readonly StoreModule[] = BOOT_ORDER): Teardown {
       try {
         stop();
       } catch (error) {
-        console.error(`[boot] ${name} failed to stop`, error);
+        caught('boot.stop', error, `${name} failed to stop`);
       }
     }
   };

@@ -50,14 +50,14 @@ describe('broadcast', () => {
   });
 
   it('does not throw when a send fails, and still reaches the other windows', () => {
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
     const bad = fakeWin({ throws: true });
     const good = fakeWin();
     windows.push(bad, good);
     expect(() => broadcast('app:toast', { kind: 'info', title: 'hi' })).not.toThrow();
     expect(good.webContents.send).toHaveBeenCalledOnce();
-    expect(warn).toHaveBeenCalled();
-    warn.mockRestore();
+    expect(error).toHaveBeenCalled();
+    error.mockRestore();
   });
 });
 
@@ -81,11 +81,11 @@ describe('sendTo', () => {
   });
 
   it('reports a failed send instead of throwing', () => {
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
     const win = fakeWin({ throws: true });
     expect(sendTo(win as unknown as BrowserWindow, 'devMemory:requestReport')).toBe(false);
-    expect(warn).toHaveBeenCalled();
-    warn.mockRestore();
+    expect(error).toHaveBeenCalled();
+    error.mockRestore();
   });
 
   it('rejects a channel or payload that is not in MainEvents', () => {

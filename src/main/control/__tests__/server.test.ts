@@ -4,6 +4,7 @@ import * as http from 'http';
 import * as os from 'os';
 import * as path from 'path';
 import { z } from 'zod';
+import { setFaultSink } from '@shared/caught';
 import { ControlServer } from '../server';
 import { ControlError, createRegistry, defineCapability, type StreamSink } from '../registry';
 import { initTokens, tokenFor } from '../tokens';
@@ -57,6 +58,21 @@ beforeEach(async () => {
         stream.emit({ n: 0 });
         await new Promise((resolve) => stream.signal.addEventListener('abort', resolve));
         feedEnded = true;
+      },
+    }),
+  );
+  registry.register(
+    defineCapability({
+      name: 'echo.break',
+      summary: 'Fail as asked',
+      input: z.object({ how: z.enum(['bug', 'refusal', 'bug later']) }),
+      callers: ['orchestrator'],
+      readOnly: false,
+      stream: true,
+      handler: async (_ctx, { how }, stream) => {
+        if (how === 'refusal') throw new ControlError(409, 'not now');
+        if (how === 'bug later') stream.emit({ n: 0 });
+        throw new TypeError('a bug');
       },
     }),
   );
@@ -145,7 +161,7 @@ describe('ControlServer', () => {
     });
     expect(res.status).toBe(200);
     const body = (await res.json()) as { capabilities: Array<{ name: string }> };
-    expect(body.capabilities.map((c) => c.name)).toEqual(['echo.say', 'feed.follow']);
+    expect(body.capabilities.map((c) => c.name)).toEqual(['echo.say', 'feed.follow', 'echo.break']);
   });
 
   it('accepts 127.0.0.1:<port> and localhost:<port> as Host', async () => {
@@ -237,6 +253,23 @@ describe('ControlServer', () => {
     expect((await call({ name: 'missing', input: {} })).status).toBe(404);
     expect((await call('not json')).status).toBe(400);
     expect((await call({ input: {} })).status).toBe(400);
+  });
+
+  it('reports a capability that breaks, before or after its first line, and no refusal', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const faults = vi.fn();
+    setFaultSink(faults);
+    const broken = (how: string) => call({ name: 'echo.break', input: { how } });
+    expect((await broken('refusal')).status).toBe(409);
+    expect(faults).not.toHaveBeenCalled();
+    expect((await broken('bug')).status).toBe(500);
+    await (await broken('bug later')).text();
+    expect(faults.mock.calls).toEqual([
+      ['control.capability', expect.any(TypeError)],
+      ['control.capability', expect.any(TypeError)],
+    ]);
+    setFaultSink(null);
+    error.mockRestore();
   });
 
   it('rejects a body over 64 KB with 413', async () => {

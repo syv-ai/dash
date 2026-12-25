@@ -6,6 +6,7 @@ import { ControlError, type Registry, type StreamSink } from './registry';
 import { runCli, type BuildInfo, type CliDeps } from './cli';
 import { verify } from './tokens';
 import { ORCHESTRATOR_ACCESS_OFF } from './scope';
+import { caught } from '@shared/caught';
 
 /**
  * A task's token is an HMAC of its Dash's own secret, so one this Dash refuses
@@ -58,7 +59,7 @@ export class ControlServer {
     if (this.server) return this._port;
     const server = http.createServer((req, res) => {
       this.handle(req, res).catch((err) => {
-        console.error('[ControlServer] Request handler error:', err);
+        caught('control.request', err);
         if (!res.headersSent) sendJson(res, 500, { error: 'internal error' });
       });
     });
@@ -171,7 +172,10 @@ export class ControlServer {
         return sendText(res, answer.status, answer.text);
       } catch (err) {
         const message = `dashctl: ${err instanceof Error ? err.message : String(err)}`;
-        if (stream?.started) return stream.end(message);
+        if (stream?.started) {
+          caught('control.stream', err);
+          return stream.end(message);
+        }
         if (err instanceof ControlError) return sendText(res, err.status, message);
         throw err;
       }
@@ -203,7 +207,10 @@ export class ControlServer {
       if (stream?.started) return stream.end();
       sendJson(res, 200, result ?? null);
     } catch (err) {
-      if (stream?.started) return stream.end(err instanceof Error ? err.message : String(err));
+      if (stream?.started) {
+        caught('control.stream', err);
+        return stream.end(err instanceof Error ? err.message : String(err));
+      }
       if (err instanceof ControlError) {
         sendJson(res, err.status, {
           error: err.message,

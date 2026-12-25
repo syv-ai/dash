@@ -3,6 +3,7 @@ import { isDeepStrictEqual } from 'util';
 import { broadcast } from '@main/utils/broadcast';
 import type { ActivityState, ActivityInfo, ToolActivity, ActivityError } from '@shared/activity';
 import type { SessionPermissionMode } from '@shared/types';
+import { caught } from '@shared/caught';
 import type { HookElicitation, HookToolCall } from '@main/services/claude';
 import type { SupervisorActivity } from './supervisorSession';
 
@@ -958,8 +959,11 @@ class ActivityMonitorImpl {
       if (a.state !== 'busy' && a.state !== 'waiting') continue;
       const silentSince = now - Math.max(a.lastHookTime, a.lastPtyOutputTime, a.lastSupervisorTime);
       if (silentSince > SAFETY_VALVE_MS) {
-        console.warn(
-          `[ActivityMonitor] safety valve forced idle ptyId=${id} prevState=${a.state} silentMs=${silentSince}`,
+        // The only sign Dash has of a hook that never arrived.
+        caught(
+          'activity.safetyValve',
+          new Error(),
+          `forced idle ptyId=${id} prevState=${a.state} silentMs=${silentSince}`,
         );
         this.cancelSettle(a);
         this.endWork(a);

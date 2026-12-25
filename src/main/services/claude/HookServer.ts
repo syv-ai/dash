@@ -42,6 +42,7 @@ import { checkHookPayload, type NotificationType } from '@main/claudeContract/ho
 import { statusLineSchema } from '@main/claudeContract/statusLineSchema';
 import { databaseService } from '@main/db';
 import type { UsageLimitHit } from '@shared/rateLimits';
+import { caught } from '@shared/caught';
 
 /** What `hookEvents` carries, by event name. */
 export interface HookEventMap {
@@ -183,7 +184,7 @@ function observeContract(url: string | undefined, payload: Record<string, unknow
       const { source, findings } = checkHookPayload(payload, pathname);
       reportFindings(source, findings, claudeVersionFor(ptyId));
     } catch (err) {
-      console.warn('[HookServer] contract check failed:', err);
+      caught('hookServer.contract', err, 'contract check failed');
     }
   });
 }
@@ -220,7 +221,7 @@ class HookServerImpl {
     const call = { name, input: payload.tool_input, response: output };
     // The executor runs now and turns a throw into the rejection caught here.
     new Promise<void>((resolve) => resolve(this.ports.noteToolEnd(ptyId, call))).catch(
-      (err: unknown) => console.warn('[HookServer] noteToolEnd failed:', err),
+      (err: unknown) => caught('hookServer.noteToolEnd', err, 'noteToolEnd failed'),
     );
   }
 
@@ -436,7 +437,7 @@ class HookServerImpl {
     try {
       return databaseService.getTask(ptyId);
     } catch (err) {
-      console.warn('[HookServer] task lookup failed:', err);
+      caught('hookServer.findTask', err, 'task lookup failed');
       return undefined;
     }
   }
@@ -510,7 +511,7 @@ class HookServerImpl {
       try {
         parsed = JSON.parse(Buffer.concat(chunks).toString('utf8'));
       } catch (err) {
-        console.error('[HookServer] Failed to parse JSON body:', err);
+        caught('hookServer.body', err, 'failed to parse the JSON body');
         res.writeHead(400);
         res.end('bad request');
         return;
@@ -528,7 +529,7 @@ class HookServerImpl {
       try {
         callback(parsed);
       } catch (err) {
-        console.error('[HookServer] Callback error:', err);
+        caught('hookServer.callback', err, 'the hook was not handled');
         res.writeHead(500);
         res.end();
       }
@@ -549,7 +550,7 @@ class HookServerImpl {
         try {
           this.handle(req, res);
         } catch (err) {
-          console.error('[HookServer] Request handler error:', err);
+          caught('hookServer.request', err, 'the request was not handled');
           if (!res.headersSent) {
             res.writeHead(500);
             res.end();
