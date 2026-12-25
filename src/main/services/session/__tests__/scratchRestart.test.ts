@@ -326,6 +326,58 @@ describe("a session's scratch files over a restart", () => {
       expect(isJunction(scratch('plans'))).toBe(false);
       expect(fs.readlinkSync(scratch('plans'))).toBe('notes');
     });
+
+    it.each([
+      ['the same conversation', { fresh: false }],
+      ['a new job', { fresh: true }],
+    ])('keep a symlink to a file that moves after it one, copied into %s', async (_, opts) => {
+      splitVolumes();
+      fs.symlinkSync(scratch('notes', 'plan.md'), scratch('a-link'), 'file');
+      await restart(opts);
+      await delivered();
+      expect(isJunction(scratch('a-link'))).toBe(false);
+    });
+
+    it('keep the old link where a new one is refused, and nothing half made', async () => {
+      const target = scratch('notes');
+      fs.mkdirSync(scratch('app'));
+      fs.symlinkSync(target, scratch('app', 'x'), 'junction');
+      vi.spyOn(fs.promises, 'symlink').mockRejectedValue(new Error('refused'));
+      await restart();
+      await delivered();
+      expect(fs.readdirSync(scratch('app'))).toEqual(['x']);
+      expect(path.relative(target, fs.readlinkSync(scratch('app', 'x')))).toBe('');
+    });
+
+    it('drop a link Dash quit before it put in place', async () => {
+      write(kept('1-aaaaaaaa', 'app', 'a.md'), '');
+      const half = kept('1-aaaaaaaa', 'app', 'x.0123abcd.dash-partial');
+      fs.symlinkSync(root, half, 'junction');
+      await dash.sessions.start(taskId);
+      await delivered();
+      expect(fs.readdirSync(scratch('app'))).toEqual(['a.md']);
+    });
+  });
+
+  it('are there, the files, before a folder beside them is looked through or moved', async () => {
+    write(scratch('app', 'index.js'), '');
+    let release!: () => void;
+    const released = new Promise<void>((resolve) => (release = resolve));
+    for (const call of ['readdir', 'rename'] as const) {
+      const real = fs.promises[call] as (from: unknown, ...rest: unknown[]) => Promise<unknown>;
+      vi.spyOn(fs.promises, call).mockImplementation((async (from: unknown, ...rest: unknown[]) => {
+        const isKeptApp =
+          String(from).startsWith(m.userData) && path.basename(String(from)) === 'app';
+        if (isKeptApp) await released;
+        return real(from, ...rest);
+      }) as never);
+    }
+    await restart();
+    await vi.waitFor(() => expect(read(scratch('handoff.md'))).toBe('read me'));
+    expect(fs.existsSync(scratch('app'))).toBe(false);
+    release();
+    await delivered();
+    expect(fs.existsSync(scratch('app', 'index.js'))).toBe(true);
   });
 
   it('hold up no start, and a restart meanwhile waits for them', async () => {
