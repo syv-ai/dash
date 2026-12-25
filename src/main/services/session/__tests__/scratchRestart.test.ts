@@ -163,7 +163,7 @@ function foreignData({ readable }: { readable: boolean }): void {
     String(file).startsWith(m.userData) &&
     /[\\/]data(\.[0-9a-f]{8}\.dash-partial)*([\\/]|$)/.test(String(file));
   const refuse = (
-    call: 'rename' | 'chmod' | 'access' | 'rm' | 'cp',
+    call: 'rename' | 'chmod' | 'access' | 'rmdir' | 'unlink' | 'cp',
     isRefused: (file: unknown, to: unknown) => boolean,
   ) => {
     const real = fs.promises[call] as (...args: unknown[]) => Promise<void>;
@@ -175,7 +175,8 @@ function foreignData({ readable }: { readable: boolean }): void {
   refuse('rename', (from, to) => path.dirname(String(from)) !== path.dirname(String(to)));
   refuse('chmod', () => true);
   refuse('access', () => true);
-  refuse('rm', () => true);
+  refuse('rmdir', () => true);
+  refuse('unlink', () => true);
   refuse('cp', () => !readable);
 }
 
@@ -826,9 +827,8 @@ describe('scratch files when a restart is cut short', () => {
     before['--bg'] = () => Promise.reject(new Error('no'));
     await expect(restart()).rejects.toThrow();
     const [name] = aside();
-    // As a refused `rm` on macOS: its other deletes go on after it has rejected.
     const refused = Object.assign(new Error('EACCES'), { code: 'EACCES' });
-    vi.spyOn(fs.promises, 'rm').mockRejectedValueOnce(refused);
+    vi.spyOn(fs.promises, 'rmdir').mockRejectedValueOnce(refused);
     const { readdir } = fs.promises;
     vi.spyOn(fs.promises, 'readdir').mockImplementation((async (
       ...args: Parameters<typeof readdir>
