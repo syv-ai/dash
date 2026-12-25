@@ -101,8 +101,9 @@ it('reports a lost process and a preload that throws, until the run ends', () =>
   expect(m.capture).not.toHaveBeenCalled();
 });
 
-it('takes the end of a Windows session for a clean end, which a later before-quit leaves', () => {
+it('takes the end of a Windows session for a clean end, sends what waits, and a later before-quit leaves it', () => {
   window().emit('session-end');
+  expect(m.flush).toHaveBeenCalledOnce();
   expect(run()).toBe('clean');
   m.app.emit('before-quit');
   expect(run()).toBe('clean');
