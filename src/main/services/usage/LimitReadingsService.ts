@@ -45,8 +45,8 @@ class LimitReadingsServiceImpl {
     powerMonitor.on('resume', this.onResume);
     return this.turns('readings', async () => {
       const account = await claudeAccount();
-      if (!account || account.key === this.state.account) return;
-      this.state = { ...this.state, account: account.key };
+      if (!account) return;
+      this.state = { ...this.state, account: account.key, plan: account.plan };
       this.publish();
     });
   }
@@ -70,7 +70,7 @@ class LimitReadingsServiceImpl {
       }
       const account = (await claudeAccount()) ?? {
         key: this.state.account ?? 'unknown',
-        plan: null,
+        plan: this.state.plan,
       };
       const report = { account, sessionId, limits, fresh: last !== undefined };
       this.state = noteReport(this.state, report, Date.now());

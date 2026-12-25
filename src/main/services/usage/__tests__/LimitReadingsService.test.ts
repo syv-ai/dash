@@ -351,6 +351,49 @@ describe('the limits an account has', () => {
     });
   });
 
+  it("are the new plan's once a window it doesn't have ends, over a restart of Dash", async () => {
+    login('one', 'org', 'max');
+    await report('a', { five: [30, FIVE], week: [40, WEEKLY] });
+    login('one', 'org', 'other');
+    await report('a', { week: [41, WEEKLY] });
+    expect(known()).toEqual(['fiveHour', 'sevenDay']);
+    vi.useFakeTimers({ toFake: ['Date'], now: (FIVE + 60) * 1000 });
+    try {
+      expect(known()).toEqual(['sevenDay']);
+      fs.writeFileSync(path.join(root, '.claude.json'), '{"oauthAcc');
+      await restartDash();
+      expect(known()).toEqual(['sevenDay']);
+      login('one', 'org', 'max');
+      await restartDash();
+      expect(known()).toEqual(['fiveHour', 'sevenDay']);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("go by the organization's plan where the person has none of their own", async () => {
+    const organizationPlan = (organizationRateLimitTier: string) =>
+      fs.writeFileSync(
+        path.join(root, '.claude.json'),
+        JSON.stringify({ oauthAccount: { accountUuid: 'one', organizationRateLimitTier } }),
+      );
+    organizationPlan('max');
+    await report('a', { five: [30, now() - 60], week: [40, WEEKLY] });
+    organizationPlan('other');
+    await report('a', { week: [41, WEEKLY] });
+    expect(known()).toEqual(['sevenDay']);
+  });
+
+  it('are not learned from the figures a session carries over a login, as after /clear', async () => {
+    await report('idle', { five: [30, FIVE], week: [40, WEEKLY] });
+    login('two');
+    await report('a', { week: [5, WEEKLY] });
+    await report('cleared', { five: [30, FIVE], week: [40, WEEKLY] }, 'task-idle');
+    expect(limitReadingsService.get()).toEqual({
+      sevenDay: { usedPercentage: 5, resetsAt: WEEKLY },
+    });
+  });
+
   it('are not forgotten where the plan is not named', async () => {
     login('one', 'org', 'max');
     await report('a', { five: [30, now() - 60], week: [40, WEEKLY] });
