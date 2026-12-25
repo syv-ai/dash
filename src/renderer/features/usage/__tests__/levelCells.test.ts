@@ -50,13 +50,28 @@ describe('levelCells', () => {
       levelCells({ contextUsage: usage, showSession: true, showLimits: false, now: 0 })[0]!.tooltip
         .lines;
     const usage = { used: 336_000, total: 1_000_000, percentage: 56 };
-    expect(lines({ ...usage, compactWindow: 600_000 })).toEqual([
+    expect(lines({ ...usage, window: 600_000 })).toEqual([
       { label: 'Used', value: '56%' },
       { label: 'Tokens', value: '336k' },
       { label: 'Auto-compact window', value: 'about 600k' },
       { label: "Model's window", value: '1M' },
     ]);
-    expect(lines(usage)?.map((l) => l.label)).not.toContain('Auto-compact window');
+    expect(lines({ ...usage, window: 1_000_000 })?.map((l) => l.label)).not.toContain(
+      'Auto-compact window',
+    );
+  });
+
+  it('names the window the session is measured against under its label, once known', () => {
+    const caption = (window?: number) =>
+      levelCells({
+        contextUsage: { used: 360_000, total: 1_000_000, percentage: 60, window },
+        showSession: true,
+        showLimits: false,
+        now: 0,
+      })[0]!.caption;
+    expect(caption(600_000)).toBe('vs ~600k');
+    expect(caption(1_000_000)).toBe('vs 1M');
+    expect(caption()).toBeUndefined();
   });
 
   it('breaks the tokens in the window out, and keeps the output apart from them', () => {

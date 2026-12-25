@@ -8,15 +8,18 @@ import type { TaskEffort } from '@shared/effort';
 export type TaskApiState = 'idle' | 'working' | 'waiting' | 'error' | 'stopped' | 'needs-trust';
 
 /** The context as the API tells it, without the request's parts, which are for the app's tooltip. */
-export type TaskContextView = Omit<ContextUsage, 'lastRequest'>;
+export interface TaskContextView extends Omit<ContextUsage, 'lastRequest' | 'window'> {
+  /** The auto-compact window, where `percentage` is measured against one. */
+  compactWindow?: number;
+}
 
-export function contextView({
-  used,
-  total,
-  percentage,
-  compactWindow,
-}: ContextUsage): TaskContextView {
-  return { used, total, percentage, ...(compactWindow ? { compactWindow } : {}) };
+export function contextView({ used, total, percentage, window }: ContextUsage): TaskContextView {
+  return {
+    used,
+    total,
+    percentage,
+    ...(window && window !== total ? { compactWindow: window } : {}),
+  };
 }
 
 export interface TaskView {

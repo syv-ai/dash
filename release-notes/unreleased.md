@@ -15,3 +15,4 @@ Lengths count the text as shown, without inline code's backticks. `releaseNotes.
 
 - **Usage:** the usage circles follow a limit you reset on claude.ai, once a running session replies. Nothing to do.
 - **Usage:** a limit your account doesn't have, such as the 5-hour one, no longer shows a bar. Nothing to do.
+- **Usage:** the Session circle says what its percentage is measured against, such as "vs ~600k". Nothing to do.

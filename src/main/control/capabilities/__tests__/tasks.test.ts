@@ -316,7 +316,7 @@ describe('toTaskView', () => {
         timing: { t: { lastActiveAt: Date.UTC(2026, 0, 2), waitingSince: Date.UTC(2026, 0, 1) } },
         statusLine: {
           t: {
-            contextUsage: { used: 50_000, total: 200_000, percentage: 25 },
+            contextUsage: { used: 50_000, total: 200_000, percentage: 25, window: 200_000 },
             cost: {
               totalCostUsd: 0.12,
               totalDurationMs: 0,
@@ -340,6 +340,16 @@ describe('toTaskView', () => {
       totalTokens: 1200,
       totalCostUsd: 0.5,
     });
+  });
+
+  it("names the auto-compact window the context is a share of, not the model's", () => {
+    const usage = { used: 60_000, total: 200_000, percentage: 50 };
+    const context = (window: number) => {
+      const statusLine = { t: { contextUsage: { ...usage, window }, updatedAt: 0 } };
+      return toTaskView(t, sources({ statusLine })).context;
+    };
+    expect(context(120_000)).toEqual({ ...usage, compactWindow: 120_000 });
+    expect(context(200_000)).toEqual(usage);
   });
 
   it('gives null for what is not known, and no wait start unless waiting', () => {

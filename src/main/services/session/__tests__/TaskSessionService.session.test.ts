@@ -834,6 +834,25 @@ describe("the model a replaced job's status line reported", () => {
   });
 });
 
+it("a restart forgets the auto-compact window, which the next job's settings may change", async () => {
+  const line = (input: number, used_percentage: number) => {
+    contextUsageService.updateFromStatusLine('t1', {
+      session_id: 's1',
+      context_window: {
+        context_window_size: 1_000_000,
+        total_input_tokens: input,
+        current_usage: { input_tokens: input },
+        used_percentage,
+      },
+    });
+    return contextUsageService.getAllStatusLine()['t1']?.contextUsage?.window;
+  };
+  contextUsageService.stop();
+  expect(line(336_000, 56)).toBe(600_000);
+  await service.restart('t1');
+  expect(line(336_000, 100)).toBeUndefined();
+});
+
 describe('a task session being removed', () => {
   it('a hook or a listing during removal does not bring the activity entry back', async () => {
     activityMonitor.ensure('t1');
