@@ -108,15 +108,19 @@ export const CLIENT_CAPABILITIES: ClientCapabilities = {
  *  what fails to reach it then is that exit, which `onExit` tells. */
 const isGone = (child: ChildProcess) => child.stdin?.destroyed !== false;
 
-function send(
+/** Never rejects. jsonrpc throws at once on a connection that has closed, which can be
+ *  before the server's `exit`, and rejects for a write that failed. */
+async function send(
   child: ChildProcess,
   connection: MessageConnection,
   method: string,
   params: object,
-): void {
-  connection.sendNotification(method, params).catch((err: unknown) => {
+): Promise<void> {
+  try {
+    await connection.sendNotification(method, params);
+  } catch (err) {
     if (!isGone(child)) caught('lsp.notify', err);
-  });
+  }
 }
 
 export class LanguageServer {
@@ -156,14 +160,14 @@ export class LanguageServer {
 
   didOpen(doc: TextDocumentItem): void {
     if (!this.notify('textDocument/didOpen', { textDocument: doc })) return;
-    this.pullDiagnostics(doc.uri, doc.version);
+    void this.pullDiagnostics(doc.uri, doc.version);
   }
 
   /** Full-document sync: every server must accept a range-less change. */
   didChange(uri: string, version: number, text: string): void {
     const change = { textDocument: { uri, version }, contentChanges: [{ text }] };
     if (!this.notify('textDocument/didChange', change)) return;
-    this.pullDiagnostics(uri, version);
+    void this.pullDiagnostics(uri, version);
   }
 
   didClose(uri: string): void {
@@ -176,7 +180,7 @@ export class LanguageServer {
   private notify(method: string, params: object): boolean {
     const { child, connection } = this;
     if (!child || !connection || this.stateValue !== 'running') return false;
-    send(child, connection, method, params);
+    void send(child, connection, method, params);
     return true;
   }
 
@@ -286,10 +290,10 @@ export class LanguageServer {
       await connection.sendNotification('initialized', {});
       // Replay and flip to running in one tick, so nothing opened meanwhile is missed or sent twice.
       for (const doc of this.opts.documents()) {
-        send(child, connection, 'textDocument/didOpen', { textDocument: doc });
+        void send(child, connection, 'textDocument/didOpen', { textDocument: doc });
       }
       this.setState('running');
-      for (const doc of this.opts.documents()) this.pullDiagnostics(doc.uri, doc.version);
+      for (const doc of this.opts.documents()) void this.pullDiagnostics(doc.uri, doc.version);
     } catch (err) {
       if (this.child !== child || this.disposing) return;
       if (!isGone(child)) caught('lsp.initialize', err, `${this.opts.spec.id} did not start`);
@@ -314,7 +318,7 @@ export class LanguageServer {
       return null;
     });
     connection.onRequest('workspace/diagnostic/refresh', () => {
-      for (const doc of this.opts.documents()) this.pullDiagnostics(doc.uri, doc.version);
+      for (const doc of this.opts.documents()) void this.pullDiagnostics(doc.uri, doc.version);
       return null;
     });
     // Edits are applied by the renderer from the rename result, never pushed by a server.
@@ -338,29 +342,26 @@ export class LanguageServer {
 
   /** Servers with `diagnosticProvider` (TS 7) only answer pulls; a newer version
    *  cancels the older pull, so results arrive in order. */
-  private pullDiagnostics(uri: string, version: number): void {
+  private async pullDiagnostics(uri: string, version: number): Promise<void> {
     const connection = this.connection;
     if (!connection || !this.capabilities.diagnosticProvider) return;
     this.pulls.get(uri)?.cancel();
     const source = new CancellationTokenSource();
     this.pulls.set(uri, source);
-    connection
-      .sendRequest<DocumentDiagnosticReport>(
+    try {
+      const report = await connection.sendRequest<DocumentDiagnosticReport>(
         'textDocument/diagnostic',
         { textDocument: { uri } },
         source.token,
-      )
-      .then((report) => {
-        if (source.token.isCancellationRequested || report.kind !== 'full') return;
-        this.opts.onDiagnostics(uri, version, report.items);
-      })
-      .catch((err: unknown) => {
-        // Cancelled, superseded or the server went away.
-        caught('lsp.pullDiagnostics', err);
-      })
-      .finally(() => {
-        if (this.pulls.get(uri) === source) this.pulls.delete(uri);
-      });
+      );
+      if (source.token.isCancellationRequested || report.kind !== 'full') return;
+      this.opts.onDiagnostics(uri, version, report.items);
+    } catch (err) {
+      // Cancelled, superseded or the server went away.
+      caught('lsp.pullDiagnostics', err);
+    } finally {
+      if (this.pulls.get(uri) === source) this.pulls.delete(uri);
+    }
   }
 
   private onExit(child: ChildProcess, why: string): void {
