@@ -292,7 +292,10 @@ describe('LanguageServerManager (fake server)', () => {
     expect(unhandled.mock.calls).toEqual([]);
   });
 
-  it('restarts a server that closes its output but keeps running, with no fault', async () => {
+  // A Node process, as the fake server is, can't close its own output on Windows.
+  const itPosix = it.skipIf(process.platform === 'win32');
+
+  itPosix('restarts a server that closes its output but runs on, with no fault', async () => {
     const wt = worktree('w1');
     make();
     const uri = uriIn(wt);
@@ -317,7 +320,7 @@ describe('LanguageServerManager (fake server)', () => {
     expect(sink.mock.calls).toEqual([]);
   });
 
-  it('gives up on a server that closes its output each time, and says so once', async () => {
+  itPosix('gives up on a server that closes its output each time, and says so once', async () => {
     const wt = worktree('w1');
     const failed: string[] = [];
     make({
