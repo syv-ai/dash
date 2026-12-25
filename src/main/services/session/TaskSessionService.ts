@@ -140,6 +140,15 @@ function supportsDenyInsteadOfPrompting(): boolean {
   return false;
 }
 
+/**
+ * What a session whose task denies instead of prompting is told at each start.
+ * Facts, not commands: Claude Code may take a hook's orders for a prompt
+ * injection. The last sentence covers a person who joins, and a setting turned
+ * off later, as what a conversation was told stays in it.
+ */
+const UNATTENDED_CONTEXT =
+  'This session runs unattended: nobody is expected to be watching it, so a question may get no answer. Work continues on stated assumptions. If the person writes in this session, they are there and can be asked.';
+
 /** What a task's settings file is built from: its row, and its env once decrypted. */
 interface TaskSettingsSource {
   id: string;
@@ -446,8 +455,8 @@ export class TaskSessionService {
   /**
    * Write the task's settings file and return its path: everything its session
    * needs from Dash (env, dashctl access, the hooks and statusLine that report
-   * it, its CPU budget and command priority, its context on a reset, commit
-   * attribution, Remote Control, its project's compact window). Throws when it can't.
+   * it, its CPU budget and command priority, that nobody watches it, its context
+   * on a reset, commit attribution, Remote Control, its project's compact window). Throws when it can't.
    */
   private writeSettingsFor(task: TaskSettingsSource): string {
     const dash = this.ports.sessionAccess({ id: task.id, dashAccess: task.dashAccess });
@@ -467,7 +476,10 @@ export class TaskSessionService {
           ...commandPriorityService.sessionStart(),
           ...(dash?.sessionStart ?? []),
           ...cpuBudgetService.sessionStart(),
+          // Here, not in the system prompt: a resume keeps the one its conversation began with.
+          ...(task.denyInsteadOfPrompting ? [taskContextHook(UNATTENDED_CONTEXT)] : []),
         ],
+        // Not on startup, where the first prompt holds it, or resume, which keeps it.
         onReset: task.contextPrompt ? [taskContextHook(task.contextPrompt)] : undefined,
         denyInsteadOfPrompting: task.denyInsteadOfPrompting && supportsDenyInsteadOfPrompting(),
       }),

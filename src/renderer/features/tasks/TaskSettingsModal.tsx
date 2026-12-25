@@ -131,7 +131,7 @@ export function TaskSettingsModal({
           )}
           <SwitchField
             label="Deny instead of prompting"
-            hint="A tool call that would wait on a permission prompt is denied, and the turn goes on: for a session nobody watches. Needs Claude Code 2.1.319 or later."
+            hint="For a session nobody watches: what would wait on a permission prompt is denied, Claude can't open a question, and it is told to continue on its assumptions. Needs Claude Code 2.1.319 or later."
             checked={task.denyInsteadOfPrompting}
             onCheckedChange={(to) =>
               onSessionSettingChange({ setting: 'denyInsteadOfPrompting', to })

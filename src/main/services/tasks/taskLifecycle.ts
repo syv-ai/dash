@@ -99,10 +99,6 @@ function assertTakesTasks(projectId: string): void {
   }
 }
 
-/** The line an API-created task's first message starts with. */
-export const UNATTENDED_INSTRUCTION =
-  "You were started by an orchestrator and may be running unattended. Don't use AskUserQuestion; state your assumptions and continue. Messages may reach you from an orchestrator through Dash, headed [Message from … via Dash …]: your last message of the turn one starts is read as your reply, so answer there; no need to SendMessage.";
-
 /** End a task's shell and service terminals and its language servers (not its agent pane). */
 async function stopTaskProcesses(taskId: string, why: string): Promise<void> {
   const task = databaseService.getTask(taskId);
@@ -350,13 +346,10 @@ export async function createTask(
 
     const context = buildTaskContext(contextPrompt, linkedItems);
     const prompt = [context, input.initialPrompt?.trim()].filter(Boolean).join('\n\n');
-    // An API-created task may have no person watching it.
-    const firstMessage =
-      prompt && opts.source === 'api' ? `${UNATTENDED_INSTRUCTION}\n\n${prompt}` : prompt;
-    if (firstMessage) {
+    if (prompt) {
       // Submitted as the first message of the first dispatch, so the agent acts
       // on it instead of only receiving silent SessionStart context.
-      taskSessionService.setInitialPrompt(task.id, firstMessage);
+      taskSessionService.setInitialPrompt(task.id, prompt);
     }
     if (context) {
       // The context (not the one-shot instruction) is also persisted so the
@@ -376,6 +369,7 @@ export async function createTask(
     kind: input.kind,
     source: opts.source,
     from_issue: ghItems.length + adoItems.length > 0,
+    unattended: task.denyInsteadOfPrompting,
   });
   taskEvents.emitCreated(task.id);
   postBranchComments(project, task, ghIssueNumbers, adoItems);

@@ -209,7 +209,6 @@ import {
   deleteProject,
   deleteTask,
   restoreTask,
-  UNATTENDED_INSTRUCTION,
   updateTask,
 } from '../taskLifecycle';
 import { setTaskLifecyclePort } from '../taskLifecyclePort';
@@ -427,20 +426,15 @@ describe('createTask', () => {
     expect(db.tasks.filter((t) => t.path === '/repo/app')).toHaveLength(2);
   });
 
-  it('starts the first message of an API task with the unattended instruction, and only then', async () => {
+  it("sends an API task's context and prompt as they were given", async () => {
     const API = { startSession: false, source: 'api' } as const;
-    const api = await createTask(
+    const { task } = await createTask(
       newBranchInput({ contextPrompt: 'Use pnpm.', initialPrompt: 'Go.' }),
       API,
     );
-    expect(initialPrompts[api.task.id]).toBe(`${UNATTENDED_INSTRUCTION}\n\nUse pnpm.\n\nGo.`);
-    // Context only, as persisted for /clear and /compact.
-    expect(db.contextPrompts[api.task.id]).toBe('Use pnpm.');
+    expect(initialPrompts[task.id]).toBe('Use pnpm.\n\nGo.');
+    expect(db.contextPrompts[task.id]).toBe('Use pnpm.');
 
-    const ui = await createTask(newBranchInput({ initialPrompt: 'Go.' }), UI);
-    expect(initialPrompts[ui.task.id]).toBe('Go.');
-
-    // No first message, nothing to start it with.
     const bare = await createTask(newBranchInput(), API);
     expect(initialPrompts[bare.task.id]).toBeUndefined();
   });
@@ -450,14 +444,17 @@ describe('createTask', () => {
     expect(initialPrompts[task.id]).toBeUndefined();
   });
 
-  it('counts where the task came from, and whether from an issue', async () => {
-    await createTask(newBranchInput(), { startSession: false, source: 'api' });
+  it('counts where the task came from, whether from an issue, and whether anyone watches it', async () => {
+    await createTask(newBranchInput({ denyInsteadOfPrompting: true }), {
+      startSession: false,
+      source: 'api',
+    });
     const issue = { provider: 'github', id: 7, title: 'x', url: 'x' } as LinkedItem;
     await createTask(newBranchInput({ linkedItems: [issue] }), UI);
     const kind = 'worktree-new-branch';
     expect(captured.filter(([event]) => event === 'task_created')).toEqual([
-      ['task_created', { kind, source: 'api', from_issue: false }],
-      ['task_created', { kind, source: 'ui', from_issue: true }],
+      ['task_created', { kind, source: 'api', from_issue: false, unattended: true }],
+      ['task_created', { kind, source: 'ui', from_issue: true, unattended: false }],
     ]);
   });
 

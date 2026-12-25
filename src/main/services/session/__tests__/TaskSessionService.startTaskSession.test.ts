@@ -633,6 +633,64 @@ describe('startTaskSession', () => {
     );
   });
 
+  describe('a task that denies instead of prompting', () => {
+    const TOLD =
+      'This session runs unattended: nobody is expected to be watching it, so a question may get no answer. Work continues on stated assumptions. If the person writes in this session, they are there and can be asked.';
+    /** What the last written settings file puts in the conversation, by SessionStart matcher. */
+    const told = (): Array<[string, string]> => {
+      const { hooks } = settingsWrites.at(-1)![1] as {
+        hooks: { SessionStart?: Array<{ matcher: string; hooks: Array<{ command: string }> }> };
+      };
+      return (hooks.SessionStart ?? []).flatMap((entry) =>
+        entry.hooks.flatMap(({ command }): Array<[string, string]> => {
+          const encoded = command.match(/'([A-Za-z0-9+/=]{40,})'/)?.[1];
+          if (!encoded) return [];
+          const output = JSON.parse(Buffer.from(encoded, 'base64').toString());
+          return [[entry.matcher, output.hookSpecificOutput.additionalContext]];
+        }),
+      );
+    };
+
+    it('is told at every start that nobody watches, for as long as the setting is on', async () => {
+      seed({ denyInsteadOfPrompting: true });
+      await service.start('t1');
+      expect(told()).toEqual([['', TOLD]]);
+      seed({ denyInsteadOfPrompting: false });
+      await service.start('t1');
+      expect(told()).toEqual([]);
+    });
+
+    it("is told beside dashctl's own hook and its context on a reset", async () => {
+      seed({ denyInsteadOfPrompting: true, dashAccess: true, contextPrompt: 'Issue #7' });
+      await service.start('t1');
+      expect(told()).toEqual([
+        ['', TOLD],
+        ['clear', 'Issue #7'],
+        ['compact', 'Issue #7'],
+      ]);
+      expect(settingsWrites.at(-1)![1]).toMatchObject({
+        hooks: {
+          SessionStart: expect.arrayContaining([{ matcher: '', hooks: [hook, expect.anything()] }]),
+        },
+      });
+    });
+
+    it('is told on a CLI too old to deny', async () => {
+      seed({ denyInsteadOfPrompting: true });
+      supported.denyVersion = false;
+      await service.start('t1');
+      supported.denyVersion = true;
+      expect(told()).toEqual([['', TOLD]]);
+      expect(settingsWrites.at(-1)![1]).not.toHaveProperty('permissions');
+    });
+
+    it('is still told after its settings file is rewritten for its next wake', () => {
+      seed({ jobId: 'job-live', denyInsteadOfPrompting: true });
+      service.refreshSettings('t1');
+      expect(told()).toEqual([['', TOLD]]);
+    });
+  });
+
   describe('when the settings file cannot be written', () => {
     beforeEach(() => {
       vi.spyOn(console, 'error').mockImplementation(() => {});

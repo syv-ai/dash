@@ -300,7 +300,7 @@ const launchInputs = {
     .boolean()
     .optional()
     .describe(
-      'Deny a tool call that would wait on a permission prompt, so an unattended session keeps working (Claude Code permissions.denyInsteadOfPrompting, 2.1.319+)',
+      "For a task nobody watches: deny a tool call that would wait on a permission prompt, leave out AskUserQuestion and plan mode's tools, and tell the session to state its assumptions and continue (Claude Code permissions.denyInsteadOfPrompting, 2.1.319+)",
     ),
 };
 
@@ -662,7 +662,7 @@ export function registerTaskCapabilities(registry: Registry, deps: TaskCapabilit
     defineCapability({
       name: 'tasks.create',
       summary:
-        "Create a Dash task (by default a new git worktree on a new branch; in a project without git, in its folder) and start its Claude Code session with the prompt. A linked issue or work item goes into the task's context and gets a comment naming the task's branch, as in Dash's New Task dialog; a new branch pushed with pushRemote is also linked on the GitHub issue. A work item Azure DevOps can't answer for (an outage, a timeout) is linked by its id alone, without its text, and one that isn't the project's is left out; a connection to fix (a token, an az login) fails the create. Returns the task, session: 'started', or 'needs-trust' when a person must accept Claude Code's trust prompt for the folder in Dash first, and the ids of the work items linked without their text (unreadWorkItems) and left out (leftOutWorkItems); `dashctl tasks link` links one again once Azure DevOps answers. bypassPermissions is not allowed.",
+        "Create a Dash task (by default a new git worktree on a new branch; in a project without git, in its folder) and start its Claude Code session with the prompt. A linked issue or work item goes into the task's context and gets a comment naming the task's branch, as in Dash's New Task dialog; a new branch pushed with pushRemote is also linked on the GitHub issue. A work item Azure DevOps can't answer for (an outage, a timeout) is linked by its id alone, without its text, and one that isn't the project's is left out; a connection to fix (a token, an az login) fails the create. Returns the task, session: 'started', or 'needs-trust' when a person must accept Claude Code's trust prompt for the folder in Dash first, and the ids of the work items linked without their text (unreadWorkItems) and left out (leftOutWorkItems); `dashctl tasks link` links one again once Azure DevOps answers. bypassPermissions is not allowed. If nobody will watch the task, pass denyInsteadOfPrompting, or it can wait on a question or permission prompt until a person answers in Dash.",
       input: z.object({
         projectId: z
           .string()
