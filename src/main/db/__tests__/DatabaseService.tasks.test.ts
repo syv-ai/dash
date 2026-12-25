@@ -193,6 +193,13 @@ describe('DatabaseService tasks: sessions', () => {
     ).toEqual(['s1', 's2']);
   });
 
+  it('records nothing for a task deleted before its last hook came', () => {
+    const a = database.saveTask({ ...base, name: 'a' });
+    database.deleteTask(a.id);
+    expect(database.noteTaskSession(a.id, 's1')).toBe(false);
+    expect(database.getTaskSessions(a.id)).toEqual([]);
+  });
+
   it("records where a session's transcript is, follows it when it moves, and keeps it when unnamed", () => {
     const a = database.saveTask({ ...inPlace, name: 'a' });
     database.noteTaskSession(a.id, 's1');
