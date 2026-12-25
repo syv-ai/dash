@@ -1,5 +1,6 @@
 import * as fs from 'fs';
 import * as path from 'path';
+import { caught } from '@shared/caught';
 
 /**
  * The one file in a job's folder whose change can mean its `claude agents` row
@@ -58,7 +59,7 @@ export class JobsWatcher {
       this.root = fs.watch(this.dir, () => this.sync());
     } catch (err) {
       if ((err as NodeJS.ErrnoException).code !== 'ENOENT') {
-        console.warn('[JobsWatcher] fs.watch on the jobs folder failed:', err);
+        caught('jobsWatcher.root', err, 'the jobs folder is not watched');
       }
       return false;
     }
@@ -100,8 +101,9 @@ export class JobsWatcher {
       });
       w.on('error', () => this.unwatchJob(id));
       this.jobs.set(id, w);
-    } catch {
+    } catch (err) {
       // Gone between readdir and watch: the root watch reports it.
+      caught('jobsWatcher.job', err);
     }
   }
 

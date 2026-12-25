@@ -1,5 +1,6 @@
 import * as fs from 'fs';
 import * as path from 'path';
+import { caught } from '@shared/caught';
 import type { Task } from '@shared/types';
 import { databaseService, type TaskSession } from '@main/db';
 import { claudeProjectDir } from './claudePaths';
@@ -98,7 +99,14 @@ export function sessionTranscriptPath(task: TranscriptTask): string | null {
 
 /** The first of `files` that exists, as its mtime (epoch ms); null when none does. */
 async function firstMtimeMs(files: readonly string[]): Promise<number | null> {
-  const stats = await Promise.all(files.map((f) => fs.promises.stat(f).catch(() => null)));
+  const stats = await Promise.all(
+    files.map((f) =>
+      fs.promises.stat(f).catch((err: unknown) => {
+        caught('taskTranscripts.stat', err);
+        return null;
+      }),
+    ),
+  );
   return stats.find((st) => st !== null)?.mtimeMs ?? null;
 }
 
@@ -158,7 +166,8 @@ export function folderTranscripts(folder: string): string[] {
             : [],
       );
     return [...new Set(sessions)].map((sessionId) => path.join(dir, `${sessionId}.jsonl`));
-  } catch {
+  } catch (err) {
+    caught('taskTranscripts.list', err);
     return [];
   }
 }

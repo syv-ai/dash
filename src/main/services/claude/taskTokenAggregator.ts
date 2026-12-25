@@ -3,6 +3,7 @@ import { parseJsonlLine } from './jsonlParser';
 import { computeCostUsd } from './claudePricing';
 import { isMissing, sessionTranscriptsIn } from './taskTranscripts';
 import type { SessionTokenRead } from '@main/db';
+import { caught } from '@shared/caught';
 import type { ParsedSessionMessage } from '@shared/sessionTypes';
 import type { TaskTokenTotals } from '@shared/tokenStats';
 import { parseClaudeVersion } from '@main/claudeContract/claudeVersions';
@@ -85,7 +86,7 @@ export class TokenStatsAggregator {
     signal?: AbortSignal,
   ): Promise<TaskTokenRead> {
     const run = this.queue.then(() => this.run(dirs, sessions, signal));
-    this.queue = run.catch(() => {});
+    this.queue = Promise.allSettled([run]);
     return run;
   }
 
@@ -103,10 +104,10 @@ export class TokenStatsAggregator {
         const { main, nested, unlisted } = await sessionTranscriptsIn(projectDir, sessionId);
         if (unlisted) {
           session.unread = 'now';
-          console.warn(
-            '[taskTokenAggregator] folder left out of the total for now:',
-            unlisted.folder,
+          caught(
+            'tokenStats.listTranscripts',
             unlisted.err,
+            `${unlisted.folder} is left out of the total for now`,
           );
         }
         for (const file of [main, ...nested]) {
@@ -124,11 +125,7 @@ export class TokenStatsAggregator {
             const passing = isSystemError(err);
             session.unread = passing ? 'now' : (session.unread ?? 'ever');
             const until = passing ? ' for now' : '';
-            console.warn(
-              `[taskTokenAggregator] transcript left out of the total${until}:`,
-              file,
-              err,
-            );
+            caught('tokenStats.readTranscript', err, `${file} is left out of the total${until}`);
           }
         }
       }
@@ -197,7 +194,7 @@ export class TokenStatsAggregator {
       tally.tail = this.parse(chunk.subarray(end).toString('utf8'));
       return tally;
     } finally {
-      await handle.close().catch(() => {});
+      await handle.close().catch((err: unknown) => caught('tokenStats.closeTranscript', err));
     }
   }
 

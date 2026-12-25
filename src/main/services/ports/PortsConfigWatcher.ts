@@ -1,6 +1,7 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import { EventEmitter } from 'events';
+import { caught } from '@shared/caught';
 import type { Project, StoredTask } from '@shared/types';
 import { databaseService } from '@main/db';
 import { isOrchestratorProject } from '@shared/orchestrator';
@@ -130,7 +131,7 @@ export class PortsConfigWatcher {
     try {
       this.setupTask({ taskId, worktreePath }, errors);
     } catch (err) {
-      console.error('[PortsConfigWatcher] setupTask failed', taskId, err);
+      caught('portsConfig.apply', err, `task ${taskId}`);
       errors.push(err instanceof Error ? err.message : String(err));
     }
     // The panel reads the DB, which setupTask just re-applied or cleared.

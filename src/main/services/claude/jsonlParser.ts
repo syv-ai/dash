@@ -1,3 +1,4 @@
+import { caught } from '@shared/caught';
 import {
   type ContentBlock,
   type MessageType,
@@ -64,7 +65,7 @@ export function parseJsonlLine(line: string): ParsedSessionMessage | null {
   } catch (err) {
     // Only a JSON-shaped line that fails is worth logging (an interrupted write).
     if (trimmed.startsWith('{')) {
-      console.warn('[jsonlParser] failed to parse JSON-shaped line', { err });
+      caught('jsonlParser.line', err, 'a JSON-shaped line did not parse');
     }
     return null;
   }

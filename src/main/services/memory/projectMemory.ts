@@ -1,5 +1,6 @@
 import * as fs from 'fs';
 import * as path from 'path';
+import { caught } from '@shared/caught';
 import { MEMORY_INDEX_FILE, type MemoryEntry, type ProjectMemory } from '@shared/memory';
 import { claudeProjectDir, mainRepoRoot } from '@main/services/claude';
 import { checkMemoryFrontmatter } from '@main/claudeContract/agentFileSchemas';
@@ -54,7 +55,7 @@ async function readEntry(
   } catch (err) {
     // ENOENT: deleted between readdir and read (Claude rewrites memories
     // mid-session). Anything else hides a memory that exists, so say so.
-    if (!isMissing(err)) console.warn('[projectMemory] unreadable memory', full, err);
+    if (!isMissing(err)) caught('projectMemory.entry', err, `${full} was not read`);
     return null;
   }
 }
@@ -77,7 +78,7 @@ export async function readProjectMemory(
     if (isMissing(err)) {
       return { dir, exists: false, index: null, entries: [], dangling: [] };
     }
-    console.error('[projectMemory] cannot read memory folder', dir, err);
+    caught('projectMemory.list', err, `${dir} was not read`);
     throw err;
   }
   const index = names.includes(MEMORY_INDEX_FILE)
@@ -85,7 +86,7 @@ export async function readProjectMemory(
         .readFile(path.join(dir, MEMORY_INDEX_FILE), 'utf8')
         .catch((err: unknown) => {
           if (isMissing(err)) return null;
-          console.error('[projectMemory] cannot read', MEMORY_INDEX_FILE, dir, err);
+          caught('projectMemory.index', err, `${MEMORY_INDEX_FILE} in ${dir} was not read`);
           throw err;
         })
     : null;
@@ -124,7 +125,8 @@ export async function newMemoryCount(dir: string, seenAt: () => number | null): 
   try {
     names = await fs.promises.readdir(dir);
   } catch (err) {
-    if (!isMissing(err)) console.warn('[projectMemory] cannot count new memories', dir, err);
+    if (!isMissing(err))
+      caught('projectMemory.count', err, `new memories in ${dir} were not counted`);
     return 0;
   }
   const files = await Promise.all(

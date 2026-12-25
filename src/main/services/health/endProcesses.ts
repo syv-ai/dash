@@ -1,5 +1,6 @@
 /** Ending the processes a task's session started: the one place Dash signals a process
  *  it didn't start itself, so every doubt here means it signals nothing. */
+import { caught } from '@shared/caught';
 import { listProcessesToSignal } from './processListing';
 import {
   childrenFirst,
@@ -28,7 +29,7 @@ function signalAll(processes: readonly ProcRow[], signal: NodeJS.Signals): void 
       process.kill(pid, signal);
     } catch (err) {
       const { code } = err as NodeJS.ErrnoException;
-      if (code !== 'ESRCH') console.warn(`[SystemHealth] could not end ${pid}: ${code}`);
+      if (code !== 'ESRCH') caught('systemHealth.signal', err, `${pid} was not ended`);
     }
   }
 }

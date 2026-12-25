@@ -2,6 +2,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { IpcError } from '@main/utils/errors';
 import { ensureGitExcluded, LOCAL_CONFIG_EXCLUDE_ENTRY } from '@main/services/git';
+import { caught } from '@shared/caught';
 import { isPermissionMode } from '@shared/types';
 import { normalizeAddDirs } from '@shared/addDirs';
 import { HIDEABLE_TABS, parseTabChoices } from '@shared/sidebarTabs';
@@ -50,9 +51,7 @@ function readObjectOrSkip(projectPath: string, file: string): Record<string, unk
   try {
     return readObject(projectPath, file);
   } catch (err) {
-    console.error(
-      `[WorkspaceConfig] ${projectPath}: ${err instanceof Error ? err.message : String(err)}`,
-    );
+    caught('workspaceConfig.read', err, projectPath);
     return undefined;
   }
 }
@@ -64,7 +63,7 @@ function parseTaskDefaults(
 ): WorkspaceTaskDefaults | undefined {
   if (value === undefined) return undefined;
   if (!value || typeof value !== 'object' || Array.isArray(value)) {
-    console.error(`[WorkspaceConfig] ${source}: 'taskDefaults' must be an object`);
+    console.info(`[WorkspaceConfig] ${source}: 'taskDefaults' must be an object`);
     return undefined;
   }
   const obj = value as Record<string, unknown>;
@@ -91,7 +90,7 @@ function parseSession(
 ): WorkspaceSessionConfig | undefined {
   if (value === undefined) return undefined;
   if (!value || typeof value !== 'object' || Array.isArray(value)) {
-    console.error(`[WorkspaceConfig] ${source}: 'session' must be an object`);
+    console.info(`[WorkspaceConfig] ${source}: 'session' must be an object`);
     return undefined;
   }
   const obj = value as Record<string, unknown>;
@@ -100,7 +99,7 @@ function parseSession(
     if (isAutoCompactWindow(obj.autoCompactWindow)) {
       result.autoCompactWindow = obj.autoCompactWindow;
     } else if (obj.autoCompactWindow !== undefined) {
-      console.error(
+      console.info(
         `[WorkspaceConfig] ${source}: 'session.autoCompactWindow' must be a whole number of ${MIN_AUTO_COMPACT_WINDOW} or more`,
       );
     }
@@ -244,7 +243,9 @@ export async function saveLocalConfig(
   const localPath = path.join(dashDir, LOCAL_CONFIG_FILE);
   fs.writeFileSync(localPath, JSON.stringify(base, null, 2) + '\n', 'utf-8');
   // Best effort: a folder that isn't a repository has nothing to commit it to.
-  await ensureGitExcluded(projectPath, LOCAL_CONFIG_EXCLUDE_ENTRY).catch(() => {});
+  await ensureGitExcluded(projectPath, LOCAL_CONFIG_EXCLUDE_ENTRY).catch((err: unknown) =>
+    caught('workspaceConfig.exclude', err),
+  );
 }
 
 /** Write `.dash/config.json`, keeping keys Dash doesn't model; only taskDefaults

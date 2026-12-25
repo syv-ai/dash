@@ -1,3 +1,4 @@
+import { caught } from '@shared/caught';
 import { trim } from '@shared/trimChars';
 import * as fs from 'fs';
 import * as path from 'path';
@@ -73,7 +74,8 @@ function safeRead(filePath: string): string | null {
     // Cap reads so a bogus 50MB file in the project root can't stall the scan.
     if (stat.size > 512 * 1024) return null;
     return fs.readFileSync(filePath, 'utf-8');
-  } catch {
+  } catch (err) {
+    caught('portsHeuristic.read', err);
     return null;
   }
 }

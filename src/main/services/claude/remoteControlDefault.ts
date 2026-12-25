@@ -1,4 +1,5 @@
 import * as fs from 'fs';
+import { caught } from '@shared/caught';
 import { claudeStateFile } from './claudePaths';
 import { readSettingsSources, record, type SettingsSource } from './claudeSettingsSources';
 
@@ -31,6 +32,6 @@ export async function readRemoteControlDefault(cwd: string): Promise<boolean> {
   const legacy = await fs.promises
     .readFile(claudeStateFile(), 'utf8')
     .then((raw) => JSON.parse(raw) as unknown)
-    .catch(() => undefined);
+    .catch((err: unknown) => caught('remoteControlDefault.read', err));
   return remoteControlDefault(await readSettingsSources(cwd), legacy);
 }

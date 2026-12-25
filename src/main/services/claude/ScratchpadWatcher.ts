@@ -1,6 +1,7 @@
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
+import { caught } from '@shared/caught';
 import type { TaskScratchpad } from '@shared/agent';
 import type { StoredTask } from '@shared/types';
 import { checkScratchpadDir } from '@main/claudeContract/agentFileSchemas';
@@ -74,7 +75,7 @@ export class ScratchpadWatcher {
       if (dir) this.named.set(taskId, dir);
       if (this.follow(taskId, this.dirFor(taskId))) this.notify(taskId);
     } catch (err) {
-      console.warn('[ScratchpadWatcher] note failed:', err);
+      caught('scratchpad.note', err, 'a payload was not read');
     }
   }
 

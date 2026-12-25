@@ -249,7 +249,7 @@ describe('local-only session.autoCompactWindow', () => {
     (v) => {
       const proj = tmpProject();
       dirs.push(proj);
-      const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+      const log = vi.spyOn(console, 'info').mockImplementation(() => {});
       writeDash(proj, 'config.local.json', { session: { autoCompactWindow: v } });
       expect(loadWorkspaceConfig(proj)?.session).toBeUndefined();
       expect(log).toHaveBeenCalledWith(expect.stringContaining('session.autoCompactWindow'));

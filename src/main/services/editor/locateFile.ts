@@ -1,5 +1,6 @@
 import { promises as fs } from 'fs';
 import path from 'path';
+import { caught } from '@shared/caught';
 import type { LocatedFile } from '@shared/editor';
 import { IpcError } from '@main/utils/errors';
 import { resolveFrom } from '@main/utils/projectPaths';
@@ -41,7 +42,14 @@ async function refuseOtherShares(places: readonly string[], from: readonly strin
   for (const dir of from) {
     hosts.delete(shareHost(dir));
     // A mapped drive (`Z:`) is on a share too: its real path names it.
-    hosts.delete(shareHost(await fs.realpath(dir).catch(() => dir)));
+    hosts.delete(
+      shareHost(
+        await fs.realpath(dir).catch((err: unknown) => {
+          caught('locateFile.realpath', err);
+          return dir;
+        }),
+      ),
+    );
   }
   if (hosts.size > 0) {
     throw new IpcError(

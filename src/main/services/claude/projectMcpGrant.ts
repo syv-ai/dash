@@ -1,5 +1,6 @@
 import * as fs from 'fs';
 import * as path from 'path';
+import { caught } from '@shared/caught';
 import { claudeConfigDir } from './claudePaths';
 
 const MCP_APPROVAL_KEYS = ['enableAllProjectMcpServers', 'enabledMcpjsonServers'] as const;
@@ -13,7 +14,8 @@ function decidesMcpApproval(file: string): boolean {
       typeof settings === 'object' &&
       MCP_APPROVAL_KEYS.some((key) => key in (settings as object))
     );
-  } catch {
+  } catch (err) {
+    caught('projectMcpGrant.read', err);
     return false;
   }
 }
