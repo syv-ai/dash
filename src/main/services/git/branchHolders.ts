@@ -1,5 +1,7 @@
 import { existsSync, readdirSync, readFileSync } from 'fs';
 import * as path from 'path';
+import { samePath } from '@main/utils/samePath';
+import { caughtAs } from '@shared/caught';
 import { gitDirs, NotAGitRepoError } from './gitPresence';
 import { listWorktrees } from './gitWorktrees';
 
@@ -65,4 +67,15 @@ export async function heldBranches(cwd: string): Promise<Map<string, string[]>> 
 /** The worktrees of the repo at `cwd` that have `branch`, as `heldBranches` tells them. */
 export async function worktreesHolding(cwd: string, branch: string): Promise<string[]> {
   return (await heldBranches(cwd)).get(branch) ?? [];
+}
+
+/** Completes "<branch> is …" for a branch git calls taken, in the words of New task's notice. */
+export async function whereInUse(projectPath: string, branch: string): Promise<string> {
+  const [holder] = await worktreesHolding(projectPath, branch).catch(
+    caughtAs('branchHolders.whereInUse', []),
+  );
+  if (!holder) return 'in use';
+  return samePath(holder, projectPath)
+    ? "in use in the project's own checkout"
+    : `in use in the worktree at ${holder}`;
 }

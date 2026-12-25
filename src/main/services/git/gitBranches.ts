@@ -1,4 +1,4 @@
-import { heldBranches } from './branchHolders';
+import { heldBranches, whereInUse } from './branchHolders';
 import { gitHost } from './GitHost';
 import { git, runGit, wrapGitError } from './gitCommand';
 import { readHeadBranch } from './gitPresence';
@@ -256,12 +256,12 @@ export async function updateBranchToRemote(cwd: string, branch: string): Promise
   } catch (error: unknown) {
     const stderr = gitStderr(error);
     if (/refusing to fetch into branch|checked out/i.test(stderr)) {
-      // Checked out somewhere: merge only if that is `cwd`; elsewhere it is
-      // another task's branch, so refuse.
+      // A worktree has it: merge only if `cwd` has it checked out. Elsewhere it is
+      // another task's branch, and a rebase or bisect puts it back itself.
       const current = await getCurrentBranch(cwd);
       if (current !== branch) {
         throw wrapGitError(
-          `Cannot update '${branch}' from remote — it's checked out in another worktree (in use by another task).`,
+          `Cannot update '${branch}' from remote — it is ${await whereInUse(cwd, branch)}.`,
           error,
         );
       }
