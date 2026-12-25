@@ -112,17 +112,18 @@ it('keeps nothing of a Linux environment but the task’s id', () => {
     gc();
     return process.memoryUsage().heapUsed;
   };
-  const MB = 1024 ** 2;
+  // Node keeps a string of a megabyte outside the heap.
+  const HALF_MB = 512 * 1024;
   const before = held();
   const ids = Array.from({ length: 40 }, (_, i) =>
     taskOfEnviron(
       Buffer.from(
-        `A=${'x'.repeat(MB)}\0${TASK_TAG}=${taskTag(DATA, `6f0c1a52-long-as-a-real-one-${i}`)}\0`,
+        `A=${'x'.repeat(HALF_MB)}\0${TASK_TAG}=${taskTag(DATA, `6f0c1a52-long-as-a-real-one-${i}`)}\0`,
       ),
       DATA,
     ),
   );
-  expect(held() - before).toBeLessThan(10 * MB);
+  expect(held() - before).toBeLessThan(10 * HALF_MB);
   expect(ids[39]).toBe('6f0c1a52-long-as-a-real-one-39');
 });
 
