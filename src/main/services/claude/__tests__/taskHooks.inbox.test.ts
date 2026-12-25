@@ -50,6 +50,8 @@ async function run(command: string, env: Record<string, string>) {
         { env: { PATH: process.env.PATH, CLAUDE_PROJECT_DIR: dir, ...env } },
         (err, stdout) => (err ? reject(err) : resolve(stdout)),
       );
+      // EPIPE where the command ends without reading its input, as a stand-in curl may.
+      child.stdin!.on('error', () => {});
       child.stdin!.end('{"transcript_path":"/x.jsonl"}');
     });
     return { got, out };
