@@ -13,8 +13,8 @@ import { createTurns } from '@main/utils/turns';
 import { caught, caughtAs } from '@shared/caught';
 import { tildePath } from '@shared/paths';
 import { retryWhileHeld } from '@shared/whileHeld';
-import { copyTree, repointLinks, type ScratchMove } from './scratchLinks';
-import { PARTIAL_NAME, partialName } from './scratchPartial';
+import { copyTree, ScratchMove } from './scratchLinks';
+import { BESIDE, PARTIAL_NAME, partialName } from './scratchPartial';
 
 /**
  * A task's scratch files between two jobs. `claude rm` deletes a job's scratch
@@ -134,16 +134,17 @@ async function dropPartials(dir: string): Promise<void> {
 /** `file`, or a free name beside it for the older of two files with one name. */
 async function freeName(file: string): Promise<string> {
   for (let n = 0; ; n++) {
-    const name = n === 0 ? file : `${file}.before-restart${n > 1 ? `-${n}` : ''}`;
+    const name = n === 0 ? file : `${file}${BESIDE}${n > 1 ? `-${n}` : ''}`;
     if (!(await statOf(name))) return name;
   }
 }
 
-/** Rename `from` to `file`, or beside it: a rename replaces, so the look comes right before it. */
-async function renameTo(from: string, file: string): Promise<void> {
+/** Rename `from` to `file`, or beside it, and answer which: a rename replaces, so the look comes right before it. */
+async function renameTo(from: string, file: string): Promise<string> {
   try {
-    await fs.promises.rename(from, await freeName(file));
-    return;
+    const to = await freeName(file);
+    await fs.promises.rename(from, to);
+    return to;
   } catch (err) {
     if (!isRefused(err) || !(await statOf(from))?.isDirectory()) throw err;
   }
@@ -157,21 +158,22 @@ async function renameTo(from: string, file: string): Promise<void> {
   } finally {
     await fs.promises.chmod(at, mode);
   }
+  return at;
 }
 
-/** Move `from` to `file`, or beside it when that name is taken: whole or not at all. */
-async function move(from: string, file: string, links: ScratchMove): Promise<void> {
+/** Move `from` to `file`, or beside it when that name is taken, and answer which: whole or not at all. */
+async function move(from: string, file: string, links: ScratchMove): Promise<string> {
   try {
-    await renameTo(from, file);
-    return;
+    return await renameTo(from, file);
   } catch (err) {
     if (codeOf(err) === 'ENOENT') throw err;
   }
   // Another volume, or something in it is open, which Windows won't move but does read.
   const partial = partialName(file);
+  let to: string;
   try {
     await copyTree(from, partial, links);
-    await renameTo(partial, file);
+    to = await renameTo(partial, file);
   } catch (err) {
     await removeLockedTree(partial).catch((err: unknown) => caught('keptScratch.dropCopy', err));
     throw err;
@@ -188,6 +190,7 @@ async function move(from: string, file: string, links: ScratchMove): Promise<voi
     },
   );
   await removeLockedTree(left).catch((err: unknown) => caught('keptScratch.dropSource', err));
+  return to;
 }
 
 /** Whether entries can be moved in and out of `dir`, made writable for it: not in another user's. */
@@ -224,19 +227,22 @@ async function mergeInto(from: string, into: string, links: ScratchMove): Promis
       if (PARTIAL_NAME.test(entry.name)) continue;
       const source = path.join(from, entry.name);
       const target = path.join(into, entry.name);
+      const rel = path.relative(links.held, source);
       try {
-        await repointLinks(source, entry, links);
+        // Which looks through all of a folder, whose own entries need no other.
+        if (from === links.held) await links.leaves(entry);
         // Asked after that walk: the session may make a folder of this name meanwhile.
         const bothFolders = entry.isDirectory() && (await statOf(target))?.isDirectory();
         if (bothFolders && (await canChange(source)) && (await canChange(target))) {
           await mergeInto(source, target, links);
+          await links.landed(rel, rel);
         } else {
-          await move(source, target, links);
+          const as = path.basename(await move(source, target, links));
+          await links.landed(rel, path.join(path.dirname(rel), as));
         }
       } catch (err) {
         caught('keptScratch.moveEntry', err, `${source} waits for the task's next start`);
-        // That may be another job's, which knows its links by the path they had.
-        await repointLinks(source, entry, { ...links, named: links.next, next: links.named });
+        await links.stays(rel);
       }
     }
   } finally {
@@ -265,7 +271,7 @@ async function takeOut(taskId: string, jobId: string, scratch: string): Promise<
     if ((await entriesOf(scratch)).length === 0) return;
     await fs.promises.mkdir(keptDir(taskId), { recursive: true, mode: 0o700 });
     // Its links go on naming the job's folder while it is aside.
-    const links = { named: scratch, held: scratch, next: scratch };
+    const links = new ScratchMove(scratch, scratch, scratch);
     await move(scratch, path.join(keptDir(taskId), `${Date.now()}-${jobId}`), links);
     owed.set(taskId, 'uncounted');
   } catch (err) {
@@ -329,7 +335,7 @@ export function giveScratchBack(taskId: string, jobId: string): Promise<void> {
     for (const name of kept.sort().reverse()) {
       const held = path.join(dir, name);
       const named = jobScratchDir(claudeConfigDir(), KEPT_NAME.exec(name)?.[1] ?? '') ?? scratch;
-      await mergeInto(held, scratch, { named, held, next: scratch }).catch(waits);
+      await mergeInto(held, scratch, new ScratchMove(named, held, scratch)).catch(waits);
     }
     await removeIfEmpty(dir);
     carried((await entriesOf(dir)).length === 0 ? 'kept' : 'waited');
