@@ -252,7 +252,9 @@ export class LanguageServer {
     let hasClosed = false;
     child.on('exit', (code, signal) => {
       const exited = `exited (${signal ?? `code ${code ?? '?'}`})`;
-      this.onExit(child, hasClosed ? `closed its connection and ${exited}` : exited);
+      // By another code it was on its way out by itself, its output only closed first.
+      const isEnded = hasClosed && signal === 'SIGKILL';
+      this.onExit(child, isEnded ? `closed its connection and ${exited}` : exited);
     });
     child.stdin?.on('error', () => {
       // EPIPE on a dying server; the exit handler takes it from here.
