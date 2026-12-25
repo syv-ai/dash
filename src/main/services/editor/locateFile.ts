@@ -3,6 +3,7 @@ import path from 'path';
 import type { LocatedFile } from '@shared/editor';
 import { IpcError } from '@main/utils/errors';
 import { resolveFrom } from '@main/utils/projectPaths';
+import { fromMsysPath } from '@shared/paths';
 
 /** What puts a mark before a path that isn't the file's: a mention (`@src/a.ts`), a git diff (`b/src/a.ts`). */
 const PATH_MARK = /^(?:@|[ab]\/)/;
@@ -32,7 +33,8 @@ function shareHost(p: string): string | null {
 
 /**
  * Refuses `places` on a computer none of `from` is on. Any program can print a
- * path, and looking there sends that computer the person's Windows login.
+ * path, or report one as its folder, and looking there sends that computer the
+ * person's Windows login.
  */
 async function refuseOtherShares(places: readonly string[], from: readonly string[]) {
   const hosts = new Set(places.map(shareHost));
@@ -53,13 +55,20 @@ async function refuseOtherShares(places: readonly string[], from: readonly strin
 
 /**
  * The file a path in some text names: absolute, from the home folder (`~/`),
- * or in the first of the `from` folders that has it. The path as written wins
- * over the one behind a mark. On Windows a path on a network share is looked
- * for only when one of `from` is on that computer.
+ * or in the first folder that has it: `reported`, where a program says it is,
+ * then the `from` ones. The path as written wins over the one behind a mark. On
+ * Windows a path on a network share is looked for only when one of `from` is on
+ * that computer, whatever `reported` says.
  */
-export async function locateFile(filePath: string, from: readonly string[]): Promise<LocatedFile> {
-  const names = [filePath, filePath.replace(PATH_MARK, '')];
-  const places = names.flatMap((name) => from.map((dir) => resolveFrom(path.resolve(dir), name)));
+export async function locateFile(
+  filePath: string,
+  from: readonly string[],
+  reported?: string,
+): Promise<LocatedFile> {
+  const written = [filePath, filePath.replace(PATH_MARK, '')];
+  const names = process.platform === 'win32' ? written.map(fromMsysPath) : written;
+  const dirs = reported === undefined ? from : [reported, ...from];
+  const places = names.flatMap((name) => dirs.map((dir) => resolveFrom(path.resolve(dir), name)));
   await refuseOtherShares(places, from);
   let folder = false;
   for (const abs of new Set(places)) {

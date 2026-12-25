@@ -1,3 +1,11 @@
+/** The folders a relative path in a link may be from. */
+export interface LinkFolders {
+  /** The one Dash knows the link's text is from. */
+  cwd: string;
+  /** Where a program in the terminal last said it is: any program can say any folder. */
+  reported?: string;
+}
+
 /**
  * What a terminal does with a clicked file path: a port the app sets at boot
  * (main.tsx sets `openFileLink`, on the open task), so the terminal layer doesn't import the
@@ -5,7 +13,7 @@
  * back to projectsStore, which holds the session registry).
  */
 export type FileLinkOpener = (
-  cwd: string,
+  where: LinkFolders,
   filePath: string,
   line?: number,
   col?: number,
@@ -20,10 +28,10 @@ export function setFileLinkOpener(next: FileLinkOpener): void {
 
 /** Opens a clicked path through the opener; nothing before one is set. */
 export function openTerminalFileLink(
-  cwd: string,
+  where: LinkFolders,
   filePath: string,
   line?: number,
   col?: number,
 ): Promise<void> {
-  return opener ? opener(cwd, filePath, line, col) : Promise.resolve();
+  return opener ? opener(where, filePath, line, col) : Promise.resolve();
 }

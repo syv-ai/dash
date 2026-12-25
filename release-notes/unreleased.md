@@ -12,3 +12,6 @@ A `release-notes/<version>.md` is what the What's-new dialog shows, and the GitH
 - `## What changed`: free Markdown, for the GitHub release only; the app doesn't show it.
 
 Lengths count the text as shown, without inline code's backticks. `releaseNotes.test.ts` fails on a file that breaks any of these.
+
+- **Terminal:** On Windows a program can't make Dash look on a network share by naming one as its folder. Nothing to do.
+- **Terminal:** On Windows a path as Git Bash prints it (`/c/app/a.ts`) opens the file on that drive.

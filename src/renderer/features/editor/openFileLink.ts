@@ -1,7 +1,7 @@
 import { errorText } from '@renderer/lib';
 import { request, toast } from '@renderer/platform';
 import { useSettings } from '@renderer/state/settings';
-import { linkRange } from '@renderer/features/terminal';
+import { linkRange, type LinkFolders } from '@renderer/features/terminal';
 import { pathIn } from '@shared/paths';
 import type { Task } from '@shared/types';
 import { visibleText } from '@shared/visibleText';
@@ -17,24 +17,24 @@ const MAX_SHOWN_PATH = 120;
  * so and opens nothing: the editor shows a missing file as an empty one.
  * The link means the file on disk, so its tab shows that over a commit's view.
  *
- * `cwd` is where the link was read; a relative path it doesn't have is looked
- * for in the task's folder, as an agent or a shell may have moved.
+ * A relative path is looked for where the link was read, then in the task's
+ * folder, as an agent or a shell may have moved.
  */
 export async function openFileLink(
   task: Task | null,
-  cwd: string,
+  { cwd, reported }: LinkFolders,
   filePath: string,
   line?: number,
   col?: number,
 ): Promise<void> {
   try {
     const from = task && task.path !== cwd ? [cwd, task.path] : [cwd];
-    const located = await request('editor:locateFile', { filePath, from });
+    const located = await request('editor:locateFile', { filePath, from, reported });
     if (located.found !== 'file') {
       const shown = visibleText(filePath, MAX_SHOWN_PATH);
       toast.warning(
         located.found === 'folder'
-          ? `${shown || cwd} is a folder, not a file.`
+          ? `${shown || (reported ?? cwd)} is a folder, not a file.`
           : `Couldn't find ${shown}.`,
       );
       return;
