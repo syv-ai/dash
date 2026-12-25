@@ -119,7 +119,7 @@ export function UsageTab() {
         />
         <SwitchField
           label="Show project tokens on hover"
-          hint="A project's token total when you hover its row in the sidebar."
+          hint="A project's or main task's token total when you hover its row in the sidebar."
           checked={showProjectTokens}
           onCheckedChange={setShowProjectTokens}
         />

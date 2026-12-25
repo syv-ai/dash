@@ -453,11 +453,39 @@ describe('projectsStore reordering', () => {
     expect(useProjects.getState().tasksByProject.p1!.map((t) => t.id)).toEqual(['t2', 't1', 'a1']);
   });
 
+  describe('with a main task', () => {
+    const under = (id: string) => task(id, 'p1', { parentTaskId: 'main' });
+    const main = task('main', 'p1');
+    const solo = task('solo', 'p1');
+    const order = () => store.selectLiveTasks(store.useProjects.getState(), 'p1').map((t) => t.id);
+    beforeEach(async () => {
+      const useProjects = await freshStore();
+      useProjects.setState({ tasksByProject: { p1: [main, solo, under('a'), under('b')] } });
+    });
+
+    it('reorders the tasks under it and leaves the top level as it was', () => {
+      store.useProjects.getState().reorderTasks('p1', [under('b'), under('a')]);
+      expect(order()).toEqual(['main', 'b', 'a', 'solo']);
+    });
+
+    it('moves a main task with the tasks under it, and saves the order of all of them', async () => {
+      store.useProjects.getState().reorderTasks('p1', [solo, main]);
+      expect(order()).toEqual(['solo', 'main', 'a', 'b']);
+      await store.useProjects.getState().commitTaskReorder('p1');
+      expect(api['task:reorder']).toHaveBeenCalledWith('p1', ['solo', 'main', 'a', 'b']);
+    });
+
+    it('drops a dragged task that was deleted meanwhile, and no other', () => {
+      store.useProjects.getState().reorderTasks('p1', [under('gone'), under('b'), under('a')]);
+      expect(order()).toEqual(['main', 'b', 'a', 'solo']);
+    });
+  });
+
   it('commitTaskReorder refetches and toasts on failure', async () => {
     const useProjects = await freshStore();
     api['task:reorder'].mockResolvedValue({ success: false, error: 'boom' });
     api['task:list'].mockResolvedValue({ success: true, data: [task('t1', 'p1')] });
-    await useProjects.getState().commitTaskReorder('p1', [task('t2', 'p1')]);
+    await useProjects.getState().commitTaskReorder('p1');
     expect(api['task:list']).toHaveBeenCalledWith('p1');
     expect(useProjects.getState().tasksByProject.p1!.map((t) => t.id)).toEqual(['t1']);
   });
@@ -473,7 +501,7 @@ describe('projectsStore reordering', () => {
           releaseRefetch = () => resolve({ success: true, data: [task('t1', 'p1')] });
         }),
     );
-    const recovering = useProjects.getState().commitTaskReorder('p1', [task('t1', 'p1')]);
+    const recovering = useProjects.getState().commitTaskReorder('p1');
     await vi.waitFor(() => expect(api['task:list']).toHaveBeenCalledTimes(1));
     api['task:list'].mockResolvedValueOnce({
       success: true,

@@ -16,8 +16,14 @@ import {
   FavoriteStar,
   TaskStateDot,
 } from '@renderer/features/tasks/views';
-import { TreeRow, type TreeRowContext } from '@renderer/ui/blocks';
-import { type AgentState, HoverSwapSlot, ListRow, RowMark } from '@renderer/ui/components';
+import { BranchChevron, TreeRow, type TreeRowContext } from '@renderer/ui/blocks';
+import {
+  type AgentState,
+  HoverSwapSlot,
+  IconButton,
+  ListRow,
+  RowMark,
+} from '@renderer/ui/components';
 import { Tooltip } from '@renderer/ui/primitives';
 import { PrBadge } from '@renderer/features/review/views';
 import type { DragHandlers } from '@renderer/ui/hooks';
@@ -32,12 +38,26 @@ import { formatMemory, useSessionMemory } from '@renderer/features/systemHealth'
 import { isAtRest, stateReason } from './taskStates';
 import { taskTooltip } from './taskTooltip';
 import { ContextLevel } from './ContextLevel';
-import { cn } from '@renderer/lib';
+import { cn, plural } from '@renderer/lib';
+
+/** What a main task's row shows of the tasks under it. */
+export interface TaskGroupLook {
+  /** How many are under it. */
+  count: number;
+  open: boolean;
+  onToggle: () => void;
+  /** Its tokens and cost, the whole group's while folded; absent when hidden or none. */
+  spent?: string;
+  /** Folded over the task on screen: its name reads as current. */
+  holdsActive: boolean;
+}
 
 type TaskCardProps = {
   task: Task;
-  /** The task's agent state (`agentState`), its dot. */
+  /** Its dot: the task's agent state (`agentState`), or its group's while a main task is folded. */
   state: AgentState;
+  /** The main task it is under, for its tooltip. */
+  mainTaskName?: string;
   /** The second line (the Tasks view's project and why); none in Projects. */
   description?: ReactNode;
   /** The keycaps of the command that opens it, for its tooltip. */
@@ -50,6 +70,8 @@ type TaskCardProps = {
       ctx: TreeRowContext;
       /** Pixels per tree level (a project's tasks sit `TASK_INDENT_PX` in). */
       indentStep: number;
+      /** Set on a main task in the Projects view. */
+      group?: TaskGroupLook;
       /** Drag to reorder (the Projects view). */
       drag?: { isDragging: boolean; handlers: DragHandlers };
       /** Set the percent column apart from the name and its marks (the Tasks
@@ -80,13 +102,18 @@ export const TASK_INDENT_PX = 10;
  * remote control: `RowMark`s, after the name), the second line if any; at
  * the end one column: the context percent at rest, the sleep button in its
  * place on hover or keyboard focus, its room kept on every row. Dot and end centre
- * on the row. The task menu is right-click only.
+ * on the row. A main task's chevron hangs left of its dot, so its dot and name
+ * stay in line with its siblings'. The task menu is right-click only.
  */
 export function TaskCard(props: TaskCardProps) {
-  const { task, state, description, shortcut } = props;
+  const { task, state, description, shortcut, mainTaskName } = props;
+  const group = props.placement === 'tree' ? props.group : undefined;
   const selected = props.placement === 'tree' ? props.ctx.selected : props.selected;
   // Its own entries, not the maps: one task's hook or status line re-renders its row only.
   const activityInfo = useRuntime((s) => s.taskActivity[task.id]);
+  // A folded main task's state can be another task's, which this entry says nothing of.
+  const isGroupState = !!group && !group.open;
+  const stateInfo = isGroupState ? undefined : activityInfo;
   const usage = useRuntime((s) => s.contextUsage[task.id]);
   const hasRemoteControl = useRuntime((s) => !!s.remoteControlStates[task.id]?.url);
   // Reading them holds the lookup: a row that shows is kept up to date (`prSync`).
@@ -98,8 +125,17 @@ export function TaskCard(props: TaskCardProps) {
   const memoryBytes = useSessionMemory().get(task.id);
 
   // What the task is, then what it has: the marks keep this order on every row.
-  const badges = (!task.useWorktree || task.favorite || branchPrs || hasRemoteControl) && (
+  const badges = (group || !task.useWorktree || task.favorite || branchPrs || hasRemoteControl) && (
     <>
+      {group && (
+        <RowMark
+          tone="neutral"
+          tip={`${plural(group.count, 'task')} under it`}
+          label={`${plural(group.count, 'task')} under it`}
+        >
+          {group.count}
+        </RowMark>
+      )}
       {/* Runs in the project's own checkout, not a worktree */}
       {!task.useWorktree && <MainRepoBadge task={task} />}
       {task.favorite && <FavoriteStar />}
@@ -127,7 +163,7 @@ export function TaskCard(props: TaskCardProps) {
     className: 'group/swap',
     pressable: true,
     dimmed: isAtRest(state),
-    strong: selected,
+    strong: selected || !!group?.holdsActive,
     // A little more room than the row's gap between the orb and the
     // name and project. On a one-line row the orb sits a pixel
     // low: it centres on the line box, which the 13px system font's
@@ -135,9 +171,26 @@ export function TaskCard(props: TaskCardProps) {
     // by its lowercase, whose x-height centres ~1px lower. A two-line
     // row's orb centres on both lines and stays put.
     leading: (
-      <span className={cn('flex pr-1', !description && 'translate-y-px')}>
-        <TaskStateDot state={state} info={activityInfo} />
-      </span>
+      <>
+        {group && (
+          <IconButton
+            size="sm"
+            title={group.open ? 'Collapse' : 'Expand'}
+            // As wide as its margin takes back: it hangs in the row's indent.
+            className="-ml-4 w-4"
+            tabIndex={-1}
+            onClick={(e) => {
+              e.stopPropagation();
+              group.onToggle();
+            }}
+          >
+            <BranchChevron open={group.open} />
+          </IconButton>
+        )}
+        <span className={cn('flex pr-1', !description && 'translate-y-px')}>
+          <TaskStateDot state={state} info={stateInfo} />
+        </span>
+      </>
     ),
     badges,
     description,
@@ -167,8 +220,10 @@ export function TaskCard(props: TaskCardProps) {
       <Tooltip
         content={taskTooltip({
           name: task.name,
-          reason: stateReason(state, activityInfo),
+          reason: isGroupState ? undefined : stateReason(state, stateInfo),
           projectName,
+          mainTaskName,
+          spent: group?.spent,
           branch,
           stateLabel: STATE_LABELS[state],
           contextPct: context?.pct,

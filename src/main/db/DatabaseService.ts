@@ -137,6 +137,7 @@ function mapTask(
     env: taskEnvStates(row.env, unreadableEnv.get(row.id) ?? new Set()),
     denyInsteadOfPrompting: row.denyInsteadOfPrompting ?? false,
     parentTaskId: row.parentTaskId ?? null,
+    createdByTaskId: row.createdByTaskId ?? null,
     favorite: row.favorite ?? false,
     protected: row.protected ?? false,
     sidebarTabs: tabChoicesOf(row.sidebarTabs),
@@ -537,11 +538,13 @@ export class DatabaseService {
           denyInsteadOfPrompting: data.denyInsteadOfPrompting ?? false,
           protected: data.protected ?? false,
           parentTaskId: data.parentTaskId ?? null,
+          createdByTaskId: data.createdByTaskId ?? null,
           sortOrder: sortOrder ?? 0,
           createdAt: now,
           updatedAt: now,
         })
         .run();
+      if (data.parentTaskId) this.putAtTopLevel(data.parentTaskId);
     });
 
     const rows = db.select().from(tasks).where(eq(tasks.id, id)).all();
@@ -567,6 +570,17 @@ export class DatabaseService {
     const db = this.db();
     const row = db.select().from(tasks).where(eq(tasks.id, id)).get();
     return row ? mapTask(row, this.unreadableEnv) : undefined;
+  }
+
+  /** Take `id` out from under a main task. A task that becomes one loses the link
+   *  it kept to an archived task this way, which else, restored, would put one
+   *  main task under another. */
+  private putAtTopLevel(id: string): void {
+    this.db()
+      .update(tasks)
+      .set({ parentTaskId: null })
+      .where(and(eq(tasks.id, id), isNotNull(tasks.parentTaskId)))
+      .run();
   }
 
   setTaskContextPrompt(id: string, prompt: string): void {
@@ -964,8 +978,10 @@ export class DatabaseService {
   }
 
   deleteTask(id: string): void {
-    const db = this.db();
-    db.delete(tasks).where(eq(tasks.id, id)).run();
+    this.db().transaction((tx) => {
+      tx.update(tasks).set({ parentTaskId: null }).where(eq(tasks.parentTaskId, id)).run();
+      tx.delete(tasks).where(eq(tasks.id, id)).run();
+    });
     this.unreadableEnv.delete(id);
   }
 

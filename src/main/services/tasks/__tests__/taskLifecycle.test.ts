@@ -310,11 +310,57 @@ describe('createTask', () => {
     expect((await createTask(newBranchInput({ dashAccess: true }), UI)).task.dashAccess).toBe(true);
   });
 
-  it('stores parentTaskId', async () => {
-    const { task } = await createTask(newBranchInput({ parentTaskId: 'parent' }), UI);
-    expect(task.parentTaskId).toBe('parent');
-    const top = await createTask(newBranchInput(), UI);
-    expect(top.task.parentTaskId).toBeNull();
+  describe('what a new task goes under', () => {
+    const byTask = async (createdByTaskId: string | null, projectId = 'p1') =>
+      (
+        await createTask(newBranchInput({ projectId }), {
+          startSession: false,
+          source: 'api',
+          createdByTaskId,
+        })
+      ).task;
+    const had = (id: string, over: Partial<Task> = {}) =>
+      db.tasks.push({
+        id,
+        projectId: 'p1',
+        name: id,
+        parentTaskId: null,
+        archivedAt: null,
+        ...over,
+      } as Task);
+
+    it("puts a task's own new task under it, and a person's or an outside agent's at the top level", async () => {
+      had('main');
+      expect(await byTask('main')).toMatchObject({
+        parentTaskId: 'main',
+        createdByTaskId: 'main',
+      });
+      expect(await byTask(null)).toMatchObject({ parentTaskId: null, createdByTaskId: null });
+      expect((await createTask(newBranchInput(), UI)).task.parentTaskId).toBeNull();
+    });
+
+    it('puts it beside a creator that is under a main task, and keeps who created it', async () => {
+      had('main');
+      had('under', { parentTaskId: 'main' });
+      expect(await byTask('under')).toMatchObject({
+        parentTaskId: 'main',
+        createdByTaskId: 'under',
+      });
+    });
+
+    it('puts it under a creator whose own main task is archived', async () => {
+      had('main', { archivedAt: '2026-01-01' });
+      had('under', { parentTaskId: 'main' });
+      expect((await byTask('under')).parentTaskId).toBe('under');
+    });
+
+    it("puts the orchestrator's at the top level: its task is in no project a task can be in", async () => {
+      had(ORCHESTRATOR_TASK_ID, { projectId: ORCHESTRATOR_PROJECT_ID });
+      expect(await byTask(ORCHESTRATOR_TASK_ID)).toMatchObject({
+        parentTaskId: null,
+        createdByTaskId: ORCHESTRATOR_TASK_ID,
+      });
+    });
   });
 
   it('joins the context prompt and linked items into the first prompt', async () => {
@@ -452,8 +498,14 @@ describe('createTask', () => {
     await createTask(newBranchInput({ linkedItems: [issue] }), UI);
     const kind = 'worktree-new-branch';
     expect(captured.filter(([event]) => event === 'task_created')).toEqual([
-      ['task_created', { kind, source: 'api', from_issue: false, unattended: true }],
-      ['task_created', { kind, source: 'ui', from_issue: true, unattended: false }],
+      [
+        'task_created',
+        { kind, source: 'api', from_issue: false, unattended: true, under_main: false },
+      ],
+      [
+        'task_created',
+        { kind, source: 'ui', from_issue: true, unattended: false, under_main: false },
+      ],
     ]);
   });
 

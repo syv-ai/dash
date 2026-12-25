@@ -12,6 +12,7 @@ import type {
 } from '@shared/types';
 import type { FolderKept, RemoveWorktreeOptions } from '@main/services/worktree';
 import { leftByTaskToast, leftToast, type LeftBehind } from '@shared/systemHealth';
+import { mainTaskOf } from '@shared/mainTask';
 import { buildTaskContext, relinkTaskContext } from '@shared/taskContext';
 import { caught, ExpectedError } from '@shared/caught';
 import { databaseService, FolderOccupiedError } from '@main/db';
@@ -58,14 +59,27 @@ import { tellFoldersKept, type TaskFolderKept } from './tellFoldersKept';
 // same way whoever asked.
 
 /** How `createTask` runs: who asked (`builtin`: Dash itself, for the
- *  orchestrator), whether it starts the session itself (the API) or leaves
- *  that to the pane that mounts next (the UI), and the task's id when it is
- *  a fixed one. */
+ *  orchestrator) and which task, if one did, whether it starts the session
+ *  itself (the API) or leaves that to the pane that mounts next (the UI), and
+ *  the task's id when it is a fixed one. */
 export type CreateTaskRunOptions = {
   startSession: boolean;
   source: 'ui' | 'api' | 'builtin';
+  createdByTaskId?: string | null;
   id?: string;
 };
+
+/**
+ * What a task's own new task goes under: the task itself, or beside it when it
+ * is under a main task, so nothing nests deeper. Null for a creator that isn't
+ * an open task of the project (the orchestrator's is in none).
+ */
+function placeBeside(projectId: string, creatorId: string): string | null {
+  const tasks = databaseService.getTasks(projectId);
+  const main = mainTaskOf(tasks, creatorId);
+  if (main) return main.id;
+  return tasks.some((t) => t.id === creatorId && !t.archivedAt) ? creatorId : null;
+}
 
 /**
  * Why Dash's orchestrator can't take these settings, whoever asks: without
@@ -331,7 +345,8 @@ export async function createTask(
       env: input.env,
       denyInsteadOfPrompting: input.denyInsteadOfPrompting ?? false,
       protected: input.protected ?? false,
-      parentTaskId: input.parentTaskId ?? null,
+      parentTaskId: opts.createdByTaskId ? placeBeside(project.id, opts.createdByTaskId) : null,
+      createdByTaskId: opts.createdByTaskId,
     });
 
     // SQLite is the only record of which ports are taken; the agent's spawn
@@ -371,6 +386,7 @@ export async function createTask(
     source: opts.source,
     from_issue: ghItems.length + adoItems.length > 0,
     unattended: task.denyInsteadOfPrompting,
+    under_main: task.parentTaskId !== null,
   });
   taskEvents.emitCreated(task.id);
   postBranchComments(project, task, ghIssueNumbers, adoItems);

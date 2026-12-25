@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { OPEN_PROJECTS } from '../openProjects';
+import { FOLDED_MAIN_TASKS, OPEN_PROJECTS } from '../folds';
+
+it('keeps the folded main tasks apart from the open projects', () => {
+  expect(FOLDED_MAIN_TASKS.name).not.toBe(OPEN_PROJECTS.name);
+  expect(FOLDED_MAIN_TASKS.decode(FOLDED_MAIN_TASKS.encode(new Set(['t'])))).toEqual(
+    new Set(['t']),
+  );
+});
 
 describe('OPEN_PROJECTS', () => {
   it('round-trips', () => {

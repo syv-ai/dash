@@ -21,3 +21,5 @@ Lengths count the text as shown, without inline code's backticks. `releaseNotes.
 - **System health:** Stop ends what a task left running on its own, once you confirm it.
 - **Tasks:** archiving or deleting a task also names what it had left running on its own.
 - **System health:** a process left running shows the ports it listens on, in the popover and in `dashctl`.
+- **Sidebar:** Tasks a task created sit under it, and fold; folded, it shows the group's state and cost.
+- **dashctl:** a task under a main task creates tasks beside it, which the main task's agent sees too.

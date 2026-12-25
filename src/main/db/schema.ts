@@ -72,8 +72,7 @@ export const tasks = sqliteTable(
     // file holds now, its hooks among it.
     settingsGeneration: integer('settings_generation').notNull().default(0),
     archivedAt: text('archived_at'),
-    // Control API: whether the task's session can reach Dash with dashctl, and the
-    // task that created this one through the API (null if a person did).
+    // Control API: whether the task's session can reach Dash with dashctl.
     dashAccess: integer('dash_access', { mode: 'boolean' }).notNull().default(false),
     // The person's own `claude` flags for the task's session, as typed; null
     // when none (validateExtraArgs checks them at save and at dispatch).
@@ -97,7 +96,11 @@ export const tasks = sqliteTable(
     // 'off' (they turned it off). 'default' is no choice: the task had a link only as
     // their Claude Code turns it on everywhere. Null when it never had one.
     remoteControl: text('remote_control', { enum: ['on', 'lost', 'off', 'default'] }),
+    // The main task it is under (shared/mainTask); null at the top level.
     parentTaskId: text('parent_task_id'),
+    // The task that created it through the control API (null if a person did). It
+    // keeps its say over the task wherever that is moved (control/scope.ts).
+    createdByTaskId: text('created_by_task_id'),
     // Pinned to the top of the sidebar's task list.
     favorite: integer('favorite', { mode: 'boolean' }).notNull().default(false),
     // Agents (dashctl) can't archive or delete it; a person can.

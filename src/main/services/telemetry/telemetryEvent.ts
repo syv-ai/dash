@@ -122,6 +122,7 @@ const EVENTS = {
     source: z.enum(['ui', 'api', 'builtin']),
     from_issue: z.boolean(),
     unattended: z.boolean(),
+    under_main: z.boolean(),
   }),
   task_deleted: nothing,
   task_archived: nothing,

@@ -314,9 +314,16 @@ export function runMigrations(
   `);
 
   // dash_access lets a task's session reach Dash (dashctl); parent_task_id is
-  // the task that created it through the API (null for a person's).
+  // the main task it is under.
   addColumn('tasks', 'dash_access', 'INTEGER NOT NULL DEFAULT 0');
   addColumn('tasks', 'parent_task_id', 'TEXT');
+  // Until this column, parent_task_id was the task that created it, set by
+  // nothing else: that is what it is under from here on too.
+  rawDb.transaction(() => {
+    if (addColumn('tasks', 'created_by_task_id', 'TEXT')) {
+      rawDb.exec(`UPDATE tasks SET created_by_task_id = parent_task_id`);
+    }
+  })();
 
   // A favourite task stays at the top of the sidebar's task list, asleep or not.
   addColumn('tasks', 'favorite', 'INTEGER NOT NULL DEFAULT 0');

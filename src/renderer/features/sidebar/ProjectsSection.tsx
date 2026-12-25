@@ -26,6 +26,7 @@ import {
 import { BranchChevron, Tree, TreeRow, ownNode, type TreeRowContext } from '@renderer/ui/blocks';
 import type { MenuParts } from '@renderer/features/tasks/views';
 import { ProjectMenuItems } from './ProjectMenuItems';
+import { groupTasks, tasksUnder } from '@shared/mainTask';
 import type { Project, Task } from '@shared/types';
 import { formatCost, formatTokens, plural } from '@renderer/lib';
 import { openTask, showTask } from './taskKeys';
@@ -33,7 +34,7 @@ import { TaskCard, TASK_INDENT_PX } from './TaskCard';
 import { ForeignSessionsSection } from './ForeignSessionsSection';
 import { foreignSessionsFor, taskOwnership } from './foreignSessions';
 import { projectTreeRows, type ProjectTreeRow } from './projectTree';
-import { projectAgentState } from './projectActivity';
+import { groupAgentState, projectAgentState } from './projectActivity';
 import {
   agentState,
   askDeleteTask,
@@ -50,11 +51,12 @@ import { useRuntime } from '@renderer/state/runtime';
 import {
   selectAllTasks,
   selectLiveTasks,
+  selectTaskById,
   tokenRollup,
   useProjects,
 } from '@renderer/state/projects';
 import { storage, track } from '@renderer/platform';
-import { OPEN_PROJECTS } from './openProjects';
+import { FOLDED_MAIN_TASKS, OPEN_PROJECTS } from './folds';
 import { useSessions } from './sessions';
 
 const DROPDOWN_PARTS: MenuParts = { Item: DropdownMenuItem, Separator: DropdownMenuSeparator };
@@ -64,14 +66,20 @@ const selectProject = (id: string) => useProjects.getState().showProject(id);
 const reorderProjects = (_group: string | undefined, reordered: Project[]) =>
   useProjects.getState().reorderProjects(reordered);
 const projectsInOrder = () => useProjects.getState().projects;
-const reorderTasks = (projectId: string | undefined, reordered: Task[]) => {
-  if (projectId) useProjects.getState().reorderTasks(projectId, reordered);
+// A task drag's group is a main task (the tasks under it) or a project (its top level).
+const reorderTasks = (_group: string | undefined, [first, ...rest]: Task[]) => {
+  if (first) useProjects.getState().reorderTasks(first.projectId, [first, ...rest]);
 };
-const commitTaskReorder = (projectId: string | undefined, reordered: Task[]) => {
-  if (projectId) void useProjects.getState().commitTaskReorder(projectId, reordered);
+const commitTaskReorder = (_group: string | undefined, [first]: Task[]) => {
+  if (first) void useProjects.getState().commitTaskReorder(first.projectId);
 };
-const liveTasksOf = (projectId: string | undefined) =>
-  selectLiveTasks(useProjects.getState(), projectId);
+const tasksDraggedAmong = (group: string | undefined): Task[] => {
+  const s = useProjects.getState();
+  const main = group ? selectTaskById(s, group) : undefined;
+  return main
+    ? tasksUnder(selectLiveTasks(s, main.projectId), main.id)
+    : groupTasks(selectLiveTasks(s, group)).map((g) => g.task);
+};
 
 /** Expanded-sidebar "Projects" list: project rows, their task trees, and
  *  the per-project archived drawer. Owns each project's fold and the drags. */
@@ -98,9 +106,10 @@ export function ProjectsSection() {
 
   // Read once; each fold writes it, so it holds across restarts.
   const [openProjects, setOpenProjects] = useState(() => storage.get(OPEN_PROJECTS));
+  const [foldedMainTasks, setFoldedMainTasks] = useState(() => storage.get(FOLDED_MAIN_TASKS));
 
   // Projects whose archived-tasks list is open.
-  const [openArchived, setOpenArchived] = useState<Set<string>>(new Set());
+  const [openArchived, setOpenArchived] = useState<ReadonlySet<string>>(new Set());
   // Project whose "…" menu is open: its toolbar stays revealed off-hover.
   const [menuOpenProjectId, setMenuOpenProjectId] = useState<string | null>(null);
   // A project drag previews and saves the order on every pass (`reorderProjects`), so it has no commit.
@@ -111,34 +120,29 @@ export function ProjectsSection() {
   const taskDrag = useDragReorder<Task>({
     onReorder: reorderTasks,
     onCommit: commitTaskReorder,
-    getItems: liveTasksOf,
+    getItems: tasksDraggedAmong,
   });
 
   function toggleFold(projectId: string) {
-    const next = new Set(openProjects);
-    if (next.has(projectId)) next.delete(projectId);
-    else next.add(projectId);
+    const next = toggled(openProjects, projectId);
     setOpenProjects(next);
     storage.set(OPEN_PROJECTS, next);
   }
 
-  function toggleArchived(projectId: string) {
-    setOpenArchived((prev) => {
-      const next = new Set(prev);
-      if (next.has(projectId)) {
-        next.delete(projectId);
-      } else {
-        next.add(projectId);
-      }
-      return next;
-    });
+  function toggleMainTask(taskId: string) {
+    const next = toggled(foldedMainTasks, taskId);
+    setFoldedMainTasks(next);
+    storage.set(FOLDED_MAIN_TASKS, next);
   }
+
+  const toggleArchived = (projectId: string) => setOpenArchived((prev) => toggled(prev, projectId));
 
   const rows = projectTreeRows({
     projects,
     tasksByProject,
     activeProjectId,
     openProjects,
+    foldedMainTasks,
     openArchived,
     archivedProjects,
     archivedProjectsOpen,
@@ -161,6 +165,14 @@ export function ProjectsSection() {
     [justCreatedProjectId, clearJustCreatedProject],
   );
 
+  /** What `tasks` spent, unless it is hidden or nothing. */
+  const spentText = (tasks: readonly Task[] | undefined): string | undefined => {
+    const stats = tokenTotals && tokenRollup(tasks, tokenTotals);
+    if (!stats || stats.totalTokens === 0) return undefined;
+    const across = stats.taskCount > 1 ? ` across ${plural(stats.taskCount, 'task')}` : '';
+    return `${formatTokens(stats.totalTokens)} tokens · ${formatCost(stats.totalCostUsd)}${across}`;
+  };
+
   const renderProject = (
     row: Extract<ProjectTreeRow, { kind: 'project' }>,
     ctx: TreeRowContext,
@@ -169,11 +181,7 @@ export function ProjectsSection() {
     const isActive = project.id === activeProjectId;
     const open = !!row.open;
     const rollup = projectAgentState(projectTasks, taskActivity);
-    const stats = tokenTotals && tokenRollup(tasksByProject[project.id], tokenTotals);
-    const tokenTip =
-      stats && stats.totalTokens > 0
-        ? `${formatTokens(stats.totalTokens)} tokens · ${formatCost(stats.totalCostUsd)} across ${plural(stats.taskCount, 'task')}`
-        : null;
+    const tokenTip = spentText(tasksByProject[project.id]);
     return (
       <ContextMenu>
         <ContextMenuTrigger asChild>
@@ -302,17 +310,35 @@ export function ProjectsSection() {
       case 'project':
         return renderProject(row, ctx);
       case 'task': {
-        const { task, project } = row;
+        const { task, project, main, under } = row;
+        const folded = row.open === false;
+        const shown = folded ? [task, ...under] : [task];
         return (
           <TaskCard
             placement="tree"
             task={task}
             ctx={ctx}
-            state={agentState(taskActivity[task.id], unseenTaskIds.has(task.id))}
+            state={
+              folded
+                ? groupAgentState(shown, taskActivity, unseenTaskIds)
+                : agentState(taskActivity[task.id], unseenTaskIds.has(task.id))
+            }
+            mainTaskName={main?.name}
+            group={
+              under.length > 0
+                ? {
+                    count: under.length,
+                    open: !folded,
+                    onToggle: () => toggleMainTask(task.id),
+                    spent: spentText(shown),
+                    holdsActive: folded && under.some((t) => t.id === activeTaskId),
+                  }
+                : undefined
+            }
             indentStep={TASK_INDENT_PX}
             drag={{
               isDragging: taskDrag.draggingId === task.id,
-              handlers: taskDrag.getDragHandlers(task.id, row.siblings, project.id),
+              handlers: taskDrag.getDragHandlers(task.id, row.siblings, main?.id ?? project.id),
             }}
           />
         );
@@ -398,6 +424,7 @@ export function ProjectsSection() {
         isSelected={(row) => row.kind === 'task' && row.task.id === activeTaskId}
         onToggle={(row) => {
           if (row.kind === 'project') toggleFold(row.project.id);
+          else if (row.kind === 'task') toggleMainTask(row.task.id);
           else if (row.kind === 'archived') toggleArchived(row.project.id);
           else if (row.kind === 'archivedProjects') setArchivedProjectsOpen((v) => !v);
         }}
@@ -408,6 +435,13 @@ export function ProjectsSection() {
       />
     </div>
   );
+}
+
+/** `ids` with `id` in it if it wasn't, else without. */
+function toggled(ids: ReadonlySet<string>, id: string): ReadonlySet<string> {
+  const next = new Set(ids);
+  if (!next.delete(id)) next.add(id);
+  return next;
 }
 
 /** A row's height before it is measured. */

@@ -59,6 +59,7 @@ const DELETE_TASK: Task = {
   env: {},
   denyInsteadOfPrompting: false,
   parentTaskId: null,
+  createdByTaskId: null,
   favorite: false,
   protected: false,
   sidebarTabs: {},

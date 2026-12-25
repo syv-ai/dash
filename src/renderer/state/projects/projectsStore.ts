@@ -17,6 +17,7 @@ import type { RendererSleepReason } from '@shared/pty';
 import type { TokenStatsUpdate, TaskTokenTotals } from '@shared/tokenStats';
 import type { DeleteProjectOptions } from '@shared/taskOptions';
 import { withTabChoice, type HideableTab, type TabChoice } from '@shared/sidebarTabs';
+import { inGroupOrder, mainTaskOf } from '@shared/mainTask';
 import { isOrchestratorProject, isOrchestratorTask, type Orchestrator } from '@shared/orchestrator';
 import {
   confirm,
@@ -142,8 +143,11 @@ export interface ProjectsActions {
   /** A task's token totals changed (main's push): update its entry, only on a change. */
   applyTokenStats: (update: TokenStatsUpdate) => void;
   reorderProjects: (reordered: Project[]) => void;
-  reorderTasks: (projectId: string, reordered: Task[]) => void;
-  commitTaskReorder: (projectId: string, reordered: Task[]) => Promise<void>;
+  /** Put `siblings` (the tasks under one main task, or the top level's) in this
+   *  order; a main task takes the tasks under it along. */
+  reorderTasks: (projectId: string, siblings: readonly Task[]) => void;
+  /** Save the order the project's tasks are in now. */
+  commitTaskReorder: (projectId: string) => Promise<void>;
   archiveTask: (id: string) => Promise<void>;
   restoreTask: (id: string) => Promise<void>;
   /** Put the task to sleep; `reason` is for telemetry ('manual' by default). */
@@ -511,17 +515,23 @@ export const useProjects = create<ProjectsStore>((set, get) => ({
       reordered.map((p) => p.id),
     );
   },
-  reorderTasks: (projectId, reordered) =>
+  reorderTasks: (projectId, siblings) =>
     set((s) => {
+      const live = selectLiveTasks(s, projectId);
+      const listed = new Set(live.map((t) => t.id));
+      // A task deleted since the drag drew its rows has no place to take.
+      const order = siblings.filter((t) => listed.has(t.id));
+      const moved = new Set(order.map((t) => t.id));
+      const reordered = live.map((t) => (moved.has(t.id) ? order.shift()! : t));
       const archived = selectArchivedTasks(s, projectId);
       return { tasksByProject: { ...s.tasksByProject, [projectId]: [...reordered, ...archived] } };
     }),
-  commitTaskReorder: async (projectId, reordered) => {
+  commitTaskReorder: async (projectId) => {
     try {
       await request(
         'task:reorder',
         projectId,
-        reordered.map((t) => t.id),
+        selectLiveTasks(get(), projectId).map((t) => t.id),
       );
     } catch (e) {
       toast.failure('Failed to save task order', e);
@@ -772,9 +782,14 @@ export const selectTokenTotals = (
 export const selectActiveTask = (s: ProjectsState): Task | null =>
   s.activeTaskId ? (selectTaskById(s, s.activeTaskId) ?? null) : null;
 
-/** A project's live tasks, in their order; a fresh array: read it with useShallow. */
+/** A project's live tasks, in the sidebar's order (a main task, then the tasks
+ *  under it, folded or not); a fresh array: read it with useShallow. */
 export const selectLiveTasks = (s: TaskListState, projectId: string | null | undefined): Task[] =>
-  (projectId ? (s.tasksByProject[projectId] ?? []) : []).filter((t) => !t.archivedAt);
+  inGroupOrder(projectId ? (s.tasksByProject[projectId] ?? []) : []);
+
+/** The main task `task` is under; the stored object: no useShallow. */
+export const selectMainTask = (s: TaskListState, task: Task): Task | undefined =>
+  mainTaskOf(s.tasksByProject[task.projectId] ?? [], task.id);
 
 /** The project's tasks have loaded: till then an empty list doesn't mean it has none. */
 export const selectTasksLoaded = (s: TaskListState, projectId: string): boolean =>

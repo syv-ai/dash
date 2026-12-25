@@ -157,9 +157,12 @@ export interface Task {
   /** Nobody watches the session: what would wait on them is denied
    *  (`permissions.denyInsteadOfPrompting` in the task's settings file), and it is told so. */
   denyInsteadOfPrompting: boolean;
+  /** The main task this one is under, as last set; it may since be archived or
+   *  gone, so read it through `groupTasks` (shared/mainTask). */
+  parentTaskId: string | null;
   /** The task that created this one through the control API; null when a
    *  person created it. Fixed at creation. */
-  parentTaskId: string | null;
+  createdByTaskId: string | null;
   /** Pinned to the top of the sidebar's task list, asleep or not. */
   favorite: boolean;
   /** Agents can't archive or delete it (dashctl); a person can, after a confirm. */
@@ -218,10 +221,7 @@ export type CreateTaskOptions = {
 );
 
 /** Input to `createTask` (main), shared by the task dialog and the control API. */
-export type CreateTaskInput = CreateTaskOptions & {
-  projectId: string;
-  parentTaskId?: string | null;
-};
+export type CreateTaskInput = CreateTaskOptions & { projectId: string };
 
 /**
  * How a task's session is launched (the flags besides mode and model). A

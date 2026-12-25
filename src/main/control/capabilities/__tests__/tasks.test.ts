@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach, type Mock } from 'vitest';
 import type { LeftBehind } from '@shared/systemHealth';
-import type { DeletedTask } from '@main/services/tasks';
+import type { CreateTaskRunOptions, DeletedTask } from '@main/services/tasks';
 import type { ActivityInfo } from '@shared/activity';
 import type { CreateTaskInput, LinkedItem, StoredTask, TaskPatch } from '@shared/types';
 import { ControlError, createRegistry, type Registry } from '../../registry';
@@ -74,7 +74,13 @@ beforeEach(() => {
   ];
   tasks = [
     makeTask({ id: 'me', projectId: 'pA', dashAccess: true, name: 'Me' }),
-    makeTask({ id: 'child', projectId: 'pA', parentTaskId: 'me', name: 'Child' }),
+    makeTask({
+      id: 'child',
+      projectId: 'pA',
+      parentTaskId: 'me',
+      createdByTaskId: 'me',
+      name: 'Child',
+    }),
     makeTask({ id: 'sibling', projectId: 'pA', name: 'Sibling' }),
     makeTask({ id: 'old', projectId: 'pA', archivedAt: '2026-01-03T00:00:00.000Z' }),
     makeTask({ id: 'other', projectId: 'pB' }),
@@ -121,13 +127,13 @@ beforeEach(() => {
     currentBranch: vi.fn(async (): Promise<string | null> => 'live-head'),
     branchExists: vi.fn(async () => true),
     recheckTrust: vi.fn(async (id: string) => !untrusted[id]),
-    createTask: vi.fn(async (input: CreateTaskInput) => {
+    createTask: vi.fn(async (input: CreateTaskInput, opts: CreateTaskRunOptions) => {
       refuseAsTaskLifecycle({ extraArgs: input.extraArgs, addDirs: input.addDirs, env: input.env });
       const task = makeTask({
         id: 'new',
         projectId: input.projectId,
         name: input.name,
-        parentTaskId: input.parentTaskId ?? null,
+        createdByTaskId: opts.createdByTaskId ?? null,
       });
       tasks.push(task);
       return { task, session: 'started' as const };
@@ -465,7 +471,7 @@ describe('tasks.wait', () => {
 });
 
 describe('tasks.create', () => {
-  it('from a task caller sets parentTaskId and maps new-branch onto a worktree', async () => {
+  it('from a task caller says which task asked and maps new-branch onto a worktree', async () => {
     const result = await registry.call(asTask('me'), 'tasks.create', {
       projectId: 'pA',
       name: 'Write README',
@@ -487,11 +493,13 @@ describe('tasks.create', () => {
         agent: null,
         env: undefined,
         denyInsteadOfPrompting: undefined,
-        parentTaskId: 'me',
       },
-      { startSession: true, source: 'api' },
+      { startSession: true, source: 'api', createdByTaskId: 'me' },
     );
-    expect(result).toMatchObject({ session: 'started', task: { id: 'new', parentTaskId: 'me' } });
+    expect(result).toMatchObject({
+      session: 'started',
+      task: { id: 'new', createdByTaskId: 'me' },
+    });
   });
 
   it("sends the project's context prompt as context and the API prompt as a one-shot", async () => {
@@ -609,10 +617,10 @@ describe('tasks.create', () => {
     expect(deps.createTask.mock.calls[0]![0]).toMatchObject({ permissionMode: 'acceptEdits' });
   });
 
-  it('orchestrator-created tasks have no parent', async () => {
+  it('an outside orchestrator names no creating task', async () => {
     await registry.call(orch, 'tasks.create', { projectId: 'pB', name: 'x' });
+    expect(deps.createTask.mock.calls[0]![1]).toMatchObject({ createdByTaskId: null });
     expect(deps.createTask.mock.calls[0]![0]).toMatchObject({
-      parentTaskId: null,
       baseRef: 'origin/main', // none named: the project's default branch
     });
   });
@@ -804,6 +812,60 @@ describe('tasks.restart', () => {
     emitActivity({ child: { state: 'stopped' } });
     expect(deps.restartSession).not.toHaveBeenCalled();
     expect(listeners).toHaveLength(0);
+  });
+});
+
+describe('who may see, steer, archive and delete a task under a main task', () => {
+  const OK = 'ok';
+  // `made`: created by `creator`, itself under `main`, so beside it there; `sibling` a person's.
+  beforeEach(() => {
+    const inA = (id: string, over: Partial<StoredTask> = {}) =>
+      makeTask({ id, projectId: 'pA', dashAccess: true, ...over });
+    tasks.length = 0;
+    tasks.push(
+      inA('main'),
+      inA('creator', { parentTaskId: 'main', createdByTaskId: 'main' }),
+      inA('sibling', { parentTaskId: 'main' }),
+      inA('made', { parentTaskId: 'main', createdByTaskId: 'creator' }),
+      makeTask({
+        id: ORCHESTRATOR_TASK_ID,
+        projectId: ORCHESTRATOR_PROJECT_ID,
+        dashAccess: true,
+      }),
+    );
+  });
+
+  it.each([
+    ["the main task's agent", asTask('main'), [OK, OK, OK, 403]],
+    ["the creating task's agent", asTask('creator'), [OK, OK, OK, 403]],
+    ["a sibling's agent", asTask('sibling'), [404, 404, 404, 403]],
+    ['its own agent', asTask('made'), [OK, 403, 403, 403]],
+    ["Dash's orchestrator", asTask(ORCHESTRATOR_TASK_ID), [OK, OK, OK, OK]],
+    ['an orchestrator outside Dash', orch, [OK, OK, OK, OK]],
+  ] as const)('%s: see, steer, archive, delete', async (_who, caller, expected) => {
+    const taskId = 'made';
+    const answers = [];
+    for (const [name, input] of [
+      ['tasks.get', { taskId }],
+      ['tasks.configure', { taskId, effort: 'low' }],
+      ['tasks.archive', { taskId }],
+      ['tasks.delete', { taskId }],
+    ] as const) {
+      answers.push(
+        await registry.call(caller, name, input).then(
+          () => OK,
+          (err: unknown) => (err as ControlError).status,
+        ),
+      );
+    }
+    expect(answers).toEqual(expected);
+  });
+
+  it('a task never sees the main task it is under, nor steers it', async () => {
+    for (const caller of ['creator', 'made'])
+      expect(await status(registry.call(asTask(caller), 'tasks.get', { taskId: 'main' }))).toBe(
+        404,
+      );
   });
 });
 

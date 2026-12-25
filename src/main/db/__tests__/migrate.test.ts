@@ -48,6 +48,33 @@ describe('runMigrations: Dash access and parent task columns', () => {
   });
 });
 
+describe('runMigrations: which task created a task', () => {
+  it('takes it once from parent_task_id, which held it until then and stays what the task is under', () => {
+    runMigrations({ hasGit: () => false }, db);
+    db.prepare(`INSERT INTO projects (id, name, path) VALUES ('p1', 'p', '/repo')`).run();
+    const add = db.prepare(
+      `INSERT INTO tasks (id, project_id, name, branch, path, parent_task_id) VALUES (?, 'p1', ?, 'b', '/w', ?)`,
+    );
+    add.run('main', 'main', null);
+    add.run('t1', 't1', 'main');
+    db.exec(`ALTER TABLE tasks DROP COLUMN created_by_task_id`);
+    const rows = () =>
+      db.prepare(`SELECT id, parent_task_id, created_by_task_id FROM tasks ORDER BY id`).all();
+
+    runMigrations({ hasGit: () => false }, db);
+    const moved = [
+      { id: 'main', parent_task_id: null, created_by_task_id: null },
+      { id: 't1', parent_task_id: 'main', created_by_task_id: 'main' },
+    ];
+    expect(rows()).toEqual(moved);
+
+    // The person moves it out: the next start leaves both as they are.
+    db.exec(`UPDATE tasks SET parent_task_id = NULL`);
+    runMigrations({ hasGit: () => false }, db);
+    expect(rows()).toEqual([moved[0], { ...moved[1], parent_task_id: null }]);
+  });
+});
+
 describe('runMigrations: favourite tasks', () => {
   type Col = { name: string; type: string; notnull: number; dflt_value: string | null };
   const column = (name: string) =>
