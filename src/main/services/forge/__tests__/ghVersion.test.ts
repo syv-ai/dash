@@ -1,7 +1,7 @@
-import { mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from 'fs';
+import { mkdtempSync, rmSync } from 'fs';
 import { tmpdir } from 'os';
 import { join } from 'path';
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { telemetryService } from '@main/services/telemetry';
 import { ghRefusal } from '../forgeErrors';
 import { getGithubIssue } from '../githubCli';
@@ -11,7 +11,7 @@ const fake = vi.hoisted(() => ({
   /** What gh does with a call of Dash's, and with `--version`: prints, or fails. */
   call: '' as string | Error,
   version: '' as string | Error,
-  versionAsks: 0,
+  versionAsks: [] as { command: string; cwd?: string; isBounded: boolean }[],
   sent: [] as { error: Error & { cause?: Error }; properties: Record<string, unknown> }[],
 }));
 
@@ -39,9 +39,13 @@ vi.mock('child_process', async (actual) => ({
   ...(await actual<typeof import('child_process')>()),
   // `promisify(execFile)` resolves `{ stdout, stderr }` only through execFile's custom promisify.
   execFile: Object.assign(() => undefined, {
-    [Symbol.for('nodejs.util.promisify.custom')]: async (_cmd: string, args: string[]) => {
+    [Symbol.for('nodejs.util.promisify.custom')]: async (
+      command: string,
+      args: string[],
+      { cwd, timeout = 0 }: { cwd?: string; timeout?: number } = {},
+    ) => {
       const isVersion = args[0] === '--version';
-      if (isVersion) fake.versionAsks++;
+      if (isVersion) fake.versionAsks.push({ command, cwd, isBounded: timeout > 0 });
       const answer = isVersion ? fake.version : fake.call;
       if (answer instanceof Error) throw answer;
       return { stdout: answer, stderr: '' };
@@ -58,17 +62,6 @@ const printed = (version: string) =>
   `gh version ${version} (2026-11-25)\nhttps://github.com/cli/cli/releases/tag/v${version}\n`;
 
 let root = '';
-let installs = 0;
-/** Puts a gh of its own on PATH, which says `version` when asked. */
-const install = (version: string | Error) => {
-  const bin = join(root, `bin-${installs++}`);
-  mkdirSync(bin);
-  const file = join(bin, process.platform === 'win32' ? 'gh.exe' : 'gh');
-  writeFileSync(file, '', { mode: 0o755 });
-  vi.stubEnv('PATH', bin);
-  fake.version = version;
-  return file;
-};
 
 /** A call's failure, as its caller is given it. */
 const failure = () =>
@@ -93,9 +86,9 @@ beforeAll(() => {
 });
 beforeEach(() => {
   fake.call = UNREAD;
-  fake.versionAsks = 0;
+  fake.version = printed('2.106.0');
+  fake.versionAsks = [];
 });
-afterEach(() => vi.unstubAllEnvs());
 afterAll(async () => {
   await telemetryService.shutdown();
   rmSync(root, { recursive: true, force: true });
@@ -103,7 +96,6 @@ afterAll(async () => {
 
 describe("gh's version in an error report", () => {
   it("goes with a call gh couldn't read, reported itself or as the cause of a refusal", async () => {
-    install(printed('2.106.0'));
     const bare = report(await failure());
     const wrapped = report(ghRefusal(await failure()));
     expect(bare.properties.gh_version).toBe('2.106.0');
@@ -114,28 +106,22 @@ describe("gh's version in an error report", () => {
   });
 
   it("isn't asked for by a call that works or is refused, nor sent with another fault", async () => {
-    install(printed('2.106.0'));
     fake.call = ISSUE;
     expect(await failure()).toBeNull();
     fake.call = exited('error connecting to api.github.com\n');
     expect(report(await failure()).properties).not.toHaveProperty('gh_version');
     expect(report(new TypeError('x')).properties).not.toHaveProperty('gh_version');
-    expect(fake.versionAsks).toBe(0);
+    expect(fake.versionAsks).toEqual([]);
   });
 
-  it('is asked once, by calls refused side by side too, until gh is updated', async () => {
-    const file = install(printed('2.40.1'));
-    await Promise.all([failure(), failure()]);
+  it('is of the gh that refused the call, in its folder', async () => {
+    fake.version = printed('2.40.1');
     expect(await reportedVersion()).toBe('2.40.1');
-    expect(fake.versionAsks).toBe(1);
-
-    // Updated in place, then through a link or folder that leads elsewhere.
+    // Updated while Dash runs.
     fake.version = printed('2.106.0');
-    utimesSync(file, new Date(), new Date(Date.now() + 60_000));
     expect(await reportedVersion()).toBe('2.106.0');
-    install(printed('2.107.0'));
-    expect(await reportedVersion()).toBe('2.107.0');
-    expect(fake.versionAsks).toBe(3);
+    const ask = { command: 'gh', cwd: '/repo', isBounded: true };
+    expect(fake.versionAsks).toEqual([ask, ask]);
   });
 
   it.each([
@@ -145,12 +131,12 @@ describe("gh's version in an error report", () => {
     ['a number no release has', printed('2.106.1234567'), 'unknown'],
     ["another program's words", 'canary 2.106.0\n', 'unknown'],
   ])('is the numbers alone, or unknown: %s', async (_what, says, version) => {
-    install(says);
+    fake.version = says;
     expect(await reportedVersion()).toBe(version);
   });
 
   it("is unknown when gh can't be asked, and asked for again the next time", async () => {
-    install(Object.assign(new Error('Command failed'), { killed: true }));
+    fake.version = Object.assign(new Error('Command failed'), { killed: true });
     expect(await reportedVersion()).toBe('unknown');
     fake.version = printed('2.106.0');
     expect(await reportedVersion()).toBe('2.106.0');

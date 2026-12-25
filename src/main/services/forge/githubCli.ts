@@ -52,7 +52,7 @@ async function ghOutput(
     });
     return stdout;
   } catch (err) {
-    throw await ghRunError(args, err, getGhVersion);
+    throw await ghRunError(args, err, () => getGhVersion(cwd));
   }
 }
 
