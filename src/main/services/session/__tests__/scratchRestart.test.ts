@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { placeAsar } from '@shared/__tests__/helpers/asar';
-import { pinPlatform } from '@shared/__tests__/helpers/platform';
+import { pinPlatform, windowsLacks } from '@shared/__tests__/helpers/platform';
 import { removeDir } from '@shared/__tests__/helpers/removeDir';
 // The one keptScratch uses, for the spies below.
 import * as fs from 'original-fs';
@@ -346,7 +346,54 @@ describe("a session's scratch files over a restart", () => {
       await delivered();
       expect(isJunction(scratch('a-link'))).toBe(false);
     });
+  });
 
+  describe.skipIf(windowsLacks('symlinks anyone may make'))(
+    'with full-path symlinks in them',
+    () => {
+      it.each([
+        ['renamed', () => {}],
+        ['copied', splitVolumes],
+      ])('lead to the same place in a new job, and others where they led, %s', async (_, disk) => {
+        disk();
+        const outside = path.join(root, 'store');
+        write(scratch('app', 'store', 'x', 'index.js'), 'inside');
+        fs.symlinkSync(scratch('app', 'store', 'x'), scratch('app', 'folder'));
+        fs.symlinkSync(scratch('handoff.md'), scratch('app', 'file'));
+        fs.symlinkSync(scratch('notes', 'plan.md'), scratch('a-link'));
+        fs.symlinkSync(scratch('not-yet.md'), scratch('dangling'));
+        fs.symlinkSync(outside, scratch('out'));
+        fs.symlinkSync('notes', scratch('plans'));
+        const old = scratch();
+
+        await restart();
+        await delivered();
+
+        expect(scratch()).not.toBe(old);
+        expect(read(scratch('app', 'folder', 'index.js'))).toBe('inside');
+        expect(read(scratch('app', 'file'))).toBe('read me');
+        expect(read(scratch('a-link'))).toBe('step one');
+        const written = ['dangling', 'out', 'plans'].map((link) => fs.readlinkSync(scratch(link)));
+        expect(written).toEqual([scratch('not-yet.md'), outside, 'notes']);
+      });
+
+      it('know the scratchpad by another path to it, and not a folder that only ends alike', async () => {
+        const alias = path.join(root, 'alias');
+        fs.symlinkSync(path.join(root, 'claude'), alias);
+        const inClaude = path.relative(path.join(root, 'claude'), scratch('notes'));
+        const alike = path.join(root, 'backup', path.relative(jobDir('..'), scratch('notes')));
+        write(path.join(alike, 'plan.md'), 'a backup');
+        fs.symlinkSync(path.join(alias, inClaude), scratch('plans'));
+        fs.symlinkSync(alike, scratch('backup'));
+        await restart();
+        await delivered();
+        expect(read(scratch('plans', 'plan.md'))).toBe('step one');
+        expect(fs.readlinkSync(scratch('backup'))).toBe(alike);
+      });
+    },
+  );
+
+  describe('with links in them', () => {
     it('keep the old link where a new one is refused, and nothing half made', async () => {
       const target = scratch('notes');
       fs.mkdirSync(scratch('app'));

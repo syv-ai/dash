@@ -12,7 +12,7 @@ import { removeTree } from '@main/utils/removeTree';
 import { caught, caughtAs } from '@shared/caught';
 import { tildePath } from '@shared/paths';
 import { retryWhileHeld } from '@shared/whileHeld';
-import { copyTree, repointJunctions, type ScratchMove } from './scratchLinks';
+import { copyTree, repointLinks, type ScratchMove } from './scratchLinks';
 import { PARTIAL_NAME, partialName } from './scratchPartial';
 
 /**
@@ -238,7 +238,7 @@ async function mergeInto(from: string, into: string, links: ScratchMove): Promis
       const source = path.join(from, entry.name);
       const target = path.join(into, entry.name);
       try {
-        await repointJunctions(source, entry, links);
+        await repointLinks(source, entry, links);
         // Asked after that walk: the session may make a folder of this name meanwhile.
         const bothFolders = entry.isDirectory() && (await statOf(target))?.isDirectory();
         if (bothFolders && (await canChange(source)) && (await canChange(target))) {
