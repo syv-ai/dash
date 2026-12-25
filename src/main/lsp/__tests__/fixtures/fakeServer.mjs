@@ -29,6 +29,8 @@ function update(uri, version, text) {
   if (text.includes('CLOSE')) {
     conn.dispose();
     closeSync(1);
+    // Windows: Node writes through a copy of the handle, which holds the pipe open too.
+    if (process.platform === 'win32') process.stdout._handle.close();
     // Its open input keeps the process alive.
     process.stdin.resume();
     return;
