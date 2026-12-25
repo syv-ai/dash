@@ -87,7 +87,8 @@ export function watchFolder(dir: string, opts: WatchFolderOptions): () => void {
     const generation = ++armed;
     const own = target === dir;
     const lost = (err: Error) => {
-      console.info('[watchFolder] watch lost; re-arming', target, err);
+      // A watch ends with its folder (EPERM on Windows); any other end is a fault.
+      if (fs.existsSync(target)) caught('watchFolder.lost', err, `${target}: re-arming`);
       disarm();
       arm(true);
       schedule();

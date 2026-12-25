@@ -173,7 +173,8 @@ export default tseslint.config(
   // nor drops a wide block's (caughtErrors.mjs). `console.info` is for a notice.
   {
     files: ['src/**/*.{ts,tsx}'],
-    ignores: ['src/**/__tests__/**', 'src/renderer/app/gallery/**'],
+    // `caughtAs` hands on the name it was given, which the rule reads at its callers.
+    ignores: ['src/**/__tests__/**', 'src/renderer/app/gallery/**', 'src/shared/caught.ts'],
     plugins: { [FAULTS]: { rules: { 'caught-errors': caughtErrorsRule } } },
     rules: { [`${FAULTS}/caught-errors`]: 'error' },
   },

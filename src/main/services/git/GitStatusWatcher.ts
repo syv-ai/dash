@@ -1,5 +1,6 @@
 import * as fs from 'fs';
 import * as path from 'path';
+import { caught } from '@shared/caught';
 import { broadcast } from '@main/utils/broadcast';
 import { watchDir } from '@main/utils/watchDir';
 import { hasGit } from './gitPresence';
@@ -33,8 +34,9 @@ export function resolveGitDirs(cwd: string): { gitDir: string; commonDir: string
       const target = /^gitdir:\s*(\S.*)/m.exec(fs.readFileSync(dotGit, 'utf8'))?.[1]?.trimEnd();
       if (target) gitDir = path.resolve(cwd, target);
     }
-  } catch {
+  } catch (err) {
     // No .git yet, or unreadable: watch where it would be.
+    caught('gitStatusWatcher.gitDirs', err);
   }
   let commonDir = gitDir;
   try {
@@ -102,16 +104,18 @@ export class GitStatusWatcher {
       closers = [
         watch(gitDir, shared ? [...GIT_WATCH_FILES, ...COMMON_WATCH_FILES] : GIT_WATCH_FILES),
       ];
-    } catch {
+    } catch (err) {
       // The git dir a worktree's .git names is gone (pruned): there is nothing
       // to watch, so the hold is let go and a later one tries again.
+      caught('gitStatusWatcher.watch', err);
       return;
     }
     if (!shared) {
       try {
         closers.push(watch(commonDir, COMMON_WATCH_FILES));
-      } catch {
+      } catch (err) {
         // The checkout's own dir is watched; the shared one only adds packed refs.
+        caught('gitStatusWatcher.watchShared', err);
       }
     }
     this.entries.set(id, () => closers.forEach((close) => close()));

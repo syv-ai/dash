@@ -1,4 +1,4 @@
-import { caught } from '@shared/caught';
+import { caughtAs } from '@shared/caught';
 import { forgeCommitUrl, parseForgeRepo } from '@shared/urls';
 import type { CommitLinks } from '@shared/git';
 import { getOriginUrl, isCommitOnRemote } from '@main/services/git';
@@ -35,10 +35,7 @@ async function resolve(cwd: string, sha: string): Promise<CommitLinks> {
   if (!repo || !(await isCommitOnRemote(cwd, sha))) return NONE;
   const forge = forgeForRemote(remote);
   const authorUrl = forge
-    ? await forge.commitAuthorUrl(cwd, sha).catch((err: unknown) => {
-        caught('commitLinks.author', err);
-        return null;
-      })
+    ? await forge.commitAuthorUrl(cwd, sha).catch(caughtAs('commitLinks.author', null))
     : null;
   return { commitUrl: forgeCommitUrl(repo, sha), authorUrl };
 }

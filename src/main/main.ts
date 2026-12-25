@@ -47,7 +47,7 @@ import { launchPathSettled } from './boot';
 import { installAppMenu, setAppMenu } from './menu';
 import { installQuit } from './quit';
 import { startDevMemoryLog } from './devMemory';
-import { caught } from '@shared/caught';
+import { caught, caughtAs } from '@shared/caught';
 
 // The single-instance lock is taken in entry.ts, before this loads. Every
 // module is imported here, before `ready`, so none may touch the app at load;
@@ -177,10 +177,7 @@ const booted = app.whenReady().then(async () => {
       // Only a loaded control opens a prompt, so a failed import means a stray answer.
       answerOrchestratorAccess: async (answer) =>
         (
-          await import('@main/control').catch((err: unknown) => {
-            caught('main.answerAccess', err);
-            return null;
-          })
+          await import('@main/control').catch(caughtAs('main.answerAccess', null))
         )?.answerOrchestratorAccess(answer),
     },
     links: await links,

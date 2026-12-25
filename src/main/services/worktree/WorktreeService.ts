@@ -4,7 +4,7 @@ import * as crypto from 'crypto';
 import { removeTreeOnceFree } from '@main/utils/removeTree';
 import { samePath } from '@main/utils/samePath';
 import { toastRenderer } from '@main/utils/toast';
-import { caught } from '@shared/caught';
+import { caught, caughtAs } from '@shared/caught';
 import { branchSlug, slugify } from '@shared/slug';
 import { githubCliHost } from '@shared/urls';
 import {
@@ -27,9 +27,11 @@ import {
   listWorktrees,
   RemoteError,
   runGit,
+  worktreesHolding,
   WORKTREES_EXCLUDE_ENTRY,
   wrapGitError,
 } from '@main/services/git';
+import { FolderKeptError, whyKept } from './folderKept';
 
 interface WorktreeInfo {
   id: string;
@@ -159,7 +161,8 @@ class WorktreeService {
     else this.pushBranchAsync(worktreePath, branch);
   }
 
-  /** Remove a worktree and clean up branches. */
+  /** Remove a worktree and clean up branches. Throws a `FolderKeptError`, with the
+   *  branches kept too, when its folder can't be deleted. */
   async removeWorktree(
     projectPath: string,
     worktreePath: string,
@@ -170,34 +173,37 @@ class WorktreeService {
     const deleteLocalBranch = options?.deleteLocalBranch ?? true;
     const deleteRemoteBranch = options?.deleteRemoteBranch ?? true;
 
+    const kept = async (reason: string, cause?: unknown) => {
+      const isBranchKept =
+        (deleteLocalBranch || deleteRemoteBranch) &&
+        (await branchLocation(projectPath, branch)) === 'local';
+      const left = { path: worktreePath, reason, branch: isBranchKept ? branch : null };
+      return new FolderKeptError(left, cause);
+    };
+
     // Safety: never remove the project directory itself
-    if (samePath(worktreePath, projectPath)) {
-      throw new Error('Cannot remove project directory as worktree');
-    }
+    if (samePath(worktreePath, projectPath)) throw await kept("It is the project's own folder.");
 
     if (deleteWorktreeDir) {
-      const worktrees = await listWorktrees(projectPath).catch((err: unknown) => {
-        caught('worktree.listToRemove', err);
-        return null;
-      });
-      // A list that fails says nothing: go on as for a registered one.
-      const at = worktrees?.findIndex((w) => samePath(w.path, worktreePath));
+      const [main] = await listWorktrees(projectPath).catch(caughtAs('worktree.listToRemove', []));
       // Git lists the main checkout first. Its folder is the repository.
-      if (at === 0) throw new Error("Cannot remove a repository's main checkout as worktree");
-      if (at === -1) {
-        await removeTreeOnceFree(worktreePath);
-        return;
+      if (main && samePath(main.path, worktreePath)) {
+        throw await kept("It is the repository's main checkout.");
       }
-      await deleteWorktree(projectPath, worktreePath);
+      try {
+        await deleteWorktree(projectPath, worktreePath);
+      } catch (err) {
+        throw await kept(whyKept(worktreePath, err), err);
+      }
     }
 
-    // Git keeps the local branch while another worktree has it checked out; origin's stays with it.
-    // Asked after the prune above, as an entry whose folder is gone holds nothing.
-    const holders = await listWorktrees(projectPath).catch((err: unknown) => {
-      caught('worktree.listHolders', err);
-      return [];
-    });
-    if (holders.some((w) => w.branch === branch && !samePath(w.path, worktreePath))) return;
+    // Git keeps the local branch while another worktree has it; origin's stays with it, and both
+    // stay where git can't say. Asked after the prune above, as an entry whose folder is gone
+    // holds nothing.
+    const holders = await worktreesHolding(projectPath, branch).catch(
+      caughtAs('worktree.listHolders', null),
+    );
+    if (!holders || holders.some((holder) => !samePath(holder, worktreePath))) return;
 
     // Read what the remote branch may be before the local branch (and its
     // upstream config) goes.
@@ -306,7 +312,7 @@ class WorktreeService {
           action: { type: 'openUrl', label: 'Open', url: issueUrl },
         });
       } catch (err) {
-        // Never the error itself: it holds the whole query and its output.
+        // Told and logged in gh's first line: its own error holds the whole query.
         const failure = await githubCliFailure(err, async () =>
           getGithubCliStatus(githubCliHost(await getOriginUrl(cwd))),
         );
@@ -456,10 +462,11 @@ class WorktreeService {
 }
 
 /**
- * Deletes a worktree's folder, then git's entry for it; throws with the entry
- * kept when the folder can't be deleted. Not `git worktree remove`: Git for
- * Windows before 2.54 empties the folder a junction in the worktree points to,
- * and a later one leaves the worktree's folder there and reports success.
+ * Deletes a worktree's folder, then git's entry for it, which git may have
+ * pruned already; throws with the entry kept when the folder can't be deleted.
+ * Not `git worktree remove`: Git for Windows before 2.54 empties the folder a
+ * junction in the worktree points to, and a later one leaves the worktree's
+ * folder there and reports success.
  */
 async function deleteWorktree(projectPath: string, worktreePath: string): Promise<void> {
   await removeTreeOnceFree(worktreePath);

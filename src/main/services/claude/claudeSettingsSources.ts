@@ -2,7 +2,7 @@ import { execFile } from 'child_process';
 import * as fs from 'fs';
 import * as path from 'path';
 import { promisify } from 'util';
-import { caught } from '@shared/caught';
+import { caught, caughtAs } from '@shared/caught';
 import { claudeUserSettingsFile, mainRepoRoot } from './claudePaths';
 
 const execFileAsync = promisify(execFile);
@@ -83,11 +83,7 @@ export async function readSettingsSources(cwd: string): Promise<SettingsSource[]
   // The local file sits at the main checkout's root for a worktree session
   // (settings docs, "Where Claude Code keeps the local file"), and an older
   // Claude Code left one in the starting directory, which it still reads.
-  const root =
-    (await mainRepoRoot(cwd).catch((err: unknown) => {
-      caught('claudeSettings.repoRoot', err);
-      return null;
-    })) ?? cwd;
+  const root = (await mainRepoRoot(cwd).catch(caughtAs('claudeSettings.repoRoot', null))) ?? cwd;
   const projectFiles = [
     path.join(cwd, '.claude', 'settings.json'),
     path.join(cwd, '.claude', 'settings.local.json'),

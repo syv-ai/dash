@@ -1,6 +1,6 @@
 import { errorText } from '@renderer/lib';
 import { selectTaskById, useProjects } from '@renderer/state/projects';
-import { caught } from '@shared/caught';
+import { caughtAs } from '@shared/caught';
 import type { PullRequestInfo } from '@shared/pr';
 import { ipc, toast } from '@renderer/platform';
 import { typeIntoTask } from '@renderer/features/terminal/browser';
@@ -43,10 +43,7 @@ export async function fixCi(taskId: string, pr: PullRequestInfo): Promise<void> 
       },
     )
     .then((resp) => (resp.success ? resp.data : null))
-    .catch((err: unknown) => {
-      caught('fixCi.report', err);
-      return null;
-    });
+    .catch(caughtAs('fixCi.report', null));
   if (!report) return;
 
   if (!(await typeIntoTask(taskId, report.prompt))) return;

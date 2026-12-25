@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import { create } from 'zustand';
+import { caught } from '@shared/caught';
 import type { FixPage } from '@shared/fixPages';
 import type { DiffComment } from '@shared/diffComments';
 import type { FileChange, GitStatus } from '@shared/git';
@@ -90,7 +91,6 @@ export const useWorkspace = create<{ current: Workspace | null }>(() => ({ curre
 
 const NO_FILES: readonly FileChange[] = [];
 const NO_PATHS: readonly string[] = [];
-const noop = () => {};
 
 /** What the workspace is waiting on; nothing here renders. A new one with
  *  each workspace opened, so it also tells one opening from the next. */
@@ -184,7 +184,8 @@ function read<K, T extends Loaded>(
   fetch: boolean,
 ): ResourceState<T> {
   const state = resource.get(key);
-  if (fetch && state.status === 'idle') void resource.ensure(key).catch(noop);
+  if (fetch && state.status === 'idle')
+    void resource.ensure(key).catch((err: unknown) => caught('workspace.read', err));
   return state;
 }
 

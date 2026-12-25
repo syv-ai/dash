@@ -2,6 +2,7 @@ import { app, utilityProcess } from 'electron';
 import * as path from 'path';
 import { telemetryService } from '@main/services/telemetry';
 import { IpcError } from '@main/utils/errors';
+import { caught, ExpectedError } from '@shared/caught';
 import { gitEnv } from './gitEnv';
 import { gitReplyOutput, runGitRequest, type GitReply, type GitRequest } from './gitRun';
 
@@ -84,6 +85,10 @@ export class GitHost {
       ...(opts.lane === undefined ? {} : { lane: opts.lane }),
     };
     const reply = await this.run(request);
+    if (reply.failure?.code === GIT_HOST_LOST) {
+      const lost = new ExpectedError(reply.failure.message);
+      throw Object.assign(lost, { code: GIT_HOST_LOST, stdout: '', stderr: '' });
+    }
     if (reply.failure?.superseded) throw new IpcError('A newer run replaced it', 'SUPERSEDED');
     return gitReplyOutput(reply, args);
   }
@@ -123,6 +128,8 @@ export class GitHost {
     // and the next run starts another.
     child.once('exit', (code) => {
       if (this.child === child) this.child = null;
+      // One fault, told here: the runs it takes with it only fail with its code.
+      if (!this.closed) caught('gitHost.exit', new Error(`the git host exited (${code})`));
       if (!answered && !this.closed && ++this.failedStarts === FAILED_STARTS_LIMIT) {
         console.info(`[git] the git host exits before answering (${code}); git runs in main`);
         this.onFallback();

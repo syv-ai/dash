@@ -7,7 +7,7 @@ import { telemetryService } from './TelemetryService';
  * terminal session — and nothing is ever reported.
  *
  * Policy: log + report to telemetry, then KEEP RUNNING. This matches the app's
- * existing best-effort posture (the stderr EPIPE guard, telemetry-never-crashes,
+ * existing best-effort posture (the EPIPE guard, telemetry-never-crashes,
  * 60s mirror persistence) and is the right call for a desktop dev tool where a
  * single stray rejection should not discard the user's worktrees and terminals.
  * Node's caveat that resuming after an uncaughtException is "unsafe" is

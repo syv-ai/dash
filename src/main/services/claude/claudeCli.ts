@@ -63,8 +63,9 @@ export function findLatestSessionId(cwd: string, previousPath?: string | null): 
         }
         files.push({ name, mtimeMs });
       }
-    } catch {
+    } catch (err) {
       // Unreadable dir — treat as empty.
+      caught('claudeCli.sessions', err);
     }
   }
   return pickLatestSessionId(files);

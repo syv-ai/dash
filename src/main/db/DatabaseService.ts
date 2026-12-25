@@ -756,8 +756,9 @@ export class DatabaseService {
   /**
    * Record that `sessionId` is one of the task's sessions (schema.taskSessions),
    * and where its transcript is when the caller knows; a path already
-   * recorded stays when it doesn't. True when that is news: the task's token
-   * total was read without that transcript, so its stamp goes too.
+   * recorded stays when it doesn't. A task that is gone gets none. True when
+   * that is news: the task's token total was read without that transcript, so
+   * its stamp goes too.
    */
   noteTaskSession(taskId: string, sessionId: string, transcriptPath?: string): boolean {
     return this.db().transaction((tx) => {
@@ -769,6 +770,8 @@ export class DatabaseService {
       if (known && (transcriptPath === undefined || known.transcriptPath === transcriptPath)) {
         return false;
       }
+      // A deleted task's session can still send a hook.
+      if (!tx.select({ id: tasks.id }).from(tasks).where(eq(tasks.id, taskId)).get()) return false;
       tx.insert(taskSessions)
         .values({ taskId, sessionId, transcriptPath: transcriptPath ?? null })
         .onConflictDoUpdate({

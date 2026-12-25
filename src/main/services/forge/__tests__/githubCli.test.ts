@@ -597,6 +597,12 @@ describe('a call gh or GitHub refuses', () => {
       'unknown flag: --limt',
     ],
     [
+      'more arguments than a command takes',
+      () => getGithubIssue('/repo', 7),
+      exited('accepts 1 arg(s), received 2\n'),
+      'accepts 1 arg(s), received 2',
+    ],
+    [
       'a query with a field GitHub has not',
       () => query(),
       exited("gh: Field 'nope' doesn't exist on type 'Query'\n", unknownField),

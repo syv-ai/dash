@@ -713,6 +713,21 @@ describe('error tracking', () => {
     });
   });
 
+  it('sends none of what a newer posthog-node may add to how an error was caught', () => {
+    const mechanism = { type: 'generic', handled: true, synthetic: false };
+    const event = beforeSend(APP_ROOT)({
+      event: '$exception',
+      distinctId: 'x',
+      properties: {
+        source: 'ipc',
+        $exception_list: [
+          { type: 'Error', value: 'ipc', mechanism: { ...mechanism, data: { cwd: '/Users/me' } } },
+        ],
+      },
+    });
+    expect(event!.properties!.$exception_list[0].mechanism).toEqual(mechanism);
+  });
+
   it('counts an IPC failure by channel and code only', () => {
     const telemetry = packaged();
     captured.mockClear();

@@ -4,7 +4,7 @@ import type { GithubIssue } from '@shared/github';
 import { ISSUE_LIST_LIMIT } from '@shared/issues';
 import type { PullRequest, PullRequestInfo } from '@shared/pr';
 import { githubCliHost } from '@shared/urls';
-import { caught, ExpectedError } from '@shared/caught';
+import { caught, caughtAs, ExpectedError } from '@shared/caught';
 import { GhCallError, ghRefusal, ghRunError, type GhCliStatus } from './forgeErrors';
 import { withoutHtmlComments } from './markdownScan';
 import { githubBranchPrsFrom, mapGithubPrList, githubPrListArgs } from './githubPr';
@@ -138,13 +138,7 @@ function checkoutRemotes(cwd: string): Promise<string> {
   return execFileAsync('git', ['config', '--get-regexp', '^remote\\.'], {
     cwd,
     timeout: TIMEOUT_MS,
-  }).then(
-    ({ stdout }) => stdout,
-    (err: unknown) => {
-      caught('githubCli.remotes', err);
-      return '';
-    },
-  );
+  }).then(({ stdout }) => stdout, caughtAs('githubCli.remotes', ''));
 }
 
 /**
@@ -182,10 +176,7 @@ export async function readGithubCheckoutRepoUrl(cwd: string): Promise<string | n
 
 /** `readGithubCheckoutRepoUrl` for a caller that does without: null when gh can't say, whatever the reason. */
 export function getGithubCheckoutRepoUrl(cwd: string): Promise<string | null> {
-  return readGithubCheckoutRepoUrl(cwd).catch((err: unknown) => {
-    caught('githubCli.checkoutRepo', err);
-    return null;
-  });
+  return readGithubCheckoutRepoUrl(cwd).catch(caughtAs('githubCli.checkoutRepo', null));
 }
 
 /**
@@ -366,6 +357,9 @@ export async function getGithubFailedChecks(cwd: string, prNumber: number): Prom
         api(`repos/{owner}/{repo}/check-runs/${jobId}/annotations`),
         ghOutput(cwd, ['run', 'view', '--job', jobId, '--log'], { maxBuffer: 64 * 1024 * 1024 }),
       ]);
+      for (const read of [job, annotations, log]) {
+        if (read.status === 'rejected') caught('githubCli.failedJob', read.reason);
+      }
       const json = (r: PromiseSettledResult<string>): unknown => {
         try {
           return r.status === 'fulfilled' ? JSON.parse(r.value) : null;

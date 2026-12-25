@@ -55,7 +55,7 @@ import {
   type DiffCommentLines,
   type NoLines,
 } from '@shared/diffComments';
-import { caught, ExpectedError } from '@shared/caught';
+import { caught, caughtAs, ExpectedError } from '@shared/caught';
 import type { ForgeDetails, ForgeReview, PrContext, ForgeProvider } from './types';
 
 const execFileAsync = promisify(execFile);
@@ -892,10 +892,7 @@ export function makeAdoProvider(deps: AdoDeps = defaultDeps): ForgeProvider {
           if (!diffs.has(key))
             diffs.set(
               key,
-              deps.diffHunks(cwd, o.commit, head, paths).catch((err: unknown) => {
-                caught('adoReview.diffHunks', err);
-                return '';
-              }),
+              deps.diffHunks(cwd, o.commit, head, paths).catch(caughtAs('adoReview.diffHunks', '')),
             );
           if (linesChanged(await diffs.get(key)!, o.start, o.end)) changed.add(o.threadId);
         }),
@@ -943,10 +940,7 @@ export function makeAdoProvider(deps: AdoDeps = defaultDeps): ForgeProvider {
       deps.request(ado, `${at}/threads?$iteration=${id}&$baseIteration=0`),
       deps.checks(ado, number, (pr as RawPr | null)?.repository?.project?.id),
       // Never fails the read: none when ADO won't say.
-      workItems(ado, at).catch((err: unknown): PrIssue[] => {
-        caught('adoReview.workItems', err);
-        return [];
-      }),
+      workItems(ado, at).catch(caughtAs('adoReview.workItems', [])),
     ]);
     return {
       pr,
@@ -990,6 +984,9 @@ export function makeAdoProvider(deps: AdoDeps = defaultDeps): ForgeProvider {
         deps.diffStat(ctx.cwd, pr.lastMergeTargetCommit?.commitId ?? '', head),
         deps.request(ado, `${at}/commits?$top=1000`),
       ]);
+      for (const read of [threads, checks, issues, lines, commits]) {
+        if (read.status === 'rejected') caught('adoReview.rowFacts', read.reason);
+      }
       const stat = lines.status === 'fulfilled' ? lines.value : null;
       return {
         ...(threads.status === 'fulfilled' ? adoRowFacts(pr, threads.value) : {}),
@@ -1097,10 +1094,7 @@ export function makeAdoProvider(deps: AdoDeps = defaultDeps): ForgeProvider {
           : listingRead(
               deps.request(ado, `${repoPath(ado)}/pullrequests?${adoPrListQuery(filter)}`),
             ).then((res) => list<RawPr>(res)),
-        deps.getMyId(ado).catch((err: unknown) => {
-          caught('adoReview.listMyId', err);
-          return '';
-        }),
+        deps.getMyId(ado).catch(caughtAs('adoReview.listMyId', '')),
       ]);
       const rows = mapAdoRelevantPrs(raw, repoContext(ado)).map((row, i) => ({
         ...row,
@@ -1214,10 +1208,9 @@ export function makeAdoProvider(deps: AdoDeps = defaultDeps): ForgeProvider {
         const lines = new Map<string, string[]>();
         const lineLength = async (path: string, line: number) => {
           if (!lines.has(path)) {
-            const text = await deps.showFile(ctx.cwd, head, path).catch((err: unknown) => {
-              caught('adoReview.showFile', err);
-              return '';
-            });
+            const text = await deps
+              .showFile(ctx.cwd, head, path)
+              .catch(caughtAs('adoReview.showFile', ''));
             lines.set(path, text.split('\n'));
           }
           return lines.get(path)![line - 1]?.length ?? 0;

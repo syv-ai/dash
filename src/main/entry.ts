@@ -58,7 +58,7 @@ if ('refusal' in folder) {
   app.exit(message ? 1 : 0);
 } else {
   installAliases();
-  // 3. The stderr guard, the last-resort error handlers and the PATH fix (boot.ts)
+  // 3. The guard on stdout and stderr, the last-resort error handlers and the PATH fix (boot.ts)
   require('./boot');
   // 4. Load main process
   require('./main');

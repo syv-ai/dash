@@ -24,6 +24,30 @@ export function setFaultSink(next: FaultSink | null): void {
   sink = next;
 }
 
+/** How many errors deep a chain of causes is followed: it can lead back to itself. */
+const MAX_DEPTH = 8;
+
+/**
+ * The errors a process has reported. An error caught, then wrapped as another's
+ * `cause` or thrown on, comes by again at the next catch, and is one fault: so
+ * one is taken with its whole chain, and not again with any part of it.
+ */
+export class TakenErrors {
+  private readonly taken = new WeakSet<object>();
+
+  /** Takes `error`; false when it, or a cause of it, was taken before. */
+  take(error: unknown): boolean {
+    const chain: object[] = [];
+    for (let at = error; typeof at === 'object' && at !== null && chain.length < MAX_DEPTH; ) {
+      chain.push(at);
+      at = (at as { cause?: unknown }).cause;
+    }
+    const isNew = !chain.some((one) => this.taken.has(one));
+    for (const one of chain) this.taken.add(one);
+    return isNew;
+  }
+}
+
 /** The system's codes for what isn't there, or can't be reached. Any other
  *  (`EPERM`, `EBUSY`, `ENAMETOOLONG`…) says Dash couldn't do what it set out to. */
 const ABSENT_OR_OFFLINE: ReadonlySet<unknown> = new Set([
@@ -51,9 +75,6 @@ export function isAborted(error: unknown): boolean {
   const { name, code } = error as Record<string, unknown>;
   return name === 'AbortError' || name === 'Canceled' || code === 'ABORT_ERR';
 }
-
-/** Causes looked through: a chain can lead back to itself. */
-const MAX_DEPTH = 8;
 
 /**
  * Whether an error is an answer rather than a fault in Dash: its class says so
@@ -98,3 +119,11 @@ export function caught(where: string, error: unknown, note = ''): void {
   console.error(`[fault] ${line}`, error);
   sink?.(where, error);
 }
+
+/** `caught` for a promise that goes on with `instead`: `.catch(caughtAs('demo.read', null))`. */
+export const caughtAs =
+  <T>(where: string, instead: T) =>
+  (error: unknown): T => {
+    caught(where, error);
+    return instead;
+  };

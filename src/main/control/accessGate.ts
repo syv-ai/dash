@@ -6,7 +6,7 @@
  * not only the one that was denied.
  */
 
-import { caught } from '@shared/caught';
+import { caughtAs } from '@shared/caught';
 
 /** How long a refusal stands before a new call may ask again. */
 export const DENY_COOLDOWN_MS = 2 * 60_000;
@@ -31,10 +31,7 @@ export function createAccessGate(opts: AccessGateOptions): () => Promise<boolean
     if (now() - deniedAt < cooldown) return Promise.resolve(false);
     pending = opts
       .ask()
-      .catch((err: unknown) => {
-        caught('control.askAccess', err);
-        return false;
-      })
+      .catch(caughtAs('control.askAccess', false))
       .then((allowed) => {
         if (!allowed) deniedAt = now();
         pending = null;

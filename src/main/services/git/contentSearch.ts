@@ -15,6 +15,7 @@ import { latestPerKey } from '@main/utils/latestPerKey';
 import { gitHost } from './GitHost';
 import { hasGit } from './gitPresence';
 import { listPlainFolder } from './plainFolder';
+import { readRefusal } from './personsFile';
 
 /** git grep's output is cut here; what came before it still lists, as `truncated`. */
 const GREP_MAX_BUFFER = 4 * 1024 * 1024;
@@ -228,7 +229,7 @@ async function readText(abs: string, realRoot: string): Promise<string | null> {
     if (bytes.subarray(0, BINARY_SNIFF_BYTES).includes(0)) return null;
     return bytes.toString('utf8');
   } catch (err) {
-    caught('contentSearch.read', err);
+    caught('contentSearch.read', readRefusal(err));
     return null;
   }
 }

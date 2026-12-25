@@ -15,5 +15,5 @@ export {
   restoreTask,
   updateTask,
 } from './taskLifecycle';
-export type { CreateTaskRunOptions } from './taskLifecycle';
+export type { CreateTaskRunOptions, DeletedTask } from './taskLifecycle';
 export { setTaskLifecyclePort } from './taskLifecyclePort';

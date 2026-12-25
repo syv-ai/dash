@@ -40,6 +40,8 @@ vi.mock('@main/utils/loginShellEnv', () => ({
 
 const HANDLED = ['uncaughtException', 'unhandledRejection'] as const;
 const before = HANDLED.map((event) => process.listeners(event as 'uncaughtException'));
+const STREAMS = [process.stdout, process.stderr];
+const guards = STREAMS.map((stream) => stream.listeners('error'));
 const run = () =>
   (JSON.parse(readFileSync(path.join(m.userData, 'telemetry.json'), 'utf8')) as { run: string })
     .run;
@@ -62,6 +64,11 @@ afterAll(() => {
       if (!before[i]!.includes(listener)) process.off(event, listener);
     }
   });
+  STREAMS.forEach((stream, i) => {
+    for (const listener of stream.listeners('error')) {
+      if (!guards[i]!.includes(listener)) stream.off('error', listener as () => void);
+    }
+  });
   vi.unstubAllEnvs();
   vi.restoreAllMocks();
   rmSync(m.userData, { recursive: true, force: true });
@@ -72,7 +79,9 @@ const sources = () =>
   m.captureException.mock.calls.map(([, , props]) => (props as { source: string }).source);
 
 it('reports a caught fault, and an uncaught error at once', () => {
-  caught('demo', new TypeError('x'));
+  const fault = new TypeError('x');
+  caught('demo', fault);
+  caught('demo.wrapped', Object.assign(new Error('z'), { cause: fault }));
   expect(sources()).toEqual(['demo']);
   expect(m.flush).not.toHaveBeenCalled();
 
@@ -83,6 +92,17 @@ it('reports a caught fault, and an uncaught error at once', () => {
   expect(sources()).toEqual(['demo', 'uncaughtException']);
   expect(m.flush).toHaveBeenCalledOnce();
 });
+
+it.each([
+  ['stdout', process.stdout],
+  ['stderr', process.stderr],
+])(
+  'takes a log line nobody reads any more on %s for no error, and no other failure',
+  (_, stream) => {
+    expect(() => stream.emit('error', Object.assign(new Error(), { code: 'EPIPE' }))).not.toThrow();
+    expect(() => stream.emit('error', new Error('disk'))).toThrow('disk');
+  },
+);
 
 it('reports a lost process and a preload that throws, until the run ends', () => {
   const opened = window();
@@ -101,8 +121,9 @@ it('reports a lost process and a preload that throws, until the run ends', () =>
   expect(m.capture).not.toHaveBeenCalled();
 });
 
-it('takes the end of a Windows session for a clean end, which a later before-quit leaves', () => {
+it('takes the end of a Windows session for a clean end, sends what waits, and a later before-quit leaves it', () => {
   window().emit('session-end');
+  expect(m.flush).toHaveBeenCalledOnce();
   expect(run()).toBe('clean');
   m.app.emit('before-quit');
   expect(run()).toBe('clean');
