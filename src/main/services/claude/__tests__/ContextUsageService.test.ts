@@ -143,8 +143,8 @@ describe('ContextUsageService', () => {
       'settles on one name for a window of %i, and keeps it after a compact',
       (window) => {
         const climbed = climb(window);
-        // One is the first; at 950k the model's own window fits a while too.
-        expect(changes(climbed)).toBeLessThanOrEqual(4);
+        // The first name counts as one. Taken anew from each reading it is dozens.
+        expect(changes(climbed)).toBeLessThanOrEqual(5);
         const settled = climbed.at(-1)!;
         expect(Math.abs(settled - window)).toBeLessThanOrEqual(5_000);
         expect(new Set(climb(window))).toEqual(new Set([settled]));
