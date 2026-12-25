@@ -712,6 +712,25 @@ describe('scratch files when a restart is cut short', () => {
     expect(activityMonitor.has(taskId)).toBe(false);
   });
 
+  it('go with the task though folders vanish while the rest is made deletable', async () => {
+    before['--bg'] = () => Promise.reject(new Error('no'));
+    await expect(restart()).rejects.toThrow();
+    const [name] = aside();
+    // As a refused `rm` on macOS: its other deletes go on after it has rejected.
+    const refused = Object.assign(new Error('EACCES'), { code: 'EACCES' });
+    vi.spyOn(fs.promises, 'rm').mockRejectedValueOnce(refused);
+    const { readdir } = fs.promises;
+    vi.spyOn(fs.promises, 'readdir').mockImplementation((async (
+      ...args: Parameters<typeof readdir>
+    ) => {
+      const entries = await readdir(...args);
+      if (args[0] === kept(name!)) fs.rmSync(kept(name!, 'notes'), { recursive: true });
+      return entries;
+    }) as typeof readdir);
+    dash.forgetSessionTask(taskId);
+    await vi.waitFor(() => expect(aside()).toEqual([]));
+  });
+
   it('go with the task when it is deleted, read-only folders and an .asar too', async () => {
     writeReadOnly('mod');
     placeAsar(scratch('app.asar'));

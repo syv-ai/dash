@@ -104,7 +104,13 @@ async function makeWritable(dir: string): Promise<number> {
 }
 
 async function makeTreeWritable(dir: string): Promise<void> {
-  await makeWritable(dir);
+  try {
+    await makeWritable(dir);
+  } catch (err) {
+    // A refused `rm` rejects while its other deletes are still under way.
+    if (codeOf(err) === 'ENOENT') return;
+    throw err;
+  }
   for (const entry of await entriesOf(dir)) {
     if (entry.isDirectory()) await makeTreeWritable(path.join(dir, entry.name));
   }
