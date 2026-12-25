@@ -65,6 +65,7 @@ const STATIC_EVENTS = [
   'task:noticeHeld',
   'tokenStats:totals',
   'usage:limit',
+  'usage:rateLimits',
   'wizard:dismiss',
   'wizard:migrated',
   'wizard:show',

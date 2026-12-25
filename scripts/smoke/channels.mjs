@@ -20,6 +20,7 @@ export const CHANNELS = {
   'pty:statusLine': 1,
   'claude:billing': 1,
   'usage:limit': 1,
+  'usage:rateLimits': 1,
   'pty:remoteControlChanged': 1,
   'pty:remoteControlNotice': 1,
   // The update features' state.

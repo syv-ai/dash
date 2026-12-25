@@ -1,8 +1,7 @@
 import type { UsageLimitHit } from '@shared/rateLimits';
-import { mergeRateLimits } from '@shared/rateLimits';
 import { broadcast } from '@main/utils/broadcast';
 import { activityMonitor } from '@main/services/session';
-import { contextUsageService } from '@main/services/claude';
+import { limitReadingsService } from './LimitReadingsService';
 import {
   clearLimit,
   hitLimit,
@@ -32,7 +31,7 @@ class UsageLimitServiceImpl {
   /** A turn ended on `rate_limit`: the hit to notify about, once per hit; null for a repeat. */
   noteRateLimited(ptyId: string, text: string | undefined): UsageLimitHit | null {
     const now = Date.now();
-    const limits = mergeRateLimits(contextUsageService.getAllStatusLine(), now);
+    const limits = limitReadingsService.get() ?? undefined;
     const r = hitLimit(this.state, ptyId, inferLimitHit(text, limits, now), now);
     const changed = r.state.hit !== this.state.hit;
     this.state = r.state;

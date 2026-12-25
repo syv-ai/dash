@@ -4,6 +4,7 @@ const svc = vi.hoisted(() => ({
   activity: vi.fn(),
   statusLine: vi.fn(),
   usageLimit: vi.fn(),
+  rateLimits: vi.fn(),
   sessions: vi.fn(),
   autoUpdate: vi.fn(),
   claudeUpdate: vi.fn(),
@@ -17,7 +18,10 @@ vi.mock('@main/services/session', () => ({
 vi.mock('@main/services/claude', () => ({
   contextUsageService: { getAllStatusLine: svc.statusLine },
 }));
-vi.mock('@main/services/usage', () => ({ usageLimitService: { get: svc.usageLimit } }));
+vi.mock('@main/services/usage', () => ({
+  usageLimitService: { get: svc.usageLimit },
+  limitReadingsService: { get: svc.rateLimits },
+}));
 vi.mock('@main/services/appUpdate', () => ({ autoUpdateService: { getStatus: svc.autoUpdate } }));
 vi.mock('@main/services/claude/update', () => ({
   claudeUpdateService: { getState: svc.claudeUpdate },
@@ -54,6 +58,7 @@ describe('events:snapshot', () => {
     ['pty:activity', svc.activity, { t1: { state: 'busy' } }],
     ['pty:statusLine', svc.statusLine, { t1: { model: 'Opus' } }],
     ['usage:limit', svc.usageLimit, null],
+    ['usage:rateLimits', svc.rateLimits, { sevenDay: { usedPercentage: 4, resetsAt: 9 } }],
     ['session:list', svc.sessions, [{ id: 'abcd1234', cwd: '/p/a' }]],
     ['autoUpdate:status', svc.autoUpdate, { state: 'ready', availableVersion: '0.27.0' }],
     ['claudeUpdate:state', svc.claudeUpdate, { outdated: [] }],

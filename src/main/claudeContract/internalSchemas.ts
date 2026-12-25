@@ -164,12 +164,16 @@ export function checkInstalledPlugins(raw: unknown): DriftFinding[] {
 }
 
 /**
- * Claude Code's state file (`.claude.json`), the part workspace trust reads:
- * each folder's entry in `projects` and its `hasTrustDialogAccepted`. A
- * fresh install may have no `projects` yet.
+ * Claude Code's state file (`.claude.json`), the parts Dash reads:
+ * each folder's entry in `projects` and its `hasTrustDialogAccepted`, for
+ * workspace trust, and whose login the folder holds (`claudeAccount`). A
+ * fresh install may have neither yet.
  */
 const claudeStateSchema = z.looseObject({
   projects: opt(z.record(z.string(), z.unknown())),
+  oauthAccount: z
+    .looseObject({ accountUuid: z.string().nullish(), organizationUuid: z.string().nullish() })
+    .nullish(),
 });
 const claudeStateProjectSchema = z.looseObject({ hasTrustDialogAccepted: opt(z.boolean()) });
 

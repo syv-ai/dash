@@ -1,4 +1,4 @@
-import type { RateLimitInfo, RateLimits } from '@shared/rateLimits';
+import { sameReading, sameWindow, type RateLimitInfo, type RateLimits } from '@shared/rateLimits';
 
 /*
  * Pace, in two parts. The barometer: how fast a usage limit is
@@ -70,8 +70,6 @@ export const MIN_ELAPSED_MS = 15 * MINUTE;
 export const MIN_SPAN_MS = 5 * MINUTE;
 /** A reading this close to the one before it replaces it (bounds the history). */
 export const SAMPLE_GAP_MS = 15_000;
-/** Sessions report the reset time independently; this close is the same window. */
-const SAME_WINDOW_S = 60;
 /** Slower than this (%/h) is not rising. */
 const MIN_RATE = 0.05;
 
@@ -84,7 +82,7 @@ export function recordSample(
 ): LimitHistory {
   const sample = { at: now, pct: info.usedPercentage };
   const last = history?.samples.at(-1);
-  const newWindow = !history || Math.abs(history.resetsAt - info.resetsAt) > SAME_WINDOW_S;
+  const newWindow = !history || !sameWindow(history, info);
   if (newWindow || !last || sample.pct < last.pct) {
     return { resetsAt: info.resetsAt, samples: [sample] };
   }
@@ -96,16 +94,24 @@ export function recordSample(
   return { resetsAt: history.resetsAt, samples: kept };
 }
 
-/** Every limit in `limits` recorded into `histories`; limits not reported keep theirs. */
+/**
+ * Every limit in `limits` recorded into `histories`; limits not reported keep
+ * theirs. A history starts with the first reading other than the one `before`:
+ * that may be one main saved an earlier run, and taken as read now it would make
+ * the next look like a sudden climb.
+ */
 export function recordLimits(
   histories: LimitHistories,
-  limits: RateLimits,
+  { limits, before }: { limits: RateLimits; before: RateLimits | undefined },
   now: number,
 ): LimitHistories {
   const next = { ...histories };
   for (const key of Object.keys(LOOK_BACK_MS) as LimitKey[]) {
     const info = limits[key];
-    if (info) next[key] = recordSample(histories[key], info, now, LOOK_BACK_MS[key]);
+    if (!info) continue;
+    const moved = before && !sameReading(info, before[key]);
+    if (histories[key] || moved)
+      next[key] = recordSample(histories[key], info, now, LOOK_BACK_MS[key]);
   }
   return next;
 }
@@ -150,17 +156,12 @@ export function projectAverage(
   };
 }
 
-/** Each reported limit's pace as of its latest reading. */
-export function limitPaces(histories: LimitHistories, limits: RateLimits): LimitPaces {
+/** Each reported limit's pace at `now`. */
+export function limitPaces(histories: LimitHistories, limits: RateLimits, now: number): LimitPaces {
   const out: LimitPaces = {};
   for (const key of Object.keys(LOOK_BACK_MS) as LimitKey[]) {
     const info = limits[key];
     if (!info) continue;
-    const now = histories[key]?.samples.at(-1)?.at;
-    if (now === undefined) {
-      out[key] = { perHour: null, projection: null };
-      continue;
-    }
     const rate = ratePerHour(histories[key], now, LOOK_BACK_MS[key]);
     out[key] = {
       perHour: rate !== null && rate >= MIN_RATE ? rate : null,

@@ -47,8 +47,8 @@ export function alertThresholds(): Unsubscribe {
       );
     }
 
-    // Rate limits are account-wide: the merged reading (`mergeRateLimits`),
-    // not any one session's snapshot, which can be stale.
+    // Rate limits are account-wide: the account's reading, not any one
+    // session's status line, which can be stale.
     const fh = rateLimits?.fiveHour?.usedPercentage ?? 0;
     fire(
       'global:fiveHour',

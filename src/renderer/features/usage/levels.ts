@@ -26,7 +26,7 @@ export type LevelCell = UsageColumn & { kind: 'level'; pct: number | null; aria:
 /**
  * A limit's column. A window missing from the account's limits is one that
  * isn't running: Claude Code drops a window from its status line once its
- * reset time passes (as `mergeRateLimits` drops an expired reading), and the
+ * reset time passes (as main drops an ended window), and the
  * next message starts a new one. Nothing has been used in it, so it reads
  * 0%, not "—".
  */
