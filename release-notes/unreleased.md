@@ -22,3 +22,4 @@ Lengths count the text as shown, without inline code's backticks. `releaseNotes.
 - **Tasks:** archiving or deleting a task also names what it had left running on its own.
 - **System health:** a process left running shows the ports it listens on, in the popover and in `dashctl`.
 - **Usage:** the Session circle's tooltip says in two sentences how full the context is, and of what.
+- **Usage:** the Session circle's tooltip says how full the context is, and of what.
