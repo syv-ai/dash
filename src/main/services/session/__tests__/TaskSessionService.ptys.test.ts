@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { pinPlatform } from '@shared/__tests__/helpers/platform';
 import type { Task } from '@shared/types';
+import type { DispatchCall } from '../SupervisorService';
 
 // What the PTY registry promises its callers: spawn env, owner, teardown and quit.
 
@@ -19,7 +20,10 @@ const sup = vi.hoisted(() => {
   return {
     DispatchError,
     find: vi.fn(async (): Promise<unknown> => ({ cwd: '/wt/t1', sessionId: 's1', pid: 7 })),
-    dispatch: vi.fn(async (_opts: unknown) => ({ jobId: 'job-new', sessionId: 'sess-new' })),
+    dispatch: vi.fn(async (_opts: unknown, call: DispatchCall) => {
+      call.created?.('job-new');
+      return { jobId: 'job-new', sessionId: 'sess-new' };
+    }),
     stop: vi.fn(async (_jobId: string) => {}),
     remove: vi.fn(async () => {}),
     respawn: vi.fn(async () => {}),
