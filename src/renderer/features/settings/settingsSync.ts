@@ -4,6 +4,7 @@
  * source of truth): read first, and a local toggle made before that read
  * lands wins and is pushed once (`createMainBackedSetting`, race #4).
  */
+import { caught } from '@shared/caught';
 import { defaultEffortFrom } from '@shared/effort';
 import type { MainSettings } from '@shared/mainSettings';
 import { ipc, onSelect, request, shallowEqual, type Unsubscribe } from '@renderer/platform';
@@ -92,7 +93,7 @@ function createMainBackedSetting<T>({
   });
   const readOrNone = read().catch((error: unknown) => {
     // Main could not say: carry on as if it has none, so changes here still reach it.
-    console.warn('[settings] could not read a main-backed setting', error);
+    caught('settings.read', error, 'a main-backed setting was not read');
     return undefined;
   });
   void readOrNone.then((stored) => {

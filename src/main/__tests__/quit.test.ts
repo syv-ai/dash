@@ -42,8 +42,8 @@ it('reports a step that fails, runs the rest with telemetry last, then lets the 
   m.app.emit('before-quit', first);
   await vi.waitFor(() => expect(m.app.quit).toHaveBeenCalledOnce());
   expect(first.preventDefault).toHaveBeenCalledOnce();
-  expect(faults).toHaveBeenCalledWith('quit.control', expect.any(TypeError));
-  expect(m.ran.indexOf('quit.control')).toBeLessThan(m.ran.indexOf('session'));
+  expect(faults).toHaveBeenCalledWith('quit.step', expect.any(TypeError));
+  expect(m.ran.indexOf('quit.step')).toBeLessThan(m.ran.indexOf('session'));
   expect(m.ran.at(-1)).toBe('telemetry');
 
   const second = { preventDefault: vi.fn() };

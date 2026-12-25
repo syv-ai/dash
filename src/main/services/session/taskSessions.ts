@@ -1,3 +1,4 @@
+import { caught } from '@shared/caught';
 import { databaseService } from '@main/db';
 import { tokenStatsService } from '@main/services/claude';
 
@@ -18,7 +19,7 @@ export function noteTaskSession(taskId: string, sessionId: string, transcriptPat
     noted.set(key, transcriptPath ?? noted.get(key));
     if (isNew) void tokenStatsService.recomputeForTask(taskId);
   } catch (err) {
-    console.warn('[taskSessions] recording the session failed:', err);
+    caught('taskSessions.record', err, 'a session was not recorded');
   }
 }
 

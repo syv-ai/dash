@@ -1,5 +1,6 @@
 import { promises as fs } from 'fs';
 import * as path from 'path';
+import { caught } from '@shared/caught';
 import {
   CONTENT_MAX_FILES,
   CONTENT_MAX_MATCHES,
@@ -14,6 +15,7 @@ import { latestPerKey } from '@main/utils/latestPerKey';
 import { gitHost } from './GitHost';
 import { hasGit } from './gitPresence';
 import { listPlainFolder } from './plainFolder';
+import { readRefusal } from './personsFile';
 
 /** git grep's output is cut here; what came before it still lists, as `truncated`. */
 const GREP_MAX_BUFFER = 4 * 1024 * 1024;
@@ -226,7 +228,8 @@ async function readText(abs: string, realRoot: string): Promise<string | null> {
     const bytes = await fs.readFile(real);
     if (bytes.subarray(0, BINARY_SNIFF_BYTES).includes(0)) return null;
     return bytes.toString('utf8');
-  } catch {
+  } catch (err) {
+    caught('contentSearch.read', readRefusal(err));
     return null;
   }
 }

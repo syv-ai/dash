@@ -4,6 +4,7 @@
  * `localStorage` is looked up at call time, so importing a module that uses
  * this reads nothing, and a test's `window.localStorage` is honoured.
  */
+import { caught } from '@shared/caught';
 import type { PersistStorage, StorageValue } from 'zustand/middleware';
 
 /** The part of Web Storage this module needs. */
@@ -39,7 +40,7 @@ let warned = false;
 function dropped(what: string, error: unknown): void {
   if (warned) return;
   warned = true;
-  console.warn(`[storage] could not ${what}; carrying on without it`, error);
+  caught('storage.write', error, `could not ${what}; carrying on without it`);
 }
 
 /** `localStorage` by raw name, never throwing: for an adapter that takes Web Storage. */

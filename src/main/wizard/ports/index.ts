@@ -16,6 +16,7 @@ import { databaseService } from '@main/db';
 import { worktreeService } from '@main/services/worktree';
 import { createTask } from '@main/services/tasks';
 import { toastRenderer } from '@main/utils/toast';
+import { caught } from '@shared/caught';
 import type { WizardFeatureId } from '@shared/wizards';
 
 /** The ports wizard's feature id: its engagements, toasts and dismissal row. */
@@ -155,7 +156,7 @@ function setupPromptOrNone(args: { signals: string[]; guesses: string[] }): stri
     return buildPortsSetupPrompt({ signals: args.signals, guesses: args.guesses });
   } catch (err) {
     // The setup flow still times out on ports.json, and setup can be re-run.
-    console.error('[ports] migrate initial-prompt build failed', err);
+    caught('wizard.portsPrompt', err, 'the setup prompt was not built');
     return undefined;
   }
 }

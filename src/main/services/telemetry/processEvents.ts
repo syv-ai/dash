@@ -1,8 +1,14 @@
 import type { App } from 'electron';
 import { caught } from '@shared/caught';
 import type { TelemetryService } from './TelemetryService';
+import type { TelemetryEvent } from './telemetryEvent';
 
-const CHILD_KINDS: Readonly<Record<string, string>> = { GPU: 'gpu', Utility: 'utility' };
+type ProcessGone = TelemetryEvent<'process_gone'>['properties'];
+
+const CHILD_KINDS: Readonly<Record<string, ProcessGone['kind']>> = {
+  GPU: 'gpu',
+  Utility: 'utility',
+};
 
 /**
  * Follow this run to its end, for what ends without an error reaching any
@@ -18,10 +24,10 @@ export function followRun(
     'captureProcessGone' | 'isEnding' | 'noteQuitting' | 'noteSessionEnd'
   >,
 ): void {
-  const gone = (kind: string, reason: string) => {
+  const gone = (kind: ProcessGone['kind'], reason: ProcessGone['reason'] | 'clean-exit') => {
     if (reason === 'clean-exit' || telemetry.isEnding()) return;
-    console.error(`[processEvents] ${kind} process gone: ${reason}`);
-    telemetry.captureProcessGone(kind, reason);
+    console.info(`[processEvents] ${kind} process gone: ${reason}`);
+    telemetry.captureProcessGone({ kind, reason });
   };
   app.on('render-process-gone', (_event, _contents, { reason }) => gone('renderer', reason));
   app.on('child-process-gone', (_event, { type, reason }) =>

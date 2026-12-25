@@ -3,6 +3,7 @@ import { broadcast } from '@main/utils/broadcast';
 import { databaseService, type TokenStatsRead } from '@main/db';
 import { aggregateTokenStats } from './taskTokenAggregator';
 import { sessionTranscriptsIn, taskTranscriptDirs } from './taskTranscripts';
+import { caught, caughtAs } from '@shared/caught';
 import type { TokenStatsRollup } from '@shared/tokenStats';
 
 /**
@@ -84,7 +85,7 @@ class TokenStatsServiceImpl {
       for (const { sessionId } of sessions) {
         const { main, nested } = await sessionTranscriptsIn(dir, sessionId);
         for (const file of [main, ...nested]) {
-          const stat = await fs.promises.stat(file).catch(() => null);
+          const stat = await fs.promises.stat(file).catch(caughtAs('tokenStats.stat', null));
           if (stat && stat.mtimeMs + mtimeLagMs(stat.mtimeMs) >= readAt) return true;
         }
       }
@@ -121,7 +122,7 @@ class TokenStatsServiceImpl {
       if (totals) broadcast('tokenStats:totals', { taskId, ...totals });
     } catch (err) {
       if (this.stopped) return;
-      console.warn('[TokenStatsService] recomputeForTask failed', { taskId, err });
+      caught('tokenStats.recompute', err, `task ${taskId} keeps its last totals`);
     }
   }
 }

@@ -1,3 +1,4 @@
+import { caught } from '@shared/caught';
 import { sessionContract } from '@shared/ipc/contracts';
 import { implement } from './implement';
 import { ptyRegistry, supervisorService, taskSessionService } from '@main/services/session';
@@ -19,7 +20,7 @@ export function registerSessionIpc(): void {
     },
     'session:remove': async (_event, jobId) => {
       await ptyRegistry.kill(sessionPtyId(jobId));
-      await supervisorService.stop(jobId).catch(() => {});
+      await supervisorService.stop(jobId).catch((err: unknown) => caught('sessionIpc.stop', err));
       await supervisorService.remove(jobId);
     },
     'session:adopt': (_event, args) => adoptSession(args.projectId, args.jobId),

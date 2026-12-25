@@ -63,7 +63,7 @@ describe('storage', () => {
   });
 
   it('set swallows a quota error and says so once', () => {
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const fault = vi.spyOn(console, 'error').mockImplementation(() => {});
     installLocalStorage({
       getItem: () => null,
       setItem: () => {
@@ -76,7 +76,7 @@ describe('storage', () => {
     expect(() => storage.set(count, 1)).not.toThrow();
     expect(() => storage.set(count, 2)).not.toThrow();
     expect(() => storage.remove(count)).not.toThrow();
-    expect(warn).toHaveBeenCalledTimes(1);
+    expect(fault).toHaveBeenCalledTimes(1);
   });
 
   it('works without a window, in memory', () => {

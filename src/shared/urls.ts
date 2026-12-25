@@ -75,13 +75,9 @@ export function parseAdoRemote(
  * lowercase, no trailing slash; null when it isn't an https URL.
  */
 export function adoOrganizationKey(url: string): string | null {
-  try {
-    const parsed = new URL(url.trim());
-    if (parsed.protocol !== 'https:') return null;
-    return `${parsed.origin}${trimEnd(parsed.pathname, '/')}`.toLowerCase();
-  } catch {
-    return null;
-  }
+  const parsed = URL.parse(url.trim());
+  if (parsed?.protocol !== 'https:') return null;
+  return `${parsed.origin}${trimEnd(parsed.pathname, '/')}`.toLowerCase();
 }
 
 /** decodeURIComponent that returns the input unchanged on malformed escapes. */

@@ -2,6 +2,7 @@
  * What the project dialogs read from main, keyed by what they show it for:
  * a reply for another project, path or opening lands under its own key.
  */
+import { caughtAs } from '@shared/caught';
 import type { PathFacts } from '@shared/pathFacts';
 import type { TabChoices } from '@shared/sidebarTabs';
 import type { Task } from '@shared/types';
@@ -82,7 +83,7 @@ export const remoteBranchTasks = createResource<
         ipc()
           .invoke('git:remoteBranchExists', { cwd: t.path, branch: t.branch })
           .then((res) => (res.success && res.data ? t.id : null))
-          .catch(() => null),
+          .catch(caughtAs('projects.remoteBranch', null)),
       ),
     );
     return found.filter((id): id is string => id !== null);

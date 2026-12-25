@@ -1,39 +1,39 @@
-import { isAborted, setFaultSink } from '@shared/caught';
+import { caught, isAborted, setFaultSink, TakenErrors } from '@shared/caught';
 import { errorParts, type RendererErrorReport } from '@shared/telemetry';
+import type { EventArgs, RendererEventName, RendererEvents } from '@shared/telemetryEvents';
 import { ipc } from './ipc';
 
 /**
  * Renderer analytics: forwards an event to main, which owns the PostHog
- * client, the opt-out and the allowlist (telemetryIpc's renderer list,
- * docs/telemetry.md). Fire and forget; never throws.
+ * client and the opt-out (docs/telemetry.md). Fire and forget; never throws.
  */
-export function track(event: string, properties?: Record<string, string | number | boolean>): void {
+export function track<E extends RendererEventName>(
+  event: E,
+  ...[properties]: EventArgs<RendererEvents[E]>
+): void {
   try {
     void ipc()
       .invoke('telemetry:capture', event, properties)
-      .catch(() => {});
+      .catch((err: unknown) => caught('telemetry.track', err));
   } catch {
     // No bridge (gallery, tests): nothing to send.
   }
 }
 
-/** The errors reported already: one caught, then rethrown, comes by twice. */
-const reported = new WeakSet<object>();
+/** A report that failed is only logged: `caught` would report it, and fail again. */
+const unsent = (err: unknown): void => console.info('[telemetry] a report was not sent:', err);
+
+const reported = new TakenErrors();
 
 /** Send what may leave Dash of an error (`errorParts`, never its message) to main for
  *  PostHog error tracking; `source` is where it was caught, a name written in the code. */
 export function reportError(source: string, error: unknown): void {
   try {
-    if (typeof error === 'object' && error !== null) {
-      if (reported.has(error)) return;
-      reported.add(error);
-    }
+    if (!reported.take(error)) return;
     const report: RendererErrorReport = { source, ...errorParts(error) };
-    void ipc()
-      .invoke('telemetry:exception', report)
-      .catch(() => {});
-  } catch {
-    // No bridge: nothing to send.
+    void ipc().invoke('telemetry:exception', report).catch(unsent);
+  } catch (err) {
+    unsent(err);
   }
 }
 

@@ -18,6 +18,7 @@ import {
 } from './configureValues';
 import { LocalDefaultsForm } from './LocalDefaultsForm';
 import { problemOf, request, toast, useResource, type Problem } from '@renderer/platform';
+import { trackHiddenTabs } from '@renderer/features/tasks';
 import { knownBranches } from '@renderer/state/projects';
 import {
   nextOpening,
@@ -104,7 +105,10 @@ function ProjectSettingsForm({
         toast.failure('Couldn’t save your own project settings', error);
         return;
       }
-      if (own.sidebarTabs) projectSidebarTabs.set(project.path, own.sidebarTabs);
+      if (own.sidebarTabs) {
+        projectSidebarTabs.set(project.path, own.sidebarTabs);
+        trackHiddenTabs('project', loadedLocal?.sidebarTabs ?? {}, own.sidebarTabs);
+      }
       toast.success('Project settings saved');
       close();
     } finally {

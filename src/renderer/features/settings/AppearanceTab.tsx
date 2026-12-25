@@ -6,6 +6,7 @@ import {
   TERMINAL_FONTS,
   resolveTerminalFontValue,
 } from '@renderer/features/terminal';
+import { trackHiddenTabs } from '@renderer/features/tasks';
 import { SidebarTabRows } from '@renderer/features/tasks/views';
 import { useSettings } from '@renderer/state/settings';
 import { Select } from '@renderer/ui/primitives';
@@ -52,7 +53,11 @@ export function AppearanceTab() {
       >
         <SidebarTabRows
           value={sidebarTabs}
-          onPick={(tab, choice) => setSidebarTabs(withTabChoice(sidebarTabs, tab, choice))}
+          onPick={(tab, choice) => {
+            const next = withTabChoice(sidebarTabs, tab, choice);
+            setSidebarTabs(next);
+            trackHiddenTabs('app', sidebarTabs, next);
+          }}
         />
       </FormSection>
 

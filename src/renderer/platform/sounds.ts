@@ -1,3 +1,4 @@
+import { caught } from '@shared/caught';
 import chimeUrl from '@renderer/assets/sounds/chime.wav';
 import cashUrl from '@renderer/assets/sounds/cash.wav';
 import pingUrl from '@renderer/assets/sounds/ping.wav';
@@ -60,7 +61,7 @@ function playUrl(url: string): void {
     cache.set(url, audio);
   }
   audio.currentTime = 0;
-  audio.play().catch(() => {});
+  audio.play().catch((err: unknown) => caught('sounds.play', err));
 }
 
 export function playPeonSound(event: PeonEvent): void {

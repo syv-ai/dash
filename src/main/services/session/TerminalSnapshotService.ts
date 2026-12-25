@@ -1,6 +1,7 @@
 import * as path from 'path';
 import * as fs from 'fs';
 import { app } from 'electron';
+import { caught } from '@shared/caught';
 import type { TerminalSnapshot } from '@shared/pty';
 
 const MAX_SNAPSHOT_SIZE = 8 * 1024 * 1024; // 8MB per snapshot
@@ -46,7 +47,8 @@ class TerminalSnapshotServiceImpl {
       const snapshot = JSON.parse(data) as TerminalSnapshot;
       if (snapshot.version !== 1) return null;
       return snapshot;
-    } catch {
+    } catch (err) {
+      caught('terminalSnapshot.read', err);
       return null;
     }
   }
@@ -84,8 +86,9 @@ class TerminalSnapshotServiceImpl {
         fs.unlinkSync(oldest.path);
         totalSize -= oldest.size;
       }
-    } catch {
+    } catch (err) {
       // Best effort
+      caught('terminalSnapshot.prune', err);
     }
   }
 }

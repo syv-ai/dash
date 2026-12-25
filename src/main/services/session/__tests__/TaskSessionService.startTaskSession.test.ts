@@ -404,8 +404,8 @@ describe('startTaskSession', () => {
       sup.launchOf.mockReset();
     });
 
-    it('is left to another Dash whose file it starts on, with one warning however often it starts', async () => {
-      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    it('is left to another Dash whose file it starts on, with one notice however often it starts', async () => {
+      const info = vi.spyOn(console, 'info').mockImplementation(() => {});
       seed({ jobId: 'job-theirs' });
       for (let i = 0; i < 2; i++) {
         sup.launchOf.mockResolvedValueOnce({
@@ -417,7 +417,7 @@ describe('startTaskSession', () => {
       }
       expect(sup.stop).not.toHaveBeenCalled();
       expect(sup.dispatch).not.toHaveBeenCalled();
-      expect(warn.mock.calls.filter(([m]) => String(m).includes('job-theirs'))).toHaveLength(1);
+      expect(info.mock.calls.filter(([m]) => String(m).includes('job-theirs'))).toHaveLength(1);
     });
 
     it('is kept in a permission mode Dash has no name for, which no replacement may widen', async () => {

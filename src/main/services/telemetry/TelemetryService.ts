@@ -14,18 +14,25 @@ import {
   sourceName,
   type ExceptionContext,
 } from './exceptionReport';
+import { caught, TakenErrors } from '@shared/caught';
+import type { IpcErrorCode } from '@shared/ipcResponse';
 import { errorParts, type ErrorParts } from '@shared/telemetry';
+import { bootBucket, countBucket, minutesBucket } from '@shared/telemetryBuckets';
 import type { DriftReport } from '@main/claudeContract/types';
 import { claudeVersionFor } from '@main/claudeContract/claudeVersions';
-import { bootBucket, countBucket, minutesBucket } from './telemetryBuckets';
 import { UsageLedger, type UsageLedgerState } from './usageLedger';
-import { ALLOWED_PROPERTIES, installedUpdate, type TelemetryEventName } from './telemetryEvent';
+import {
+  checkedProperties,
+  dailyKey,
+  installedUpdate,
+  type TelemetryEvent,
+  type TelemetryEventArgs,
+  type TelemetryEventName,
+} from './telemetryEvent';
 
 const POSTHOG_KEY = 'phc_zEKzF3cpq9lpt1x3ONeDemYkilhWjC1XgZSGN6AyX01';
 const POSTHOG_HOST = 'https://eu.i.posthog.com';
 const CONFIG_FILE = 'telemetry.json';
-const MAX_STRING_LENGTH = 100;
-const MAX_NUMBER = 1_000_000;
 /** Dash runs for days; the daily-active check runs this often, not only at launch. */
 const DAILY_CHECK_MS = 60 * 60 * 1000;
 /** Quit waits this long for queued events (main.ts's safety net is 8 s). */
@@ -38,9 +45,8 @@ const SNAPSHOT_DELAY_MS = 5 * 60_000;
 interface TelemetryConfig {
   instanceId: string;
   enabled: boolean;
-  lastActiveDate: string | null;
-  /** The day `usage_snapshot` last went (UTC date). */
-  lastSnapshotDate?: string | null;
+  /** The events of a day that go once in it, by `dailyKey` (UTC date). */
+  sentToday?: { date: string; keys: string[] };
   /** Active minutes and peak busy sessions (UsageLedger), saved as they change. */
   usage?: UsageLedgerState;
   /** The Dash version of the last launch, for `app_update_installed`. */
@@ -82,8 +88,11 @@ const faultLines = ({ name, code = '', frames, cause }: ErrorParts): string[] =>
   ...(cause ? faultLines(cause) : []),
 ];
 
+/** Telemetry that failed is only logged: `caught` would report it here, and fail again. */
+const unsent = (err: unknown): void => console.info('[telemetry] not sent:', err);
+
 /**
- * PostHog for main: the client, the opt-out, the allowlists, the daily
+ * PostHog for main: the client, the opt-out, the daily
  * usage reports and their timers (docs/telemetry.md).
  *
  * @internal exported for its tests; the app uses `telemetryService`.
@@ -104,14 +113,11 @@ export class TelemetryService {
   private liveSessions = 0;
   /** `app_started` waits for the first window (`captureStarted`). */
   private startPending = false;
-  /** `captureDaily` keys sent, by day. */
-  private readonly dailySent = new Set<string>();
   /** One report per error an hour, 30 in all: with no message in it, a repeat says nothing new. */
   private readonly exceptions = new ErrorThrottle({ windowMs: 60 * 60_000, maxPerHour: 30 });
   /** Apart from `exceptions`, so calls that are refused don't use up the faults' hour. */
   private readonly ipcFailures = new ErrorThrottle({ windowMs: 60_000, maxPerHour: 30 });
-  /** The errors reported already: one caught, then rethrown, comes by twice. */
-  private readonly reported = new WeakSet<object>();
+  private readonly reported = new TakenErrors();
 
   constructor(deps: TelemetryServiceDeps = {}) {
     this.createClient = deps.createClient ?? createPostHogClient;
@@ -144,41 +150,52 @@ export class TelemetryService {
         const from = lastVersion ? { from_version: lastVersion } : {};
         this.capture('app_ended_uncleanly', { phase: lastRun, ...from });
       }
-    } catch {
+    } catch (err) {
       // Telemetry must never crash the app
+      caught('telemetry.initialize', err);
     }
   }
 
-  /** Queue an event; true when it was queued (telemetry on). */
-  capture(event: TelemetryEventName, properties?: Record<string, unknown>): boolean {
+  /** Queue an event; true when it was queued (telemetry on, and one that goes once
+   *  a day not sent in this one). One off its schema is a fault of Dash's,
+   *  told with telemetry off too, and isn't sent. */
+  capture<E extends TelemetryEventName>(event: E, ...[properties]: TelemetryEventArgs<E>): boolean {
     try {
+      const checked = checkedProperties(event, properties ?? {});
+      if ('fault' in checked) {
+        caught('telemetry.capture', checked.fault, event);
+        return false;
+      }
       if (!this.client || !this.config || !this.isEnabled()) return false;
-
-      const sanitized = this.sanitizeProperties(properties);
-      const baseProps = this.getBaseProperties();
-
+      const daily = dailyKey(event, checked.sent);
+      const date = today();
+      const keys = this.config.sentToday?.date === date ? this.config.sentToday.keys : [];
+      if (daily && keys.includes(daily)) return false;
       this.client.capture({
         distinctId: this.config.instanceId,
         event,
-        properties: { ...baseProps, ...sanitized },
+        properties: { ...this.getBaseProperties(), ...checked.sent },
       });
+      if (daily) {
+        this.config.sentToday = { date, keys: [...keys, daily] };
+        this.writeConfig(this.config);
+      }
       return true;
-    } catch {
-      // Silently swallow
+    } catch (err) {
+      unsent(err);
       return false;
     }
   }
 
-  /** An error as PostHog's `$exception`, once per error object: only what
+  /** An error as PostHog's `$exception`, once per fault (`TakenErrors`): only what
    *  `errorParts` takes from it is sent, never its message. */
   captureException(error: unknown, context: ExceptionContext): boolean {
     try {
-      if (typeof error === 'object' && error !== null) {
-        if (this.reported.has(error)) return false;
-        if (this.client) this.reported.add(error);
-      }
+      // Taken only once there is a client: telemetry may be turned on later.
+      if (this.client && !this.reported.take(error)) return false;
       return this.captureReport(errorParts(error), context);
-    } catch {
+    } catch (err) {
+      unsent(err);
       return false;
     }
   }
@@ -192,12 +209,14 @@ export class TelemetryService {
       const value = reportValue(named, parts.code);
       const key = [value, ...faultLines(parts)].join('\n');
       if (!this.exceptions.allow(key, Date.now())) return false;
+      const own = Object.entries({ ...named, error_code: parts.code });
       this.client.captureException(sentError(parts, value), this.config.instanceId, {
         ...this.getBaseProperties(),
-        ...this.sanitizeProperties({ ...named, error_code: parts.code }),
+        ...Object.fromEntries(own.filter(([, given]) => given !== undefined)),
       });
       return true;
-    } catch {
+    } catch (err) {
+      unsent(err);
       return false;
     }
   }
@@ -209,11 +228,11 @@ export class TelemetryService {
    */
   captureUncaught(error: unknown, source: string): void {
     if (!this.captureException(error, { source, severity: 'error' })) return;
-    this.client?.flush().catch(() => {});
+    this.client?.flush().catch(unsent);
   }
 
   /** A process of Dash's that ended without an error, by Electron's own words for it. */
-  captureProcessGone(kind: string, reason: string): boolean {
+  captureProcessGone({ kind, reason }: TelemetryEvent<'process_gone'>['properties']): boolean {
     if (!this.exceptions.allow(`process:${kind}:${reason}`, Date.now())) return false;
     return this.capture('process_gone', { kind, reason });
   }
@@ -226,21 +245,8 @@ export class TelemetryService {
     this.capture('app_started', { boot_duration_bucket: bootBucket(bootMs) });
   }
 
-  /** At most once a day per `key` (in memory: a restart may send it again). */
-  captureDaily(
-    key: string,
-    event: TelemetryEventName,
-    properties?: Record<string, unknown>,
-  ): boolean {
-    const dayKey = `${today()}:${key}`;
-    if (this.dailySent.has(dayKey)) return false;
-    const sent = this.capture(event, properties);
-    if (sent) this.dailySent.add(dayKey);
-    return sent;
-  }
-
   /** An IPC handler that answered with a failure: its channel and error code, no message. */
-  captureIpcFailure(channel: string, errorCode: string): boolean {
+  captureIpcFailure(channel: string, errorCode: IpcErrorCode): boolean {
     if (!this.ipcFailures.allow(`${channel}:${errorCode}`, Date.now())) return false;
     return this.capture('ipc_failed', { channel, error_code: errorCode });
   }
@@ -253,7 +259,7 @@ export class TelemetryService {
       claude_version: report.claudeVersion,
       source: report.source,
       kind: report.kind,
-      field_path: report.path,
+      field_path: report.path.slice(0, 100),
     });
   }
 
@@ -271,8 +277,9 @@ export class TelemetryService {
       if (!this.client || !this.config) return;
       this.liveSessions = counts.live;
       if (this.usage.noteBusy(counts.busy, today())) this.saveUsage();
-    } catch {
+    } catch (err) {
       // Telemetry must never crash the app
+      caught('telemetry.noteSessions', err);
     }
   }
 
@@ -286,7 +293,7 @@ export class TelemetryService {
    *  none failed. What is queued goes out if there is still time. */
   noteSessionEnd(): void {
     this.markRun('clean');
-    this.client?.flush().catch(() => {});
+    this.client?.flush().catch(unsent);
   }
 
   /** Whether Dash is on its way out, and ends its own processes. */
@@ -305,7 +312,8 @@ export class TelemetryService {
       if (!this.client || !this.config) return;
 
       if (this.isEnabled()) {
-        const duration = Date.now() - this.startTime;
+        // Not below zero, for a clock set back meanwhile.
+        const duration = Math.max(0, Date.now() - this.startTime);
         this.capture('app_session', { session_duration_ms: duration });
         this.capture('app_closed');
       }
@@ -313,8 +321,8 @@ export class TelemetryService {
       this.stopTimers();
       await this.client.shutdown(SHUTDOWN_TIMEOUT_MS);
       this.client = null;
-    } catch {
-      // Silently swallow
+    } catch (err) {
+      unsent(err);
     }
   }
 
@@ -347,11 +355,11 @@ export class TelemetryService {
         this.start();
       } else if (!enabled && this.client) {
         this.stopTimers();
-        this.client.shutdown().catch(() => {});
+        this.client.shutdown().catch(unsent);
         this.client = null;
       }
-    } catch {
-      // Silently swallow
+    } catch (err) {
+      caught('telemetry.setEnabled', err);
     }
   }
 
@@ -403,15 +411,15 @@ export class TelemetryService {
       if (fs.existsSync(configPath)) {
         return JSON.parse(fs.readFileSync(configPath, 'utf-8'));
       }
-    } catch {
+    } catch (err) {
       // Corrupted config — regenerate
+      caught('telemetry.readConfig', err);
     }
 
     const config: TelemetryConfig = {
       instanceId: crypto.randomUUID(),
       // A dev run (its own Dash-dev folder) sends nothing unless turned on.
       enabled: this.isPackaged(),
-      lastActiveDate: null,
     };
     this.writeConfig(config);
     return config;
@@ -423,8 +431,8 @@ export class TelemetryService {
     if (this.realData() !== 'off') return;
     try {
       writeFileAtomic(this.getConfigPath(), JSON.stringify(config, null, 2));
-    } catch {
-      // Best effort
+    } catch (err) {
+      caught('telemetry.writeConfig', err);
     }
   }
 
@@ -439,49 +447,23 @@ export class TelemetryService {
     };
   }
 
-  private sanitizeProperties(props?: Record<string, unknown>): Record<string, unknown> {
-    if (!props) return {};
-
-    const result: Record<string, unknown> = {};
-    for (const [key, value] of Object.entries(props)) {
-      if (!ALLOWED_PROPERTIES.has(key)) continue;
-
-      if (typeof value === 'string') {
-        result[key] = value.slice(0, MAX_STRING_LENGTH);
-      } else if (typeof value === 'number') {
-        result[key] = Math.min(Math.max(value, 0), MAX_NUMBER);
-      } else if (typeof value === 'boolean') {
-        result[key] = value;
-      }
-      // Objects and other types are dropped
-    }
-    return result;
-  }
-
-  /** The first check of a day. `active_minutes_bucket` is the last closed
-   *  day's, read from the saved ledger, so a day that ended in a crash counts. */
+  /** `active_minutes_bucket` is the last closed day's, read from the saved
+   *  ledger, so a day that ended in a crash counts. */
   private checkDailyActiveUser(): void {
-    if (!this.config) return;
     const date = today();
-    if (this.config.lastActiveDate === date) return;
-
-    this.config.lastActiveDate = date;
     this.usage.rollTo(date);
-    this.saveUsage();
-
     const closed = this.usage.finished;
-    this.capture('daily_active_user', {
+    const sent = this.capture('daily_active_user', {
       date,
       ...(closed ? { active_minutes_bucket: minutesBucket(closed.activeMinutes) } : {}),
     });
+    if (sent) this.saveUsage();
   }
 
-  /** At most once a day: what Dash holds now and the last closed day's peak of busy sessions. */
+  /** What Dash holds now, and the last closed day's peak of busy sessions. */
   private checkUsageSnapshot(): void {
     try {
-      if (!this.config || !this.usageSource) return;
-      const date = today();
-      if (this.config.lastSnapshotDate === date) return;
+      if (!this.usageSource) return;
       const { projects, openTasks } = this.usageSource.counts();
       const closed = this.usage.finished;
       const sent = this.capture('usage_snapshot', {
@@ -491,11 +473,11 @@ export class TelemetryService {
         ...(closed ? { peak_busy_sessions: countBucket(closed.peakBusy) } : {}),
       });
       if (!sent) return;
-      this.config.lastSnapshotDate = date;
       this.usage.clearFinished();
       this.saveUsage();
-    } catch {
+    } catch (err) {
       // Telemetry must never crash the app
+      caught('telemetry.usageSnapshot', err);
     }
   }
 
@@ -504,8 +486,9 @@ export class TelemetryService {
       if (!this.config || !this.usageSource?.isForeground()) return;
       this.usage.addActiveMinute(today());
       this.saveUsage();
-    } catch {
+    } catch (err) {
       // Telemetry must never crash the app
+      caught('telemetry.activeMinute', err);
     }
   }
 

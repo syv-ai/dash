@@ -155,6 +155,7 @@ export function AgentView({
               project &&
               scope && (
                 <MemoryPane
+                  surface="task"
                   projectId={project.id}
                   projectPath={project.path}
                   memory={memory}

@@ -65,6 +65,8 @@ describe('updateErrorCode', () => {
   it('keeps an identifier-shaped code and drops anything else', () => {
     expect(updateErrorCode({ code: 'ENOTFOUND' })).toBe('ENOTFOUND');
     expect(updateErrorCode({ code: '/Users/me/Library/x' })).toBe('unknown');
+    expect(updateErrorCode({ code: 'HTTP_ERROR_404' })).toBe('HTTP_ERROR_404');
+    expect(updateErrorCode({ code: 'feature-acme-login' })).toBe('unknown');
     expect(updateErrorCode({ code: 42 })).toBe('unknown');
     expect(updateErrorCode('boom')).toBe('unknown');
   });

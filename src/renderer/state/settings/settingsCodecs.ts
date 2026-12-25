@@ -1,3 +1,5 @@
+import { caught } from '@shared/caught';
+
 /** A codec maps a typed setting value to/from its stored string form.
  *  `decode` receives null when the key is absent and must return a default. */
 export interface Codec<T> {
@@ -46,7 +48,8 @@ export function stringSet(): Codec<Set<string>> {
         return Array.isArray(arr)
           ? new Set(arr.filter((x): x is string => typeof x === 'string'))
           : new Set();
-      } catch {
+      } catch (err) {
+        caught('settingsCodecs.stringSet', err);
         return new Set();
       }
     },

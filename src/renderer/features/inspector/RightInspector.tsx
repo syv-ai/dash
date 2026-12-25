@@ -54,7 +54,7 @@ import { AgentView } from '@renderer/features/agent/views';
 import { IssuesView } from '@renderer/features/issues/views';
 import { selectIssueKind } from '@renderer/features/issues';
 import { cn } from '@renderer/lib';
-import { clock, track, useSettledTrack } from '@renderer/platform';
+import { clock, track, useDailyReport, useSettledReport } from '@renderer/platform';
 import { commentScope, useNotesOnScreen } from '@renderer/features/comments';
 import { EditorGroups } from '@renderer/features/editor/views';
 import { useEditorWorkspace } from '@renderer/features/editor/browser';
@@ -206,10 +206,8 @@ export function RightInspector({
   const editorMounted = diff !== null;
   // Going narrow, the expanded layout holds until the ease ends.
   const expanded = (expandedProp || holdsSplit(motion)) && editorMounted;
-  useSettledTrack(
-    'sidebar_mode_changed',
-    'mode',
-    railed ? 'rail' : expandedProp ? 'expanded' : 'narrow',
+  useSettledReport(railed ? 'rail' : expandedProp ? 'expanded' : 'narrow', (mode) =>
+    track('sidebar_mode_changed', { mode }),
   );
   // Files' scope: the user's pick for this task, else the changes when its
   // status first loads with any, else all files. Taken once, so the tree
@@ -267,6 +265,9 @@ export function RightInspector({
   const { review, openFile, pickTab, syncLinks } = nav;
   const { mode } = review;
   const reviewing = mode !== null;
+  // Review mode's tabs are its own, whatever they share a name with.
+  const tabOnShow = railed || reviewing || !isNormalView(sidebarView) ? null : sidebarView;
+  useDailyReport(tabOnShow, (tab) => track('sidebar_tab_shown', { tab }));
   const tally = useReviewTally(task.id, review.review);
 
   // The collapsed sidebar's rail: the pick, then show.

@@ -1,5 +1,6 @@
 import { errorText } from '@renderer/lib';
 import { create } from 'zustand';
+import { caught } from '@shared/caught';
 import type { DiffComment, DiffCommentKind } from '@shared/diffComments';
 import type {
   PrProvider,
@@ -288,8 +289,9 @@ export const useReviewSession = create<ReviewSessionState>((set, get) => {
             void saveSummary(taskId, provider, number, mine, theirs?.updatedAt ?? '');
           },
         });
-      } catch {
+      } catch (err) {
         /* stays as typed; the next edit saves again */
+        caught('reviewSession.saveSummary', err);
       }
     };
     return summarySaves.run(key, write);
@@ -312,8 +314,9 @@ export const useReviewSession = create<ReviewSessionState>((set, get) => {
         summaryBase.set(key, resp.data?.updatedAt ?? '');
         loaded.summaries.add(key);
       }
-    } catch {
+    } catch (err) {
       /* stays as it was */
+      caught('reviewSession.loadSummary', err);
     }
   };
 
@@ -361,8 +364,9 @@ export const useReviewSession = create<ReviewSessionState>((set, get) => {
           set({ viewed: { ...get().viewed, [key]: resp.data } });
           loaded.viewed.add(key);
         }
-      } catch {
+      } catch (err) {
         /* stays as it was */
+        caught('reviewSession.loadViewed', err);
       }
     },
 

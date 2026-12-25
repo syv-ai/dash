@@ -64,7 +64,7 @@ import {
 import type { WorkspaceSessionConfig } from '@shared/workspaceConfig';
 import type { RendererSleepReason } from '@shared/pty';
 import { sessionPtyId } from '@shared/ptyIds';
-import { ExpectedError } from '@shared/caught';
+import { caught, ExpectedError } from '@shared/caught';
 
 /** What a task with Dash access needs in its session (control/taskAccess builds it). */
 export interface SessionAccess {
@@ -136,7 +136,7 @@ export class TaskSettingsError extends IpcError {
  */
 function supportsDenyInsteadOfPrompting(): boolean {
   if (isClaudeVersionAtLeast(2, 1, 319)) return true;
-  console.warn('[taskSessions] deny instead of prompting needs Claude Code 2.1.319 or later');
+  console.info('[taskSessions] deny instead of prompting needs Claude Code 2.1.319 or later');
   return false;
 }
 
@@ -186,7 +186,7 @@ function projectSessionConfig(task: { projectId: string }): WorkspaceSessionConf
     const project = databaseService.getProject(task.projectId);
     return project ? loadWorkspaceConfig(project.path)?.session : undefined;
   } catch (err) {
-    console.warn('[taskSessions] could not read the project session config:', err);
+    caught('taskSessions.projectConfig', err, "the project's session config was not read");
     return undefined;
   }
 }
@@ -243,11 +243,13 @@ function unwantedError(taskId: string, signal: AbortSignal): Error {
 async function reapIfClosed(taskId: string, jobId: string): Promise<void> {
   const task = databaseService.getTask(taskId);
   if (task && !databaseService.isTaskShelved(task)) return;
-  await supervisorService.stop(jobId).catch(() => {});
+  await supervisorService.stop(jobId).catch((err: unknown) => caught('taskSessions.reapStop', err));
   if (task) {
     databaseService.markTaskSessionStopped(taskId);
   } else {
-    await supervisorService.remove(jobId).catch(() => {});
+    await supervisorService
+      .remove(jobId)
+      .catch((err: unknown) => caught('taskSessions.reapRemove', err));
   }
   throw new SupersededStartError(taskId);
 }
@@ -258,14 +260,18 @@ async function reapIfClosed(taskId: string, jobId: string): Promise<void> {
  * it throws, and the job stays, stopped, with them in its folder.
  */
 async function retireJob(taskId: string, jobId: string, call: CliCall = {}): Promise<void> {
-  await supervisorService.stop(jobId, call).catch(() => {});
+  await supervisorService
+    .stop(jobId, call)
+    .catch((err: unknown) => caught('taskSessions.retireStop', err));
   // A stop the deadline cut short leaves the job running, on its files.
   call.signal?.throwIfAborted();
   // A task deleted meanwhile has no next job.
   if (databaseService.getTask(taskId)) await setScratchAside(taskId, jobId, call.signal);
   // Past the deadline the job stays the task's, and may be woken: its next start gives the files back.
   call.signal?.throwIfAborted();
-  await supervisorService.remove(jobId, call).catch(() => {});
+  await supervisorService
+    .remove(jobId, call)
+    .catch((err: unknown) => caught('taskSessions.retireRemove', err));
 }
 
 const TRUST_POLL_MS = 500;
@@ -432,7 +438,7 @@ export class TaskSessionService {
     try {
       tasks = databaseService.getTasksWithSessions().filter((task) => !task.shelved);
     } catch (err) {
-      console.error('[taskSessions] task lookup failed:', err);
+      caught('taskSessions.tasks', err, 'the tasks were not read');
     }
     for (const task of tasks) this.refreshSettings(task.id);
   }
@@ -484,7 +490,7 @@ export class TaskSessionService {
       this.writeSettingsFor({ ...task, cwd: task.path, taskEnv: taskEnv.env });
       return true;
     } catch (err) {
-      console.error(`[taskSessions] settings file for task ${taskId} failed:`, err);
+      caught('taskSessions.refreshSettings', err, `task ${taskId}'s settings file was not written`);
       return false;
     }
   }
@@ -508,7 +514,7 @@ export class TaskSessionService {
     const keep = (why: string) => {
       if (this.warnedJobs.has(jobId)) return null;
       this.warnedJobs.add(jobId);
-      console.warn(`[taskSessions] job ${jobId} keeps running without Dash's hooks: ${why}`);
+      console.info(`[taskSessions] job ${jobId} keeps running without Dash's hooks: ${why}`);
       return null;
     };
     if (settingsFile !== null && !samePath(path.dirname(settingsFile), path.dirname(ours))) {
@@ -564,7 +570,11 @@ export class TaskSessionService {
       try {
         settings = { path: this.writeSettingsFor(opts) };
       } catch (error) {
-        console.error(`[taskSessions] settings file for task ${opts.id} failed:`, error);
+        caught(
+          'taskSessions.writeSettings',
+          error,
+          `task ${opts.id}'s settings file was not written`,
+        );
         settings = { error };
       }
     }
@@ -589,7 +599,7 @@ export class TaskSessionService {
         dashVersion: app.getVersion(),
       });
     } catch (err) {
-      console.warn(`[taskSessions] skills for task ${opts.id} failed:`, err);
+      caught('taskSessions.skills', err, `task ${opts.id}'s skills were not written`);
     }
     opts.signal.throwIfAborted();
     let resumeSessionId = opts.sessionId;
@@ -600,10 +610,7 @@ export class TaskSessionService {
         row = await supervisorService.find(opts.jobId, { signal: opts.signal });
       } catch (err) {
         opts.signal.throwIfAborted();
-        console.warn(
-          `[taskSessions] supervisor listing failed; assuming job ${opts.jobId} is live`,
-          err,
-        );
+        caught('taskSessions.find', err, `not listed; job ${opts.jobId} is taken for live`);
         return opts.jobId;
       }
       // Only a job still in the folder Dash moved the task out of is replaced.
@@ -635,7 +642,9 @@ export class TaskSessionService {
           await supervisorService.respawn(opts.jobId, { signal: opts.signal });
           if (asleep && this.unwanted(opts.signal)) {
             // Nothing will attach to it: back to sleep, as it was.
-            await supervisorService.stop(opts.jobId).catch(() => {});
+            await supervisorService
+              .stop(opts.jobId)
+              .catch((err: unknown) => caught('taskSessions.unwantedStop', err));
             throw unwantedError(opts.id, opts.signal);
           }
           telemetryService.capture(asleep ? 'session_woken' : 'session_reloaded');
@@ -719,7 +728,7 @@ export class TaskSessionService {
       // the dispatch that follows the trust prompt.
       if (prompt !== undefined) this.setInitialPrompt(opts.id, prompt);
       if (addDir) {
-        console.warn(
+        console.info(
           `[taskSessions] task ${opts.id}: Claude Code refused the added folder ${addDir} as untrusted`,
         );
         this.untrustedRoots.set(opts.id, addDir);
@@ -749,8 +758,8 @@ export class TaskSessionService {
       model: opts.model ?? 'default',
       permission_mode: permissionMode ?? 'default',
       effort: effort ?? 'default',
-      // Flag names only, never their values (paths, prompts); '' for none.
-      extra_flags: extraArgFlagNames(extra.args).join(','),
+      // Flag names only, never their values (paths, prompts).
+      extra_flags: extraArgFlagNames(extra.args),
     });
     // The supervisor accepted the folder, so it is trusted now (trusted outside
     // Dash, or after the trust prompt).
@@ -776,7 +785,7 @@ export class TaskSessionService {
     try {
       await retireJob(taskId, jobId);
     } catch (err) {
-      console.warn(`[taskSessions] job ${jobId} stays listed for its scratch files:`, err);
+      caught('taskSessions.undoDispatch', err, `job ${jobId} stays listed for its scratch files`);
       return;
     }
     // In the task's queue: between a restart's set-aside and its `claude rm`,
@@ -787,7 +796,9 @@ export class TaskSessionService {
         const now = databaseService.getTask(taskId)?.jobId;
         if (now) void giveScratchBack(taskId, now);
       })
-      .catch((err) => console.warn(`[taskSessions] ${taskId}'s scratch files wait:`, err));
+      .catch((err) =>
+        caught('taskSessions.giveScratchBack', err, `task ${taskId}'s scratch files wait`),
+      );
   }
 
   /**
@@ -1203,7 +1214,11 @@ export class TaskSessionService {
         await supervisorService.remove(task.jobId);
       } catch (err) {
         if (!stopped) throw err;
-        console.warn(`[TaskSession] ${taskId}'s session stopped, but stays listed:`, err);
+        caught(
+          'taskSessions.removeStopped',
+          err,
+          `task ${taskId}'s session stopped, but stays listed`,
+        );
         return;
       }
       setTaskSession(taskId, { jobId: null, sessionId: task.sessionId });
@@ -1434,13 +1449,18 @@ export class TaskSessionService {
                   databaseService.markTaskSessionStopped(task.id);
                   telemetryService.capture('session_slept', { reason: 'quit' });
                 },
-                (err) => console.warn(`[taskSessions] stop on quit failed for ${task.name}:`, err),
+                (err) =>
+                  caught(
+                    'taskSessions.stopOnQuit',
+                    err,
+                    `task ${task.id}'s session was not stopped`,
+                  ),
               ),
             );
           }
         }
       } catch (err) {
-        console.warn('[taskSessions] stop-on-quit lookup failed:', err);
+        caught('taskSessions.quitTasks', err, 'the tasks were not read');
       }
     }
     await Promise.all(pending);

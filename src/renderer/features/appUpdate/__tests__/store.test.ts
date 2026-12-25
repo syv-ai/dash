@@ -52,15 +52,15 @@ describe('appUpdate', () => {
     stop();
   });
 
-  it('only warns when the first read fails', async () => {
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+  it('only logs when the first read fails', async () => {
+    const fault = vi.spyOn(console, 'error').mockImplementation(() => {});
     api['events:snapshot'].mockRejectedValue(new Error('main went away'));
     const { runInit, appUpdateModule, useAppUpdate } = await fresh();
     const stop = runInit(appUpdateModule.init);
-    await vi.waitFor(() => expect(warn).toHaveBeenCalledTimes(1));
+    await vi.waitFor(() => expect(fault).toHaveBeenCalledTimes(1));
     expect(useAppUpdate.getState().status).toBeNull();
     stop();
-    warn.mockRestore();
+    fault.mockRestore();
   });
 
   it('follows every pushed status and unsubscribes on teardown', async () => {

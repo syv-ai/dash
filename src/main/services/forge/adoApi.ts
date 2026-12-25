@@ -4,7 +4,7 @@ import { searchedIssueId } from '@shared/issues';
 import type { PrCheck } from '@shared/pr';
 import { IpcError } from '@main/utils/errors';
 import { normalizeAdoProject } from '@shared/urls';
-import { ExpectedError } from '@shared/caught';
+import { caught, caughtAs, ExpectedError } from '@shared/caught';
 import {
   AzCliMissingError,
   AzSignedOutError,
@@ -139,7 +139,7 @@ export async function adoRequest(
     // 203 and HTML answers are ADO's sign-in page, not data; resp.ok alone lets them through.
     const contentType = resp.headers.get('content-type');
     if (!resp.ok || resp.status === 203 || /text\/html/i.test(contentType ?? '')) {
-      const body = await resp.text().catch(() => '');
+      const body = await resp.text().catch(caughtAs('adoApi.failureBody', ''));
       // A refused token (not a 403: that is the login's access) is asked of az
       // again next time, so a new `az login` counts without Check again.
       if (
@@ -500,7 +500,8 @@ async function resolveParents(
           }
         }
       }
-    } catch {
+    } catch (err) {
+      caught('adoApi.parents', err);
       break; // Best effort — stop if any level fails
     }
   }

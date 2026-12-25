@@ -1,5 +1,6 @@
 import * as fs from 'fs';
 import * as path from 'path';
+import { caught } from '@shared/caught';
 import { writeFileAtomic } from '@main/utils/atomicWrite';
 
 /**
@@ -128,6 +129,6 @@ export function removeLegacyFolderHooks(cwd: string): void {
     if (Object.keys(settings).length === 0) fs.unlinkSync(settingsPath);
     else writeFileAtomic(settingsPath, JSON.stringify(settings, null, 2) + '\n');
   } catch (err) {
-    console.warn(`[legacyFolderHooks] ${settingsPath} left as it is:`, err);
+    caught('legacyFolderHooks.remove', err, `${settingsPath} left as it is`);
   }
 }

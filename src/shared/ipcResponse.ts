@@ -37,31 +37,33 @@ import type { FixPage } from './fixPages';
  *   says which and what to do, and `link` may name Dash's page for the fix.
  * - `UNKNOWN`: any other caught error (the default).
  */
-export type IpcErrorCode =
-  | 'VALIDATION'
-  | 'NOT_FOUND'
-  | 'UNSUPPORTED_CLI'
-  | 'UNTRUSTED_WORKSPACE'
-  | 'UNTRUSTED_ADD_DIR'
+export const IPC_ERROR_CODES = [
+  'VALIDATION',
+  'NOT_FOUND',
+  'UNSUPPORTED_CLI',
+  'UNTRUSTED_WORKSPACE',
+  'UNTRUSTED_ADD_DIR',
   /** The caller cancelled the request (`lsp:cancel`). */
-  | 'CANCELLED'
+  'CANCELLED',
   /** What the request needs isn't there: the document's language server (not installed or
    *  failed), or an app to open a file with. */
-  | 'UNAVAILABLE'
+  'UNAVAILABLE',
   /** A file read was given a directory. */
-  | 'IS_DIRECTORY'
-  | 'CONFLICT'
-  | 'UNAUTHORIZED'
-  | 'GH_SIGNED_OUT'
-  | 'GH_MISSING'
-  | 'AZ_SIGNED_OUT'
-  | 'AZ_MISSING'
-  | 'BUSY'
-  | 'ENV_UNREADABLE'
-  | 'REMOTE'
+  'IS_DIRECTORY',
+  'CONFLICT',
+  'UNAUTHORIZED',
+  'GH_SIGNED_OUT',
+  'GH_MISSING',
+  'AZ_SIGNED_OUT',
+  'AZ_MISSING',
+  'BUSY',
+  'ENV_UNREADABLE',
+  'REMOTE',
   /** A newer request of the same kind replaced it before it answered (a search typed on). */
-  | 'SUPERSEDED'
-  | 'UNKNOWN';
+  'SUPERSEDED',
+  'UNKNOWN',
+] as const;
+export type IpcErrorCode = (typeof IPC_ERROR_CODES)[number];
 
 /** A handler's answer when it succeeded; with no `T`, `{ success: true }`. */
 export type IpcOk<T> = [T] extends [void]

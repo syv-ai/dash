@@ -1,3 +1,4 @@
+import { caught } from '@shared/caught';
 import { wizardContract } from '@shared/ipc/contracts';
 import { implement } from './implement';
 import { IpcError } from './validate';
@@ -52,6 +53,6 @@ export function cleanupWizardsAtBoot(): void {
   try {
     getDrawerTabs().sweepEphemeralTabs();
   } catch (err) {
-    console.warn('[wizardIpc] sweepEphemeralTabs failed:', err);
+    caught('wizardIpc.sweepTabs', err, "the last run's service tabs stay");
   }
 }

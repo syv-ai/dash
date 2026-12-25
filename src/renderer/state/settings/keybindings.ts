@@ -1,6 +1,7 @@
 // The stored keybindings: only the chords the user changed, by command id.
 // The commands and their defaults are state/keyboard's registry.
 
+import { caught } from '@shared/caught';
 import { chord, chordSpec } from '@shared/keyChord';
 import type { Os } from '@renderer/lib';
 
@@ -24,7 +25,8 @@ function parseRecord(raw: string | null): Record<string, unknown> | null {
     return typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed)
       ? (parsed as Record<string, unknown>)
       : null;
-  } catch {
+  } catch (err) {
+    caught('keybindings.parse', err);
     return null;
   }
 }
@@ -37,7 +39,8 @@ function readable(spec: string): boolean {
   try {
     chord(spec);
     return true;
-  } catch {
+  } catch (err) {
+    caught('keybindings.readable', err);
     return false;
   }
 }

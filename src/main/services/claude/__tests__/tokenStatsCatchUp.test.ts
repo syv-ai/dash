@@ -335,11 +335,11 @@ describe("a task's token total at boot", () => {
       const inFolder = failure === 'is in a folder that cannot be listed';
       append(inFolder ? second.replace(/\.jsonl$/, '/subagents/agent-b.jsonl') : second, 20);
       const failing = passing[failure](second);
-      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      const faults = vi.spyOn(console, 'error').mockImplementation(() => {});
       await dash.tokenStatsService.backfillPending();
       const left = inFolder ? second.replace(/\.jsonl$/, '') : second;
-      expect(warn.mock.calls.map((call) => call.slice(1))).toEqual([
-        [left, expect.objectContaining({ syscall: 'test' })],
+      expect(faults.mock.calls).toEqual([
+        [expect.stringContaining(left), expect.objectContaining({ syscall: 'test' })],
       ]);
       expect(dash.db.getTask(task.id)).toMatchObject({
         totalTokens: 100,
@@ -458,7 +458,7 @@ describe("a task's token total at boot", () => {
   });
 
   it('is current without a transcript too large to read', async () => {
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const faults = vi.spyOn(console, 'error').mockImplementation(() => {});
     const dash = await startDash();
     const task = addTask(dash, 'a');
     append(task.transcript, 100);
@@ -471,7 +471,7 @@ describe("a task's token total at boot", () => {
 
     expect(total(dash, task.id)).toBe(100);
     expect(readAt(dash, task.id)).toBeGreaterThan(0);
-    expect(warn.mock.calls.map((call) => call.slice(1))).toEqual([[file, tooLong]]);
+    expect(faults.mock.calls).toEqual([[expect.stringContaining(file), tooLong]]);
   });
 
   it.each([

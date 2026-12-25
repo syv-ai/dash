@@ -232,6 +232,8 @@ async function startDash() {
   const { taskSessionService: sessions } = await import('../TaskSessionService');
   const { remoteControlService } = await import('../RemoteControlService');
   sessions.connect({ sessionAccess: () => null, taskListChanged: () => {} });
+  const { telemetryService } = await import('@main/services/telemetry');
+  const capture = vi.spyOn(telemetryService, 'capture').mockReturnValue(true);
   return {
     db,
     sessions,
@@ -243,6 +245,11 @@ async function startDash() {
     },
     /** A listing that lands before they wrote what became of it. */
     listEarly: () => supervisorService.refresh('test'),
+    /** What each start with it on was counted as. */
+    restored: () =>
+      capture.mock.calls
+        .filter(([event]) => event === 'remote_control_restored')
+        .map(([, properties]) => (properties as { outcome: string }).outcome),
     wanted: () => remoteControlService.isWanted(taskId),
     remoteControlService,
     /** What Dash shows for the task: its link, 'not connected' while wanted, or nothing. */
@@ -321,6 +328,55 @@ describe('remote control the person turned on', () => {
     expect(link()).toBeDefined();
     expect(dash.shown()).toBe(link());
     expect(dash.shown()).not.toBe(before);
+  });
+
+  it('is counted per start by how it came back, a loss once until it is back', async () => {
+    expect(dash.restored()).toEqual([]);
+    await restart();
+    await dash.listEarly();
+    expect(dash.restored()).toEqual([]);
+    await later(60_000);
+    expect(dash.restored()).toEqual(['reconnected']);
+    claude.connects = 'fails';
+    await restart({ fresh: true });
+    await later(60_000);
+    expect(dash.restored()).toEqual(['reconnected', 'lost']);
+    claude.connects = 'silent';
+    await restart({ fresh: true });
+    await later(60_000);
+    dash = await startDash();
+    await restart({ fresh: true });
+    await later(60_000);
+    expect(dash.restored()).toEqual([]);
+    claude.connects = 'yes';
+    await restart({ fresh: true });
+    await dash.list();
+    expect(dash.restored()).toEqual(['reconnected']);
+    claude.connects = 'silent';
+    await restart({ fresh: true });
+    await later(60_000);
+    expect(dash.restored()).toEqual(['reconnected', 'lost']);
+    claude.connects = 'yes';
+    await restart({ fresh: true });
+    claude.disconnect(job());
+    await dash.listEarly();
+    expect(dash.restored()).toEqual(['reconnected', 'lost', 'off_by_person']);
+    await restart({ fresh: true });
+    await later(60_000);
+    expect(dash.restored()).toHaveLength(3);
+  });
+
+  it('is one loss though the person asks for it again and restarts before it is back', async () => {
+    claude.connects = 'silent';
+    await restart({ fresh: true });
+    await later(60_000);
+    expect(dash.restored()).toEqual(['lost']);
+    await restart({ fresh: true });
+    await dash.list();
+    dash.remoteControlService.askAgain(taskId);
+    await restart({ fresh: true });
+    await later(60_000);
+    expect(dash.restored()).toEqual(['lost']);
   });
 
   it('comes back in the job after one that crashed and is no longer listed', async () => {

@@ -1,17 +1,14 @@
 import type { AutoUpdateStatus } from '@shared/autoUpdate';
-import type { TelemetryEvent, TelemetryEventName } from '@main/services/telemetry';
-
-/** electron-updater's codes (`ERR_UPDATER_…`) and Node's (`ENOTFOUND`); a path or message never passes. */
-const ERROR_CODE = /^[A-Za-z][A-Za-z0-9_.:-]{0,47}$/;
+import { UPDATE_ERROR_CODE, type TelemetryEvent } from '@main/services/telemetry';
 
 /** Chromium's network errors (offline, DNS) reach the updater as a bare
  *  message, `net::ERR_INTERNET_DISCONNECTED`, with no `code`. */
 const NET_ERROR = /\bnet::(ERR_[A-Z0-9_]{1,40})\b/;
 
-/** An error's `code` when it is identifier-shaped, else its Chromium network error, else `unknown`. */
+/** An error's `code` when it is shaped as one, else its Chromium network error, else `unknown`. */
 export function updateErrorCode(err: unknown): string {
   const { code, message } = (err ?? {}) as { code?: unknown; message?: unknown };
-  if (typeof code === 'string' && ERROR_CODE.test(code)) return code;
+  if (typeof code === 'string' && UPDATE_ERROR_CODE.test(code)) return code;
   const net = typeof message === 'string' ? NET_ERROR.exec(message) : null;
   return net ? `net::${net[1]}` : 'unknown';
 }
@@ -35,32 +32,42 @@ export class UpdateTelemetry {
 
   constructor(private readonly currentVersion: string) {}
 
-  available(toVersion: string): TelemetryEvent | null {
-    return this.once(`available:${toVersion}`, 'app_update_available', { to_version: toVersion });
+  available(toVersion: string): TelemetryEvent<'app_update_available'> | null {
+    return this.once(`available:${toVersion}`, {
+      event: 'app_update_available',
+      properties: { from_version: this.currentVersion, to_version: toVersion },
+    });
   }
 
-  downloaded(toVersion: string): TelemetryEvent | null {
-    return this.once(`downloaded:${toVersion}`, 'app_update_downloaded', { to_version: toVersion });
+  downloaded(toVersion: string): TelemetryEvent<'app_update_downloaded'> | null {
+    return this.once(`downloaded:${toVersion}`, {
+      event: 'app_update_downloaded',
+      properties: { from_version: this.currentVersion, to_version: toVersion },
+    });
   }
 
   /** `status` is the one the failure happened in (before it is folded in);
    *  `stage` says where when the status can't. */
-  failed(status: AutoUpdateStatus, err: unknown, stage = stageOf(status)): TelemetryEvent | null {
+  failed(
+    status: AutoUpdateStatus,
+    err: unknown,
+    stage = stageOf(status),
+  ): TelemetryEvent<'app_update_failed'> | null {
     const code = updateErrorCode(err);
-    return this.once(`failed:${stage}:${code}`, 'app_update_failed', {
-      stage,
-      error_code: code,
-      ...(status.newest && { to_version: status.newest.version }),
+    return this.once(`failed:${stage}:${code}`, {
+      event: 'app_update_failed',
+      properties: {
+        stage,
+        error_code: code,
+        from_version: this.currentVersion,
+        ...(status.newest && { to_version: status.newest.version }),
+      },
     });
   }
 
-  private once(
-    key: string,
-    event: TelemetryEventName,
-    properties: TelemetryEvent['properties'],
-  ): TelemetryEvent | null {
+  private once<E extends TelemetryEvent>(key: string, event: E): E | null {
     if (this.sent.has(key)) return null;
     this.sent.add(key);
-    return { event, properties: { ...properties, from_version: this.currentVersion } };
+    return event;
   }
 }

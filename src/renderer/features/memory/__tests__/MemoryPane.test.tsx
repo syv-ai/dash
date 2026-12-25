@@ -26,6 +26,7 @@ const memory = (index: ProjectMemory['index']): ProjectMemory => ({
 const show = (index: ProjectMemory['index'] = { lines: 2, chars: 60 }) =>
   render(
     <MemoryPane
+      surface="project"
       projectId="p"
       projectPath="/p"
       memory={memory(index)}
@@ -39,8 +40,11 @@ const show = (index: ProjectMemory['index'] = { lines: 2, chars: 60 }) =>
   );
 const row = (name: string) => screen.getByText(name).closest('button')!;
 
+const capture = vi.fn(() => Promise.resolve({ success: true }));
+
 beforeEach(() => {
   window.electronAPI = makeElectronApiMock({
+    'telemetry:capture': capture,
     'memory:markSeen': vi.fn(() => Promise.resolve({ success: true, data: { seenBefore: 100 } })),
   }) as unknown as typeof window.electronAPI;
 });
@@ -61,4 +65,9 @@ it('says on MEMORY.md’s row how full it is, with a caution near and past the l
   near.unmount();
   show({ lines: 201, chars: 60 });
   expect(within(row('MEMORY.md')).queryByText('over the limit')).not.toBeNull();
+});
+
+it('counts that it was opened, and where', () => {
+  show();
+  expect(capture).toHaveBeenCalledExactlyOnceWith('memory_opened', { surface: 'project' });
 });

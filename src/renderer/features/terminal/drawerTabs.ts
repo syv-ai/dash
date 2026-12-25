@@ -5,6 +5,7 @@
  * of its main-spawned PTYs exits. One watch per task holds main's change feed
  * and seeds the task's shell tab.
  */
+import { caught } from '@shared/caught';
 import type { Tab } from '@shared/drawerTabs';
 import {
   bus,
@@ -117,7 +118,7 @@ export const drawerTabsFeed = createWatch<string>({
   start(taskId): Release {
     void ipc()
       .invoke('watch:hold', { kind: 'drawerTabs', taskId })
-      .catch(() => {});
+      .catch((err: unknown) => caught('drawerTabs.hold', err));
     const refetch = () => drawerTabs.invalidate(taskId);
     const offs = [
       bus.on('drawerTabs:changed', ({ taskId: id }) => {
@@ -138,7 +139,7 @@ export const drawerTabsFeed = createWatch<string>({
       for (const off of offs) off();
       void ipc()
         .invoke('watch:release', { kind: 'drawerTabs', taskId })
-        .catch(() => {});
+        .catch((err: unknown) => caught('drawerTabs.release', err));
     };
   },
 });

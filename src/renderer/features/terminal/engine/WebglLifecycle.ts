@@ -1,3 +1,5 @@
+import { caught } from '@shared/caught';
+
 /** Losses within this window count toward the fallback. */
 export const WEBGL_LOSS_WINDOW_MS = 60_000;
 /** This many losses within the window move a terminal to the DOM renderer. */
@@ -110,7 +112,7 @@ export class WebglLifecycle<A extends WebglAddonLike = WebglAddonLike> {
     } catch (err) {
       // A failure here would fail again on every show.
       this.fallback = true;
-      console.warn('[terminal] WebGL renderer failed, using DOM renderer:', err);
+      caught('terminal.webglLoad', err, 'WebGL failed; the DOM renderer draws');
       try {
         addon?.dispose();
       } catch {
@@ -133,7 +135,7 @@ export class WebglLifecycle<A extends WebglAddonLike = WebglAddonLike> {
     try {
       addon.dispose();
     } catch (err) {
-      console.warn('[terminal] WebGL addon dispose failed:', err);
+      caught('terminal.webglDispose', err, 'the WebGL addon was not disposed');
     }
     // dispose() only drops the canvas, which keeps its context counted toward
     // Chromium's cap until GC. Lose it explicitly, after dispose so the
@@ -148,7 +150,7 @@ export class WebglLifecycle<A extends WebglAddonLike = WebglAddonLike> {
     this.losses = losses;
     if (fallback) {
       this.fallback = true;
-      console.warn('[terminal] WebGL context lost repeatedly, staying on DOM renderer');
+      console.info('[terminal] WebGL context lost repeatedly, staying on DOM renderer');
       return;
     }
     // A loss during the deferred release waits for the next attach().

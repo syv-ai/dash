@@ -1,5 +1,6 @@
 import * as path from 'path';
 import type Database from 'better-sqlite3';
+import { caught } from '@shared/caught';
 import { ORCHESTRATOR_PROJECT_ID } from '@shared/orchestrator';
 
 /** What the migrations ask the services; main.ts passes it through databaseService.initialize. */
@@ -159,8 +160,9 @@ export function runMigrations(
         .prepare(`UPDATE projects SET is_git_repo = ? WHERE id = ?`)
         .run(hasGit(proj.path) ? 1 : 0, proj.id);
     }
-  } catch {
+  } catch (err) {
     /* best effort */
+    caught('db.markGitProjects', err);
   }
 
   // permission_mode replaces auto_approve, which is dropped below: a task that

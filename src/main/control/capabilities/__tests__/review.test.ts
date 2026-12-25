@@ -226,6 +226,13 @@ async function status(p: Promise<unknown>): Promise<number> {
 }
 
 describe('review.drafts_create', () => {
+  it('refuses a PR number no forge could have', async () => {
+    const input = { number: 2 ** 31, path: 'a.ts', startLine: 1, body: 'b', kind: 'comment' };
+    await expect(registry.call(asTask('me'), 'review.drafts_create', input)).rejects.toMatchObject({
+      status: 400,
+    });
+  });
+
   it("drafts into the calling task's PR view, as the agent", async () => {
     const created = (await registry.call(asTask('me'), 'review.drafts_create', {
       number: 12,

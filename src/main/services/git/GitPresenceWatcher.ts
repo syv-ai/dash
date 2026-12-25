@@ -1,3 +1,4 @@
+import { caught } from '@shared/caught';
 import type { Project } from '@shared/types';
 import { watchDir } from '@main/utils/watchDir';
 
@@ -62,8 +63,9 @@ export class GitPresenceWatcher {
           onChange: () => this.onChange(id),
         });
         this.watches.set(id, { path: dir, close });
-      } catch {
+      } catch (err) {
         // The folder is missing: the next sync tries again.
+        caught('gitPresence.watch', err);
       }
     }
   }

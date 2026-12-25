@@ -7,6 +7,7 @@
  * with `onTreeChanged`.
  */
 import { create } from 'zustand';
+import { caught } from '@shared/caught';
 import {
   bus,
   createWatch,
@@ -25,7 +26,7 @@ export const treeWatch = createWatch<string>({
     return () =>
       void ipc()
         .invoke('watch:release', { kind: 'tree', cwd })
-        .catch(() => {});
+        .catch((err: unknown) => caught('filesStore.release', err));
   },
 });
 

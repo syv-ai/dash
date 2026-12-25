@@ -1,4 +1,5 @@
 import { git } from './gitCommand';
+import { caught } from '@shared/caught';
 import type {
   CommitDetail,
   CommitGraphData,
@@ -39,8 +40,9 @@ export async function getCommitGraph(cwd: string, limit = 150, skip = 0): Promis
     try {
       const countOut = await git(cwd, ['rev-list', '--all', '--count']);
       totalCount = parseInt(countOut.trim(), 10) || totalCount;
-    } catch {
+    } catch (err) {
       // keep estimate
+      caught('commitGraph.count', err);
     }
   }
 
@@ -87,8 +89,9 @@ export async function getCommitDetail(cwd: string, hash: string): Promise<Commit
       additions = parseInt(match[2] ?? '', 10) || 0;
       deletions = parseInt(match[3] ?? '', 10) || 0;
     }
-  } catch {
+  } catch (err) {
     // root commit or error
+    caught('commitGraph.stat', err);
   }
 
   return { commit, body, stats: { additions, deletions, filesChanged } };

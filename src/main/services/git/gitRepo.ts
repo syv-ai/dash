@@ -1,5 +1,6 @@
 import { promises as fsPromises } from 'fs';
 import { isAbsolute, join } from 'path';
+import { caught, caughtAs } from '@shared/caught';
 import { gitHost } from './GitHost';
 import { getCurrentBranch } from './gitBranches';
 import { git, GIT_LOCAL_TIMEOUT_MS } from './gitCommand';
@@ -22,7 +23,7 @@ export async function detectRepo(folderPath: string): Promise<GitDetection> {
   }
   const remote = await git(folderPath, ['remote', 'get-url', 'origin']).then(
     (out) => out.trim() || null,
-    () => null,
+    caughtAs('gitRepo.detect', null),
   );
   return { isGitRepo: true, remote, branch: await getCurrentBranch(folderPath) };
 }
@@ -36,7 +37,8 @@ export async function initGitRepo(folderPath: string): Promise<void> {
 export async function getOriginUrl(cwd: string): Promise<string | null> {
   try {
     return (await git(cwd, ['remote', 'get-url', 'origin'])).trim() || null;
-  } catch {
+  } catch (err) {
+    caught('gitRepo.origin', err);
     return null;
   }
 }
@@ -51,7 +53,9 @@ export async function ensureGitExcluded(cwd: string, entry: string): Promise<voi
   const infoDir = join(gitDir, 'info');
   await fsPromises.mkdir(infoDir, { recursive: true });
   const excludePath = join(infoDir, 'exclude');
-  const existing = await fsPromises.readFile(excludePath, 'utf-8').catch(() => '');
+  const existing = await fsPromises
+    .readFile(excludePath, 'utf-8')
+    .catch(caughtAs('gitRepo.readExclude', ''));
   const next = withExcludeEntry(existing, entry);
   if (next !== null) await fsPromises.writeFile(excludePath, next, 'utf-8');
 }

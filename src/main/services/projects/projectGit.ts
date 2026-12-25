@@ -1,3 +1,4 @@
+import { caught } from '@shared/caught';
 import { detectRepo, GitPresenceWatcher, hasGit } from '@main/services/git';
 import { databaseService } from '@main/db';
 import { broadcastProjectChanged } from './projectEvents';
@@ -29,7 +30,7 @@ async function redetectProjectGit(projectId: string): Promise<void> {
 /** `redetectProjectGit`, its failure logged: never rejects. */
 function redetect(projectId: string): Promise<void> {
   return redetectProjectGit(projectId).catch((err) =>
-    console.error('[projectGit] redetect failed', err),
+    caught('projectGit.redetect', err, 'redetect failed'),
   );
 }
 

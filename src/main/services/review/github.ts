@@ -19,7 +19,7 @@ import { reviewVerdict, type ReviewVerdict } from '@shared/prVerdict';
 import { quoteReply, type GeneralReplyTarget } from '@shared/prGeneralReply';
 import { FORGE_CAPABILITIES } from '@shared/forgeCapabilities';
 import { isFileComment } from '@shared/diffComments';
-import { ExpectedError } from '@shared/caught';
+import { caught, ExpectedError } from '@shared/caught';
 import {
   fetchGithubPullRequestBranch,
   getGithubFailedChecks,
@@ -811,9 +811,10 @@ export function makeGithubProvider(
       } catch (err) {
         if (reviewId) {
           await gql(ctx.cwd, DELETE_REVIEW, { review: reviewId }).catch((e: unknown) =>
-            console.warn('[prReview] could not delete the pending review', e),
+            caught('githubReview.deletePending', e, 'the pending review stays'),
           );
         }
+        caught('githubReview.submit', err);
         return { postedDraftIds: [], error: githubWriteError(err) };
       }
     },

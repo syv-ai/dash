@@ -1,6 +1,7 @@
 /** The machine's processes, from one `ps`. */
 import { execFile } from 'child_process';
 import { promisify } from 'util';
+import { caught } from '@shared/caught';
 import { IpcError } from '@main/utils/errors';
 import { parsePs, type ProcRow } from './processTree';
 
@@ -35,9 +36,9 @@ export async function listProcessesToSignal(): Promise<ProcRow[]> {
       const rows = await listProcesses();
       // A listing without the process that asked for it isn't whole.
       if (rows.some((r) => r.pid === process.pid)) return rows;
-      console.warn('[SystemHealth] ps listed no Dash');
+      console.info('[SystemHealth] ps listed no Dash');
     } catch (err) {
-      console.warn('[SystemHealth] ps failed:', err);
+      caught('systemHealth.listProcesses', err, 'ps failed');
       cause = err;
     }
   }

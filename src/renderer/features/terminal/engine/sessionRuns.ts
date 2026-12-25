@@ -5,6 +5,7 @@
  * here, and run in Node with fakes for the port and the host.
  */
 import type { ChannelPort } from '@renderer/platform';
+import { caught } from '@shared/caught';
 import type { TerminalSnapshot } from '@shared/pty';
 import { clackBlock } from './clackLines';
 import { isPromptOnlySnapshot } from './snapshotFilter';
@@ -196,7 +197,7 @@ export async function runAttach(
       } catch (err) {
         // A legitimate "no snapshot" is a success with empty data, so reaching
         // the catch means IPC itself misbehaved.
-        console.warn('[terminal] pty:getSnapshot failed:', err);
+        caught('terminal.snapshot', err, 'the snapshot was not read');
       }
       if (await overtaken(false)) return;
 
@@ -209,7 +210,7 @@ export async function runAttach(
       // PTY id, and `pty:start` reattaches blindly. Kill the stray and respawn a
       // real shell; its snapshot is the Claude session's, so drop it too.
       if (reattached && shellResp.success && shellResp.data.isDirectSpawn) {
-        console.warn(
+        console.info(
           `[terminal] stray direct-spawn at shell id ${host.id} — killing and respawning as shell`,
         );
         void port.invoke('pty:kill', host.id);
@@ -240,7 +241,7 @@ export async function runAttach(
           // the shell's PROMPT_SP mark (%) overwrites itself.
           if (!reattached) host.write('\r\n');
         } catch (err) {
-          console.warn('[terminal] writing restored state to xterm failed:', err);
+          caught('terminal.restore', err, 'the restored state was not written');
         }
       }
     } else {

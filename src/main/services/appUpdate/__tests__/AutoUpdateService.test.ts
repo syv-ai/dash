@@ -351,7 +351,9 @@ describe('a release newer than the one ready', () => {
       return null;
     });
     await service.checkForUpdates();
-    expect(capture.mock.calls.map(([e]) => e.properties.stage)).toEqual(['install']);
+    expect(capture.mock.calls.map(([e]) => e.properties)).toEqual([
+      expect.objectContaining({ stage: 'install' }),
+    ]);
   });
 
   it('stages an update Squirrel refused again only when the person checks', async () => {

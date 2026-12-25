@@ -19,25 +19,20 @@ export interface TrackedServer {
   unhealthy: boolean;
 }
 
-/** A transition worth a console line. */
-export interface HealthLog {
-  level: 'warn' | 'info';
-  status: LspServerStatus;
-}
-
 export interface HealthStep {
   tracked: Map<string, TrackedServer>;
   unhealthy: LspServerStatus[];
-  logs: HealthLog[];
+  /** The servers whose transition is worth a console line. */
+  logs: LspServerStatus[];
   /** When a server still within its start grace runs out of it, or null. */
   recheckAt: number | null;
 }
 
 /**
  * The next health of one worktree's servers, from the last step's `tracked`
- * and the servers as they are at `now`. A server warns when it turns
- * unhealthy, or moves to another unhealthy state; it logs info when it
- * recovers to running. Calling it again with nothing changed logs nothing.
+ * and the servers as they are at `now`. A server is logged when it turns
+ * unhealthy, moves to another unhealthy state, or recovers to running. Calling
+ * it again with nothing changed logs nothing.
  */
 export function stepHealth(
   prev: ReadonlyMap<string, TrackedServer>,
@@ -47,7 +42,7 @@ export function stepHealth(
 ): HealthStep {
   const tracked = new Map<string, TrackedServer>();
   const unhealthy: LspServerStatus[] = [];
-  const logs: HealthLog[] = [];
+  const logs: LspServerStatus[] = [];
   let recheckAt: number | null = null;
 
   for (const s of servers) {
@@ -59,9 +54,9 @@ export function stepHealth(
 
     if (bad) {
       unhealthy.push(s);
-      if (!before?.unhealthy || before.state !== s.state) logs.push({ level: 'warn', status: s });
+      if (!before?.unhealthy || before.state !== s.state) logs.push(s);
     } else if (before?.unhealthy && s.state === 'running') {
-      logs.push({ level: 'info', status: s });
+      logs.push(s);
     }
     if (s.state === 'starting' && !overdue) {
       const due = since + graceMs;

@@ -46,7 +46,8 @@ export function CopyButton({
             await write(text);
             flashCopied();
           } catch (error) {
-            console.error('[CopyButton] copy failed', error);
+            // No layer above to tell: its `error` event is what reports it.
+            window.reportError(error);
           }
         })();
       }}

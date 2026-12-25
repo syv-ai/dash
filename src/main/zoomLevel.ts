@@ -1,4 +1,5 @@
 import * as fs from 'fs';
+import { caught } from '@shared/caught';
 
 /*
  * The zoom level's rules and its file, pure of Electron so they're tested
@@ -34,8 +35,9 @@ export function readZoomLevel(file: string): number {
     if (typeof level === 'number' && Number.isFinite(level)) {
       return Math.min(MAX_ZOOM_LEVEL, Math.max(MIN_ZOOM_LEVEL, level));
     }
-  } catch {
+  } catch (err) {
     // Missing or corrupt: the default.
+    caught('zoomLevel.read', err);
   }
   return DEFAULT_ZOOM_LEVEL;
 }
@@ -44,6 +46,6 @@ export function writeZoomLevel(file: string, level: number): void {
   try {
     fs.writeFileSync(file, JSON.stringify({ level }), 'utf-8');
   } catch (err) {
-    console.error('[zoom] Could not save the zoom level:', err);
+    caught('zoomLevel.write', err, 'the zoom level was not saved');
   }
 }

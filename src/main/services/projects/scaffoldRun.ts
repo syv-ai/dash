@@ -2,6 +2,7 @@ import * as fs from 'fs';
 import { join } from 'path';
 import type { WebContents } from 'electron';
 import { sendTo } from '@main/utils/broadcast';
+import { caught } from '@shared/caught';
 import type { DetectStrategy } from '@shared/cloneMethods';
 import { scaffoldPtyId } from '@shared/ptyIds';
 
@@ -89,6 +90,7 @@ export async function startScaffold(
       },
     });
   } catch (err) {
+    caught('scaffoldRun.start', err);
     sendTo(owner, `pty:data:${id}`, `\r\nFailed to start the generator: ${String(err)}\r\n`);
     sendTo(owner, 'scaffold:exit', { sessionId, exitCode: 1, resultPath: null });
   }

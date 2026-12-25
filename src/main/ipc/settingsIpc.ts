@@ -1,5 +1,6 @@
 import { nativeTheme } from 'electron';
-import { z } from 'zod';
+import type { z } from 'zod';
+import { caught } from '@shared/caught';
 import type { MainSettings } from '@shared/mainSettings';
 import { mainSettingSchemas, settingsContract } from '@shared/ipc/contracts';
 import {
@@ -59,13 +60,13 @@ export function registerSettingsIpc(ports: SettingsPorts): void {
   const apply = async <K extends keyof MainSettings>(key: K, raw: unknown) => {
     const parsed = schemas[key].safeParse(raw);
     if (!parsed.success) {
-      console.error(`[settings:push] dropping ${key}: ${z.prettifyError(parsed.error)}`);
+      caught('settingsIpc.parse', parsed.error, `${key} was dropped`);
       return;
     }
     try {
       await table[key](parsed.data);
     } catch (err) {
-      console.error(`[settings:push] ${key} failed:`, err);
+      caught('settingsIpc.push', err, `${key} was not applied`);
     }
   };
 

@@ -1,4 +1,5 @@
 import { app, BrowserWindow, Notification } from 'electron';
+import { caught } from '@shared/caught';
 
 /**
  * Dash's window as main's services see it, resolved at each call: a window
@@ -55,6 +56,6 @@ export function notifyDesktop(n: { title: string; body: string; onClick?: () => 
     pending.add(notification);
     notification.show();
   } catch (err) {
-    console.warn('[appWindow] desktop notification failed:', err);
+    caught('appWindow.notify', err, 'no desktop notification');
   }
 }

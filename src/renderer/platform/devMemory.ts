@@ -4,6 +4,7 @@
  * jump in it. Off until `startDevMemory`, which only a dev build's platform
  * module calls.
  */
+import { caught } from '@shared/caught';
 import type { DevMemoryFields, RendererMemoryReport } from '@shared/devMemory';
 import { bus, ipc } from './ipc';
 import { resourceEntryCount } from './resource';
@@ -56,7 +57,7 @@ export function devMemoryReport(): RendererMemoryReport {
     try {
       for (const [field, value] of Object.entries(probe())) report[`${name}.${field}`] = value;
     } catch (error) {
-      console.warn(`[devMemory] probe ${name} failed`, error);
+      caught('devMemory.probe', error, `probe ${name} failed`);
     }
   }
   return report;

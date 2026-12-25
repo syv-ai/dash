@@ -1,3 +1,4 @@
+import { caught } from '@shared/caught';
 import {
   isNewMemory,
   MEMORY_INDEX_FILE,
@@ -32,8 +33,9 @@ function readScalar(raw: string): string {
     try {
       const parsed: unknown = JSON.parse(t);
       if (typeof parsed === 'string') return parsed;
-    } catch {
+    } catch (err) {
       // A YAML-only escape: fall through to the plain unquote.
+      caught('memoryFiles.scalar', err);
     }
   }
   // YAML's single quotes escape only themselves, by doubling.

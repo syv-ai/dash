@@ -7,6 +7,7 @@ import { isAppFocused, isAppOnScreen, mainWindow, notifyDesktop } from '@main/ut
 import { broadcast } from '@main/utils/broadcast';
 import { devMemoryLog } from '@main/utils/devMemoryLog';
 import { IpcError } from '@main/utils/errors';
+import { caught, caughtAs, isExpected } from '@shared/caught';
 import {
   BYTES_PER_GB,
   HEALTH_HISTORY_MS,
@@ -37,7 +38,8 @@ import { claudeVersionFor } from '@main/claudeContract/claudeVersions';
 import { reportDrift } from '@main/claudeContract/driftReporter';
 import { databaseService } from '@main/db';
 import { isJobRunning, supervisorService } from '@main/services/session';
-import { telemetryService, countBucket, memoryBucket } from '@main/services/telemetry';
+import { telemetryService } from '@main/services/telemetry';
+import { countBucket, memoryBucket } from '@shared/telemetryBuckets';
 import {
   FOOTPRINT_PERL,
   SYSTEM_PERL,
@@ -121,15 +123,17 @@ async function sampleProcesses(): Promise<ProcRow[]> {
   try {
     return await listProcesses();
   } catch (err) {
-    console.warn('[SystemHealth] ps failed:', err);
+    caught('systemHealth.ps', err, 'ps failed');
     return [];
   }
 }
 
-let footprintFailed = false;
+/** Whether a failed footprint read was told, for an expected failure and for a fault:
+ *  each once a run, so a timeout doesn't keep a fault after it quiet. */
+const footprintsTold = { expected: false, fault: false };
 
 /** Physical footprint per pid (macOS), or null when it can't be read (no
- *  Perl, say): the sample then falls back to RSS, and says so once. */
+ *  Perl, say): the sample then falls back to RSS. */
 async function readFootprints(pids: Iterable<number>): Promise<Map<number, number> | null> {
   try {
     const { stdout } = await execFileAsync(
@@ -143,8 +147,9 @@ async function readFootprints(pids: Iterable<number>): Promise<Map<number, numbe
     const footprints = parseFootprints(String(stdout));
     return footprints.size > 0 ? footprints : null;
   } catch (err) {
-    if (!footprintFailed) console.warn('[SystemHealth] footprint read failed, using RSS:', err);
-    footprintFailed = true;
+    const kind = isExpected(err) ? 'expected' : 'fault';
+    if (!footprintsTold[kind]) caught('systemHealth.footprints', err, 'using RSS');
+    footprintsTold[kind] = true;
     return null;
   }
 }
@@ -548,7 +553,7 @@ class SystemHealthServiceImpl {
       first = await listProcessesToSignal();
       left = await this.endLeft(started, noted, first);
     } catch (err) {
-      console.warn('[SystemHealth] could not check what a session left:', err);
+      caught('systemHealth.endSurvivors', err, 'what a session left was not checked');
       checked = false;
       left = await this.runningOf(started, first);
     }
@@ -567,7 +572,10 @@ class SystemHealthServiceImpl {
     started: StartedProcesses,
     last: readonly ProcRow[] | null = null,
   ): Promise<{ failed: ProcRow[]; apart: ProcRow[] }> {
-    return stillStarted(started, await listProcessesToSignal().catch(() => last));
+    return stillStarted(
+      started,
+      await listProcessesToSignal().catch(caughtAs('systemHealth.runningOf', last)),
+    );
   }
 
   /** What runs after that: what would not end, and what Dash doesn't end. */
@@ -631,7 +639,7 @@ class SystemHealthServiceImpl {
     try {
       return await supervisorService.listAll();
     } catch (err) {
-      console.warn('[SystemHealth] listing the sessions failed:', err);
+      caught('systemHealth.sessions', err, 'the sessions were not listed');
       throw new IpcError("Dash could not read Claude Code's sessions; try again", 'UNAVAILABLE', {
         cause: err,
       });
@@ -680,7 +688,7 @@ class SystemHealthServiceImpl {
         }),
       );
     } catch (err) {
-      console.warn('[SystemHealth] memory log sample failed:', err);
+      caught('systemHealth.memoryLog', err, 'no memory log sample');
     }
   }
 
@@ -719,7 +727,7 @@ class SystemHealthServiceImpl {
         for (const watcher of [...this.watchers]) watcher.onReport(report);
       }
     } catch (err) {
-      console.warn('[SystemHealth] sample failed:', err);
+      caught('systemHealth.sample', err, 'no sample');
       for (const watcher of [...this.watchers]) watcher.onFailure(err);
     } finally {
       this.sampling = false;

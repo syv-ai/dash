@@ -46,6 +46,7 @@ export function ProjectMemories({
         }
       />
       <MemoryPane
+        surface="project"
         projectId={project.id}
         projectPath={project.path}
         memory={memory}

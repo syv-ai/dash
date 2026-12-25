@@ -1,4 +1,5 @@
 /** The Claude Code CLI Dash found: one value for the whole renderer. */
+import { caught } from '@shared/caught';
 import type { ClaudeCliInfo } from '@shared/claude';
 import { createResource, isAbortError, request } from '@renderer/platform';
 
@@ -18,7 +19,7 @@ export const claudeCli = createResource<'cli', ClaudeCliInfo>({
 const ignore = (): void => {};
 // The state carries the failure; a superseded read is no failure at all.
 const warn = (err: unknown): void => {
-  if (!isAbortError(err)) console.warn('[detectClaude] failed:', err);
+  if (!isAbortError(err)) caught('claudeCli.detect', err, 'detecting Claude Code failed');
 };
 
 /** Read main's probe again (Settings opening); the value shown meanwhile stays. */

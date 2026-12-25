@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { isExpected } from '@shared/caught';
 import type { AzureDevOpsWorkItem } from '@shared/ado';
 import type { GithubIssue } from '@shared/github';
 import { DEFAULT_ISSUE_FILTER } from '@shared/issues';
@@ -111,13 +112,18 @@ describe('listIssues', () => {
     });
   });
 
-  it('answers gh printing more than Dash reads as REMOTE, not as an exception', async () => {
+  it('answers gh printing more than Dash reads in words, and as a fault: the bound is its own', async () => {
     m.listGithubIssues.mockRejectedValue(
       Object.assign(new RangeError('stdout maxBuffer length exceeded'), {
         code: 'ERR_CHILD_PROCESS_STDIO_MAXBUFFER',
       }),
     );
-    await expect(listIssues(github, ASK)).rejects.toMatchObject({ code: 'REMOTE' });
+    const failure = await listIssues(github, ASK).catch((e: unknown) => e);
+    expect(failure).toMatchObject({
+      code: 'REMOTE',
+      message: 'GitHub answered with more than Dash reads.',
+    });
+    expect(isExpected(failure)).toBe(false);
   });
 
   it('answers a refused PAT as UNAUTHORIZED and an unreachable Azure DevOps as REMOTE', async () => {

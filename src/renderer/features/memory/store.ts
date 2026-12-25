@@ -6,6 +6,7 @@
  */
 import { create } from 'zustand';
 import { errorText } from '@renderer/lib';
+import { caught } from '@shared/caught';
 import type { ProjectMemory } from '@shared/memory';
 import {
   bus,
@@ -15,6 +16,7 @@ import {
   type StoreModule,
   useResource,
   useWatch,
+  track,
 } from '@renderer/platform';
 
 interface MemoryBadges {
@@ -37,7 +39,7 @@ export const useMemoryBadges = create<MemoryBadges>((set) => ({
     try {
       return (await request('memory:markSeen', { projectId })).seenBefore;
     } catch (err) {
-      console.warn('[memoryMarkSeen] failed:', err);
+      caught('memory.markSeen', err, 'the project was not marked seen');
       return null;
     }
   },
@@ -63,10 +65,12 @@ export function useProjectMemory(
   return { memory: state.data ?? null, error };
 }
 
-/** A project's memory on show, by id and path (`useMemoryShown`). */
-interface MemoryShown {
+/** A project's memory on show, by id and path, and where (`useMemoryShown`). */
+export interface MemoryShown {
   projectId: string;
   projectPath: string;
+  /** A task's Agent tab, or the project's page. */
+  surface: 'task' | 'project';
 }
 
 /**
@@ -76,8 +80,9 @@ interface MemoryShown {
  * @internal Test seam: the store's tests run without React; components hold it through `useMemoryShown`.
  */
 export const memorySeen = createWatch<MemoryShown>({
-  key: ({ projectId, projectPath }) => `${projectId}\0${projectPath}`,
-  start: ({ projectId, projectPath }) => {
+  key: ({ projectId, projectPath, surface }) => `${projectId}\0${projectPath}\0${surface}`,
+  start: ({ projectId, projectPath, surface }) => {
+    track('memory_opened', { surface });
     const mark = () => useMemoryBadges.getState().markSeen(projectId);
     const setSeenBefore = (at: number | null) =>
       useMemoryBadges.setState((s) => ({ seenBefore: { ...s.seenBefore, [projectId]: at } }));
@@ -97,9 +102,9 @@ export const memorySeen = createWatch<MemoryShown>({
 });
 
 /** Mark a project's memories seen while mounted, as they are read. Returns when they were last seen before (`isNewMemory`). */
-export function useMemoryShown(projectId: string, projectPath: string): number | null {
-  useWatch(memorySeen, { projectId, projectPath });
-  return useMemoryBadges((s) => s.seenBefore[projectId] ?? null);
+export function useMemoryShown(shown: MemoryShown): number | null {
+  useWatch(memorySeen, shown);
+  return useMemoryBadges((s) => s.seenBefore[shown.projectId] ?? null);
 }
 
 export const memoryModule: StoreModule = {
@@ -124,7 +129,7 @@ export const memoryModule: StoreModule = {
       try {
         useMemoryBadges.setState({ newCounts: await request('memory:newCounts') });
       } catch (err) {
-        console.warn('[memoryNewCounts] failed:', err);
+        caught('memory.newCounts', err, 'the new memories were not counted');
       }
     })();
   },

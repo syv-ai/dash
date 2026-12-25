@@ -4,6 +4,7 @@ import { execFile } from 'child_process';
 import { promisify } from 'util';
 import { app } from 'electron';
 import { broadcast } from '@main/utils/broadcast';
+import { caught } from '@shared/caught';
 import type { ClaudeUpdateMode, ClaudeUpdateState } from '@shared/claudeUpdate';
 import type { SupervisorSession } from '@shared/supervisor';
 import {
@@ -138,7 +139,7 @@ class ClaudeUpdateServiceImpl {
       this.binaryKey = key;
       this.controller.setInstalled(version);
     } catch (err) {
-      console.warn('[ClaudeUpdate] install check failed:', err);
+      caught('claudeUpdate.checkInstalled', err, 'the installed version was not checked');
     }
   }
 
@@ -147,7 +148,8 @@ class ClaudeUpdateServiceImpl {
     let tasks;
     try {
       tasks = databaseService.getTasksWithSessions();
-    } catch {
+    } catch (err) {
+      caught('claudeUpdate.tasks', err, 'the tasks were not read');
       return;
     }
     const live = new Map(
@@ -194,7 +196,8 @@ async function readSessionVersion(jobId: string, pid: number): Promise<string | 
     const text = await fs.promises.readFile(file, 'utf8');
     reportJobStateDrift(text);
     return parseSessionCliVersion(text);
-  } catch {
+  } catch (err) {
+    caught('claudeUpdate.sessionVersion', err);
     return null;
   }
 }
@@ -221,7 +224,8 @@ async function processExecutable(pid: number): Promise<string | null> {
       timeout: 5_000,
     });
     return parseLsofExecutable(stdout);
-  } catch {
+  } catch (err) {
+    caught('claudeUpdate.processExecutable', err);
     return null;
   }
 }

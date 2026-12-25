@@ -112,7 +112,7 @@ async function stopTaskProcesses(taskId: string, why: string): Promise<void> {
       .map((ptyId) =>
         ptyRegistry
           .kill(ptyId)
-          .catch((err) => console.warn(`[taskLifecycle] ${why}: could not kill ${ptyId}:`, err)),
+          .catch((err) => caught('taskLifecycle.kill', err, `${why}: ${ptyId} was not killed`)),
       ),
     task ? taskLifecyclePort().disposeLanguageServers(task.path) : undefined,
   ]);
@@ -170,7 +170,7 @@ function leftRunningOf(taskId: string, why: string): LeftRunning {
     try {
       return started && (await systemHealthService.endSurvivors(started));
     } catch (err) {
-      console.warn(`[taskLifecycle] ${why}: what ${taskId} left may still run:`, err);
+      caught('taskLifecycle.endSurvivors', err, `${why}: what ${taskId} left may still run`);
       return { processes: [], reason: 'Dash could not check what still runs.' };
     }
   };
@@ -198,12 +198,16 @@ function leftRunningOf(taskId: string, why: string): LeftRunning {
         started = await systemHealthService.sessionProcesses(taskId, started);
         isUnread = false;
       } catch (err) {
-        console.warn(`[taskLifecycle] ${why}: could not read the session's processes:`, err);
+        caught(
+          'taskLifecycle.sessionProcesses',
+          err,
+          `${why}: the session's processes were not read`,
+        );
         isUnread = true;
       }
     },
     sessionGoesOn: (err) => {
-      console.warn(`[taskLifecycle] ${why}: could not stop ${taskId}'s session:`, err);
+      caught('taskLifecycle.stopSession', err, `${why}: ${taskId}'s session was not stopped`);
       const mayRun = supervisorService.mayRun(databaseService.getTask(taskId)?.jobId);
       goesOn = started !== null || isUnread || mayRun;
     },
@@ -340,7 +344,7 @@ export async function createTask(
         setupTaskPorts({ taskId: task.id, worktreePath: task.path });
         portsConfigWatcher.watch(task.id, task.path);
       } catch (err) {
-        console.error('[taskLifecycle] setupTaskPorts failed:', err);
+        caught('taskLifecycle.setupPorts', err, 'the ports were not set up');
       }
     }
 
@@ -368,7 +372,11 @@ export async function createTask(
   if (input.kind === 'worktree-new-branch' && input.pushRemote && worktreeInfo) {
     worktreeService.publishBranch(worktreeInfo.path, worktreeInfo.branch, ghIssueNumbers);
   }
-  telemetryService.capture('task_created', { kind: input.kind, source: opts.source });
+  telemetryService.capture('task_created', {
+    kind: input.kind,
+    source: opts.source,
+    from_issue: ghItems.length + adoItems.length > 0,
+  });
   taskEvents.emitCreated(task.id);
   postBranchComments(project, task, ghIssueNumbers, adoItems);
 
@@ -670,7 +678,7 @@ async function discardFolderAndRow(
     } catch (err) {
       // The row still goes: a task whose worktree is half-gone is worse
       // than a leftover directory.
-      caught('taskLifecycle.removeWorktree', err, task.name);
+      caught('taskLifecycle.removeWorktree', err, `the worktree of ${task.name} stays`);
       if (options.deleteWorktreeDir && err instanceof FolderKeptError) folderKept = err.kept;
     }
   }
@@ -708,7 +716,7 @@ async function discardFailedCreate(
       await worktreeService.removeWorktree(projectPath, worktree.path, worktree.branch, options);
     }
   } catch (err) {
-    console.error('[taskLifecycle] create: rollback failed:', err);
+    caught('taskLifecycle.rollBack', err, 'a failed create was not rolled back');
   }
 }
 
@@ -717,7 +725,7 @@ function readTaskDefaults(projectPath: string): WorkspaceTaskDefaults | undefine
   try {
     return loadWorkspaceConfig(projectPath)?.taskDefaults;
   } catch (err) {
-    console.warn('[taskLifecycle] could not read the project task defaults:', err);
+    caught('taskLifecycle.taskDefaults', err, "the project's task defaults were not read");
     return undefined;
   }
 }
@@ -732,7 +740,7 @@ function postBranchComments(
   const { branch, branchCreatedByDash: created } = task;
   for (const num of ghIssueNumbers) {
     postGithubBranchComment(project.path, num, branch, created).catch((err) =>
-      console.warn(`[taskLifecycle] failed to link branch to issue #${num}:`, err),
+      caught('taskLifecycle.commentOnIssue', err, `the branch is not named on issue #${num}`),
     );
   }
   if (adoItems.length === 0) return;
@@ -740,7 +748,11 @@ function postBranchComments(
   if (!access) return;
   for (const wi of adoItems) {
     postAdoBranchComment(access, wi.id, branch, created).catch((err) =>
-      console.warn(`[taskLifecycle] failed to link branch to work item #${wi.id}:`, err),
+      caught(
+        'taskLifecycle.commentOnWorkItem',
+        err,
+        `the branch is not named on work item #${wi.id}`,
+      ),
     );
   }
 }

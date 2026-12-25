@@ -9,6 +9,7 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import { promisify } from 'util';
+import { caught } from '@shared/caught';
 import { pathIn } from '@shared/paths';
 import { withinGitRepo } from '@main/services/git';
 import { claudeVersionFor } from '@main/claudeContract/claudeVersions';
@@ -90,7 +91,8 @@ export async function mainRepoRoot(dir: string): Promise<string | null> {
     // Git prints `C:/x` on Windows.
     const common = path.normalize(stdout.trim());
     return path.basename(common) === '.git' ? path.dirname(common) : null;
-  } catch {
+  } catch (err) {
+    caught('claudePaths.mainRepoRoot', err);
     return null;
   }
 }

@@ -3,8 +3,10 @@
  * or timing precise enough to fingerprint an install.
  */
 
+export const DURATION_BUCKETS = ['lt_10s', '10s_1m', '1m_5m', '5m_15m', '15m_1h', 'gt_1h'] as const;
+
 /** A duration in ms. */
-export function durationBucket(ms: number): string {
+export function durationBucket(ms: number): (typeof DURATION_BUCKETS)[number] {
   if (ms < 10_000) return 'lt_10s';
   if (ms < 60_000) return '10s_1m';
   if (ms < 5 * 60_000) return '1m_5m';
@@ -13,8 +15,10 @@ export function durationBucket(ms: number): string {
   return 'gt_1h';
 }
 
+export const BOOT_BUCKETS = ['lt_500ms', '500ms_1s', '1s_2s', '2s_5s', 'gt_5s'] as const;
+
 /** Launch time in ms, process start to the window ready to show. */
-export function bootBucket(ms: number): string {
+export function bootBucket(ms: number): (typeof BOOT_BUCKETS)[number] {
   if (ms < 500) return 'lt_500ms';
   if (ms < 1_000) return '500ms_1s';
   if (ms < 2_000) return '1s_2s';
@@ -22,8 +26,10 @@ export function bootBucket(ms: number): string {
   return 'gt_5s';
 }
 
+export const COUNT_BUCKETS = ['0', '1', '2_3', '4_5', '6_10', '11_20', '21_50', 'gt_50'] as const;
+
 /** A count (projects, tasks, sessions, tool calls). One, two-three and four-five stay apart: that is where parallel work shows. */
-export function countBucket(n: number): string {
+export function countBucket(n: number): (typeof COUNT_BUCKETS)[number] {
   if (!(n >= 1)) return '0';
   if (n < 2) return '1';
   if (n <= 3) return '2_3';
@@ -34,8 +40,18 @@ export function countBucket(n: number): string {
   return 'gt_50';
 }
 
+export const MINUTES_BUCKETS = [
+  '0',
+  'lt_15m',
+  '15m_1h',
+  '1h_2h',
+  '2h_4h',
+  '4h_8h',
+  'gt_8h',
+] as const;
+
 /** Minutes in a day. */
-export function minutesBucket(minutes: number): string {
+export function minutesBucket(minutes: number): (typeof MINUTES_BUCKETS)[number] {
   if (!(minutes >= 1)) return '0';
   if (minutes < 15) return 'lt_15m';
   if (minutes < 60) return '15m_1h';
@@ -45,8 +61,10 @@ export function minutesBucket(minutes: number): string {
   return 'gt_8h';
 }
 
+export const MEMORY_BUCKETS = ['lt_2gb', '2_4gb', '4_8gb', '8_16gb', '16_32gb', 'gt_32gb'] as const;
+
 /** Memory in bytes, in GB bands. */
-export function memoryBucket(bytes: number): string {
+export function memoryBucket(bytes: number): (typeof MEMORY_BUCKETS)[number] {
   const gb = bytes / 1024 ** 3;
   if (!(gb >= 2)) return 'lt_2gb';
   if (gb < 4) return '2_4gb';
@@ -54,4 +72,12 @@ export function memoryBucket(bytes: number): string {
   if (gb < 16) return '8_16gb';
   if (gb < 32) return '16_32gb';
   return 'gt_32gb';
+}
+
+export const WINDOW_BUCKETS = ['cleared', '100k_200k', 'gt_200k'] as const;
+
+/** An auto-compact window in tokens, of which Claude Code takes 100k or more; none is a cleared one. */
+export function windowBucket(tokens: number | undefined): (typeof WINDOW_BUCKETS)[number] {
+  if (tokens === undefined) return 'cleared';
+  return tokens <= 200_000 ? '100k_200k' : 'gt_200k';
 }

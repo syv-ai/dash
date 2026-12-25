@@ -22,6 +22,7 @@ import type {
   TextDocumentItem,
 } from 'vscode-languageserver-protocol';
 import { URI } from 'vscode-uri';
+import { caught, ExpectedError } from '@shared/caught';
 import { settingsSection, type ServerLaunch, type ServerSpec } from './serverRegistry';
 
 /** One language server process and its JSON-RPC connection: documents (owned by
@@ -103,6 +104,25 @@ export const CLIENT_CAPABILITIES: ClientCapabilities = {
   window: { workDoneProgress: true, showMessage: {} },
 };
 
+/** Whether a server has let go of its input, as a crash does before its `exit` is heard:
+ *  what fails to reach it then is that exit, which `onExit` tells. */
+const isGone = (child: ChildProcess) => child.stdin?.destroyed !== false;
+
+/** Never rejects. jsonrpc throws at once on a connection that has closed, which can be
+ *  before the server's `exit`, and rejects for a write that failed. */
+async function send(
+  child: ChildProcess,
+  connection: MessageConnection,
+  method: string,
+  params: object,
+): Promise<void> {
+  try {
+    await connection.sendNotification(method, params);
+  } catch (err) {
+    if (!isGone(child)) caught('lsp.notify', err);
+  }
+}
+
 export class LanguageServer {
   private readonly opts: LanguageServerOptions;
   private readonly restartPolicy: RestartPolicy;
@@ -139,26 +159,29 @@ export class LanguageServer {
   }
 
   didOpen(doc: TextDocumentItem): void {
-    if (!this.connection || this.stateValue !== 'running') return;
-    void this.connection.sendNotification('textDocument/didOpen', { textDocument: doc });
-    this.pullDiagnostics(doc.uri, doc.version);
+    if (!this.notify('textDocument/didOpen', { textDocument: doc })) return;
+    void this.pullDiagnostics(doc.uri, doc.version);
   }
 
   /** Full-document sync: every server must accept a range-less change. */
   didChange(uri: string, version: number, text: string): void {
-    if (!this.connection || this.stateValue !== 'running') return;
-    void this.connection.sendNotification('textDocument/didChange', {
-      textDocument: { uri, version },
-      contentChanges: [{ text }],
-    });
-    this.pullDiagnostics(uri, version);
+    const change = { textDocument: { uri, version }, contentChanges: [{ text }] };
+    if (!this.notify('textDocument/didChange', change)) return;
+    void this.pullDiagnostics(uri, version);
   }
 
   didClose(uri: string): void {
     this.pulls.get(uri)?.cancel();
     this.pulls.delete(uri);
-    if (!this.connection || this.stateValue !== 'running') return;
-    void this.connection.sendNotification('textDocument/didClose', { textDocument: { uri } });
+    this.notify('textDocument/didClose', { textDocument: { uri } });
+  }
+
+  /** Tells a running server something; false when there is none. */
+  private notify(method: string, params: object): boolean {
+    const { child, connection } = this;
+    if (!child || !connection || this.stateValue !== 'running') return false;
+    void send(child, connection, method, params);
+    return true;
   }
 
   /** Waits for a starting/restarting server; rejects when it failed or stopped. */
@@ -239,7 +262,7 @@ export class LanguageServer {
       new StreamMessageWriter(child.stdin),
     );
     this.connection = connection;
-    this.registerHandlers(connection);
+    this.registerHandlers(child, connection);
     connection.listen();
     void this.initialize(child, connection);
   }
@@ -259,7 +282,7 @@ export class LanguageServer {
       const result = await Promise.race([
         connection.sendRequest<InitializeResult>('initialize', params),
         new Promise<never>((_, reject) => {
-          timer = setTimeout(() => reject(new Error('initialize timed out')), timeoutMs);
+          timer = setTimeout(() => reject(new ExpectedError('initialize timed out')), timeoutMs);
         }),
       ]);
       if (this.child !== child || this.disposing) return;
@@ -267,20 +290,20 @@ export class LanguageServer {
       await connection.sendNotification('initialized', {});
       // Replay and flip to running in one tick, so nothing opened meanwhile is missed or sent twice.
       for (const doc of this.opts.documents()) {
-        void connection.sendNotification('textDocument/didOpen', { textDocument: doc });
+        void send(child, connection, 'textDocument/didOpen', { textDocument: doc });
       }
       this.setState('running');
-      for (const doc of this.opts.documents()) this.pullDiagnostics(doc.uri, doc.version);
+      for (const doc of this.opts.documents()) void this.pullDiagnostics(doc.uri, doc.version);
     } catch (err) {
       if (this.child !== child || this.disposing) return;
-      console.warn(`[lsp:${this.opts.spec.id}] initialize failed:`, err);
+      if (!isGone(child)) caught('lsp.initialize', err, `${this.opts.spec.id} did not start`);
       child.kill('SIGKILL');
     } finally {
       clearTimeout(timer);
     }
   }
 
-  private registerHandlers(connection: MessageConnection): void {
+  private registerHandlers(child: ChildProcess, connection: MessageConnection): void {
     const tag = `[lsp:${this.opts.spec.id}]`;
     connection.onRequest('workspace/configuration', (params: ConfigurationParams) => {
       const settings = this.opts.spec.settings?.(this.opts.root);
@@ -295,13 +318,13 @@ export class LanguageServer {
       return null;
     });
     connection.onRequest('workspace/diagnostic/refresh', () => {
-      for (const doc of this.opts.documents()) this.pullDiagnostics(doc.uri, doc.version);
+      for (const doc of this.opts.documents()) void this.pullDiagnostics(doc.uri, doc.version);
       return null;
     });
     // Edits are applied by the renderer from the rename result, never pushed by a server.
     connection.onRequest('workspace/applyEdit', () => ({ applied: false }));
     connection.onNotification('window/logMessage', (params: ShowMessageParams) => {
-      if (params.type <= 2) console.warn(`${tag} ${params.message}`);
+      if (params.type <= 2) console.info(`${tag} ${params.message}`);
     });
     connection.onNotification('window/showMessage', (params: ShowMessageParams) => {
       console.log(`${tag} ${params.message}`);
@@ -312,33 +335,33 @@ export class LanguageServer {
         this.opts.onDiagnostics(params.uri, params.version, params.diagnostics);
       },
     );
-    connection.onError(([err]) => console.warn(`${tag} connection error:`, err.message));
+    connection.onError(([err]) => {
+      if (!isGone(child)) caught('lsp.connection', err, `${this.opts.spec.id}'s connection failed`);
+    });
   }
 
   /** Servers with `diagnosticProvider` (TS 7) only answer pulls; a newer version
    *  cancels the older pull, so results arrive in order. */
-  private pullDiagnostics(uri: string, version: number): void {
+  private async pullDiagnostics(uri: string, version: number): Promise<void> {
     const connection = this.connection;
     if (!connection || !this.capabilities.diagnosticProvider) return;
     this.pulls.get(uri)?.cancel();
     const source = new CancellationTokenSource();
     this.pulls.set(uri, source);
-    connection
-      .sendRequest<DocumentDiagnosticReport>(
+    try {
+      const report = await connection.sendRequest<DocumentDiagnosticReport>(
         'textDocument/diagnostic',
         { textDocument: { uri } },
         source.token,
-      )
-      .then((report) => {
-        if (source.token.isCancellationRequested || report.kind !== 'full') return;
-        this.opts.onDiagnostics(uri, version, report.items);
-      })
-      .catch(() => {
-        // Cancelled, superseded or the server went away.
-      })
-      .finally(() => {
-        if (this.pulls.get(uri) === source) this.pulls.delete(uri);
-      });
+      );
+      if (source.token.isCancellationRequested || report.kind !== 'full') return;
+      this.opts.onDiagnostics(uri, version, report.items);
+    } catch (err) {
+      // Cancelled, superseded or the server went away.
+      caught('lsp.pullDiagnostics', err);
+    } finally {
+      if (this.pulls.get(uri) === source) this.pulls.delete(uri);
+    }
   }
 
   private onExit(child: ChildProcess, why: string): void {
@@ -355,7 +378,7 @@ export class LanguageServer {
     this.crashes = [...this.crashes.filter((t) => now - t < windowMs), now];
     const detail = this.stderrTail.trim().split('\n').pop();
     const message = `${this.opts.spec.name} ${why}${detail ? `: ${detail}` : ''}`;
-    console.warn(`[lsp:${this.opts.spec.id}] ${message}`);
+    console.info(`[lsp:${this.opts.spec.id}] ${message}`);
     if (this.crashes.length > maxRestarts) {
       this.setState('failed', message);
       return;
@@ -395,7 +418,8 @@ export class LanguageServer {
       } else {
         child.kill('SIGTERM');
       }
-    } catch {
+    } catch (err) {
+      if (!isGone(child)) caught('lsp.stop', err);
       child.kill('SIGKILL');
     }
     await exited;

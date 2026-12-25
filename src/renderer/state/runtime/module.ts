@@ -1,3 +1,4 @@
+import { caught } from '@shared/caught';
 import type { ActivityInfo } from '@shared/activity';
 import type { ClaudeBilling } from '@shared/claudeBilling';
 import type { UsageLimitHit } from '@shared/rateLimits';
@@ -31,7 +32,7 @@ export function onActivityTransitions(
 
 /** A failed first read leaves the store as it was; the event's next push fills it. */
 const snapshotFailed = (channel: string) => (err: unknown) =>
-  console.warn(`[${channel}] snapshot failed:`, err);
+  caught('runtime.snapshot', err, `${channel}: the first read failed`);
 
 const set = useRuntime.setState;
 

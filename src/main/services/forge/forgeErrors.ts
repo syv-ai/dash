@@ -1,3 +1,4 @@
+import { isExpected } from '@shared/caught';
 import { IpcError } from '@main/utils/errors';
 import { AdoRequestError } from './adoApi';
 import { AzSignedOutError, isAdoAuthRefusal } from './adoErrors';
@@ -61,6 +62,63 @@ export class GithubCliMissingError extends IpcError {
   }
 }
 
+/** A GraphQL answer to a query GitHub didn't run, as it couldn't read it: it has
+ *  no `data`, and an error at a place in the query but of no `type`, which
+ *  GitHub gives each of its own refusals (`NOT_FOUND`, `RATE_LIMITED`). */
+function isUnreadQuery(stdout: string): boolean {
+  let answer: { errors?: { type?: unknown; locations?: unknown }[] } | null;
+  try {
+    answer = JSON.parse(stdout);
+  } catch {
+    return false;
+  }
+  if (!answer || 'data' in answer || !Array.isArray(answer.errors)) return false;
+  return answer.errors.some((error) => error.locations !== undefined && error.type === undefined);
+}
+
+/** What gh prints for a call it can't read: the `--json` field it doesn't know, too
+ *  many or few arguments, or, for a flag or a command, its usage after the reason
+ *  (gh's `printError`). */
+const UNREAD_CALL =
+  /^Unknown JSON field: |^accepts [^\n]{1,40} arg\(s\), received|^(?:Usage: {2}gh |USAGE$)/m;
+
+/**
+ * gh or GitHub couldn't read a call: a field, flag or command gh doesn't know,
+ * a query GitHub can't parse. Dash wrote the call, so this is a fault and not
+ * an answer. An old gh refuses a newer field in the same words, so that is
+ * reported too.
+ */
+export class GhCallError extends Error {
+  /** What gh printed, as on the exec error it was made of. */
+  readonly stderr: string;
+  readonly stdout: string;
+
+  constructor(stderr: string, stdout: string) {
+    super(stderr.trim() || stdout.trim());
+    this.name = 'GhCallError';
+    this.stderr = stderr;
+    this.stdout = stdout;
+  }
+}
+
+/** Whether a call goes to a GitHub Enterprise Server. That is as old as its owner
+ *  keeps it, so a field it doesn't know is its answer: github.com, which gets the
+ *  same queries, tells one that Dash misspelled. */
+function asksOwnServer(args: readonly string[]): boolean {
+  const at = args.indexOf('--hostname');
+  return at >= 0 && !/(?:^|\.)(?:github|ghe)\.com$/i.test(args[at + 1] ?? '');
+}
+
+/** `err` of a run of `gh args` as a `GhCallError` when that is what it says, else as it is. */
+export function ghRunError(args: readonly string[], err: unknown): unknown {
+  const { code, stderr, stdout } = (err ?? {}) as Record<string, unknown>;
+  if (code !== 1 || typeof stderr !== 'string' || typeof stdout !== 'string') return err;
+  const isUnread = UNREAD_CALL.test(stderr) || (!asksOwnServer(args) && isUnreadQuery(stdout));
+  return isUnread ? new GhCallError(stderr, stdout) : err;
+}
+
+const firstLine = (text: string) => text.trim().split('\n')[0]!;
+
 /** gh's first line of stderr when `err` is gh exiting non-zero (an exec
  *  error, whose `code` is the exit status), what a gh killed at its timeout
  *  or printing more than Dash reads means, else null. */
@@ -70,20 +128,23 @@ function ghExitLine(err: unknown): string | null {
     stderr?: unknown;
     killed?: unknown;
   };
+  if (err instanceof GhCallError) return firstLine(err.message);
   if (killed === true) return "GitHub didn't respond in time. Try again in a moment.";
   if (code === 'ERR_CHILD_PROCESS_STDIO_MAXBUFFER')
     return 'GitHub answered with more than Dash reads.';
   if (typeof code !== 'number') return null;
-  const line = typeof stderr === 'string' ? stderr.trim().split('\n')[0] : '';
-  return line || `gh exited with status ${code}`;
+  return (typeof stderr === 'string' && firstLine(stderr)) || `gh exited with status ${code}`;
 }
 
 /** gh's own refusal of a call (offline, no such repository) or its timeout as
  *  `REMOTE`, answered rather than reported: it is GitHub's answer, not a bug;
- *  anything else as it is. */
+ *  a `GhCallError` in the same words, and one that prints more than Dash reads, but
+ *  reported; anything else as it is. */
 export function ghRefusal(err: unknown): unknown {
   const exit = ghExitLine(err);
-  return exit === null ? err : new IpcError(exit, 'REMOTE');
+  if (exit === null) return err;
+  const isFault = !isExpected(err);
+  return new IpcError(exit, 'REMOTE', isFault ? { cause: err } : {});
 }
 
 /** `err` as why gh couldn't do a call, when its login check (asked only now that

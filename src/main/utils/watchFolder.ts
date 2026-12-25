@@ -1,5 +1,6 @@
 import * as fs from 'fs';
 import * as path from 'path';
+import { caught } from '@shared/caught';
 
 /** The folder itself, or its nearest existing ancestor no higher than `root`; null when none exists. */
 function nearestExisting(dir: string, root: string | undefined): string | null {
@@ -18,7 +19,8 @@ function folderIdentity(dir: string): string | null {
   try {
     const st = fs.statSync(dir);
     return `${st.ino}:${st.birthtimeMs}`;
-  } catch {
+  } catch (err) {
+    caught('watchFolder.identity', err);
     return null;
   }
 }
@@ -85,7 +87,8 @@ export function watchFolder(dir: string, opts: WatchFolderOptions): () => void {
     const generation = ++armed;
     const own = target === dir;
     const lost = (err: Error) => {
-      console.warn('[watchFolder] watch lost; re-arming', target, err);
+      // A watch ends with its folder (EPERM on Windows); any other end is a fault.
+      if (fs.existsSync(target)) caught('watchFolder.lost', err, `${target}: re-arming`);
       disarm();
       arm(true);
       schedule();
@@ -119,7 +122,7 @@ export function watchFolder(dir: string, opts: WatchFolderOptions): () => void {
       watched = target;
       identity = own ? folderIdentity(dir) : null;
     } catch (err) {
-      console.warn('[watchFolder] fs.watch failed', target, err);
+      caught('watchFolder.watch', err, `${target} is not watched`);
     }
   };
 

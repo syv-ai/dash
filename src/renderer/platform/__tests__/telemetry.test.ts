@@ -35,6 +35,7 @@ it('reports a caught fault while installed, once however often it is caught, and
   const fault = new TypeError('x');
   caught('demo', fault);
   caught('demo.again', fault);
+  caught('demo.wrapped', Object.assign(new Error('y'), { cause: fault }));
   caught('demo', new IpcFailure('no', 'NOT_FOUND'));
   expect(reports()).toEqual([expect.objectContaining({ source: 'demo', name: 'TypeError' })]);
   stop();

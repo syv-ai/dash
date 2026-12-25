@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { caught, ExpectedError } from '@shared/caught';
 import type { GitStatus } from '@shared/git';
 import type { Task } from '@shared/types';
 import { useProjects, selectProjectHasGit } from '@renderer/state/projects';
@@ -25,7 +26,8 @@ async function currentBranch(cwd: string): Promise<string | null | undefined> {
   try {
     const resp = await ipc().invoke('git:currentBranch', cwd);
     return resp.success ? (resp.data ?? null) : undefined;
-  } catch {
+  } catch (err) {
+    caught('gitStore.currentBranch', err);
     return undefined;
   }
 }
@@ -140,7 +142,7 @@ export const gitStatus: Resource<string, GitStatus> = createResource({
     const branchRead = beginBranchRead(cwd);
     const status = await request('git:getStatus', cwd);
     // A reply without one (not a repo after all) keeps the last, like a failure.
-    if (!status) throw new Error(`No git status for ${cwd}`);
+    if (!status) throw new ExpectedError(`No git status for ${cwd}`);
     if (branchRead.current) recordBranch(cwd, status.branch || null);
     return status;
   },
@@ -191,7 +193,7 @@ export const statusWatch = createWatch<{ id: string; cwd: string }>({
     if (!gitStatus.fetching(cwd)) void gitStatus.refresh(cwd);
     void ipc()
       .invoke('watch:hold', { kind: 'git', id, cwd })
-      .catch(() => {});
+      .catch((err: unknown) => caught('gitStore.hold', err));
     const offGit = bus.on('git:statusChanged', ({ id: changedId }) => {
       if (changedId === id) readAgain(cwd);
     });
@@ -213,7 +215,7 @@ export const statusWatch = createWatch<{ id: string; cwd: string }>({
       readAfter.delete(cwd);
       void ipc()
         .invoke('watch:release', { kind: 'git', id, cwd })
-        .catch(() => {});
+        .catch((err: unknown) => caught('gitStore.release', err));
       stopPoll();
     };
   },

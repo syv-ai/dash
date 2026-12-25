@@ -36,6 +36,7 @@ import {
 } from './sessionRuns';
 import { bus, clock, ipc, openLink } from '@renderer/platform';
 import { CursorBlink, os } from '@renderer/lib';
+import { caught } from '@shared/caught';
 import { basename } from '@shared/paths';
 import { parsePtyId } from '@shared/ptyIds';
 import { osc7Path } from './fileLinkTarget';
@@ -219,7 +220,7 @@ export class TerminalSessionManager {
         (filePath, line, col) => {
           const where = { cwd: this.cwd, reported: this.reportedCwd };
           openTerminalFileLink(where, filePath, line, col).catch((err) => {
-            console.warn('[FilePathLink] open failed:', err);
+            caught('terminal.openFileLink', err, 'a file link was not opened');
           });
         },
         os === 'win32',
@@ -1028,8 +1029,9 @@ export class TerminalSessionManager {
       if (containerEl && containerEl.clientHeight < 10) return;
       this.fitTerminal();
       this.onActivity?.('fit');
-    } catch {
+    } catch (err) {
       // Ignore fit errors during transitions
+      caught('terminal.fit', err);
     }
   }
 

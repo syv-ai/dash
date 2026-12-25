@@ -1,5 +1,6 @@
 import * as fs from 'fs';
 import * as path from 'path';
+import { caught } from '@shared/caught';
 import { isMemoryFileName } from './memoryFiles';
 import { memoryDatesRepo, type AddedDates, type MemoryDatesRepo } from './memoryDatesRepo';
 
@@ -34,7 +35,7 @@ export class MemoryDates {
       held = repo.get(projectId, dir);
       return this.look(repo, held, projectId, dir);
     } catch (err) {
-      console.error('[MemoryDates] cannot record when memories were added', dir, err);
+      caught('memoryDates.record', err, `when the memories in ${dir} were added is not recorded`);
       return held ?? new Map();
     }
   }
@@ -85,7 +86,7 @@ export class MemoryDates {
       try {
         this.forget(projectId, dir, missing);
       } catch (err) {
-        console.error('[MemoryDates] cannot drop deleted memories', dir, err);
+        caught('memoryDates.forget', err, `deleted memories of ${dir} stay recorded`);
       }
     };
     this.checks.set(key, setTimeout(check, GONE_MS));
@@ -112,7 +113,7 @@ function memoryFilesIn(dir: string): string[] | null {
     return fs.readdirSync(dir).filter(isMemoryFileName);
   } catch (err) {
     if ((err as NodeJS.ErrnoException).code !== 'ENOENT')
-      console.warn('[MemoryDates] cannot read memory folder', dir, err);
+      caught('memoryDates.list', err, `${dir} was not read`);
     return null;
   }
 }
@@ -129,7 +130,8 @@ function isNotMadeYet(dir: string): boolean {
 function modifiedAt(file: string): number | null {
   try {
     return fs.statSync(file).mtimeMs;
-  } catch {
+  } catch (err) {
+    caught('memoryDates.stat', err);
     return null;
   }
 }

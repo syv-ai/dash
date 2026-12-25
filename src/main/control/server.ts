@@ -76,7 +76,7 @@ export class ControlServer {
     if (!addr || typeof addr !== 'object') throw new Error('Failed to get control server address');
     this._port = addr.port;
     this.writePortFile();
-    console.error(`[ControlServer] Listening on 127.0.0.1:${this._port}`);
+    console.info(`[ControlServer] Listening on 127.0.0.1:${this._port}`);
     return this._port;
   }
 
@@ -227,7 +227,7 @@ export class ControlServer {
       fs.mkdirSync(this.paths.dir, { recursive: true });
       fs.writeFileSync(this.paths.port, `${this._port}\n`);
     } catch (err) {
-      console.error('[ControlServer] Failed to write the control port file:', err);
+      caught('control.portFile', err, 'the port file was not written');
     }
   }
 

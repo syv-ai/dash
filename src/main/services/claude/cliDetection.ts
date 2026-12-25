@@ -1,5 +1,6 @@
 import { execFile } from 'child_process';
 import { promisify } from 'util';
+import { caught } from '@shared/caught';
 import { checkVersionOutput } from '@main/claudeContract/cliSchemas';
 import { claudeVersionFor, setInstalledClaudeVersion } from '@main/claudeContract/claudeVersions';
 import { reportFindings } from '@main/claudeContract/driftReporter';
@@ -74,7 +75,8 @@ async function probe(): Promise<ClaudeCliProbe> {
     cache = { installed: true, version: versionOut.trim(), path: claudePath };
     setInstalledClaudeVersion(versionOut);
     reportFindings('cli-version', checkVersionOutput(versionOut), claudeVersionFor());
-  } catch {
+  } catch (err) {
+    caught('claudeCli.detect', err);
     cache = NOT_FOUND;
     if (!missingSent) {
       missingSent = true;

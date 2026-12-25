@@ -1,5 +1,6 @@
 import path from 'path';
 import type { WebContents } from 'electron';
+import { caught } from '@shared/caught';
 import type { TaskPort, PortLiveness } from '@shared/ports';
 import type { AddTabOpts } from '@shared/drawerTabs';
 import type { ToastPayload } from '@shared/toast';
@@ -176,7 +177,7 @@ export class ServiceRunner {
       return { ok: true };
     } catch (err) {
       const reason = errorText(err);
-      console.error('[ServiceRunner] start failed', taskId, port.label, err);
+      caught('serviceRunner.start', err, `${port.label} of task ${taskId} did not start`);
       this.deps.toast(serviceError(port, `Couldn't start ${port.label}`, reason));
       return { ok: false, message: `Couldn't start ${port.label}: ${reason}` };
     }
@@ -293,6 +294,7 @@ export class ServiceRunner {
       this.deps.focusTab(taskId, tab.id, { reset: true });
       return { ok: true };
     } catch (err) {
+      caught('serviceRunner.openLogs', err);
       const reason = errorText(err);
       this.deps.toast(serviceError(port, `Couldn't open logs for ${port.label}`, reason));
       return { ok: false, message: `Couldn't open logs for ${port.label}: ${reason}` };

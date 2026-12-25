@@ -1,3 +1,4 @@
+import { caught } from '@shared/caught';
 import { IpcError } from '@main/utils/errors';
 
 /**
@@ -102,8 +103,9 @@ function bodyMessage(body: string): string {
   try {
     const { message } = (JSON.parse(body) ?? {}) as { message?: unknown };
     said = typeof message === 'string' ? message : '';
-  } catch {
+  } catch (err) {
     // Not JSON: its text is the message.
+    caught('adoErrors.body', err);
   }
   return said
     .trim()

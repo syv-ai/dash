@@ -1,4 +1,5 @@
 import type { editor as monacoEditor } from 'monaco-editor';
+import { caught } from '@shared/caught';
 import { createSignal, type Signal } from './signal';
 
 export type Monaco = typeof import('monaco-editor');
@@ -98,7 +99,7 @@ export class EditorController<C> {
       try {
         attachment.dispose();
       } catch (error) {
-        console.error('[editor] an extension threw on dispose', error);
+        caught('editor.dispose', error, 'an extension threw on dispose');
       }
     }
   }

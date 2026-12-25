@@ -6,7 +6,7 @@ import { isAppOnScreen } from '@main/utils/appWindow';
 import { IpcError } from '@main/utils/errors';
 import { broadcast } from '@main/utils/broadcast';
 import type { SupervisorSession } from '@shared/supervisor';
-import { ExpectedError } from '@shared/caught';
+import { caught, ExpectedError } from '@shared/caught';
 import {
   findClaudePath,
   claudeConfigDir,
@@ -228,7 +228,7 @@ class SupervisorServiceImpl extends EventEmitter {
         const sessionId = rows.find((r) => r.id === jobId)?.sessionId;
         if (sessionId) return sessionId;
       } catch (err) {
-        if (!signal.aborted) console.warn('[Supervisor] listing after dispatch failed:', err);
+        if (!signal.aborted) caught('supervisor.lookUp', err, 'listing after a dispatch failed');
         break;
       }
     }
@@ -331,8 +331,9 @@ class SupervisorServiceImpl extends EventEmitter {
     try {
       const file = path.join(jobsDir(), jobId, JOB_STATE_FILE);
       raw = JSON.parse(await fs.promises.readFile(file, 'utf8'));
-    } catch {
+    } catch (err) {
       // Gone, or mid-write (Claude Code renames a temp file over it).
+      caught('supervisor.jobState', err);
       return undefined;
     }
     reportFindings('job-state', checkJobState(raw), claudeVersionFor());
@@ -373,7 +374,7 @@ class SupervisorServiceImpl extends EventEmitter {
     try {
       await remoteControlService.settle(await this.remoteControlJob(taskId, jobId));
     } catch (err) {
-      console.warn(`[Supervisor] reading remote control of ${taskId} failed:`, err);
+      caught('supervisor.remoteControl', err, `remote control of ${taskId} was not read`);
     }
   }
 
@@ -506,7 +507,7 @@ class SupervisorServiceImpl extends EventEmitter {
         await this.syncRemoteControl(reconciled.running, reconciled.unsettled, since);
         return rows;
       } catch (err) {
-        console.warn(`[Supervisor] refresh (${reason}) failed:`, err);
+        caught('supervisor.refresh', err, `refresh (${reason}) failed`);
         return this.lastRows;
       } finally {
         this.inflight = null;
@@ -535,7 +536,7 @@ class SupervisorServiceImpl extends EventEmitter {
     try {
       tasks = databaseService.getTasksWithSessions();
     } catch (err) {
-      console.warn('[Supervisor] task lookup failed:', err);
+      caught('supervisor.tasks', err, 'the tasks were not read');
       return { running, unsettled };
     }
     const byId = new Map(rows.filter((r) => r.id).map((r) => [r.id!, r] as const));

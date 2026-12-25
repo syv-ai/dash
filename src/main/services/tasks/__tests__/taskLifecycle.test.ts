@@ -1,6 +1,6 @@
 import type { LeftBehind } from '@shared/systemHealth';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import type { CreateTaskInput, Project, Task } from '@shared/types';
+import type { CreateTaskInput, LinkedItem, Project, Task } from '@shared/types';
 import { ExpectedError, isExpected, setFaultSink } from '@shared/caught';
 
 vi.mock('electron', () => ({ BrowserWindow: { getAllWindows: () => [] } }));
@@ -193,6 +193,10 @@ vi.mock('@main/services/forge/ConnectionConfigService', () => ({
   },
 }));
 vi.mock('@main/services/session/ptyShellConfig', () => ({ removeShellHistory: vi.fn() }));
+vi.mock('@main/services/session/keptScratch', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  removeKeptScratch: vi.fn(),
+}));
 const removeTaskSettings = vi.fn((_id: string) => {});
 vi.mock('@main/services/session/taskSettings', () => ({
   removeTaskSettings: (id: string) => removeTaskSettings(id),
@@ -446,11 +450,14 @@ describe('createTask', () => {
     expect(initialPrompts[task.id]).toBeUndefined();
   });
 
-  it('reports the source in telemetry', async () => {
+  it('counts where the task came from, and whether from an issue', async () => {
     await createTask(newBranchInput(), { startSession: false, source: 'api' });
-    expect(captured).toContainEqual([
-      'task_created',
-      { kind: 'worktree-new-branch', source: 'api' },
+    const issue = { provider: 'github', id: 7, title: 'x', url: 'x' } as LinkedItem;
+    await createTask(newBranchInput({ linkedItems: [issue] }), UI);
+    const kind = 'worktree-new-branch';
+    expect(captured.filter(([event]) => event === 'task_created')).toEqual([
+      ['task_created', { kind, source: 'api', from_issue: false }],
+      ['task_created', { kind, source: 'ui', from_issue: true }],
     ]);
   });
 
@@ -1015,6 +1022,7 @@ describe.each([
     health.sessionProcesses.mockReset().mockResolvedValue(started);
     health.endSurvivors.mockClear();
     vi.spyOn(console, 'warn').mockImplementation(() => {});
+    vi.spyOn(console, 'error').mockImplementation(() => {});
   });
 
   it('is read twice while the session runs, and ended once it has stopped', async () => {
@@ -1044,8 +1052,8 @@ describe.each([
     endsSession.mockClear();
     await run();
     expect(endsSession).toHaveBeenCalledOnce();
-    expect(console.warn).toHaveBeenCalledWith(
-      expect.stringContaining("could not read the session's processes"),
+    expect(console.error).toHaveBeenCalledWith(
+      expect.stringContaining("the session's processes were not read"),
       expect.any(Error),
     );
     expect(toasts.mock.calls).toEqual([

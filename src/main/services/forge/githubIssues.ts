@@ -1,3 +1,4 @@
+import { caught } from '@shared/caught';
 import {
   ISSUE_PAGE_SIZE,
   ISSUE_RESULT_CAP,
@@ -185,8 +186,11 @@ async function linkedPullRequests(
   }
 }`;
   const data = await ghGql(cwd, query, { owner: '{owner}', repo: '{repo}' }).catch(
-    // One issue GitHub can't resolve fails the call; the others' PRs are in its answer.
-    (err: unknown) => failedGqlAnswer(err)?.data,
+    (err: unknown) => {
+      // One issue GitHub can't resolve fails the call; the others' PRs are in its answer.
+      caught('githubIssues.linkedPrs', err);
+      return failedGqlAnswer(err)?.data;
+    },
   );
   const repository = data?.repository as
     | Record<string, { closedByPullRequestsReferences?: Connection<RawPr> | null } | null>

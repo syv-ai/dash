@@ -2,6 +2,7 @@
  * What the New task dialog reads of a project before it opens, so it paints at
  * its final layout.
  */
+import { caught } from '@shared/caught';
 import type { KnownBranches } from '@shared/git';
 import type { Project } from '@shared/types';
 import { createResource, request } from '@renderer/platform';
@@ -46,10 +47,12 @@ export const ghLogin = createResource<'app', boolean>({
 
 /** Ask az again, past main's cache: the person says they signed in. A failure keeps the last answer. */
 export async function recheckAdo(projectId: string): Promise<void> {
-  await adoConfigured.refresh(projectId, (id) => readAdo(id, true)).catch(() => {});
+  await adoConfigured
+    .refresh(projectId, (id) => readAdo(id, true))
+    .catch((err: unknown) => caught('projects.recheckAdo', err));
 }
 
 /** Ask gh again: the person says they signed in. A failure keeps the last answer. */
 export async function recheckGh(): Promise<void> {
-  await ghLogin.refresh('app').catch(() => {});
+  await ghLogin.refresh('app').catch((err: unknown) => caught('projects.recheckGh', err));
 }

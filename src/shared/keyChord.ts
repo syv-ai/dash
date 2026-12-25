@@ -28,7 +28,8 @@ const CODE = /^code:([A-Za-z0-9]+)$/;
 export function chord(spec: string): Chord {
   const [, mods = '', key = ''] = SPEC.exec(spec) ?? [];
   const held = mods.split('+').filter(Boolean);
-  if (new Set(held).size !== held.length) throw new Error(`Repeated modifier in chord: ${spec}`);
+  if (new Set(held).size !== held.length)
+    throw new SyntaxError(`Repeated modifier in chord: ${spec}`);
   const c: Chord = {
     meta: held.includes('Meta'),
     ctrl: held.includes('Ctrl'),
@@ -40,7 +41,7 @@ export function chord(spec: string): Chord {
   if (code) return { ...c, key: code, physical: true };
   if (key.length === 1) return { ...c, key: key.toLowerCase() };
   if (NAMED_KEY.test(key)) return { ...c, key };
-  throw new Error(`Not a key chord: ${spec}`);
+  throw new SyntaxError(`Not a key chord: ${spec}`);
 }
 
 /** The chord's written form, modifiers in Meta, Ctrl, Alt, Shift order. */

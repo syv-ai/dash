@@ -4,6 +4,7 @@ import { loadWorkspacePorts, loadPortOverrides } from './workspacePortsConfig';
 import { allocatePorts } from './portAllocator';
 import { composeWorktreeEnv, formatEnvExport } from './derivedEnv';
 import { databaseService } from '@main/db';
+import { caught } from '@shared/caught';
 import type { TaskPort } from '@shared/ports';
 
 // The per-task port lifecycle: load schema and overrides, allocate against the
@@ -128,9 +129,7 @@ function writeExportFile(
     fs.mkdirSync(path.dirname(target), { recursive: true });
     fs.writeFileSync(target, formatEnvExport(entries), 'utf-8');
   } catch (err) {
-    console.error(
-      `[taskPorts] Failed to write ${target}: ${err instanceof Error ? err.message : String(err)}`,
-    );
+    caught('taskPorts.export', err, `${target} was not written`);
   }
 }
 
@@ -153,9 +152,7 @@ function ensureGitignoreEntries(worktreePath: string, exportFile: string): void 
   try {
     if (fs.existsSync(gitignorePath)) existing = fs.readFileSync(gitignorePath, 'utf-8');
   } catch (err) {
-    console.error(
-      `[taskPorts] Failed to read ${gitignorePath}: ${err instanceof Error ? err.message : String(err)}`,
-    );
+    caught('taskPorts.readGitignore', err, `${gitignorePath} was not read`);
     return;
   }
 
@@ -175,8 +172,6 @@ function ensureGitignoreEntries(worktreePath: string, exportFile: string): void 
   try {
     fs.writeFileSync(gitignorePath, body + parts.join('\n'), 'utf-8');
   } catch (err) {
-    console.error(
-      `[taskPorts] Failed to write ${gitignorePath}: ${err instanceof Error ? err.message : String(err)}`,
-    );
+    caught('taskPorts.writeGitignore', err, `${gitignorePath} was not written`);
   }
 }

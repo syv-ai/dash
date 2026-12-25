@@ -48,10 +48,15 @@ const TASK: Task = {
   updatedAt: '2026-11-20T10:00:20.000Z',
 };
 
+const capture = vi.fn((_event: string, _properties?: object) => Promise.resolve({ success: true }));
+
 beforeEach(() => {
+  capture.mockClear();
   vi.useFakeTimers();
   taskSidebar.open(TASK.id);
   window.electronAPI = makeElectronApiMock({
+    'telemetry:capture': capture,
+    getHomeDir: () => '/Users/me',
     'drawerTabs:ensureShell': () => Promise.resolve({ success: true, data: null }),
   }) as unknown as typeof window.electronAPI;
   // happy-dom lays nothing out; the panel library shares out its panels' widths.
@@ -230,4 +235,71 @@ it('leaves an unfolded list column that mounted folded open on a double click ju
 
   fireEvent.doubleClick(screen.getByTestId('main'), { clientX: 695, clientY: 400 });
   expect(listShare()).toBe(open);
+});
+
+describe('the tabs shown', () => {
+  // happy-dom rejects a cancelled animation's `finished`, which nobody reads.
+  beforeEach(() => {
+    vi.spyOn(HTMLElement.prototype, 'getAnimations').mockReturnValue([]);
+    vi.spyOn(document, 'hasFocus').mockImplementation(() => focused);
+    focused = true;
+  });
+  let focused: boolean;
+  const shownTabs = () =>
+    capture.mock.calls
+      .filter(([event]) => event === 'sidebar_tab_shown')
+      .map(([, properties]) => properties);
+  const second = () => act(() => vi.advanceTimersByTimeAsync(1_000));
+
+  it('are counted once each has stayed, the first too', async () => {
+    renderPlanned();
+    await second();
+    expect(shownTabs()).toEqual([{ tab: 'files' }]);
+    act(() => taskSidebar.show('history'));
+    await act(() => vi.advanceTimersByTimeAsync(300));
+    act(() => taskSidebar.showDetails());
+    await second();
+    expect(shownTabs()).toEqual([{ tab: 'files' }]);
+    act(() => taskSidebar.show('history'));
+    await second();
+    expect(shownTabs()).toEqual([{ tab: 'files' }, { tab: 'history' }]);
+  });
+
+  it('are counted again each day a window left open is in front, and not on one it is not', async () => {
+    vi.setSystemTime(Date.UTC(2026, 0, 1, 23, 58));
+    renderPlanned();
+    await second();
+    expect(shownTabs()).toHaveLength(1);
+    const minutes = (n: number) => act(() => vi.advanceTimersByTimeAsync(n * 60_000));
+    await minutes(4);
+    expect(shownTabs()).toEqual([{ tab: 'files' }, { tab: 'files' }]);
+    await minutes(30);
+    expect(shownTabs()).toHaveLength(2);
+    focused = false;
+    vi.setSystemTime(Date.UTC(2026, 0, 3, 0, 1));
+    await minutes(5);
+    expect(shownTabs()).toHaveLength(2);
+    focused = true;
+    act(() => void window.dispatchEvent(new Event('focus')));
+    await second();
+    expect(shownTabs()).toHaveLength(3);
+  });
+
+  it('are not counted while the sidebar rests on its rail', async () => {
+    renderPlanned(TASK, { railed: true });
+    await second();
+    expect(shownTabs()).toEqual([]);
+  });
+});
+
+it('counts a tab hidden in Details', async () => {
+  taskSidebar.showDetails();
+  renderPlanned();
+  await frame();
+  fireEvent.keyDown(screen.getByRole('combobox', { name: 'History tab' }), { key: 'Enter' });
+  await frame();
+  fireEvent.click(screen.getByRole('option', { name: 'Hide' }));
+  expect(capture.mock.calls.filter(([event]) => event === 'sidebar_tab_hidden')).toEqual([
+    ['sidebar_tab_hidden', { tab: 'history', level: 'task' }],
+  ]);
 });

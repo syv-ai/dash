@@ -1,3 +1,4 @@
+import { caught } from '@shared/caught';
 import type { ProjectDefaultBranch } from '@shared/git';
 import { getCurrentBranch, GIT_LOCAL_TIMEOUT_MS, runGit } from '@main/services/git';
 import { loadWorkspaceConfig } from './workspaceConfig';
@@ -18,7 +19,8 @@ async function originHead(projectPath: string): Promise<string | null> {
       GIT_LOCAL_TIMEOUT_MS,
     );
     return out.trim() || null;
-  } catch {
+  } catch (err) {
+    caught('projectDefaultBranch.originHead', err);
     return null;
   }
 }

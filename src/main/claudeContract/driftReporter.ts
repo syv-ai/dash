@@ -1,5 +1,6 @@
 import * as fs from 'fs';
 import * as path from 'path';
+import { caught } from '@shared/caught';
 import { writeFileAtomic } from '@main/utils/atomicWrite';
 import { DriftLedger, parseDriftLog } from './driftLedger';
 import type { DriftFinding, DriftReport, DriftSource } from './types';
@@ -41,7 +42,7 @@ export class DriftReporter {
     try {
       const { firstThisRun, send } = this.ledger.observe(report, this.now().toISOString());
       if (firstThisRun) {
-        console.warn(
+        console.info(
           `[claude-drift] ${report.source} ${report.kind} ${report.path}` +
             `${report.value ? `=${report.value}` : ''} (Claude Code ${report.claudeVersion})`,
         );
@@ -49,7 +50,7 @@ export class DriftReporter {
       if (send && this.deps.send(report)) this.ledger.markSent(report);
       this.scheduleFlush();
     } catch (err) {
-      console.warn('[claude-drift] report failed:', err);
+      caught('drift.report', err, 'drift not reported');
     }
   }
 
@@ -65,7 +66,7 @@ export class DriftReporter {
       if (evicted) writeFileAtomic(path.join(dir, DRIFT_LOG_ROTATED_FILE), evicted);
       writeFileAtomic(path.join(dir, DRIFT_LOG_FILE), current);
     } catch (err) {
-      console.warn('[claude-drift] writing the log failed:', err);
+      caught('drift.log', err, 'the drift log was not written');
     }
   }
 

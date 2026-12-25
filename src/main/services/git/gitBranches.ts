@@ -5,6 +5,7 @@ import { readHeadBranch } from './gitPresence';
 import { gitStderr } from './gitStderr';
 import { remoteUrl } from './localCommits';
 import { RemoteError } from './remoteFailure';
+import { caught } from '@shared/caught';
 import { defaultBranch } from '@shared/newTaskBranch';
 import type { BranchInfo } from '@shared/git';
 
@@ -44,7 +45,8 @@ async function hasOrigin(cwd: string): Promise<boolean> {
   try {
     const { stdout } = await gitHost.exec(['remote'], { cwd, timeout: 5000 });
     return stdout.split('\n').some((r) => r.trim() === 'origin');
-  } catch {
+  } catch (err) {
+    caught('gitBranches.hasOrigin', err);
     return false;
   }
 }
@@ -57,8 +59,9 @@ export async function getCheckedOutBranches(cwd: string): Promise<Map<string, st
   try {
     const worktrees = await listWorktrees(cwd);
     return new Map(worktrees.flatMap((w) => (w.branch ? [[w.branch, w.path] as const] : [])));
-  } catch {
+  } catch (err) {
     // Best effort — an unreadable worktree list just means nothing is flagged.
+    caught('gitBranches.checkedOut', err);
     return new Map();
   }
 }
@@ -104,7 +107,7 @@ export async function fetchAndListBranches(cwd: string): Promise<BranchInfo[]> {
       fetchError = RemoteError.of('Could not fetch from origin', err, {
         remote: await remoteUrl(cwd, runGit, 'origin'),
       });
-      console.warn(`[gitBranches] fetch failed for ${cwd}: ${fetchError.message}`);
+      caught('gitBranches.fetch', fetchError, `for ${cwd}`);
     }
   }
 
@@ -162,8 +165,9 @@ async function listBranchRefs(cwd: string, origin: boolean): Promise<BranchInfo[
       if (name) add(name, name, shortHash, dateParts);
     }
     return branches;
-  } catch {
+  } catch (err) {
     // No commits yet — no branches to list
+    caught('gitBranches.list', err);
     return [];
   }
 }
@@ -175,7 +179,8 @@ export async function getCurrentBranch(cwd: string): Promise<string | null> {
   try {
     const out = await git(cwd, ['branch', '--show-current']);
     return out.trim() || null;
-  } catch {
+  } catch (err) {
+    caught('gitBranches.current', err);
     return null;
   }
 }
@@ -205,9 +210,7 @@ export async function getBranchAheadBehind(
         /ambiguous argument/i.test(stderr) ||
         /no such branch/i.test(stderr) ||
         /no upstream configured/i.test(stderr);
-      if (!expected) {
-        console.error('[gitBranches.getBranchAheadBehind] unexpected error', { branch, stderr });
-      }
+      caught('gitBranches.aheadBehind', error, expected ? undefined : `of ${branch}`);
     }
   }
   return { hasUpstream: false, ahead: 0, behind: 0 };
@@ -223,7 +226,8 @@ async function getLocalBranchNames(cwd: string): Promise<Set<string>> {
         .map((l) => l.trim())
         .filter(Boolean),
     );
-  } catch {
+  } catch (err) {
+    caught('gitBranches.localNames', err);
     return new Set();
   }
 }
@@ -239,10 +243,7 @@ async function enrichBranchesWithAheadBehind(cwd: string, branches: BranchInfo[]
     if (r.status === 'fulfilled' && r.value.hasUpstream) {
       slice[i]!.upstream = { ahead: r.value.ahead, behind: r.value.behind };
     } else if (r.status === 'rejected') {
-      console.error('[gitBranches.enrichBranchesWithAheadBehind] rejected', {
-        branch: slice[i]!.name,
-        reason: r.reason,
-      });
+      caught('gitBranches.enrich', r.reason, `${slice[i]!.name} shows no ahead or behind`);
     }
   }
 }
@@ -258,7 +259,7 @@ export async function checkoutBranch(cwd: string, branch: string): Promise<void>
     await git(cwd, ['checkout', branch, '--']);
   } catch (error: unknown) {
     const stderr = gitStderr(error);
-    console.error('[gitBranches.checkoutBranch] failed', { branch, stderr });
+    caught('gitBranches.checkout', error, `${branch} was not checked out`);
     // The two "would be overwritten" cases need different advice — committed
     // changes can be stashed; untracked files cannot.
     if (/untracked working tree files would be overwritten/i.test(stderr)) {
@@ -358,8 +359,9 @@ export async function branchLocation(
     try {
       await git(cwd, ['rev-parse', '--verify', '--quiet', `${ref}^{commit}`]);
       return location;
-    } catch {
+    } catch (err) {
       // Not this one.
+      caught('gitBranches.location', err);
     }
   }
   return null;
@@ -370,7 +372,8 @@ export async function remoteBranchExists(cwd: string, branch: string): Promise<b
   try {
     const output = await git(cwd, ['ls-remote', '--heads', 'origin', branch]);
     return output.trim().length > 0;
-  } catch {
+  } catch (err) {
+    caught('gitBranches.onRemote', err);
     return false;
   }
 }

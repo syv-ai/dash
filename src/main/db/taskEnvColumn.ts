@@ -3,6 +3,7 @@
  * names readable and each value marked by how it is kept. A bare string is a
  * value from before the mark, in plain text.
  */
+import { caught } from '@shared/caught';
 import type { TaskEnvChange, TaskEnvValue } from '@shared/taskEnv';
 import { decryptSecret, encryptSecret, keychainAvailable } from '@main/utils/keychain';
 import { IpcError } from '@main/utils/errors';
@@ -30,7 +31,8 @@ function parse(column: string | null): StoredEnv {
     const parsed: unknown = JSON.parse(column);
     if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {};
     return Object.fromEntries(Object.entries(parsed).filter((e) => isStoredValue(e[1])));
-  } catch {
+  } catch (err) {
+    caught('db.parseTaskEnv', err);
     return {};
   }
 }

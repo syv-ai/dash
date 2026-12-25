@@ -2,6 +2,7 @@ import * as os from 'os';
 import * as path from 'path';
 import { app } from 'electron';
 import { appendRotating } from '@main/utils/rotatingLog';
+import { caught } from '@shared/caught';
 import type { RateLimits } from '@shared/rateLimits';
 
 /**
@@ -82,6 +83,6 @@ export function logLimitEvent(e: LimitEvent): void {
       `${limitEventLine(e, new Date())}\n`,
     );
   } catch (err) {
-    console.warn('[limitEventLog] writing the log failed:', err);
+    caught('limitEventLog.write', err, 'the log was not written');
   }
 }

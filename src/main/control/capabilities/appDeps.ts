@@ -45,7 +45,7 @@ import {
   projectDefaultBranch,
 } from '@main/services/projects';
 import { branchExists, detectRepo, getCurrentBranch, mainCheckout } from '@main/services/git';
-import { telemetryService } from '@main/services/telemetry';
+import { registerNames, telemetryService } from '@main/services/telemetry';
 import { outsideRoots, resolveEditorPath } from '@main/services/editor';
 // The session access port's types: control/taskAccess and control/index.ts implement it.
 export type { SessionAccess, TaskSessionPorts } from '@main/services/session';
@@ -83,6 +83,7 @@ import {
   readLinkedItems,
 } from '@main/services/forge';
 import { broadcast } from '@main/utils/broadcast';
+import { caught, caughtAs } from '@shared/caught';
 import type { HeldTaskNotice } from '@shared/types';
 import type { IpcErrorCode } from '@shared/ipcResponse';
 import { githubCliHost } from '@shared/urls';
@@ -124,7 +125,7 @@ function taskDefaults(projectPath: string) {
   try {
     return loadWorkspaceConfig(projectPath)?.taskDefaults;
   } catch (err) {
-    console.warn('[control] could not read the project task defaults:', err);
+    caught('control.taskDefaults', err, "the project's task defaults were not read");
     return undefined;
   }
 }
@@ -140,12 +141,10 @@ export function registryDeps(): {
       getTask: (id) => databaseService.getTask(id),
     },
     hooks: {
-      // Which commands get used, by whom: once per command and caller kind a day.
-      onCall: (name, callerKind) =>
-        telemetryService.captureDaily(`dashctl:${name}:${callerKind}`, 'dashctl_called', {
-          command: name,
-          source: callerKind,
-        }),
+      onRegister: (name) => registerNames('command', [name]),
+      onCall: (command, source) => telemetryService.capture('dashctl_called', { command, source }),
+      onFailure: (command, status, source) =>
+        telemetryService.capture('dashctl_failed', { command, status, source }),
       // The folder rule's refusal is the caller's conflict, not Dash's failure.
       errorStatus: (err) => {
         if (err instanceof FolderOccupiedError) return 409;
@@ -290,7 +289,8 @@ export function taskDeps(): TaskCapabilityDeps {
     postToInbox: (inbox, text) => postToInbox(inbox, text),
     isUndelivered: (err) => err instanceof InboxWriteError && err.delivered === 'no',
     transcriptPathFor: sessionTranscriptPath,
-    readTranscript: (file) => fs.promises.readFile(file, 'utf8').catch(() => null),
+    readTranscript: (file) =>
+      fs.promises.readFile(file, 'utf8').catch(caughtAs('control.readTranscript', null)),
     showHeldNotice: (task, notice) =>
       broadcast('task:noticeHeld', {
         taskId: task.id,

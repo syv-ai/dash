@@ -371,7 +371,7 @@ class HookServerImpl {
     'stop-failure': ({ ptyId, payload }) => {
       this.logLimitEvent(ptyId, payload);
       const error = stopFailureError(payload);
-      console.error(`[HookServer] StopFailure for ptyId=${ptyId} type=${error.type}`);
+      console.info(`[HookServer] StopFailure for ptyId=${ptyId} type=${error.type}`);
       this.ports.activity.setError(ptyId, error);
       // The limit is the account's: one notice per hit, not one per task.
       if (error.type === 'rate_limit') {
@@ -563,7 +563,7 @@ class HookServerImpl {
         if (addr && typeof addr === 'object') {
           this._port = addr.port;
           this.writePortFile(this._port);
-          console.error(`[HookServer] Listening on 127.0.0.1:${this._port}`);
+          console.info(`[HookServer] Listening on 127.0.0.1:${this._port}`);
           resolve(this._port);
         } else {
           reject(new Error('Failed to get hook server address'));
@@ -621,7 +621,7 @@ class HookServerImpl {
       fs.mkdirSync(path.dirname(file), { recursive: true });
       fs.writeFileSync(file, `${port}\n`);
     } catch (err) {
-      console.error('[HookServer] Failed to write the hook port file:', err);
+      caught('hookServer.portFile', err, 'the port file was not written');
     }
   }
 

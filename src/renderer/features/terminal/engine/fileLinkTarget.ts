@@ -8,24 +8,25 @@ import { fromMsysPath } from '@shared/paths';
  * shell sends with every report.
  */
 export function osc7Path(data: string, windows: boolean): string | null {
+  const url = URL.parse(data);
+  if (url?.protocol !== 'file:') return null;
+  let pathname: string;
   try {
-    const url = new URL(data);
-    if (url.protocol !== 'file:') return null;
-    const pathname = decodeURIComponent(url.pathname);
-    // A Windows shell names `/C:/…`: the drive starts the path.
-    if (/^\/[A-Za-z]:/.test(pathname)) return pathname.slice(1);
-    if (windows) {
-      // Git Bash names the machine itself as the host, so its drive isn't a share's.
-      const local = fromMsysPath(pathname);
-      if (local !== pathname) return local;
-    }
-    if (windows && url.hostname && url.hostname !== 'localhost') {
-      return `\\\\${url.hostname}${pathname.replace(/\//g, '\\')}`;
-    }
-    return pathname || null;
+    pathname = decodeURIComponent(url.pathname);
   } catch {
     return null;
   }
+  // A Windows shell names `/C:/…`: the drive starts the path.
+  if (/^\/[A-Za-z]:/.test(pathname)) return pathname.slice(1);
+  if (windows) {
+    // Git Bash names the machine itself as the host, so its drive isn't a share's.
+    const local = fromMsysPath(pathname);
+    if (local !== pathname) return local;
+  }
+  if (windows && url.hostname && url.hostname !== 'localhost') {
+    return `\\\\${url.hostname}${pathname.replace(/\//g, '\\')}`;
+  }
+  return pathname || null;
 }
 
 /** The caret a `path:line:col` link lands on; none without a line. */

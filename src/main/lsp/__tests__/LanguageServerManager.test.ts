@@ -1,4 +1,6 @@
-import { describe, it, expect, afterEach, beforeEach } from 'vitest';
+import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest';
+import type { ChildProcess } from 'child_process';
+import { isExpected, setFaultSink } from '@shared/caught';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
@@ -10,6 +12,18 @@ import {
   type LanguageServerManagerOptions,
 } from '../LanguageServerManager';
 import type { ServerSpec } from '../serverRegistry';
+
+/** Every server process started, the newest last. */
+const started = vi.hoisted((): ChildProcess[] => []);
+vi.mock('child_process', async (importOriginal) => {
+  const real = await importOriginal<typeof import('child_process')>();
+  const spawn = (...args: Parameters<typeof real.spawn>) => {
+    const child = real.spawn(...args);
+    started.push(child);
+    return child;
+  };
+  return { ...real, spawn };
+});
 
 const FAKE_SERVER = path.join(__dirname, 'fixtures', 'fakeServer.mjs');
 
@@ -222,6 +236,60 @@ describe('LanguageServerManager (fake server)', () => {
     const again = await hover(uri);
     expect(again.pid).not.toBe(pid);
     expect(again.text).toBe('alive');
+  });
+
+  it('reports no fault for what is typed as a server crashes', async () => {
+    const wt = worktree('w1');
+    make({ restart: { baseDelayMs: 1000, maxDelayMs: 1000 } });
+    const uri = uriIn(wt);
+    manager.open(1, { worktree: wt, uri, version: 1, text: 'alive' });
+    const { pid } = await hover(uri);
+    const sink = vi.fn();
+    const unhandled = vi.fn();
+    setFaultSink(sink);
+    process.on('unhandledRejection', unhandled);
+    try {
+      process.kill(pid, 'SIGKILL');
+      for (let version = 2; stateOf(wt) !== 'restarting'; version++) {
+        manager.change({ uri, version, text: `typed ${version}` });
+        await new Promise((resolve) => setImmediate(resolve));
+      }
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    } finally {
+      process.off('unhandledRejection', unhandled);
+      setFaultSink(null);
+    }
+    expect(sink.mock.calls).toEqual([]);
+    expect(unhandled.mock.calls).toEqual([]);
+  });
+
+  it('takes a connection that closed before the server exits for an answer', async () => {
+    const wt = worktree('w1');
+    make({ specs: [fakeSpec({ FAKE_PULL: '1' })] });
+    const uri = uriIn(wt);
+    manager.open(1, { worktree: wt, uri, version: 1, text: 'alive' });
+    await hover(uri);
+    const sink = vi.fn();
+    const unhandled = vi.fn();
+    setFaultSink(sink);
+    process.on('unhandledRejection', unhandled);
+    try {
+      const server = started.at(-1)!;
+      const closed = new Promise((resolve) => server.stdout!.once('close', resolve));
+      server.stdout!.destroy();
+      await closed;
+      manager.change({ uri, version: 2, text: 'typed' });
+      manager.open(1, { worktree: wt, uri: uriIn(wt, 'b.fk'), version: 1, text: 'opened' });
+      expect(isExpected(await hover(uri).catch((e: unknown) => e))).toBe(true);
+      manager.close(uri);
+      expect([server.exitCode, server.signalCode, stateOf(wt)]).toEqual([null, null, 'running']);
+      await manager.shutdownAll();
+    } finally {
+      process.off('unhandledRejection', unhandled);
+      setFaultSink(null);
+    }
+    expect(sink.mock.calls).toEqual([]);
+    expect(unhandled.mock.calls).toEqual([]);
   });
 
   it('gives up after too many crashes and reports the server failed', async () => {

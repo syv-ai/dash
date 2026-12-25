@@ -81,7 +81,7 @@ function opened(model: Model): void {
       if (docs.get(uri) !== doc) return null;
       const serverId = (resp.success && resp.data?.serverId) || null;
       if (!serverId) {
-        if (!resp.success) console.warn('[lsp] open failed:', resp.error);
+        if (!resp.success) console.info('[lsp] open failed:', resp.error);
         doc.sub.dispose();
         return null;
       }

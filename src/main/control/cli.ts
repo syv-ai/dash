@@ -40,6 +40,12 @@ const words = (capability: string) => {
   return verb === undefined ? [kebab(ns!)] : [ns!, kebab(verb)];
 };
 
+/** Whether `argv` starts with the capability's command. */
+const isCommand = (capability: string, [ns, verb]: string[]): boolean => {
+  const [n, v] = words(capability);
+  return n === ns && (v === undefined || v === kebab(verb ?? ''));
+};
+
 /** The command a capability is, after `dashctl`: 'review.drafts_create' → 'review drafts-create'. */
 export const commandName = (capability: string): string => words(capability).join(' ');
 const propsOf = (c: CapabilityListing) => (c.inputSchema as ObjectSchema).properties ?? {};
@@ -161,7 +167,8 @@ function coerce(prop: string, schema: PropSchema, value: string | true): unknown
 const isHelp = (word: string) => word === '--help' || word === '-h';
 
 type Parsed =
-  | { kind: 'usage'; text: string }
+  /** `command`: the capability it was a wrong call of, null when the caller has no such command; absent for a bare `dashctl`. */
+  | { kind: 'usage'; text: string; command?: string | null }
   | { kind: 'help'; text: string }
   | { kind: 'stdin' }
   | { kind: 'call'; name: string; input: Record<string, unknown> };
@@ -181,15 +188,16 @@ export function resolveArgv(
     return { kind: 'help', text: usageText(commands) };
   }
   const [ns, verb] = argv;
-  const c = commands.find((x) => {
-    const [n, v] = words(x.name);
-    return n === ns && (v === undefined || v === kebab(verb ?? ''));
-  });
+  const c = commands.find((x) => isCommand(x.name, argv));
   if (!c) {
     const inNs = commands.filter((x) => words(x.name)[0] === ns);
     const known = (inNs.length ? inNs : commands).map(commandLine);
     const what = verb ? `${ns} ${verb}` : ns;
-    return { kind: 'usage', text: `dashctl: no command ${what}\n\n${known.join('\n')}` };
+    return {
+      kind: 'usage',
+      command: null,
+      text: `dashctl: no command ${what}\n\n${known.join('\n')}`,
+    };
   }
   const rest = argv.slice(words(c.name).length);
   try {
@@ -300,6 +308,7 @@ export function resolveArgv(
     if (rest.some(isHelp)) return { kind: 'help', text: helpText(c) };
     return {
       kind: 'usage',
+      command: c.name,
       text: `dashctl ${words(c.name).join(' ')}: ${err.message}\nusage: ${commandLine(c)}`,
     };
   }
@@ -342,7 +351,7 @@ export interface CliRequest {
 
 /** Answer one `dashctl` run for the caller. */
 export async function runCli(
-  registry: Pick<Registry, 'listFor' | 'call' | 'projectsFor'>,
+  registry: Pick<Registry, 'listFor' | 'call' | 'projectsFor' | 'names' | 'noteFailure'>,
   caller: Caller,
   { argv, stdin, cwd, build, stream }: CliRequest,
   deps: CliDeps,
@@ -361,6 +370,12 @@ export async function runCli(
   );
   switch (parsed.kind) {
     case 'usage':
+      if (parsed.command) registry.noteFailure(caller, parsed.command, 400);
+      if (parsed.command === null) {
+        // As /v1/call answers it: one that is another caller's, or no command at all.
+        const others = registry.names().find((name) => isCommand(name, argv)) ?? null;
+        registry.noteFailure(caller, others, others ? 403 : 404);
+      }
       return { status: 400, text: parsed.text };
     case 'help':
       return { status: 200, text: parsed.text };
@@ -370,6 +385,7 @@ export async function runCli(
   const label = `dashctl ${words(parsed.name).join(' ')}`;
   if (!stream && commands.find((c) => c.name === parsed.name)?.stream) {
     // A dashctl copied from an older Dash buffers the answer, and a stream never ends.
+    registry.noteFailure(caller, parsed.name, 422);
     return {
       status: 422,
       text: `${label}: this dashctl is too old to print a stream; use the one Dash writes on launch (its path is in Dash's settings)`,

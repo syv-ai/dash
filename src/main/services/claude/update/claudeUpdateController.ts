@@ -1,3 +1,4 @@
+import { caught } from '@shared/caught';
 import type { ActivityInfo } from '@shared/activity';
 import type {
   ClaudeUpdateMode,
@@ -116,7 +117,7 @@ export class ClaudeUpdateController {
         try {
           await this.deps.restartTask(taskId);
         } catch (err) {
-          console.warn(`[ClaudeUpdate] restarting task ${taskId} failed:`, err);
+          caught('claudeUpdate.restart', err, `task ${taskId} was not restarted`);
         }
         this.batch.done++;
         this.publish();

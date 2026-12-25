@@ -1,3 +1,4 @@
+import { caught } from '@shared/caught';
 import type { Project } from '@shared/types';
 import { watchFolder } from '@main/utils/watchFolder';
 import { resolveMemoryDir } from './projectMemory';
@@ -75,7 +76,7 @@ export class MemoryWatcher {
     if (!this.started) return this.syncing;
     this.syncing = this.syncing
       .then(() => this.syncNow(projects))
-      .catch((err) => console.error('[MemoryWatcher] sync failed', err));
+      .catch((err) => caught('memoryWatcher.sync', err, 'sync failed'));
     return this.syncing;
   }
 
@@ -99,7 +100,7 @@ export class MemoryWatcher {
       try {
         memoryDir = await this.resolveMemoryDir(project.path);
       } catch (err) {
-        console.warn('[MemoryWatcher] cannot resolve memory folder', project.path, err);
+        caught('memoryWatcher.resolve', err, `no memory folder for ${project.path}`);
         // The old folder is no longer known to be the project's; the next sync tries again.
         this.unwatch(project.id);
         continue;

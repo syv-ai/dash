@@ -1,3 +1,4 @@
+import { caught } from '@shared/caught';
 import { cpuBudgetService } from './CpuBudgetService';
 import { taskSessionService } from './TaskSessionService';
 import { sessionRollover } from './SessionRollover';
@@ -51,7 +52,7 @@ export function forgetSessionTask(taskId: string): void {
     try {
       forget(taskId);
     } catch (err) {
-      console.warn(`[session] forgetting the ${what} of ${taskId} failed:`, err);
+      caught('session.forgetTask', err, `the ${what} of ${taskId} stays`);
     }
   }
 }

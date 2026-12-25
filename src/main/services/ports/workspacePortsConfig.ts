@@ -1,5 +1,6 @@
 import * as fs from 'fs';
 import * as path from 'path';
+import { caught } from '@shared/caught';
 
 const DASH_DIR = '.dash';
 const PORTS_FILE = 'ports.json';
@@ -51,7 +52,7 @@ const MAX_PORT = 65535;
 let captureErrors: string[] | null = null;
 function report(msg: string): void {
   if (captureErrors) captureErrors.push(msg);
-  console.error(`[WorkspacePorts] ${msg}`);
+  console.info(`[WorkspacePorts] ${msg}`);
 }
 
 function readJson(filePath: string): unknown {
@@ -59,6 +60,7 @@ function readJson(filePath: string): unknown {
   try {
     return JSON.parse(fs.readFileSync(filePath, 'utf-8'));
   } catch (err) {
+    caught('portsConfig.parse', err);
     report(`Failed to parse ${filePath}: ${err instanceof Error ? err.message : String(err)}`);
     return undefined;
   }

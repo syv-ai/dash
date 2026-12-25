@@ -1198,6 +1198,19 @@ describe('linking issues and work items', () => {
     expect(result).toMatchObject({ id: 'child' });
   });
 
+  it('refuses a number no forge could have, before anything is asked of one', async () => {
+    const big = String(2 ** 31);
+    for (const link of [
+      { issue: big },
+      { pr: big },
+      { pr: `https://github.com/acme/app/pull/${big}` },
+      { workItem: 2 ** 31 },
+    ]) {
+      const call = registry.call(orch, 'tasks.link', { taskId: 'sibling', ...link });
+      expect(await status(call)).toBe(400);
+    }
+  });
+
   it('tasks.link needs an issue or work item, and refuses an archived task', async () => {
     expect(await status(registry.call(orch, 'tasks.link', { taskId: 'sibling' }))).toBe(400);
     expect(await status(registry.call(orch, 'tasks.link', { taskId: 'old', issue: '1' }))).toBe(

@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { EventEmitter } from 'events';
 import * as os from 'os';
-import { isExpected } from '@shared/caught';
+import { isExpected, setFaultSink } from '@shared/caught';
 import { GIT_HOST_LOST, GitHost, isGitHostLost, type GitHostChild } from '../GitHost';
 import type { GitReply, GitRequest } from '../gitRun';
 
@@ -25,6 +25,7 @@ class FakeChild extends EventEmitter implements GitHostChild {
 function host() {
   const children: FakeChild[] = [];
   const fellBack = vi.fn();
+  const quit = { begun: false };
   const gitHost = new GitHost(
     () => {
       const child = new FakeChild();
@@ -33,8 +34,9 @@ function host() {
     },
     () => true,
     fellBack,
+    () => quit.begun,
   );
-  return { gitHost, children, fellBack };
+  return { gitHost, children, fellBack, quit };
 }
 
 const opts = { cwd: os.tmpdir(), timeout: 5000 };
@@ -75,6 +77,25 @@ describe('GitHost', () => {
     await expect(next).resolves.toMatchObject({ stdout: 'ok' });
   });
 
+  it('reports a lost host once, whatever number of runs it takes with it, and none at a quit', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const sink = vi.fn();
+    setFaultSink(sink);
+    const { gitHost, children } = host();
+    const runs = [gitHost.exec(['log'], opts), gitHost.exec(['status'], opts)];
+    children[0]!.exit(9);
+    for (const run of runs) expect(isExpected(await run.catch((e: unknown) => e))).toBe(true);
+    expect(sink.mock.calls.map(([where]) => where)).toEqual(['gitHost.exit']);
+
+    const cut = gitHost.exec(['log'], opts);
+    gitHost.dispose();
+    children[1]!.exit(0);
+    await cut.catch(() => {});
+    expect(sink).toHaveBeenCalledOnce();
+    setFaultSink(null);
+    error.mockRestore();
+  });
+
   it('fails a run a quit cuts off as lost, and as no fault', async () => {
     const { gitHost, children } = host();
     const run = gitHost.exec(['fetch'], opts);
@@ -85,8 +106,22 @@ describe('GitHost', () => {
     expect(isExpected(failure)).toBe(true);
   });
 
+  it('takes a host that exits between the start of a quit and dispose for cut off, not lost', async () => {
+    const sink = vi.fn();
+    setFaultSink(sink);
+    const { gitHost, children, quit } = host();
+    const run = gitHost.exec(['fetch'], opts);
+    quit.begun = true;
+    children[0]!.exit(15);
+    const failure = await run.catch((e: unknown) => e);
+    setFaultSink(null);
+    expect(failure).toMatchObject({ code: 'ABORT_ERR' });
+    expect(isExpected(failure)).toBe(true);
+    expect(sink).not.toHaveBeenCalled();
+  });
+
   it('runs git in-process for the rest of the run once two hosts in a row die unanswered', async () => {
-    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const info = vi.spyOn(console, 'info').mockImplementation(() => {});
     const { gitHost, children, fellBack } = host();
     for (let i = 0; i < 2; i++) {
       const run = gitHost.exec(['status'], opts);
@@ -97,9 +132,9 @@ describe('GitHost', () => {
     const inProcess = await gitHost.exec(['rev-parse', '--git-dir'], opts).catch((e: unknown) => e);
     expect(children).toHaveLength(2);
     expect(isGitHostLost(inProcess)).toBe(false);
-    expect(error).toHaveBeenCalledTimes(1);
+    expect(info).toHaveBeenCalledTimes(1);
     expect(fellBack).toHaveBeenCalledTimes(1);
-    error.mockRestore();
+    info.mockRestore();
   });
 
   it('keeps hosting after a host that had answered dies', async () => {

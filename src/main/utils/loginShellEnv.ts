@@ -1,6 +1,7 @@
 import { execFile, execFileSync } from 'child_process';
 import * as fs from 'fs';
 import * as os from 'os';
+import { caught } from '@shared/caught';
 import { writeFileAtomic } from './atomicWrite';
 
 /** What Dash takes from the login shell's environment. */
@@ -154,7 +155,8 @@ export function shellEnvFile(file: string): ShellEnvStore {
           if (typeof stored[key] === 'string') loaded[key] = stored[key];
         }
         return loaded.PATH ? loaded : null;
-      } catch {
+      } catch (err) {
+        caught('loginShellEnv.load', err);
         return null;
       }
     },

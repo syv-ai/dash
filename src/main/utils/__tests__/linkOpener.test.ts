@@ -542,7 +542,7 @@ describe('fromWindow', () => {
     opener.fromWindow('https://example.com/a', WIN);
     await vi.waitFor(() =>
       expect(warn).toHaveBeenCalledWith(
-        '[links] opening a new-window link failed',
+        '[linkOpener.newWindow] a new-window link was not opened',
         expect.objectContaining({ code: 'UNAVAILABLE' }),
       ),
     );

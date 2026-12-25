@@ -4,8 +4,8 @@ import type { GithubIssue } from '@shared/github';
 import { ISSUE_LIST_LIMIT } from '@shared/issues';
 import type { PullRequest, PullRequestInfo } from '@shared/pr';
 import { githubCliHost } from '@shared/urls';
-import { ExpectedError } from '@shared/caught';
-import { ghRefusal, type GhCliStatus } from './forgeErrors';
+import { caught, caughtAs, ExpectedError } from '@shared/caught';
+import { GhCallError, ghRefusal, ghRunError, type GhCliStatus } from './forgeErrors';
 import { withoutHtmlComments } from './markdownScan';
 import { githubBranchPrsFrom, mapGithubPrList, githubPrListArgs } from './githubPr';
 import {
@@ -34,6 +34,26 @@ const ISSUE_FIELDS = 'number,title,labels,state,body,url,assignees';
 
 /** Room for what gh prints of a page of issues or a PR, past execFile's 1 MiB default. */
 const GH_MAX_BUFFER = 16 * 1024 * 1024;
+
+/** Runs `gh` in `cwd` and returns what it prints. A call it can't read throws a
+ *  `GhCallError`, any other failure the exec error. */
+async function ghOutput(
+  cwd: string,
+  args: string[],
+  opts: { maxBuffer?: number } = {},
+): Promise<string> {
+  try {
+    const { stdout } = await execFileAsync('gh', args, {
+      cwd,
+      timeout: TIMEOUT_MS,
+      env: process.env as Record<string, string>,
+      ...opts,
+    });
+    return stdout;
+  } catch (err) {
+    throw ghRunError(args, err);
+  }
+}
 
 /** How long a login check answers for its host: the PR poll's period, so a
  *  poll, a fork branch's two lookups and a sweep cost one check between them.
@@ -118,10 +138,7 @@ function checkoutRemotes(cwd: string): Promise<string> {
   return execFileAsync('git', ['config', '--get-regexp', '^remote\\.'], {
     cwd,
     timeout: TIMEOUT_MS,
-  }).then(
-    ({ stdout }) => stdout,
-    () => '',
-  );
+  }).then(({ stdout }) => stdout, caughtAs('githubCli.remotes', ''));
 }
 
 /**
@@ -142,11 +159,9 @@ export async function readGithubCheckoutRepoUrl(cwd: string): Promise<string | n
   const entry = {
     at: Date.now(),
     remotes,
-    url: execFileAsync('gh', ['repo', 'view', '--json', 'url', '--jq', '.url'], {
-      cwd,
-      timeout: TIMEOUT_MS,
-      env: process.env as Record<string, string>,
-    }).then(({ stdout }) => stdout.trim() || null),
+    url: ghOutput(cwd, ['repo', 'view', '--json', 'url', '--jq', '.url']).then(
+      (stdout) => stdout.trim() || null,
+    ),
   };
   checkoutRepos.set(cwd, entry);
   // No answer (gh offline, signed out) isn't kept: the next ask tries again.
@@ -161,7 +176,7 @@ export async function readGithubCheckoutRepoUrl(cwd: string): Promise<string | n
 
 /** `readGithubCheckoutRepoUrl` for a caller that does without: null when gh can't say, whatever the reason. */
 export function getGithubCheckoutRepoUrl(cwd: string): Promise<string | null> {
-  return readGithubCheckoutRepoUrl(cwd).catch(() => null);
+  return readGithubCheckoutRepoUrl(cwd).catch(caughtAs('githubCli.checkoutRepo', null));
 }
 
 /**
@@ -181,6 +196,7 @@ async function ghApiArgs(cwd: string, args: string[]): Promise<string[]> {
     async (err: unknown) => {
       const originHost = githubCliHost(await getOriginUrl(cwd));
       if (originHost === null) throw ghRefusal(err);
+      caught('githubCli.apiHost', err);
       return originHost;
     },
   );
@@ -189,10 +205,9 @@ async function ghApiArgs(cwd: string, args: string[]): Promise<string[]> {
 
 /** A commit author's GitHub profile as GitHub matched it from the email, or null. */
 export async function getGithubCommitAuthorUrl(cwd: string, sha: string): Promise<string | null> {
-  const { stdout } = await execFileAsync(
-    'gh',
+  const stdout = await ghOutput(
+    cwd,
     await ghApiArgs(cwd, [`repos/{owner}/{repo}/commits/${sha}`, '--jq', '.author.html_url // ""']),
-    { cwd, timeout: TIMEOUT_MS, env: process.env as Record<string, string> },
   );
   const url = stdout.trim();
   return url.startsWith('https://') ? url : null;
@@ -214,13 +229,9 @@ export type Gql = (
 async function gh(cwd: string, args: string[]): Promise<unknown> {
   let stdout: string;
   try {
-    ({ stdout } = await execFileAsync('gh', args, {
-      cwd,
-      timeout: TIMEOUT_MS,
-      env: process.env as Record<string, string>,
-      maxBuffer: GH_MAX_BUFFER,
-    }));
+    stdout = await ghOutput(cwd, args, { maxBuffer: GH_MAX_BUFFER });
   } catch (err) {
+    if (err instanceof GhCallError) throw err;
     const e = err as {
       code?: unknown;
       killed?: unknown;
@@ -293,23 +304,14 @@ export async function searchGithubIssues(cwd: string, query: string): Promise<Gi
   }
   args.push('--json', ISSUE_FIELDS, '--limit', String(ISSUE_LIST_LIMIT));
 
-  const { stdout } = await execFileAsync('gh', args, {
-    cwd,
-    timeout: TIMEOUT_MS,
-    env: process.env as Record<string, string>,
-    maxBuffer: GH_MAX_BUFFER,
-  });
+  const stdout = await ghOutput(cwd, args, { maxBuffer: GH_MAX_BUFFER });
 
   const raw = JSON.parse(stdout);
   return raw.map(mapIssue);
 }
 
 export async function getGithubIssue(cwd: string, number: number): Promise<GithubIssue> {
-  const { stdout } = await execFileAsync(
-    'gh',
-    ['issue', 'view', String(number), '--json', ISSUE_FIELDS],
-    { cwd, timeout: TIMEOUT_MS, env: process.env as Record<string, string> },
-  );
+  const stdout = await ghOutput(cwd, ['issue', 'view', String(number), '--json', ISSUE_FIELDS]);
 
   return mapIssue(JSON.parse(stdout));
 }
@@ -319,53 +321,48 @@ export async function getGithubPullRequestsFrom(
   cwd: string,
   branch: string,
 ): Promise<PullRequestInfo[]> {
-  const { stdout } = await execFileAsync(
-    'gh',
-    [
-      'pr',
-      'list',
-      '--head',
-      branch,
-      '--state',
-      'all',
-      '--json',
-      'number,title,url,state,headRefOid,statusCheckRollup',
-      '--limit',
-      '10',
-    ],
-    { cwd, timeout: TIMEOUT_MS, env: process.env as Record<string, string> },
-  );
+  const stdout = await ghOutput(cwd, [
+    'pr',
+    'list',
+    '--head',
+    branch,
+    '--state',
+    'all',
+    '--json',
+    'number,title,url,state,headRefOid,statusCheckRollup',
+    '--limit',
+    '10',
+  ]);
   return githubBranchPrsFrom(JSON.parse(stdout));
 }
 
 /** A PR's failed checks; for Actions jobs the failed steps, annotations and the
  *  log up to the failure. A detail that can't be fetched becomes a notice. */
 export async function getGithubFailedChecks(cwd: string, prNumber: number): Promise<FailedCheck[]> {
-  const opts = { cwd, timeout: TIMEOUT_MS, env: process.env as Record<string, string> };
-  const { stdout } = await execFileAsync(
-    'gh',
-    ['pr', 'checks', String(prNumber), '--json', 'name,state,bucket,link,workflow,description'],
-    opts,
-  );
+  const stdout = await ghOutput(cwd, [
+    'pr',
+    'checks',
+    String(prNumber),
+    '--json',
+    'name,state,bucket,link,workflow,description',
+  ]);
   const checks = failedChecksFrom(JSON.parse(stdout));
-  const api = (path: string) => ghApiArgs(cwd, [path]);
+  const api = async (path: string) => ghOutput(cwd, await ghApiArgs(cwd, [path]));
   return Promise.all(
     checks.map(async (check): Promise<FailedCheck> => {
       const jobId = actionsJobId(check.link);
       if (!jobId) return { ...check, notice: 'Not a GitHub Actions job; see the link.' };
       const [job, annotations, log] = await Promise.allSettled([
-        api(`repos/{owner}/{repo}/actions/jobs/${jobId}`).then((a) => execFileAsync('gh', a, opts)),
-        api(`repos/{owner}/{repo}/check-runs/${jobId}/annotations`).then((a) =>
-          execFileAsync('gh', a, opts),
-        ),
-        execFileAsync('gh', ['run', 'view', '--job', jobId, '--log'], {
-          ...opts,
-          maxBuffer: 64 * 1024 * 1024,
-        }),
+        api(`repos/{owner}/{repo}/actions/jobs/${jobId}`),
+        api(`repos/{owner}/{repo}/check-runs/${jobId}/annotations`),
+        ghOutput(cwd, ['run', 'view', '--job', jobId, '--log'], { maxBuffer: 64 * 1024 * 1024 }),
       ]);
-      const json = (r: PromiseSettledResult<{ stdout: string }>): unknown => {
+      for (const read of [job, annotations, log]) {
+        if (read.status === 'rejected') caught('githubCli.failedJob', read.reason);
+      }
+      const json = (r: PromiseSettledResult<string>): unknown => {
         try {
-          return r.status === 'fulfilled' ? JSON.parse(r.value.stdout) : null;
+          return r.status === 'fulfilled' ? JSON.parse(r.value) : null;
         } catch {
           return null;
         }
@@ -374,7 +371,7 @@ export async function getGithubFailedChecks(cwd: string, prNumber: number): Prom
         ...check,
         failedSteps: failedStepsFrom(json(job)),
         annotations: annotationsFrom(json(annotations)),
-        log: log.status === 'fulfilled' ? failedLogExcerpt(log.value.stdout) : undefined,
+        log: log.status === 'fulfilled' ? failedLogExcerpt(log.value) : undefined,
         notice:
           log.status === 'rejected'
             ? 'The job log could not be fetched (it may have expired); open the link.'
@@ -386,11 +383,7 @@ export async function getGithubFailedChecks(cwd: string, prNumber: number): Prom
 
 /** Open PRs for the repo at `cwd`, newest first (gh's default order). */
 export async function listGithubPullRequests(cwd: string): Promise<PullRequest[]> {
-  const { stdout } = await execFileAsync('gh', githubPrListArgs(), {
-    cwd,
-    timeout: TIMEOUT_MS,
-    env: process.env as Record<string, string>,
-  });
+  const stdout = await ghOutput(cwd, githubPrListArgs());
   return mapGithubPrList(JSON.parse(stdout));
 }
 
@@ -399,11 +392,13 @@ export async function getGithubPullRequestHead(
   cwd: string,
   prNumber: number,
 ): Promise<{ headRefName: string; fromFork: boolean }> {
-  const { stdout } = await execFileAsync(
-    'gh',
-    ['pr', 'view', String(prNumber), '--json', 'headRefName,isCrossRepository'],
-    { cwd, timeout: TIMEOUT_MS, env: process.env as Record<string, string> },
-  );
+  const stdout = await ghOutput(cwd, [
+    'pr',
+    'view',
+    String(prNumber),
+    '--json',
+    'headRefName,isCrossRepository',
+  ]);
   const pr = JSON.parse(stdout) as { headRefName?: string; isCrossRepository?: boolean };
   if (!pr.headRefName) throw new ExpectedError(`gh names no head branch for PR #${prNumber}`);
   return { headRefName: pr.headRefName, fromFork: pr.isCrossRepository === true };
@@ -434,11 +429,7 @@ export async function postGithubBranchComment(
     ? 'A task branch has been created for this issue:'
     : 'A task is working on this issue on an existing branch:';
   const body = `${intro}\n\n\`\`\`\n${branch}\n\`\`\``;
-  await execFileAsync('gh', ['issue', 'comment', String(issueNumber), '--body', body], {
-    cwd,
-    timeout: TIMEOUT_MS,
-    env: process.env as Record<string, string>,
-  });
+  await ghOutput(cwd, ['issue', 'comment', String(issueNumber), '--body', body]);
 }
 
 /** The ids `createLinkedBranch` takes (the repository's and its issue's), and whether the person may push there. */

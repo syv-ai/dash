@@ -102,6 +102,10 @@ export interface Registry {
   listFor(caller: Caller): CapabilityListing[];
   /** `stream` is required by a `stream` capability, and ignored by the others. */
   call(caller: Caller, name: string, rawInput: unknown, stream?: StreamSink): Promise<unknown>;
+  /** Tell `onFailure` of a call answered with `status`; `name` null for no capability's. `call` tells its own. */
+  noteFailure(caller: Caller, name: string | null, status: number): void;
+  /** Every capability's name, whoever may call it. */
+  names(): string[];
   readOnlyNames(): string[];
   projectsFor(caller: Caller): Project[];
 }
@@ -129,10 +133,24 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
+/** Why a call got no result: the caller wrote it wrong, Dash or a forge refused it,
+ *  what it names isn't there, or Dash failed. */
+type CallFailure = 'usage' | 'refused' | 'not_found' | 'error';
+
+function failureOf(status: number): CallFailure {
+  if (status === 400 || status === 406) return 'usage';
+  if (status === 404) return 'not_found';
+  return status === 500 ? 'error' : 'refused';
+}
+
 /** What the app adds to every call. */
 export interface RegistryHooks {
+  /** Each capability as it is registered, by name. */
+  onRegister?: (name: string) => void;
   /** Each call to a capability the caller may use (analytics: its name only). Never throws into the call. */
   onCall?: (name: string, callerKind: CallerKind) => void;
+  /** Each call that got no result; `unknown` for the name of no capability. Never throws into the call. */
+  onFailure?: (name: string, failure: CallFailure, callerKind: CallerKind) => void;
   /** The status an app error answers with (a refused folder: 409); undefined for 500. */
   errorStatus?: (err: unknown) => number | undefined;
 }
@@ -140,10 +158,11 @@ export interface RegistryHooks {
 export function createRegistry(deps: ScopeLookups, hooks: RegistryHooks = {}): Registry {
   const caps = new Map<string, AnyCapability>();
 
-  return {
+  const registry: Registry = {
     register(cap) {
       if (caps.has(cap.name)) throw new Error(`capability ${cap.name} registered twice`);
       caps.set(cap.name, cap);
+      hooks.onRegister?.(cap.name);
     },
 
     listFor(caller) {
@@ -163,6 +182,18 @@ export function createRegistry(deps: ScopeLookups, hooks: RegistryHooks = {}): R
       const scope = scopeOrThrow(caller, deps);
       return deps.getListedProjects().filter((p) => scope.visibleProjectIds.has(p.id));
     },
+
+    noteFailure(caller, name, status) {
+      const asked = name !== null && caps.has(name) ? name : 'unknown';
+      try {
+        hooks.onFailure?.(asked, failureOf(status), caller.kind);
+      } catch (err) {
+        // Observing a call never fails it.
+        caught('control.onFailure', err);
+      }
+    },
+
+    names: () => [...caps.keys()],
 
     readOnlyNames() {
       return [...caps.values()].filter((cap) => cap.readOnly).map((cap) => cap.name);
@@ -243,6 +274,21 @@ export function createRegistry(deps: ScopeLookups, hooks: RegistryHooks = {}): R
         if (err instanceof ControlError) throw err;
         const message = err instanceof Error ? err.message : String(err);
         throw new ControlError(hooks.errorStatus?.(err) ?? 500, message);
+      }
+    },
+  };
+
+  return {
+    ...registry,
+    async call(caller, name, rawInput, stream) {
+      try {
+        return await registry.call(caller, name, rawInput, stream);
+      } catch (err) {
+        // A client that went away was answered nothing.
+        if (!stream?.signal.aborted) {
+          registry.noteFailure(caller, name, err instanceof ControlError ? err.status : 500);
+        }
+        throw err;
       }
     },
   };

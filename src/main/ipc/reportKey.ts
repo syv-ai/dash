@@ -120,3 +120,12 @@ const ROWS: ReportKeyRows = {
 };
 
 export const reportKey: ReportKey = createReportKey(ROWS);
+
+/** Every key `reportKey` can answer for these channels. */
+export function reportKeys(channels: readonly string[]): string[] {
+  const rows = ROWS as Partial<Record<string, UntypedRow>>;
+  return channels.flatMap((channel) => [
+    channel,
+    ...(rows[channel]?.ops ?? []).map((op) => `${channel}#${String(op)}`),
+  ]);
+}

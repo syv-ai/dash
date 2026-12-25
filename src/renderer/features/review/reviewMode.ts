@@ -18,8 +18,9 @@
  */
 import { errorText } from '@renderer/lib';
 import { create } from 'zustand';
+import { caught } from '@shared/caught';
 import type { PrRef } from '@shared/pr';
-import { createGeneration, reportError, request, toast } from '@renderer/platform';
+import { createGeneration, request, toast } from '@renderer/platform';
 import type { Generation, Unsubscribe } from '@renderer/platform';
 import { selectTaskById, useProjects } from '@renderer/state/projects';
 import type { ReviewLanding } from './landing';
@@ -287,8 +288,7 @@ export const useReviewModes = create<ReviewModes>((set, get) => {
     }
   };
   const failed = (what: unknown, error: unknown): void => {
-    console.error('[reviewMode]', what, error);
-    reportError('window', error);
+    caught('reviewMode.step', error, JSON.stringify(what));
   };
   const take = (taskId: string, event: ReviewModeEvent): void => {
     const before = states.get(taskId) ?? UNKNOWN;
@@ -339,7 +339,7 @@ export const useReviewModes = create<ReviewModes>((set, get) => {
         // Unwired (no prSync), the mode stays unknown until the task's listing
         // is fetched again, as activating the task does (prSync's `follow`).
         if (askMain) askMain(taskId);
-        else if (import.meta.env.DEV) console.warn('[reviewMode] no askWith: mode left unknown');
+        else if (import.meta.env.DEV) console.info('[reviewMode] no askWith: mode left unknown');
         return;
       case 'showPr': {
         const { signal } = showsOf(taskId).begin();

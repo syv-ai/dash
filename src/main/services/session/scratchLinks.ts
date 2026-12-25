@@ -1,6 +1,7 @@
 // Not Electron's `fs`, as in keptScratch.ts.
 import * as fs from 'original-fs';
 import * as path from 'path';
+import { caught } from '@shared/caught';
 import { pathIn } from '@shared/paths';
 import { PARTIAL_NAME, partialName } from './scratchPartial';
 
@@ -79,11 +80,15 @@ async function replaceJunction(at: string, target: string): Promise<void> {
     await fs.promises.unlink(at);
     await fs.promises.rename(made, at);
   } catch (err) {
-    await fs.promises.unlink(made).catch(() => {});
-    // Refused in its turn where the old one is still there.
-    await fs.promises.symlink(target, at, 'junction').catch(() => {
+    await fs.promises
+      .unlink(made)
+      .catch((error: unknown) => caught('scratchLinks.dropMade', error));
+    try {
+      await fs.promises.symlink(target, at, 'junction');
+    } catch {
+      // Refused in its turn where the old one is still there.
       throw err;
-    });
+    }
   }
 }
 
@@ -112,6 +117,6 @@ export async function repointJunctions(
     const { target, isToFile } = await leadsTo(written, move);
     if (!isToFile) await replaceJunction(at, target);
   } catch (err) {
-    console.warn(`[scratchLinks] ${at} may lead to the scratchpad's old place:`, err);
+    caught('scratchLinks.repoint', err, `${at} may lead to the scratchpad's old place`);
   }
 }

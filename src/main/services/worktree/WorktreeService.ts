@@ -4,6 +4,7 @@ import * as crypto from 'crypto';
 import { removeTreeOnceFree } from '@main/utils/removeTree';
 import { samePath } from '@main/utils/samePath';
 import { toastRenderer } from '@main/utils/toast';
+import { caught, caughtAs } from '@shared/caught';
 import { branchSlug, slugify } from '@shared/slug';
 import { githubCliHost } from '@shared/urls';
 import {
@@ -24,7 +25,7 @@ import {
   GIT_PUSH_TIMEOUT_MS,
   gitStderr,
   listWorktrees,
-  remoteFailure,
+  RemoteError,
   runGit,
   worktreesHolding,
   WORKTREES_EXCLUDE_ENTRY,
@@ -83,7 +84,8 @@ export async function ownPushedBranch(
       GIT_LOCAL_TIMEOUT_MS,
     );
     return { ref: `refs/heads/${branch}`, sha: sha.trim() };
-  } catch {
+  } catch (err) {
+    caught('worktree.pushedBranch', err);
     return null;
   }
 }
@@ -183,7 +185,7 @@ class WorktreeService {
     if (samePath(worktreePath, projectPath)) throw await kept("It is the project's own folder.");
 
     if (deleteWorktreeDir) {
-      const [main] = await listWorktrees(projectPath).catch(() => []);
+      const [main] = await listWorktrees(projectPath).catch(caughtAs('worktree.listToRemove', []));
       // Git lists the main checkout first. Its folder is the repository.
       if (main && samePath(main.path, worktreePath)) {
         throw await kept("It is the repository's main checkout.");
@@ -198,7 +200,9 @@ class WorktreeService {
     // Git keeps the local branch while another worktree has it; origin's stays with it, and both
     // stay where git can't say. Asked after the prune above, as an entry whose folder is gone
     // holds nothing.
-    const holders = await worktreesHolding(projectPath, branch).catch(() => null);
+    const holders = await worktreesHolding(projectPath, branch).catch(
+      caughtAs('worktree.listHolders', null),
+    );
     if (!holders || holders.some((holder) => !samePath(holder, worktreePath))) return;
 
     // Read what the remote branch may be before the local branch (and its
@@ -208,14 +212,18 @@ class WorktreeService {
     if (deleteLocalBranch) {
       try {
         await runGit(projectPath, ['branch', '-D', branch], GIT_LOCAL_TIMEOUT_MS);
-      } catch {
+      } catch (err) {
         // May not exist
+        caught('worktree.deleteBranch', err);
       }
     }
 
     // Delete remote branch (best effort, non-blocking), only while it is still
     // where the task last pushed it: the lease refuses it once anyone moved it.
-    if (remoteBranch) deleteOwnPushedBranch(projectPath, remoteBranch).catch(() => {});
+    if (remoteBranch)
+      deleteOwnPushedBranch(projectPath, remoteBranch).catch((err: unknown) =>
+        caught('worktree.deleteRemoteBranch', err),
+      );
   }
 
   /** The ref a new task branch starts from: `override`, else the project's default branch. */
@@ -256,8 +264,9 @@ class WorktreeService {
               }
             }
           }
-        } catch {
+        } catch (err) {
           // Skip
+          caught('worktree.preserve', err);
         }
       }
     }
@@ -278,8 +287,9 @@ class WorktreeService {
         ['branch', '--set-upstream-to', `origin/${branch}`, branch],
         GIT_LOCAL_TIMEOUT_MS,
       );
-    } catch {
+    } catch (err) {
       // Fallback: just push normally if linking failed
+      caught('worktree.trackLinked', err);
       this.pushBranchAsync(cwd, branch);
     }
   }
@@ -302,12 +312,12 @@ class WorktreeService {
           action: { type: 'openUrl', label: 'Open', url: issueUrl },
         });
       } catch (err) {
-        // Never the error itself: it holds the whole query and its output.
+        // Told and logged in gh's first line: its own error holds the whole query.
         const failure = await githubCliFailure(err, async () =>
           getGithubCliStatus(githubCliHost(await getOriginUrl(cwd))),
         );
         const why = failure instanceof Error ? failure.message : String(failure);
-        console.warn(`[WorktreeService] linking ${branch} to issue #${num} failed:`, why);
+        caught('worktree.linkIssue', failure, `${branch} is not linked to issue #${num}`);
         // Only logged where no link could have been made: without push rights,
         // and once an issue is linked, as that put the branch on GitHub and
         // createLinkedBranch only links one it creates.
@@ -338,8 +348,7 @@ class WorktreeService {
   private pushBranchAsync(cwd: string, branch: string): void {
     runGit(cwd, ['push', '-u', 'origin', branch], GIT_PUSH_TIMEOUT_MS).catch((err: unknown) => {
       // Best effort: no remote is fine, so it is only logged.
-      const why = remoteFailure(err)?.message ?? 'git said nothing';
-      console.warn(`[WorktreeService] pushing ${branch} failed: ${why}`);
+      caught('worktree.push', RemoteError.of('Could not push', err), branch);
     });
   }
 
@@ -381,11 +390,7 @@ class WorktreeService {
       await runGit(projectPath, worktreeArgs, CHECKOUT_MS);
     } catch (error: unknown) {
       const stderr = gitStderr(error);
-      console.error('[WorktreeService.createWorktreeFromExistingBranch] failed', {
-        branch,
-        worktreePath,
-        stderr,
-      });
+      caught('worktree.addExisting', error, `${branch} was not checked out at ${worktreePath}`);
       if (/already (checked out|used by worktree)/i.test(stderr)) {
         throw wrapGitError(`Branch '${branch}' is already checked out in another worktree`, error);
       }
@@ -397,17 +402,11 @@ class WorktreeService {
     } catch (error) {
       // preserveFiles failed after the worktree was registered — roll back so
       // the branch isn't left half-checked-out and blocking future creates.
-      console.error('[WorktreeService.createWorktreeFromExistingBranch] preserve failed', {
-        worktreePath,
-        error,
-      });
+      caught('worktree.preserveExisting', error, `files were not kept in ${worktreePath}`);
       try {
         await deleteWorktree(projectPath, worktreePath);
       } catch (cleanupError) {
-        console.error(
-          '[WorktreeService.createWorktreeFromExistingBranch] cleanup failed',
-          cleanupError,
-        );
+        caught('worktree.undoExisting', cleanupError, `${worktreePath} stays`);
       }
       throw error;
     }
@@ -457,9 +456,7 @@ class WorktreeService {
     try {
       await ensureGitExcluded(projectPath, WORKTREES_EXCLUDE_ENTRY);
     } catch (err) {
-      console.warn(
-        `[WorktreeService] Could not update .git/info/exclude for ${projectPath}: ${err instanceof Error ? err.message : String(err)}`,
-      );
+      caught('worktree.exclude', err, `.git/info/exclude of ${projectPath} was not updated`);
     }
   }
 }
@@ -475,7 +472,9 @@ async function deleteWorktree(projectPath: string, worktreePath: string): Promis
   await removeTreeOnceFree(worktreePath);
   // Best effort. Prune keeps a locked entry, which would keep the branch too.
   for (const args of [['unlock', worktreePath], ['prune']]) {
-    await runGit(projectPath, ['worktree', ...args], GIT_LOCAL_TIMEOUT_MS).catch(() => {});
+    await runGit(projectPath, ['worktree', ...args], GIT_LOCAL_TIMEOUT_MS).catch((err: unknown) =>
+      caught('worktree.dropEntry', err),
+    );
   }
 }
 
@@ -485,8 +484,12 @@ async function undoWorktreeAdd(
   worktreePath: string,
   newBranch: string,
 ): Promise<void> {
-  await deleteWorktree(projectPath, worktreePath).catch(() => {});
-  await runGit(projectPath, ['branch', '-D', newBranch], GIT_LOCAL_TIMEOUT_MS).catch(() => {});
+  await deleteWorktree(projectPath, worktreePath).catch((err: unknown) =>
+    caught('worktree.undoAdd', err),
+  );
+  await runGit(projectPath, ['branch', '-D', newBranch], GIT_LOCAL_TIMEOUT_MS).catch(
+    (err: unknown) => caught('worktree.undoBranch', err),
+  );
 }
 
 /** Three hex characters that keep a task's branch and folder apart from a same-named one. */

@@ -101,7 +101,14 @@ async function startDash() {
   const { taskSessionService: sessions, forgetSessionTask } = await import('../index');
   const { START_DEADLINE_MS } = await import('../TaskSessionService');
   sessions.connect({ sessionAccess: () => null, taskListChanged: () => {} });
-  return { db, sessions, forgetSessionTask, START_DEADLINE_MS };
+  const { telemetryService } = await import('@main/services/telemetry');
+  const capture = vi.spyOn(telemetryService, 'capture').mockReturnValue(true);
+  /** How each carry-over this run counted ended. */
+  const carried = () =>
+    capture.mock.calls
+      .filter(([event]) => event === 'scratchpad_carried')
+      .map(([, properties]) => (properties as { outcome: string }).outcome);
+  return { db, sessions, forgetSessionTask, START_DEADLINE_MS, carried };
 }
 
 const scratch = (...file: string[]) =>
@@ -242,13 +249,14 @@ describe("a session's scratch files over a restart", () => {
     before.started = (jobId) => {
       before.agents = async () => {
         await vi.waitFor(() => {
-          seen = fs.readdirSync(path.join(jobDir(jobId), 'tmp'));
-          expect(seen).not.toEqual([]);
+          seen = fs.readdirSync(path.join(jobDir(jobId), 'tmp')).sort();
+          // They move one at a time.
+          expect(seen).toHaveLength(2);
         });
       };
     };
     await restart();
-    expect(seen.sort()).toEqual(['handoff.md', 'notes']);
+    expect(seen).toEqual(['handoff.md', 'notes']);
   });
 
   it('never replace a file the new session already wrote', async () => {
@@ -461,6 +469,18 @@ describe("a session's scratch files over a restart", () => {
     expect(read(scratch('handoff.md'))).toBe('read me');
   });
 
+  it('are counted once as kept, and as lost when nothing is left to give back', async () => {
+    await restart();
+    await delivered();
+    await vi.waitFor(() => expect(dash.carried()).toEqual(['kept']));
+    before['--bg'] = () => fs.rmSync(kept(), { recursive: true });
+    await restart();
+    await vi.waitFor(() => expect(dash.carried()).toEqual(['kept', 'lost']));
+    before = {};
+    await dash.sessions.start(taskId);
+    expect(dash.carried()).toEqual(['kept', 'lost']);
+  });
+
   it('an empty folder sets nothing aside', async () => {
     fs.rmSync(scratch('handoff.md'));
     fs.rmSync(scratch('notes'), { recursive: true });
@@ -626,9 +646,15 @@ describe('scratch files when a restart is cut short', () => {
         return real(from, ...rest);
       });
     }
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
     await dash.sessions.start(taskId);
     await vi.waitFor(() => expect(read(scratch('older.md'))).toBe('older'));
-    expect(aside()).toEqual(['2-bbbbbbbb']);
+    await vi.waitFor(() => expect(aside()).toEqual(['2-bbbbbbbb']));
+    // The folder that still holds a file refuses to go, which is no fault of its own.
+    const faults = error.mock.calls.map(([line]) => String(line));
+    expect(faults).toContainEqual(expect.stringContaining('[keptScratch.moveEntry]'));
+    expect(faults).not.toContainEqual(expect.stringContaining('[keptScratch.removeEmpty]'));
+    await vi.waitFor(() => expect(dash.carried()).toEqual(['waited']));
   });
 
   it("reach the next job though another user's unreadable folder among them cannot", async () => {
@@ -640,7 +666,8 @@ describe('scratch files when a restart is cut short', () => {
     await vi.waitFor(() => expect(read(scratch('zz.md'))).toBe('after it'));
     expect(read(scratch('aa.md'))).toBe('before it');
     const [name] = aside();
-    expect(fs.readdirSync(kept(name!))).toEqual(['data']);
+    // The folders beside it move after the files.
+    await vi.waitFor(() => expect(fs.readdirSync(kept(name!))).toEqual(['data']));
   });
 
   it("bring another user's folder once, though it cannot be deleted", async () => {

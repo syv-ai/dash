@@ -75,6 +75,17 @@ export function judgeRemoteControl(facts: RemoteControlFacts): RemoteControlVerd
   return { link: null, choice: 'lost', news: { kind: 'missed' } };
 }
 
+/** How a task that was started with remote control on has it now; null while that can still change. */
+export function restoredAs(
+  { choice }: RemoteControlFacts,
+  { link, choice: next = choice ?? undefined, news, recheckMs }: RemoteControlVerdict,
+): 'reconnected' | 'off_by_person' | 'lost' | null {
+  if (link) return 'reconnected';
+  if (recheckMs !== undefined) return null;
+  // Off with news is a link that went with no word why, not the person's doing.
+  return next === 'off' && !news ? 'off_by_person' : 'lost';
+}
+
 /**
  * A link the state names and nothing ended. It can be an earlier process's, dead
  * by now, so it counts once this one says it connected. One that failed to says

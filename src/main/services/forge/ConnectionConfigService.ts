@@ -1,3 +1,4 @@
+import { caught } from '@shared/caught';
 import { trimEnd } from '@shared/trimChars';
 import { app } from 'electron';
 import * as path from 'path';
@@ -95,8 +96,9 @@ export class ConnectionConfigService {
       if (fs.existsSync(configPath)) {
         return JSON.parse(fs.readFileSync(configPath, 'utf-8'));
       }
-    } catch {
+    } catch (err) {
       // Corrupted config — return empty
+      caught('adoConnections.read', err);
     }
     return {};
   }

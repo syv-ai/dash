@@ -15,6 +15,7 @@
  * only changes when what it says changes, so a poll that finds nothing new
  * notifies nobody.
  */
+import { caught } from '@shared/caught';
 import { replaceEqualDeep } from '@renderer/lib';
 import type { Unsubscribe } from './bus';
 import { abortError, createGeneration, type Generation } from './flight';
@@ -259,7 +260,7 @@ export function createResource<K, T extends Loaded>(
       },
     );
     // The state carries the failure; a caller who awaits still gets the throw.
-    flight.catch(() => {});
+    flight.catch((err: unknown) => caught('resource.fetch', err));
     entry.flight = flight;
     if (entry.state.data === undefined) write(entry, { status: 'loading' });
     return flight;

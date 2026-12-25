@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import type { EditorCommitListItem } from '@shared/editor';
 import type { GitStatus } from '@shared/git';
+import { withTabChoice } from '@shared/sidebarTabs';
 import type { Task } from '@shared/types';
 import { linkedItemUrl, upstreamBranchUrl } from '@shared/urls';
 import { age } from '@shared/time';
@@ -19,7 +20,7 @@ import { Badge, Tooltip, TextLink } from '@renderer/ui/primitives';
 import { DetailItem, DetailList, DetailSection } from '@renderer/ui/blocks';
 import { Markdown, TruncatedText } from '@renderer/ui/components';
 import { unlinkPr, useBranchPrs } from '@renderer/features/review';
-import { useTaskModelName } from '@renderer/features/tasks';
+import { trackHiddenTabs, useTaskModelName } from '@renderer/features/tasks';
 import { SidebarTabRows } from '@renderer/features/tasks/views';
 import { ConnectForgeNote, PrRow } from '@renderer/features/review/views';
 import {
@@ -256,7 +257,11 @@ export function TaskDetails({ task, onEditSettings, onOpenCommit, syncLinks }: T
         <SidebarTabRows
           value={task.sidebarTabs}
           inherits={tabLevels}
-          onPick={(tab, choice) => void setSidebarTab(task, tab, choice)}
+          onPick={(tab, choice) => {
+            void setSidebarTab(task, tab, choice);
+            const { sidebarTabs } = task;
+            trackHiddenTabs('task', sidebarTabs, withTabChoice(sidebarTabs, tab, choice));
+          }}
         />
       </DetailSection>
 

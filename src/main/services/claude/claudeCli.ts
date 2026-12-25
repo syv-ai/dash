@@ -4,6 +4,7 @@ import * as path from 'path';
 import { execFile } from 'child_process';
 import { promisify } from 'util';
 import { claudeProjectDir } from './claudePaths';
+import { caught } from '@shared/caught';
 import { IpcError } from '@main/utils/errors';
 import {
   CLI_PROBE_TIMEOUT_MS,
@@ -21,7 +22,7 @@ function findClaudeProjectDir(cwd: string): string | null {
     const pathBased = claudeProjectDir(cwd);
     return fs.existsSync(pathBased) ? pathBased : null;
   } catch (err) {
-    console.error('[findClaudeProjectDir] Failed to check projects dir:', err);
+    caught('claudeCli.projectDir', err, "Claude Code's folder for the project was not checked");
     return null;
   }
 }
@@ -62,8 +63,9 @@ export function findLatestSessionId(cwd: string, previousPath?: string | null): 
         }
         files.push({ name, mtimeMs });
       }
-    } catch {
+    } catch (err) {
       // Unreadable dir — treat as empty.
+      caught('claudeCli.sessions', err);
     }
   }
   return pickLatestSessionId(files);
@@ -104,8 +106,9 @@ export async function findClaudePath(): Promise<string | null> {
       cachedClaudePath = resolved;
       return cachedClaudePath;
     }
-  } catch {
+  } catch (err) {
     // Not in PATH
+    caught('claudeCli.find', err);
   }
 
   const home = os.homedir();
@@ -126,17 +129,18 @@ export async function findClaudePath(): Promise<string | null> {
         ]
       : [path.join(home, '.local/bin/claude'), '/opt/homebrew/bin/claude', '/usr/local/bin/claude'];
   for (const candidate of candidates) {
+    const accessMode = process.platform === 'win32' ? fs.constants.F_OK : fs.constants.X_OK;
     try {
-      const accessMode = process.platform === 'win32' ? fs.constants.F_OK : fs.constants.X_OK;
       await fs.promises.access(candidate, accessMode);
-      cachedClaudePath = candidate;
-      return cachedClaudePath;
     } catch {
       // Not found here
+      continue;
     }
+    cachedClaudePath = candidate;
+    return cachedClaudePath;
   }
 
-  console.error('[findClaudePath] Claude CLI not found in any known location');
+  console.info('[findClaudePath] Claude CLI not found in any known location');
   return null;
 }
 
