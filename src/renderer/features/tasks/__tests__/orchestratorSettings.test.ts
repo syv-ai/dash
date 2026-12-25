@@ -3,9 +3,9 @@ import { describe, expect, it, vi } from 'vitest';
 import type { Task } from '@shared/types';
 import { tags } from '@renderer/ui/__tests__/helpers/markup';
 
-/* Settings › Claude holds the orchestrator's settings below the defaults for
- * new tasks, whose rows have the same names (Model, Permission mode): each
- * of the orchestrator's selects says whose it is in its accessible name. */
+/* Settings › Orchestrator has rows named as Settings › Claude's task defaults
+ * are (Model, Permission mode): each of the orchestrator's selects says whose
+ * it is in its accessible name. */
 
 const orchestrator = {
   id: 'orchestrator',
@@ -28,7 +28,7 @@ vi.mock('@renderer/platform', async (importOriginal) => ({
 const { OrchestratorSettings } = await import('../OrchestratorSettings');
 
 describe("Settings' orchestrator fields", () => {
-  it('name their selects as the orchestrator’s, apart from the new-task defaults’', () => {
+  it('name their selects as the orchestrator’s, apart from the task defaults’', () => {
     const selects = tags(React.createElement(OrchestratorSettings, { task: orchestrator }))
       .filter((t) => t.attrs.role === 'combobox')
       .map((t) => t.attrs['aria-label']);

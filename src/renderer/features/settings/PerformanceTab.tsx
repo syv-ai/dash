@@ -24,7 +24,8 @@ const scrollToStart = (el: HTMLElement | null) => el?.scrollIntoView({ block: 's
 
 /** What Dash and its sessions cost the machine, and what keeps it down:
  *  Memory (the health icon, the warning, their threshold; SystemHealthService),
- *  Sessions (auto-sleep, and on macOS their commands' priority) and Terminals (how many stay ready). */
+ *  Sessions (auto-sleep, whether they outlive Dash, and on macOS their commands' priority)
+ *  and Terminals (how many stay ready). */
 export function PerformanceTab({ landing }: { landing: string | undefined }) {
   const landOn = (name: string) => (name === landing ? scrollToStart : undefined);
   const healthIcon = useSettings((s) => s.systemHealthIcon);
@@ -35,6 +36,8 @@ export function PerformanceTab({ landing }: { landing: string | undefined }) {
   const setGb = useSettings((s) => s.setMemoryWarningGb);
   const autoSleep = useSettings((s) => s.autoSleepAfter);
   const setAutoSleep = useSettings((s) => s.setAutoSleepAfter);
+  const stopOnQuit = useSettings((s) => s.stopSessionsOnQuit);
+  const setStopOnQuit = useSettings((s) => s.setStopSessionsOnQuit);
   const priority = useSettings((s) => s.commandPriority);
   const setPriority = useSettings((s) => s.setCommandPriority);
   const keptReady = useSettings((s) => s.terminalsKeptReady);
@@ -118,6 +121,16 @@ export function PerformanceTab({ landing }: { landing: string | undefined }) {
               options={AUTO_SLEEP_CHOICES.map((v) => ({ value: v, label: AUTO_SLEEP_LABELS[v] }))}
             />
           }
+        />
+        <SwitchField
+          label="Stop sessions on quit"
+          hint={
+            stopOnQuit
+              ? 'Quitting Dash stops every task session. Opening a task resumes it from its transcript.'
+              : 'Sessions keep running after Dash quits and are picked up on the next launch. Claude Code parks idle ones after about an hour.'
+          }
+          checked={stopOnQuit}
+          onCheckedChange={setStopOnQuit}
         />
         {os === 'darwin' && (
           <SettingRow

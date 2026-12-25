@@ -16,7 +16,7 @@ export function NotificationsTab() {
 
   return (
     <>
-      <FormSection title="When a task finishes">
+      <FormSection title="When a task finishes or needs you">
         <SwitchField
           label="Desktop notification"
           hint="Names the task. Only while Dash isn't focused."
@@ -25,7 +25,7 @@ export function NotificationsTab() {
         />
         <SettingRow
           label="Sound"
-          hint="Plays once when picked, so you can hear it."
+          hint="Plays when a task finishes, and once when picked, so you can hear it. Peon also speaks when you send a prompt or create a task."
           control={
             <Select
               aria-label="Sound"
