@@ -58,11 +58,12 @@ function relOf(rest: string): string | null {
   return rel === '..' || rel.startsWith(`..${path.sep}`) ? null : rel;
 }
 
-/** Whether `rel` is `entry` or in it. Case doesn't count: on some disks it doesn't either. */
-function isIn(entry: string, rel: string): boolean {
-  const [e, r] = [entry, rel].map((name) => name.normalize('NFC').toLowerCase());
-  return r === e || r!.startsWith(e + path.sep);
-}
+/** `rel` as `isIn` compares it. Case doesn't count: on some disks it doesn't either. */
+const folded = (rel: string): string => rel.normalize('NFC').toLowerCase();
+
+/** Whether `rel` is `entry` or in it, both `folded`. */
+const isIn = (entry: string, rel: string): boolean =>
+  rel === entry || rel.startsWith(entry + path.sep);
 
 /** `rel` and each folder it is in, from the inside out. */
 function* upFrom(rel: string): Generator<string> {
@@ -78,6 +79,9 @@ interface FoundLink {
   /** What that has after the scratchpad's path, as written, and worked out. */
   rest: string;
   targetRel: string;
+  /** `rel` and `targetRel`, `folded` once: each entry that lands is compared with every link. */
+  foldedRel: string;
+  foldedTarget: string;
   /** What it holds now. */
   now: string;
 }
@@ -85,12 +89,15 @@ interface FoundLink {
 /**
  * A scratchpad on the move, whose entries go one at a time, and its links. An
  * entry whose name the session has taken gets another, known only as it lands:
- * a link to it is aimed then, and until then opens nothing, never the session's
- * file. All paths taken here are relative to the scratchpad.
+ * a link to it is aimed then. Until then it opens nothing, or, in the job the
+ * files came from, what the session has by that name. All paths taken here are
+ * relative to the scratchpad.
  */
 export class ScratchMove {
   /** Where each entry went, or null where it couldn't and stays. */
   private readonly landings = new Map<string, string | null>();
+  /** Folders the job had too: each entry in them landed, or stays, by itself. */
+  private readonly joined = new Set<string>();
   private readonly links: FoundLink[] = [];
   private readonly forEach = sideBySide(SIDE_BY_SIDE);
 
@@ -106,13 +113,19 @@ export class ScratchMove {
   /** Aims the links in an entry about to move, itself one or a folder. */
   async leaves(entry: fs.Dirent): Promise<void> {
     // On a share: no junction can lead there.
-    if (this.named === this.next || this.named.startsWith('\\\\')) return;
+    if (this.named.startsWith('\\\\')) return;
     await this.lookThrough(entry.name, entry);
   }
 
   /** `rel` is in the job, as `as` there. */
   landed(rel: string, as: string): Promise<void> {
     return this.settle(rel, as);
+  }
+
+  /** `rel`, a folder, was emptied into the job's own of that name. */
+  landedInOwn(rel: string): Promise<void> {
+    this.joined.add(rel);
+    return this.settle(rel, rel);
   }
 
   /** `rel` couldn't be moved: it waits for another start, maybe another job's. */
@@ -142,7 +155,15 @@ export class ScratchMove {
       const rest = await restInScratchpad(this.named, written);
       const targetRel = rest === null ? null : relOf(rest);
       if (rest === null || targetRel === null) return;
-      const link = { rel, written, rest, targetRel, now: written };
+      const link: FoundLink = {
+        rel,
+        written,
+        rest,
+        targetRel,
+        foldedRel: folded(rel),
+        foldedTarget: folded(targetRel),
+        now: written,
+      };
       this.links.push(link);
       await this.aim(link);
     } catch (err) {
@@ -152,8 +173,9 @@ export class ScratchMove {
 
   private async settle(rel: string, as: string | null): Promise<void> {
     this.landings.set(rel, as);
+    const entry = folded(rel);
     const touched = this.links.filter(
-      (link) => isIn(rel, link.targetRel) || (as === null && isIn(rel, link.rel)),
+      (link) => isIn(entry, link.foldedTarget) || (as === null && isIn(entry, link.foldedRel)),
     );
     await this.forEach(touched, (link) => this.aim(link));
   }
@@ -161,6 +183,8 @@ export class ScratchMove {
   /** Where `rel` is in the job; null when it stays, undefined when neither is known (yet). */
   private landingOf(rel: string): string | null | undefined {
     for (const at of upFrom(rel)) {
+      // Not among what landed there now: gone from it before this start.
+      if (at !== rel && this.joined.has(at)) return undefined;
       const as = this.landings.get(at);
       if (as !== undefined) return as && path.join(as, path.relative(at, rel));
     }
@@ -174,7 +198,7 @@ export class ScratchMove {
     // One that stays is told to the next job by the path that one looks for.
     if (landing && landing !== targetRel) return path.join(stays ? this.named : this.next, landing);
     if (stays) return written;
-    const aimed = this.next + rest;
+    const aimed = this.named === this.next ? written : this.next + rest;
     if (landing || targetRel === '.') return aimed;
     const isHeld = landing === null || (await isThere(path.join(this.held, targetRel)));
     if (isHeld) return (await isThere(path.join(this.next, targetRel))) ? written : aimed;
@@ -193,10 +217,7 @@ export class ScratchMove {
       const target = await this.aimOf(link);
       if (target === link.now) return;
       if (DRIVE_PATH.test(target) && (await this.isToFile(target))) return;
-      // In the job, the session may have put something else there.
-      if (landing && path.relative(link.now, await fs.promises.readlink(at)) !== '') return;
-      await replaceLink(at, target);
-      link.now = target;
+      if (await replaceLink(at, link.now, target)) link.now = target;
     } catch (err) {
       caught('scratchLinks.repoint', err, `${at} may lead to the scratchpad's old place`);
     }
@@ -230,10 +251,30 @@ export async function copyTree(from: string, to: string, move: ScratchMove): Pro
   for (const { target, at } of junctions) await fs.promises.symlink(target, at, 'junction');
 }
 
-/** Puts a link to `target` in place of the one at `at`, which stays when that is refused. */
-async function replaceLink(at: string, target: string): Promise<void> {
+const dropMade = (made: string): Promise<void> =>
+  fs.promises.unlink(made).catch((err: unknown) => caught('scratchLinks.dropMade', err));
+
+/** Whether `at` is a link that holds `target`. */
+const holds = async (at: string, target: string): Promise<boolean> =>
+  (await fs.promises.lstat(at)).isSymbolicLink() &&
+  path.relative(target, await fs.promises.readlink(at)) === '';
+
+/**
+ * Puts a link to `target` in place of the one to `now` at `at`, which stays
+ * when that is refused. Answers false where something else is there by now.
+ */
+async function replaceLink(at: string, now: string, target: string): Promise<boolean> {
   const made = partialName(at);
   await fs.promises.symlink(target, made, 'junction');
+  let isOurs = false;
+  try {
+    // A rename replaces, and in the job the session may have put its own there: so the
+    // look comes right before it.
+    isOurs = await holds(at, now);
+  } finally {
+    if (!isOurs) await dropMade(made);
+  }
+  if (!isOurs) return false;
   try {
     try {
       await fs.promises.rename(made, at);
@@ -243,9 +284,7 @@ async function replaceLink(at: string, target: string): Promise<void> {
       await fs.promises.rename(made, at);
     }
   } catch (err) {
-    await fs.promises
-      .unlink(made)
-      .catch((error: unknown) => caught('scratchLinks.dropMade', error));
+    await dropMade(made);
     try {
       await fs.promises.symlink(target, at, 'junction');
     } catch {
@@ -253,4 +292,5 @@ async function replaceLink(at: string, target: string): Promise<void> {
       throw err;
     }
   }
+  return true;
 }

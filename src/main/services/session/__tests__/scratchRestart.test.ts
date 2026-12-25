@@ -448,6 +448,44 @@ describe("a session's scratch files over a restart", () => {
           expect(read(scratch('app.before-restart', 'link', 'a.md'))).toBe('mine');
         });
 
+        it('lead to their own when the job is the one they came from', async () => {
+          fs.symlinkSync(scratch('handoff.md'), scratch('latest'));
+          sessionWrites('handoff.md');
+          await restart({ fresh: false });
+          await delivered();
+          expect(read(scratch('handoff.md'))).toBe('new');
+          expect(read(scratch('latest'))).toBe('read me');
+        });
+
+        it('never replace a file the session puts where one is', async () => {
+          // Each leads to the other: the first to move is aimed again, in the job, as the second has.
+          const names = ['one', 'two'];
+          for (const [i, name] of names.entries()) {
+            fs.mkdirSync(scratch(name));
+            fs.symlinkSync(scratch(names[1 - i]!), scratch(name, 'link'));
+          }
+          let inJob = '';
+          before.started = (jobId) => {
+            inJob = path.join(jobDir(jobId), 'tmp');
+            for (const name of names) write(path.join(inJob, name), 'new');
+          };
+          const symlink = fs.promises.symlink;
+          let link = '';
+          vi.spyOn(fs.promises, 'symlink').mockImplementation(async (target, at, type) => {
+            await symlink(target, at, type);
+            if (link || !inJob || !String(at).startsWith(inJob)) return;
+            link = path.join(path.dirname(String(at)), 'link');
+            fs.unlinkSync(link);
+            write(link, 'the session wrote this');
+          });
+          const printed = vi.spyOn(console, 'error');
+          await restart();
+          await delivered();
+          expect(read(link)).toBe('the session wrote this');
+          expect(fs.readdirSync(path.dirname(link))).toEqual(['link']);
+          expect(printed.mock.calls).toEqual([]);
+        });
+
         it('open nothing while their own cannot be moved', async () => {
           fs.symlinkSync(scratch('handoff.md'), scratch('latest'));
           sessionWrites('handoff.md');
@@ -474,6 +512,20 @@ describe("a session's scratch files over a restart", () => {
           await delivered();
           expect(fs.readlinkSync(scratch('latest'))).toBe(old);
         });
+
+        it.each(['a-link', 'z-link'])(
+          'nor in a folder both have, moved before it or after: %s',
+          async (link) => {
+            write(scratch('notes', 'plan.md'), 'new');
+            write(scratch('notes', 'plan.md.before-restart'), 'mine');
+            write(kept('1-aaaaaaaa', 'notes', 'rest.md'), 'mine');
+            const old = path.join(jobDir('aaaaaaaa'), 'tmp', 'notes', 'plan.md');
+            fs.symlinkSync(old, kept('1-aaaaaaaa', link));
+            await dash.sessions.start(taskId);
+            await delivered();
+            expect(fs.readlinkSync(scratch(link))).toBe(old);
+          },
+        );
       });
 
       it.each([
@@ -542,11 +594,15 @@ describe("a session's scratch files over a restart", () => {
 
     it('join a folder the session made while they were looked through', async () => {
       write(scratch('app', 'index.js'), '');
+      let inJob = '';
+      before.started = (jobId) => {
+        inJob = path.join(jobDir(jobId), 'tmp');
+      };
       const readdir = fs.promises.readdir as (...args: unknown[]) => Promise<unknown>;
       vi.spyOn(fs.promises, 'readdir').mockImplementation((async (...args: unknown[]) => {
         const from = String(args[0]);
         if (from.startsWith(m.userData) && path.basename(from) === 'app') {
-          write(scratch('app', 'new.md'), '');
+          write(path.join(inJob, 'app', 'new.md'), '');
         }
         return readdir(...args);
       }) as never);
