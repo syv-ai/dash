@@ -1,5 +1,6 @@
 import * as fs from 'fs';
 import * as path from 'path';
+import { powerMonitor } from 'electron';
 import { caught } from '@shared/caught';
 import type { AccountLimits, RateLimits } from '@shared/rateLimits';
 import { writeFileAtomic } from '@main/utils/atomicWrite';
@@ -10,6 +11,7 @@ import {
   hasNews,
   NO_READINGS,
   noteReport,
+  noteSession,
   savedReadings,
   shownReadings,
   type LimitReadings,
@@ -30,8 +32,8 @@ const MAX_TIMER_MS = 2 ** 31 - 1;
 class LimitReadingsServiceImpl {
   private state: LimitReadings = NO_READINGS;
   private file: string | null = null;
-  /** The sessions heard from since Dash started. */
-  private heard = new Set<string>();
+  /** What each task's process last reported since Dash started, whichever session id it gave. */
+  private byTask = new Map<string, RateLimits>();
   private timer: ReturnType<typeof setTimeout> | null = null;
   private readonly turns = createTurns();
 
@@ -40,10 +42,11 @@ class LimitReadingsServiceImpl {
     this.file = path.join(dir, READINGS_FILE);
     this.state = this.read(this.file);
     this.publish();
+    powerMonitor.on('resume', this.onResume);
     return this.turns('readings', async () => {
       const account = await claudeAccount();
-      if (!account || account.key === this.state.account) return;
-      this.state = { ...this.state, account: account.key };
+      if (!account) return;
+      this.state = { ...this.state, account: account.key, plan: account.plan };
       this.publish();
     });
   }
@@ -53,18 +56,24 @@ class LimitReadingsServiceImpl {
     return shownReadings(this.state, Date.now());
   }
 
-  /** What a session's status line says of the limits: none before its first reply. */
-  noteLimits(sessionId: string, limits: RateLimits): Promise<void> {
+  /** What a task's status line says of the limits: none before its process's first reply. */
+  noteLimits(taskId: string, sessionId: string, limits: RateLimits): Promise<void> {
     return this.turns('readings', async () => {
-      const heard = this.heard.has(sessionId);
-      this.heard.add(sessionId);
+      const last = this.byTask.get(taskId);
+      this.byTask.set(taskId, limits);
       // The account is read only for news: a status line comes many times a minute.
-      if (!hasNews(this.state, sessionId, limits)) return;
+      if (!hasNews(limits, this.state.sessions[sessionId])) return;
+      if (!hasNews(limits, last)) {
+        this.state = noteSession(this.state, { sessionId, limits }, Date.now());
+        this.save();
+        return;
+      }
       const account = (await claudeAccount()) ?? {
         key: this.state.account ?? 'unknown',
-        plan: null,
+        plan: this.state.plan,
       };
-      this.state = noteReport(this.state, { account, sessionId, limits, heard }, Date.now());
+      const report = { account, sessionId, limits, fresh: last !== undefined };
+      this.state = noteReport(this.state, report, Date.now());
       this.save();
       this.publish();
     });
@@ -75,8 +84,12 @@ class LimitReadingsServiceImpl {
     this.timer = null;
     this.file = null;
     this.state = NO_READINGS;
-    this.heard.clear();
+    this.byTask.clear();
+    powerMonitor.removeListener('resume', this.onResume);
   }
+
+  /** A timer runs late after a sleep, so a window may have ended meanwhile. */
+  private onResume = (): void => this.publish();
 
   /** Send the limits, and again as the next window ends. */
   private publish(): void {
@@ -93,7 +106,7 @@ class LimitReadingsServiceImpl {
 
   private read(file: string): LimitReadings {
     try {
-      return savedReadings(fs.readFileSync(file, 'utf8'), Date.now());
+      return savedReadings(fs.readFileSync(file, 'utf8'));
     } catch (err) {
       caught('limitReadings.read', err);
       return NO_READINGS;
