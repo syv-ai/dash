@@ -41,6 +41,11 @@ describe('isExpected', () => {
       'a fetch with no network',
       Object.assign(new TypeError('fetch failed'), { cause: coded('ENOTFOUND') }),
     ],
+    [
+      'a fetch behind a proxy whose certificate is not trusted',
+      Object.assign(new TypeError('fetch failed'), { cause: coded('SELF_SIGNED_CERT_IN_CHAIN') }),
+    ],
+    ['a network that is down', coded('ENETDOWN')],
     ["Node's abort code", coded('ABORT_ERR')],
     ['a file that is not there', coded('ENOENT')],
     ['a host out of reach', coded('ENOTFOUND')],

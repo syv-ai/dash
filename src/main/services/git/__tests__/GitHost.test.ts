@@ -120,6 +120,19 @@ describe('GitHost', () => {
     expect(sink).not.toHaveBeenCalled();
   });
 
+  it('counts no failed start for a host a quit ends', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const { gitHost, children, fellBack, quit } = host();
+    for (let i = 0; i < 2; i++) {
+      quit.begun = i === 1;
+      const run = gitHost.exec(['status'], opts);
+      children[i]!.exit(15);
+      await run.catch(() => {});
+    }
+    expect(fellBack).not.toHaveBeenCalled();
+    error.mockRestore();
+  });
+
   it('runs git in-process for the rest of the run once two hosts in a row die unanswered', async () => {
     const info = vi.spyOn(console, 'info').mockImplementation(() => {});
     const { gitHost, children, fellBack } = host();

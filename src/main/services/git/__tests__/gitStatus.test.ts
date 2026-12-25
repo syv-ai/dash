@@ -1,4 +1,5 @@
-import { describe, it, expect, beforeAll, afterAll } from 'vitest';
+import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
+import { setFaultSink } from '@shared/caught';
 import { removeDir } from '@shared/__tests__/helpers/removeDir';
 import { execFileSync } from 'child_process';
 import * as fs from 'fs';
@@ -84,6 +85,20 @@ describe('getGitStatus', () => {
     expect(await fileIn(clone, 'new.txt', false)).toMatchObject({ additions: 7 });
     fs.rmSync(path.join(clone, 'new.txt'));
   });
+
+  // Windows lets only an administrator make a symlink.
+  it.skipIf(process.platform === 'win32')(
+    'lists a link that leads back to itself, and reports no fault',
+    async () => {
+      const sink = vi.fn();
+      setFaultSink(sink);
+      fs.symlinkSync('loop', path.join(clone, 'loop'));
+      expect(await fileIn(clone, 'loop', false)).toMatchObject({ status: 'untracked' });
+      expect(sink).not.toHaveBeenCalled();
+      setFaultSink(null);
+      fs.rmSync(path.join(clone, 'loop'));
+    },
+  );
 
   it('leaves the index alone, so a stage beside it never meets index.lock', async () => {
     // A touched file's stale stat is what a plain `git status` writes back.
