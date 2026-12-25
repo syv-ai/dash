@@ -214,6 +214,8 @@ import { FolderOccupiedError } from '@main/db';
 import { ORCHESTRATOR_PROJECT_ID, ORCHESTRATOR_TASK_ID } from '@shared/orchestrator';
 import { portsConfigWatcher } from '@main/services/ports';
 import { scratchpadWatcher } from '@main/services/claude';
+import { removeDir } from '@shared/__tests__/helpers/removeDir';
+import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 
@@ -606,6 +608,46 @@ describe('deleteTask', () => {
     });
   });
 
+  it.each([
+    ['keeps', 'another task', { id: 'other' }, false],
+    ['keeps', 'an archived one', { id: 'other', archivedAt: 'then' }, false],
+    [
+      'keeps',
+      'one of another project on the repository',
+      { id: 'other', projectId: 'same' },
+      false,
+    ],
+    ['deletes', 'one of another repository', { id: 'other', projectId: 'apart' }, true],
+  ])('%s a branch, here and on the remote, that %s has', async (_does, _whose, other, goes) => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'dash-shared-branch-'));
+    try {
+      for (const name of ['repo', 'apart']) {
+        fs.mkdirSync(path.join(root, name, '.git'), { recursive: true });
+        fs.writeFileSync(path.join(root, name, '.git', 'HEAD'), 'ref: refs/heads/main\n');
+      }
+      fs.mkdirSync(path.join(root, 'repo', 'sub'));
+      const project = db.projects.find((p) => p.id === 'p1')!;
+      project.path = path.join(root, 'repo');
+      db.projects.push(
+        { ...project, id: 'same', path: path.join(root, 'repo', 'sub') },
+        { ...project, id: 'apart', path: path.join(root, 'apart') },
+      );
+      seedTask({ branchCreatedByDash: true });
+      seedTask(other);
+
+      const all = { deleteWorktreeDir: true, deleteLocalBranch: true, deleteRemoteBranch: true };
+      await deleteTask('del', all);
+
+      expect(worktree.removeWorktree).toHaveBeenCalledWith(project.path, '/wt/x', 'x-abc', {
+        deleteWorktreeDir: true,
+        deleteLocalBranch: goes,
+        deleteRemoteBranch: goes,
+      });
+    } finally {
+      await removeDir(root);
+    }
+  });
+
   it('treats missing flags as false', async () => {
     seedTask({ branchCreatedByDash: true });
     await deleteTask('del', {});
@@ -718,8 +760,8 @@ describe('deleteTask', () => {
       [
         {
           kind: 'warning',
-          title: "x's folder and branch are still on disk",
-          description: 'x-abc: Something still uses a.txt.',
+          title: 'Folder and branch left on disk by x',
+          description: 'x-abc and its branch: Something still uses a.txt.',
           whole: `${error.kept.path} and its branch x-abc: Something still uses a.txt.`,
           key: 'folder-kept:del',
           lasting: true,
@@ -733,7 +775,7 @@ describe('deleteTask', () => {
     seedTask();
     worktree.removeWorktree.mockRejectedValueOnce(stuck());
     await deleteTask('del', { deleteWorktreeDir: true });
-    expect(toasts.mock.calls.map(([t]) => t.title)).toEqual(["x's folder is still on disk"]);
+    expect(toasts.mock.calls.map(([t]) => t.title)).toEqual(['Folder left on disk by x']);
 
     toasts.mockClear();
     seedTask();
@@ -825,12 +867,12 @@ describe('deleteProject', () => {
         useWorktree: true,
       } as Task);
     }
-    for (const [name, reason] of [
-      ['a', 'Something still uses x.txt.'],
-      ['b', "Dash isn't allowed to delete y.txt."],
+    for (const [name, reason, branch] of [
+      ['a', 'Something still uses x.txt.', 'feat/a'],
+      ['b', "Dash isn't allowed to delete y.txt.", null],
     ] as const) {
       worktree.removeWorktree.mockRejectedValueOnce(
-        new FolderKeptError({ path: `/wt/${name}`, reason, branch: null }),
+        new FolderKeptError({ path: `/wt/${name}`, reason, branch }),
       );
     }
 
@@ -839,8 +881,9 @@ describe('deleteProject', () => {
     expect(toasts.mock.calls).toEqual([
       [
         expect.objectContaining({
-          title: "2 tasks' folders are still on disk",
-          description: "a: Something still uses x.txt.\nb: Dash isn't allowed to delete y.txt.",
+          title: 'Folders and branches left on disk by 2 tasks',
+          description:
+            "a and its branch feat/a: Something still uses x.txt.\nb: Dash isn't allowed to delete y.txt.",
           key: 'folder-kept:p1',
         }),
       ],

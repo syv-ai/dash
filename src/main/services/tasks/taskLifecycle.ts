@@ -37,6 +37,7 @@ import { launchOptionsProblem } from '@shared/launchOptions';
 import { sessionPtyId } from '@shared/ptyIds';
 import { isOrchestratorProject, isOrchestratorTask } from '@shared/orchestrator';
 import { IpcError } from '@main/utils/errors';
+import { samePath } from '@main/utils/samePath';
 import { toastRenderer } from '@main/utils/toast';
 import {
   taskSessionService,
@@ -502,15 +503,38 @@ export async function deleteTask(id: string, options: DeleteTaskOptions): Promis
   return deleted;
 }
 
+/**
+ * Whether another task of the same repository, archived ones and those of
+ * another project on it too, has `task`'s branch. Git can't say: it knows
+ * worktrees, and a task whose worktree is gone still needs its branch.
+ */
+function hasBranchInOtherTask(task: StoredTask): boolean {
+  const projects = databaseService.getListedProjects();
+  const own = projects.find((p) => p.id === task.projectId);
+  const repo = own && gitDirs(own.path)?.commonDir;
+  const isSameRepo = (project: Project) => {
+    if (project === own) return true;
+    const other = repo && gitDirs(project.path)?.commonDir;
+    return !!other && samePath(repo, other);
+  };
+  return projects.some(
+    (project) =>
+      databaseService
+        .getTasks(project.id)
+        .some((t) => t.id !== task.id && t.branch === task.branch) && isSameRepo(project),
+  );
+}
+
 /** `deleteTask`, but what it leaves is the caller's to tell the person. */
 async function deleteTaskUntold(id: string, options: DeleteTaskOptions): Promise<DeletedTask> {
   assertNotOrchestrator({ taskId: id });
   const task = databaseService.getTask(id);
   if (!task) return { left: null, folderKept: null };
+  const mayDeleteBranch = task.branchCreatedByDash && !hasBranchInOtherTask(task);
   const { removed, left, folderKept } = await discardTask(task, {
     deleteWorktreeDir: options.deleteWorktreeDir === true,
-    deleteLocalBranch: options.deleteLocalBranch === true && task.branchCreatedByDash,
-    deleteRemoteBranch: options.deleteRemoteBranch === true && task.branchCreatedByDash,
+    deleteLocalBranch: options.deleteLocalBranch === true && mayDeleteBranch,
+    deleteRemoteBranch: options.deleteRemoteBranch === true && mayDeleteBranch,
   });
   if (removed) telemetryService.capture('worktree_removed');
   telemetryService.capture('task_deleted');

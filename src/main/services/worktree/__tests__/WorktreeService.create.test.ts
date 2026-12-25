@@ -9,9 +9,15 @@ import { execFileSync, spawn } from 'child_process';
 import { once } from 'events';
 
 vi.mock('electron', () => ({ BrowserWindow: { getAllWindows: () => [] } }));
+// Git runs for real; the spy only sees which commands were asked for.
+vi.mock('@main/services/git', async (importOriginal) => {
+  const git = await importOriginal<typeof import('@main/services/git')>();
+  return { ...git, runGit: vi.fn(git.runGit) };
+});
 
 import { worktreeService } from '../WorktreeService';
 import { FolderKeptError } from '../folderKept';
+import { runGit } from '@main/services/git';
 
 const dirs: string[] = [];
 afterEach(async () => {
@@ -251,6 +257,124 @@ describe('WorktreeService.removeWorktree', () => {
     await worktreeService.removeWorktree(repo, kept, 'kept', { deleteLocalBranch: false });
 
     expect(left(repo).branches).toEqual(['feat/local', 'held', 'kept', 'main']);
+  });
+
+  describe('a branch another worktree has, on the remote as here', () => {
+    const commit = (cwd: string, text: string) => {
+      fs.writeFileSync(path.join(cwd, 'README.md'), `${text}\n`);
+      git(cwd, 'commit', '-qam', text);
+    };
+    /** Stops `args`, a rebase, on its conflict. */
+    const stopsAt = (cwd: string, ...args: string[]) =>
+      expect(() => git(cwd, ...args)).toThrow(/conflict|could not apply|failed to merge/i);
+
+    /** How a worktree comes to have branch `task-1`, which `main` conflicts with. */
+    const ways: Record<string, (cwd: string) => void> = {
+      'checked out': (cwd) => git(cwd, 'checkout', '-q', 'task-1'),
+      'in a rebase': (cwd) => {
+        git(cwd, 'checkout', '-q', 'task-1');
+        stopsAt(cwd, 'rebase', 'origin/ahead');
+      },
+      'in a rebase that applies patches': (cwd) => {
+        git(cwd, 'checkout', '-q', 'task-1');
+        stopsAt(cwd, 'rebase', '--apply', 'origin/ahead');
+      },
+      'in the rebase of a branch on top of it': (cwd) => {
+        git(cwd, 'checkout', '-q', '-b', 'on-top', 'task-1');
+        commit(cwd, 'on top');
+        stopsAt(cwd, 'rebase', '--update-refs', 'origin/ahead');
+      },
+      'in a bisect': (cwd) => {
+        git(cwd, 'checkout', '-q', 'task-1');
+        git(cwd, 'bisect', 'start', 'HEAD', 'HEAD~1');
+        git(cwd, 'checkout', '-q', '--detach');
+      },
+    };
+
+    /** A repo whose `task-1` is pushed, its own worktree `task`, and the branches origin has. */
+    const pushedTask = () => {
+      const repo = cloneWithBranches();
+      git(repo, 'config', 'user.email', 't@t');
+      git(repo, 'config', 'user.name', 't');
+      git(repo, 'checkout', '-q', '-b', 'ahead');
+      commit(repo, 'ahead');
+      git(repo, 'push', '-q', '-u', 'origin', 'ahead');
+      git(repo, 'checkout', '-q', 'main');
+      const task = addTask(repo, 'task-1', '-b', 'task-1');
+      commit(task, 'task');
+      git(task, 'push', '-q', '-u', 'origin', 'task-1');
+      const onOrigin = () =>
+        git(repo, 'ls-remote', '--heads', 'origin')
+          .replace(/^.*refs\/heads\//gm, '')
+          .split('\n');
+      return { repo, task, onOrigin };
+    };
+    const pushes = () => vi.mocked(runGit).mock.calls.filter(([, args]) => args[0] === 'push');
+    const flags = {
+      'local and remote': { deleteLocalBranch: true, deleteRemoteBranch: true },
+      'remote only': { deleteLocalBranch: false, deleteRemoteBranch: true },
+    };
+
+    const cases = [
+      ...['checked out', 'in a rebase'].flatMap((way) =>
+        (['pruned', 'registered'] as const).flatMap((entry) => [
+          { way, entry, asked: 'local and remote' as const },
+          { way, entry, asked: 'remote only' as const },
+        ]),
+      ),
+      ...[
+        'in a rebase that applies patches',
+        'in the rebase of a branch on top of it',
+        'in a bisect',
+      ].map((way) => ({ way, entry: 'registered' as const, asked: 'remote only' as const })),
+    ];
+    it.each(cases)('stays: $way, the entry $entry, $asked asked', async ({ way, entry, asked }) => {
+      const { repo, task, onOrigin } = pushedTask();
+      if (entry === 'pruned') {
+        await removeDir(task);
+        git(repo, 'worktree', 'prune');
+      } else {
+        // The task's own worktree has moved off its branch, so another could take it.
+        git(task, 'checkout', '-q', '--detach');
+      }
+      ways[way]!(addTask(repo, 'other', '--detach'));
+      vi.mocked(runGit).mockClear();
+
+      await worktreeService.removeWorktree(repo, task, 'task-1', flags[asked]);
+
+      // The push isn't waited for, so that none began is what shows origin's is safe.
+      expect(pushes()).toEqual([]);
+      expect(left(repo).branches).toContain('task-1');
+      expect(onOrigin()).toContain('task-1');
+    });
+
+    it.each(['local and remote', 'remote only'] as const)(
+      'goes once no other has it, its own in a rebase or not: %s',
+      async (asked) => {
+        const { repo, task, onOrigin } = pushedTask();
+        stopsAt(task, 'rebase', 'origin/ahead');
+        addTask(repo, 'other', '--detach');
+
+        await worktreeService.removeWorktree(repo, task, 'task-1', flags[asked]);
+
+        await vi.waitFor(() => expect(onOrigin()).not.toContain('task-1'), { timeout: 10_000 });
+        expect(left(repo).branches.includes('task-1')).toBe(asked === 'remote only');
+      },
+    );
+
+    it('stays with a locked worktree in a rebase whose folder is not there now', async () => {
+      const { repo, task } = pushedTask();
+      git(task, 'checkout', '-q', '--detach');
+      const other = addTask(repo, 'other', '--detach');
+      ways['in a rebase']!(other);
+      git(repo, 'worktree', 'lock', other);
+      await removeDir(other);
+      vi.mocked(runGit).mockClear();
+
+      await worktreeService.removeWorktree(repo, task, 'task-1', flags['remote only']);
+
+      expect(pushes()).toEqual([]);
+    });
   });
 
   it('removes a locked one, entry and branch included', async () => {

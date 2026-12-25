@@ -2,6 +2,7 @@ import { gitHost } from './GitHost';
 import { gitStatusWatcher } from './GitStatusWatcher';
 import { workingTreeWatcher } from './WorkingTreeWatcher';
 
+export { worktreesHolding } from './branchHolders';
 export { buildSourceCommand } from './cloneMethods';
 export { getCommitDetail, getCommitGraph } from './commitGraph';
 export { listCommitFiles, listCommits } from './commitHistory';

@@ -8,13 +8,23 @@ export interface TaskFolderKept {
   kept: FolderKept;
 }
 
-/** What stays, for a title: a toast cuts its text, and the branch must not be what goes. */
+/** What stays, for a title. The task's name ends it: one like "Fix the login page" in front
+ *  makes the title read as an order. */
 function whatStays(tasks: readonly TaskFolderKept[]): string {
-  const hasBranches = tasks.every(({ kept }) => kept.branch !== null);
-  if (tasks.length === 1) {
-    return `${tasks[0]!.name}'s folder ${hasBranches ? 'and branch are' : 'is'} still on disk`;
+  const hasBranch = tasks.some(({ kept }) => kept.branch !== null);
+  const [only] = tasks;
+  if (only && tasks.length === 1) {
+    return `${hasBranch ? 'Folder and branch' : 'Folder'} left on disk by ${only.name}`;
   }
-  return `${tasks.length} tasks' folders ${hasBranches ? 'and branches ' : ''}are still on disk`;
+  return `${hasBranch ? 'Folders and branches' : 'Folders'} left on disk by ${tasks.length} tasks`;
+}
+
+/** One task's line. Its branch comes before the reason, as a toast cuts its text at the end,
+ *  and by name only where the folder's doesn't say it already. */
+function keptLine({ path, reason, branch }: FolderKept): string {
+  const folder = basename(path);
+  if (!branch) return `${folder}: ${reason}`;
+  return `${folder} and its branch${branch === folder ? '' : ` ${branch}`}: ${reason}`;
 }
 
 /**
@@ -26,7 +36,7 @@ export function tellFoldersKept(ownerId: string, tasks: readonly TaskFolderKept[
   toastRenderer({
     kind: 'warning',
     title: whatStays(tasks),
-    description: tasks.map(({ kept }) => `${basename(kept.path)}: ${kept.reason}`).join('\n'),
+    description: tasks.map(({ kept }) => keptLine(kept)).join('\n'),
     whole: tasks
       .map(
         ({ kept: { path, reason, branch } }) =>

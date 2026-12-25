@@ -15,3 +15,4 @@ Lengths count the text as shown, without inline code's backticks. `releaseNotes.
 
 - **Tasks:** Deleting a task whose folder can't be deleted now says which folder is left, and why.
 - **Tasks:** Deleting a task whose worktree git had already dropped now deletes its branch too, when you ask for that.
+- **Tasks:** Deleting a task no longer deletes its branch on the remote while another task or worktree has that branch.

@@ -26,6 +26,7 @@ import {
   listWorktrees,
   remoteFailure,
   runGit,
+  worktreesHolding,
   WORKTREES_EXCLUDE_ENTRY,
   wrapGitError,
 } from '@main/services/git';
@@ -194,10 +195,11 @@ class WorktreeService {
       }
     }
 
-    // Git keeps the local branch while another worktree has it checked out; origin's stays with it.
-    // Asked after the prune above, as an entry whose folder is gone holds nothing.
-    const holders = await listWorktrees(projectPath).catch(() => []);
-    if (holders.some((w) => w.branch === branch && !samePath(w.path, worktreePath))) return;
+    // Git keeps the local branch while another worktree has it; origin's stays with it, and both
+    // stay where git can't say. Asked after the prune above, as an entry whose folder is gone
+    // holds nothing.
+    const holders = await worktreesHolding(projectPath, branch).catch(() => null);
+    if (!holders || holders.some((holder) => !samePath(holder, worktreePath))) return;
 
     // Read what the remote branch may be before the local branch (and its
     // upstream config) goes.
