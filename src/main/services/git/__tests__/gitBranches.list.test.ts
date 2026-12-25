@@ -170,4 +170,14 @@ describe('the branches a worktree has', () => {
 
     expect(await holders(repo)).toEqual({ main: repo, topic: other });
   });
+
+  it('still marks the others with one worktree of them half removed', async () => {
+    const { repo, other } = repoWithTopic('half');
+    bisect(other);
+    const half = path.join(repo, '.git', 'worktrees', 'half', 'rebase-merge');
+    fs.mkdirSync(half, { recursive: true });
+    fs.writeFileSync(path.join(half, 'head-name'), 'refs/heads/gone');
+
+    expect(await holders(repo)).toEqual({ main: repo, topic: other });
+  });
 });

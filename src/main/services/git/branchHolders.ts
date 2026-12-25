@@ -57,8 +57,10 @@ export async function heldBranches(cwd: string): Promise<Map<string, string[]>> 
     const gitDir = path.join(linked, name);
     const branches = returningBranches(gitDir);
     if (branches.length === 0) continue;
-    const dotGit = readFileSync(path.join(gitDir, 'gitdir'), 'utf8').trimEnd();
-    const worktree = path.dirname(path.resolve(gitDir, dotGit));
+    // Half removed without it: git counts such a one as no worktree.
+    const dotGit = unlessMissing(() => readFileSync(path.join(gitDir, 'gitdir'), 'utf8'), '');
+    if (!dotGit) continue;
+    const worktree = path.dirname(path.resolve(gitDir, dotGit.trimEnd()));
     for (const branch of branches) hold(branch, worktree);
   }
   return held;
