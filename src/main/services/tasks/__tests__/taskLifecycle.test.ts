@@ -193,6 +193,10 @@ vi.mock('@main/services/forge/ConnectionConfigService', () => ({
   },
 }));
 vi.mock('@main/services/session/ptyShellConfig', () => ({ removeShellHistory: vi.fn() }));
+vi.mock('@main/services/session/keptScratch', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  removeKeptScratch: vi.fn(),
+}));
 const removeTaskSettings = vi.fn((_id: string) => {});
 vi.mock('@main/services/session/taskSettings', () => ({
   removeTaskSettings: (id: string) => removeTaskSettings(id),
