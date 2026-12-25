@@ -242,13 +242,14 @@ describe("a session's scratch files over a restart", () => {
     before.started = (jobId) => {
       before.agents = async () => {
         await vi.waitFor(() => {
-          seen = fs.readdirSync(path.join(jobDir(jobId), 'tmp'));
-          expect(seen).not.toEqual([]);
+          seen = fs.readdirSync(path.join(jobDir(jobId), 'tmp')).sort();
+          // They move one at a time.
+          expect(seen).toHaveLength(2);
         });
       };
     };
     await restart();
-    expect(seen.sort()).toEqual(['handoff.md', 'notes']);
+    expect(seen).toEqual(['handoff.md', 'notes']);
   });
 
   it('never replace a file the new session already wrote', async () => {
@@ -629,7 +630,7 @@ describe('scratch files when a restart is cut short', () => {
     const error = vi.spyOn(console, 'error').mockImplementation(() => {});
     await dash.sessions.start(taskId);
     await vi.waitFor(() => expect(read(scratch('older.md'))).toBe('older'));
-    expect(aside()).toEqual(['2-bbbbbbbb']);
+    await vi.waitFor(() => expect(aside()).toEqual(['2-bbbbbbbb']));
     // The folder that still holds a file refuses to go, which is no fault of its own.
     const faults = error.mock.calls.map(([line]) => String(line));
     expect(faults).toContainEqual(expect.stringContaining('[keptScratch.moveEntry]'));
