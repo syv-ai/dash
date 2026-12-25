@@ -31,6 +31,7 @@ import {
   type StopProcessOutcome,
   type SystemReport,
   type TaskHealth,
+  type TaskLabel,
   type TaskMemory,
 } from '@shared/systemHealth';
 import type { SupervisorSession } from '@shared/supervisor';
@@ -39,7 +40,7 @@ import { reportDrift } from '@main/claudeContract/driftReporter';
 import { databaseService } from '@main/db';
 import { isJobRunning, supervisorService } from '@main/services/session';
 import { telemetryService } from '@main/services/telemetry';
-import { countBucket, memoryBucket } from '@shared/telemetryBuckets';
+import { ageBucket, countBucket, memoryBucket } from '@shared/telemetryBuckets';
 import {
   FOOTPRINT_PERL,
   SYSTEM_PERL,
@@ -55,8 +56,10 @@ import {
   topmost,
   type ProcRow,
 } from './processTree';
-import { endProcesses } from './endProcesses';
+import { endProcesses, type Ending } from './endProcesses';
+import { readListeningPorts, type PortsByPid } from './listeningPorts';
 import { listProcesses, listProcessesToSignal } from './processListing';
+import { NO_TAGS, readProcessTags, tagsStillOf } from './processTags';
 import {
   DARWIN_SYSCTL_NAMES,
   darwinMachineMemory,
@@ -70,21 +73,22 @@ import {
   type AlertState,
 } from './memoryAlertState';
 import { buildMemoryRecord, type MainCounts } from './memoryRecord';
-import { buildSystemReport, sumMemory, withLeftRunning } from './systemReport';
+import { buildSystemReport, sumMemory, withLeftRunning, type TaskDetached } from './systemReport';
 import {
   isClaudesOwn,
   processOwnership,
   type ListedSession,
   type ProcessOwnership,
+  type ProcessTags,
   type TaskOwned,
 } from './taskOwnership';
 
 const execFileAsync = promisify(execFile);
 
 /** One sample costs a `ps` (~25 ms of CPU for 800 processes), on macOS a
- *  footprint read of Dash's own trees (~5 ms) and a `sysctl` (~2 ms) for
- *  the pressure and the available memory together; on Linux a read of
- *  `/proc/meminfo`. */
+ *  footprint read of Dash's own trees (~5 ms), a `ps` of every environment
+ *  in a child (~100 ms) and a `sysctl` (~2 ms) for the pressure and the
+ *  available memory together; on Linux reads of `/proc`. */
 export const SAMPLE_MS = 45_000;
 /** While no Dash window is on screen: the icon can't be seen, so only the
  *  warning (a desktop notification then) needs a reading. Focusing a window
@@ -114,6 +118,8 @@ interface Sample {
   pressure: MemoryPressure | null;
   machine: MachineMemory | null;
   tasks: TaskHealth[];
+  /** The heaviest sessions, for the warning. */
+  topTasks: TaskMemory[];
 }
 
 /** The processes to sample; none where they can't be read. */
@@ -128,9 +134,20 @@ async function sampleProcesses(): Promise<ProcRow[]> {
   }
 }
 
-/** Whether a failed footprint read was told, for an expected failure and for a fault:
- *  each once a run, so a timeout doesn't keep a fault after it quiet. */
-const footprintsTold = { expected: false, fault: false };
+/** Whether a failure of a read every sample makes is still to be told: an expected one and a
+ *  fault once a run each, so a timeout doesn't keep a fault after it quiet. */
+function untold(): (err: unknown) => boolean {
+  const told = { expected: false, fault: false };
+  return (err) => {
+    const kind = isExpected(err) ? 'expected' : 'fault';
+    const isFirst = !told[kind];
+    told[kind] = true;
+    return isFirst;
+  };
+}
+
+const footprintsUntold = untold();
+const tagsUntold = untold();
 
 /** Physical footprint per pid (macOS), or null when it can't be read (no
  *  Perl, say): the sample then falls back to RSS. */
@@ -147,9 +164,7 @@ async function readFootprints(pids: Iterable<number>): Promise<Map<number, numbe
     const footprints = parseFootprints(String(stdout));
     return footprints.size > 0 ? footprints : null;
   } catch (err) {
-    const kind = isExpected(err) ? 'expected' : 'fault';
-    if (!footprintsTold[kind]) caught('systemHealth.footprints', err, 'using RSS');
-    footprintsTold[kind] = true;
+    if (footprintsUntold(err)) caught('systemHealth.footprints', err, 'using RSS');
     return null;
   }
 }
@@ -174,6 +189,10 @@ interface Measurement extends SystemMemory {
   flagsProcesses: boolean;
   /** What each session, and Dash, holds of `rows`. */
   ownership: ProcessOwnership;
+  /** What runs on its own, by the task that started it. */
+  detached: TaskDetached[];
+  /** What the tasks' processes listen on, where this reading asked. */
+  portsByPid: PortsByPid;
   /** Dash and every session together. */
   totalBytes: number;
   /** What each task holds, heaviest first. */
@@ -232,6 +251,28 @@ function reportNotClaude(taskId: string): void {
   });
 }
 
+/** A task by its id alone, as a tag names it. */
+function labelOf(taskId: string): TaskLabel {
+  const task = databaseService.getTask(taskId);
+  if (!task) return { taskId, name: null, archived: false };
+  const isShelved = task.archivedAt ?? databaseService.getProject(task.projectId)?.archivedAt;
+  return { taskId, name: task.name, archived: Boolean(isShelved) };
+}
+
+/** Once a day: how much runs on its own that a person is shown. */
+function countDetached(tasks: readonly TaskHealth[]): void {
+  const found = tasks
+    .map((t) => t.leftRunning.filter((p) => p.detached))
+    .filter((of) => of.length > 0);
+  if (found.length === 0) return;
+  const processes = found.flat();
+  telemetryService.capture('left_processes_found', {
+    count: countBucket(processes.length),
+    tasks: countBucket(found.length),
+    oldest: ageBucket(Math.max(...processes.map((p) => p.ageSec))),
+  });
+}
+
 function readCpu(): SystemReport['cpu'] {
   const [one = 0, five = 0, fifteen = 0] = os.loadavg();
   return { cores: os.availableParallelism(), load: [one, five, fifteen] };
@@ -239,10 +280,13 @@ function readCpu(): SystemReport['cpu'] {
 
 /** What a task's session has started and Dash may end, as read while it ran (`sessionProcesses`). */
 export interface StartedProcesses {
-  sessionPid: number;
+  /** Null for a task whose session didn't run: there is only `detached` then. */
+  sessionPid: number | null;
   processes: readonly ProcRow[];
   /** What it started that Dash doesn't end, in whole branches (`leftApart`). */
   apart: readonly ProcRow[];
+  /** What the task left running on its own: told, and ended by the person alone. */
+  detached: readonly ProcRow[];
   /** Every process of the first reading, by which a later one is new. */
   rows: readonly ProcRow[];
 }
@@ -255,10 +299,13 @@ function mergeStarted(before: StartedProcesses | null, now: StartedProcesses): S
     const again = new Set(stillRunning(first, then));
     return [...first, ...then.filter((r) => !again.has(r))];
   };
+  const known = new Set([...before.processes, ...before.apart].map((r) => r.pid));
   return {
     sessionPid: now.sessionPid,
     processes: merge(before.processes, now.processes),
     apart: merge(before.apart, now.apart),
+    // One that was under the session at first is among those above.
+    detached: merge(before.detached, now.detached).filter((r) => !known.has(r.pid)),
     rows: before.rows,
   };
 }
@@ -293,14 +340,47 @@ const shown = (rows: readonly ProcRow[]): LeftApart[] =>
 function leftBehind(left: {
   failed: readonly ProcRow[];
   apart: readonly ProcRow[];
+  alone?: readonly ProcRow[];
   checked: boolean;
 }): LeftBehind {
   const unended = shown(left.failed);
   const apart = shown(left.apart);
+  const alone = shown(left.alone ?? []);
   return {
-    processes: [...unended, ...apart],
-    reason: whyLeft({ unended, apart, checked: left.checked }),
+    processes: [...unended, ...apart, ...alone],
+    reason: whyLeft({ unended, apart, alone, checked: left.checked }),
   };
+}
+
+export interface StopRequest {
+  taskId: string;
+  pid: number;
+  startedAt: number;
+  detached: boolean;
+}
+
+/** What a task's Stop is counted by. */
+function stateOf(taskId: string): 'running' | 'asleep' | 'archived' | 'deleted' {
+  const { name, archived } = labelOf(taskId);
+  if (name === null) return 'deleted';
+  if (archived) return 'archived';
+  return supervisorService.mayRun(databaseService.getTask(taskId)?.jobId) ? 'running' : 'asleep';
+}
+
+/** Ends what the person pressed Stop on, or throws with what is in the way. */
+async function endOne(ending: Omit<Ending, 'earlier'>): Promise<StopProcessOutcome> {
+  if (ending.targets.size === 0) {
+    throw new IpcError(
+      'This is, or runs, a Claude Code session, so it was left running',
+      'CONFLICT',
+    );
+  }
+  const left = await endProcesses(ending);
+  if (left.failed.length > 0) {
+    const behind = leftBehind({ ...left, checked: true });
+    throw new IpcError(leftText(behind, { commandChars: TOAST_COMMAND_CHARS }), 'UNAVAILABLE');
+  }
+  return { kind: 'stopped', apart: shown(left.apart) };
 }
 
 /** Who `watch` tells of each sample. */
@@ -348,6 +428,12 @@ class SystemHealthServiceImpl {
   /** The popover's timeline: every sample, two hours back, at most one per
    *  LIVE_SAMPLE_MS's worth (1,440 points, ~60 KB). */
   private readonly history = new HealthHistory(HEALTH_HISTORY_POINTS, HEALTH_HISTORY_MS);
+  /** What `processTags` last answered, with the listing it was asked for. */
+  private tagged: { at: number; tags: ProcessTags; rows: readonly ProcRow[] } | null = null;
+  /** The popover has opened and its rows' ports are still to be read; once, not every 5 seconds. */
+  private portsDue = false;
+  /** What was read then, while the popover stays open. */
+  private listening: { ports: PortsByPid; rows: readonly ProcRow[] } | null = null;
   private loggedSource = false;
   private watchingFocus = false;
   private logTimer: ReturnType<typeof setInterval> | null = null;
@@ -395,6 +481,8 @@ class SystemHealthServiceImpl {
   setLive(live: boolean): void {
     if (live === this.live) return;
     this.live = live;
+    this.portsDue = live;
+    if (!live) this.listening = null;
     if (live && this.config.indicator) this.sampleNow();
   }
 
@@ -433,7 +521,7 @@ class SystemHealthServiceImpl {
     if (this.lastReport && age >= 0 && age < REPORT_FRESH_MS) {
       return Promise.resolve(this.lastReport);
     }
-    this.reading ??= this.measure()
+    this.reading ??= this.measure({ freshTags: true, askPorts: true })
       .then((m) => this.report(m))
       .finally(() => {
         this.reading = null;
@@ -456,21 +544,84 @@ class SystemHealthServiceImpl {
   }
 
   /**
-   * Ends one thing a task's session started, with what is under it (`endable`), and names what
-   * it left running apart (`leftApart`).
-   * Signals nothing unless `pid` and `startedAt` are a direct child of the task's session,
-   * asked for now, and Dash doesn't run under it; throws when it can't tell, or when something
-   * still runs after.
+   * Ends one thing a task started, with what is under it (`endable`), and names what it left
+   * running apart (`leftApart`). `detached` is as the person was shown it, since they were asked
+   * by that: one under the session by then isn't ended as one on its own, nor the other way.
+   * Throws when it can't tell, or when something still runs after.
    */
-  async stopProcess({
+  async stopProcess({ detached, ...asked }: StopRequest): Promise<StopProcessOutcome> {
+    const report = (outcome: 'stopped' | 'already_ended' | 'failed') =>
+      telemetryService.capture('left_process_stopped', {
+        found: detached ? 'by_tag' : 'under_session',
+        task_state: stateOf(asked.taskId),
+        outcome,
+      });
+    try {
+      const outcome = await (detached ? this.stopDetached(asked) : this.stopUnderSession(asked));
+      report(
+        outcome.kind === 'stopped'
+          ? 'stopped'
+          : outcome.kind === 'already-ended'
+            ? 'already_ended'
+            : 'failed',
+      );
+      return outcome;
+    } catch (err) {
+      report('failed');
+      throw err;
+    }
+  }
+
+  /** Signals nothing unless `pid` and `startedAt` are what the task's tag places on its own, both
+   *  read again now: the person may have looked at the question for a while. */
+  private async stopDetached({
     taskId,
     pid,
     startedAt,
-  }: {
-    taskId: string;
-    pid: number;
-    startedAt: number;
-  }): Promise<StopProcessOutcome> {
+  }: Omit<StopRequest, 'detached'>): Promise<StopProcessOutcome> {
+    const isIn = (rows: readonly ProcRow[]) =>
+      rows.some((r) => r.pid === pid && isSameStart(r.startedAt, startedAt));
+    const ownershipOf = ownershipWith(listedSessions(await this.listSessions()));
+    try {
+      const seen = await listProcessesToSignal();
+      if (!isIn(seen)) return { kind: 'already-ended' };
+      const tags = await this.tagsToSignal(ownershipOf(seen).unplaced());
+      // After the tags: a pid can go to another program while they are read.
+      const rows = await listProcessesToSignal();
+      if (!isIn(rows)) return { kind: 'already-ended' };
+      const ownership = ownershipOf(rows);
+      const own = ownership.detached(tagsStillOf(tags, seen, rows)).get(taskId);
+      if (!own?.tops.includes(pid)) {
+        throw new IpcError(
+          'Dash can no longer tell that this task started it, so it was left running',
+          'CONFLICT',
+        );
+      }
+      const targets = ownership.endable([pid], null);
+      return await endOne({ rows, targets, sessionPid: null, ownershipOf });
+    } finally {
+      this.sampleAgain();
+    }
+  }
+
+  private async tagsToSignal(pids: ReadonlySet<number>): Promise<ProcessTags> {
+    try {
+      return await readProcessTags(pids, app.getPath('userData'));
+    } catch (err) {
+      caught('systemHealth.tagsToSignal', err, 'nothing was stopped');
+      throw new IpcError('Dash could not read which task started it; try again', 'UNAVAILABLE', {
+        cause: err,
+      });
+    }
+  }
+
+  /** Signals nothing unless `pid` and `startedAt` are a direct child of the task's session, asked
+   *  for now, and Dash doesn't run under it. */
+  private async stopUnderSession({
+    taskId,
+    pid,
+    startedAt,
+  }: Omit<StopRequest, 'detached'>): Promise<StopProcessOutcome> {
     const session = await this.readSession(taskId);
     if (!session) return { kind: 'no-session' };
     const { rows, ownershipOf, owned } = session;
@@ -491,27 +642,15 @@ class SystemHealthServiceImpl {
         );
       }
       const targets = ownershipOf(rows).endable([pid], session.pid);
-      if (targets.size === 0) {
-        throw new IpcError(
-          'This is, or runs, a Claude Code session, so it was left running',
-          'CONFLICT',
-        );
-      }
-      const left = await endProcesses({ rows, targets, sessionPid: session.pid, ownershipOf });
-      const apart = shown(left.apart);
-      if (left.failed.length > 0) {
-        const behind = leftBehind({ ...left, checked: true });
-        throw new IpcError(leftText(behind, { commandChars: TOAST_COMMAND_CHARS }), 'UNAVAILABLE');
-      }
-      return { kind: 'stopped', apart };
+      return await endOne({ rows, targets, sessionPid: session.pid, ownershipOf });
     } finally {
       this.sampleAgain();
     }
   }
 
   /** What the task's session has running under it that Dash may end, for `endSurvivors` once it is
-   *  stopped, with what `before`, an earlier answer, holds; `before` when it doesn't run. Throws
-   *  when it can't tell. */
+   *  stopped, with what `before`, an earlier answer, holds; `before` when it doesn't run. With what
+   *  the task left running on its own, to tell of. Throws when it can't tell. */
   async sessionProcesses(
     taskId: string,
     before: StartedProcesses | null = null,
@@ -527,7 +666,7 @@ class SystemHealthServiceImpl {
         return [];
       }
     });
-    if (!session) return before;
+    if (!session) return before ?? this.leftAlone(taskId);
     const { pid, rows, ownershipOf, owned } = session;
     const ownership = ownershipOf(rows);
     const pids = ownership.endable(owned.tops, pid);
@@ -536,16 +675,38 @@ class SystemHealthServiceImpl {
       sessionPid: pid,
       processes: rows.filter((r) => pids.has(r.pid)),
       apart: rows.filter((r) => apart.has(r.pid)),
+      detached: await this.detachedOf(taskId, rows, ownership),
       rows,
     });
   }
 
+  /** The same for a task whose session doesn't run; null for nothing, or where it can't be read,
+   *  as nothing there is to end. */
+  private async leftAlone(taskId: string): Promise<StartedProcesses | null> {
+    const rows = await sampleProcesses();
+    const ownership = ownershipWith(listedSessions(supervisorService.getSessions()))(rows);
+    const detached = await this.detachedOf(taskId, rows, ownership);
+    return detached.length > 0
+      ? { sessionPid: null, processes: [], apart: [], detached, rows }
+      : null;
+  }
+
+  private async detachedOf(
+    taskId: string,
+    rows: readonly ProcRow[],
+    ownership: ProcessOwnership,
+  ): Promise<ProcRow[]> {
+    const tags = await this.processTags(rows, ownership.unplaced(), true);
+    const tops = new Set(ownership.detached(tags).get(taskId)?.tops);
+    return rows.filter((r) => tops.has(r.pid));
+  }
+
   /** Ends those of `sessionProcesses`' answer that still run, with what they started since.
    *  Returns what may still run, what Dash doesn't end included; null for nothing. The task is gone
-   *  by then, so whoever asked has to tell of them: Dash shows them nowhere else. */
+   *  by then, so whoever asked has to tell of them. */
   async endSurvivors(started: StartedProcesses): Promise<LeftBehind | null> {
     const noted = [...started.processes, ...started.apart];
-    if (noted.length === 0) return null;
+    if (noted.length + started.detached.length === 0) return null;
     let first: ProcRow[] | null = null;
     let left: { failed: ProcRow[]; apart: ProcRow[] };
     let checked = true;
@@ -557,8 +718,9 @@ class SystemHealthServiceImpl {
       checked = false;
       left = await this.runningOf(started, first);
     }
-    if (left.failed.length + left.apart.length === 0) return null;
-    return leftBehind({ ...left, checked });
+    const alone = first ? stillRunning(started.detached, first) : started.detached;
+    if (left.failed.length + left.apart.length + alone.length === 0) return null;
+    return leftBehind({ ...left, alone, checked });
   }
 
   /** What of `sessionProcesses`' answer runs now, for a session that would not stop. */
@@ -745,11 +907,13 @@ class SystemHealthServiceImpl {
   private feedRenderer(m: Measurement): void {
     const { at, metric, totalBytes, pressure, machine } = m;
     const tasks = withLeftRunning(m.tasks, m);
-    const sample: Sample = { at, metric, totalBytes, pressure, machine, tasks };
+    const topTasks = m.tasks.slice(0, TOP_TASKS);
+    const sample: Sample = { at, metric, totalBytes, pressure, machine, tasks, topTasks };
     this.last = sample;
     this.history.push({ at, totalBytes });
     if (this.config.indicator) this.sendSnapshot(sample);
     if (this.config.alerts) this.checkAlert(sample);
+    countDetached(tasks);
   }
 
   private report(m: Measurement): SystemReport {
@@ -788,7 +952,7 @@ class SystemHealthServiceImpl {
         totalBytes: sample.totalBytes,
         thresholdBytes,
         pressure: sample.pressure,
-        topTasks: sample.tasks.slice(0, TOP_TASKS),
+        topTasks: sample.topTasks,
       });
     }
   }
@@ -825,8 +989,38 @@ class SystemHealthServiceImpl {
     return sessions;
   }
 
+  /** What each of `rows` that no session is above carries. Read at most every SAMPLE_MS unless
+   *  `fresh`, so the popover's faster samples cost nothing here. */
+  private async processTags(
+    rows: readonly ProcRow[],
+    pids: ReadonlySet<number>,
+    fresh: boolean,
+  ): Promise<ProcessTags> {
+    const age = this.tagged ? Date.now() - this.tagged.at : Infinity;
+    if (fresh || age < 0 || age >= SAMPLE_MS) {
+      try {
+        const tags = await readProcessTags(pids, app.getPath('userData'));
+        this.tagged = { at: Date.now(), tags, rows };
+      } catch (err) {
+        if (tagsUntold(err)) caught('systemHealth.tags', err, 'the tags were not read');
+      }
+    }
+    return this.tagged ? tagsStillOf(this.tagged.tags, this.tagged.rows, rows) : NO_TAGS;
+  }
+
+  private knownPorts(rows: readonly ProcRow[]): PortsByPid {
+    if (!this.listening) return new Map();
+    const { ports } = this.listening;
+    return new Map(
+      stillRunning(this.listening.rows, rows).flatMap(({ pid }) => {
+        const known = ports.get(pid);
+        return known ? [[pid, known] as const] : [];
+      }),
+    );
+  }
+
   /** Every process Dash holds and its memory, read once and summed. */
-  private async measure(): Promise<Measurement> {
+  private async measure({ freshTags = false, askPorts = false } = {}): Promise<Measurement> {
     const metrics = app.getAppMetrics();
     const [rows, { pressure, machine }] = await Promise.all([
       sampleProcesses(),
@@ -843,8 +1037,25 @@ class SystemHealthServiceImpl {
     for (const { taskId, pid } of sessions) {
       if (ownership.task(pid).doubt) reportNotClaude(taskId);
     }
-    const roots = [process.pid, ...sessions.map((s) => s.pid), ...metrics.map((m) => m.pid)];
-    const { metric, bytesByPid } = await this.readMemory(rows, roots, metrics);
+    const tags = await this.processTags(rows, ownership.unplaced(), freshTags);
+    const detached = [...ownership.detached(tags)].map(([taskId, held]) => ({
+      ...labelOf(taskId),
+      ...held,
+    }));
+    const roots = [
+      process.pid,
+      ...sessions.map((s) => s.pid),
+      ...detached.flatMap((d) => d.tops),
+      ...metrics.map((m) => m.pid),
+    ];
+    const started = new Set([
+      ...sessions.flatMap((s) => [...ownership.task(s.pid).pids]),
+      ...detached.flatMap((d) => [...d.pids]),
+    ]);
+    const [{ metric, bytesByPid }, portsByPid] = await Promise.all([
+      this.readMemory(rows, roots, metrics),
+      askPorts ? readListeningPorts(started) : this.knownPorts(rows),
+    ]);
     const dashPids = [process.pid, ...metrics.map((m) => m.pid)];
     this.rssSamples = process.platform === 'darwin' && metric === 'rss' ? this.rssSamples + 1 : 0;
     return {
@@ -859,13 +1070,18 @@ class SystemHealthServiceImpl {
       sessionsListed,
       flagsProcesses: this.rssSamples === 0 || this.rssSamples >= LASTING_RSS_SAMPLES,
       ownership,
+      detached,
+      portsByPid,
       ...sumMemory({ bytesByPid, sessions, ownership, dashPids }),
     };
   }
 
   private async sample(): Promise<Measurement> {
     const startedAt = performance.now();
-    const m = await this.measure();
+    const askPorts = this.portsDue;
+    this.portsDue = false;
+    const m = await this.measure({ askPorts });
+    if (askPorts && this.live) this.listening = { ports: m.portsByPid, rows: m.rows };
     if (!this.loggedSource) {
       this.loggedSource = true;
       const { metric, rows, totalBytes, tasks, pressure, machine } = m;

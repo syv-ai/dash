@@ -4,11 +4,12 @@ import * as os from 'os';
 import { setFaultSink } from '@shared/caught';
 import { followRun, installGlobalErrorHandlers, telemetryService } from '@main/services/telemetry';
 import { fixLaunchEnv, setLaunchEnv, shellEnvFile } from '@main/utils/loginShellEnv';
+import { TASK_TAG } from '@main/utils/taskTag';
 
 /**
  * What runs before main.ts loads (entry.ts requires this first): the guards
  * and the PATH every later module, and every child process, relies on. It
- * imports only Electron's app, telemetry and two helpers, so the
+ * imports only Electron's app, telemetry and three helpers, so the
  * PATH fix doesn't wait on main's modules.
  */
 
@@ -29,6 +30,11 @@ installGlobalErrorHandlers();
 telemetryService.initialize();
 setFaultSink((where, error) => void telemetryService.captureException(error, { source: where }));
 followRun(app, telemetryService);
+
+// ── Inherited task tag ───────────────────────────────────────
+// A Dash started inside a task carries that task's tag. What this one starts isn't the
+// task's, and the supervisor it may start would hand the tag to every session.
+delete process.env[TASK_TAG];
 
 // ── PATH Fix ──────────────────────────────────────────────────
 function fixPath(): Promise<boolean> {

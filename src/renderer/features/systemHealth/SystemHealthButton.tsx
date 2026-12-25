@@ -1,11 +1,12 @@
 import { Fragment, useCallback, useMemo, useState } from 'react';
 import { HeartPulse, Power, Square } from 'lucide-react';
 import { useShallow } from 'zustand/react/shallow';
-import type {
-  HealthPoint,
-  SystemHealthSnapshot,
-  TaskHealth,
-  TaskProcess,
+import {
+  appNameOf,
+  type HealthPoint,
+  type SystemHealthSnapshot,
+  type TaskHealth,
+  type TaskProcess,
 } from '@shared/systemHealth';
 import { AUTO_SLEEP_LABELS, useSettings } from '@renderer/state/settings';
 import { cn } from '@renderer/lib';
@@ -15,6 +16,7 @@ import {
   headroomLabel,
   healthSummary,
   machineShare,
+  portsLabel,
   PRESSURE_LABEL,
   sleepIdleLabel,
 } from './memoryWarning';
@@ -22,6 +24,7 @@ import { idleTaskIds, useRuntime } from '@renderer/state/runtime';
 import { memoryColor } from '@renderer/features/usage';
 import { selectTaskById, useProjects } from '@renderer/state/projects';
 import {
+  confirmStop,
   healthLive,
   sleepIdleTasks,
   sleepTaskFromHealth,
@@ -179,12 +182,15 @@ export function HealthPanel({
                       <ListRow
                         size="xs"
                         labelButton={{
-                          disabled: !task,
+                          // An archived task has no view to open.
+                          disabled: !task || t.archived,
                           onClick: () => task && onSelectTask(task.projectId, task.id),
                         }}
                         trailing={
                           <>
-                            <span className="tabular-nums">{formatMemory(t.bytes)}</span>
+                            <span className="tabular-nums">
+                              {t.bytes === null ? withoutSession(t) : formatMemory(t.bytes)}
+                            </span>
                             {idle.has(t.taskId) ? (
                               <IconButton
                                 title="Put to sleep"
@@ -201,10 +207,15 @@ export function HealthPanel({
                           </>
                         }
                       >
-                        {task?.name ?? t.name}
+                        {task?.name ?? t.name ?? 'From a deleted task'}
                       </ListRow>
                       {t.leftRunning.map((p) => (
-                        <LeftRunningRow key={p.pid} taskId={t.taskId} process={p} />
+                        <LeftRunningRow
+                          key={p.pid}
+                          taskId={t.taskId}
+                          taskName={task?.name ?? t.name}
+                          process={p}
+                        />
                       ))}
                     </Fragment>
                   );
@@ -237,11 +248,29 @@ export function HealthPanel({
   );
 }
 
-/** An old, heavy process under its task's row: what it runs, for how long, its memory and Stop. */
-function LeftRunningRow({ taskId, process }: { taskId: string; process: TaskProcess }) {
+/** What a task's row says in its memory's place when no session runs. */
+function withoutSession({ name, archived }: TaskHealth): string | null {
+  if (name === null) return null;
+  return archived ? 'Archived' : 'Not running';
+}
+
+/** A process left running, under its task's row: what it runs, for how long, its memory and Stop,
+ *  which asks first for one that runs on its own. */
+function LeftRunningRow({
+  taskId,
+  taskName,
+  process,
+}: {
+  taskId: string;
+  /** Null for a deleted task. */
+  taskName: string | null;
+  process: TaskProcess;
+}) {
   const [stopping, setStopping] = useState(false);
+  const app = appNameOf(process.command);
 
   async function stop() {
+    if (process.detached && !(await confirmStop(taskName, process))) return;
     setStopping(true);
     await stopLeftRunning(taskId, process);
     setStopping(false);
@@ -252,7 +281,13 @@ function LeftRunningRow({ taskId, process }: { taskId: string; process: TaskProc
       as="div"
       size="xs"
       indent={1}
-      description={`Running ${duration(process.ageSec * 1000)}`}
+      description={[
+        `Running ${duration(process.ageSec * 1000)}${process.detached ? ' on its own' : ''}`,
+        portsLabel(process.ports),
+      ]
+        .filter(Boolean)
+        .join(' · ')}
+      descriptionWraps
       trailing={
         <>
           <span className="tabular-nums">{formatMemory(process.memoryBytes)}</span>
@@ -268,7 +303,7 @@ function LeftRunningRow({ taskId, process }: { taskId: string; process: TaskProc
         </>
       }
     >
-      <TruncatedText text={process.command} />
+      <TruncatedText text={app ? `${app}.app` : process.command} />
     </ListRow>
   );
 }

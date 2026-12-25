@@ -4,6 +4,7 @@ import * as path from 'path';
 import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest';
 import { removeDir } from '@shared/__tests__/helpers/removeDir';
 import type { Task } from '@shared/types';
+import { taskTag } from '@main/utils/taskTag';
 import { PtyRegistry } from '../PtyRegistry';
 import { TaskSessionService } from '../TaskSessionService';
 import { buildDispatchArgs } from '../supervisorSession';
@@ -158,6 +159,12 @@ describe('session access port', () => {
       dashctl: '/u/control/bin/dashctl',
       dashVersion: '0.0.0-test',
     });
+  });
+
+  it("tags what the session starts with this Dash and the task, whatever the task's env and access say", async () => {
+    sessionEnv.vars = { DASH_TASK: 'mine' };
+    await load().start('t1');
+    expect(settingsWrites[0]).toMatchObject({ env: { DASH_TASK: taskTag('/u/my data', 't1') } });
   });
 
   it('start without a port starts with no Dash access', async () => {

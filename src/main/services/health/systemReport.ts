@@ -7,10 +7,16 @@ import {
   type MemoryPressure,
   type SystemReport,
   type TaskHealth,
+  type TaskLabel,
   type TaskMemory,
+  type TaskProcess,
 } from '@shared/systemHealth';
+import type { PortsByPid } from './listeningPorts';
 import { taskProcesses, type ProcRow } from './processTree';
-import type { ProcessOwnership } from './taskOwnership';
+import type { Detached, ProcessOwnership } from './taskOwnership';
+
+/** What runs on its own of one task, whether or not its session runs. */
+export type TaskDetached = TaskLabel & Detached;
 
 interface HeldProcesses {
   /** When the listing was read. */
@@ -23,13 +29,19 @@ interface HeldProcesses {
   flagsProcesses: boolean;
   /** What each session, and Dash, holds of the listing. */
   ownership: ProcessOwnership;
+  /** What of the listing runs on its own, by task: in no figure. */
+  detached: readonly TaskDetached[];
+  /** What they listen on, where this reading asked. */
+  portsByPid: PortsByPid;
   /** Main, then Electron's other processes. */
   dashPids: readonly number[];
 }
 
 /** Dash and every session together, and what each task holds, heaviest first. Each process
  *  counts once. A root counts itself even where the listing hasn't got it (Windows has no `ps`). */
-export function sumMemory(held: Omit<HeldProcesses, 'at' | 'rows' | 'flagsProcesses'>): {
+export function sumMemory(
+  held: Omit<HeldProcesses, 'at' | 'rows' | 'flagsProcesses' | 'detached' | 'portsByPid'>,
+): {
   totalBytes: number;
   tasks: TaskMemory[];
 } {
@@ -58,23 +70,53 @@ export function sumMemory(held: Omit<HeldProcesses, 'at' | 'rows' | 'flagsProces
   return { totalBytes, tasks };
 }
 
-/** `tasks` for the health icon's snapshot, each with its processes left running. */
+/** Everything each task started: `tasks`, those with a session, as they come, then those that
+ *  only left something running. */
+function tasksWithProcesses(
+  tasks: readonly TaskMemory[],
+  {
+    at,
+    rows,
+    bytesByPid,
+    sessions,
+    ownership,
+    detached,
+    portsByPid,
+    flagsProcesses,
+  }: Omit<HeldProcesses, 'dashPids'>,
+): (TaskLabel & { bytes: number | null; processes: TaskProcess[] })[] {
+  const pids = new Map(sessions.map((s) => [s.taskId, s.pid]));
+  const alone = new Map(detached.map((d) => [d.taskId, d]));
+  const inSession = new Set(tasks.map((t) => t.taskId));
+  const processesOf = (taskId: string) => {
+    const pid = pids.get(taskId);
+    const owned = pid === undefined ? undefined : ownership.task(pid);
+    return taskProcesses(rows, { owned, detached: alone.get(taskId) }, bytesByPid, {
+      now: at,
+      flag: flagsProcesses,
+      portsByPid,
+    });
+  };
+  return [
+    ...tasks.map((t) => ({ ...t, archived: false })),
+    ...detached
+      .filter((d) => !inSession.has(d.taskId))
+      .map(({ taskId, name, archived }) => ({ taskId, name, archived, bytes: null })),
+  ].map((t) => ({ ...t, processes: processesOf(t.taskId) }));
+}
+
+/** `tasks` for the health icon's snapshot, each with its processes left running, and any other
+ *  task that has one. */
 export function withLeftRunning(
   tasks: readonly TaskMemory[],
-  { at, rows, bytesByPid, sessions, ownership, flagsProcesses }: Omit<HeldProcesses, 'dashPids'>,
+  held: Omit<HeldProcesses, 'dashPids'>,
 ): TaskHealth[] {
-  const pids = new Map(sessions.map((s) => [s.taskId, s.pid]));
-  return tasks.map((task) => {
-    const pid = pids.get(task.taskId);
-    const processes =
-      pid === undefined
-        ? []
-        : taskProcesses(rows, ownership.task(pid), bytesByPid, {
-            now: at,
-            flag: flagsProcesses,
-          });
-    return { ...task, leftRunning: processes.filter((p) => p.leftRunning) };
-  });
+  return tasksWithProcesses(tasks, held)
+    .map(({ processes, ...task }) => ({
+      ...task,
+      leftRunning: processes.filter((p) => p.leftRunning),
+    }))
+    .filter((t) => t.bytes !== null || t.leftRunning.length > 0);
 }
 
 export interface SystemReportInput {
@@ -86,6 +128,8 @@ export interface SystemReportInput {
   sessions: HeldProcesses['sessions'];
   flagsProcesses: boolean;
   ownership: ProcessOwnership;
+  detached: HeldProcesses['detached'];
+  portsByPid: PortsByPid;
   totalBytes: number;
   tasks: readonly TaskMemory[];
   machine: MachineMemory | null;
@@ -95,7 +139,7 @@ export interface SystemReportInput {
 }
 
 export function buildSystemReport(input: SystemReportInput): SystemReport {
-  const { rows, bytesByPid, totalBytes, thresholdBytes, pressure, flagsProcesses } = input;
+  const { rows, totalBytes, thresholdBytes, pressure } = input;
   const pids = new Map(input.sessions.map((s) => [s.taskId, s.pid]));
   const running = new Set(rows.map((r) => r.pid));
   return {
@@ -108,20 +152,8 @@ export function buildSystemReport(input: SystemReportInput): SystemReport {
     level: healthLevel({ totalBytes, thresholdBytes, pressure }),
     cpu: input.cpu,
     // A session with no process (it just ended, or there is no `ps`) uses nothing known.
-    tasks: input.tasks.flatMap(({ taskId, name, bytes }) => {
-      const pid = pids.get(taskId);
-      if (pid === undefined || !running.has(pid)) return [];
-      return [
-        {
-          taskId,
-          name,
-          memoryBytes: bytes,
-          processes: taskProcesses(rows, input.ownership.task(pid), bytesByPid, {
-            now: input.at,
-            flag: flagsProcesses,
-          }),
-        },
-      ];
-    }),
+    tasks: tasksWithProcesses(input.tasks, input)
+      .filter((t) => t.processes.length > 0 || running.has(pids.get(t.taskId) ?? 0))
+      .map(({ bytes, ...task }) => ({ ...task, memoryBytes: bytes })),
   };
 }

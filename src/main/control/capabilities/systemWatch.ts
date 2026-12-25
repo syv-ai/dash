@@ -44,15 +44,15 @@ export type SystemWatchEvent =
   | {
       event: 'task-memory';
       taskId: string;
-      name: string;
+      name: string | null;
       memoryBytes: number;
       above: boolean;
     }
   | {
       event: 'left-running';
       taskId: string;
-      name: string;
-      process: Omit<TaskProcess, 'leftRunning' | 'startedAt'>;
+      name: string | null;
+      process: Omit<TaskProcess, 'leftRunning' | 'startedAt' | 'ports'>;
     }
   | { event: 'left-running-ended'; taskId: string; pid: number };
 
@@ -74,7 +74,7 @@ export interface SystemWatchState {
   over: boolean;
   /** The tasks last reported above the line, by id. */
   above: ReadonlyMap<string, Pick<TaskUsage, 'taskId' | 'name'>>;
-  /** The processes reported as left running that are still under their session, by `processKey`. */
+  /** The processes reported as left running that still are the task's, by `processKey`. */
   leftRunning: ReadonlyMap<string, { taskId: string; pid: number }>;
 }
 
@@ -97,7 +97,7 @@ const isPast = (bytes: number, line: number, was: boolean): boolean =>
 
 /** One report's lines: `system` first and when the pressure, level or metric changes,
  *  `task-memory` as one of the report's tasks reaches `aboveBytes` or comes back, and
- *  `left-running` for a process that has become so, until it is no longer under its session. */
+ *  `left-running` for a process that has become so, until it is no longer the task's. */
 export function stepSystemWatch(
   state: SystemWatchState,
   report: SystemReport,
@@ -137,6 +137,7 @@ export function stepSystemWatch(
   if (aboveBytes !== undefined) {
     if (comparable) {
       for (const { taskId, name, memoryBytes } of report.tasks) {
+        if (memoryBytes === null) continue;
         const was = above.has(taskId);
         const is = isPast(memoryBytes, aboveBytes, was);
         if (is) above.set(taskId, { taskId, name });
@@ -146,7 +147,7 @@ export function stepSystemWatch(
         }
       }
     }
-    const live = new Set(report.tasks.map((t) => t.taskId));
+    const live = new Set(report.tasks.flatMap((t) => (t.memoryBytes === null ? [] : t.taskId)));
     for (const { taskId, name } of state.above.values()) {
       if (live.has(taskId)) continue;
       above.delete(taskId);
@@ -165,12 +166,13 @@ export function stepSystemWatch(
       ageSec,
       memoryBytes,
       processCount,
+      detached,
     } of processes) {
       const key = processKey(taskId, pid);
       running.add(key);
       if (!left || leftRunning.has(key)) continue;
       leftRunning.set(key, { taskId, pid });
-      const process = { pid, command, ageSec, memoryBytes, processCount };
+      const process = { pid, command, ageSec, memoryBytes, processCount, detached };
       lines.push({ event: 'left-running', taskId, name, process });
     }
   }

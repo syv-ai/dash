@@ -122,7 +122,7 @@ interface LeftRunning {
   /** The session would not stop, so it may still run, and what it started stays. */
   sessionGoesOn: (err: unknown) => void;
   /** Ends what was noted, once the session is gone, and returns what may still run. Never rejects.
-   *  The person has to be told (`tellLeftRunning`): nothing in Dash shows it any more. */
+   *  The person has to be told (`tellLeftRunning`): little in Dash shows it any more. */
   end: () => Promise<LeftBehind | null>;
 }
 
@@ -205,7 +205,8 @@ function leftRunningOf(taskId: string, why: string): LeftRunning {
     sessionGoesOn: (err) => {
       caught('taskLifecycle.stopSession', err, `${why}: ${taskId}'s session was not stopped`);
       const mayRun = supervisorService.mayRun(databaseService.getTask(taskId)?.jobId);
-      goesOn = started !== null || isUnread || mayRun;
+      const ran = started !== null && started.sessionPid !== null;
+      goesOn = ran || isUnread || mayRun;
     },
     end,
   };

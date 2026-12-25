@@ -16,52 +16,14 @@
 // --fresh, which knows the fixture's plan; without one the control checks say so.
 // The app checks leave the first listed task selected.
 
-import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
+import { callAs, dashctlAs } from './controlApi.mjs';
 import { listedTasks, select } from './nav.mjs';
 import { openTaskSettings } from './taskSettings.mjs';
 
 /** Main's own modules, as the fixture compiled them (after this module loads). */
 const { requireMain } = createRequire(import.meta.url)('../instance/mainModules.cjs');
 const orchestratorIds = () => requireMain('../shared/orchestrator.js');
-
-/** A request to the fixture's control API as task `taskId`, its token minted as Dash mints it. */
-function requestAs(userData, taskId, endpoint, init) {
-  const { initTokens, tokenFor } = requireMain('control/tokens.js');
-  const { controlPaths } = requireMain('control/paths.js');
-  const { callerString } = requireMain('utils/callers.js');
-  initTokens(userData);
-  const caller = { kind: 'task', taskId };
-  const port = readFileSync(controlPaths(userData).port, 'utf8').trim();
-  return fetch(`http://127.0.0.1:${port}${endpoint}`, {
-    method: 'POST',
-    ...init,
-    headers: {
-      ...init.headers,
-      'x-dash-caller': callerString(caller),
-      authorization: `Bearer ${tokenFor(caller)}`,
-    },
-  });
-}
-
-/** A capability called as task `taskId`: `{ status, result }`. */
-async function callAs(userData, taskId, name, input = {}) {
-  const res = await requestAs(userData, taskId, '/v1/call', {
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ name, input }),
-  });
-  return { status: res.status, result: (await res.json()).result };
-}
-
-/** A dashctl command line run as task `taskId` in `cwd`: `{ status, text }`. */
-async function dashctlAs(userData, taskId, cwd, argv) {
-  const form = new URLSearchParams([['cwd', cwd], ...argv.map((arg) => ['argv', arg])]);
-  const res = await requestAs(userData, taskId, '/v1/cli', {
-    headers: { 'content-type': 'application/x-www-form-urlencoded' },
-    body: form.toString(),
-  });
-  return { status: res.status, text: await res.text() };
-}
 
 const sorted = (values) => [...values].sort();
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);

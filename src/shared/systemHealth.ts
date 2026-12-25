@@ -74,9 +74,19 @@ export interface TaskMemory {
   bytes: number;
 }
 
+/** A task by what it started, also one whose session doesn't run, or that is gone itself. */
+export interface TaskLabel {
+  taskId: string;
+  /** Null for a deleted task, whose name went with it. */
+  name: string | null;
+  archived: boolean;
+}
+
 /** A task in the health icon's snapshot. */
-export interface TaskHealth extends TaskMemory {
-  /** What `isLeftRunning` picks out of the session's processes, heaviest first. */
+export interface TaskHealth extends TaskLabel {
+  /** Its session's whole tree; null when none runs, and what the task left is all there is. */
+  bytes: number | null;
+  /** What `isLeftRunning` picks out of the processes it started, heaviest first. */
   leftRunning: TaskProcess[];
 }
 
@@ -166,7 +176,7 @@ export class HealthHistory {
  *  the icon is on (`systemHealth:snapshot`). */
 export interface SystemHealthSnapshot extends HealthReading {
   level: HealthLevel;
-  /** Every live task session, heaviest first. */
+  /** Every live task session, heaviest first, then the tasks that only left something running. */
   tasks: TaskHealth[];
   /** null where it couldn't be read. */
   machine: MachineMemory | null;
@@ -174,35 +184,53 @@ export interface SystemHealthSnapshot extends HealthReading {
   sampledAt: number;
 }
 
-/** One thing a task's session started: a direct child of the session's process,
- *  with everything under it. */
+/** One thing a task's session started, with everything under it: a direct child of the
+ *  session's process, or what runs on its own since (`detached`). */
 export interface TaskProcess {
-  /** The direct child's pid. */
+  /** The topmost process's pid. */
   pid: number;
   /** When it started (ms): with the pid, which process it is. */
   startedAt: number;
   /** The command line of the first program below its shells, down the heaviest branch:
    *  secrets masked, cut to 200 characters. */
   command: string;
-  /** How long the direct child has run. */
+  /** How long the topmost process has run. */
   ageSec: number;
   /** The whole subtree's memory. */
   memoryBytes: number;
   processCount: number;
-  /** Old and heavy (`isLeftRunning`): worth a line of its own. */
+  /** The TCP ports the whole subtree listens on, lowest first. Asked for as the popover opens and
+   *  by `dashctl system get`; empty in every other reading. */
+  ports: number[];
+  /** No session is above it any more: the command that started it ended, or the session did. Not
+   *  in the task's memory. */
+  detached: boolean;
+  /** Worth a line of its own (`isLeftRunning`). */
   leftRunning: boolean;
 }
 
 const LEFT_RUNNING_MIN_AGE_SEC = 60 * 60;
 const LEFT_RUNNING_MIN_BYTES = BYTES_PER_GB;
+/** Past what a command leaves behind for a moment as it ends. */
+const DETACHED_MIN_AGE_SEC = 10 * 60;
 
-/** Whether a process is worth showing by itself. Both age and size: MCP and language servers
- *  run as long as their session and cost little, and a build is heavy but soon over. */
-export function isLeftRunning(p: Pick<TaskProcess, 'ageSec' | 'memoryBytes'>): boolean {
+/** Whether a process is worth showing by itself. Under a session by both age and size: MCP and
+ *  language servers run as long as their session and cost little, and a build is heavy but soon
+ *  over. One that runs on its own nobody waits for, so there age alone says it. */
+export function isLeftRunning(
+  p: Pick<TaskProcess, 'ageSec' | 'memoryBytes' | 'detached'>,
+): boolean {
+  if (p.detached) return p.ageSec >= DETACHED_MIN_AGE_SEC;
   return p.ageSec >= LEFT_RUNNING_MIN_AGE_SEC && p.memoryBytes >= LEFT_RUNNING_MIN_BYTES;
 }
 
-/** What came of asking to stop a process a task's session started. */
+/** The installed macOS app a command line runs a program of (`Docker`), or null. Not one in a
+ *  build folder (an Electron under development), whose path says more. */
+export function appNameOf(command: string): string | null {
+  return /\/Applications\/([^/]+)\.app\/Contents\//.exec(command)?.[1] ?? null;
+}
+
+/** What came of asking to stop a process a task started. */
 export type StopProcessOutcome =
   /** `apart`: what it had started that Dash doesn't end and that still runs. */
   { kind: 'stopped'; apart: LeftApart[] } | { kind: 'already-ended' } | { kind: 'no-session' };
@@ -223,18 +251,22 @@ export interface LeftBehind {
 }
 
 /** Why processes go on: `unended` ones Dash could not end, `apart` ones it doesn't. No advice to
- *  end an `apart` one: it can be what another task's session runs under. */
+ *  end an `apart` one: it can be what another task's session runs under. An `alone` one the person
+ *  can stop, where Dash still shows it. */
 export function whyLeft({
   unended,
   apart,
+  alone = [],
   checked = true,
 }: {
   unended: readonly LeftApart[];
   apart: readonly LeftApart[];
+  /** What had been running on its own before (`TaskProcess.detached`). */
+  alone?: readonly LeftApart[];
   /** Whether Dash could look for them, and so tried to end any. */
   checked?: boolean;
 }): string {
-  const mixed = unended.length > 0 && apart.length > 0;
+  const mixed = [unended, apart, alone].filter((some) => some.length > 0).length > 1;
   const pids = (some: readonly LeftApart[]) =>
     `${some.length > 1 ? 'pids' : 'pid'} ${some.map((p) => p.pid).join(', ')}`;
   const said: string[] = [];
@@ -248,6 +280,13 @@ export function whyLeft({
       many
         ? `${who} run in their own sessions and may be other Claude Code sessions.`
         : `${who} runs in its own session and may be another Claude Code session.`,
+    );
+  }
+  if (alone.length > 0) {
+    const many = alone.length > 1;
+    const who = mixed ? pids(alone).replace('p', 'P') : many ? 'They' : 'It';
+    said.push(
+      `${who} ${many ? 'run on their' : 'runs on its'} own: stop ${many ? 'them' : 'it'} in System health.`,
     );
   }
   if (!checked) said.push('Dash could not check what still runs.');
@@ -307,12 +346,10 @@ export function leftByTaskToast(tasks: readonly { name: string; left: LeftBehind
   };
 }
 
-export interface TaskUsage {
-  taskId: string;
-  name: string;
-  /** The session's whole tree: what the health popover shows for the task. */
-  memoryBytes: number;
-  /** Everything the session started that still runs under it, heaviest first. */
+export interface TaskUsage extends TaskLabel {
+  /** The session's whole tree: what the health popover shows for the task. Null when none runs. */
+  memoryBytes: number | null;
+  /** Everything the task started that still runs, heaviest first. */
   processes: TaskProcess[];
 }
 
@@ -328,7 +365,7 @@ export interface SystemReport {
   level: HealthLevel;
   /** Logical cores, and the 1, 5 and 15 minute load averages (`os.loadavg()`). */
   cpu: { cores: number; load: [number, number, number] };
-  /** Every live task session, heaviest first. */
+  /** Every live task session, heaviest first, then the tasks that only left something running. */
   tasks: TaskUsage[];
 }
 

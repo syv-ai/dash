@@ -53,7 +53,8 @@
 // hints the reveal key shows in shortcutHints.mjs; the task header's model
 // label in taskHeader.mjs; creating a task and starting its session in
 // newTask.mjs; Dash's orchestrator in the app and through the control API in
-// orchestrator.mjs; a toast's link
+// orchestrator.mjs; what a task left running on its own, as dashctl lists it, in
+// leftRunning.mjs; a toast's link
 // through main's link opener in links.mjs; the task sidebar's Issues view in
 // issues.mjs; the gallery's folds in
 // galleryFolds.mjs; the screenshots in shots.mjs. Each takes the run's
@@ -83,6 +84,7 @@ import { CHANGED, layoutGuard, shell } from './layoutGuard.mjs';
 import { fileNoteChecks } from './fileNotes.mjs';
 import { keyboardChecks, switcherChecks } from './keyboard.mjs';
 import { issuesChecks } from './issues.mjs';
+import { leftRunningChecks } from './leftRunning.mjs';
 import { appLinkChecks } from './links.mjs';
 import { railChecks } from './rails.mjs';
 import { appOptionPickerChecks, galleryOptionPickerChecks } from './optionPicker.mjs';
@@ -166,6 +168,7 @@ const GROUPS = [
   'narrowWindow',
   'suggestion',
   'orchestrator',
+  'leftRunning',
   'links',
   'azureCli',
   'github',
@@ -584,6 +587,15 @@ async function run() {
       await orchestratorUiChecks(ctx);
       check(await appShown(ctx), 'the app is back after the orchestrator checks');
       await orchestratorControlChecks({ ...ctx, plan: instance?.plan });
+    },
+    { leaves: { task: taskId(tasks[0]) } },
+  );
+  await listGroup(
+    'leftRunning',
+    async () => {
+      await leftRunningChecks(ctx, instance?.plan ?? null);
+      const [first] = (await listedTasks(ctx, 1)) ?? [];
+      if (first) await select(ctx, first);
     },
     { leaves: { task: taskId(tasks[0]) } },
   );

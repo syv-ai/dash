@@ -4,6 +4,7 @@ import { TASK_EFFORTS } from '@shared/effort';
 import { EXTRA_FLAG_NAMES } from '@shared/extraArgs';
 import { IPC_ERROR_CODES } from '@shared/ipcResponse';
 import {
+  AGE_BUCKETS,
   BOOT_BUCKETS,
   COUNT_BUCKETS,
   DURATION_BUCKETS,
@@ -200,6 +201,16 @@ const EVENTS = {
     memory_metric: z.enum(['footprint', 'rss', 'working_set']),
     live_session_count: countBucket,
   }),
+  left_process_stopped: z.strictObject({
+    found: z.enum(['under_session', 'by_tag']),
+    task_state: z.enum(['running', 'asleep', 'archived', 'deleted']),
+    outcome: z.enum(['stopped', 'already_ended', 'failed']),
+  }),
+  left_processes_found: z.strictObject({
+    count: countBucket,
+    tasks: countBucket,
+    oldest: z.enum(AGE_BUCKETS),
+  }),
 
   // Claude Code
   claude_update_detected: z.strictObject({ outdated_count: z.number().int().min(0) }),
@@ -262,6 +273,7 @@ export function checkedProperties(
 const DAILY: { readonly [E in TelemetryEventName]?: readonly (keyof z.output<Events[E]>)[] } = {
   daily_active_user: [],
   usage_snapshot: [],
+  left_processes_found: [],
   dashctl_called: ['command', 'source'],
   dashctl_failed: ['command', 'status'],
   sidebar_tab_shown: ['tab'],

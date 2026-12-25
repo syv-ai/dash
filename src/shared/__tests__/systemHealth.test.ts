@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  appNameOf,
   clampMemoryWarningGb,
   healthLevel,
   memoryWarningDefaultGb,
@@ -58,11 +59,36 @@ describe('isLeftRunning', () => {
   const age = 3_600;
   const bytes = 1024 ** 3;
   it.each([
-    [age, bytes, true],
-    [age - 1, bytes, false],
-    [age, bytes - 1, false],
-  ])('%d s and %d bytes: %s', (ageSec, memoryBytes, expected) => {
-    expect(isLeftRunning({ ageSec, memoryBytes })).toBe(expected);
+    [age, bytes, false, true],
+    [age - 1, bytes, false, false],
+    [age, bytes - 1, false, false],
+    [600, 0, true, true],
+    [599, bytes, true, false],
+  ])('%d s and %d bytes, on its own %s: %s', (ageSec, memoryBytes, detached, expected) => {
+    expect(isLeftRunning({ ageSec, memoryBytes, detached })).toBe(expected);
+  });
+});
+
+describe('whyLeft', () => {
+  const [a, b] = [1, 2].map((pid) => ({ pid, command: 'x' }));
+  it('sends the person to where what runs on its own can be stopped', () => {
+    expect(whyLeft({ unended: [], apart: [], alone: [a!] })).toBe(
+      'It runs on its own: stop it in System health.',
+    );
+    expect(whyLeft({ unended: [a!], apart: [], alone: [b!] })).toBe(
+      'Dash could not end pid 1. Pid 2 runs on its own: stop it in System health.',
+    );
+  });
+});
+
+describe('appNameOf', () => {
+  it.each([
+    ['/Applications/Docker.app/Contents/MacOS/com.docker.backend services', 'Docker'],
+    ['/Users/me/Applications/My App.app/Contents/MacOS/My App', 'My App'],
+    ['/repo/node_modules/electron/dist/Electron.app/Contents/MacOS/Electron .', null],
+    ['node server.js', null],
+  ])('%s: %s', (command, name) => {
+    expect(appNameOf(command)).toBe(name);
   });
 });
 
