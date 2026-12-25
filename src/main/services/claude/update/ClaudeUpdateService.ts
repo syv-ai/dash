@@ -148,7 +148,8 @@ class ClaudeUpdateServiceImpl {
     let tasks;
     try {
       tasks = databaseService.getTasksWithSessions();
-    } catch {
+    } catch (err) {
+      caught('claudeUpdate.tasks', err, 'the tasks were not read');
       return;
     }
     const live = new Map(
