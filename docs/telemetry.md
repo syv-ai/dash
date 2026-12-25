@@ -8,19 +8,19 @@ The source of truth for what Dash sends to PostHog. Change this file in the same
 - **Shape and counts, never content.** No prompts, code, file names, paths, branch or repo names, tool input, error text from Claude Code. Durations are coarse buckets. No event carries free text: an error's message never leaves the process (see Errors).
 - **Allowlisted.** An event missing from `TELEMETRY_EVENTS` (`telemetryEvent.ts`) is a type error at its capture call, and the renderer's, checked at run time, is dropped; a property missing from `ALLOWED_PROPERTIES` is dropped silently. Adding one means adding it there and here.
 - **Opt-out wins.** Settings → Telemetry → "Send anonymous usage data" (`telemetry.json` in userData) and `TELEMETRY_ENABLED=false` turn everything off.
-- **Nothing from dev or tests.** An unpackaged run sends nothing whatever its `telemetry.json` says; `TELEMETRY_ENABLED=true` opts a dev run in. Tests mock `posthog-node`.
+- **Nothing from dev or tests.** An unpackaged run sends nothing whatever its `telemetry.json` says. To try telemetry out in one, run a server of your own and name it: `TELEMETRY_ENABLED=true TELEMETRY_HOST=http://127.0.0.1:<port>`. The run sends to that host only, and nothing without one, so no dev run reaches the real project by mistake. The packaged app ignores `TELEMETRY_HOST`. Tests mock `posthog-node`.
 - **Names.** `object_action`, lower snake case, past tense (`task_created`, `turn_completed`). A few older names predate the rule and stay for continuity (`app_started`, `daily_active_user`, `terminal_started`).
 - **Anonymous.** `distinct_id` is a random UUID made on first run (`telemetry.json` `instanceId`); no identify, no person properties. posthog-node disables GeoIP by default.
 
 ## Properties on every event
 
-| Property         | Meaning                                            |
-| ---------------- | -------------------------------------------------- |
-| `app_version`    | Dash version                                       |
-| `platform`       | `darwin`, `linux`, `win32`                         |
-| `arch`           | `arm64`, `x64`                                     |
-| `is_dev`         | launched with `--dev` (never sent unless opted in) |
-| `claude_version` | installed Claude Code, `M.m.p`, or `unknown`       |
+| Property         | Meaning                                       |
+| ---------------- | --------------------------------------------- |
+| `app_version`    | Dash version                                  |
+| `platform`       | `darwin`, `linux`, `win32`                    |
+| `arch`           | `arm64`, `x64`                                |
+| `is_dev`         | launched with `--dev` (never sent to PostHog) |
+| `claude_version` | installed Claude Code, `M.m.p`, or `unknown`  |
 
 ## Events
 

@@ -131,11 +131,11 @@ type TelemetryClient = Pick<PostHog, 'capture' | 'captureException' | 'shutdown'
 
 /** What the service needs outside itself. */
 export interface TelemetryServiceDeps {
-  /** Builds the PostHog client, once telemetry is on. */
-  createClient?: () => TelemetryClient;
+  /** Builds the PostHog client that sends to `host`, once telemetry is on. */
+  createClient?: (host: string) => TelemetryClient;
   /** Dash's data folder, where `telemetry.json` goes. */
   userData?: () => string;
-  /** A packaged build: only one sends unless `TELEMETRY_ENABLED=true`. */
+  /** A packaged build: the only one that sends to PostHog (`sendHost`). */
   isPackaged?: () => boolean;
   /** The running Dash's version, on every event and for `app_update_installed`. */
   version?: () => string;
@@ -150,7 +150,7 @@ export interface TelemetryServiceDeps {
  * @internal exported for its tests; the app uses `telemetryService`.
  */
 export class TelemetryService {
-  private readonly createClient: () => TelemetryClient;
+  private readonly createClient: (host: string) => TelemetryClient;
   private readonly userData: () => string;
   private readonly isPackaged: () => boolean;
   private readonly version: () => string;
@@ -350,14 +350,23 @@ export class TelemetryService {
     }
   }
 
-  /** On unless opted out, and only in the packaged app: a dev folder copied
-   *  from the installed one carries `enabled: true`, so a dev or test run sends
-   *  nothing unless `TELEMETRY_ENABLED=true`. `TELEMETRY_ENABLED=false` always
-   *  wins, and so does `--real-data`: that run holds the installed app's instanceId. */
+  /** On unless opted out, where there is a host to send to (`sendHost`).
+   *  `TELEMETRY_ENABLED=false` always wins, and so does `--real-data`: that run
+   *  holds the installed app's instanceId. */
   isEnabled(): boolean {
     if (process.env.TELEMETRY_ENABLED === 'false' || this.realData() !== 'off') return false;
-    if (!this.isPackaged() && process.env.TELEMETRY_ENABLED !== 'true') return false;
-    return this.config?.enabled !== false;
+    return this.sendHost() !== null && this.config?.enabled !== false;
+  }
+
+  /**
+   * Where this run may send: PostHog for the packaged app alone. A dev run (a
+   * data folder copied from the installed one says `enabled: true`) sends
+   * nothing, or with `TELEMETRY_ENABLED=true` to the host `TELEMETRY_HOST`
+   * names, so that trying telemetry out can't reach the real project by mistake.
+   */
+  private sendHost(): string | null {
+    if (this.isPackaged()) return POSTHOG_HOST;
+    return (process.env.TELEMETRY_ENABLED === 'true' && process.env.TELEMETRY_HOST) || null;
   }
 
   setEnabled(enabled: boolean): void {
@@ -389,8 +398,9 @@ export class TelemetryService {
   /** The client, the day's daily-active and the timers, once: at launch or as
    *  telemetry is turned on mid-run. */
   private start(): void {
-    if (this.client) return;
-    this.client = this.createClient();
+    const host = this.sendHost();
+    if (this.client || !host) return;
+    this.client = this.createClient(host);
     this.checkDailyActiveUser();
     this.dailyTimer = setInterval(() => {
       this.checkDailyActiveUser();
@@ -543,9 +553,9 @@ function today(): string {
   return new Date().toISOString().slice(0, 10);
 }
 
-function createPostHogClient(): PostHog {
+function createPostHogClient(host: string): PostHog {
   return new PostHog(POSTHOG_KEY, {
-    host: POSTHOG_HOST,
+    host,
     flushAt: 10,
     flushInterval: 30_000,
     before_send: exceptionFilter(app.getAppPath(), EXCEPTION_PROPERTIES),

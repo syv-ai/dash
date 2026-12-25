@@ -49,6 +49,7 @@ beforeEach(() => {
   env.isPackaged = true;
   env.realData = 'off';
   delete process.env.TELEMETRY_ENABLED;
+  delete process.env.TELEMETRY_HOST;
 });
 
 afterEach(() => {
@@ -90,13 +91,28 @@ describe('TelemetryService guards', () => {
     expect(constructed).not.toHaveBeenCalled();
   });
 
-  it('sends from a dev run only when TELEMETRY_ENABLED=true asks for it', () => {
+  it('sends from a dev run only to the host TELEMETRY_HOST names, and nothing without one', () => {
     writeConfig(true);
     env.isPackaged = false;
     process.env.TELEMETRY_ENABLED = 'true';
-    const telemetry = service();
-    telemetry.initialize();
-    expect(telemetry.isEnabled()).toBe(true);
+    const unnamed = service();
+    unnamed.initialize();
+    unnamed.setEnabled(true);
+    expect(unnamed.captureException(new Error('x'), { source: 'ipc' })).toBe(false);
+    expect(constructed).not.toHaveBeenCalled();
+
+    process.env.TELEMETRY_HOST = 'http://127.0.0.1:9';
+    const named = service();
+    named.initialize();
+    expect(named.isEnabled()).toBe(true);
+    expect(constructed.mock.calls).toEqual([['http://127.0.0.1:9']]);
+  });
+
+  it('sends from the packaged app to PostHog, whatever TELEMETRY_HOST says', () => {
+    writeConfig(true);
+    process.env.TELEMETRY_HOST = 'http://127.0.0.1:9';
+    service().initialize();
+    expect(constructed.mock.calls).toEqual([['https://eu.i.posthog.com']]);
   });
 
   it('honours the opt-out', () => {
