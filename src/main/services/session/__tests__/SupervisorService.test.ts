@@ -334,6 +334,30 @@ describe('a listing that began before a lifecycle verb', () => {
     await vi.waitFor(() => expect(readingsOf('t1')).toEqual(['idle']));
   });
 
+  it.each([
+    ['ends during the lookup', true],
+    ['outlasts the lookup', false],
+  ])('a fresh job is not marked stopped by a listing without its row that %s', async (_, first) => {
+    const lookup = held();
+    const rowless = held();
+    const row = { id: 'abcd1234', sessionId: 'abcd1234-s', cwd: '/wt', kind: 'background', pid: 1 };
+    responses = [
+      { stdout: 'backgrounded · abcd1234 · t\n' },
+      { ...listing([row]), hold: lookup.hold },
+      { ...listing([]), hold: rowless.hold },
+      listing([row]),
+    ];
+    // As a session start does: on the task row before the lookup.
+    const created = (jobId: string) => void taskRows.push({ id: 't1', jobId, shelved: false });
+    const dispatched = supervisorService.dispatch({ cwd: '/wt', name: 't', env: {} }, { created });
+    await vi.waitFor(() => expect(calls).toHaveLength(2));
+    const during = supervisorService.refresh('jobs-watch');
+    await vi.waitFor(() => expect(calls).toHaveLength(3));
+    const ends = [() => (rowless.release(), during), () => (lookup.release(), dispatched)];
+    for (const end of first ? ends : ends.reverse()) await end();
+    await vi.waitFor(() => expect(readingsOf('t1')).toEqual(['idle']));
+  });
+
   it('a job stopped after the listing began is not read as running', async () => {
     taskRows.push({ id: 't1', jobId: 'abcd1234', shelved: false });
     const running = {

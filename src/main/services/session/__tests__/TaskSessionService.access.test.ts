@@ -5,6 +5,7 @@ import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest';
 import { removeDir } from '@shared/__tests__/helpers/removeDir';
 import type { Task } from '@shared/types';
 import { taskTag } from '@main/utils/taskTag';
+import type { DispatchCall } from '../SupervisorService';
 import { PtyRegistry } from '../PtyRegistry';
 import { TaskSessionService } from '../TaskSessionService';
 import { buildDispatchArgs } from '../supervisorSession';
@@ -19,10 +20,10 @@ import {
 
 const sup = vi.hoisted(() => ({
   find: vi.fn(async (_jobId: string): Promise<unknown> => null),
-  dispatch: vi.fn(async (_opts: Record<string, unknown>) => ({
-    jobId: 'job-new',
-    sessionId: 'sess-new',
-  })),
+  dispatch: vi.fn(async (_opts: Record<string, unknown>, call: DispatchCall) => {
+    call.created?.('job-new');
+    return { jobId: 'job-new', sessionId: 'sess-new' };
+  }),
 }));
 vi.mock('../SupervisorService', () => ({
   DispatchError: class extends Error {},

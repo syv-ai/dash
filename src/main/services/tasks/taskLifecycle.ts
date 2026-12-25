@@ -212,6 +212,8 @@ function leftRunningOf(taskId: string, why: string): LeftRunning {
   };
 }
 
+const PROMPT_KEPT = "Its prompt is kept and goes with the task's next start: don't send it again.";
+
 /** Stops the task's session for good; what it leaves running is the caller's to end, once the
  *  task can't wake it. */
 async function stopSession(taskId: string, reason: SleepReason): Promise<LeftRunning> {
@@ -380,8 +382,10 @@ export async function createTask(
     if (opts.startSession) {
       const started = await taskSessionService.start(task.id).catch((err: unknown) => {
         const reason = err instanceof Error ? err.message : String(err);
+        // Asked of the row: a start can fail after its job took the prompt.
+        const kept = databaseService.getPendingPrompt(task.id) !== null;
         throw new ExpectedError(
-          `Task "${name}" was created, but its session did not start: ${reason}`,
+          `Task "${name}" was created, but its session did not start: ${reason}${kept ? `\n${PROMPT_KEPT}` : ''}`,
           { cause: err },
         );
       });

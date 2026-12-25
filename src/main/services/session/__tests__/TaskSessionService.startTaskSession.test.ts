@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import type { Task } from '@shared/types';
+import type { DispatchCall } from '../SupervisorService';
 
 // No windows under test (utils/__mocks__/broadcast.ts).
 vi.mock('@main/utils/broadcast');
@@ -16,10 +17,10 @@ const sup = vi.hoisted(() => {
   return {
     DispatchError,
     find: vi.fn(async (_jobId: string): Promise<unknown> => null),
-    dispatch: vi.fn(async (_opts: Record<string, unknown>) => ({
-      jobId: 'job-new',
-      sessionId: 'sess-new' as string | null,
-    })),
+    dispatch: vi.fn(async (_opts: Record<string, unknown>, call: DispatchCall) => {
+      call.created?.('job-new');
+      return { jobId: 'job-new', sessionId: 'sess-new' as string | null };
+    }),
     stop: vi.fn(async () => {}),
     remove: vi.fn(async () => {}),
     respawn: vi.fn(async (_jobId: string) => {}),
@@ -232,7 +233,7 @@ describe('startTaskSession', () => {
       }),
     );
     expect(legacySweeps).toEqual(['/wt/fix-login']);
-    expect(sessions).toEqual([['t1', { jobId: 'job-new', sessionId: 'sess-new' }]]);
+    expect(sessions.at(-1)).toEqual(['t1', { jobId: 'job-new', sessionId: 'sess-new' }]);
     expect(activityMonitor.has('t1')).toBe(true);
     expect(ptySpawn).not.toHaveBeenCalled();
   });

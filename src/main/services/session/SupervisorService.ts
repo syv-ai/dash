@@ -112,6 +112,8 @@ class SupervisorServiceImpl extends EventEmitter {
    */
   private changedAt = new Map<string, number>();
   private changes = 0;
+  /** Jobs whose session id a dispatch is looking up: their row can still be missing. */
+  private lookingUp = new Set<string>();
 
   /** Dash just changed `jobId`: a listing in flight is stale for it. */
   private changed(jobId: string): void {
@@ -201,6 +203,7 @@ class SupervisorServiceImpl extends EventEmitter {
   ): Promise<{ jobId: string; sessionId: string | null }> {
     // Past the caller's deadline nobody wants the job: it is about to be undone.
     if (!call.signal?.aborted) call.created?.(jobId);
+    this.lookingUp.add(jobId);
     const budget = new AbortController();
     const timer = setTimeout(() => budget.abort(), RESOLVE_SESSION_BUDGET_MS);
     const signal = call.signal ? AbortSignal.any([call.signal, budget.signal]) : budget.signal;
@@ -212,6 +215,9 @@ class SupervisorServiceImpl extends EventEmitter {
       return { jobId, sessionId };
     } finally {
       clearTimeout(timer);
+      this.lookingUp.delete(jobId);
+      // A listing begun meanwhile may have missed the row.
+      this.changed(jobId);
       void this.refresh('dispatch');
     }
   }
@@ -499,7 +505,7 @@ class SupervisorServiceImpl extends EventEmitter {
         this.listed = true;
         this.lastRows = rows;
         const reconciled = this.reconcile(rows, since);
-        stale = reconciled.unsettled.size > 0;
+        stale = reconciled.stale;
         if (changed) {
           this.emit('sessions', rows);
           broadcast('session:list', rows);
@@ -524,20 +530,22 @@ class SupervisorServiceImpl extends EventEmitter {
   /**
    * Map every task's job onto ActivityMonitor (design doc §6.6), from a
    * listing begun at change `since`. Returns the tasks whose job is running,
-   * and those it skipped as Dash changed their job after that.
+   * and those it skipped: Dash changed their job after that (`stale`: list
+   * again), or is still looking up its first row, and lists again after.
    */
   private reconcile(
     rows: SupervisorSession[],
     since: number,
-  ): { running: Map<string, SupervisorSession>; unsettled: Set<string> } {
+  ): { running: Map<string, SupervisorSession>; unsettled: Set<string>; stale: boolean } {
     const running = new Map<string, SupervisorSession>();
     const unsettled = new Set<string>();
+    let stale = false;
     let tasks;
     try {
       tasks = databaseService.getTasksWithSessions();
     } catch (err) {
       caught('supervisor.tasks', err, 'the tasks were not read');
-      return { running, unsettled };
+      return { running, unsettled, stale };
     }
     const byId = new Map(rows.filter((r) => r.id).map((r) => [r.id!, r] as const));
     // How long a hook outranks the listing: the on-screen cadences, even while hidden.
@@ -548,10 +556,15 @@ class SupervisorServiceImpl extends EventEmitter {
         continue;
       }
       if ((this.changedAt.get(task.jobId!) ?? 0) > since) {
+        stale = true;
         unsettled.add(task.id);
         continue;
       }
       const row = byId.get(task.jobId!);
+      if (!row && this.lookingUp.has(task.jobId!)) {
+        unsettled.add(task.id);
+        continue;
+      }
       if (row?.sessionId) {
         if (!task.sessionId) {
           setTaskSession(task.id, { jobId: task.jobId, sessionId: row.sessionId });
@@ -562,7 +575,7 @@ class SupervisorServiceImpl extends EventEmitter {
       activityMonitor.applySupervisor(task.id, activityFromSupervisor(row), pollMs);
       if (row && isJobRunning(row)) running.set(task.id, row);
     }
-    return { running, unsettled };
+    return { running, unsettled, stale };
   }
 }
 
