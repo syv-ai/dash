@@ -12,7 +12,7 @@ export const LIMIT_LABELS: Record<LimitKey, string> = {
 };
 
 /** What every usage column has: its tooltip, its label, and the caption
- *  under the label (a limit's TTR, the pace's look-back). */
+ *  under the label (the session's window, a limit's TTR, the pace's look-back). */
 export interface UsageColumn {
   key: string;
   tooltip: RichTooltip;
@@ -77,12 +77,15 @@ function windowLines({ cacheRead, cacheWrite, input }: RequestTokens): TooltipLi
 }
 
 function sessionCell(ctx: ContextUsage | null): LevelCell {
+  const compactWindow = ctx?.window !== ctx?.total ? ctx?.window : undefined;
   return {
     key: 'session',
     kind: 'level',
     pct: ctx ? Math.round(ctx.percentage) : null,
     aria: 'Session context used',
     label: 'Session',
+    // The auto-compact window is worked out, so approximate; the model's is named.
+    caption: ctx?.window ? `vs ${compactWindow ? '~' : ''}${formatTokens(ctx.window)}` : undefined,
     tooltip: ctx
       ? {
           title: 'Session context',
@@ -91,11 +94,11 @@ function sessionCell(ctx: ContextUsage | null): LevelCell {
             { label: 'Used', value: `${Math.round(ctx.percentage)}%` },
             { label: 'Tokens', value: formatTokens(ctx.used) },
             ...(ctx.lastRequest ? windowLines(ctx.lastRequest) : []),
-            ...(ctx.compactWindow
+            ...(compactWindow
               ? [
                   {
                     label: 'Auto-compact window',
-                    value: `about ${formatTokens(ctx.compactWindow)}`,
+                    value: `about ${formatTokens(compactWindow)}`,
                   },
                 ]
               : []),

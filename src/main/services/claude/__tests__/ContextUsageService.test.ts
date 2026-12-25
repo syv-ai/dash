@@ -49,6 +49,7 @@ describe('ContextUsageService', () => {
         used: 80000,
         total: 200000,
         percentage: 40,
+        window: 200000,
         lastRequest: { input: 50000, output: 30000, cacheWrite: 20000, cacheRead: 10000 },
       });
     });
@@ -72,10 +73,15 @@ describe('ContextUsageService', () => {
 
     // A 1M model's lines as Claude Code 2.1.357 sends them: used_percentage is a
     // whole number of the auto-compact window, context_window_size the model's.
-    const line = (input: number, used_percentage: number) => {
+    const line = (
+      input: number,
+      used_percentage: number,
+      { session_id = 's1', context_window_size = 1_000_000 } = {},
+    ) => {
       contextUsageService.updateFromStatusLine('pty1', {
+        session_id,
         context_window: {
-          context_window_size: 1_000_000,
+          context_window_size,
           total_input_tokens: input,
           current_usage: { input_tokens: 2, cache_read_input_tokens: input - 2 },
           used_percentage,
@@ -89,29 +95,56 @@ describe('ContextUsageService', () => {
         used: 336_000,
         total: 1_000_000,
         percentage: 56,
-        compactWindow: 600_000,
+        window: 600_000,
       });
-      expect(line(26_242, 13)).toMatchObject({ percentage: 13, compactWindow: 200_000 });
+      expect(line(26_242, 13)).toMatchObject({ percentage: 13, window: 200_000 });
     });
 
-    it("names no auto-compact window when the percentage is of the model's own", () => {
-      expect(line(336_000, 34)).toEqual({ used: 336_000, total: 1_000_000, percentage: 34 });
+    it("names the model's own window when the percentage is of that", () => {
+      expect(line(336_000, 34)).toMatchObject({ percentage: 34, window: 1_000_000 });
     });
 
-    it('names no auto-compact window while too little is used to tell its size', () => {
+    it('names no window while too little is used to tell its size', () => {
       expect(line(26_274, 7)).toEqual({ used: 26_274, total: 1_000_000, percentage: 7 });
+    });
+
+    it("keeps the session's last known window where a reading can't tell", () => {
+      line(336_000, 56);
+      expect(line(700_000, 100)?.window).toBe(600_000);
+      expect(line(26_274, 4)?.window).toBe(600_000);
+      // Just compacted: no reply since, so no figures.
+      contextUsageService.updateFromStatusLine('pty1', {
+        session_id: 's1',
+        context_window: {
+          context_window_size: 1_000_000,
+          current_usage: null,
+          used_percentage: null,
+        },
+      });
+      const usage = contextUsageService.getAllStatusLine()['pty1']!.contextUsage;
+      expect(usage).toEqual({ used: 0, total: 1_000_000, percentage: 0, window: 600_000 });
+    });
+
+    it("keeps no window for another session, or another model's", () => {
+      line(336_000, 56);
+      expect(line(26_274, 4, { session_id: 's2' })).not.toHaveProperty('window');
+      line(336_000, 56);
+      expect(line(2_000, 1, { context_window_size: 200_000 })).not.toHaveProperty('window');
+      line(336_000, 56);
+      contextUsageService.unregister('pty1');
+      expect(line(26_274, 4)).not.toHaveProperty('window');
     });
 
     it('names the auto-compact window within 10%, however the share was rounded', () => {
       for (let window = 100_000; window <= 600_000; window += 2_500) {
         for (const share of [9.5, 10.49, 12.5, 33.3, 66.6, 99.4]) {
-          const named = line(Math.round((window * share) / 100), Math.round(share))?.compactWindow;
+          const named = line(Math.round((window * share) / 100), Math.round(share))?.window;
           expect(Math.abs(named! / window - 1)).toBeLessThanOrEqual(0.1);
         }
       }
     });
 
-    it('names no auto-compact window at 100%, where the share may be capped', () => {
+    it('names no window at 100%, where the share may be capped', () => {
       expect(line(700_000, 100)).toEqual({ used: 700_000, total: 1_000_000, percentage: 100 });
     });
 

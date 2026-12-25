@@ -6,6 +6,7 @@ const EMIT_DEBOUNCE_MS = 500;
 
 /** Raw JSON shape from Claude Code's statusLine (snake_case, all fields optional). */
 export interface RawStatusLinePayload {
+  session_id?: string;
   context_window?: {
     context_window_size?: number;
     total_input_tokens?: number;
@@ -30,14 +31,14 @@ export interface RawStatusLinePayload {
 const MIN_PERCENTAGE_FOR_WINDOW = 10;
 
 /**
- * The auto-compact window `percentage` is measured against, which no field
- * names: worked back from the tokens, to two digits. Undefined where the
- * percentage fits the model's own window, is too small to tell, or is full: a
- * capped 100% no longer says how far past the window the tokens are.
+ * The window `percentage` is measured against, which no field names: the
+ * model's own where it fits, else the auto-compact window, worked back from the
+ * tokens, to two digits. Undefined where the percentage is too small to tell, or
+ * is full: a capped 100% no longer says how far past the window the tokens are.
  */
-function compactWindowOf(input: number, percentage: number, total: number): number | undefined {
+function windowOf(input: number, percentage: number, total: number): number | undefined {
   if (percentage < MIN_PERCENTAGE_FOR_WINDOW || percentage >= 100) return undefined;
-  if (Math.round((input / total) * 100) >= percentage) return undefined;
+  if (Math.round((input / total) * 100) >= percentage) return total;
   return Number(((input / percentage) * 100).toPrecision(2));
 }
 
@@ -98,16 +99,19 @@ function contextUsageOf(
     used = 0;
   }
   const percentage = Math.max(0, Math.min(100, reported ?? (used / total) * 100));
-  const compactWindow =
-    reported !== undefined && input !== undefined
-      ? compactWindowOf(input, reported, total)
-      : undefined;
+  let window: number | undefined;
+  if (reported === undefined) {
+    // Dash's own share, of the model's window; at 0 there was no reply to go by.
+    if (used > 0) window = total;
+  } else if (input !== undefined) {
+    window = windowOf(input, reported, total);
+  }
   const lastRequest = lastRequestOf(cw.current_usage);
   return {
     used,
     total,
     percentage,
-    ...(compactWindow ? { compactWindow } : {}),
+    ...(window ? { window } : {}),
     ...(lastRequest ? { lastRequest } : {}),
   };
 }
@@ -133,6 +137,8 @@ function rateLimitsOf(raw: RawStatusLinePayload['rate_limits']): RateLimits | un
 
 class ContextUsageServiceImpl {
   private statusLineData = new Map<string, StatusLineData>();
+  /** The window each task's session was last known to measure against, for the model window it had. */
+  private windows = new Map<string, { sessionId?: string; total: number; window: number }>();
   private emitTimer: ReturnType<typeof setTimeout> | null = null;
 
   /** Takes a session's status line; none of a payload without a context window. */
@@ -143,7 +149,7 @@ class ContextUsageServiceImpl {
     if (!cw) return undefined;
 
     const now = Date.now();
-    const usage = contextUsageOf(cw);
+    const usage = this.withKnownWindow(ptyId, data.session_id, contextUsageOf(cw));
 
     let cost: SessionCost | undefined;
     if (data.cost && typeof data.cost === 'object') {
@@ -175,6 +181,24 @@ class ContextUsageServiceImpl {
     return statusLine;
   }
 
+  /** `usage` with the session's last known window, where its own reading can't tell. */
+  private withKnownWindow(
+    ptyId: string,
+    sessionId: string | undefined,
+    usage: ContextUsage | undefined,
+  ): ContextUsage | undefined {
+    if (!usage) return undefined;
+    const { total, window } = usage;
+    if (window) {
+      this.windows.set(ptyId, { sessionId, total, window });
+      return usage;
+    }
+    const known = this.windows.get(ptyId);
+    // Another session, or another model, may measure against another window.
+    if (known?.sessionId !== sessionId || known?.total !== total) return usage;
+    return { ...usage, window: known.window };
+  }
+
   getAllStatusLine(): Record<string, StatusLineData> {
     return Object.fromEntries(this.statusLineData);
   }
@@ -189,6 +213,7 @@ class ContextUsageServiceImpl {
 
   unregister(ptyId: string): void {
     this.statusLineData.delete(ptyId);
+    this.windows.delete(ptyId);
     this.scheduleEmit();
   }
 
@@ -198,6 +223,7 @@ class ContextUsageServiceImpl {
       this.emitTimer = null;
     }
     this.statusLineData.clear();
+    this.windows.clear();
   }
 
   private scheduleEmit(): void {
