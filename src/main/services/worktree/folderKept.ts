@@ -1,4 +1,5 @@
 import * as path from 'path';
+import { ExpectedError } from '@shared/caught';
 
 /** A task's folder a delete left on disk, for the person and `dashctl` to hear of. */
 export interface FolderKept {
@@ -9,13 +10,14 @@ export interface FolderKept {
   branch: string | null;
 }
 
-/** The delete of a worktree stopped at its folder, so what `kept` names is still there. */
-export class FolderKeptError extends Error {
+/** The delete of a worktree stopped at its folder, so what `kept` names is still there.
+ *  Without a `cause` Dash refused to delete it, which is an answer. */
+export class FolderKeptError extends ExpectedError {
   constructor(
     readonly kept: FolderKept,
-    readonly cause?: unknown,
+    cause?: unknown,
   ) {
-    super(`${kept.path} was not deleted: ${kept.reason}`);
+    super(`${kept.path} was not deleted: ${kept.reason}`, { cause });
     this.name = 'FolderKeptError';
   }
 }

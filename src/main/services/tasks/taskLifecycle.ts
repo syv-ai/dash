@@ -13,7 +13,7 @@ import type {
 import type { FolderKept, RemoveWorktreeOptions } from '@main/services/worktree';
 import { leftByTaskToast, leftToast, type LeftBehind } from '@shared/systemHealth';
 import { buildTaskContext, relinkTaskContext } from '@shared/taskContext';
-import { ExpectedError } from '@shared/caught';
+import { caught, ExpectedError } from '@shared/caught';
 import { databaseService, FolderOccupiedError } from '@main/db';
 import { FolderKeptError, worktreeService } from '@main/services/worktree';
 import {
@@ -670,7 +670,7 @@ async function discardFolderAndRow(
     } catch (err) {
       // The row still goes: a task whose worktree is half-gone is worse
       // than a leftover directory.
-      console.error(`[taskLifecycle] worktree removal failed for ${task.name}:`, err);
+      caught('taskLifecycle.removeWorktree', err, task.name);
       if (options.deleteWorktreeDir && err instanceof FolderKeptError) folderKept = err.kept;
     }
   }

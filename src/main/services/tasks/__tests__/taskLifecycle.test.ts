@@ -1,7 +1,7 @@
 import type { LeftBehind } from '@shared/systemHealth';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import type { CreateTaskInput, Project, Task } from '@shared/types';
-import { ExpectedError, isExpected } from '@shared/caught';
+import { ExpectedError, isExpected, setFaultSink } from '@shared/caught';
 
 vi.mock('electron', () => ({ BrowserWindow: { getAllWindows: () => [] } }));
 
@@ -747,13 +747,34 @@ describe('deleteTask', () => {
     expect(order).toEqual(['session', 'worktree']);
   });
 
-  const stuck = (over: Partial<FolderKept> = {}) =>
-    new FolderKeptError({
-      path: path.join(os.tmpdir(), 'x-abc'),
-      reason: 'Something still uses a.txt.',
-      branch: null,
-      ...over,
-    });
+  const stuck = (over: Partial<FolderKept> = {}, cause?: unknown) =>
+    new FolderKeptError(
+      {
+        path: path.join(os.tmpdir(), 'x-abc'),
+        reason: 'Something still uses a.txt.',
+        branch: null,
+        ...over,
+      },
+      cause,
+    );
+
+  it('reports a folder the disk would not delete, and not one Dash refused to', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const reported: string[] = [];
+    setFaultSink((where) => reported.push(where));
+    try {
+      const denied = Object.assign(new Error('x'), { code: 'EPERM' });
+      for (const cause of [undefined, denied]) {
+        seedTask({ branchCreatedByDash: true });
+        worktree.removeWorktree.mockRejectedValueOnce(stuck({}, cause));
+        await deleteTask('del', { deleteWorktreeDir: true });
+        expect(reported).toEqual(cause ? ['taskLifecycle.removeWorktree'] : []);
+      }
+    } finally {
+      setFaultSink(null);
+    }
+  });
 
   it('still deletes a task whose folder stays, and tells the person and the caller', async () => {
     seedTask({ branchCreatedByDash: true });
