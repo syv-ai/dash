@@ -4,6 +4,7 @@ import * as net from 'net';
 import * as os from 'os';
 import * as path from 'path';
 import { isExpected } from '@shared/caught';
+import { windowsLacks } from '@shared/__tests__/helpers/platform';
 import {
   InboxWriteError,
   findTaskMessage,
@@ -77,12 +78,16 @@ describe('postToInbox', () => {
     expect((err as Error).message).toContain('no longer taking messages');
   });
 
-  it('is a fault when the system refuses the socket itself', async () => {
-    const socket = path.join(os.tmpdir(), 'x'.repeat(200));
-    const err = await postToInbox({ socket, token: 't' }, 'x').catch((e: unknown) => e);
-    expect(err).toBeInstanceOf(InboxWriteError);
-    expect(isExpected(err)).toBe(false);
-  });
+  // A name too long for a socket; a Windows pipe of any name is only not there.
+  it.skipIf(windowsLacks('a limit on the name of a socket'))(
+    'is a fault when the system refuses the socket itself',
+    async () => {
+      const socket = path.join(os.tmpdir(), 'x'.repeat(200));
+      const err = await postToInbox({ socket, token: 't' }, 'x').catch((e: unknown) => e);
+      expect(err).toBeInstanceOf(InboxWriteError);
+      expect(isExpected(err)).toBe(false);
+    },
+  );
 
   it('opens one connection even when the session drops it at once', async () => {
     const server = await inboxServer((conn) => conn.destroy());
