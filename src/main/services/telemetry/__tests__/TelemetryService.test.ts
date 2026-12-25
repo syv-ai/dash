@@ -2,7 +2,7 @@ import { PostHog } from 'posthog-node';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import os from 'os';
 import path from 'path';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'fs';
 
 import { ExpectedError, setFaultSink } from '@shared/caught';
 import { errorParts } from '@shared/telemetry';
@@ -735,6 +735,49 @@ describe('error tracking', () => {
           context_line: 'await git(cwd, args);',
         },
       ],
+    });
+  });
+
+  describe('what PostHog finds the source map of a frame by', () => {
+    const DEBUG_ID = '9a3f7c10-52be-4d1e-8b06-3f1c2d4e5a6b';
+
+    /** The `chunk_id` sent for a frame in `file` of an app whose script ends with `lastLine`. */
+    function chunkIdSent(lastLine: string, file = 'dist/renderer/assets/index-Ab_1.js') {
+      const written = path.join(env.userData, 'dist/renderer/assets/index-Ab_1.js');
+      mkdirSync(path.dirname(written), { recursive: true });
+      writeFileSync(written, `const a=1;\n${lastLine}`);
+      const frame = { filename: `/x/app.asar/${file}`, function: 'a', lineno: 1, colno: 7 };
+      const event = beforeSend(env.userData)({
+        event: '$exception',
+        distinctId: 'x',
+        properties: {
+          source: 'ipc',
+          $exception_list: [
+            { type: 'Error', value: 'ipc', stacktrace: { type: 'raw', frames: [frame] } },
+          ],
+        },
+      });
+      const [sent] = event!.properties!.$exception_list[0].stacktrace.frames;
+      expect(sent).toMatchObject({ filename: `app:/${file}`, lineno: 1, colno: 7 });
+      return sent.chunk_id;
+    }
+
+    it("is the debug id in the renderer's script", () => {
+      expect(chunkIdSent(`//# debugId=${DEBUG_ID}`)).toBe(DEBUG_ID);
+    });
+
+    it.each([
+      ['a script without one', 'a();'],
+      ['one of another shape', '//# debugId=/Users/me/secret'],
+    ])('is left out for %s', (_what, lastLine) => {
+      expect(chunkIdSent(lastLine)).toBeUndefined();
+    });
+
+    it.each([
+      ['a script the app does not have', 'dist/renderer/assets/gone-Ab_1.js'],
+      ["a file of main's", 'dist/main/main/git.js'],
+    ])('is left out for %s', (_what, file) => {
+      expect(chunkIdSent(`//# debugId=${DEBUG_ID}`, file)).toBeUndefined();
     });
   });
 

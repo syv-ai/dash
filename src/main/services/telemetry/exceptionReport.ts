@@ -1,6 +1,7 @@
 import * as path from 'path';
 import type { BeforeSendFn } from 'posthog-node';
 import { ERROR_CODE, ERROR_NAME, GH_VERSION, type ErrorParts } from '@shared/telemetry';
+import { rendererChunkId } from './rendererChunkId';
 import { EXCEPTION_PROPERTIES, isTelemetryEventName, propertiesOf } from './telemetryEvent';
 
 /** Where an error was caught, in the words of Dash's code. */
@@ -48,6 +49,8 @@ interface Frame {
   lineno?: number;
   colno?: number;
   in_app?: boolean;
+  /** What PostHog finds the file's source map by. */
+  chunk_id?: string;
   /** The source around it, which posthog-node read from the frame's file. */
   context_line?: string;
   pre_context?: string[];
@@ -130,8 +133,9 @@ function ownFrame(frame: Frame, appRoot: string): Frame | null {
   const filename = ownFile(frame.filename ?? '', appRoot);
   if (!filename) return null;
   const { platform, lineno, colno, in_app, context_line, pre_context, post_context } = frame;
-  const source = { context_line, pre_context, post_context };
-  return { platform, filename, function: functionName(frame), lineno, colno, in_app, ...source };
+  const place = { platform, filename, function: functionName(frame), lineno, colno, in_app };
+  const chunk_id = rendererChunkId(filename, appRoot);
+  return { ...place, chunk_id, context_line, pre_context, post_context };
 }
 
 /** A frame's function, or posthog-node's `?` for none: it reads a file's path up

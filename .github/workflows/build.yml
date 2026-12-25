@@ -142,12 +142,15 @@ jobs:
           echo "==> Checking notarization..."
           spctl --assess --verbose=2 "$APP_PATH"
 
-      # To read a renderer error report's minified frames back to source.
+      # To read a renderer error report's minified frames back to source; the
+      # scripts too, as upload-source-maps needs both.
       - name: Keep the renderer's source maps
         uses: actions/upload-artifact@v6
         with:
           name: renderer-maps-mac-arm64
-          path: dist/renderer/**/*.map
+          path: |
+            dist/renderer/**/*.map
+            dist/renderer/**/*.js
           if-no-files-found: error
 
       - name: Upload artifacts
@@ -175,12 +178,15 @@ jobs:
       - name: Package
         run: pnpm exec electron-builder --linux --x64 --publish never
 
-      # To read a renderer error report's minified frames back to source.
+      # To read a renderer error report's minified frames back to source; the
+      # scripts too, as upload-source-maps needs both.
       - name: Keep the renderer's source maps
         uses: actions/upload-artifact@v6
         with:
           name: renderer-maps-linux-x64
-          path: dist/renderer/**/*.map
+          path: |
+            dist/renderer/**/*.map
+            dist/renderer/**/*.js
           if-no-files-found: error
 
       - name: Upload artifacts
@@ -209,12 +215,15 @@ jobs:
       - name: Package
         run: pnpm exec electron-builder --win --x64 --publish never
 
-      # To read a renderer error report's minified frames back to source.
+      # To read a renderer error report's minified frames back to source; the
+      # scripts too, as upload-source-maps needs both.
       - name: Keep the renderer's source maps
         uses: actions/upload-artifact@v6
         with:
           name: renderer-maps-windows-x64
-          path: dist/renderer/**/*.map
+          path: |
+            dist/renderer/**/*.map
+            dist/renderer/**/*.js
           if-no-files-found: error
 
       - name: Upload artifacts
@@ -225,6 +234,60 @@ jobs:
             release/*.exe
             release/latest*.yml
           if-no-files-found: error
+
+  # So that PostHog shows a renderer error's frames in the source
+  # (docs/telemetry.md, Errors). A job of its own, which no release waits for:
+  # PostHog's CLI never runs where the app is built or signed.
+  upload-source-maps:
+    needs: [build-mac, build-linux, build-windows]
+    if: github.ref == 'refs/heads/main'
+    continue-on-error: true
+    # The next push to main waits for this run to end, this job included.
+    timeout-minutes: 10
+    runs-on: ubuntu-24.04
+    permissions: {}
+    env:
+      HAS_KEY: ${{ secrets.POSTHOG_API_KEY != '' }}
+
+    steps:
+      - name: Say that there is no key
+        if: env.HAS_KEY != 'true'
+        run: |
+          echo "::notice::No POSTHOG_API_KEY secret: the source maps were not uploaded to PostHog."
+
+      - name: Download the renderer's source maps
+        if: env.HAS_KEY == 'true'
+        uses: actions/download-artifact@v8
+        with:
+          pattern: renderer-maps-*
+          path: renderer-maps
+
+      # The binary's own npm package by its hash, so no other can take its place:
+      # an install of `hog` would resolve it by version alone.
+      - name: Get PostHog's CLI
+        if: env.HAS_KEY == 'true'
+        env:
+          VERSION: 1.3.4
+          SHA512: b8216c22b077fd52d63ad63670d6cb2e3fd33d2da05cd43193116cb60a21d890484b64520a7a3da52d112dfb552ccfcaf23fa6cc9ad31ca580609763c8bce5e1
+        run: |
+          curl -fsSL --retry 3 --max-time 120 -o hog.tgz "https://registry.npmjs.org/@posthog/hog-linux-x64/-/hog-linux-x64-$VERSION.tgz"
+          echo "$SHA512  hog.tgz" | sha512sum --check
+          mkdir hog
+          tar -xzf hog.tgz -C hog --strip-components=1
+
+      # One upload of all three: platforms whose scripts came out the same share
+      # an id, which the CLI then sends once.
+      - name: Upload the source maps to PostHog
+        if: env.HAS_KEY == 'true'
+        env:
+          HOG_HOST: https://eu.posthog.com
+          HOG_PROJECT_ID: '143323'
+          # The CLI's name for any key; this one is a service principal's.
+          HOG_PERSONAL_API_KEY: ${{ secrets.POSTHOG_API_KEY }}
+          HOG_NO_TELEMETRY: '1'
+        run: |
+          hog/bin/hog error-tracking upload renderer-maps --kind js ||
+            echo "::warning::The source maps were not uploaded to PostHog: this version's renderer errors show minified frames."
 
   release:
     needs: [verify, build-mac, build-linux, build-windows]
