@@ -7,6 +7,7 @@ import * as path from 'path';
 import { getSystemErrorMap } from 'util';
 import { app } from 'electron';
 import { claudeConfigDir, jobScratchDir } from '@main/services/claude';
+import { telemetryService } from '@main/services/telemetry';
 import { IpcError } from '@main/utils/errors';
 import { removeTree } from '@main/utils/removeTree';
 import { caught } from '@shared/caught';
@@ -269,11 +270,15 @@ export async function scratchSetAside(taskId: string): Promise<void> {
   await Promise.allSettled([settingAside.get(taskId)]);
 }
 
+/** Tasks whose files this run set aside and hasn't seen whole in a job since, and whether that was counted. */
+const owed = new Map<string, 'uncounted' | 'waited'>();
+
 async function takeOut(taskId: string, jobId: string, scratch: string): Promise<void> {
   try {
     if ((await entriesOf(scratch)).length === 0) return;
     await fs.promises.mkdir(keptDir(taskId), { recursive: true, mode: 0o700 });
     await move(scratch, path.join(keptDir(taskId), `${Date.now()}-${jobId}`));
+    owed.set(taskId, 'uncounted');
   } catch (err) {
     throw new ScratchNotKeptError(scratch, err);
   }
@@ -304,12 +309,23 @@ export function setScratchAside(
  * rejects: what can't be moved, or a quit cuts short, waits for the task's next start.
  */
 export function giveScratchBack(taskId: string, jobId: string): Promise<void> {
+  const carried = (outcome: 'kept' | 'waited' | 'lost') => {
+    // A start gives back twice: as its job is made, and once it is recorded.
+    if (outcome === 'waited' && owed.get(taskId) === 'waited') return;
+    if (outcome === 'waited') owed.set(taskId, 'waited');
+    else owed.delete(taskId);
+    telemetryService.capture('scratchpad_carried', { outcome });
+  };
   const waits = (err: unknown) =>
     caught('keptScratch.giveBack', err, `task ${taskId}'s scratch files wait for its next start`);
   return inTurn(taskId, async () => {
     const dir = keptDir(taskId);
     const scratch = jobScratchDir(claudeConfigDir(), jobId);
-    if (!scratch || (await entriesOf(dir)).length === 0) return;
+    if (!scratch) return;
+    if ((await entriesOf(dir)).length === 0) {
+      if (owed.has(taskId)) carried('lost');
+      return;
+    }
     await dropPartials(dir);
     // The old `tmp` of a job whose files were copied out, when that job stayed.
     await dropPartials(path.dirname(scratch));
@@ -324,16 +340,23 @@ export function giveScratchBack(taskId: string, jobId: string): Promise<void> {
     for (const name of kept.sort().reverse()) {
       await mergeInto(path.join(dir, name), scratch).catch(waits);
     }
+    let outcome: 'kept' | 'waited' = 'kept';
     try {
       await fs.promises.rmdir(dir);
     } catch {
       // Refused while something in it still waits.
+      outcome = 'waited';
     }
-  }).catch(waits);
+    carried(outcome);
+  }).catch((err: unknown) => {
+    waits(err);
+    carried('waited');
+  });
 }
 
 /** Drop what is set aside for a deleted task. */
 export function removeKeptScratch(taskId: string): void {
+  owed.delete(taskId);
   // Not awaited: a scratch folder can hold whole checkouts.
   // Tried again while held: no session writes here now, and nothing deletes it later.
   void inTurn(taskId, () => retryWhileHeld(() => removeLockedTree(keptDir(taskId)))).catch((err) =>

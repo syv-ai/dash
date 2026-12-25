@@ -1,4 +1,6 @@
 import { workspaceConfigContract } from '@shared/ipc/contracts';
+import { windowBucket } from '@shared/telemetryBuckets';
+import { telemetryService } from '@main/services/telemetry';
 import { implement } from './implement';
 import {
   loadLocalConfig,
@@ -19,7 +21,14 @@ export function registerWorkspaceConfigIpc(): void {
       writeWorkspaceConfig(knownProject({ path: projectPath }).path, config),
     'workspaceConfig:readLocal': (_event, projectPath) =>
       loadLocalConfig(knownProject({ path: projectPath }).path),
-    'workspaceConfig:writeLocal': (_event, { projectPath, config }) =>
-      saveLocalConfig(knownProject({ path: projectPath }).path, config),
+    'workspaceConfig:writeLocal': async (_event, { projectPath, config }) => {
+      await saveLocalConfig(knownProject({ path: projectPath }).path, config);
+      // Sent only as the person changed it (`valuesToLocal`).
+      if (!config.session) return;
+      const { autoCompactWindow } = config.session;
+      telemetryService.capture('auto_compact_window_set', {
+        window_bucket: windowBucket(autoCompactWindow),
+      });
+    },
   });
 }

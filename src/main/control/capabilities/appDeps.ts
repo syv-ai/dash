@@ -142,12 +142,9 @@ export function registryDeps(): {
     },
     hooks: {
       onRegister: (name) => registerNames('command', [name]),
-      // Which commands get used, by whom: once per command and caller kind a day.
-      onCall: (name, callerKind) =>
-        telemetryService.captureDaily(`dashctl:${name}:${callerKind}`, 'dashctl_called', {
-          command: name,
-          source: callerKind,
-        }),
+      onCall: (command, source) => telemetryService.capture('dashctl_called', { command, source }),
+      onFailure: (command, status, source) =>
+        telemetryService.capture('dashctl_failed', { command, status, source }),
       // The folder rule's refusal is the caller's conflict, not Dash's failure.
       errorStatus: (err) => {
         if (err instanceof FolderOccupiedError) return 409;

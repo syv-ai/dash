@@ -9,6 +9,7 @@ import {
   DURATION_BUCKETS,
   MEMORY_BUCKETS,
   MINUTES_BUCKETS,
+  WINDOW_BUCKETS,
 } from '@shared/telemetryBuckets';
 import { RENDERER_EVENTS, type EventArgs, type RendererEventName } from '@shared/telemetryEvents';
 import { PERMISSION_MODES, TASK_MODELS } from '@shared/types';
@@ -116,6 +117,7 @@ const EVENTS = {
       'in-place-no-git',
     ]),
     source: z.enum(['ui', 'api', 'builtin']),
+    from_issue: z.boolean(),
   }),
   task_deleted: nothing,
   task_archived: nothing,
@@ -140,6 +142,10 @@ const EVENTS = {
   }),
   session_restarted: nothing,
   terminal_started: nothing,
+  scratchpad_carried: z.strictObject({ outcome: z.enum(['kept', 'waited', 'lost']) }),
+  remote_control_restored: z.strictObject({
+    outcome: z.enum(['reconnected', 'off_by_person', 'lost']),
+  }),
   turn_completed: z.strictObject({
     duration_bucket: durationBucket,
     interrupted: z.boolean(),
@@ -175,6 +181,13 @@ const EVENTS = {
     command: registeredName('command'),
     source: z.enum(['task', 'orchestrator']),
   }),
+  dashctl_failed: z.strictObject({
+    /** `unknown`: what the caller asked for is no command. */
+    command: z.union([registeredName('command'), z.literal('unknown')]),
+    status: z.enum(['usage', 'refused', 'not_found', 'error']),
+    source: z.enum(['task', 'orchestrator']),
+  }),
+  auto_compact_window_set: z.strictObject({ window_bucket: z.enum(WINDOW_BUCKETS) }),
   lsp_failed: z.strictObject({ language_id: registeredName('language_id') }),
 
   // System health
@@ -240,6 +253,24 @@ export function checkedProperties(
   const off = parsed.error.issues.map(({ code, path }) => `${path.join('.') || 'all'} ${code}`);
   // The event's name is the code: a report sends that, and not the message.
   return { fault: Object.assign(new Error(`off its schema: ${off.join(', ')}`), { code: event }) };
+}
+
+/** The events sent at most once a (UTC) day, for each value of the properties named. */
+const DAILY: { readonly [E in TelemetryEventName]?: readonly (keyof z.output<Events[E]>)[] } = {
+  daily_active_user: [],
+  usage_snapshot: [],
+  dashctl_called: ['command', 'source'],
+  dashctl_failed: ['command', 'status'],
+  sidebar_tab_shown: ['tab'],
+  memory_opened: ['surface'],
+};
+
+/** What a day's sending of the event is known by, of `sent` as `checkedProperties`
+ *  answered it; null for one sent every time. It is kept on disk, so an event here
+ *  is told apart by enum members and registered names alone. */
+export function dailyKey(event: TelemetryEventName, sent: Record<string, unknown>): string | null {
+  const by: readonly string[] | undefined = DAILY[event];
+  return by ? [event, ...by.map((property) => sent[property])].join(' ') : null;
 }
 
 const BASE_PROPERTIES = ['app_version', 'platform', 'arch', 'is_dev', 'claude_version'];

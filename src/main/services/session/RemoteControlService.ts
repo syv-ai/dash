@@ -5,6 +5,7 @@ import {
   readRemoteControlDefault,
   sessionTranscriptPath,
 } from '@main/services/claude';
+import { telemetryService } from '@main/services/telemetry';
 import { isAppFocused } from '@main/utils/appWindow';
 import { broadcast } from '@main/utils/broadcast';
 import type { RemoteControlState } from '@shared/pty';
@@ -13,6 +14,7 @@ import { reportFindings } from '@main/claudeContract/driftReporter';
 import { readRemoteControlLog, type RemoteControlLog } from '@main/claudeContract/remoteControlLog';
 import {
   judgeRemoteControl,
+  restoredAs,
   type RemoteControlFacts,
   type RemoteControlNews,
 } from './remoteControlVerdict';
@@ -78,6 +80,8 @@ export class RemoteControlService {
   private staleSettings = new Set<string>();
   /** Tasks whose job is starting with it on, and may still connect. */
   private connecting = new Set<string>();
+  /** Tasks started with it on whose process hasn't said how it came back, and since when (epoch ms). */
+  private restoring = new Map<string, number>();
   /** Per task, the timer until the link of a typed `/rc` is missed. */
   private enabling = new Map<string, ReturnType<typeof setTimeout>>();
   private relist: { timer: ReturnType<typeof setTimeout>; at: number } | null = null;
@@ -117,7 +121,9 @@ export class RemoteControlService {
 
   /** Dash is starting a job for the task, which connects by itself when it is wanted. */
   starting(taskId: string): void {
-    if (this.isWanted(taskId)) this.connecting.add(taskId);
+    if (!this.isWanted(taskId)) return;
+    this.connecting.add(taskId);
+    this.restoring.set(taskId, Date.now());
   }
 
   /**
@@ -233,7 +239,9 @@ export class RemoteControlService {
   private judge(look: Look): string | null {
     const { taskId, seen, url } = look;
     if (url === undefined) return this.linkOf(taskId);
-    const verdict = judgeRemoteControl(this.factsOf(look, url));
+    const facts = this.factsOf(look, url);
+    const verdict = judgeRemoteControl(facts);
+    this.countRestored(look, restoredAs(facts, verdict));
     seen.linked ||= verdict.link !== null;
     seen.unexplainedAt = verdict.unexplained ? (seen.unexplainedAt ?? Date.now()) : null;
     if (verdict.connecting) this.connecting.add(taskId);
@@ -246,6 +254,16 @@ export class RemoteControlService {
     }
     this.seen.set(taskId, seen);
     return verdict.link;
+  }
+
+  /** Count how a started task's remote control came back, once, from the new process's own look. */
+  private countRestored(look: Look, outcome: ReturnType<typeof restoredAs>): void {
+    const since = this.restoring.get(look.taskId);
+    if (!outcome || since === undefined) return;
+    // The process before may still run as the next one is asked for.
+    if ((look.startedAt ?? look.seen.firstSeenAt) < since) return;
+    this.restoring.delete(look.taskId);
+    telemetryService.capture('remote_control_restored', { outcome });
   }
 
   private factsOf(look: Look, url: string | null): RemoteControlFacts {

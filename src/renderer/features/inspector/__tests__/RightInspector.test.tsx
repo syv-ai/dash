@@ -48,10 +48,15 @@ const TASK: Task = {
   updatedAt: '2026-11-20T10:00:20.000Z',
 };
 
+const capture = vi.fn((_event: string, _properties?: object) => Promise.resolve({ success: true }));
+
 beforeEach(() => {
+  capture.mockClear();
   vi.useFakeTimers();
   taskSidebar.open(TASK.id);
   window.electronAPI = makeElectronApiMock({
+    'telemetry:capture': capture,
+    getHomeDir: () => '/Users/me',
     'drawerTabs:ensureShell': () => Promise.resolve({ success: true, data: null }),
   }) as unknown as typeof window.electronAPI;
   // happy-dom lays nothing out; the panel library shares out its panels' widths.
@@ -230,4 +235,34 @@ it('leaves an unfolded list column that mounted folded open on a double click ju
 
   fireEvent.doubleClick(screen.getByTestId('main'), { clientX: 695, clientY: 400 });
   expect(listShare()).toBe(open);
+});
+
+describe('the tabs shown', () => {
+  // happy-dom rejects a cancelled animation's `finished`, which nobody reads.
+  beforeEach(() => void vi.spyOn(HTMLElement.prototype, 'getAnimations').mockReturnValue([]));
+  const shownTabs = () =>
+    capture.mock.calls
+      .filter(([event]) => event === 'sidebar_tab_shown')
+      .map(([, properties]) => properties);
+  const second = () => act(() => vi.advanceTimersByTimeAsync(1_000));
+
+  it('are counted once each has stayed, the first too', async () => {
+    renderPlanned();
+    await second();
+    expect(shownTabs()).toEqual([{ tab: 'files' }]);
+    act(() => taskSidebar.show('history'));
+    await act(() => vi.advanceTimersByTimeAsync(300));
+    act(() => taskSidebar.showDetails());
+    await second();
+    expect(shownTabs()).toEqual([{ tab: 'files' }]);
+    act(() => taskSidebar.show('history'));
+    await second();
+    expect(shownTabs()).toEqual([{ tab: 'files' }, { tab: 'history' }]);
+  });
+
+  it('are not counted while the sidebar rests on its rail', async () => {
+    renderPlanned(TASK, { railed: true });
+    await second();
+    expect(shownTabs()).toEqual([]);
+  });
 });

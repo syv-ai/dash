@@ -10,14 +10,17 @@ const PROJECT = { id: 'p1', name: 'Dash', path: '/repo', isGitRepo: false } as P
 
 const writeLocal = vi.fn();
 const writeShared = vi.fn();
+const capture = vi.fn();
 let onDisk: LocalWorkspaceConfig;
 
 beforeEach(() => {
   const ok = (data?: unknown) => Promise.resolve({ success: true, data });
   writeLocal.mockReset().mockImplementation(() => ok());
   writeShared.mockReset().mockImplementation(() => ok());
+  capture.mockReset().mockImplementation(() => ok());
   onDisk = { taskDefaults: { extraArgs: '--chrome' }, session: { autoCompactWindow: 600_000 } };
   window.electronAPI = makeElectronApiMock({
+    'telemetry:capture': capture,
     'workspaceConfig:read': () => ok(null),
     'workspaceConfig:readLocal': () => ok(onDisk),
     'workspaceConfig:write': writeShared,
@@ -48,5 +51,20 @@ describe("saving a project's personal settings", () => {
       projectPath: '/repo',
       config: { session: { autoCompactWindow: 200_000 } },
     });
+  });
+
+  it('counts the tabs a save hides, not those hidden before it', async () => {
+    onDisk = { sidebarTabs: { prs: 'hide', agent: 'show' } };
+    render(<ProjectSettingsModal project={PROJECT} onClose={vi.fn()} onRename={vi.fn()} />);
+    await windowField();
+    fireEvent.keyDown(screen.getByRole('combobox', { name: 'History tab' }), { key: 'Enter' });
+    fireEvent.click(await screen.findByRole('option', { name: 'Hide' }));
+    save();
+    await waitFor(() => expect(writeLocal).toHaveBeenCalled());
+    await waitFor(() =>
+      expect(capture.mock.calls).toEqual([
+        ['sidebar_tab_hidden', { tab: 'history', level: 'project' }],
+      ]),
+    );
   });
 });

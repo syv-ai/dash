@@ -52,7 +52,7 @@ import {
   memorySearchRow,
   memorySearchable,
 } from './memoryView';
-import { useMemoryShown } from './store';
+import { useMemoryShown, type MemoryShown } from './store';
 
 /** The CLAUDE.md files of a worktree on show, and the search of their text. */
 interface MemoryInstructions {
@@ -80,6 +80,7 @@ const INDEX_BADGE = { fits: null, near: 'nearly full', over: 'over the limit' } 
  * look before stay marked until the pane goes.
  */
 export function MemoryPane({
+  surface,
   projectId,
   projectPath,
   memory,
@@ -93,6 +94,7 @@ export function MemoryPane({
   onQuery,
   search,
 }: {
+  surface: MemoryShown['surface'];
   projectId: string;
   projectPath: string;
   memory: ProjectMemory;
@@ -201,7 +203,7 @@ export function MemoryPane({
   );
   // Shown, the memories are seen: the project row's "new" badge clears, and
   // stays clear while the pane follows the folder.
-  const seenBefore = useMemoryShown(projectId, projectPath);
+  const seenBefore = useMemoryShown({ projectId, projectPath, surface });
   const now = useMinuteClock();
 
   const remove = async (entry: MemoryEntry) => {

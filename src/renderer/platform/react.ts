@@ -203,15 +203,15 @@ export function useMinuteClock(): number {
 
 /**
  * Pass `value` to `report` once it has held for `settleMs` and differs from the
- * last one passed, so a state gone through mid-ease isn't counted; the first is
- * the baseline.
+ * last one passed, so a state gone through on the way isn't counted. `baseline`
+ * counts as passed: the first value, unless another is given.
  */
-export function useSettledReport<T extends string>(
+export function useSettledReport<T extends string | null>(
   value: T,
   report: (value: T) => void,
-  settleMs = 1_000,
+  { baseline = value, settleMs = 1_000 }: { baseline?: T; settleMs?: number } = {},
 ): void {
-  const reported = useRef(value);
+  const reported = useRef(baseline);
   const reportRef = useRef(report);
   reportRef.current = report;
   useEffect(() => {

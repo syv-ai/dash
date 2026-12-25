@@ -81,7 +81,11 @@ describe('memory store', () => {
   it('shown memories are marked seen as they show, and on a new read of their own path only', async () => {
     const markMemorySeen = vi.fn(() => Promise.resolve(null));
     store.useMemoryBadges.setState({ markSeen: markMemorySeen });
-    const release = store.memorySeen.acquire({ projectId: 'p', projectPath: '/p' });
+    const release = store.memorySeen.acquire({
+      projectId: 'p',
+      projectPath: '/p',
+      surface: 'task',
+    });
     expect(markMemorySeen.mock.calls).toEqual([['p']]);
 
     store.projectMemory.set('/q', memory('/q/mem'));
@@ -100,7 +104,11 @@ describe('what was new at a look', () => {
   const seenBefore = () => store.useMemoryBadges.getState().seenBefore.p ?? null;
 
   it('stays known while the memories show, over new reads, and goes with them', async () => {
-    const release = store.memorySeen.acquire({ projectId: 'p', projectPath: '/p' });
+    const release = store.memorySeen.acquire({
+      projectId: 'p',
+      projectPath: '/p',
+      surface: 'task',
+    });
     await settle();
     expect(seenBefore()).toBe(100);
 
@@ -114,7 +122,7 @@ describe('what was new at a look', () => {
     release();
     await settle();
     expect(seenBefore()).toBeNull();
-    stops.push(store.memorySeen.acquire({ projectId: 'p', projectPath: '/p' }));
+    stops.push(store.memorySeen.acquire({ projectId: 'p', projectPath: '/p', surface: 'task' }));
     await settle();
     expect(seenBefore()).toBe(200);
   });

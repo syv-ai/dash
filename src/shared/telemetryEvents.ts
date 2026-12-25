@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import type { PrProvider } from './pr';
+import { HIDEABLE_TABS } from './sidebarTabs';
 import { countBucket } from './telemetryBuckets';
 
 /** A count the renderer reports, bucketed in main so its exact value never leaves there. */
@@ -17,6 +18,12 @@ export const RENDERER_EVENTS = {
   terminal_drawer_opened: z.strictObject({}),
   task_finder_opened: z.strictObject({}),
   sidebar_mode_changed: z.strictObject({ mode: z.enum(['rail', 'narrow', 'expanded']) }),
+  sidebar_tab_shown: z.strictObject({ tab: z.enum(['files', ...HIDEABLE_TABS]) }),
+  sidebar_tab_hidden: z.strictObject({
+    tab: z.enum(HIDEABLE_TABS),
+    level: z.enum(['task', 'project', 'app']),
+  }),
+  memory_opened: z.strictObject({ surface: z.enum(['task', 'project', 'new_button']) }),
   pr_opened: z.strictObject({ provider }),
   branch_merged: z.strictObject({ provider }),
   memory_warning_acted: z.strictObject({

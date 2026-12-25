@@ -73,3 +73,11 @@ export function memoryBucket(bytes: number): (typeof MEMORY_BUCKETS)[number] {
   if (gb < 32) return '16_32gb';
   return 'gt_32gb';
 }
+
+export const WINDOW_BUCKETS = ['cleared', '100k_200k', 'gt_200k'] as const;
+
+/** An auto-compact window in tokens, of which Claude Code takes 100k or more; none is a cleared one. */
+export function windowBucket(tokens: number | undefined): (typeof WINDOW_BUCKETS)[number] {
+  if (tokens === undefined) return 'cleared';
+  return tokens <= 200_000 ? '100k_200k' : 'gt_200k';
+}

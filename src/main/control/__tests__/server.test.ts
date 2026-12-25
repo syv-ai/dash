@@ -6,7 +6,13 @@ import * as path from 'path';
 import { z } from 'zod';
 import { setFaultSink } from '@shared/caught';
 import { ControlServer } from '../server';
-import { ControlError, createRegistry, defineCapability, type StreamSink } from '../registry';
+import {
+  ControlError,
+  createRegistry,
+  defineCapability,
+  type RegistryHooks,
+  type StreamSink,
+} from '../registry';
 import { initTokens, tokenFor } from '../tokens';
 import { controlPaths } from '../paths';
 import { fakeLookups, makeProject, makeTask } from './fixtures';
@@ -24,6 +30,7 @@ let allowOnAsk: boolean;
 /** The running feed.follow stream, while one runs. */
 let feed: StreamSink | null;
 let feedEnded: boolean;
+const onFailure = vi.fn<NonNullable<RegistryHooks['onFailure']>>();
 
 beforeEach(async () => {
   userData = fs.mkdtempSync(path.join(os.tmpdir(), 'dash-control-'));
@@ -33,6 +40,7 @@ beforeEach(async () => {
       [makeProject({ id: 'pA' })],
       [makeTask({ id: taskId, projectId: 'pA', dashAccess: true })],
     ),
+    { onFailure: onFailure.mockReset() },
   );
   registry.register(
     defineCapability({
@@ -156,6 +164,40 @@ describe('ControlServer', () => {
 
     const asTaskRes = await call({ name: 'echo.say', input: { text: 'x' } }, authHeaders(asTask));
     expect(asTaskRes.status).toBe(200);
+  });
+
+  it('counts each call that got no result, by command and kind of answer, on either way in', async () => {
+    const cli = (...argv: string[]) => {
+      const form = new URLSearchParams([['cwd', '/'], ...argv.map((word) => ['argv', word])]);
+      return fetch(`http://127.0.0.1:${port}/v1/cli`, {
+        method: 'POST',
+        headers: { ...authHeaders(), Accept: 'application/x-ndjson' },
+        body: form,
+      });
+    };
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const failed = async (run: () => Promise<unknown>) => {
+      onFailure.mockClear();
+      await run();
+      return onFailure.mock.calls;
+    };
+    const say = (input: unknown) => call({ name: 'echo.say', input });
+    expect(await failed(() => say({ text: 'hi' }))).toEqual([]);
+    expect(await failed(() => say({}))).toEqual([['echo.say', 'usage', 'orchestrator']]);
+    expect(await failed(() => call({ name: '/my/secret', input: {} }))).toEqual([
+      ['unknown', 'not_found', 'orchestrator'],
+    ]);
+    const breaks = (how: string) => failed(() => cli('echo', 'break', '--how', how));
+    expect(await breaks('refusal')).toEqual([['echo.break', 'refused', 'orchestrator']]);
+    expect(await breaks('bug')).toEqual([['echo.break', 'error', 'orchestrator']]);
+    expect(await failed(() => cli('echo', 'say', '--txet', 'hi'))).toEqual([
+      ['echo.say', 'usage', 'orchestrator'],
+    ]);
+    expect(await failed(() => cli('ehco', 'say'))).toEqual([['unknown', 'usage', 'orchestrator']]);
+    // Asked for the list of commands, not a command gone wrong.
+    expect(await failed(() => cli())).toEqual([]);
+    expect(await failed(() => cli('echo', 'say', '--help'))).toEqual([]);
+    vi.mocked(console.error).mockRestore();
   });
 
   it('lists capabilities', async () => {

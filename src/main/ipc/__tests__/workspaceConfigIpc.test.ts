@@ -14,6 +14,8 @@ vi.mock('@main/db', () => ({
     getProjectAt: (path: string) => (path === '/p' ? { id: 'p1', path } : undefined),
   },
 }));
+const capture = vi.hoisted(() => vi.fn());
+vi.mock('@main/services/telemetry', () => ({ telemetryService: { capture } }));
 vi.mock('@main/services/projects', () => m);
 
 import { ipcMain } from 'electron';
@@ -29,6 +31,7 @@ const notFound = { success: false, code: 'NOT_FOUND' };
 
 beforeAll(() => registerWorkspaceConfigIpc());
 beforeEach(() => {
+  capture.mockClear();
   for (const fn of Object.values(m)) fn.mockReset();
   m.saveLocalConfig.mockResolvedValue(undefined);
 });
@@ -54,6 +57,20 @@ describe("workspace config answers only for one of Dash's projects", () => {
     const own = { session: { autoCompactWindow: 600_000 } };
     await invoke('workspaceConfig:writeLocal', { projectPath: '/p', config: own });
     expect(m.saveLocalConfig).toHaveBeenCalledWith('/p', own);
+  });
+
+  it('counts an auto-compact window the person sets or clears, in a bucket', async () => {
+    const write = (config: unknown) =>
+      invoke('workspaceConfig:writeLocal', { projectPath: '/p', config });
+    await write({ sidebarTabs: { prs: 'hide' } });
+    await write({ session: { autoCompactWindow: 600_000 } });
+    await write({ session: { autoCompactWindow: undefined } });
+    m.saveLocalConfig.mockRejectedValueOnce(new Error('EACCES'));
+    await write({ session: { autoCompactWindow: 150_000 } });
+    expect(capture.mock.calls).toEqual([
+      ['auto_compact_window_set', { window_bucket: 'gt_200k' }],
+      ['auto_compact_window_set', { window_bucket: 'cleared' }],
+    ]);
   });
 
   it('writes nothing into any other folder', async () => {

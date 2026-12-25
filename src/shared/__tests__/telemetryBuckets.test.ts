@@ -5,6 +5,7 @@ import {
   durationBucket,
   memoryBucket,
   minutesBucket,
+  windowBucket,
 } from '../telemetryBuckets';
 
 describe('bootBucket', () => {
@@ -84,5 +85,16 @@ describe('memoryBucket', () => {
     [40 * GB, 'gt_32gb'],
   ])('%i bytes → %s', (b, bucket) => {
     expect(memoryBucket(b)).toBe(bucket);
+  });
+});
+
+describe('windowBucket', () => {
+  it.each([
+    [undefined, 'cleared'],
+    [100_000, '100k_200k'],
+    [200_000, '100k_200k'],
+    [200_001, 'gt_200k'],
+  ])('%s tokens → %s', (tokens, bucket) => {
+    expect(windowBucket(tokens)).toBe(bucket);
   });
 });

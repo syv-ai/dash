@@ -361,7 +361,11 @@ export async function createTask(
   if (input.kind === 'worktree-new-branch' && input.pushRemote && worktreeInfo) {
     worktreeService.publishBranch(worktreeInfo.path, worktreeInfo.branch, ghIssueNumbers);
   }
-  telemetryService.capture('task_created', { kind: input.kind, source: opts.source });
+  telemetryService.capture('task_created', {
+    kind: input.kind,
+    source: opts.source,
+    from_issue: ghItems.length + adoItems.length > 0,
+  });
   taskEvents.emitCreated(task.id);
   postBranchComments(project, task, ghIssueNumbers, adoItems);
 

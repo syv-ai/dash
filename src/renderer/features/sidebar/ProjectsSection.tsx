@@ -53,7 +53,7 @@ import {
   tokenRollup,
   useProjects,
 } from '@renderer/state/projects';
-import { storage } from '@renderer/platform';
+import { storage, track } from '@renderer/platform';
 import { OPEN_PROJECTS } from './openProjects';
 import { useSessions } from './sessions';
 
@@ -213,7 +213,10 @@ export function ProjectsSection() {
                   tip={newMemoriesLabel(newMemoryCounts[project.id] ?? 0)}
                   label={newMemoriesLabel(newMemoryCounts[project.id] ?? 0)}
                   tone="neutral"
-                  onClick={() => void showProjectMemory(project.id)}
+                  onClick={() => {
+                    track('memory_opened', { surface: 'new_button' });
+                    void showProjectMemory(project.id);
+                  }}
                 >
                   {newMemoryCounts[project.id]}
                 </RowMarkButton>

@@ -163,6 +163,7 @@ describe('dashctl argv', () => {
     const registry = {
       listFor: () => commands,
       projectsFor: () => projects,
+      noteFailure: () => {},
       call: async (_caller: unknown, name: string, input: unknown) => {
         calls.push([name, input]);
         return [];

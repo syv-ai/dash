@@ -161,7 +161,8 @@ function coerce(prop: string, schema: PropSchema, value: string | true): unknown
 const isHelp = (word: string) => word === '--help' || word === '-h';
 
 type Parsed =
-  | { kind: 'usage'; text: string }
+  /** `command`: the capability it was a wrong call of, null for none; absent for a bare `dashctl`. */
+  | { kind: 'usage'; text: string; command?: string | null }
   | { kind: 'help'; text: string }
   | { kind: 'stdin' }
   | { kind: 'call'; name: string; input: Record<string, unknown> };
@@ -189,7 +190,11 @@ export function resolveArgv(
     const inNs = commands.filter((x) => words(x.name)[0] === ns);
     const known = (inNs.length ? inNs : commands).map(commandLine);
     const what = verb ? `${ns} ${verb}` : ns;
-    return { kind: 'usage', text: `dashctl: no command ${what}\n\n${known.join('\n')}` };
+    return {
+      kind: 'usage',
+      command: null,
+      text: `dashctl: no command ${what}\n\n${known.join('\n')}`,
+    };
   }
   const rest = argv.slice(words(c.name).length);
   try {
@@ -300,6 +305,7 @@ export function resolveArgv(
     if (rest.some(isHelp)) return { kind: 'help', text: helpText(c) };
     return {
       kind: 'usage',
+      command: c.name,
       text: `dashctl ${words(c.name).join(' ')}: ${err.message}\nusage: ${commandLine(c)}`,
     };
   }
@@ -342,7 +348,7 @@ export interface CliRequest {
 
 /** Answer one `dashctl` run for the caller. */
 export async function runCli(
-  registry: Pick<Registry, 'listFor' | 'call' | 'projectsFor'>,
+  registry: Pick<Registry, 'listFor' | 'call' | 'projectsFor' | 'noteFailure'>,
   caller: Caller,
   { argv, stdin, cwd, build, stream }: CliRequest,
   deps: CliDeps,
@@ -361,6 +367,7 @@ export async function runCli(
   );
   switch (parsed.kind) {
     case 'usage':
+      if (parsed.command !== undefined) registry.noteFailure(caller, parsed.command, 400);
       return { status: 400, text: parsed.text };
     case 'help':
       return { status: 200, text: parsed.text };
@@ -370,6 +377,7 @@ export async function runCli(
   const label = `dashctl ${words(parsed.name).join(' ')}`;
   if (!stream && commands.find((c) => c.name === parsed.name)?.stream) {
     // A dashctl copied from an older Dash buffers the answer, and a stream never ends.
+    registry.noteFailure(caller, parsed.name, 422);
     return {
       status: 422,
       text: `${label}: this dashctl is too old to print a stream; use the one Dash writes on launch (its path is in Dash's settings)`,

@@ -100,7 +100,14 @@ async function startDash() {
   const { taskSessionService: sessions, forgetSessionTask } = await import('../index');
   const { START_DEADLINE_MS } = await import('../TaskSessionService');
   sessions.connect({ sessionAccess: () => null, taskListChanged: () => {} });
-  return { db, sessions, forgetSessionTask, START_DEADLINE_MS };
+  const { telemetryService } = await import('@main/services/telemetry');
+  const capture = vi.spyOn(telemetryService, 'capture').mockReturnValue(true);
+  /** How each carry-over this run counted ended. */
+  const carried = () =>
+    capture.mock.calls
+      .filter(([event]) => event === 'scratchpad_carried')
+      .map(([, properties]) => (properties as { outcome: string }).outcome);
+  return { db, sessions, forgetSessionTask, START_DEADLINE_MS, carried };
 }
 
 const scratch = (...file: string[]) =>
@@ -342,6 +349,18 @@ describe("a session's scratch files over a restart", () => {
     expect(read(scratch('handoff.md'))).toBe('read me');
   });
 
+  it('are counted once as kept, and as lost when nothing is left to give back', async () => {
+    await restart();
+    await delivered();
+    await vi.waitFor(() => expect(dash.carried()).toEqual(['kept']));
+    before['--bg'] = () => fs.rmSync(kept(), { recursive: true });
+    await restart();
+    await vi.waitFor(() => expect(dash.carried()).toEqual(['kept', 'lost']));
+    before = {};
+    await dash.sessions.start(taskId);
+    expect(dash.carried()).toEqual(['kept', 'lost']);
+  });
+
   it('an empty folder sets nothing aside', async () => {
     fs.rmSync(scratch('handoff.md'));
     fs.rmSync(scratch('notes'), { recursive: true });
@@ -510,6 +529,7 @@ describe('scratch files when a restart is cut short', () => {
     await dash.sessions.start(taskId);
     await vi.waitFor(() => expect(read(scratch('older.md'))).toBe('older'));
     expect(aside()).toEqual(['2-bbbbbbbb']);
+    await vi.waitFor(() => expect(dash.carried()).toEqual(['waited']));
   });
 
   it("reach the next job though another user's unreadable folder among them cannot", async () => {

@@ -23,6 +23,7 @@ import { claudeVersionFor } from '@main/claudeContract/claudeVersions';
 import { UsageLedger, type UsageLedgerState } from './usageLedger';
 import {
   checkedProperties,
+  dailyKey,
   installedUpdate,
   type TelemetryEvent,
   type TelemetryEventArgs,
@@ -44,9 +45,8 @@ const SNAPSHOT_DELAY_MS = 5 * 60_000;
 interface TelemetryConfig {
   instanceId: string;
   enabled: boolean;
-  lastActiveDate: string | null;
-  /** The day `usage_snapshot` last went (UTC date). */
-  lastSnapshotDate?: string | null;
+  /** The events of a day that go once in it, by `dailyKey` (UTC date). */
+  sentToday?: { date: string; keys: string[] };
   /** Active minutes and peak busy sessions (UsageLedger), saved as they change. */
   usage?: UsageLedgerState;
   /** The Dash version of the last launch, for `app_update_installed`. */
@@ -113,8 +113,6 @@ export class TelemetryService {
   private liveSessions = 0;
   /** `app_started` waits for the first window (`captureStarted`). */
   private startPending = false;
-  /** `captureDaily` keys sent, by day. */
-  private readonly dailySent = new Set<string>();
   /** One report per error an hour, 30 in all: with no message in it, a repeat says nothing new. */
   private readonly exceptions = new ErrorThrottle({ windowMs: 60 * 60_000, maxPerHour: 30 });
   /** Apart from `exceptions`, so calls that are refused don't use up the faults' hour. */
@@ -159,8 +157,9 @@ export class TelemetryService {
     }
   }
 
-  /** Queue an event; true when it was queued (telemetry on). One off its schema
-   *  is a fault of Dash's, told with telemetry off too, and isn't sent. */
+  /** Queue an event; true when it was queued (telemetry on, and one that goes once
+   *  a day not sent in this one). One off its schema is a fault of Dash's,
+   *  told with telemetry off too, and isn't sent. */
   capture<E extends TelemetryEventName>(event: E, ...[properties]: TelemetryEventArgs<E>): boolean {
     try {
       const checked = checkedProperties(event, properties ?? {});
@@ -169,11 +168,19 @@ export class TelemetryService {
         return false;
       }
       if (!this.client || !this.config || !this.isEnabled()) return false;
+      const daily = dailyKey(event, checked.sent);
+      const date = today();
+      const keys = this.config.sentToday?.date === date ? this.config.sentToday.keys : [];
+      if (daily && keys.includes(daily)) return false;
       this.client.capture({
         distinctId: this.config.instanceId,
         event,
         properties: { ...this.getBaseProperties(), ...checked.sent },
       });
+      if (daily) {
+        this.config.sentToday = { date, keys: [...keys, daily] };
+        this.writeConfig(this.config);
+      }
       return true;
     } catch (err) {
       unsent(err);
@@ -239,19 +246,6 @@ export class TelemetryService {
     if (!this.startPending) return;
     this.startPending = false;
     this.capture('app_started', { boot_duration_bucket: bootBucket(bootMs) });
-  }
-
-  /** At most once a day per `key` (in memory: a restart may send it again). */
-  captureDaily<E extends TelemetryEventName>(
-    key: string,
-    event: E,
-    ...properties: TelemetryEventArgs<E>
-  ): boolean {
-    const dayKey = `${today()}:${key}`;
-    if (this.dailySent.has(dayKey)) return false;
-    const sent = this.capture(event, ...properties);
-    if (sent) this.dailySent.add(dayKey);
-    return sent;
   }
 
   /** An IPC handler that answered with a failure: its channel and error code, no message. */
@@ -428,7 +422,6 @@ export class TelemetryService {
       instanceId: crypto.randomUUID(),
       // A dev run (its own Dash-dev folder) sends nothing unless turned on.
       enabled: this.isPackaged(),
-      lastActiveDate: null,
     };
     this.writeConfig(config);
     return config;
@@ -456,30 +449,23 @@ export class TelemetryService {
     };
   }
 
-  /** The first check of a day. `active_minutes_bucket` is the last closed
-   *  day's, read from the saved ledger, so a day that ended in a crash counts. */
+  /** `active_minutes_bucket` is the last closed day's, read from the saved
+   *  ledger, so a day that ended in a crash counts. */
   private checkDailyActiveUser(): void {
-    if (!this.config) return;
     const date = today();
-    if (this.config.lastActiveDate === date) return;
-
-    this.config.lastActiveDate = date;
     this.usage.rollTo(date);
-    this.saveUsage();
-
     const closed = this.usage.finished;
-    this.capture('daily_active_user', {
+    const sent = this.capture('daily_active_user', {
       date,
       ...(closed ? { active_minutes_bucket: minutesBucket(closed.activeMinutes) } : {}),
     });
+    if (sent) this.saveUsage();
   }
 
-  /** At most once a day: what Dash holds now and the last closed day's peak of busy sessions. */
+  /** What Dash holds now, and the last closed day's peak of busy sessions. */
   private checkUsageSnapshot(): void {
     try {
-      if (!this.config || !this.usageSource) return;
-      const date = today();
-      if (this.config.lastSnapshotDate === date) return;
+      if (!this.usageSource) return;
       const { projects, openTasks } = this.usageSource.counts();
       const closed = this.usage.finished;
       const sent = this.capture('usage_snapshot', {
@@ -489,7 +475,6 @@ export class TelemetryService {
         ...(closed ? { peak_busy_sessions: countBucket(closed.peakBusy) } : {}),
       });
       if (!sent) return;
-      this.config.lastSnapshotDate = date;
       this.usage.clearFinished();
       this.saveUsage();
     } catch (err) {

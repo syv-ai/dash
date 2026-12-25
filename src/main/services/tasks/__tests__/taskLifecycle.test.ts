@@ -1,6 +1,6 @@
 import type { LeftBehind } from '@shared/systemHealth';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import type { CreateTaskInput, Project, Task } from '@shared/types';
+import type { CreateTaskInput, LinkedItem, Project, Task } from '@shared/types';
 
 vi.mock('electron', () => ({ BrowserWindow: { getAllWindows: () => [] } }));
 
@@ -442,11 +442,14 @@ describe('createTask', () => {
     expect(initialPrompts[task.id]).toBeUndefined();
   });
 
-  it('reports the source in telemetry', async () => {
+  it('counts where the task came from, and whether from an issue', async () => {
     await createTask(newBranchInput(), { startSession: false, source: 'api' });
-    expect(captured).toContainEqual([
-      'task_created',
-      { kind: 'worktree-new-branch', source: 'api' },
+    const issue = { provider: 'github', id: 7, title: 'x', url: 'x' } as LinkedItem;
+    await createTask(newBranchInput({ linkedItems: [issue] }), UI);
+    const kind = 'worktree-new-branch';
+    expect(captured.filter(([event]) => event === 'task_created')).toEqual([
+      ['task_created', { kind, source: 'api', from_issue: false }],
+      ['task_created', { kind, source: 'ui', from_issue: true }],
     ]);
   });
 

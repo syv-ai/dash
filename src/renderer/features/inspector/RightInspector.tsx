@@ -265,6 +265,15 @@ export function RightInspector({
   const { review, openFile, pickTab, syncLinks } = nav;
   const { mode } = review;
   const reviewing = mode !== null;
+  // Review mode's tabs are its own, whatever they share a name with.
+  const tabOnShow = railed || reviewing || !isNormalView(sidebarView) ? null : sidebarView;
+  useSettledReport<NormalView | null>(
+    tabOnShow,
+    (tab) => {
+      if (tab) track('sidebar_tab_shown', { tab });
+    },
+    { baseline: null },
+  );
   const tally = useReviewTally(task.id, review.review);
 
   // The collapsed sidebar's rail: the pick, then show.

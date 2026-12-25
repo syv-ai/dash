@@ -145,7 +145,13 @@ describe('TelemetryService properties', () => {
 
   it('keeps the properties call sites send (they were dropped by the allowlist)', () => {
     const t = packaged();
-    expect(t.capture('task_created', { kind: 'worktree-new-branch', source: 'ui' })).toBe(true);
+    expect(
+      t.capture('task_created', {
+        kind: 'worktree-new-branch',
+        source: 'ui',
+        from_issue: false,
+      }),
+    ).toBe(true);
     expect(props()).toMatchObject({ kind: 'worktree-new-branch', source: 'ui' });
   });
 
@@ -162,10 +168,13 @@ describe('TelemetryService properties', () => {
   }
 
   it.each([
-    ['a value that is no member of its enum', { kind: 'canary', source: 'ui' }],
-    ['a property the event does not have', { kind: 'in-place-no-git', source: 'ui', canary: 1 }],
+    ['a value that is no member of its enum', { kind: 'canary', source: 'ui', from_issue: false }],
+    [
+      'a property the event does not have',
+      { kind: 'in-place-no-git', source: 'ui', from_issue: false, canary: 1 },
+    ],
     ['a property that is missing', { kind: 'in-place-no-git' }],
-    ['an object for a value', { kind: { canary: 'canary' }, source: 'ui' }],
+    ['an object for a value', { kind: { canary: 'canary' }, source: 'ui', from_issue: false }],
   ])('sends no event with %s, and reports it without the value', (_what, given) => {
     const t = packaged();
     const { faults, log } = faultsOf(() =>
@@ -210,16 +219,48 @@ describe('app_started', () => {
   });
 });
 
-describe('captureDaily', () => {
-  it('sends an event once a day per key', () => {
-    writeConfig(true);
-    env.isPackaged = true;
+describe('an event sent once a day', () => {
+  function run() {
     const telemetry = service();
     telemetry.initialize();
-    const props = { command: 'tasks.list', source: 'task' } as const;
-    expect(telemetry.captureDaily('a', 'dashctl_called', props)).toBe(true);
-    expect(telemetry.captureDaily('a', 'dashctl_called', props)).toBe(false);
-    expect(telemetry.captureDaily('b', 'dashctl_called', props)).toBe(true);
+    return telemetry;
+  }
+  beforeEach(() => writeConfig(true));
+
+  it('goes once per command and kind of failure, over a restart too, until the next day', () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: Date.UTC(2026, 0, 2, 12) });
+    try {
+      const failed = (telemetry: TelemetryService, command: string, status: 'usage' | 'refused') =>
+        telemetry.capture('dashctl_failed', { command, status, source: 'task' });
+      const first = run();
+      expect(failed(first, 'tasks.list', 'usage')).toBe(true);
+      expect(failed(first, 'tasks.list', 'usage')).toBe(false);
+      expect(failed(first, 'tasks.list', 'refused')).toBe(true);
+      expect(failed(first, 'unknown', 'usage')).toBe(true);
+      expect(failed(run(), 'tasks.list', 'usage')).toBe(false);
+      vi.setSystemTime(Date.UTC(2026, 0, 3, 0, 1));
+      expect(failed(run(), 'tasks.list', 'usage')).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('is kept on disk by names of the code alone', () => {
+    const telemetry = run();
+    telemetry.capture('dashctl_called', { command: 'tasks.list', source: 'task' });
+    telemetry.capture('memory_opened', { surface: 'project' });
+    expect(configOnDisk().sentToday).toEqual({
+      date: new Date().toISOString().slice(0, 10),
+      keys: ['daily_active_user', 'dashctl_called tasks.list task', 'memory_opened project'],
+    });
+  });
+
+  it('is not taken for sent while telemetry is off', () => {
+    const telemetry = run();
+    telemetry.setEnabled(false);
+    expect(telemetry.capture('memory_opened', { surface: 'task' })).toBe(false);
+    telemetry.setEnabled(true);
+    expect(telemetry.capture('memory_opened', { surface: 'task' })).toBe(true);
   });
 });
 
@@ -679,7 +720,6 @@ describe('app_update_installed', () => {
       JSON.stringify({
         instanceId: 'test',
         enabled: true,
-        lastActiveDate: null,
         lastVersion: '0.0.0-old',
       }),
     );
@@ -754,7 +794,6 @@ describe('daily usage', () => {
       JSON.stringify({
         instanceId: 'test',
         enabled: true,
-        lastActiveDate: '2026-01-01',
         // Left by a run that crashed: no clean quit, the minutes still count.
         usage: { current: { date: '2026-01-01', activeMinutes: 75, peakBusy: 3 }, finished: null },
       }),
@@ -778,7 +817,6 @@ describe('daily usage', () => {
         JSON.stringify({
           instanceId: 'test',
           enabled: true,
-          lastActiveDate: null,
           usage: { current: { date: '2026-01-01', activeMinutes: 5, peakBusy: 4 }, finished: null },
         }),
       );
@@ -939,7 +977,7 @@ describe('opt-outs that win', () => {
   it("a real-data run sends nothing and leaves the installed app's config alone", () => {
     writeFileSync(
       path.join(env.userData, 'telemetry.json'),
-      JSON.stringify({ instanceId: 'test', enabled: true, lastActiveDate: null, lastVersion: 'x' }),
+      JSON.stringify({ instanceId: 'test', enabled: true, lastVersion: 'x' }),
     );
     env.isPackaged = true;
     env.realData = 'on';

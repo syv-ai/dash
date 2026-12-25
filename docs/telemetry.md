@@ -8,6 +8,7 @@ The source of truth for what Dash sends to PostHog. Change this file in the same
 - **Shape and counts, never content.** No prompts, code, file names, paths, branch or repo names, tool input, error text from Claude Code. Durations are coarse buckets. No event carries free text: an error's message never leaves the process (see Errors).
 - **One schema per event.** `EVENTS` (`telemetryEvent.ts`, `RENDERER_EVENTS` among them) holds each event with all it may carry. The type-check holds a capture call to it, and `capture` checks it again at run time. An event off its schema (a wrong value, a property missing or unknown) isn't sent: it is a fault of Dash's, reported under the event's name and logged with which property was off, never its value. `before_send` lets out no property the event's schema doesn't have.
 - **No free text.** A property is an enum, a boolean, a number or a bucket. What no list can hold has a shape without room for words: Dash's and Claude Code's versions, the date, an updater error's code, a drift's field path. A name only a higher module can list (an IPC channel, a control API command, a language server) is one that module has registered (`registerNames`).
+- **Once a day.** `DAILY` (`telemetryEvent.ts`) names the events sent at most once a UTC day, and the properties that tell one from another. `capture` keeps what it sent today in `telemetry.json` (`sentToday`), over restarts, by the event's name and those properties' values: enum members and registered names, nothing else.
 - **Opt-out wins.** Settings → Telemetry → "Send anonymous usage data" (`telemetry.json` in userData) and `TELEMETRY_ENABLED=false` turn everything off.
 - **Nothing from dev or tests.** An unpackaged run sends nothing whatever its `telemetry.json` says. To try telemetry out in one, run a server of your own and name it: `TELEMETRY_ENABLED=true TELEMETRY_HOST=http://127.0.0.1:<port>`. The run sends to that host only, and nothing without one, so no dev run reaches the real project by mistake. The packaged app ignores `TELEMETRY_HOST`. Tests mock `posthog-node`.
 - **Names.** `object_action`, lower snake case, past tense (`task_created`, `turn_completed`). A few older names predate the rule and stay for continuity (`app_started`, `daily_active_user`, `terminal_started`).
@@ -55,29 +56,31 @@ The source of truth for what Dash sends to PostHog. Change this file in the same
 
 ### Projects and tasks
 
-| Event                                                                      | When                                | Properties                                                                           |
-| -------------------------------------------------------------------------- | ----------------------------------- | ------------------------------------------------------------------------------------ |
-| `project_added`                                                            | a project is added                  | `source` (`ui`, `api`)                                                               |
-| `project_archived` / `_restored` / `_deleted`                              | lifecycle                           |                                                                                      |
-| `task_created`                                                             | a task is created                   | `kind`, `source` (`ui`, `api`, `builtin`: Dash's orchestrator, once per data folder) |
-| `task_archived` / `_restored` / `_deleted`                                 | lifecycle                           |                                                                                      |
-| `worktree_created`, `worktree_created_existing_branch`, `worktree_removed` | git worktree lifecycle              |                                                                                      |
-| `session_adopted`                                                          | a supervisor session becomes a task |                                                                                      |
+| Event                                                                      | When                                | Properties                                                                                                                                            |
+| -------------------------------------------------------------------------- | ----------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `project_added`                                                            | a project is added                  | `source` (`ui`, `api`)                                                                                                                                |
+| `project_archived` / `_restored` / `_deleted`                              | lifecycle                           |                                                                                                                                                       |
+| `task_created`                                                             | a task is created                   | `kind`, `source` (`ui`, `api`, `builtin`: Dash's orchestrator, once per data folder), `from_issue` (it has a linked issue or work item as it is made) |
+| `task_archived` / `_restored` / `_deleted`                                 | lifecycle                           |                                                                                                                                                       |
+| `worktree_created`, `worktree_created_existing_branch`, `worktree_removed` | git worktree lifecycle              |                                                                                                                                                       |
+| `session_adopted`                                                          | a supervisor session becomes a task |                                                                                                                                                       |
 
 ### Sessions and turns
 
-| Event                | When                                                                  | Properties                                                                     |
-| -------------------- | --------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
-| `session_started`    | a task's Claude Code session is dispatched (`claude --bg`)            | `resumed`, `model` (alias), `permission_mode`, `extra_flags`, `effort`         |
-| `session_woken`      | a sleeping session is respawned                                       |                                                                                |
-| `session_reloaded`   | a running session is respawned in place to take a newer settings file |                                                                                |
-| `session_slept`      | a session is stopped (sleep)                                          | `reason` (`manual`, `auto_sleep`, `task_archived`, `project_archived`, `quit`) |
-| `session_restarted`  | a session is re-dispatched (env change, update restart)               |                                                                                |
-| `terminal_started`   | a task pane attaches to its session                                   |                                                                                |
-| `turn_completed`     | a turn ends (busy → idle/stopped), from ActivityMonitor               | `duration_bucket`, `interrupted`, `tool_call_bucket`, `subagent_used`          |
-| `turn_failed`        | a turn ends in an error                                               | `error_type` (StopFailure's `error`, or `supervisor`)                          |
-| `wait_ended`         | a wait on the user (permission, question, elicitation) ends           | `duration_bucket`, `kind`                                                      |
-| `first_turn_started` | a task created this run starts its first turn                         | `duration_bucket` (since the task was created)                                 |
+| Event                     | When                                                                                                         | Properties                                                                     |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------ |
+| `session_started`         | a task's Claude Code session is dispatched (`claude --bg`)                                                   | `resumed`, `model` (alias), `permission_mode`, `extra_flags`, `effort`         |
+| `session_woken`           | a sleeping session is respawned                                                                              |                                                                                |
+| `session_reloaded`        | a running session is respawned in place to take a newer settings file                                        |                                                                                |
+| `session_slept`           | a session is stopped (sleep)                                                                                 | `reason` (`manual`, `auto_sleep`, `task_archived`, `project_archived`, `quit`) |
+| `session_restarted`       | a session is re-dispatched (env change, update restart)                                                      |                                                                                |
+| `terminal_started`        | a task pane attaches to its session                                                                          |                                                                                |
+| `scratchpad_carried`      | the scratch files a restart set aside are put in the job that follows, or a start tries it again             | `outcome` (`kept`, `waited`, `lost`)                                           |
+| `remote_control_restored` | a session started, woken or reloaded with remote control on has settled whether it is linked, once per start | `outcome` (`reconnected`, `off_by_person`, `lost`)                             |
+| `turn_completed`          | a turn ends (busy → idle/stopped), from ActivityMonitor                                                      | `duration_bucket`, `interrupted`, `tool_call_bucket`, `subagent_used`          |
+| `turn_failed`             | a turn ends in an error                                                                                      | `error_type` (StopFailure's `error`, or `supervisor`)                          |
+| `wait_ended`              | a wait on the user (permission, question, elicitation) ends                                                  | `duration_bucket`, `kind`                                                      |
+| `first_turn_started`      | a task created this run starts its first turn                                                                | `duration_bucket` (since the task was created)                                 |
 
 `duration_bucket` is one of `lt_10s`, `10s_1m`, `1m_5m`, `5m_15m`, `15m_1h`, `gt_1h`.
 
@@ -86,6 +89,8 @@ The source of truth for what Dash sends to PostHog. Change this file in the same
 - `session_slept.reason`: `manual` (Put to sleep, Sleep idle tasks), `auto_sleep` (Settings → System health → Sleep idle sessions), `task_archived`, `project_archived` (each live session in it), `quit` (with "Stop sessions on quit" on). Claude Code's own idle stop isn't Dash's to see.
 - `session_started.effort`: the task's effort (`low`, `medium`, `high`, `xhigh`, `max`, `ultracode`), else Settings → Claude's default effort, else `default`.
 - `session_started.extra_flags`: the flag names in the task's Extra arguments, sorted and comma-joined (`--add-dir,--chrome`), `''` for none. Only names Dash knows (`shared/extraArgs.ts`); any other is `other`. Never their values: those can be paths or prompts.
+- `scratchpad_carried` answers whether the carry-over holds, on Windows first. `kept`: all the files are in the new job. `waited`: some couldn't be moved and wait for the task's next start; counted once a run until they arrive or another restart sets more aside. `lost`: files this run set aside are no longer there to give back. A set-aside that fails refuses the restart, so there is no carry-over to count: that is an error report.
+- `remote_control_restored` answers whether remote control survives a restart. `reconnected`: the new process is linked. `off_by_person`: the person turned it off meanwhile. `lost`: the process said it failed, never connected in its first minute, or lost the link with no word why (`judgeRemoteControl`).
 - `terminal_started` lost its `source` (always `direct`): main can't tell a first open from a re-attach or a restore.
 
 ### Review and editor
@@ -112,18 +117,32 @@ Dash doesn't open PRs itself (the agent or the user does, with `gh` or on the fo
 
 ### Feature use
 
-| Event                    | When                                                                                     | Properties                                                                    |
-| ------------------------ | ---------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
-| `project_switched`       | the active project changes to another one (renderer)                                     |                                                                               |
-| `sidebar_mode_changed`   | the task sidebar settles (1 s) in another state (renderer)                               | `mode` (`rail`, `narrow`, `expanded`)                                         |
-| `terminal_drawer_opened` | the task sidebar's terminal drawer opens (renderer)                                      |                                                                               |
-| `task_finder_opened`     | the task finder (⌘K) opens (renderer)                                                    |                                                                               |
-| `dashctl_called`         | a control API call to a capability the caller may use, once per command and caller a day | `command` (the capability, `tasks.create`), `source` (`task`, `orchestrator`) |
-| `lsp_failed`             | a language server gives up after its restarts                                            | `language_id` (`typescript`, `python`, `go`, `rust`)                          |
+| Event                     | When                                                                                                                                                        | Properties                                                                                                                       |
+| ------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| `project_switched`        | the active project changes to another one (renderer)                                                                                                        |                                                                                                                                  |
+| `sidebar_mode_changed`    | the task sidebar settles (1 s) in another state (renderer)                                                                                                  | `mode` (`rail`, `narrow`, `expanded`)                                                                                            |
+| `terminal_drawer_opened`  | the task sidebar's terminal drawer opens (renderer)                                                                                                         |                                                                                                                                  |
+| `task_finder_opened`      | the task finder (⌘K) opens (renderer)                                                                                                                       |                                                                                                                                  |
+| `sidebar_tab_shown`       | a task sidebar tab has been on show for a second, normal mode's alone, once per tab a day (renderer)                                                        | `tab` (`files`, `history`, `agent`, `issues`, `prs`)                                                                             |
+| `sidebar_tab_hidden`      | the person hides a tab: in a task's Details, a project's settings (as they are saved) or Settings (renderer)                                                | `tab` (never `files`), `level` (`task`, `project`, `app`)                                                                        |
+| `memory_opened`           | the Memory view opens in a task's Agent tab or on the project's page, or a project row's "new memories" count is clicked, once per surface a day (renderer) | `surface` (`task`, `project`, `new_button`)                                                                                      |
+| `auto_compact_window_set` | Project settings → Just for you saves a changed auto-compact window; not one `dashctl` sets                                                                 | `window_bucket` (`cleared`, `100k_200k`, `gt_200k`)                                                                              |
+| `dashctl_called`          | a control API call to a capability the caller may use, once per command and caller a day                                                                    | `command` (the capability, `tasks.create`), `source` (`task`, `orchestrator`)                                                    |
+| `dashctl_failed`          | a control API call gets no result, once per command and kind of answer a day                                                                                | `command` (the capability, or `unknown`), `status` (`usage`, `refused`, `not_found`, `error`), `source` (`task`, `orchestrator`) |
+| `lsp_failed`              | a language server gives up after its restarts                                                                                                               | `language_id` (`typescript`, `python`, `go`, `rust`)                                                                             |
 
-`dashctl_called` goes at most once a day per command and caller kind (`captureDaily`, in memory): agents call some commands in loops, so every call would be volume, not signal. Its `command` is a registered capability name; an unknown name is refused before it is counted. `sidebar_mode_changed` waits for the state to hold a second, so a pass through narrow on the way to expanded isn't counted. The four renderer events here reach PostHog from 0.29.0; before it, main's renderer list left them out.
+`dashctl_called` goes at most once a day per command and caller kind: agents call some commands in loops, so every call would be volume, not signal. Its `command` is a registered capability name; an unknown name is refused before it is counted. `sidebar_mode_changed` waits for the state to hold a second, so a pass through narrow on the way to expanded isn't counted. The first four renderer events here (`project_switched` to `task_finder_opened`) reach PostHog from 0.29.0; before it, main's renderer list left them out.
 
-Not added: onboarding steps (Dash has no onboarding flow; the new-project wizard is one step), memory panel use, services (ports) runs, remote control.
+What they are to answer:
+
+- `sidebar_tab_shown`: which tabs earn a place by default, Issues first. Files is where a task's sidebar opens, so its number is the days with a task open; the others are picked, or shown by an ask such as "Memories". A tab gone past in less than a second isn't counted, nor one while the sidebar rests on its rail.
+- `sidebar_tab_hidden`: whether a tab should start hidden.
+- `task_created.from_issue`: whether to polish the way from an issue to a task, or New task alone.
+- `memory_opened`: whether the project page's Memory view and the "new memories" count are used at all. A click on the count also opens one of the two views, which counts too.
+- `auto_compact_window_set`: whether to keep the setting per project, and what its default should be. Claude Code takes no window under 100k tokens.
+- `dashctl_failed`: which commands agents get wrong, so the help text or the skill is fixed. `usage` is a wrong flag, argument or input; `not_found` a command, task or project that isn't there; `refused` any other answer without a result (the caller may not, a state in the way, a forge or tool that said no); `error` a failure in Dash, which is an error report too. `source` is the first caller's of the day. Asking for help isn't counted, nor a call refused before its command was read (a bad token, orchestrator access off).
+
+Not added: onboarding steps (Dash has no onboarding flow; the new-project wizard is one step), edits of a memory, which issue filters are used, clicks on an issue, the order of tabs, `dashctl` arguments, services (ports) runs, how long remote control stays on.
 
 ### System health
 
