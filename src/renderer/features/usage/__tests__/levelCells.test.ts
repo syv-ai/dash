@@ -53,9 +53,13 @@ describe('levelCells', () => {
     expect(body({ ...usage, window: 590_000 })).toBe(
       "19% (112k tokens) of the auto-compact window, set to ~60% (~590k) of the model's 1M window.",
     );
-    const ofTheModels = "19% (112k tokens) of the model's 1M window.";
-    expect(body({ ...usage, window: 1_000_000 })).toBe(ofTheModels);
-    expect(body(usage)).toBe(ofTheModels);
+    expect(body({ ...usage, window: 1_000_000 })).toBe(
+      "19% (112k tokens) of the model's 1M window.",
+    );
+    // Not known yet: the share may already be of an auto-compact window.
+    expect(body({ ...usage, used: 26_000, percentage: 7 })).toBe(
+      "7% used (26k tokens). The model's window is 1M.",
+    );
   });
 
   it('names the window the session is measured against under its label, once known', () => {
@@ -77,6 +81,7 @@ describe('levelCells', () => {
         used: 112_702,
         total: 1_000_000,
         percentage: 11,
+        window: 1_000_000,
         lastRequest: { input: 2, cacheWrite: 4_700, cacheRead: 108_000, output: 491 },
       },
       showSession: true,
