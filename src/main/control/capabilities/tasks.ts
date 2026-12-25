@@ -42,7 +42,12 @@ import type {
   TerminalMirror,
   ActivityTiming,
 } from '@main/services/session';
-import type { TaskNotice, TaskNoticeBoard, CreateTaskRunOptions } from '@main/services/tasks';
+import type {
+  CreateTaskRunOptions,
+  DeletedTask,
+  TaskNotice,
+  TaskNoticeBoard,
+} from '@main/services/tasks';
 import {
   agentNameSchema,
   permissionModeSchema,
@@ -90,7 +95,7 @@ export interface TaskCapabilityDeps {
   createTask(input: CreateTaskInput, opts: CreateTaskRunOptions): Promise<CreateTaskResult>;
   archiveTask(id: string): Promise<LeftBehind | null>;
   restoreTask(id: string): Promise<void>;
-  deleteTask(id: string, opts: DeleteTaskOptions): Promise<LeftBehind | null>;
+  deleteTask(id: string, opts: DeleteTaskOptions): Promise<DeletedTask>;
   /** Save a patch to a task (updateTask), as Task settings does. */
   updateTask(id: string, patch: TaskPatch): StoredTask;
   /** The custom agents a session in the project can run as (`--agent`),
@@ -1325,7 +1330,7 @@ export function registerTaskCapabilities(registry: Registry, deps: TaskCapabilit
     defineCapability({
       name: 'tasks.delete',
       summary:
-        "Delete a task: its session, its worktree folder and, with deleteBranch, the branch Dash created for it (locally and on the remote). Branches Dash didn't create are kept. Cannot be undone. Returns `mayStillRun` ({message, processes: [{pid, command}]}) when something its session started may still run. Refused for a protected task.",
+        "Delete a task: its session, its worktree folder and, with deleteBranch, the branch Dash created for it (locally and on the remote). Branches Dash didn't create are kept. Cannot be undone. Returns `mayStillRun` ({message, processes: [{pid, command}]}) when something its session started may still run, and `folderKept` ({path, reason, branch}) when the worktree folder could not be deleted and is still on disk; `branch` is the one that was to go and stays too, or null. Refused for a protected task.",
       input: z.object({ taskId: z.string(), deleteBranch: z.boolean().optional() }),
       callers: ['orchestrator'],
       cli: { args: ['taskId'] },
@@ -1335,12 +1340,12 @@ export function registerTaskCapabilities(registry: Registry, deps: TaskCapabilit
       handler: async (_ctx, input) => {
         assertNotProtected(taskOrThrow(input.taskId), 'delete');
         const deleteBranch = input.deleteBranch === true;
-        const left = await deps.deleteTask(input.taskId, {
+        const { left, folderKept } = await deps.deleteTask(input.taskId, {
           deleteWorktreeDir: true,
           deleteLocalBranch: deleteBranch,
           deleteRemoteBranch: deleteBranch,
         });
-        return mayStillRun(left);
+        return { ...mayStillRun(left), ...(folderKept && { folderKept }) };
       },
     }),
   );

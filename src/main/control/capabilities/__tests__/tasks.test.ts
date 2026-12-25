@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach, type Mock } from 'vitest';
 import type { LeftBehind } from '@shared/systemHealth';
+import type { DeletedTask } from '@main/services/tasks';
 import type { ActivityInfo } from '@shared/activity';
 import type { CreateTaskInput, LinkedItem, StoredTask, TaskPatch } from '@shared/types';
 import { ControlError, createRegistry, type Registry } from '../../registry';
@@ -133,7 +134,7 @@ beforeEach(() => {
     }),
     archiveTask: vi.fn(async (): Promise<LeftBehind | null> => null),
     restoreTask: vi.fn(async () => {}),
-    deleteTask: vi.fn(async (): Promise<LeftBehind | null> => null),
+    deleteTask: vi.fn(async (): Promise<DeletedTask> => ({ left: null, folderKept: null })),
     restartSession: vi.fn(async () => ({ jobId: 'job-1' })),
     startSession: vi.fn(async () => ({ jobId: 'job-1' })),
     readLogs: vi.fn(async () => ''),
@@ -891,8 +892,14 @@ describe('lifecycle capabilities', () => {
       mayStillRun,
     });
     expect(await registry.call(orch, 'tasks.delete', { taskId: 'child' })).toEqual({});
-    vi.mocked(deps.deleteTask).mockResolvedValueOnce(left);
+    vi.mocked(deps.deleteTask).mockResolvedValueOnce({ left, folderKept: null });
     expect(await registry.call(orch, 'tasks.delete', { taskId: 'child' })).toEqual({ mayStillRun });
+  });
+
+  it('delete answers with the folder it could not delete, and the branch kept with it', async () => {
+    const folderKept = { path: '/wt/child', reason: 'Something still uses a.txt.', branch: 'c-1' };
+    vi.mocked(deps.deleteTask).mockResolvedValueOnce({ left: null, folderKept });
+    expect(await registry.call(orch, 'tasks.delete', { taskId: 'child' })).toEqual({ folderKept });
   });
 
   it('open focuses the task in Dash', async () => {

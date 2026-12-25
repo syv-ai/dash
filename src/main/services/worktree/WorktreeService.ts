@@ -29,6 +29,7 @@ import {
   WORKTREES_EXCLUDE_ENTRY,
   wrapGitError,
 } from '@main/services/git';
+import { FolderKeptError, whyKept } from './folderKept';
 
 interface WorktreeInfo {
   id: string;
@@ -157,7 +158,8 @@ class WorktreeService {
     else this.pushBranchAsync(worktreePath, branch);
   }
 
-  /** Remove a worktree and clean up branches. */
+  /** Remove a worktree and clean up branches. Throws a `FolderKeptError`, with the
+   *  branches kept too, when its folder can't be deleted. */
   async removeWorktree(
     projectPath: string,
     worktreePath: string,
@@ -168,22 +170,28 @@ class WorktreeService {
     const deleteLocalBranch = options?.deleteLocalBranch ?? true;
     const deleteRemoteBranch = options?.deleteRemoteBranch ?? true;
 
+    const kept = async (reason: string, cause?: unknown) => {
+      const isBranchKept =
+        (deleteLocalBranch || deleteRemoteBranch) &&
+        (await branchLocation(projectPath, branch)) === 'local';
+      const left = { path: worktreePath, reason, branch: isBranchKept ? branch : null };
+      return new FolderKeptError(left, cause);
+    };
+
     // Safety: never remove the project directory itself
-    if (samePath(worktreePath, projectPath)) {
-      throw new Error('Cannot remove project directory as worktree');
-    }
+    if (samePath(worktreePath, projectPath)) throw await kept("It is the project's own folder.");
 
     if (deleteWorktreeDir) {
-      const worktrees = await listWorktrees(projectPath).catch(() => null);
-      // A list that fails says nothing: go on as for a registered one.
-      const at = worktrees?.findIndex((w) => samePath(w.path, worktreePath));
+      const [main] = await listWorktrees(projectPath).catch(() => []);
       // Git lists the main checkout first. Its folder is the repository.
-      if (at === 0) throw new Error("Cannot remove a repository's main checkout as worktree");
-      if (at === -1) {
-        await removeTreeOnceFree(worktreePath);
-        return;
+      if (main && samePath(main.path, worktreePath)) {
+        throw await kept("It is the repository's main checkout.");
       }
-      await deleteWorktree(projectPath, worktreePath);
+      try {
+        await deleteWorktree(projectPath, worktreePath);
+      } catch (err) {
+        throw await kept(whyKept(worktreePath, err), err);
+      }
     }
 
     // Git keeps the local branch while another worktree has it checked out; origin's stays with it.
@@ -455,10 +463,11 @@ class WorktreeService {
 }
 
 /**
- * Deletes a worktree's folder, then git's entry for it; throws with the entry
- * kept when the folder can't be deleted. Not `git worktree remove`: Git for
- * Windows before 2.54 empties the folder a junction in the worktree points to,
- * and a later one leaves the worktree's folder there and reports success.
+ * Deletes a worktree's folder, then git's entry for it, which git may have
+ * pruned already; throws with the entry kept when the folder can't be deleted.
+ * Not `git worktree remove`: Git for Windows before 2.54 empties the folder a
+ * junction in the worktree points to, and a later one leaves the worktree's
+ * folder there and reports success.
  */
 async function deleteWorktree(projectPath: string, worktreePath: string): Promise<void> {
   await removeTreeOnceFree(worktreePath);

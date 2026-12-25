@@ -5,11 +5,13 @@ import { removeDir } from '@shared/__tests__/helpers/removeDir';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { execFileSync } from 'child_process';
+import { execFileSync, spawn } from 'child_process';
+import { once } from 'events';
 
 vi.mock('electron', () => ({ BrowserWindow: { getAllWindows: () => [] } }));
 
 import { worktreeService } from '../WorktreeService';
+import { FolderKeptError } from '../folderKept';
 
 const dirs: string[] = [];
 afterEach(async () => {
@@ -185,7 +187,7 @@ describe('WorktreeService.removeWorktree', () => {
     const stray = path.join(repo, '.claude', 'worktrees', 'task-1');
     fs.mkdirSync(stray);
 
-    await worktreeService.removeWorktree(repo, stray, 'feat/local');
+    await worktreeService.removeWorktree(repo, stray, 'task-1');
 
     expect(fs.existsSync(stray)).toBe(false);
     expect(left(repo)).toEqual({
@@ -235,6 +237,22 @@ describe('WorktreeService.removeWorktree', () => {
     expect(left(repo).worktrees).toEqual(['two']);
   });
 
+  it('deletes the branch of one whose entry git has pruned, unless another worktree has it', async () => {
+    const repo = cloneWithBranches();
+    const free = addTask(repo, 'free', '-b', 'free');
+    const held = addTask(repo, 'held', '-b', 'held');
+    const kept = addTask(repo, 'kept', '-b', 'kept');
+    for (const folder of [free, held, kept]) await removeDir(folder);
+    git(repo, 'worktree', 'prune');
+    git(repo, 'checkout', '-q', 'held');
+
+    await worktreeService.removeWorktree(repo, free, 'free');
+    await worktreeService.removeWorktree(repo, held, 'held');
+    await worktreeService.removeWorktree(repo, kept, 'kept', { deleteLocalBranch: false });
+
+    expect(left(repo).branches).toEqual(['feat/local', 'held', 'kept', 'main']);
+  });
+
   it('removes a locked one, entry and branch included', async () => {
     const repo = cloneWithBranches();
     const folder = addTask(repo, 'task-1', '-b', 'task-1');
@@ -246,8 +264,40 @@ describe('WorktreeService.removeWorktree', () => {
     expect(left(repo)).toEqual({ branches: ['feat/local', 'main'], worktrees: [] });
   });
 
+  /** What `removeWorktree` says stays of `folder`. */
+  const keptOf = async (repo: string, folder: string, branch: string, options = {}) => {
+    const err: unknown = await worktreeService
+      .removeWorktree(repo, folder, branch, options)
+      .catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(FolderKeptError);
+    return (err as FolderKeptError).kept;
+  };
+
+  // Windows alone refuses to delete the folder a program runs in.
+  it.runIf(process.platform === 'win32')('says a folder a program runs in stays', async () => {
+    const repo = cloneWithBranches();
+    const folder = addTask(repo, 'task-1', '-b', 'task-1');
+    const inIt = spawn(process.execPath, ['-e', 'console.log(1); setInterval(() => {}, 1000)'], {
+      cwd: folder,
+      env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' },
+      stdio: ['ignore', 'pipe', 'ignore'],
+    });
+    try {
+      await once(inIt.stdout, 'data');
+      expect(await keptOf(repo, folder, 'task-1')).toEqual({
+        path: folder,
+        reason: expect.stringMatching(/^Something still uses the folder/),
+        branch: 'task-1',
+      });
+    } finally {
+      const ended = once(inIt, 'exit');
+      inIt.kill();
+      await ended;
+    }
+  });
+
   it.skipIf(windowsLacks('file modes'))(
-    "keeps the entry and the branch when the folder can't be deleted",
+    "keeps the entry and the branch when the folder can't be deleted, and says so",
     async () => {
       const repo = cloneWithBranches();
       const folder = addTask(repo, 'task-1', '-b', 'task-1');
@@ -256,7 +306,14 @@ describe('WorktreeService.removeWorktree', () => {
       fs.writeFileSync(path.join(stuck, 'a.txt'), 'a\n');
       fs.chmodSync(stuck, 0o555);
       try {
-        await expect(worktreeService.removeWorktree(repo, folder, 'task-1')).rejects.toThrow();
+        const reason = "Dash isn't allowed to delete a.txt.";
+        const kept = { path: folder, reason, branch: 'task-1' };
+        expect(await keptOf(repo, folder, 'task-1')).toEqual(kept);
+        // Not of one that was to stay, or is gone already.
+        const branch = null;
+        const keepsBranches = { deleteLocalBranch: false, deleteRemoteBranch: false };
+        expect(await keptOf(repo, folder, 'task-1', keepsBranches)).toEqual({ ...kept, branch });
+        expect(await keptOf(repo, folder, 'gone')).toEqual({ ...kept, branch });
         expect(left(repo)).toEqual({
           branches: ['feat/local', 'main', 'task-1'],
           worktrees: ['task-1'],
