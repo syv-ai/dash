@@ -45,7 +45,7 @@ export function guardSharedMigration(
   const stamp = new Date().toISOString().replace(/[:.]/g, '-');
   const dest = path.join(path.dirname(db.name), `app.db.before-migrate-${stamp}`);
   backupDatabase(db, dest);
-  console.warn(`[db] Backed up ${db.name} to ${dest} before migrating it`);
+  console.info(`[db] Backed up ${db.name} to ${dest} before migrating it`);
 }
 
 type Schema = Map<string, string>;

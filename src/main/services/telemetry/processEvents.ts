@@ -20,7 +20,7 @@ export function followRun(
 ): void {
   const gone = (kind: string, reason: string) => {
     if (reason === 'clean-exit' || telemetry.isEnding()) return;
-    console.error(`[processEvents] ${kind} process gone: ${reason}`);
+    console.info(`[processEvents] ${kind} process gone: ${reason}`);
     telemetry.captureProcessGone(kind, reason);
   };
   app.on('render-process-gone', (_event, _contents, { reason }) => gone('renderer', reason));

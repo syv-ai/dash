@@ -1,5 +1,6 @@
 import { randomBytes } from 'crypto';
 import { z } from 'zod';
+import { caught } from '@shared/caught';
 import type { ActivityInfo } from '@shared/activity';
 import type {
   CreateTaskInput,
@@ -422,8 +423,9 @@ async function githubRepoOf(
   const ofOrigin = githubRepoUrl(project.gitRemote);
   const repo =
     (await deps.ghRepoUrl(cwd, project.gitRemote).catch((err: unknown) => {
-      if (ofOrigin) return null;
-      throw err;
+      if (!ofOrigin) throw err;
+      caught('control.ghRepo', err);
+      return null;
     })) ?? ofOrigin;
   if (!repo) {
     throw new ControlError(400, `gh names no GitHub repository for ${project.name}`);
@@ -545,7 +547,7 @@ export function registerTaskCapabilities(registry: Registry, deps: TaskCapabilit
    *  or where the reading failed: that mustn't cost the caller the task's view. */
   const usageOf = async (taskId: string) => {
     const report = await deps.systemRead().catch((err: unknown) => {
-      console.warn(`[control] tasks.get: no memory reading: ${reasonOf(err)}`);
+      caught('control.systemRead', err, 'no memory reading');
       return null;
     });
     const usage = report?.tasks.find((t) => t.taskId === taskId);
@@ -980,7 +982,7 @@ export function registerTaskCapabilities(registry: Registry, deps: TaskCapabilit
                 (found) => {
                   for (const r of found) watch.emit({ event: 'reply', taskId: id, ...r });
                 },
-                (err) => console.warn('[tasks.watch] reading a reply failed:', err),
+                (err) => caught('control.pendingReplies', err, 'a reply was not read'),
               )
               .finally(() => {
                 running.delete(id);
@@ -1432,7 +1434,7 @@ export function registerTaskCapabilities(registry: Registry, deps: TaskCapabilit
           deps
             .restartSession(task.id, opts)
             .catch((err) =>
-              console.warn(`[tasks.restart] queued restart of ${task.id} failed:`, err),
+              caught('control.queuedRestart', err, `queued restart of ${task.id} failed`),
             );
         });
         queuedRestarts.set(task.id, cancel);

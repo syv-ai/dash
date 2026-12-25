@@ -1,4 +1,5 @@
 import { app } from 'electron';
+import { caught } from '@shared/caught';
 
 const LATEST_RELEASE = 'https://api.github.com/repos/syv-ai/dash/releases/latest';
 
@@ -15,8 +16,9 @@ async function fetchDevVersion(): Promise<string> {
       const tag = (tag_name ?? '').replace(/^v/, '').trim();
       if (tag) return `${tag}.DEV`;
     }
-  } catch {
+  } catch (err) {
     // Offline or rate-limited: the local version below.
+    caught('appUpdate.latestRelease', err);
   }
   return `${app.getVersion()}.DEV`;
 }

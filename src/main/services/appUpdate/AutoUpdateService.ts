@@ -17,6 +17,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { join } from 'node:path';
+import { caught } from '@shared/caught';
 import type { AutoUpdateStatus } from '@shared/autoUpdate';
 import { initialStatus, reduce, releaseOf, shouldCheck, type UpdateEvent } from './autoUpdateState';
 import { UpdateTelemetry } from './autoUpdateTelemetry';
@@ -38,8 +39,9 @@ function writeLog(dir: string, level: string, message: string): void {
       writeFileSync(path, kept, 'utf-8');
     }
     appendFileSync(path, `${new Date().toISOString()} [${level}] ${message}\n`, 'utf-8');
-  } catch {
+  } catch (err) {
     // Logging must never take the updater down.
+    caught('appUpdate.log', err);
   }
 }
 
@@ -53,8 +55,9 @@ const electronWakes: WakeSubscription = (listener) => {
   try {
     powerMonitor.on('resume', listener);
     resume = true;
-  } catch {
+  } catch (err) {
     // powerMonitor is unavailable before app ready.
+    caught('appUpdate.onResume', err);
   }
   return () => {
     app.removeListener('browser-window-focus', listener);
@@ -185,7 +188,8 @@ export class AutoUpdateService {
       if (!existsSync(path)) return true;
       const raw = JSON.parse(readFileSync(path, 'utf-8'));
       return raw?.autoUpdateEnabled !== false;
-    } catch {
+    } catch (err) {
+      caught('appUpdate.readPreference', err);
       return true;
     }
   }
@@ -198,7 +202,7 @@ export class AutoUpdateService {
         'utf-8',
       );
     } catch (err) {
-      console.error('[AutoUpdate] Failed to persist preference:', err);
+      caught('appUpdate.writePreference', err, 'the preference was not saved');
     }
   }
 
@@ -341,7 +345,7 @@ export class AutoUpdateService {
     // deletes the running app before it finds the file gone.
     this.updater.autoInstallOnAppQuit = this.squirrelStaged !== null;
     // A failure is already in the status: electron-updater emits it as `error` too.
-    this.updater.downloadUpdate(cancellation).catch(() => {});
+    void Promise.allSettled([this.updater.downloadUpdate(cancellation)]);
   }
 
   /**
@@ -426,7 +430,9 @@ export class AutoUpdateService {
   // A field, not a method: the listeners it is added as must be removed as the same function.
   private readonly onWake = (): void => {
     // A failure is already in the status (fail()); a background check has no one to answer.
-    this.checkForUpdates({ source: 'background' }).catch(() => {});
+    this.checkForUpdates({ source: 'background' }).catch((err: unknown) =>
+      caught('appUpdate.check', err),
+    );
   };
 
   private startTimers(): void {

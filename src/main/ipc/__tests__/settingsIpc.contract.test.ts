@@ -170,7 +170,7 @@ describe('settings:push', () => {
     push({ syncShellEnv: true, isDark: true });
     await vi.waitFor(() => expect(m.setAppIsDark).toHaveBeenCalledWith(true));
     expect(console.error).toHaveBeenCalledWith(
-      '[settings:push] syncShellEnv failed:',
+      '[fault] [settingsIpc.push] syncShellEnv was not applied',
       expect.any(Error),
     );
   });
@@ -221,8 +221,8 @@ describe('settings:push', () => {
     });
     push({ desktopNotification: true });
     expect(m.setDesktopNotification).toHaveBeenCalledWith({ enabled: true });
-    expect(console.warn).toHaveBeenCalledExactlyOnceWith(
-      '[appWindow] desktop notification failed:',
+    expect(console.error).toHaveBeenCalledExactlyOnceWith(
+      '[fault] [appWindow.notify] no desktop notification',
       expect.any(Error),
     );
   });

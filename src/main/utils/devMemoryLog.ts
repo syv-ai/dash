@@ -1,4 +1,5 @@
 import * as path from 'path';
+import { caught } from '@shared/caught';
 import type { DevMemoryFields, RendererMemoryReport } from '@shared/devMemory';
 import { appendRotating } from './rotatingLog';
 
@@ -78,7 +79,7 @@ export class DevMemoryLog {
         `${JSON.stringify(line)}\n`,
       );
     } catch (err) {
-      if (!this.failed) console.warn('[devMemoryLog] writing the log failed:', err);
+      if (!this.failed) caught('devMemoryLog.write', err, 'the log was not written');
       this.failed = true;
     }
   }

@@ -7,6 +7,7 @@ import { runMigrations, type MigrationPorts } from './migrate';
 import { guardSharedMigration, type SharedMigration } from './migrationGuard';
 import * as schema from './schema';
 import { projects, tasks, taskPorts, featureDismissals, taskSessions } from './schema';
+import { caught } from '@shared/caught';
 import type {
   Project,
   ProjectInput,
@@ -53,7 +54,8 @@ function parseAddDirs(value: string | null): string[] {
     return Array.isArray(parsed)
       ? normalizeAddDirs(parsed.filter((f): f is string => typeof f === 'string'))
       : [];
-  } catch {
+  } catch (err) {
+    caught('db.parseAddDirs', err);
     return [];
   }
 }
@@ -706,11 +708,11 @@ export class DatabaseService {
             db.update(tasks).set({ env: sealed }).where(eq(tasks.id, row.id)).run();
           }
         } catch (err) {
-          console.warn(`[DatabaseService] could not encrypt task ${row.id}'s env:`, err);
+          caught('db.sealTaskEnv', err, `task ${row.id}'s env was not encrypted`);
         }
       }
     } catch (err) {
-      console.warn("[DatabaseService] could not encrypt the tasks' env:", err);
+      caught('db.sealTaskEnvs', err, "the tasks' env was not encrypted");
     }
   }
 

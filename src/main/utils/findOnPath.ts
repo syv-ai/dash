@@ -19,10 +19,11 @@ export function findOnPath(
       const candidate = path.join(dir, n);
       try {
         fs.accessSync(candidate, fs.constants.X_OK);
-        if (fs.statSync(candidate).isFile()) return candidate;
       } catch {
-        // Not here.
+        // Not here, or not a program.
+        continue;
       }
+      if (fs.statSync(candidate, { throwIfNoEntry: false })?.isFile()) return candidate;
     }
   }
   return null;

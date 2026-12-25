@@ -62,7 +62,7 @@ export function installQuit(): void {
         try {
           await run();
         } catch (err) {
-          caught(`quit.${name}`, err, 'not disposed');
+          caught('quit.step', err, `${name} was not disposed`);
         }
       }
 

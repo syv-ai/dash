@@ -2,6 +2,7 @@ import { app } from 'electron';
 import * as path from 'path';
 import * as fs from 'fs';
 import type Database from 'better-sqlite3';
+import { caught } from '@shared/caught';
 import { realData } from '@main/utils/realData';
 
 function getDbPath(): string {
@@ -29,7 +30,7 @@ function restrictToOwner(dir: string, dbPath: string): void {
       if (fs.existsSync(file)) fs.chmodSync(file, 0o600);
     }
   } catch (err) {
-    console.warn('[db] could not restrict the data folder to its owner:', err);
+    caught('db.restrictToOwner', err, 'the data folder is not restricted to its owner');
   }
 }
 

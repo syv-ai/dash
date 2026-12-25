@@ -176,7 +176,12 @@ const booted = app.whenReady().then(async () => {
       controlInfo: async () => (await import('@main/control')).controlInfo(),
       // Only a loaded control opens a prompt, so a failed import means a stray answer.
       answerOrchestratorAccess: async (answer) =>
-        (await import('@main/control').catch(() => null))?.answerOrchestratorAccess(answer),
+        (
+          await import('@main/control').catch((err: unknown) => {
+            caught('main.answerAccess', err);
+            return null;
+          })
+        )?.answerOrchestratorAccess(answer),
     },
     links: await links,
     menu: { setAppMenu },
@@ -246,10 +251,12 @@ void booted.catch((err: unknown) => {
   // keeps Dash running. On the installed app's data that would leave a
   // windowless run holding its lock and database, so it stops instead.
   if (realData() === 'off') throw err;
-  console.error(
+  caught(
+    'main.start',
+    err,
     err instanceof MigrationRefusedError
-      ? `[dash] This build would migrate the installed app's app.db (${err.changes.join(', ')}), which an older installed Dash may fail to open. To migrate it, after a backup beside it: pnpm dev --real-data --migrate`
-      : `[dash] Stopped a run on the installed app's data: ${err instanceof Error ? (err.stack ?? err.message) : String(err)}`,
+      ? `This build would migrate the installed app's app.db (${err.changes.join(', ')}), which an older installed Dash may fail to open. To migrate it, after a backup beside it: pnpm dev --real-data --migrate`
+      : "stopped a run on the installed app's data",
   );
   app.exit(1);
 });

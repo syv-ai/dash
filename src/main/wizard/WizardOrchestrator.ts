@@ -1,4 +1,5 @@
 import type { WizardChannel } from './WizardChannel';
+import { caught } from '@shared/caught';
 import type {
   ExitReason,
   PortsChoice,
@@ -104,8 +105,9 @@ export abstract class WizardOrchestrator {
     try {
       await this.io.channel.send({ type: 'shutdown' });
       await new Promise((resolve) => setTimeout(resolve, 200));
-    } catch {
+    } catch (err) {
       // The toast is already gone — fall through to unconditional close.
+      caught('wizard.shutdown', err);
     }
     try {
       await this.io.channel.close();

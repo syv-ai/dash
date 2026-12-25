@@ -1,6 +1,7 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import { createRequire } from 'module';
+import { caught } from '@shared/caught';
 import { findOnPath } from '@main/utils/findOnPath';
 
 /** The language servers Dash knows, as data; a language is one `SERVER_SPECS` entry. */
@@ -69,7 +70,8 @@ function readVersion(packageJson: string): string | null {
   try {
     const { version } = JSON.parse(fs.readFileSync(packageJson, 'utf8')) as { version?: unknown };
     return typeof version === 'string' ? version : null;
-  } catch {
+  } catch (err) {
+    caught('lsp.readVersion', err);
     return null;
   }
 }

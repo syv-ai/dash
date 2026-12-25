@@ -1,6 +1,7 @@
 import * as crypto from 'crypto';
 import * as fs from 'fs';
 import * as path from 'path';
+import { caught } from '@shared/caught';
 import { writeFileAtomic } from '@main/utils/atomicWrite';
 import { callerString, type Caller } from '@main/utils/callers';
 import { controlPaths, type ControlPaths } from './paths';
@@ -21,8 +22,9 @@ function loadOrCreateSecret(file: string): Buffer {
   try {
     const existing = fs.readFileSync(file, 'utf8').trim();
     if (/^[0-9a-f]{64}$/.test(existing)) return Buffer.from(existing, 'hex');
-  } catch {
+  } catch (err) {
     // Absent: create below.
+    caught('control.readSecret', err);
   }
   const fresh = crypto.randomBytes(32);
   writePrivateFile(file, fresh.toString('hex'));

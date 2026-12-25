@@ -1,5 +1,6 @@
 import { randomUUID } from 'crypto';
 import { z } from 'zod';
+import { caught } from '@shared/caught';
 import type { DiffComment, DiffCommentAnchor, DiffCommentKind } from '@shared/diffComments';
 import type { PrProvider, PrRef, PrReview, PrReviewComment, PrReviewThread } from '@shared/pr';
 import type { Task } from '@shared/types';
@@ -325,7 +326,10 @@ export function registerReviewCapabilities(registry: Registry, deps: ReviewCapab
   /** PR `number`'s head now, to anchor a line draft to; null when it can't be
    *  read (the draft is still written, its status 'unknown'). */
   const headOrNull = (taskId: string, number: number) =>
-    deps.prHead(deps.getTask(taskId)!, number).catch(() => null);
+    deps.prHead(deps.getTask(taskId)!, number).catch((err: unknown) => {
+      caught('control.prHead', err);
+      return null;
+    });
 
   const numberOf = (c: DiffComment) => parsePrScope(c.viewScope)!.number;
 

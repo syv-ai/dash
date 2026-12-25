@@ -22,6 +22,7 @@ import type {
   TextDocumentItem,
 } from 'vscode-languageserver-protocol';
 import { URI } from 'vscode-uri';
+import { caught, ExpectedError } from '@shared/caught';
 import { settingsSection, type ServerLaunch, type ServerSpec } from './serverRegistry';
 
 /** One language server process and its JSON-RPC connection: documents (owned by
@@ -259,7 +260,7 @@ export class LanguageServer {
       const result = await Promise.race([
         connection.sendRequest<InitializeResult>('initialize', params),
         new Promise<never>((_, reject) => {
-          timer = setTimeout(() => reject(new Error('initialize timed out')), timeoutMs);
+          timer = setTimeout(() => reject(new ExpectedError('initialize timed out')), timeoutMs);
         }),
       ]);
       if (this.child !== child || this.disposing) return;
@@ -273,7 +274,7 @@ export class LanguageServer {
       for (const doc of this.opts.documents()) this.pullDiagnostics(doc.uri, doc.version);
     } catch (err) {
       if (this.child !== child || this.disposing) return;
-      console.warn(`[lsp:${this.opts.spec.id}] initialize failed:`, err);
+      caught('lsp.initialize', err, `${this.opts.spec.id} did not start`);
       child.kill('SIGKILL');
     } finally {
       clearTimeout(timer);
@@ -301,7 +302,7 @@ export class LanguageServer {
     // Edits are applied by the renderer from the rename result, never pushed by a server.
     connection.onRequest('workspace/applyEdit', () => ({ applied: false }));
     connection.onNotification('window/logMessage', (params: ShowMessageParams) => {
-      if (params.type <= 2) console.warn(`${tag} ${params.message}`);
+      if (params.type <= 2) console.info(`${tag} ${params.message}`);
     });
     connection.onNotification('window/showMessage', (params: ShowMessageParams) => {
       console.log(`${tag} ${params.message}`);
@@ -312,7 +313,9 @@ export class LanguageServer {
         this.opts.onDiagnostics(params.uri, params.version, params.diagnostics);
       },
     );
-    connection.onError(([err]) => console.warn(`${tag} connection error:`, err.message));
+    connection.onError(([err]) =>
+      caught('lsp.connection', err, `${this.opts.spec.id}'s connection failed`),
+    );
   }
 
   /** Servers with `diagnosticProvider` (TS 7) only answer pulls; a newer version
@@ -333,8 +336,9 @@ export class LanguageServer {
         if (source.token.isCancellationRequested || report.kind !== 'full') return;
         this.opts.onDiagnostics(uri, version, report.items);
       })
-      .catch(() => {
+      .catch((err: unknown) => {
         // Cancelled, superseded or the server went away.
+        caught('lsp.pullDiagnostics', err);
       })
       .finally(() => {
         if (this.pulls.get(uri) === source) this.pulls.delete(uri);
@@ -355,7 +359,7 @@ export class LanguageServer {
     this.crashes = [...this.crashes.filter((t) => now - t < windowMs), now];
     const detail = this.stderrTail.trim().split('\n').pop();
     const message = `${this.opts.spec.name} ${why}${detail ? `: ${detail}` : ''}`;
-    console.warn(`[lsp:${this.opts.spec.id}] ${message}`);
+    console.info(`[lsp:${this.opts.spec.id}] ${message}`);
     if (this.crashes.length > maxRestarts) {
       this.setState('failed', message);
       return;

@@ -14,6 +14,7 @@ import {
   sourceName,
   type ExceptionContext,
 } from './exceptionReport';
+import { caught } from '@shared/caught';
 import { errorParts, type ErrorParts } from '@shared/telemetry';
 import type { DriftReport } from '@main/claudeContract/types';
 import { claudeVersionFor } from '@main/claudeContract/claudeVersions';
@@ -82,6 +83,9 @@ const faultLines = ({ name, code = '', frames, cause }: ErrorParts): string[] =>
   ...(cause ? faultLines(cause) : []),
 ];
 
+/** Telemetry that failed is only logged: `caught` would report it here, and fail again. */
+const unsent = (err: unknown): void => console.info('[telemetry] not sent:', err);
+
 /**
  * PostHog for main: the client, the opt-out, the allowlists, the daily
  * usage reports and their timers (docs/telemetry.md).
@@ -144,8 +148,9 @@ export class TelemetryService {
         const from = lastVersion ? { from_version: lastVersion } : {};
         this.capture('app_ended_uncleanly', { phase: lastRun, ...from });
       }
-    } catch {
+    } catch (err) {
       // Telemetry must never crash the app
+      caught('telemetry.initialize', err);
     }
   }
 
@@ -163,8 +168,8 @@ export class TelemetryService {
         properties: { ...baseProps, ...sanitized },
       });
       return true;
-    } catch {
-      // Silently swallow
+    } catch (err) {
+      unsent(err);
       return false;
     }
   }
@@ -178,7 +183,8 @@ export class TelemetryService {
         if (this.client) this.reported.add(error);
       }
       return this.captureReport(errorParts(error), context);
-    } catch {
+    } catch (err) {
+      unsent(err);
       return false;
     }
   }
@@ -197,7 +203,8 @@ export class TelemetryService {
         ...this.sanitizeProperties({ ...named, error_code: parts.code }),
       });
       return true;
-    } catch {
+    } catch (err) {
+      unsent(err);
       return false;
     }
   }
@@ -209,7 +216,7 @@ export class TelemetryService {
    */
   captureUncaught(error: unknown, source: string): void {
     if (!this.captureException(error, { source, severity: 'error' })) return;
-    this.client?.flush().catch(() => {});
+    this.client?.flush().catch(unsent);
   }
 
   /** A process of Dash's that ended without an error, by Electron's own words for it. */
@@ -271,8 +278,9 @@ export class TelemetryService {
       if (!this.client || !this.config) return;
       this.liveSessions = counts.live;
       if (this.usage.noteBusy(counts.busy, today())) this.saveUsage();
-    } catch {
+    } catch (err) {
       // Telemetry must never crash the app
+      caught('telemetry.noteSessions', err);
     }
   }
 
@@ -286,7 +294,7 @@ export class TelemetryService {
    *  none failed. What is queued goes out if there is still time. */
   noteSessionEnd(): void {
     this.markRun('clean');
-    this.client?.flush().catch(() => {});
+    this.client?.flush().catch(unsent);
   }
 
   /** Whether Dash is on its way out, and ends its own processes. */
@@ -313,8 +321,8 @@ export class TelemetryService {
       this.stopTimers();
       await this.client.shutdown(SHUTDOWN_TIMEOUT_MS);
       this.client = null;
-    } catch {
-      // Silently swallow
+    } catch (err) {
+      unsent(err);
     }
   }
 
@@ -347,11 +355,11 @@ export class TelemetryService {
         this.start();
       } else if (!enabled && this.client) {
         this.stopTimers();
-        this.client.shutdown().catch(() => {});
+        this.client.shutdown().catch(unsent);
         this.client = null;
       }
-    } catch {
-      // Silently swallow
+    } catch (err) {
+      caught('telemetry.setEnabled', err);
     }
   }
 
@@ -403,8 +411,9 @@ export class TelemetryService {
       if (fs.existsSync(configPath)) {
         return JSON.parse(fs.readFileSync(configPath, 'utf-8'));
       }
-    } catch {
+    } catch (err) {
       // Corrupted config — regenerate
+      caught('telemetry.readConfig', err);
     }
 
     const config: TelemetryConfig = {
@@ -494,8 +503,9 @@ export class TelemetryService {
       this.config.lastSnapshotDate = date;
       this.usage.clearFinished();
       this.saveUsage();
-    } catch {
+    } catch (err) {
       // Telemetry must never crash the app
+      caught('telemetry.usageSnapshot', err);
     }
   }
 
@@ -504,8 +514,9 @@ export class TelemetryService {
       if (!this.config || !this.usageSource?.isForeground()) return;
       this.usage.addActiveMinute(today());
       this.saveUsage();
-    } catch {
+    } catch (err) {
       // Telemetry must never crash the app
+      caught('telemetry.activeMinute', err);
     }
   }
 

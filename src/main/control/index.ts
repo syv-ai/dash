@@ -23,6 +23,7 @@ import {
   systemDeps,
   taskDeps,
 } from './capabilities/appDeps';
+import { caught } from '@shared/caught';
 import type { ControlInfo } from '@shared/control';
 import { isControlSupported } from '@main/utils/controlSupport';
 import type { TaskSessionPorts } from './capabilities/appDeps';
@@ -85,7 +86,7 @@ function registerCapabilities(): void {
 export async function startControl(): Promise<void> {
   if (server) return;
   if (!isControlSupported()) {
-    console.error('[control] Control API is not available on Windows; not starting');
+    console.info('[control] Control API is not available on Windows; not starting');
     return;
   }
   initTokens(app.getPath('userData'));
@@ -108,7 +109,7 @@ export async function startControl(): Promise<void> {
     writeDashctl(app.getPath('userData'));
   } catch (err) {
     // Best effort: the API still runs, and last boot's dashctl still talks to it.
-    console.error('[control] Failed to write dashctl:', err);
+    caught('control.writeDashctl', err, 'dashctl was not written');
   }
 }
 
@@ -125,7 +126,7 @@ export function setOrchestratorAccess(enabled: boolean): void {
   try {
     setOrchestratorFile(enabled);
   } catch (err) {
-    console.error('[control] Failed to update the orchestrator token file:', err);
+    caught('control.orchestratorFile', err, "the orchestrator's token file was not updated");
   }
 }
 

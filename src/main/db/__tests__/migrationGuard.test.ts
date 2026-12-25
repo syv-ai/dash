@@ -103,13 +103,13 @@ describe('DatabaseService.initialize on a shared database', () => {
   it('backs an older database up beside itself, readable by the user only, before migrating it', () => {
     raw = openMigrated();
     raw.exec(`ALTER TABLE diff_editor_comments DROP COLUMN revision`);
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const info = vi.spyOn(console, 'info').mockImplementation(() => {});
 
     start('backup');
 
     const [backup] = backups().map((f) => path.join(dir, f));
-    expect(warn).toHaveBeenCalledWith(expect.stringContaining(backup!));
-    warn.mockRestore();
+    expect(info).toHaveBeenCalledWith(expect.stringContaining(backup!));
+    info.mockRestore();
     expect(columns(raw, 'diff_editor_comments')).toContain('revision');
     if (process.platform !== 'win32') expect(fs.statSync(backup!).mode & 0o777).toBe(0o600);
     const copy = new Database(backup!, { readonly: true });

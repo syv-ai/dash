@@ -2,6 +2,7 @@ import { randomUUID } from 'crypto';
 import path from 'path';
 import { pathToFileURL } from 'url';
 import type { BrowserWindow } from 'electron';
+import { caught } from '@shared/caught';
 import {
   classifyLink,
   isRememberableFileType,
@@ -299,7 +300,7 @@ export function createLinkOpener(deps: LinkOpenerDeps): LinkOpener {
       if (verdict.kind === 'web') {
         // No one awaits a window-open's answer, so a refusal is logged here, never left unhandled.
         run({ kind: 'external', url: verdict.url }).catch((err: unknown) => {
-          console.warn('[links] opening a new-window link failed', err);
+          caught('linkOpener.newWindow', err, 'a new-window link was not opened');
         });
       } else if (!(verdict.kind === 'refused' && verdict.scheme === 'about')) {
         // The renderer's flow asks main again through `open`, with its task, and tells the person.

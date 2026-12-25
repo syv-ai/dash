@@ -1,4 +1,5 @@
 import { WizardOrchestrator, type WizardIo } from '../WizardOrchestrator';
+import { caught } from '@shared/caught';
 import type { PortsChoice } from '@shared/portsWizardProtocol';
 
 export interface OnboardingServices {
@@ -51,6 +52,7 @@ export class PortsOnboardingWizard extends WizardOrchestrator {
         await this.services.migrate({ signals: this.signals, guesses: this.guesses });
         await this.exit('migrated');
       } catch (err) {
+        caught('wizard.portsTask', err);
         await this.exit(
           'error',
           `Couldn't create port-setup task: ${err instanceof Error ? err.message : String(err)}`,
