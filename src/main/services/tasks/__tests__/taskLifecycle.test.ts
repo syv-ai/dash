@@ -1,6 +1,7 @@
 import type { LeftBehind } from '@shared/systemHealth';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import type { CreateTaskInput, Project, Task } from '@shared/types';
+import { ExpectedError, isExpected, setFaultSink } from '@shared/caught';
 
 vi.mock('electron', () => ({ BrowserWindow: { getAllWindows: () => [] } }));
 
@@ -209,10 +210,13 @@ import {
 } from '../taskLifecycle';
 import { setTaskLifecyclePort } from '../taskLifecyclePort';
 import { taskEvents } from '../taskEvents';
+import { FolderKeptError, type FolderKept } from '@main/services/worktree';
 import { FolderOccupiedError } from '@main/db';
 import { ORCHESTRATOR_PROJECT_ID, ORCHESTRATOR_TASK_ID } from '@shared/orchestrator';
 import { portsConfigWatcher } from '@main/services/ports';
 import { scratchpadWatcher } from '@main/services/claude';
+import { removeDir } from '@shared/__tests__/helpers/removeDir';
+import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 
@@ -492,6 +496,18 @@ describe('createTask', () => {
     const untrusted = await createTask(newBranchInput(), api);
     expect(untrusted.session).toBe('needs-trust');
   });
+
+  it.each([
+    ['an answer', new ExpectedError('claude is not installed'), true],
+    ['a fault', new TypeError('x is undefined'), false],
+  ])('says the task exists when its start fails, and keeps %s one', async (_, cause, expected) => {
+    startTaskSession.mockRejectedValueOnce(cause);
+    const failed = await createTask(newBranchInput(), { startSession: true, source: 'api' }).catch(
+      (err: unknown) => err,
+    );
+    expect(failed).toMatchObject({ message: expect.stringContaining('was created, but') });
+    expect(isExpected(failed)).toBe(expected);
+  });
 });
 
 describe('createTask rollback', () => {
@@ -605,6 +621,46 @@ describe('deleteTask', () => {
     });
   });
 
+  it.each([
+    ['keeps', 'another task', { id: 'other' }, false],
+    ['keeps', 'an archived one', { id: 'other', archivedAt: 'then' }, false],
+    [
+      'keeps',
+      'one of another project on the repository',
+      { id: 'other', projectId: 'same' },
+      false,
+    ],
+    ['deletes', 'one of another repository', { id: 'other', projectId: 'apart' }, true],
+  ])('%s a branch, here and on the remote, that %s has', async (_does, _whose, other, goes) => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'dash-shared-branch-'));
+    try {
+      for (const name of ['repo', 'apart']) {
+        fs.mkdirSync(path.join(root, name, '.git'), { recursive: true });
+        fs.writeFileSync(path.join(root, name, '.git', 'HEAD'), 'ref: refs/heads/main\n');
+      }
+      fs.mkdirSync(path.join(root, 'repo', 'sub'));
+      const project = db.projects.find((p) => p.id === 'p1')!;
+      project.path = path.join(root, 'repo');
+      db.projects.push(
+        { ...project, id: 'same', path: path.join(root, 'repo', 'sub') },
+        { ...project, id: 'apart', path: path.join(root, 'apart') },
+      );
+      seedTask({ branchCreatedByDash: true });
+      seedTask(other);
+
+      const all = { deleteWorktreeDir: true, deleteLocalBranch: true, deleteRemoteBranch: true };
+      await deleteTask('del', all);
+
+      expect(worktree.removeWorktree).toHaveBeenCalledWith(project.path, '/wt/x', 'x-abc', {
+        deleteWorktreeDir: true,
+        deleteLocalBranch: goes,
+        deleteRemoteBranch: goes,
+      });
+    } finally {
+      await removeDir(root);
+    }
+  });
+
   it('treats missing flags as false', async () => {
     seedTask({ branchCreatedByDash: true });
     await deleteTask('del', {});
@@ -691,6 +747,77 @@ describe('deleteTask', () => {
     expect(order).toEqual(['session', 'worktree']);
   });
 
+  const stuck = (over: Partial<FolderKept> = {}, cause?: unknown) =>
+    new FolderKeptError(
+      {
+        path: path.join(os.tmpdir(), 'x-abc'),
+        reason: 'Something still uses a.txt.',
+        branch: null,
+        ...over,
+      },
+      cause,
+    );
+
+  it('reports a folder the disk would not delete, and not one Dash refused to', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const reported: string[] = [];
+    setFaultSink((where) => reported.push(where));
+    try {
+      const denied = Object.assign(new Error('x'), { code: 'EPERM' });
+      for (const cause of [undefined, denied]) {
+        seedTask({ branchCreatedByDash: true });
+        worktree.removeWorktree.mockRejectedValueOnce(stuck({}, cause));
+        await deleteTask('del', { deleteWorktreeDir: true });
+        expect(reported).toEqual(cause ? ['taskLifecycle.removeWorktree'] : []);
+      }
+    } finally {
+      setFaultSink(null);
+    }
+  });
+
+  it('still deletes a task whose folder stays, and tells the person and the caller', async () => {
+    seedTask({ branchCreatedByDash: true });
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const error = stuck({ branch: 'x-abc' });
+    worktree.removeWorktree.mockRejectedValueOnce(error);
+
+    const { folderKept } = await deleteTask('del', {
+      deleteWorktreeDir: true,
+      deleteLocalBranch: true,
+    });
+
+    expect(folderKept).toEqual(error.kept);
+    expect(db.tasks).toEqual([]);
+    expect(captured.map(([event]) => event)).not.toContain('worktree_removed');
+    expect(toasts.mock.calls).toEqual([
+      [
+        {
+          kind: 'warning',
+          title: 'Folder and branch left on disk by x',
+          description: 'x-abc and its branch: Something still uses a.txt.',
+          whole: `${error.kept.path} and its branch x-abc: Something still uses a.txt.`,
+          key: 'folder-kept:del',
+          lasting: true,
+        },
+      ],
+    ]);
+  });
+
+  it('says nothing of the branch when none stays, nor of a folder that was to stay', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    seedTask();
+    worktree.removeWorktree.mockRejectedValueOnce(stuck());
+    await deleteTask('del', { deleteWorktreeDir: true });
+    expect(toasts.mock.calls.map(([t]) => t.title)).toEqual(['Folder left on disk by x']);
+
+    toasts.mockClear();
+    seedTask();
+    worktree.removeWorktree.mockRejectedValueOnce(stuck());
+    expect(await deleteTask('del', {})).toEqual({ left: null, folderKept: null });
+    expect(toasts).not.toHaveBeenCalled();
+  });
+
   it('leaves an in-place task directory alone', async () => {
     seedTask({ useWorktree: false, path: '/repo/app' });
     await deleteTask('del', { deleteWorktreeDir: true });
@@ -758,6 +885,40 @@ describe('deleteProject', () => {
             'A: vite (pid 7), C: vite (pid 7). A: Dash could not end it. C: Dash could not end it.',
           whole: 'A: vite (pid 7). Dash could not end it. C: vite (pid 7). Dash could not end it.',
           key: 'left-running:p1',
+        }),
+      ],
+    ]);
+  });
+
+  it('says once which folders its tasks left on disk, and why', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    for (const id of ['a', 'b', 'c']) {
+      db.tasks.push({
+        id,
+        name: id,
+        projectId: 'p1',
+        path: `/wt/${id}`,
+        useWorktree: true,
+      } as Task);
+    }
+    for (const [name, reason, branch] of [
+      ['a', 'Something still uses x.txt.', 'feat/a'],
+      ['b', "Dash isn't allowed to delete y.txt.", null],
+    ] as const) {
+      worktree.removeWorktree.mockRejectedValueOnce(
+        new FolderKeptError({ path: `/wt/${name}`, reason, branch }),
+      );
+    }
+
+    await deleteProject('p1', { deleteWorktreeDir: true });
+
+    expect(toasts.mock.calls).toEqual([
+      [
+        expect.objectContaining({
+          title: 'Folders and branches left on disk by 2 tasks',
+          description:
+            "a and its branch feat/a: Something still uses x.txt.\nb: Dash isn't allowed to delete y.txt.",
+          key: 'folder-kept:p1',
         }),
       ],
     ]);
@@ -841,10 +1002,11 @@ const mayStillRun = (description: string, whole = description) => ({
 });
 /** Archives task a, and waits for what it left to end. */
 const archiveAndEnd = async () => (await archiveTask('a')).ended;
+const deleteAndEnd = async () => (await deleteTask('a', { deleteWorktreeDir: true })).left;
 
 describe.each([
   ['archiving', archiveAndEnd, stopTaskSession],
-  ['deleting', () => deleteTask('a', {}), removeTaskSession],
+  ['deleting', deleteAndEnd, removeTaskSession],
 ])('what the session left running, on %s a task', (_what, run, endsSession) => {
   const started = { processes: [{ pid: 7 }], apart: [] };
   beforeEach(() => {
@@ -948,7 +1110,7 @@ describe('what the session left running, when ending the session failed', () => 
   it.each([
     ['archive, what it runs read', archiveAndEnd, async () => started, [7]],
     ['archive, that not read', archiveAndEnd, () => Promise.reject(new Error('no listing')), []],
-    ['delete', () => deleteTask('a', { deleteWorktreeDir: true }), async () => started, [7]],
+    ['delete', deleteAndEnd, async () => started, [7]],
   ])(
     'is left alone, as the session may still run, and the person is told once: %s',
     async (_what, run, read, pids) => {

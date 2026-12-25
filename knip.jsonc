@@ -44,6 +44,8 @@
     // A system binary: processTree.test.ts measures a process with perl, as
     // main's process-tree probe does.
     "perl",
+    // Windows' own: scratchRestart.test.ts asks it whether a link is a junction.
+    "fsutil",
     // System binaries the perf commands read: the load averages, and macOS's
     // phys_footprint (scripts/perf/cli.mjs, footprint.mjs).
     "uptime",

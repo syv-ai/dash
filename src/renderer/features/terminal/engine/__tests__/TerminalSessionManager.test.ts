@@ -616,7 +616,7 @@ describe('TerminalSessionManager: input and keys', () => {
 });
 
 describe('TerminalSessionManager: cwd tracking (OSC 7)', () => {
-  /** Opens the file path the terminal shows on its line, and returns the cwd it opened against. */
+  /** Opens the file path the terminal shows on its line, and returns the folders it opened against. */
   const openShownPath = async (path: string) => {
     const open = vi.fn<FileLinkOpener>(async () => {});
     // This test's copy: beforeEach resets modules, so a static import would set another
@@ -637,18 +637,21 @@ describe('TerminalSessionManager: cwd tracking (OSC 7)', () => {
     expect(shownLinks().map((l) => l.text)).toEqual(['C:\\x\\a.ts:3']);
   });
 
-  it('a file link opens against the cwd the last OSC 7 named, decoded', async () => {
+  it('a file link names its own cwd, and apart from it the one the last OSC 7 reported, decoded', async () => {
     shell();
     term().osc.get(7)!('file://host/Users/me/my%20dir');
-    expect(await openShownPath('src/a.ts')).toBe('/Users/me/my dir');
+    expect(await openShownPath('src/a.ts')).toEqual({
+      cwd: '/w',
+      reported: '/Users/me/my dir',
+    });
   });
 
-  it('ignores malformed and non-file URLs, keeping the cwd it had', async () => {
+  it('takes no folder from malformed and non-file URLs', async () => {
     shell();
     const osc7 = term().osc.get(7)!;
     osc7('http://x/y');
     osc7('not a url');
-    expect(await openShownPath('src/a.ts')).toBe('/w');
+    expect(await openShownPath('src/a.ts')).toEqual({ cwd: '/w', reported: undefined });
   });
 });
 
