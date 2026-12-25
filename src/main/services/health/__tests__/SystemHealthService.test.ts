@@ -1,4 +1,5 @@
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { setFaultSink } from '@shared/caught';
 import { leftText, type SystemReport } from '@shared/systemHealth';
 import {
   noteTaskClaudeVersion,
@@ -28,6 +29,8 @@ const listing = vi.hoisted(() => ({
   /** The process group, and on Linux the kernel session, of those whose parent doesn't tell it. */
   born: new Map<number, number>(),
   footprints: '',
+  /** What reading the footprints fails with, if it does. */
+  footprintsError: null as Error | null,
   /** When the ages in `ps` were read. */
   at: 0,
 }));
@@ -124,7 +127,7 @@ vi.mock('child_process', () => ({
     _opts: unknown,
     done: (err: Error | null, out?: { stdout: string }) => void,
   ) => {
-    if (file !== 'ps') return done(null, { stdout: listing.footprints });
+    if (file !== 'ps') return done(listing.footprintsError, { stdout: listing.footprints });
     listing.reads.push(args[2]!);
     const answer = () => {
       const columns = args[2]!;
@@ -205,6 +208,7 @@ describe.each(['darwin', 'linux'] as const)('SystemHealthService on %s', (os) =>
     listing.leaders = new Set();
     listing.born = new Map();
     listing.footprints = '';
+    listing.footprintsError = null;
     listing.at = Date.now();
     supervisor.listed = true;
     supervisor.last = [{ id: 'job1', pid: 200, startedAt: 0, kind: 'background' }];
@@ -377,6 +381,26 @@ describe.each(['darwin', 'linux'] as const)('SystemHealthService on %s', (os) =>
         ['rss', false],
         ['rss', true],
       ]);
+    },
+  );
+
+  it.runIf(os === 'darwin')(
+    'reports a fault in reading footprints once, after a timeout too',
+    async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+      const sink = vi.fn();
+      setFaultSink(sink);
+      release.push(() => setFaultSink(null));
+      const fails = async (code: string) => {
+        listing.footprintsError = Object.assign(new Error(code), { code });
+        await vi.advanceTimersByTimeAsync(SAMPLE_MS);
+      };
+      watch();
+      await fails('ETIMEDOUT');
+      expect(sink).not.toHaveBeenCalled();
+      await fails('EACCES');
+      await fails('EACCES');
+      expect(sink.mock.calls.map(([where]) => where)).toEqual(['systemHealth.footprints']);
     },
   );
 

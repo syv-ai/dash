@@ -25,6 +25,7 @@ class FakeChild extends EventEmitter implements GitHostChild {
 function host() {
   const children: FakeChild[] = [];
   const fellBack = vi.fn();
+  const quit = { begun: false };
   const gitHost = new GitHost(
     () => {
       const child = new FakeChild();
@@ -33,8 +34,9 @@ function host() {
     },
     () => true,
     fellBack,
+    () => quit.begun,
   );
-  return { gitHost, children, fellBack };
+  return { gitHost, children, fellBack, quit };
 }
 
 const opts = { cwd: os.tmpdir(), timeout: 5000 };
@@ -102,6 +104,20 @@ describe('GitHost', () => {
     const failure = await run.catch((e: unknown) => e);
     expect(isGitHostLost(failure)).toBe(true);
     expect(isExpected(failure)).toBe(true);
+  });
+
+  it('takes a host that exits between the start of a quit and dispose for cut off, not lost', async () => {
+    const sink = vi.fn();
+    setFaultSink(sink);
+    const { gitHost, children, quit } = host();
+    const run = gitHost.exec(['fetch'], opts);
+    quit.begun = true;
+    children[0]!.exit(15);
+    const failure = await run.catch((e: unknown) => e);
+    setFaultSink(null);
+    expect(failure).toMatchObject({ code: 'ABORT_ERR' });
+    expect(isExpected(failure)).toBe(true);
+    expect(sink).not.toHaveBeenCalled();
   });
 
   it('runs git in-process for the rest of the run once two hosts in a row die unanswered', async () => {

@@ -39,6 +39,7 @@ describe('faults/caught-errors', () => {
     ['a catch around a loop', 'try { for (const a of b) c(a); } catch { d(); }'],
     ['a catch around another try', 'try { try { a(); } finally { b(); } } catch { c(); }'],
     ['a promise handler that prints its error', "a().catch((err) => console.info('x', err));"],
+    ['a method of the console', 'a().catch(console.warn);'],
     ['a function that does nothing', 'const quiet = () => {}; a().catch(quiet);'],
     ['a declared one', 'a().catch(quiet); function quiet(_err) {}'],
     ['one that is imported', "import { noop } from './b'; a().catch(noop);"],

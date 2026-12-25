@@ -7,7 +7,7 @@ import { isAppFocused, isAppOnScreen, mainWindow, notifyDesktop } from '@main/ut
 import { broadcast } from '@main/utils/broadcast';
 import { devMemoryLog } from '@main/utils/devMemoryLog';
 import { IpcError } from '@main/utils/errors';
-import { caught, caughtAs } from '@shared/caught';
+import { caught, caughtAs, isExpected } from '@shared/caught';
 import {
   BYTES_PER_GB,
   HEALTH_HISTORY_MS,
@@ -128,10 +128,12 @@ async function sampleProcesses(): Promise<ProcRow[]> {
   }
 }
 
-let footprintFailed = false;
+/** Whether a failed footprint read was told, for an expected failure and for a fault:
+ *  each once a run, so a timeout doesn't keep a fault after it quiet. */
+const footprintsTold = { expected: false, fault: false };
 
 /** Physical footprint per pid (macOS), or null when it can't be read (no
- *  Perl, say): the sample then falls back to RSS, and says so once. */
+ *  Perl, say): the sample then falls back to RSS. */
 async function readFootprints(pids: Iterable<number>): Promise<Map<number, number> | null> {
   try {
     const { stdout } = await execFileAsync(
@@ -145,8 +147,9 @@ async function readFootprints(pids: Iterable<number>): Promise<Map<number, numbe
     const footprints = parseFootprints(String(stdout));
     return footprints.size > 0 ? footprints : null;
   } catch (err) {
-    if (!footprintFailed) caught('systemHealth.footprints', err, 'using RSS');
-    footprintFailed = true;
+    const kind = isExpected(err) ? 'expected' : 'fault';
+    if (!footprintsTold[kind]) caught('systemHealth.footprints', err, 'using RSS');
+    footprintsTold[kind] = true;
     return null;
   }
 }

@@ -56,7 +56,7 @@ export const caughtErrorsRule = {
     schema: [],
     messages: {
       dropped:
-        "[caught-errors] This drops its error, a bug's among them: pass it to caught('module.what', error) from @shared/caught, which stays quiet for an expected one. Printing it is dropping it too. Only a catch around one simple statement may.",
+        "[caught-errors] This drops its error, a bug's among them: pass it to caught('module.what', error) from @shared/caught, which stays quiet for an expected one, or throw on with it as the `cause`. Printing it is dropping it too. Only a catch around one simple statement may.",
       where:
         "[caught-errors] The first argument of caught() and caughtAs() is sent with the report: a string literal ('module.what'). An id or a path goes in the note, which stays local.",
     },
@@ -73,6 +73,7 @@ export const caughtErrorsRule = {
       CallExpression({ callee, arguments: [first] }) {
         if (callee.type === 'MemberExpression' && callee.property.name === 'catch') {
           if (isFunction(first)) check(first);
+          if (first?.type === 'MemberExpression' && first.object.name === 'console') drop(first);
           if (first?.type !== 'Identifier') return;
           const named = functionNamed(sourceCode, first);
           const isIgnored = named
