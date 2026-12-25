@@ -2,7 +2,8 @@
 // A tiny stdio language server for the LanguageServerManager tests.
 // - didOpen/didChange push diagnostics echoing the text (pull with FAKE_PULL=1).
 // - Text containing CRASH makes the process exit(3).
-// - Text containing CLOSE makes it close its output and run on, saying nothing more.
+// - Text containing CLOSE makes it close its output and run on, saying nothing more
+//   (not on Windows, where Node answers a close of descriptors 0 to 2 and leaves them open).
 // - hover answers {pid, uri, version, text, config}.
 // - completion hangs until cancelled.
 // - FAKE_HANG_SHUTDOWN=1 ignores shutdown/exit (to prove the SIGKILL fallback).
@@ -29,8 +30,6 @@ function update(uri, version, text) {
   if (text.includes('CLOSE')) {
     conn.dispose();
     closeSync(1);
-    // Windows: Node writes through a copy of the handle, which holds the pipe open too.
-    if (process.platform === 'win32') process.stdout._handle.close();
     // Its open input keeps the process alive.
     process.stdin.resume();
     return;
