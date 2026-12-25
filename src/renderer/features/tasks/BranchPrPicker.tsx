@@ -46,7 +46,7 @@ interface BranchPrPickerProps {
   onSelectBranch: (b: BranchInfo) => void;
   onRetry: () => void;
   showPrs: boolean;
-  /** Flag checked-out branches "in use"; false in new-branch mode, where
+  /** Flag the branches a worktree has "in use"; false in new-branch mode, where
    *  branching off one is fine. */
   markInUse: boolean;
   /** Show the ahead/behind badges. Hidden when the task is cut from the fetched
@@ -56,7 +56,7 @@ interface BranchPrPickerProps {
   /** The project, whose forge main asks for its PRs; without one there are none. */
   projectId?: string;
   /** Fired after the PR head has been fetched into `branch`. `checkedOut` is
-   *  true when that branch is already checked out elsewhere. */
+   *  true when a worktree already has that branch. */
   onSelectPr: (branch: string, prTitle: string, checkedOut: boolean) => void;
   /** The PR the dialog opened on and its preparation: the list is open on it
    *  meanwhile, and a failure stays in sight. */
@@ -305,11 +305,11 @@ export function BranchPrPicker({
   );
 }
 
-/** A branch already checked out elsewhere: a neutral tag (colour is for agent
+/** A branch a worktree already has: a neutral tag (colour is for agent
  *  state; picking it is allowed, the task then shares that checkout). */
 function InUseBadge() {
   return (
-    <Tooltip content="Checked out in another worktree">
+    <Tooltip content="Another worktree has this branch">
       <Badge size="sm">In use</Badge>
     </Tooltip>
   );

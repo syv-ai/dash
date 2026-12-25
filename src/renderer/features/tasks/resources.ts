@@ -89,7 +89,7 @@ export interface PrSource {
 export interface PreparedPr {
   /** The local branch the PR's head was fetched into. */
   branch: string;
-  /** That branch is checked out somewhere already. */
+  /** A worktree has that branch already. */
   checkedOut: boolean;
 }
 

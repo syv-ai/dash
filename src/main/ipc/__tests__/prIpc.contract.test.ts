@@ -4,7 +4,7 @@ import type { InvokeChannel } from '@shared/ipc/contracts';
 const m = vi.hoisted(() => ({ appPrsForTask: vi.fn(), appUnlinkPr: vi.fn() }));
 
 vi.mock('electron', () => ({ ipcMain: { handle: vi.fn(), on: vi.fn() } }));
-vi.mock('@main/services/git', () => ({ getCheckedOutBranches: vi.fn() }));
+vi.mock('@main/services/git', () => ({ worktreesHolding: vi.fn() }));
 vi.mock('@main/services/projects', () => ({
   declaredDefaultBranch: vi.fn(async () => ({ name: 'main', ref: 'origin/main' })),
 }));

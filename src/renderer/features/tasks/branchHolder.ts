@@ -1,7 +1,7 @@
 import { pathIn } from '@shared/paths';
 
 /**
- * Who holds a checked-out branch, for the New Task modal's "in use" notice: a
+ * Which worktree has a branch, for the New Task modal's "in use" notice: a
  * bare "in use" reads as a Dash bug when the holder is invisible (the project's
  * own checkout, or an archived task whose worktree still exists).
  */
@@ -29,7 +29,7 @@ export function findBranchHolder(
   return { kind: 'worktree', path: checkedOutPath };
 }
 
-/** Sentence fragment completing "<branch> is already checked out …". */
+/** Sentence fragment completing "<branch> is in use …". */
 export function describeBranchHolder(holder: BranchHolder): string {
   switch (holder.kind) {
     case 'primary':

@@ -9,9 +9,10 @@ import {
   writeCiReport,
 } from '@main/services/review';
 import { UnsupportedForgeError } from '@main/services/forge';
-import { getCheckedOutBranches } from '@main/services/git';
+import { worktreesHolding } from '@main/services/git';
 import { declaredDefaultBranch } from '@main/services/projects';
 import { knownProject } from './known';
+import { caughtAs } from '@shared/caught';
 
 /** A project's PRs on GitHub or Azure DevOps: listing them, and starting or fixing a task on one. */
 export function registerPrIpc(): void {
@@ -36,10 +37,10 @@ export function registerPrIpc(): void {
     'pr:prepareBranch': async (_e, args) => {
       const { adapter, ctx } = prContextFor(args.projectId, args.cwd);
       const branch = await adapter.prepareBranch(ctx, args);
-      // The head may already be checked out (a prior task on this PR). The
+      // Another worktree may already have the head (a prior task on this PR). The
       // modal blocks a worktree-existing checkout on it, same as any branch.
-      const checkedOut = (await getCheckedOutBranches(args.cwd)).has(branch);
-      return { branch, checkedOut };
+      const holders = await worktreesHolding(args.cwd, branch).catch(caughtAs('pr.holders', []));
+      return { branch, checkedOut: holders.length > 0 };
     },
 
     /** "Fix CI" (see `writeCiReport`). */

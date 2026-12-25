@@ -1,44 +1,13 @@
-import * as path from 'path';
+import { heldBranches } from './branchHolders';
 import { gitHost } from './GitHost';
 import { git, runGit, wrapGitError } from './gitCommand';
 import { readHeadBranch } from './gitPresence';
 import { gitStderr } from './gitStderr';
 import { remoteUrl } from './localCommits';
 import { RemoteError } from './remoteFailure';
-import { caught } from '@shared/caught';
+import { caught, caughtAs } from '@shared/caught';
 import { defaultBranch } from '@shared/newTaskBranch';
 import type { BranchInfo } from '@shared/git';
-
-/** A checkout git has registered for a repo: the main one or a linked worktree. */
-interface RegisteredWorktree {
-  /** In the platform's own spelling (git prints `C:/x` on Windows). */
-  path: string;
-  /** Null when HEAD is detached. */
-  branch: string | null;
-}
-
-/**
- * Parse `git worktree list --porcelain`. Prunable entries stay in: git refuses
- * a second worktree on their branch until `git worktree prune` runs.
- */
-export function parseWorktreeList(out: string): RegisteredWorktree[] {
-  const worktrees: RegisteredWorktree[] = [];
-  for (const line of out.split('\n')) {
-    if (line.startsWith('worktree ')) {
-      worktrees.push({ path: path.normalize(line.slice('worktree '.length)), branch: null });
-      continue;
-    }
-    const branch = /^branch refs\/heads\/(.+)$/.exec(line)?.[1];
-    const current = worktrees.at(-1);
-    if (branch && current) current.branch = branch;
-  }
-  return worktrees;
-}
-
-/** Every worktree git has registered for the repo at `cwd`; rejects when git can't say. */
-export async function listWorktrees(cwd: string): Promise<RegisteredWorktree[]> {
-  return parseWorktreeList(await git(cwd, ['worktree', 'list', '--porcelain']));
-}
 
 /** Whether the repo at `cwd` has a remote named origin; false when git can't say. */
 async function hasOrigin(cwd: string): Promise<boolean> {
@@ -48,21 +17,6 @@ async function hasOrigin(cwd: string): Promise<boolean> {
   } catch (err) {
     caught('gitBranches.hasOrigin', err);
     return false;
-  }
-}
-
-/**
- * Branches checked out in the repo or any linked worktree → the worktree
- * holding each: git allows a branch in one worktree only.
- */
-export async function getCheckedOutBranches(cwd: string): Promise<Map<string, string>> {
-  try {
-    const worktrees = await listWorktrees(cwd);
-    return new Map(worktrees.flatMap((w) => (w.branch ? [[w.branch, w.path] as const] : [])));
-  } catch (err) {
-    // Best effort — an unreadable worktree list just means nothing is flagged.
-    caught('gitBranches.checkedOut', err);
-    return new Map();
   }
 }
 
@@ -118,7 +72,10 @@ export async function fetchAndListBranches(cwd: string): Promise<BranchInfo[]> {
 }
 
 async function listBranchRefs(cwd: string, origin: boolean): Promise<BranchInfo[]> {
-  const checkedOut = await getCheckedOutBranches(cwd);
+  // Best effort: where git can't say, no branch is marked.
+  const held = await heldBranches(cwd).catch(
+    caughtAs('gitBranches.held', new Map<string, string[]>()),
+  );
   const branches: BranchInfo[] = [];
   const add = (name: string, ref: string, shortHash = '', dateParts: string[] = []) =>
     branches.push({
@@ -126,8 +83,8 @@ async function listBranchRefs(cwd: string, origin: boolean): Promise<BranchInfo[
       ref,
       shortHash,
       relativeDate: dateParts.join('\t'),
-      checkedOut: checkedOut.has(name),
-      checkedOutPath: checkedOut.get(name),
+      checkedOut: held.has(name),
+      checkedOutPath: held.get(name)?.[0],
     });
 
   if (origin) {

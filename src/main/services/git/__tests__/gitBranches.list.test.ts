@@ -85,3 +85,89 @@ describe('listKnownBranches', () => {
     expect(branches[1]?.upstream).toEqual({ ahead: 1, behind: 0 });
   });
 });
+
+describe('the branches a worktree has', () => {
+  const write = (cwd: string, text: string) => {
+    fs.writeFileSync(path.join(cwd, 'file.txt'), `${text}\n`);
+    git(cwd, 'add', '.');
+    git(cwd, 'commit', '-qm', text);
+  };
+  const stopsAt = (cwd: string, ...args: string[]) =>
+    expect(() => git(cwd, ...args)).toThrow(/conflict|could not apply|failed to merge/i);
+
+  /** A repo on `main`, which `topic` conflicts with, and a detached worktree `other` of it. */
+  function repoWithTopic(name: string) {
+    const repo = path.join(root, name, 'repo');
+    fs.mkdirSync(repo, { recursive: true });
+    git(repo, 'init', '-q', '-b', 'main');
+    git(repo, 'config', 'user.name', 't');
+    git(repo, 'config', 'user.email', 't@t');
+    write(repo, 'base');
+    git(repo, 'checkout', '-q', '-b', 'topic');
+    write(repo, 'topic');
+    git(repo, 'checkout', '-q', 'main');
+    write(repo, 'main');
+    git(repo, 'branch', 'free');
+    const other = path.join(root, name, 'other');
+    git(repo, 'worktree', 'add', '-q', '--detach', other);
+    return { repo: fs.realpathSync(repo), other: fs.realpathSync(other) };
+  }
+  const holders = async (repo: string) =>
+    Object.fromEntries(
+      (await listKnownBranches(repo))
+        .filter((b) => b.checkedOut)
+        .map((b) => [b.name, b.checkedOutPath]),
+    );
+  const bisect = (cwd: string) => {
+    git(cwd, 'checkout', '-q', 'topic');
+    git(cwd, 'bisect', 'start', 'HEAD', 'HEAD~1');
+    git(cwd, 'checkout', '-q', '--detach');
+  };
+
+  const ways: Record<string, (cwd: string) => void> = {
+    'checked out': (cwd) => git(cwd, 'checkout', '-q', 'topic'),
+    'in a rebase stopped at a conflict': (cwd) => {
+      git(cwd, 'checkout', '-q', 'topic');
+      stopsAt(cwd, 'rebase', 'main');
+    },
+    'in a rebase that applies patches': (cwd) => {
+      git(cwd, 'checkout', '-q', 'topic');
+      stopsAt(cwd, 'rebase', '--apply', 'main');
+    },
+    'in a bisect': bisect,
+  };
+  it.each(Object.entries(ways))('marks one %s, which git refuses elsewhere', async (way, take) => {
+    const { repo, other } = repoWithTopic(way);
+    take(other);
+
+    expect(await holders(repo)).toEqual({ main: repo, topic: other });
+    const add = (branch: string) =>
+      git(repo, 'worktree', 'add', '-q', path.join(root, way, branch), branch);
+    expect(() => add('topic')).toThrow(/already (checked out|used by worktree)/);
+    add('free');
+  });
+
+  it('marks each branch a rebase moves with the one it is on', async () => {
+    const { repo, other } = repoWithTopic('update-refs');
+    git(other, 'checkout', '-q', '-b', 'on-top', 'topic');
+    write(other, 'on top');
+    stopsAt(other, 'rebase', '--update-refs', 'main');
+
+    expect(await holders(repo)).toEqual({ main: repo, topic: other, 'on-top': other });
+  });
+
+  it("marks the one the project's own checkout bisects, listed from another worktree", async () => {
+    const { repo, other } = repoWithTopic('own');
+    bisect(repo);
+
+    expect(await holders(other)).toEqual({ topic: repo });
+  });
+
+  it("still marks them with a stray file among git's worktree folders", async () => {
+    const { repo, other } = repoWithTopic('stray');
+    bisect(other);
+    fs.writeFileSync(path.join(repo, '.git', 'worktrees', '.DS_Store'), '');
+
+    expect(await holders(repo)).toEqual({ main: repo, topic: other });
+  });
+});

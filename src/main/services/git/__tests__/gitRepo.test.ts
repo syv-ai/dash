@@ -7,7 +7,6 @@ import * as path from 'path';
 import {
   branchLocation,
   getBranchAheadBehind,
-  getCheckedOutBranches,
   remoteBranchExists,
   updateBranchToRemote,
 } from '../gitBranches';
@@ -203,21 +202,6 @@ describe('updateBranchToRemote', () => {
       name: 'RemoteError',
       message: expect.stringMatching(/^Could not fetch nope from origin/),
     });
-  });
-});
-
-describe('getCheckedOutBranches', () => {
-  it('maps each checked-out branch to its worktree, and reads no repository as none', async () => {
-    const wt = path.join(root, 'wt');
-    git(repo, 'worktree', 'add', '-q', '-b', 'side', wt);
-    try {
-      const out = await getCheckedOutBranches(repo);
-      expect(out.get('main')).toBe(fs.realpathSync(repo));
-      expect(out.get('side')).toBe(fs.realpathSync(wt));
-    } finally {
-      git(repo, 'worktree', 'remove', '--force', wt);
-    }
-    expect(await getCheckedOutBranches(plain)).toEqual(new Map());
   });
 });
 
