@@ -1,4 +1,5 @@
 import { CircleArrowUp } from 'lucide-react';
+import { caught } from '@shared/caught';
 import type { ClaudeUpdateState } from '@shared/claudeUpdate';
 import { bus, onSelect, snapshot, toast, type StoreModule } from '@renderer/platform';
 import { useClaudeUpdate } from './claudeUpdateStore';
@@ -14,7 +15,7 @@ export const claudeUpdateModule: StoreModule = {
     const receive = (state: ClaudeUpdateState) => useClaudeUpdate.setState({ state });
     add(bus.on('claudeUpdate:state', receive));
     void snapshot('claudeUpdate:state').then(receive, (err: unknown) =>
-      console.warn('[claudeUpdate:state] snapshot failed:', err),
+      caught('claudeUpdate.state', err, 'the first read failed'),
     );
 
     let toasted: string | null = null;

@@ -1,3 +1,4 @@
+import { caught } from '@shared/caught';
 import type { StorageKey } from '@renderer/platform';
 
 /** The projects whose task lists are unfolded in the sidebar, by id; none
@@ -11,7 +12,8 @@ export const OPEN_PROJECTS: StorageKey<ReadonlySet<string>> = {
       return new Set(
         Array.isArray(parsed) ? parsed.filter((v): v is string => typeof v === 'string') : [],
       );
-    } catch {
+    } catch (err) {
+      caught('openProjects.decode', err);
       return new Set();
     }
   },

@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { caught } from '@shared/caught';
 import type {
   DiffComment,
   DiffCommentAnchor,
@@ -268,7 +269,7 @@ export const useCommentsStore = create<CommentsStore>((set, get) => {
         // be queued behind this one.
         void get()
           .reload(row.taskId)
-          .catch(() => undefined);
+          .catch((err: unknown) => caught('comments.reloadRow', err));
         toast.info("The agent changed this draft first, so your change wasn't applied.");
       }
       return resp;
@@ -286,7 +287,7 @@ export const useCommentsStore = create<CommentsStore>((set, get) => {
     // back either way.
     await get()
       .reload(mine.taskId)
-      .catch(() => undefined);
+      .catch((err: unknown) => caught('comments.reloadMine', err));
     // Its ✕ keeps theirs, or lets a deleted draft go.
     offerMine(
       current
@@ -565,7 +566,7 @@ export const useCommentsStore = create<CommentsStore>((set, get) => {
       if (refused) {
         await get()
           .reload(taskId)
-          .catch(() => undefined);
+          .catch((err: unknown) => caught('comments.reloadRefused', err));
       }
     };
     return flushes.run(buffer, async () => {

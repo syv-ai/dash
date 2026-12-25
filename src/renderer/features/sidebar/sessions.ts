@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { caught } from '@shared/caught';
 import type { SupervisorSession } from '@shared/supervisor';
 import type { Task } from '@shared/types';
 import { bus, request, snapshot, toast, type StoreModule } from '@renderer/platform';
@@ -62,7 +63,7 @@ export const sessionsModule: StoreModule = {
     add(bus.on('session:list', receive));
     // A failed first read leaves the list as it was until the next push.
     void snapshot('session:list').then(receive, (err: unknown) =>
-      console.warn('[session:list] snapshot failed:', err),
+      caught('sessions.list', err, 'the first read failed'),
     );
   },
 };

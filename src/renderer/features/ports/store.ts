@@ -5,6 +5,7 @@
  * page, and the probing it started is what the liveness reads.
  */
 import { create } from 'zustand';
+import { caught } from '@shared/caught';
 import type { PortLiveness, PortsServiceRequest, TaskPort } from '@shared/ports';
 import {
   bus,
@@ -47,7 +48,7 @@ export const portsWatch = createWatch<string>({
       await request('watch:hold', { kind: 'ports', taskId });
     } catch (error) {
       // An unknown task (deleted meanwhile): nothing to watch, nothing to stop.
-      console.warn('[ports] watch failed', taskId, error);
+      caught('ports.hold', error, `task ${taskId} is not watched`);
       return;
     }
     portsList.invalidate(taskId);
@@ -55,7 +56,7 @@ export const portsWatch = createWatch<string>({
     return () =>
       void ipc()
         .invoke('watch:release', { kind: 'ports', taskId })
-        .catch(() => {});
+        .catch((err: unknown) => caught('ports.release', err));
   },
 });
 

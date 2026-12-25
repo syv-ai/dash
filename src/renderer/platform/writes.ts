@@ -13,6 +13,7 @@
  * A write refused because someone else changed the thing first (the agent)
  * leaves the store showing theirs; `offerMine` offers the person's back.
  */
+import { caught } from '@shared/caught';
 import { toast } from './toast';
 
 /** Runs each key's jobs one after another. */
@@ -33,11 +34,10 @@ export function keyedQueue(): KeyedQueue {
       const prev = tails.get(key);
       const queued = prev ? prev.then(start, start) : start();
       tails.set(key, queued);
-      void queued
-        .finally(() => {
-          if (tails.get(key) === queued) tails.delete(key);
-        })
-        .catch(() => undefined);
+      const settled = () => {
+        if (tails.get(key) === queued) tails.delete(key);
+      };
+      void queued.then(settled, settled);
       return queued;
     },
   };
@@ -102,7 +102,9 @@ export function writeStamps(): WriteStamps {
     send: (key, call) => {
       const done = begin(key);
       // A bridge that throws at once rejects here, and the write is answered still.
-      void new Promise((resolve) => resolve(call())).catch(() => undefined).finally(done);
+      void new Promise((resolve) => resolve(call()))
+        .catch((err: unknown) => caught('writes.send', err))
+        .finally(done);
     },
     reask: (key, fetch) => {
       let asked = reasks.get(key);

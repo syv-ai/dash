@@ -2,6 +2,7 @@
  * What the Settings pages read from main, fetched when a page that shows it
  * mounts. The CLI is runtime's (`claudeCli`), read again each time Settings opens.
  */
+import { caught } from '@shared/caught';
 import { createResource, ipc, onSelect, request, type Unsubscribe } from '@renderer/platform';
 import { readClaudeCli } from '@renderer/state/runtime';
 import { useUi } from '@renderer/state/ui';
@@ -47,7 +48,7 @@ export function setTelemetryEnabled(enabled: boolean): void {
   });
   void ipc()
     .invoke('telemetry:setEnabled', enabled)
-    .catch((err: unknown) => console.warn('[telemetry] could not save the choice', err))
+    .catch((err: unknown) => caught('settings.telemetry', err, 'the choice was not saved'))
     .finally(() => telemetryStatus.invalidate('telemetry'));
 }
 

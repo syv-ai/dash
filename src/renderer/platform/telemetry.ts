@@ -1,4 +1,4 @@
-import { isAborted, setFaultSink } from '@shared/caught';
+import { caught, isAborted, setFaultSink } from '@shared/caught';
 import { errorParts, type RendererErrorReport } from '@shared/telemetry';
 import { ipc } from './ipc';
 
@@ -11,11 +11,14 @@ export function track(event: string, properties?: Record<string, string | number
   try {
     void ipc()
       .invoke('telemetry:capture', event, properties)
-      .catch(() => {});
+      .catch((err: unknown) => caught('telemetry.track', err));
   } catch {
     // No bridge (gallery, tests): nothing to send.
   }
 }
+
+/** A report that failed is only logged: `caught` would report it, and fail again. */
+const unsent = (err: unknown): void => console.info('[telemetry] a report was not sent:', err);
 
 /** The errors reported already: one caught, then rethrown, comes by twice. */
 const reported = new WeakSet<object>();
@@ -29,11 +32,9 @@ export function reportError(source: string, error: unknown): void {
       reported.add(error);
     }
     const report: RendererErrorReport = { source, ...errorParts(error) };
-    void ipc()
-      .invoke('telemetry:exception', report)
-      .catch(() => {});
-  } catch {
-    // No bridge: nothing to send.
+    void ipc().invoke('telemetry:exception', report).catch(unsent);
+  } catch (err) {
+    unsent(err);
   }
 }
 

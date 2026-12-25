@@ -1,5 +1,6 @@
 import { request } from '@renderer/platform';
 import { selectLiveTasks, selectTaskById, useProjects } from '@renderer/state/projects';
+import { caught } from '@shared/caught';
 import type { ActivityInfo } from '@shared/activity';
 import { liveSessionIds, useRuntime } from '@renderer/state/runtime';
 import { useUi } from '@renderer/state/ui';
@@ -56,7 +57,7 @@ async function lastActiveOf(taskIds: string[]): Promise<Record<string, number | 
   try {
     return await request('task:lastActive', taskIds);
   } catch (error) {
-    console.warn('[showProjectMemory] task:lastActive failed:', error);
+    caught('memory.lastActive', error, 'the last active times were not read');
     return {};
   }
 }

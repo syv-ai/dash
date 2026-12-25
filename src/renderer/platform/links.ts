@@ -1,3 +1,4 @@
+import { caught } from '@shared/caught';
 import { MAX_URL_LENGTH } from '@shared/links';
 
 /**
@@ -27,6 +28,6 @@ export function openLink(url: string, options?: LinkOptions): Promise<void> {
   // Cut text can't be its link, so main asks about it rather than refusing it.
   const text = options?.text?.slice(0, MAX_URL_LENGTH + 1);
   if (handler) return handler(url, options && { ...options, text });
-  console.warn('[links] a link was clicked before the links module set its handler');
+  caught('links.unset', new Error(), 'a link was clicked before the links module set its handler');
   return Promise.resolve();
 }

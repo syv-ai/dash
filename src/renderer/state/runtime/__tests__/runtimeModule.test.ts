@@ -125,32 +125,32 @@ describe('runtimeModule — snapshots', () => {
     ]);
     cleanup();
   });
-  it('leaves the store as it was and only warns when a snapshot fails', async () => {
+  it('leaves the store as it was and only logs when a snapshot fails', async () => {
     const { toast } = await import('@renderer/platform');
     vi.mocked(toast.error).mockClear();
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const fault = vi.spyOn(console, 'error').mockImplementation(() => {});
     api = makeElectronApiMock();
     api['events:snapshot'].mockRejectedValue(new Error('main went away'));
     installWindow(api);
     const { useRuntime, init } = await freshStores();
     const before = useRuntime.getState();
     const cleanup = runInit(init);
-    await vi.waitFor(() => expect(warn).toHaveBeenCalledTimes(4));
+    await vi.waitFor(() => expect(fault).toHaveBeenCalledTimes(4));
 
     const s = useRuntime.getState();
     expect(s.taskActivity).toBe(before.taskActivity);
     expect(s.statusLine).toBe(before.statusLine);
     expect(s.billing).toBe(before.billing);
     expect(s.usageLimit).toBeNull();
-    expect(warn.mock.calls.map(([message]) => message).sort()).toEqual([
-      '[claude:billing] snapshot failed:',
-      '[pty:activity] snapshot failed:',
-      '[pty:statusLine] snapshot failed:',
-      '[usage:limit] snapshot failed:',
+    expect(fault.mock.calls.map(([message]) => message).sort()).toEqual([
+      '[fault] [runtime.snapshot] claude:billing: the first read failed',
+      '[fault] [runtime.snapshot] pty:activity: the first read failed',
+      '[fault] [runtime.snapshot] pty:statusLine: the first read failed',
+      '[fault] [runtime.snapshot] usage:limit: the first read failed',
     ]);
     expect(toast.error).not.toHaveBeenCalled();
     cleanup();
-    warn.mockRestore();
+    fault.mockRestore();
   });
 });
 

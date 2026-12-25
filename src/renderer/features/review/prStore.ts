@@ -14,6 +14,7 @@
  * | `prDetails`      | project, number            | `pr:details` (forge only)|
  * | `prReviews`      | project, checkout, number  | `prReview:load` (fetches the PR's commits into the checkout) |
  */
+import { caught } from '@shared/caught';
 import type {
   ConnectionNeeded,
   PrDetails,
@@ -315,7 +316,8 @@ export const prCheckouts: Resource<CheckoutTarget, CheckoutFacts> = createResour
     try {
       const r = await ipc().invoke('prReview:checkout', { cwd, head });
       return { cwd, head, at: r.success ? (r.data ?? null) : null };
-    } catch {
+    } catch (err) {
+      caught('prStore.checkout', err);
       return { cwd, head, at: null };
     }
   },

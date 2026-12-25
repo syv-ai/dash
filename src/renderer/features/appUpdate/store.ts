@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { caught } from '@shared/caught';
 import type { AutoUpdateStatus } from '@shared/autoUpdate';
 import { bus, request, snapshot, type StoreModule, toast } from '@renderer/platform';
 
@@ -14,7 +15,7 @@ interface AppUpdateStore {
   install: () => Promise<void>;
 }
 
-const statusFailed = (err: unknown) => console.warn('[autoUpdate:status] snapshot failed:', err);
+const statusFailed = (err: unknown) => caught('appUpdate.status', err, 'the first read failed');
 
 export const useAppUpdate = create<AppUpdateStore>((set) => ({
   status: null,

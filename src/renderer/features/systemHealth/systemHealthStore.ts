@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import { create } from 'zustand';
+import { caught } from '@shared/caught';
 import {
   HEALTH_HISTORY_MS,
   HEALTH_HISTORY_POINTS,
@@ -64,18 +65,18 @@ export const healthLive = createWatch<'popover'>({
     let open = true;
     void ipc()
       .invoke('watch:hold', { kind: 'health' })
-      .catch(() => {});
+      .catch((err: unknown) => caught('systemHealth.hold', err));
     void request('systemHealth:history').then(
       (history) => {
         if (open) useSystemHealthStore.getState().setHistory(history);
       },
-      (error: unknown) => console.warn('[systemHealth] history failed', error),
+      (error: unknown) => caught('systemHealth.history', error, 'the history was not read'),
     );
     return () => {
       open = false;
       void ipc()
         .invoke('watch:release', { kind: 'health' })
-        .catch(() => {});
+        .catch((err: unknown) => caught('systemHealth.release', err));
     };
   },
 });

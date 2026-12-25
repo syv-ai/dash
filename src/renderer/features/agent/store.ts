@@ -5,6 +5,7 @@
  * new session's folder) and the listing loads again; once the watch is up it
  * loads again too, for a change made before main was watching.
  */
+import { caught } from '@shared/caught';
 import type { TaskScratchpad } from '@shared/agent';
 import type { FileContentSearch } from '@shared/search';
 import { useTypedContent } from '@renderer/features/files';
@@ -38,7 +39,7 @@ export const scratchpadWatch = createWatch<string>({
     return () =>
       void ipc()
         .invoke('watch:release', { kind: 'scratchpad', taskId })
-        .catch(() => {});
+        .catch((err: unknown) => caught('agentStore.release', err));
   },
 });
 

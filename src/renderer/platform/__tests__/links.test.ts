@@ -22,10 +22,10 @@ describe('the openLink port', () => {
     expect(handler.mock.calls[0]?.[1]?.text).toHaveLength(8193);
   });
 
-  it('warns about a link opened before a handler is set', async () => {
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+  it('takes a link opened before a handler is set for a fault', async () => {
+    const fault = vi.spyOn(console, 'error').mockImplementation(() => {});
     await openLink('slack://x');
-    expect(warn).toHaveBeenCalledTimes(1);
+    expect(fault).toHaveBeenCalledTimes(1);
   });
 
   it("an old handler's release leaves the newer handler in place", async () => {

@@ -291,11 +291,10 @@ function queueSave<T>(model: Model, save: () => Promise<T>): Promise<T> {
   const prev = saves.get(uri);
   const queued = prev ? prev.then(save, save) : save();
   saves.set(uri, queued);
-  void queued
-    .finally(() => {
-      if (saves.get(uri) === queued) saves.delete(uri);
-    })
-    .catch(() => undefined);
+  const settled = () => {
+    if (saves.get(uri) === queued) saves.delete(uri);
+  };
+  void queued.then(settled, settled);
   return queued;
 }
 

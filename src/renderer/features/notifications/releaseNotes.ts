@@ -2,6 +2,7 @@
 // dialog shows.
 
 import { marked, type Token, type Tokens } from 'marked';
+import { caught } from '@shared/caught';
 import { compareVersions, normalizeVersion } from '@shared/versions';
 import { releaseUrl as tagUrl } from '@renderer/features/appUpdate';
 
@@ -111,7 +112,7 @@ export const bundledNotes: ReleaseNote[] = Object.entries(
   try {
     return [parseReleaseNote(version, raw)];
   } catch (err) {
-    console.error(`[releaseNotes] left out: ${err instanceof Error ? err.message : String(err)}`);
+    caught('releaseNotes.parse', err, 'a release is left out');
     return [];
   }
 });

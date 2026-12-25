@@ -1,3 +1,4 @@
+import { caught } from '@shared/caught';
 import { request, type StoreModule } from '@renderer/platform';
 import { useSettings } from '@renderer/state/settings';
 import { useIdes, type DetectedIde } from './ideStore';
@@ -27,7 +28,7 @@ export const ideModule: StoreModule = {
           .getState()
           .setPreferredIDE((current) => preferredIdeAfterDetect(current, detected));
       } catch (error) {
-        console.warn('[openInIDE] Failed to detect available IDEs:', error);
+        caught('ide.detect', error, 'the editors were not detected');
       }
     })();
   },

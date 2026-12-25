@@ -11,8 +11,8 @@ interface LspHealthState {
 export const useLspHealth = create<LspHealthState>(() => ({ unhealthy: {} }));
 
 function log(worktree: string, { logs }: HealthStep): void {
-  for (const { level, status } of logs) {
-    console[level]('[lsp]', status.serverId, status.state, worktree, status.message ?? '');
+  for (const status of logs) {
+    console.info('[lsp]', status.serverId, status.state, worktree, status.message ?? '');
   }
 }
 

@@ -166,15 +166,15 @@ describe('auto-update (main-backed)', () => {
   });
 
   it.each([
-    ['refused', () => Promise.resolve({ success: false, error: 'no file' })],
-    ['thrown', () => Promise.reject(new Error('main is gone'))],
-  ])(
+    ['refused', 'warn', () => Promise.resolve({ success: false, error: 'no file' })],
+    ['thrown', 'error', () => Promise.reject(new Error('main is gone'))],
+  ] as const)(
     'a %s read still hydrates, so a change made meanwhile and later ones are pushed',
-    async (_, fail) => {
+    async (_, level, fail) => {
       useSettings.getState().setAutoUpdateEnabled(true);
       const read = deferred<void>();
       api['autoUpdate:getEnabled'] = vi.fn(() => read.promise.then(fail));
-      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      const log = vi.spyOn(console, level).mockImplementation(() => {});
       const stop = started(syncAutoUpdate());
       useSettings.getState().setAutoUpdateEnabled(false);
       read.resolve();
@@ -183,8 +183,8 @@ describe('auto-update (main-backed)', () => {
       );
       useSettings.getState().setAutoUpdateEnabled(true);
       expect(api['autoUpdate:setEnabled']).toHaveBeenLastCalledWith(true);
-      expect(warn).toHaveBeenCalledOnce();
-      warn.mockRestore();
+      expect(log).toHaveBeenCalledOnce();
+      log.mockRestore();
       stop();
     },
   );

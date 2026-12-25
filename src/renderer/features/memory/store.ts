@@ -6,6 +6,7 @@
  */
 import { create } from 'zustand';
 import { errorText } from '@renderer/lib';
+import { caught } from '@shared/caught';
 import type { ProjectMemory } from '@shared/memory';
 import {
   bus,
@@ -37,7 +38,7 @@ export const useMemoryBadges = create<MemoryBadges>((set) => ({
     try {
       return (await request('memory:markSeen', { projectId })).seenBefore;
     } catch (err) {
-      console.warn('[memoryMarkSeen] failed:', err);
+      caught('memory.markSeen', err, 'the project was not marked seen');
       return null;
     }
   },
@@ -124,7 +125,7 @@ export const memoryModule: StoreModule = {
       try {
         useMemoryBadges.setState({ newCounts: await request('memory:newCounts') });
       } catch (err) {
-        console.warn('[memoryNewCounts] failed:', err);
+        caught('memory.newCounts', err, 'the new memories were not counted');
       }
     })();
   },

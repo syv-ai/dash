@@ -86,7 +86,7 @@ export class SessionLifecycle {
     if (!flight) return;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const timeout = new Promise<void>((resolve) => (timer = setTimeout(resolve, timeoutMs)));
-    await Promise.race([flight.catch(() => {}), timeout]);
+    await Promise.race([Promise.allSettled([flight]), timeout]);
     clearTimeout(timer);
   }
 
