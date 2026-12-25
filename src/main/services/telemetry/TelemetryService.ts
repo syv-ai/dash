@@ -315,7 +315,8 @@ export class TelemetryService {
       if (!this.client || !this.config) return;
 
       if (this.isEnabled()) {
-        const duration = Date.now() - this.startTime;
+        // Not below zero, for a clock set back meanwhile.
+        const duration = Math.max(0, Date.now() - this.startTime);
         this.capture('app_session', { session_duration_ms: duration });
         this.capture('app_closed');
       }

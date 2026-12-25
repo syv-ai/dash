@@ -194,6 +194,19 @@ describe('TelemetryService properties', () => {
     faultsOf(() => expect(called('tasks.canary')).toBe(false));
   });
 
+  it('takes no word in a version or an error code', () => {
+    const t = packaged();
+    const failed = (error_code: string, from_version: string) =>
+      t.capture('app_update_failed', { stage: 'check', error_code, from_version });
+    expect(failed('ERR_UPDATER_NO_CHECKSUM', '0.40.0-rc.2')).toBe(true);
+    expect(failed('net::ERR_NAME_NOT_RESOLVED', '0.40.0')).toBe(true);
+    expect(failed('unknown', '0.40.0')).toBe(true);
+    faultsOf(() => {
+      expect(failed('feature-acme-login', '0.40.0')).toBe(false);
+      expect(failed('unknown', '1.0.0-acme_login.nicolai')).toBe(false);
+    });
+  });
+
   it("buckets the renderer's counts", () => {
     const t = packaged();
     t.capture('review_comments_offered', { count: 3 });
@@ -720,7 +733,7 @@ describe('app_update_installed', () => {
       JSON.stringify({
         instanceId: 'test',
         enabled: true,
-        lastVersion: '0.0.0-old',
+        lastVersion: '0.0.0-beta.1',
       }),
     );
     env.isPackaged = true;
@@ -731,7 +744,7 @@ describe('app_update_installed', () => {
         .map((c) => c[0] as { event: string; properties: Record<string, unknown> })
         .filter((m) => m.event === 'app_update_installed');
     expect(installs().map((m) => m.properties)).toEqual([
-      expect.objectContaining({ from_version: '0.0.0-old', to_version: '0.0.0' }),
+      expect.objectContaining({ from_version: '0.0.0-beta.1', to_version: '0.0.0' }),
     ]);
     await first.shutdown();
     service().initialize();
@@ -1009,6 +1022,26 @@ describe('shutdown', () => {
       expect(vi.getTimerCount()).toBe(0);
       expect(shutdowns).toHaveBeenCalledWith(3_000);
       expect(telemetry.capture('task_deleted')).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('sends the length of a run of weeks in full, and zero for a clock set back', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      writeConfig(true);
+      const weeks = 21 * 24 * 60 * 60_000;
+      const lengths = [];
+      for (const passed of [weeks, -60_000]) {
+        const telemetry = service();
+        telemetry.initialize();
+        vi.setSystemTime(Date.now() + passed);
+        captured.mockClear();
+        await telemetry.shutdown();
+        lengths.push(captured.mock.calls[0]![0].properties.session_duration_ms);
+      }
+      expect(lengths).toEqual([weeks, 0]);
     } finally {
       vi.useRealTimers();
     }

@@ -2,7 +2,7 @@ import { telemetryService } from './TelemetryService';
 
 export { installGlobalErrorHandlers } from './globalErrorHandler';
 export { followRun } from './processEvents';
-export { isRendererEventName, registerNames } from './telemetryEvent';
+export { isRendererEventName, registerNames, UPDATE_ERROR_CODE } from './telemetryEvent';
 export { telemetryService } from './TelemetryService';
 export type { TelemetryEvent } from './telemetryEvent';
 

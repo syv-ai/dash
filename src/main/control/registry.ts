@@ -104,6 +104,8 @@ export interface Registry {
   call(caller: Caller, name: string, rawInput: unknown, stream?: StreamSink): Promise<unknown>;
   /** Tell `onFailure` of a call answered with `status`; `name` null for no capability's. `call` tells its own. */
   noteFailure(caller: Caller, name: string | null, status: number): void;
+  /** Every capability's name, whoever may call it. */
+  names(): string[];
   readOnlyNames(): string[];
   projectsFor(caller: Caller): Project[];
 }
@@ -190,6 +192,8 @@ export function createRegistry(deps: ScopeLookups, hooks: RegistryHooks = {}): R
         caught('control.onFailure', err);
       }
     },
+
+    names: () => [...caps.keys()],
 
     readOnlyNames() {
       return [...caps.values()].filter((cap) => cap.readOnly).map((cap) => cap.name);

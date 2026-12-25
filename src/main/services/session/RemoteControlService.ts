@@ -80,8 +80,9 @@ export class RemoteControlService {
   private staleSettings = new Set<string>();
   /** Tasks whose job is starting with it on, and may still connect. */
   private connecting = new Set<string>();
-  /** Tasks started with it on whose process hasn't said how it came back, and since when (epoch ms). */
-  private restoring = new Map<string, number>();
+  /** Tasks started with it on whose process hasn't said how it came back: since
+   *  when (epoch ms), and whether it was lost already. */
+  private restoring = new Map<string, { since: number; wasLost: boolean }>();
   /** Per task, the timer until the link of a typed `/rc` is missed. */
   private enabling = new Map<string, ReturnType<typeof setTimeout>>();
   private relist: { timer: ReturnType<typeof setTimeout>; at: number } | null = null;
@@ -123,7 +124,8 @@ export class RemoteControlService {
   starting(taskId: string): void {
     if (!this.isWanted(taskId)) return;
     this.connecting.add(taskId);
-    this.restoring.set(taskId, Date.now());
+    const wasLost = databaseService.getTaskRemoteControl(taskId) === 'lost';
+    this.restoring.set(taskId, { since: Date.now(), wasLost });
   }
 
   /**
@@ -258,11 +260,13 @@ export class RemoteControlService {
 
   /** Count how a started task's remote control came back, once, from the new process's own look. */
   private countRestored(look: Look, outcome: ReturnType<typeof restoredAs>): void {
-    const since = this.restoring.get(look.taskId);
-    if (!outcome || since === undefined) return;
+    const restoring = this.restoring.get(look.taskId);
+    if (!outcome || !restoring) return;
     // The process before may still run as the next one is asked for.
-    if ((look.startedAt ?? look.seen.firstSeenAt) < since) return;
+    if ((look.startedAt ?? look.seen.firstSeenAt) < restoring.since) return;
     this.restoring.delete(look.taskId);
+    // One loss, however many starts it lasts.
+    if (outcome === 'lost' && restoring.wasLost) return;
     telemetryService.capture('remote_control_restored', { outcome });
   }
 

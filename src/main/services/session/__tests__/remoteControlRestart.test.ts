@@ -330,7 +330,7 @@ describe('remote control the person turned on', () => {
     expect(dash.shown()).not.toBe(before);
   });
 
-  it('is counted once per start, by how it came back', async () => {
+  it('is counted per start by how it came back, a loss once until it is back', async () => {
     expect(dash.restored()).toEqual([]);
     await restart();
     await dash.listEarly();
@@ -344,15 +344,26 @@ describe('remote control the person turned on', () => {
     claude.connects = 'silent';
     await restart({ fresh: true });
     await later(60_000);
-    expect(dash.restored()).toEqual(['reconnected', 'lost', 'lost']);
+    dash = await startDash();
+    await restart({ fresh: true });
+    await later(60_000);
+    expect(dash.restored()).toEqual([]);
+    claude.connects = 'yes';
+    await restart({ fresh: true });
+    await dash.list();
+    expect(dash.restored()).toEqual(['reconnected']);
+    claude.connects = 'silent';
+    await restart({ fresh: true });
+    await later(60_000);
+    expect(dash.restored()).toEqual(['reconnected', 'lost']);
     claude.connects = 'yes';
     await restart({ fresh: true });
     claude.disconnect(job());
     await dash.listEarly();
-    expect(dash.restored()).toEqual(['reconnected', 'lost', 'lost', 'off_by_person']);
+    expect(dash.restored()).toEqual(['reconnected', 'lost', 'off_by_person']);
     await restart({ fresh: true });
     await later(60_000);
-    expect(dash.restored()).toHaveLength(4);
+    expect(dash.restored()).toHaveLength(3);
   });
 
   it('comes back in the job after one that crashed and is no longer listed', async () => {

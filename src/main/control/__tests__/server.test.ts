@@ -167,14 +167,15 @@ describe('ControlServer', () => {
   });
 
   it('counts each call that got no result, by command and kind of answer, on either way in', async () => {
-    const cli = (...argv: string[]) => {
+    const cliAs = (caller: typeof orch | typeof asTask, ...argv: string[]) => {
       const form = new URLSearchParams([['cwd', '/'], ...argv.map((word) => ['argv', word])]);
       return fetch(`http://127.0.0.1:${port}/v1/cli`, {
         method: 'POST',
-        headers: { ...authHeaders(), Accept: 'application/x-ndjson' },
+        headers: { ...authHeaders(caller), Accept: 'application/x-ndjson' },
         body: form,
       });
     };
+    const cli = (...argv: string[]) => cliAs(orch, ...argv);
     vi.spyOn(console, 'error').mockImplementation(() => {});
     const failed = async (run: () => Promise<unknown>) => {
       onFailure.mockClear();
@@ -193,7 +194,11 @@ describe('ControlServer', () => {
     expect(await failed(() => cli('echo', 'say', '--txet', 'hi'))).toEqual([
       ['echo.say', 'usage', 'orchestrator'],
     ]);
-    expect(await failed(() => cli('ehco', 'say'))).toEqual([['unknown', 'usage', 'orchestrator']]);
+    expect(await failed(() => cli('ehco', 'say'))).toEqual([
+      ['unknown', 'not_found', 'orchestrator'],
+    ]);
+    const othersCommand = await failed(() => cliAs(asTask, 'echo', 'break', '--how', 'bug'));
+    expect(othersCommand).toEqual([['echo.break', 'refused', 'task']]);
     // Asked for the list of commands, not a command gone wrong.
     expect(await failed(() => cli())).toEqual([]);
     expect(await failed(() => cli('echo', 'say', '--help'))).toEqual([]);

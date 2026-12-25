@@ -39,19 +39,22 @@ const countBucket = z.enum(COUNT_BUCKETS);
 const provider = z.enum(['github', 'ado']);
 const nothing = z.strictObject({});
 
-/* No list can hold these; each shape leaves no room for words. */
+/* No list can hold these, so each has the shape its real values do. */
 /** A release of Dash (`0.38.2`, `0.39.0-beta.1`). */
-const dashVersion = z.string().regex(/^\d{1,5}\.\d{1,5}\.\d{1,5}(?:-[\w.]{1,20})?$/);
-const claudeVersion = z.string().regex(/^(?:\d+\.\d+\.\d+|unknown)$/);
-/** electron-updater's, Node's or Chromium's own code (`updateErrorCode`). */
-const updateErrorCode = z.string().regex(/^[A-Za-z][\w.:-]{0,47}$/);
-/** Dash's names for Claude Code's fields, or the name of one it added (`checkShape`). */
+const dashVersion = z
+  .string()
+  .regex(/^\d{1,5}(?:\.\d{1,5}){2}(?:-(?:alpha|beta|rc)(?:\.?\d{1,5})?)?$/);
+const claudeVersion = z.string().regex(/^(?:\d{1,9}(?:\.\d{1,9}){2}|unknown)$/);
+/** electron-updater's, Node's or Chromium's own code (`ERR_UPDATER_…`, `HTTP_ERROR_404`, `net::ERR_…`). */
+export const UPDATE_ERROR_CODE = /^(?:net::)?[A-Z][A-Z0-9_]{1,47}$/;
+/** Dash's names for Claude Code's fields, or the name of one it added (`checkShape`):
+ *  that word is Claude Code's, so this shape is no promise of what it says. */
 const driftPath = z.string().regex(/^[\w$*.:[\]-]{1,100}$/);
 
 /**
  * Every event Dash sends and all each may carry (docs/telemetry.md);
  * `$exception` goes through `captureException`. A property is an enum, a
- * boolean, a number, a bucket or one of the names and shapes above: never text.
+ * boolean, a number, a bucket or one of the names and shapes above.
  */
 const EVENTS = {
   ...RENDERER_EVENTS,
@@ -60,8 +63,7 @@ const EVENTS = {
   app_started: z.strictObject({ boot_duration_bucket: z.enum(BOOT_BUCKETS) }),
   app_closed: nothing,
   app_session: z.strictObject({
-    // The cap the dashboard's median has been read under.
-    session_duration_ms: z.number().transform((ms) => Math.min(Math.max(ms, 0), 1_000_000)),
+    session_duration_ms: z.number().int().min(0),
   }),
   daily_active_user: z.strictObject({
     date: z.iso.date(),
@@ -98,7 +100,7 @@ const EVENTS = {
   app_update_installed: z.strictObject({ from_version: dashVersion, to_version: dashVersion }),
   app_update_failed: z.strictObject({
     stage: z.enum(['check', 'download', 'install']),
-    error_code: updateErrorCode,
+    error_code: z.union([z.string().regex(UPDATE_ERROR_CODE), z.literal('unknown')]),
     from_version: dashVersion,
     to_version: dashVersion.optional(),
   }),
