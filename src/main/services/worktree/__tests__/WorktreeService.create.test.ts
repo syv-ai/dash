@@ -362,6 +362,19 @@ describe('WorktreeService.removeWorktree', () => {
       },
     );
 
+    it('goes where only what a finished bisect left behind names it', async () => {
+      const { repo, task, onOrigin } = pushedTask();
+      git(task, 'checkout', '-q', '--detach');
+      const other = addTask(repo, 'other', '--detach');
+      ways['in a bisect']!(other);
+      fs.rmSync(path.resolve(other, git(other, 'rev-parse', '--git-path', 'BISECT_LOG')));
+
+      await worktreeService.removeWorktree(repo, task, 'task-1', flags['local and remote']);
+
+      await vi.waitFor(() => expect(onOrigin()).not.toContain('task-1'), { timeout: 10_000 });
+      expect(left(repo).branches).not.toContain('task-1');
+    });
+
     it('stays with a locked worktree in a rebase whose folder is not there now', async () => {
       const { repo, task } = pushedTask();
       git(task, 'checkout', '-q', '--detach');
