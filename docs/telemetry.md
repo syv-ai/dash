@@ -147,11 +147,17 @@ Memory was RSS until 2026-11-28; since then macOS counts the physical footprint 
 
 ### Errors
 
-| Event                | When                                                                                                                 | Properties                                          |
-| -------------------- | -------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------- |
-| `$exception`         | PostHog error tracking, via `telemetryService.captureException` (a caught fault, an uncaught error, a renderer's)    | `source`, `channel` (IPC), `error_code`, `severity` |
-| `ipc_failed`         | an IPC handler answered `{ success: false }`: git, forge, PTY, session and every other failure the renderer sees     | `channel`, `error_code`                             |
-| `git_host_abandoned` | git's utility process dies twice in a row before answering, and git runs in main for the rest of the run; once a run |                                                     |
+| Event                 | When                                                                                                                 | Properties                                               |
+| --------------------- | -------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------- |
+| `$exception`          | PostHog error tracking, via `telemetryService.captureException` (a caught fault, an uncaught error, a renderer's)    | `source`, `channel` (IPC), `error_code`, `severity`      |
+| `ipc_failed`          | an IPC handler answered `{ success: false }`: git, forge, PTY, session and every other failure the renderer sees     | `channel`, `error_code`                                  |
+| `git_host_abandoned`  | git's utility process dies twice in a row before answering, and git runs in main for the rest of the run; once a run |                                                          |
+| `process_gone`        | a process of Dash's ends without Dash asking it to, or its window stops answering (`processEvents.ts`)               | `kind` (`renderer`, `gpu`, `utility`, `other`), `reason` |
+| `app_ended_uncleanly` | the launch after a run that did not end its quit: a crash, a kill, lost power, the forced exit                       | `phase` (`running`, `quitting`), `from_version`          |
+
+`process_gone.reason` is Electron's own word (`crashed`, `oom`, `killed`, `abnormal-exit`, `launch-failed`, `integrity-failure`, `memory-eviction`), or `unresponsive`, once per window; never the process's name. A clean exit isn't sent, nor anything once a quit began, as Dash ends its own processes then. `app_ended_uncleanly` reads `run` in `telemetry.json`: `running` from launch, `quitting` from the first moment of a quit, `clean` once its steps end, so `quitting` is a quit that hung (the forced exit after 8 s) or was cut off.
+
+A renderer frame names the minified bundle. Its source maps are built but not packaged; each release build keeps them as the `renderer-maps-<platform>` artifacts of `build.yml`.
 
 An IPC `channel` is the channel's name, or `channel#op` for a channel that carries several ops (`src/main/ipc/reportKey.ts`): the op is read from the call's first argument and kept only if it is one of that channel's allowed literals, so no renderer string reaches telemetry. A channel that replaced several reports its failures under its own name, so the IPC failures tile (`JCUz6pOY`) loses continuity for the channels it replaced.
 

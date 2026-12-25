@@ -82,6 +82,7 @@ const ALLOWED_PROPERTIES = new Set([
   'memory_metric',
   'count',
   'boot_duration_bucket',
+  'phase',
 ]);
 
 /**
@@ -113,6 +114,8 @@ interface TelemetryConfig {
   usage?: UsageLedgerState;
   /** The Dash version of the last launch, for `app_update_installed`. */
   lastVersion?: string;
+  /** How far the last run came: only one whose quit steps all ended is `clean`. */
+  run?: 'running' | 'quitting' | 'clean';
 }
 
 /** What main tells telemetry about the app, for the daily usage reports. */
@@ -187,12 +190,10 @@ export class TelemetryService {
       this.usage = new UsageLedger(this.config.usage);
       // Kept whether or not telemetry is on, so turning it on later doesn't
       // report every version since as one jump.
-      const lastVersion = this.config.lastVersion;
+      const { lastVersion, run: lastRun } = this.config;
       const version = this.version();
-      if (lastVersion !== version) {
-        this.config.lastVersion = version;
-        this.writeConfig(this.config);
-      }
+      this.config.lastVersion = version;
+      this.markRun('running');
 
       if (!this.isEnabled()) return;
 
@@ -200,6 +201,10 @@ export class TelemetryService {
       this.startPending = true;
       const installed = installedUpdate(lastVersion, version);
       if (installed) this.capture(installed.event, installed.properties);
+      if (lastRun && lastRun !== 'clean') {
+        const from = lastVersion ? { from_version: lastVersion } : {};
+        this.capture('app_ended_uncleanly', { phase: lastRun, ...from });
+      }
     } catch {
       // Telemetry must never crash the app
     }
@@ -316,7 +321,18 @@ export class TelemetryService {
     }
   }
 
+  /** A quit began. Written at once, so the next launch can tell one that never ended. */
+  noteQuitting(): void {
+    this.markRun('quitting');
+  }
+
+  /** The last quit step: what is queued goes out, and the run ends `clean`. */
   async shutdown(): Promise<void> {
+    await this.flushAndClose();
+    this.markRun('clean');
+  }
+
+  private async flushAndClose(): Promise<void> {
     try {
       if (!this.client || !this.config) return;
 
@@ -390,6 +406,13 @@ export class TelemetryService {
     if (this.activeTimer) clearInterval(this.activeTimer);
     this.dailyTimer = null;
     this.activeTimer = null;
+  }
+
+  /** Kept whether or not telemetry is on, as the version is. */
+  private markRun(run: NonNullable<TelemetryConfig['run']>): void {
+    if (!this.config) return;
+    this.config.run = run;
+    this.writeConfig(this.config);
   }
 
   private getConfigPath(): string {

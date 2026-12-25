@@ -142,6 +142,14 @@ jobs:
           echo "==> Checking notarization..."
           spctl --assess --verbose=2 "$APP_PATH"
 
+      # To read a renderer error report's minified frames back to source.
+      - name: Keep the renderer's source maps
+        uses: actions/upload-artifact@v6
+        with:
+          name: renderer-maps-mac-arm64
+          path: dist/renderer/**/*.map
+          if-no-files-found: error
+
       - name: Upload artifacts
         uses: actions/upload-artifact@v6
         with:
@@ -166,6 +174,14 @@ jobs:
 
       - name: Package
         run: pnpm exec electron-builder --linux --x64 --publish never
+
+      # To read a renderer error report's minified frames back to source.
+      - name: Keep the renderer's source maps
+        uses: actions/upload-artifact@v6
+        with:
+          name: renderer-maps-linux-x64
+          path: dist/renderer/**/*.map
+          if-no-files-found: error
 
       - name: Upload artifacts
         uses: actions/upload-artifact@v6
@@ -192,6 +208,14 @@ jobs:
 
       - name: Package
         run: pnpm exec electron-builder --win --x64 --publish never
+
+      # To read a renderer error report's minified frames back to source.
+      - name: Keep the renderer's source maps
+        uses: actions/upload-artifact@v6
+        with:
+          name: renderer-maps-windows-x64
+          path: dist/renderer/**/*.map
+          if-no-files-found: error
 
       - name: Upload artifacts
         uses: actions/upload-artifact@v6
@@ -223,6 +247,8 @@ jobs:
       - name: Download all artifacts
         uses: actions/download-artifact@v8
         with:
+          # The installers alone: everything downloaded is published below.
+          pattern: Dash-*
           path: artifacts
           merge-multiple: true
 

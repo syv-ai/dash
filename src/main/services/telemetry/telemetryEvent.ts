@@ -82,6 +82,10 @@ export const TELEMETRY_EVENTS = [
   // Errors
   'ipc_failed',
 
+  // What ends without an error (processEvents, TelemetryService's run marker)
+  'process_gone',
+  'app_ended_uncleanly',
+
   // Claude Code behaving differently than Dash expects (claudeContract/)
   'claude_contract_drift',
 ] as const;

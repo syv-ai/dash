@@ -13,6 +13,10 @@ export default defineConfig(({ command }) => ({
   build: {
     outDir: '../../dist/renderer',
     emptyOutDir: true,
+    // Written beside the bundle and named nowhere in it: an error report holds
+    // the bundle's frames, which only these read back to source. Not packaged
+    // (package.json `files`); CI keeps them (build.yml).
+    sourcemap: 'hidden',
     rollupOptions: {
       output: {
         manualChunks(id) {

@@ -3,7 +3,7 @@ import { bringToFront, isAppFocused, mainWindow } from '@main/utils/appWindow';
 import { createLinkOpener } from '@main/utils/linkOpener';
 import { realData } from '@main/utils/realData';
 import { isControlSupported } from '@main/utils/controlSupport';
-import { disposeTelemetry, telemetryService } from '@main/services/telemetry';
+import { disposeTelemetry, reportLostProcesses, telemetryService } from '@main/services/telemetry';
 import { flushDriftLog, installDriftReporter } from '@main/claudeContract';
 import { databaseService, MigrationRefusedError } from '@main/db';
 import { disposeMemory, memoryWatcher, startMemoryBadges } from '@main/services/memory';
@@ -80,6 +80,14 @@ function openWindow(): Promise<void> {
     });
   return opening;
 }
+
+// Before any window opens or process starts.
+let quitting = false;
+reportLostProcesses(
+  app,
+  (event, properties) => telemetryService.capture(event, properties),
+  () => quitting,
+);
 
 const booted = app.whenReady().then(async () => {
   // The auto-updater (the packaged app only, so never a run on its data under
@@ -313,6 +321,8 @@ let quitCleanupComplete = false;
 app.on('before-quit', (event) => {
   // Second pass (after cleanup re-issues app.quit()): let the quit proceed.
   if (quitCleanupComplete) return;
+  quitting = true;
+  telemetryService.noteQuitting();
   // Hold the quit so the attach clients and shells can exit gracefully (and,
   // with stopSessionsOnQuit, the supervisor gets its `claude stop` calls).
   event.preventDefault();

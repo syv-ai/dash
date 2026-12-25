@@ -590,6 +590,42 @@ describe('app_update_installed', () => {
   });
 });
 
+describe('how the last run ended', () => {
+  /** What a launch says of the run before it. */
+  const launch = () => {
+    captured.mockClear();
+    const telemetry = service();
+    telemetry.initialize();
+    const said = captured.mock.calls
+      .map(([m]) => m as { event: string; properties: Record<string, unknown> })
+      .find((m) => m.event === 'app_ended_uncleanly');
+    return { telemetry, said: said && said.properties };
+  };
+
+  it('is said by the next launch, once, unless its quit ended', async () => {
+    writeConfig(true);
+    expect(launch().said).toBeUndefined();
+    // The run above never quit.
+    const second = launch();
+    expect(second.said).toMatchObject({ phase: 'running', from_version: '0.0.0' });
+    second.telemetry.noteQuitting();
+    const third = launch();
+    expect(third.said).toMatchObject({ phase: 'quitting' });
+    third.telemetry.noteQuitting();
+    await third.telemetry.shutdown();
+    expect(launch().said).toBeUndefined();
+  });
+
+  it('is kept while telemetry is off, and not said', async () => {
+    writeConfig(false);
+    launch();
+    const { telemetry, said } = launch();
+    expect(said).toBeUndefined();
+    await telemetry.shutdown();
+    expect(configOnDisk().run).toBe('clean');
+  });
+});
+
 describe('daily usage', () => {
   it('says the day of a daily-active, and nothing of where the person is', () => {
     start(true);
