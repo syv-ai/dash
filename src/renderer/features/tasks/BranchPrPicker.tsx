@@ -26,7 +26,7 @@ import {
   ErrorText,
   Tooltip,
 } from '@renderer/ui/primitives';
-import { Segmented } from '@renderer/ui/components';
+import { Segmented, TruncatedText } from '@renderer/ui/components';
 import { prStatusText } from '@renderer/features/review';
 import { cn, errorText } from '@renderer/lib';
 import { PrNumberBadge } from '@renderer/features/review/views';
@@ -163,7 +163,9 @@ export function BranchPrPicker({
             <GitBranch size={14} strokeWidth={1.8} className="text-icon" />
           )}
           {selectedBranch ? (
-            <span className="min-w-0 flex-1 truncate text-left">{selectedBranch.name}</span>
+            <span className="min-w-0 flex-1 text-left">
+              <TruncatedText text={selectedBranch.name} />
+            </span>
           ) : (
             <span className="min-w-0 flex-1 truncate text-left text-ink-3">
               {branchLoading ? 'Fetching branches…' : 'Select a branch or PR…'}
@@ -172,7 +174,7 @@ export function BranchPrPicker({
           {markInUse && !badgePr && selectedBranch?.checkedOut && <InUseBadge />}
           {badgePr && <PrNumberBadge number={badgePr.number} state={badgePr.state} />}
           {selectedBranch?.shortHash && (
-            <span className="type-caption tabular-nums">{selectedBranch.shortHash}</span>
+            <span className="type-caption shrink-0 tabular-nums">{selectedBranch.shortHash}</span>
           )}
         </SelectTrigger>
       </PopoverTrigger>

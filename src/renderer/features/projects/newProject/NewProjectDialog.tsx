@@ -335,9 +335,10 @@ function SourceOptions({
   disabled: boolean;
 }) {
   const nameId = useId();
-  if (source.kind === 'invalid') return <p className="type-caption">{source.reason}</p>;
+  if (source.kind === 'invalid')
+    return <p className="type-caption wrap-anywhere">{source.reason}</p>;
   if (source.kind === 'project') {
-    return <p className="type-caption">Already the project {source.name}.</p>;
+    return <p className="type-caption wrap-anywhere">Already the project {source.name}.</p>;
   }
 
   const nameRow = (

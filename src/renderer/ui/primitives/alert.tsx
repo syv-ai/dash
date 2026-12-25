@@ -129,7 +129,7 @@ export function Notice({
       {...props}
     >
       {mark && <span className={cn('flex h-4 shrink-0 items-center', ICON[key])}>{mark}</span>}
-      <span className="min-w-0 flex-1 whitespace-pre-line">{children}</span>
+      <span className="min-w-0 flex-1 wrap-anywhere whitespace-pre-line">{children}</span>
     </p>
   );
 }

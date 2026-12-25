@@ -14,3 +14,4 @@ A `release-notes/<version>.md` is what the What's-new dialog shows, and the GitH
 Lengths count the text as shown, without inline code's backticks. `releaseNotes.test.ts` fails on a file that breaks any of these.
 
 - **Tasks:** New task's branch list now marks a branch as in use while another worktree rebases or bisects it.
+- **Tasks:** A long branch name or path no longer pushes New task's fields past their column. Nothing to do.

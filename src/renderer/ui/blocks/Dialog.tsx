@@ -152,7 +152,7 @@ export function DialogBody({ className, ...props }: React.ComponentProps<'div'>)
   return (
     <div
       className={cn(
-        'scrollbar-thin-hover grid min-h-0 flex-1 content-start gap-5 overflow-y-auto px-5 pt-1 pb-5',
+        'scrollbar-thin-hover grid min-h-0 flex-1 grid-cols-1 content-start gap-5 overflow-y-auto px-5 pt-1 pb-5',
         className,
       )}
       {...props}
