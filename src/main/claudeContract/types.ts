@@ -43,7 +43,7 @@ export type DriftSource =
 /** One mismatch inside a payload: what kind, at which field. */
 export interface DriftFinding {
   kind: DriftKind;
-  /** Dotted field path; arrays as `[]` with no index (`background_tasks[].type`). */
+  /** Dotted field path; arrays as `[]` with no index (`background_tasks[].type`), a record's key as `*`. */
   path: string;
   /** The unknown enum member or exit code, identifier-shaped only. */
   value?: string;
@@ -56,8 +56,8 @@ export interface DriftReport extends DriftFinding {
   claudeVersion: string;
 }
 
-/** No slashes, so no paths; short, so no sentences. */
-const IDENTIFIER = /^[A-Za-z0-9][\w .:-]{0,47}$/;
+/** No slashes, so no paths; no spaces, so no sentences. */
+const IDENTIFIER = /^[A-Za-z0-9][\w.:-]{0,47}$/;
 
 /**
  * A value safe to keep in a drift record: a short identifier (an enum member

@@ -22,7 +22,7 @@ let installed = false;
 /**
  * Log and report a single main-process error. Exported (and side-effect-light)
  * so it can be unit-tested directly without emitting real process events.
- * TelemetryService throttles duplicates and scrubs the report.
+ * An uncaught error is a fault whatever its class, so this never asks `isExpected`.
  */
 export function reportMainProcessError(kind: ErrorKind, error: unknown): void {
   const err = error instanceof Error ? error : new Error(String(error));

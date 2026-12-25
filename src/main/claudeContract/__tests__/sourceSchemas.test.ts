@@ -175,6 +175,10 @@ describe('internal files (loose)', () => {
     expect(checkTranscriptEntryType('brand-new')).toEqual([
       { kind: 'unknown-enum-value', path: 'type', value: 'brand-new' },
     ]);
+    // Words, not a name: content.
+    expect(checkTranscriptEntryType('my secret plan')).toEqual([
+      { kind: 'unknown-enum-value', path: 'type' },
+    ]);
     expect(checkTranscriptEntryType(7)).toEqual([{ kind: 'wrong-type', path: 'type' }]);
   });
 
@@ -201,11 +205,11 @@ describe('internal files (loose)', () => {
 });
 
 describe('installed_plugins.json', () => {
-  it('passes a current file and reports a changed install entry', () => {
+  it('passes a current file and reports a changed install entry, never naming the plugin', () => {
     const install = { scope: 'user', installPath: '/p/x/1.0.0', version: '1.0.0' };
     expect(checkInstalledPlugins({ version: 2, plugins: { 'x@m': [install] } })).toEqual([]);
     expect(checkInstalledPlugins({ version: 2, plugins: { 'x@m': [{ scope: 'user' }] } })).toEqual([
-      { kind: 'missing-field', path: 'plugins.x@m[].installPath' },
+      { kind: 'missing-field', path: 'plugins.*[].installPath' },
     ]);
   });
 });

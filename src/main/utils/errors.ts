@@ -1,12 +1,16 @@
 import type { FixPage } from '@shared/fixPages';
 import type { IpcErrorCode, IpcFailure } from '@shared/ipcResponse';
+// Relative: the git host process (services/git/gitRun.ts) loads this file, and
+// main's path aliases are installed only in main.
+// eslint-disable-next-line imports/through-alias
+import { ExpectedError } from '../../shared/caught';
 
 /**
  * A known refusal, answered to the renderer as an `IpcFailure` with its code
  * (and `data`, for a channel whose coded failure carries some) rather than
  * reported as an exception.
  */
-export class IpcError extends Error {
+export class IpcError extends ExpectedError {
   readonly code: IpcErrorCode;
   /** Dash's page for the fix (see `IpcFailure.link`). */
   readonly link?: FixPage;
@@ -24,10 +28,9 @@ export class IpcError extends Error {
 
 /**
  * A command that ran and failed, its message the program's own words, or
- * Dash's for them. Either can name the person's branches, repositories and
- * files, so telemetry sends none of it and knows this error by its `name`.
+ * Dash's for them.
  */
-export class CommandError extends Error {
+export class CommandError extends ExpectedError {
   constructor(message: string) {
     super(message);
     this.name = 'CommandError';

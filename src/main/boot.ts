@@ -1,13 +1,14 @@
 import { app } from 'electron';
 import * as path from 'path';
 import * as os from 'os';
-import { installGlobalErrorHandlers } from '@main/services/telemetry';
+import { setFaultSink } from '@shared/caught';
+import { installGlobalErrorHandlers, telemetryService } from '@main/services/telemetry';
 import { fixLaunchEnv, setLaunchEnv, shellEnvFile } from '@main/utils/loginShellEnv';
 
 /**
  * What runs before main.ts loads (entry.ts requires this first): the guards
  * and the PATH every later module, and every child process, relies on. It
- * imports only Electron's app, telemetry and one helper from utils, so the
+ * imports only Electron's app, telemetry and two helpers, so the
  * PATH fix doesn't wait on main's modules.
  */
 
@@ -19,9 +20,11 @@ process.stderr.on('error', (err) => {
 
 // ── Global Error Handlers ────────────────────────────────────
 // Last-resort uncaughtException / unhandledRejection handlers: log + report to
-// telemetry, then keep running. Installed before anything else so startup
-// errors are caught too (telemetry.capture no-ops until initialize() runs).
+// telemetry, then keep running. Telemetry starts here and not once the app is
+// ready, so an error while main.ts and its imports load is reported too.
 installGlobalErrorHandlers();
+telemetryService.initialize();
+setFaultSink((where, error) => void telemetryService.captureException(error, { source: where }));
 
 // ── PATH Fix ──────────────────────────────────────────────────
 function fixPath(): Promise<boolean> {

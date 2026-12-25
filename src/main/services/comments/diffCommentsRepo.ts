@@ -18,6 +18,7 @@ import type {
   DiffCommentMove,
 } from '@shared/diffComments';
 import type { PrProvider } from '@shared/pr';
+import { ExpectedError } from '@shared/caught';
 
 interface DiffCommentRow {
   id: string;
@@ -101,7 +102,7 @@ interface AgentDraftBase {
 }
 
 /** A conditional write found the row changed, or gone, since the revision it named. */
-export class DraftConflictError extends Error {
+export class DraftConflictError extends ExpectedError {
   constructor(readonly current: DiffComment | undefined) {
     super(current ? 'the draft changed since it was read' : 'the draft was deleted');
     this.name = 'DraftConflictError';

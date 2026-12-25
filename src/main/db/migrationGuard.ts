@@ -3,12 +3,13 @@ import * as os from 'os';
 import * as path from 'path';
 import type Database from 'better-sqlite3';
 import { runMigrations, USER_VERSION, type MigrationPorts } from './migrate';
+import { ExpectedError } from '@shared/caught';
 
 /** What a start may do to a database another Dash build also opens: refuse to change its schema, or back it up first. */
 export type SharedMigration = 'refuse' | 'backup';
 
 /** A start refused to migrate a shared database; `changes` names what would have changed. */
-export class MigrationRefusedError extends Error {
+export class MigrationRefusedError extends ExpectedError {
   constructor(readonly changes: readonly string[]) {
     super(`Migrating would change ${changes.join(', ')}`);
     this.name = 'MigrationRefusedError';

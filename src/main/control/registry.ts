@@ -2,9 +2,10 @@ import { z } from 'zod';
 import type { Caller, CallerKind } from '@main/utils/callers';
 import { scopeFor, type ScopeLookups, type ScopeView } from './scope';
 import type { Project } from '@shared/types';
+import { ExpectedError } from '@shared/caught';
 
 /** An error with the HTTP status the control server should answer with. */
-export class ControlError extends Error {
+export class ControlError extends ExpectedError {
   constructor(
     readonly status: number,
     message: string,

@@ -14,6 +14,7 @@
  * No `electron` import, so this loads under vitest.
  */
 import { createConnection } from 'net';
+import { ExpectedError } from '@shared/caught';
 
 /** Where one session takes messages, as its hooks reported it. */
 export interface TaskInbox {
@@ -60,7 +61,7 @@ const TIMEOUT_MS = 5_000;
 /** Why a write did not go through. `delivered: false` means the session
  *  certainly did not get it; true means it may have (sending again could make
  *  it take the turn twice). */
-export class InboxWriteError extends Error {
+export class InboxWriteError extends ExpectedError {
   readonly delivered: 'no' | 'unknown';
   constructor(message: string, delivered: 'no' | 'unknown') {
     super(message);

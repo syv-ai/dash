@@ -15,6 +15,7 @@ import type {
   IpcOk,
   IpcResponse,
 } from '@shared/ipcResponse';
+import { ExpectedError } from '@shared/caught';
 import { createBus, type EventBus } from './bus';
 
 /** The preload bridge's type, declared on `Window` in `src/types/electron-api.d.ts`. */
@@ -45,7 +46,7 @@ export function ipc(): ElectronAPI {
 }
 
 /** A failed `IpcResponse`, thrown by `unwrap`. */
-export class IpcFailure extends Error {
+export class IpcFailure extends ExpectedError {
   readonly code: IpcErrorCode;
   /** Dash's page for the fix (`IpcResponse.link`). */
   readonly link?: FixPage;

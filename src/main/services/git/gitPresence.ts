@@ -1,5 +1,6 @@
 import { existsSync, readFileSync, statSync } from 'fs';
 import * as path from 'path';
+import { ExpectedError } from '@shared/caught';
 
 /**
  * Whether `dir` is a git checkout (`.git` a folder, or a worktree's file): the
@@ -98,7 +99,7 @@ export function mainCheckout(dir: string): string | null {
 }
 
 /** Git was asked about a folder that holds no repository; nothing was spawned. */
-export class NotAGitRepoError extends Error {
+export class NotAGitRepoError extends ExpectedError {
   constructor(readonly cwd: string) {
     super(`Not a git repository: ${cwd}`);
     this.name = 'NotAGitRepoError';

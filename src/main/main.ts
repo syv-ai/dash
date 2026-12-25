@@ -81,8 +81,6 @@ function openWindow(): Promise<void> {
 }
 
 const booted = app.whenReady().then(async () => {
-  telemetryService.initialize();
-
   // The auto-updater (the packaged app only, so never a run on its data under
   // --real-data; disabled on Windows custom builds) starts before anything that
   // can throw: a release that fails to boot must still take the next one.

@@ -18,7 +18,7 @@ const m = vi.hoisted(() => {
       getStatus: fn(),
     },
     claudeUpdate: { getState: fn(), restart: fn(), cancel: fn() },
-    telemetry: { capture: fn(), captureException: fn(), getStatus: fn(), setEnabled: fn() },
+    telemetry: { capture: fn(), captureReport: fn(), getStatus: fn(), setEnabled: fn() },
     github: { checkGithubAvailableAfresh: fn(), searchProjectGithubIssues: fn() },
     ado: { forgetAdoCliAnswers: fn(), hasAdoCredential: fn(), searchProjectAdoWorkItems: fn() },
     connections: { getAdoAccess: fn(), saveAdoConfig: fn() },
@@ -249,45 +249,18 @@ describe('what the handlers make of their arguments', () => {
     expect(m.telemetry.capture).not.toHaveBeenCalled();
   });
 
-  it('telemetry:exception reports a renderer error and drops a malformed one', async () => {
-    await invoke('telemetry:exception', { source: 'window', name: 'TypeError', message: 'boom' });
-    const [err, context] = m.telemetry.captureException.mock.calls[0]!;
-    expect(err).toMatchObject({ name: 'TypeError', message: 'boom', stack: 'TypeError: boom' });
-    expect(context).toEqual({ source: 'renderer:window' });
-    expect(m.telemetry.captureException).toHaveBeenCalledOnce();
-  });
-
-  it('telemetry:exception hands a long error on whole, for telemetry to scrub before it caps', async () => {
-    const text = `${'x'.repeat(20_000)} branch 'secret-plan' is gone`;
-    const report = { name: text, message: text, stack: `Error: ${text}` };
-    expect(await invoke('telemetry:exception', { source: 'window', ...report })).toEqual(ok());
-    const { name, message, stack } = m.telemetry.captureException.mock.lastCall![0] as Error;
-    expect({ name, message, stack }).toEqual(report);
-  });
-
-  it("telemetry:exception sends a failed call's code for a message that can hold git's words", async () => {
-    const reported = async (code?: string, module?: string) => {
-      m.telemetry.captureException.mockClear();
-      const message = "fatal: invalid reference: 'secret-plan'";
-      await invoke('telemetry:exception', {
-        source: 'window',
-        name: 'IpcFailure',
-        message,
-        code,
-        module,
-      });
-      return m.telemetry.captureException.mock.calls[0]![0] as Error;
-    };
-    for (const code of ['UNKNOWN', 'REMOTE', 'BUSY']) {
-      const err = await reported(code);
-      expect(err.message).toBe(`IPC call failed (${code})`);
-      expect(err.stack).not.toContain('secret-plan');
+  it("telemetry:exception reports a renderer error's parts, and refuses text in place of one", async () => {
+    const parts = { name: 'TypeError', code: 'EPERM', frames: ['    at run (app.js:1:2)'] };
+    const cause = { name: 'Error', frames: [] };
+    await invoke('telemetry:exception', { source: 'toast', ...parts, cause });
+    expect(m.telemetry.captureReport.mock.calls).toEqual([
+      [{ ...parts, cause }, { source: 'renderer:toast' }],
+    ]);
+    for (const words of [{ name: 'my secret plan' }, { code: 'a b' }, { frames: ['a secret'] }]) {
+      const res = await invoke('telemetry:exception', { source: 'toast', ...parts, ...words });
+      expect(res).toMatchObject({ code: 'VALIDATION' });
     }
-    expect((await reported()).message).toBe('IPC call failed (no code)');
-    expect((await reported('UNKNOWN', 'projects')).message).toBe(
-      'projects: IPC call failed (UNKNOWN)',
-    );
-    expect((await reported('NOT_FOUND')).message).toMatch(/^fatal: invalid reference/);
+    expect(m.telemetry.captureReport).toHaveBeenCalledOnce();
   });
 
   it('the agent channels name a task Dash knows', async () => {
@@ -437,6 +410,6 @@ describe('validation', () => {
 
   it('telemetry:exception answers a malformed report with VALIDATION and reports nothing', async () => {
     expect(await invoke('telemetry:exception', { source: 'elsewhere' })).toMatchObject(validation);
-    expect(m.telemetry.captureException).not.toHaveBeenCalled();
+    expect(m.telemetry.captureReport).not.toHaveBeenCalled();
   });
 });

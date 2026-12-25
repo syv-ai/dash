@@ -4,6 +4,7 @@ import type { GithubIssue } from '@shared/github';
 import { ISSUE_LIST_LIMIT } from '@shared/issues';
 import type { PullRequest, PullRequestInfo } from '@shared/pr';
 import { githubCliHost } from '@shared/urls';
+import { ExpectedError } from '@shared/caught';
 import { ghRefusal, type GhCliStatus } from './forgeErrors';
 import { withoutHtmlComments } from './markdownScan';
 import { githubBranchPrsFrom, mapGithubPrList, githubPrListArgs } from './githubPr';
@@ -453,7 +454,7 @@ const CREATE_LINKED_BRANCH = `mutation($repoId: ID!, $issueId: ID!, $oid: GitObj
 
 /** The person can read the repository but not push to it, so no branch of
  *  theirs can ever be linked to its issues: nothing for them to fix. */
-export class GithubNoPushError extends Error {
+export class GithubNoPushError extends ExpectedError {
   constructor() {
     super("GitHub links a branch only for someone who can push to the issue's repository");
     this.name = 'GithubNoPushError';
@@ -461,7 +462,7 @@ export class GithubNoPushError extends Error {
 }
 
 /** gh was ended at its timeout while asking GitHub for the link: it may have been made. */
-export class GithubLinkUnsureError extends Error {
+export class GithubLinkUnsureError extends ExpectedError {
   constructor() {
     super(
       "GitHub didn't answer in time, so the link may or may not have been made. The issue's page shows a linked branch under Development.",
@@ -471,7 +472,7 @@ export class GithubLinkUnsureError extends Error {
 }
 
 /** GitHub answered with no link and no error, as it does for a branch it already has. */
-export class GithubNoLinkError extends Error {
+export class GithubNoLinkError extends ExpectedError {
   constructor() {
     super('GitHub made no link and gave no reason');
     this.name = 'GithubNoLinkError';

@@ -1,14 +1,20 @@
 import { app } from 'electron';
-import { PostHog, type BeforeSendFn } from 'posthog-node';
+import { PostHog } from 'posthog-node';
 import * as path from 'path';
 import * as fs from 'fs';
 import * as crypto from 'crypto';
 import * as os from 'os';
-import { getSystemErrorMap } from 'util';
 import { ErrorThrottle } from './errorThrottle';
 import { writeFileAtomic } from '@main/utils/atomicWrite';
 import { realData, type RealData } from '@main/utils/realData';
-import { bundleFile, scrubText } from './telemetryScrub';
+import {
+  exceptionFilter,
+  reportValue,
+  sentError,
+  sourceName,
+  type ExceptionContext,
+} from './exceptionReport';
+import { errorParts, type ErrorParts } from '@shared/telemetry';
 import type { DriftReport } from '@main/claudeContract/types';
 import { claudeVersionFor } from '@main/claudeContract/claudeVersions';
 import { bootBucket, countBucket, minutesBucket } from './telemetryBuckets';
@@ -19,8 +25,6 @@ const POSTHOG_KEY = 'phc_zEKzF3cpq9lpt1x3ONeDemYkilhWjC1XgZSGN6AyX01';
 const POSTHOG_HOST = 'https://eu.i.posthog.com';
 const CONFIG_FILE = 'telemetry.json';
 const MAX_STRING_LENGTH = 100;
-/** Exception messages and stacks are scrubbed first, then capped here. */
-const MAX_EXCEPTION_LENGTH = 2_000;
 const MAX_NUMBER = 1_000_000;
 /** Dash runs for days; the daily-active check runs this often, not only at launch. */
 const DAILY_CHECK_MS = 60 * 60 * 1000;
@@ -39,7 +43,6 @@ const ALLOWED_PROPERTIES = new Set([
   'project_count',
   'task_count',
   'date',
-  'timezone',
   'session_duration_ms',
   'source',
   'kind',
@@ -79,6 +82,25 @@ const ALLOWED_PROPERTIES = new Set([
   'memory_metric',
   'count',
   'boot_duration_bucket',
+]);
+
+/**
+ * The properties of an `$exception` event beside its list of errors: every
+ * event's own, where it was caught, and posthog-node's level.
+ *
+ * @internal exported for the tests of what `before_send` lets out.
+ */
+export const EXCEPTION_PROPERTIES = new Set([
+  'app_version',
+  'platform',
+  'arch',
+  'is_dev',
+  'claude_version',
+  'source',
+  'channel',
+  'error_code',
+  'severity',
+  '$exception_level',
 ]);
 
 interface TelemetryConfig {
@@ -142,8 +164,12 @@ export class TelemetryService {
   private startPending = false;
   /** `captureDaily` keys sent, by day. */
   private readonly dailySent = new Set<string>();
-  /** One report per error per minute, 30 an hour in all. */
-  private readonly errors = new ErrorThrottle({ windowMs: 60_000, maxPerHour: 30 });
+  /** One report per error an hour, 30 in all: with no message in it, a repeat says nothing new. */
+  private readonly exceptions = new ErrorThrottle({ windowMs: 60 * 60_000, maxPerHour: 30 });
+  /** Apart from `exceptions`, so calls that are refused don't use up the faults' hour. */
+  private readonly ipcFailures = new ErrorThrottle({ windowMs: 60_000, maxPerHour: 30 });
+  /** The errors reported already: one caught, then rethrown, comes by twice. */
+  private readonly reported = new WeakSet<object>();
 
   constructor(deps: TelemetryServiceDeps = {}) {
     this.createClient = deps.createClient ?? createPostHogClient;
@@ -199,18 +225,32 @@ export class TelemetryService {
     }
   }
 
-  /** An error as PostHog's `$exception`, throttled (`errors`); every string,
-   *  stack frames included, is scrubbed by the client's `before_send`. */
-  captureException(error: unknown, properties: Record<string, unknown> = {}): boolean {
+  /** An error as PostHog's `$exception`, once per error object: only what
+   *  `errorParts` takes from it is sent, never its message. */
+  captureException(error: unknown, context: ExceptionContext): boolean {
+    try {
+      if (typeof error === 'object' && error !== null) {
+        if (this.reported.has(error)) return false;
+        if (this.client) this.reported.add(error);
+      }
+      return this.captureReport(errorParts(error), context);
+    } catch {
+      return false;
+    }
+  }
+
+  /** The parts of an error (the renderer sends its own so) as PostHog's `$exception`, throttled. */
+  captureReport(parts: ErrorParts, context: ExceptionContext): boolean {
     try {
       if (!this.client || !this.config || !this.isEnabled()) return false;
-      const err = error instanceof Error ? error : new Error(String(error));
-      const sent = withoutCommandWords(err);
-      const key = `${String(properties.source ?? '')}:${sent.name}:${scrub(sent.message)}`;
-      if (!this.errors.allow(key, Date.now())) return false;
-      this.client.captureException(sent, this.config.instanceId, {
+      const { channel, severity } = context;
+      const named = { source: sourceName(context.source), channel, severity };
+      const value = reportValue(named, parts.code);
+      const top = parts.frames.find((line) => !line.includes('node:')) ?? '';
+      if (!this.exceptions.allow(`${value}|${parts.name}|${top}`, Date.now())) return false;
+      this.client.captureException(sentError(parts, value), this.config.instanceId, {
         ...this.getBaseProperties(),
-        ...this.sanitizeProperties(properties),
+        ...this.sanitizeProperties({ ...named, error_code: parts.code }),
       });
       return true;
     } catch {
@@ -241,7 +281,7 @@ export class TelemetryService {
 
   /** An IPC handler that answered with a failure: its channel and error code, no message. */
   captureIpcFailure(channel: string, errorCode: string): boolean {
-    if (!this.errors.allow(`ipc:${channel}:${errorCode}`, Date.now())) return false;
+    if (!this.ipcFailures.allow(`${channel}:${errorCode}`, Date.now())) return false;
     return this.capture('ipc_failed', { channel, error_code: errorCode });
   }
 
@@ -431,7 +471,6 @@ export class TelemetryService {
     const closed = this.usage.finished;
     this.capture('daily_active_user', {
       date,
-      timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
       ...(closed ? { active_minutes_bucket: minutesBucket(closed.activeMinutes) } : {}),
     });
   }
@@ -486,129 +525,8 @@ function createPostHogClient(): PostHog {
     host: POSTHOG_HOST,
     flushAt: 10,
     flushInterval: 30_000,
-    before_send: exceptionScrubber(app.getAppPath()),
+    before_send: exceptionFilter(app.getAppPath(), EXCEPTION_PROPERTIES),
   });
-}
-
-const ERROR_CODES = new Set([...getSystemErrorMap().values()].map(([name]) => name));
-
-const scrub = (s: string) =>
-  scrubText(s, { home: os.homedir(), errorCodes: ERROR_CODES }).slice(0, MAX_EXCEPTION_LENGTH);
-
-/** The errors whose message holds a program's own words, in which `scrubText`
- *  can't tell a branch or repository name. */
-const COMMAND_ERRORS = new Set(['CommandError', 'RemoteError', 'MissingCommitError']);
-
-/**
- * `error` as it is sent: itself, or, where it or a cause is one of
- * `COMMAND_ERRORS`, a copy without those words. The stack opens with the
- * message, and posthog-node reads any line of it that looks like a frame as
- * one (a crashed hook's stack, or just "… at <name>"), so there it is cut too.
- */
-function withoutCommandWords(error: Error): Error {
-  const { cause } = error as { cause?: unknown };
-  const sentCause = cause instanceof Error ? withoutCommandWords(cause) : cause;
-  const withheld = COMMAND_ERRORS.has(error.name);
-  if (!withheld && sentCause === cause) return error;
-  const copy = new Error(withheld ? 'Command failed' : error.message);
-  copy.name = error.name;
-  copy.stack = withheld ? stackAfterMessage(error) : error.stack;
-  return Object.assign(copy, { cause: sentCause });
-}
-
-/** The frames of `error`'s stack; '' when its message isn't there to tell them from. */
-function stackAfterMessage({ stack = '', message }: Error): string {
-  const header = `: ${message}`;
-  const at = stack.indexOf(header);
-  return at < 0 ? '' : stack.slice(at + header.length);
-}
-
-/**
- * Every string in an `$exception` event (message, properties) scrubbed of user
- * data, a cause's too (`$exception_list` holds the error, then its causes), and
- * only the frames in Dash's code, run from `appRoot`, or Node's, each rebuilt
- * (`ownFrame`).
- */
-export const exceptionScrubber =
-  (appRoot: string): BeforeSendFn =>
-  (event) => {
-    if (event.event !== '$exception' || !event.properties) return event;
-    const { $exception_list: list, ...rest } = event.properties as Record<string, unknown>;
-    const properties = scrubDeep(rest, 0) as Record<string, unknown>;
-    if (Array.isArray(list)) {
-      properties.$exception_list = list.map((e: SentException) => scrubException(e, appRoot));
-    }
-    return { ...event, properties };
-  };
-
-/** What Dash sends of a frame posthog-node parsed. */
-interface Frame {
-  platform?: string;
-  filename?: string;
-  function?: string;
-  lineno?: number;
-  colno?: number;
-  in_app?: boolean;
-  context_line?: string;
-  pre_context?: string[];
-  post_context?: string[];
-}
-
-interface SentException {
-  stacktrace?: { type?: string; frames?: Frame[] };
-}
-
-function scrubException({ stacktrace, ...words }: SentException, appRoot: string): SentException {
-  const scrubbed = scrubDeep(words, 0) as SentException;
-  if (!stacktrace?.frames) return scrubbed;
-  const frames = stacktrace.frames.flatMap((frame) => ownFrame(frame, appRoot) ?? []);
-  return { ...scrubbed, stacktrace: { type: stacktrace.type, frames } };
-}
-
-/**
- * A frame of Dash's code or of Node's, built from the fields named here alone;
- * null for any other. posthog-node writes a file's folders in forms no path
- * rule sees: relative to the working directory in `filename`, as dotted words
- * in `module`. It also attaches the source around each frame whose file it can
- * read, the person's included.
- */
-function ownFrame(frame: Frame, appRoot: string): Frame | null {
-  const filename = ownFile(frame.filename ?? '', appRoot);
-  if (!filename) return null;
-  const { platform, lineno, colno, in_app, context_line, pre_context, post_context } = frame;
-  const source = scrubDeep({ context_line, pre_context, post_context }, 0) as Partial<Frame>;
-  return { platform, filename, function: functionName(frame), lineno, colno, in_app, ...source };
-}
-
-/** A frame's function, or posthog-node's `?` for none: it reads a file's path up
- *  to a ` (` in it (`C:\Program Files (x86)\…`) as the function's name. */
-function functionName({ function: name = '?' }: Frame): string {
-  return /[\\/]/.test(name) ? '?' : scrub(name);
-}
-
-/**
- * A frame's file as it is sent when it is in Dash's packaged bundle, one of
- * Node's and Electron's own, or main's in a dev run: in the checkout's build and
- * dependencies (not all of the checkout, as its task worktrees are in it). Null
- * for any other, a dev run's renderer frames included: Vite serves those, so
- * they name an address and no file in the checkout.
- */
-function ownFile(filename: string, appRoot: string): string | null {
-  if (/^node:[\w./-]+$/.test(filename)) return filename;
-  const bundled = bundleFile(filename);
-  if (bundled) return bundled;
-  // posthog-node makes a frame's path relative to the working directory.
-  const inRoot = path.relative(appRoot, path.resolve(filename)).replace(/\\/g, '/');
-  return /^(dist|node_modules)\//.test(inRoot) ? `app:/${inRoot}` : null;
-}
-
-function scrubDeep(value: unknown, depth: number): unknown {
-  if (typeof value === 'string') return scrub(value);
-  if (depth > 8 || typeof value !== 'object' || value === null) return value;
-  if (Array.isArray(value)) return value.map((v) => scrubDeep(v, depth + 1));
-  return Object.fromEntries(
-    Object.entries(value as Record<string, unknown>).map(([k, v]) => [k, scrubDeep(v, depth + 1)]),
-  );
 }
 
 export const telemetryService = new TelemetryService();

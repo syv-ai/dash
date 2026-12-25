@@ -1,4 +1,4 @@
-import type { z } from 'zod';
+import { z } from 'zod';
 import { driftValue, type DriftFinding } from './types';
 
 /**
@@ -15,11 +15,13 @@ export function checkShape(schema: z.ZodType, value: unknown): DriftFinding[] {
     if (!findings.has(key)) findings.set(key, f);
   };
   for (const issue of result.error.issues) {
-    const at = fieldPath(issue.path) || '$';
+    const at = fieldPath(schema, issue.path) || '$';
     switch (issue.code) {
       case 'unrecognized_keys':
-        for (const key of issue.keys)
-          add({ kind: 'unexpected-field', path: at === '$' ? key : `${at}.${key}` });
+        for (const key of issue.keys) {
+          const name = driftValue(key) ?? '*';
+          add({ kind: 'unexpected-field', path: at === '$' ? name : `${at}.${name}` });
+        }
         break;
       case 'invalid_type':
         add({
@@ -44,12 +46,24 @@ export function checkShape(schema: z.ZodType, value: unknown): DriftFinding[] {
   return [...findings.values()];
 }
 
-/** `['background_tasks', 0, 'type']` → `background_tasks[].type`. */
-export function fieldPath(segments: readonly PropertyKey[]): string {
+/**
+ * `['background_tasks', 0, 'type']` → `background_tasks[].type`. Only keys the
+ * schema names are written: any other (a `z.record`'s) is data, such as the
+ * person's plugin or folder, and reads `*`.
+ */
+function fieldPath(schema: z.ZodType, segments: readonly PropertyKey[]): string {
   let out = '';
-  for (const s of segments) {
-    if (typeof s === 'number') out += '[]';
-    else out = join(out, String(s));
+  let at: unknown = schema;
+  for (const segment of segments) {
+    while (at instanceof z.ZodOptional || at instanceof z.ZodNullable) at = at.unwrap();
+    if (typeof segment === 'number') {
+      out += '[]';
+      at = at instanceof z.ZodArray ? at.element : undefined;
+      continue;
+    }
+    const field: unknown = at instanceof z.ZodObject ? at.shape[String(segment)] : undefined;
+    out = join(out, field ? String(segment) : '*');
+    at = field ?? (at instanceof z.ZodRecord ? at.valueType : undefined);
   }
   return out;
 }

@@ -5,7 +5,7 @@ The source of truth for what Dash sends to PostHog. Change this file in the same
 ## Rules
 
 - **One client, in main.** `telemetryService` (`TelemetryService.ts`, posthog-node) owns the PostHog client, the opt-out and the allowlists. The renderer only forwards events through `telemetry:capture` (`src/renderer/platform/telemetry.ts`), and main accepts only the events in `RENDERER_EVENTS` (`rendererEvents.ts`), each with its own properties: fixed enums, and counts main buckets itself. Any other property is stripped and a value off its schema drops the event, so no string the renderer makes up reaches PostHog.
-- **Shape and counts, never content.** No prompts, code, file names, paths, branch or repo names, tool input, error text from Claude Code. Durations are coarse buckets. Free text that has to go (an exception message or stack) is scrubbed first (`telemetryScrub.ts`: paths become `<path>`, tokens and email addresses `<redacted>`; a failed command keeps only its program; the message of a git failure (`CommandError`, `RemoteError`, `MissingCommitError`), which holds git's own words, is sent as "Command failed", and that of a renderer `IpcFailure` coded `UNKNOWN`, `REMOTE` or `BUSY`, which can hold them, as its code, neither left in the stack; and a branch or task name Dash quotes becomes `<name>`).
+- **Shape and counts, never content.** No prompts, code, file names, paths, branch or repo names, tool input, error text from Claude Code. Durations are coarse buckets. No event carries free text: an error's message never leaves the process (see Errors).
 - **Allowlisted.** An event missing from `TELEMETRY_EVENTS` (`telemetryEvent.ts`) is a type error at its capture call, and the renderer's, checked at run time, is dropped; a property missing from `ALLOWED_PROPERTIES` is dropped silently. Adding one means adding it there and here.
 - **Opt-out wins.** Settings → Telemetry → "Send anonymous usage data" (`telemetry.json` in userData) and `TELEMETRY_ENABLED=false` turn everything off.
 - **Nothing from dev or tests.** An unpackaged run sends nothing whatever its `telemetry.json` says; `TELEMETRY_ENABLED=true` opts a dev run in. Tests mock `posthog-node`.
@@ -31,7 +31,7 @@ The source of truth for what Dash sends to PostHog. Change this file in the same
 | `app_started`       | launch, as the first window is ready to show                          | `boot_duration_bucket`                                                         |
 | `app_session`       | quit                                                                  | `session_duration_ms`                                                          |
 | `app_closed`        | quit                                                                  |                                                                                |
-| `daily_active_user` | first launch of a day, then checked hourly                            | `date`, `timezone`, `active_minutes_bucket`                                    |
+| `daily_active_user` | first launch of a day, then checked hourly                            | `date`, `active_minutes_bucket`                                                |
 | `usage_snapshot`    | at most once a day, a few minutes after launch or on the hourly check | `project_count`, `open_task_count`, `live_session_count`, `peak_busy_sessions` |
 
 `boot_duration_bucket` is the time from process start to the first window ready to show (`lt_500ms`, `500ms_1s`, `1s_2s`, `2s_5s`, `gt_5s`). `app_started` waits for that window, so a launch that fails before it sends none.
@@ -84,7 +84,7 @@ The source of truth for what Dash sends to PostHog. Change this file in the same
 - `turn_completed.tool_call_bucket` counts every PreToolUse in the turn, the main agent's and its subagents' (count buckets as above); `subagent_used` is true when a SubagentStart came in it.
 - `session_slept.reason`: `manual` (Put to sleep, Sleep idle tasks), `auto_sleep` (Settings → System health → Sleep idle sessions), `task_archived`, `project_archived` (each live session in it), `quit` (with "Stop sessions on quit" on). Claude Code's own idle stop isn't Dash's to see.
 - `session_started.effort`: the task's effort (`low`, `medium`, `high`, `xhigh`, `max`, `ultracode`), else Settings → Claude's default effort, else `default`.
-- `session_started.extra_flags`: the flag names in the task's Extra arguments, sorted and comma-joined (`--add-dir,--chrome`), `''` for none. Never their values: those can be paths or prompts.
+- `session_started.extra_flags`: the flag names in the task's Extra arguments, sorted and comma-joined (`--add-dir,--chrome`), `''` for none. Only names Dash knows (`shared/extraArgs.ts`); any other is `other`. Never their values: those can be paths or prompts.
 - `terminal_started` lost its `source` (always `direct`): main can't tell a first open from a re-attach or a restore.
 
 ### Review and editor
@@ -143,13 +143,15 @@ Memory was RSS until 2026-11-28; since then macOS counts the physical footprint 
 | `claude_update_restart_requested` | the user picks a restart in the update dialog                                                   | `mode` (`now`, `whenDone`), `outdated_count`                                   |
 | `claude_contract_drift`           | Claude Code sends something Dash doesn't expect, once per key ever (`src/main/claudeContract/`) | `claude_version` (the session's), `source`, `kind`, `field_path`, `enum_value` |
 
+`field_path` names only fields Dash's schema has or Claude Code added; a key that is data (a plugin, a folder) is `*`. `enum_value` is a single identifier-shaped word or absent.
+
 ### Errors
 
-| Event                | When                                                                                                                 | Properties                            |
-| -------------------- | -------------------------------------------------------------------------------------------------------------------- | ------------------------------------- |
-| `$exception`         | PostHog error tracking, via `telemetryService.captureException` (posthog-node parses the stack)                      | `source`, `channel` (IPC), `severity` |
-| `ipc_failed`         | an IPC handler answered `{ success: false }`: git, forge, PTY, session and every other failure the renderer sees     | `channel`, `error_code`               |
-| `git_host_abandoned` | git's utility process dies twice in a row before answering, and git runs in main for the rest of the run; once a run |                                       |
+| Event                | When                                                                                                                 | Properties                                          |
+| -------------------- | -------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------- |
+| `$exception`         | PostHog error tracking, via `telemetryService.captureException` (a caught fault, an uncaught error, a renderer's)    | `source`, `channel` (IPC), `error_code`, `severity` |
+| `ipc_failed`         | an IPC handler answered `{ success: false }`: git, forge, PTY, session and every other failure the renderer sees     | `channel`, `error_code`                             |
+| `git_host_abandoned` | git's utility process dies twice in a row before answering, and git runs in main for the rest of the run; once a run |                                                     |
 
 An IPC `channel` is the channel's name, or `channel#op` for a channel that carries several ops (`src/main/ipc/reportKey.ts`): the op is read from the call's first argument and kept only if it is one of that channel's allowed literals, so no renderer string reaches telemetry. A channel that replaced several reports its failures under its own name, so the IPC failures tile (`JCUz6pOY`) loses continuity for the channels it replaced.
 
@@ -174,7 +176,11 @@ Renamed channels report under their new name from the release that renamed them.
 | `events:snapshot#pty:usageLimit`                                                    | `events:snapshot#usage:limit`                                     |
 | `session:list`                                                                      | `events:snapshot#session:list`                                    |
 
-`$exception` sources: `uncaughtException`, `unhandledRejection` (main), `ipc` (a handler threw), `renderer:window`, `renderer:unhandledrejection`, `renderer:react-uncaught`, `renderer:react-caught` (React 19's root error callbacks; `react-caught` is an error an error boundary caught: `app/ErrorBoundary.tsx` wraps the whole window, and the left sidebar, the main column and the task sidebar each, so one area failing shows a calm fallback with "Try again" and leaves the others usable, and the root's fallback offers "Reload"). Every string of an `$exception` event is scrubbed by the client's `before_send`, and each stack frame is rebuilt there from the fields Dash sends: its file is the module path in Dash's bundle (`app:/dist/...`), or in the checkout's `dist` and `node_modules` for main in a dev run, never where that is installed. Any other frame but Node's own is dropped, with the source lines posthog-node attached: in a dev run that includes the renderer's, which come from the Vite server's address. Reports are throttled: one per distinct error per minute and 30 an hour in all (`errorThrottle.ts`). A `renderer:boot` report (a store module's init failed) starts its message with the module's name. StopFailure counts are `turn_failed` by `error_type`.
+**What is a fault.** An error is reported unless it is an answer: its class extends `ExpectedError`, its caller aborted it, a program Dash ran failed, the system says something is absent or offline, or text from outside didn't parse. `isExpected` in `src/shared/caught.ts` is the only place that decides it. A catch that doesn't rethrow calls `caught(where, error, note?)`, which logs a fault (`[fault] [where] …` on stderr or in the console, note and message included) and sends it; an expected error is logged only when there is a note. `where` is a name written in the code. An uncaught error is a fault whatever its class.
+
+**What is sent of one**, for the error and up to three causes: its class; its code (`EPERM`, an exit code); where it was caught, which stands where the message would; and its stack's frames (`errorParts`, `src/shared/telemetry.ts`). Never its message: that can hold a path, a branch, a prompt or a program's output, and no rule can tell. posthog-node is given a new error made of those parts, never the caught one. The client's `before_send` (`exceptionReport.ts`) then rebuilds each frame from the fields Dash sends and drops every property that isn't in the table: a frame's file is its path in Dash's bundle (`app:/dist/...`), or in the checkout's `dist` and `node_modules` for main in a dev run, never where that is installed, and any other frame but Node's own is dropped, with the source lines posthog-node attached. In a dev run that includes the renderer's, which come from the Vite server's address.
+
+`$exception` sources: the `where` of a `caught`; `uncaughtException`, `unhandledRejection` (main); `ipc` (a handler threw, with its `channel`); and from the renderer, each with `renderer:` ahead, a `caught`'s `where`, `window`, `unhandledrejection`, `boot.<module>` (a store module's init failed), `react-uncaught` and `react-caught` (React 19's root error callbacks; `react-caught` is an error an error boundary caught: `app/ErrorBoundary.tsx` wraps the whole window, and the left sidebar, the main column and the task sidebar each, so one area failing shows a calm fallback with "Try again" and leaves the others usable, and the root's fallback offers "Reload"). One error object is sent once, however often it is caught. Reports are throttled: one an hour per class, source, code and top frame, and 30 an hour in all (`errorThrottle.ts`); `ipc_failed` has its own 30, one a minute per channel and code. StopFailure counts are `turn_failed` by `error_type`, one of the contract's values (`STOP_FAILURE_ERRORS`; a newer one is `unknown`) or `supervisor`.
 
 ## The primary dashboard
 
@@ -215,4 +221,4 @@ Renamed channels report under their new name from the release that renamed them.
 
 Setup failures sits beside New installs (the row is four 3-wide tiles); Parallel work, Active time a day and Tasks that ship are a row at the end of Usage depth; Dash updates is beside Platform and architecture. Each new insight's description says "Fills in from Dash v0.25"; the section text cards still name only the earlier events (the PostHog MCP tool set has no text-card edit), so update them by hand.
 
-The issues table leaves out issue descriptions on purpose: exception messages from releases before the scrubber carry user paths, and the dashboard is shared.
+The issues table leaves out issue descriptions on purpose: exceptions from earlier releases carry message text, user paths among it, and the dashboard is shared.
