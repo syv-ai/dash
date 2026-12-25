@@ -1,6 +1,7 @@
 import fs from 'fs';
 import path from 'path';
 import { gitDirs } from '@main/services/git';
+import { removeTree } from '@main/utils/removeTree';
 import { DASH_REPO_URL } from '@shared/urls';
 
 /*
@@ -271,7 +272,7 @@ function excludeFromGit(cwd: string, dir: string): void {
 
 /** Write `content` as the skill at `dir` (and keep it out of git), or with
  *  null remove it, either only when the file there is Dash's own. */
-function syncSkill(cwd: string, dir: string, content: string | null): void {
+async function syncSkill(cwd: string, dir: string, content: string | null): Promise<void> {
   const file = path.join(cwd, dir, 'SKILL.md');
   const existing = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : null;
   if (existing !== null && !existing.includes(OWNED)) return;
@@ -282,16 +283,20 @@ function syncSkill(cwd: string, dir: string, content: string | null): void {
     }
     excludeFromGit(cwd, dir);
   } else if (existing !== null) {
-    fs.rmSync(path.join(cwd, dir), { recursive: true, force: true });
+    await removeTree(path.join(cwd, dir));
   }
 }
 
 /** Bring a task's checkout's skills up to date at a session start. */
-export function syncTaskSkills(
+export async function syncTaskSkills(
   cwd: string,
   opts: { dashAccess: boolean; scope: DashSkillScope; dashctl: string | null; dashVersion: string },
-): void {
-  syncSkill(cwd, DASH_SKILL_DIR, opts.dashAccess ? dashSkill(opts.dashctl, opts.scope) : null);
-  syncSkill(cwd, REVIEW_SKILL_DIR, opts.dashAccess ? reviewSkill(opts.dashctl) : null);
-  syncSkill(cwd, FEEDBACK_SKILL_DIR, feedbackSkill(opts.dashVersion));
+): Promise<void> {
+  await syncSkill(
+    cwd,
+    DASH_SKILL_DIR,
+    opts.dashAccess ? dashSkill(opts.dashctl, opts.scope) : null,
+  );
+  await syncSkill(cwd, REVIEW_SKILL_DIR, opts.dashAccess ? reviewSkill(opts.dashctl) : null);
+  await syncSkill(cwd, FEEDBACK_SKILL_DIR, feedbackSkill(opts.dashVersion));
 }

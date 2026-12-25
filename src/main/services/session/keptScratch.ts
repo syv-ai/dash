@@ -101,7 +101,7 @@ async function makeTreeWritable(dir: string): Promise<void> {
   try {
     await makeWritable(dir);
   } catch (err) {
-    // A refused `rm` rejects while its other deletes are still under way.
+    // Deleted meanwhile, by a process still at work in there.
     if (codeOf(err) === 'ENOENT') return;
     throw err;
   }

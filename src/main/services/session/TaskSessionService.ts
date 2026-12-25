@@ -592,7 +592,7 @@ export class TaskSessionService {
     // The skills Dash writes into the checkout: dashctl's while access is on
     // (never without the control API), and how to send the Dash team feedback.
     try {
-      syncTaskSkills(opts.cwd, {
+      await syncTaskSkills(opts.cwd, {
         dashAccess: dash !== null,
         scope: isOrchestratorTask(opts.id) ? 'orchestrator' : 'task',
         dashctl: dash?.dashctl ?? null,
