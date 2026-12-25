@@ -1,9 +1,9 @@
 import type { AccountLimits, RateLimitInfo } from '@shared/rateLimits';
-import type { ContextUsage, RequestTokens } from '@shared/statusLine';
+import type { ContextUsage } from '@shared/statusLine';
 import { LIMIT_KEYS, resetClock } from '@shared/rateLimits';
 import { formatResetAt, formatTokens, formatTtr, TTR_MEANING } from '@renderer/lib';
 import type { LimitKey } from '@renderer/state/runtime';
-import type { RichTooltip, TooltipLine } from '@renderer/ui/primitives';
+import type { RichTooltip } from '@renderer/ui/primitives';
 
 /** Each limit's name, as its column and the Usage settings label it. */
 export const LIMIT_LABELS: Record<LimitKey, string> = {
@@ -67,13 +67,19 @@ function limitCell(limit: LimitKey, info: RateLimitInfo | null, now: number): Le
   };
 }
 
-/** What the window's tokens are made of: they add up to its "Tokens" line. */
-function windowLines({ cacheRead, cacheWrite, input }: RequestTokens): TooltipLine[] {
-  return [
-    { label: 'Read from cache', value: formatTokens(cacheRead) },
-    { label: 'Written to cache', value: formatTokens(cacheWrite) },
-    { label: 'Uncached input', value: formatTokens(input) },
-  ];
+/** The worked-out auto-compact window's share of the model's, to the 5% it is accurate to. */
+const windowShare = (window: number, total: number) => Math.round((window / total) * 20) * 5;
+
+/** The session's tooltip in sentences: the share and the window it is of, then what it is made of. */
+function contextSentences(ctx: ContextUsage, compactWindow: number | undefined): string {
+  const used = `${Math.round(ctx.percentage)}% (${formatTokens(ctx.used)} tokens)`;
+  const model = `the model's ${formatTokens(ctx.total)} window`;
+  const share = compactWindow
+    ? `${used} of the auto-compact window, set to ~${windowShare(compactWindow, ctx.total)}% (~${formatTokens(compactWindow)}) of ${model}.`
+    : `${used} of ${model}.`;
+  if (!ctx.lastRequest) return share;
+  const { cacheRead, cacheWrite, input } = ctx.lastRequest;
+  return `${share}\n${formatTokens(cacheRead)} read from cache. ${formatTokens(cacheWrite)} written to cache. ${formatTokens(input)} uncached.`;
 }
 
 function sessionCell(ctx: ContextUsage | null): LevelCell {
@@ -86,32 +92,12 @@ function sessionCell(ctx: ContextUsage | null): LevelCell {
     label: 'Session',
     // The auto-compact window is worked out, so approximate; the model's is named.
     caption: ctx?.window ? `vs ${compactWindow ? '~' : ''}${formatTokens(ctx.window)}` : undefined,
-    tooltip: ctx
-      ? {
-          title: 'Session context',
-          body: "Context used by this task's Claude session, as a share of its auto-compact window if it has one.",
-          lines: [
-            { label: 'Used', value: `${Math.round(ctx.percentage)}%` },
-            { label: 'Tokens', value: formatTokens(ctx.used) },
-            ...(ctx.lastRequest ? windowLines(ctx.lastRequest) : []),
-            ...(compactWindow
-              ? [
-                  {
-                    label: 'Auto-compact window',
-                    value: `about ${formatTokens(compactWindow)}`,
-                  },
-                ]
-              : []),
-            { label: "Model's window", value: formatTokens(ctx.total) },
-            ...(ctx.lastRequest
-              ? [{ label: 'Last output, not counted', value: formatTokens(ctx.lastRequest.output) }]
-              : []),
-          ],
-        }
-      : {
-          title: 'Session context',
-          body: "Context used by this task's Claude session, once it has replied.",
-        },
+    tooltip: {
+      title: 'Session context',
+      body: ctx
+        ? contextSentences(ctx, compactWindow)
+        : "Context used by this task's Claude session, once it has replied.",
+    },
   };
 }
 
