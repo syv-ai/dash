@@ -1,6 +1,7 @@
 import * as path from 'path';
 import type { BeforeSendFn } from 'posthog-node';
-import type { ErrorParts } from '@shared/telemetry';
+import { ERROR_CODE, ERROR_NAME, type ErrorParts } from '@shared/telemetry';
+import { ALLOWED_PROPERTIES, EXCEPTION_PROPERTIES, isTelemetryEventName } from './telemetryEvent';
 
 /** Where an error was caught, in the words of Dash's code. */
 export interface ExceptionContext {
@@ -57,21 +58,43 @@ interface SentException {
 }
 
 /**
- * The client's `before_send`: an `$exception` event with the properties in
- * `allowed` and no other, whatever posthog-node adds to one, and only the
- * frames in Dash's code, run from `appRoot`, or Node's, each rebuilt.
+ * The client's `before_send`, the last word on what leaves: the events Dash
+ * names, with the properties it names, whatever posthog-node adds. An
+ * `$exception` passes only as `captureReport` made it, as one posthog-node
+ * caught by itself holds the error's message, and its frames are rebuilt.
  */
-export const exceptionFilter =
-  (appRoot: string, allowed: ReadonlySet<string>): BeforeSendFn =>
+export const beforeSend =
+  (appRoot: string): BeforeSendFn =>
   (event) => {
-    if (event.event !== '$exception' || !event.properties) return event;
-    const { $exception_list: list, ...rest } = event.properties as Record<string, unknown>;
-    const properties = Object.fromEntries(Object.entries(rest).filter(([key]) => allowed.has(key)));
-    if (Array.isArray(list)) {
-      properties.$exception_list = list.map((e: SentException) => ownException(e, appRoot));
+    const { properties = {} } = event;
+    const named = (allowed: ReadonlySet<string>) =>
+      Object.fromEntries(Object.entries(properties).filter(([key]) => allowed.has(key)));
+    if (event.event !== '$exception') {
+      if (!isTelemetryEventName(event.event)) return null;
+      return { ...event, properties: named(ALLOWED_PROPERTIES) };
     }
-    return { ...event, properties };
+    const errors = properties.$exception_list as SentException[];
+    if (!isDashReport(properties, errors)) return null;
+    const list = errors.map((e) => ownException(e, appRoot));
+    return { ...event, properties: { ...named(EXCEPTION_PROPERTIES), $exception_list: list } };
   };
+
+const CAUSE_VALUE = /^cause(?: (\S+))?$/;
+
+/** Whether each error's class and words are ones `captureReport` and `sentError` build. */
+function isDashReport(
+  { source, channel, error_code: code }: Record<string, unknown>,
+  errors: SentException[],
+): boolean {
+  if (typeof source !== 'string' || source !== sourceName(source)) return false;
+  const value = [source, channel, code].filter(Boolean).join(' ');
+  return errors.every((e, i) => {
+    if (typeof e.type !== 'string' || !ERROR_NAME.test(e.type)) return false;
+    if (i === 0) return e.value === value;
+    const cause = CAUSE_VALUE.exec(String(e.value));
+    return cause !== null && (cause[1] === undefined || ERROR_CODE.test(cause[1]));
+  });
+}
 
 function ownException(
   { type, value, mechanism, stacktrace }: SentException,
@@ -98,8 +121,10 @@ function ownFrame(frame: Frame, appRoot: string): Frame | null {
 }
 
 /** A frame's function, or posthog-node's `?` for none: it reads a file's path up
- *  to a ` (` in it (`C:\Program Files (x86)\…`) as the function's name. */
-function functionName({ function: name = '?' }: Frame): string {
+ *  to a ` (` in it (`C:\Program Files (x86)\…`) as the function's name. Without
+ *  V8's ` [as …]`, the key it was called by, which can be data. */
+function functionName({ function: called = '?' }: Frame): string {
+  const name = called.replace(/ \[as .*$/, '');
   return /^[\w$.<>[\] #]{1,100}$/.test(name) ? name : '?';
 }
 

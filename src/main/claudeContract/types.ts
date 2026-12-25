@@ -4,7 +4,8 @@
  * `claude agents --json`, …). A drift report names where and how, never what:
  * no values or content (prompts, paths, tool input, error text). The one
  * exception is `value`, the unknown member of a Claude Code enum or an exit
- * code, kept only when it is identifier-shaped (`driftValue`).
+ * code, kept only when it is identifier-shaped (`driftValue`), and only in
+ * Dash's own log: a word can be the person's, so telemetry never sends it.
  */
 
 export const DRIFT_KINDS = [
@@ -45,7 +46,7 @@ export interface DriftFinding {
   kind: DriftKind;
   /** Dotted field path; arrays as `[]` with no index (`background_tasks[].type`), a record's key as `*`. */
   path: string;
-  /** The unknown enum member or exit code, identifier-shaped only. */
+  /** The unknown enum member or exit code, identifier-shaped only. Local: never sent. */
   value?: string;
 }
 

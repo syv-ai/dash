@@ -8,7 +8,7 @@ import { ErrorThrottle } from './errorThrottle';
 import { writeFileAtomic } from '@main/utils/atomicWrite';
 import { realData, type RealData } from '@main/utils/realData';
 import {
-  exceptionFilter,
+  beforeSend,
   reportValue,
   sentError,
   sourceName,
@@ -19,7 +19,7 @@ import type { DriftReport } from '@main/claudeContract/types';
 import { claudeVersionFor } from '@main/claudeContract/claudeVersions';
 import { bootBucket, countBucket, minutesBucket } from './telemetryBuckets';
 import { UsageLedger, type UsageLedgerState } from './usageLedger';
-import { installedUpdate, type TelemetryEventName } from './telemetryEvent';
+import { ALLOWED_PROPERTIES, installedUpdate, type TelemetryEventName } from './telemetryEvent';
 
 const POSTHOG_KEY = 'phc_zEKzF3cpq9lpt1x3ONeDemYkilhWjC1XgZSGN6AyX01';
 const POSTHOG_HOST = 'https://eu.i.posthog.com';
@@ -34,75 +34,6 @@ const SHUTDOWN_TIMEOUT_MS = 3_000;
 const ACTIVE_TICK_MS = 60_000;
 /** The first usage snapshot waits for the supervisor's listing to fill in the sessions. */
 const SNAPSHOT_DELAY_MS = 5 * 60_000;
-
-const ALLOWED_PROPERTIES = new Set([
-  'app_version',
-  'platform',
-  'arch',
-  'is_dev',
-  'project_count',
-  'task_count',
-  'date',
-  'session_duration_ms',
-  'source',
-  'kind',
-  'claude_version',
-  'field_path',
-  'enum_value',
-  'duration_bucket',
-  'interrupted',
-  'resumed',
-  'model',
-  'permission_mode',
-  'extra_flags',
-  'effort',
-  'provider',
-  'verdict',
-  'comment_count',
-  'ok',
-  'mode',
-  'outdated_count',
-  'error_type',
-  'error_code',
-  'channel',
-  'severity',
-  'reason',
-  'tool_call_bucket',
-  'subagent_used',
-  'active_minutes_bucket',
-  'open_task_count',
-  'live_session_count',
-  'peak_busy_sessions',
-  'from_version',
-  'to_version',
-  'stage',
-  'command',
-  'language_id',
-  'memory_bucket',
-  'memory_metric',
-  'count',
-  'boot_duration_bucket',
-  'phase',
-]);
-
-/**
- * The properties of an `$exception` event beside its list of errors: every
- * event's own, where it was caught, and posthog-node's level.
- *
- * @internal exported for the tests of what `before_send` lets out.
- */
-export const EXCEPTION_PROPERTIES = new Set([
-  'app_version',
-  'platform',
-  'arch',
-  'is_dev',
-  'claude_version',
-  'source',
-  'channel',
-  'error_code',
-  'severity',
-  '$exception_level',
-]);
 
 interface TelemetryConfig {
   instanceId: string;
@@ -291,14 +222,14 @@ export class TelemetryService {
   }
 
   /** One Claude Code contract drift, shape only, under its Claude Code
-   *  version; sent once per key ever (driftReporter). */
+   *  version; sent once per key ever (driftReporter). Without its `value`, which
+   *  can be a word the person wrote (a memory's type) or their company's (a model). */
   captureDrift(report: DriftReport): boolean {
     return this.capture('claude_contract_drift', {
       claude_version: report.claudeVersion,
       source: report.source,
       kind: report.kind,
       field_path: report.path,
-      ...(report.value ? { enum_value: report.value } : {}),
     });
   }
 
@@ -558,7 +489,7 @@ function createPostHogClient(host: string): PostHog {
     host,
     flushAt: 10,
     flushInterval: 30_000,
-    before_send: exceptionFilter(app.getAppPath(), EXCEPTION_PROPERTIES),
+    before_send: beforeSend(app.getAppPath()),
   });
 }
 

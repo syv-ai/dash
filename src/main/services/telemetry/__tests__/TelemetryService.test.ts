@@ -5,12 +5,9 @@ import path from 'path';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'fs';
 
 import { errorParts } from '@shared/telemetry';
-import { exceptionFilter } from '../exceptionReport';
-import {
-  EXCEPTION_PROPERTIES,
-  TelemetryService,
-  type TelemetryServiceDeps,
-} from '../TelemetryService';
+import { checkMemoryFrontmatter } from '@main/claudeContract/agentFileSchemas';
+import { beforeSend } from '../exceptionReport';
+import { TelemetryService, type TelemetryServiceDeps } from '../TelemetryService';
 import { rendererEvent } from '../rendererEvents';
 import type { RealData } from '@main/utils/realData';
 
@@ -279,8 +276,56 @@ describe('claude_contract_drift', () => {
       source: 'hook:Notification',
       kind: 'unknown-enum-value',
       field_path: 'notification_type',
-      enum_value: 'agent_waiting',
     });
+    expect(JSON.stringify(msg)).not.toContain('agent_waiting');
+  });
+
+  it('sends no word of a memory file, which the person writes', () => {
+    const telemetry = service();
+    telemetry.initialize();
+    captured.mockClear();
+    const findings = checkMemoryFrontmatter({
+      name: 'a',
+      description: 'b',
+      canary: 'canary',
+      metadata: { type: 'canary-merger', canary: 'canary' },
+    });
+    for (const finding of findings) {
+      telemetry.captureDrift({ ...finding, source: 'memory-file', claudeVersion: '2.1.0' });
+    }
+    const sent = captured.mock.calls.map(([m]) => m as { properties: Record<string, unknown> });
+    expect(sent.map((m) => m.properties.field_path)).toEqual(['metadata.type']);
+    expect(JSON.stringify(sent)).not.toContain('canary');
+  });
+});
+
+describe('before_send', () => {
+  const filter = beforeSend(APP_ROOT);
+  const exception = (properties: Record<string, unknown>) =>
+    filter({ event: '$exception', distinctId: 'x', properties });
+  const report = (type: unknown, value: string, cause = 'cause EPERM') => ({
+    source: 'ipc',
+    channel: 'git:push',
+    $exception_list: [
+      { type, value },
+      { type: 'Error', value: cause },
+    ],
+  });
+
+  it('lets out an exception only as Dash builds one', () => {
+    expect(exception(report('TypeError', 'ipc git:push'))).not.toBeNull();
+    expect(exception({ $exception_list: [{ type: 'Error', value: 'canary' }] })).toBeNull();
+    expect(exception(report('TypeError', 'canary'))).toBeNull();
+    expect(exception(report('TypeError', 'ipc git:push', 'canary'))).toBeNull();
+    expect(exception(report('the canary', 'ipc git:push'))).toBeNull();
+    expect(exception(report({ canary: 1 }, 'ipc git:push'))).toBeNull();
+  });
+
+  it('lets out no event, and no property of one, that Dash does not name', () => {
+    const event = (name: string) =>
+      filter({ event: name, distinctId: 'x', properties: { kind: 'k', canary: 'canary' } });
+    expect(event('task_created')!.properties).toEqual({ kind: 'k' });
+    expect(event('$pageview')).toBeNull();
   });
 });
 
@@ -342,8 +387,8 @@ describe('error tracking', () => {
   describe("through posthog-node's own parsing", () => {
     /** The `$exception` events a report becomes, as `before_send` lets them out. */
     async function sent(report: (telemetry: TelemetryService) => boolean) {
-      let event: ReturnType<ReturnType<typeof exceptionFilter>> = null;
-      const filter = exceptionFilter(APP_ROOT, EXCEPTION_PROPERTIES);
+      let event: ReturnType<ReturnType<typeof beforeSend>> = null;
+      const filter = beforeSend(APP_ROOT);
       const posthog = new PostHog('phc_test', {
         fetch: () => Promise.reject(new Error('tests send nothing')),
         before_send: (e) => {
@@ -423,6 +468,27 @@ describe('error tracking', () => {
       const event = await sent((t) => t.captureReport(parts, { source: 'renderer:toast' }));
       expect(JSON.stringify(event)).not.toMatch(/canary/i);
       expect(event.$exception_list[0]!.value).toBe('renderer:toast');
+    });
+
+    it('sends nothing of a message cut short after its stack was made', async () => {
+      const error = new Error(
+        'hook failed\n    at canaryStep (/x/app.asar/dist/canary.js:1:1)\nend',
+      );
+      error.stack = `Error: ${error.message}\n${DASH_FRAME}`;
+      error.message = 'hook failed';
+      expect(JSON.stringify(await reported(error))).not.toMatch(/canary/i);
+      error.message = 'hook';
+      expect(errorParts(error).frames).toEqual([]);
+    });
+
+    it('sends no key a function was called by, and no class that is not a word', async () => {
+      const error = new Error('x');
+      error.stack = `Error: x\n${DASH_FRAME.replace('checkout', 'Object.run [as canary plan]')}`;
+      Object.assign(error, { name: { toString: () => 'Ok', canary: 'canary' } });
+      const event = await reported(error);
+      expect(JSON.stringify(event)).not.toMatch(/canary/i);
+      expect(event.$exception_list[0]!.type).toBe('Error');
+      expect(event.$exception_list[0]!.stacktrace.frames[0]!.function).toBe('Object.run');
     });
 
     it("sends no stack it can't tell the message from", async () => {
@@ -540,14 +606,14 @@ describe('error tracking', () => {
       abs_path: 'C:\\Secret Apps\\Dash',
       context_line: 'await git(cwd, args);',
     };
-    const event = exceptionFilter(
-      APP_ROOT,
-      EXCEPTION_PROPERTIES,
-    )({
+    const event = beforeSend(APP_ROOT)({
       event: '$exception',
       distinctId: 'x',
       properties: {
-        $exception_list: [{ type: 'Error', stacktrace: { type: 'raw', frames: [frame] } }],
+        source: 'ipc',
+        $exception_list: [
+          { type: 'Error', value: 'ipc', stacktrace: { type: 'raw', frames: [frame] } },
+        ],
       },
     });
     expect(event!.properties!.$exception_list[0].stacktrace).toEqual({

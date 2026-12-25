@@ -28,10 +28,10 @@ const MAX_DEPTH = 4;
 /** The parts of `error` that may leave Dash. */
 export function errorParts(error: unknown, depth = 1): ErrorParts {
   if (!(error instanceof Error)) return { name: 'Error', frames: [] };
-  const { name, code, cause } = error as Error & { code?: unknown; cause?: unknown };
+  const { name, code, cause } = error as Partial<Record<'name' | 'code' | 'cause', unknown>>;
   const codeText = typeof code === 'string' || Number.isInteger(code) ? String(code) : '';
   return {
-    name: ERROR_NAME.test(name) ? name : 'Error',
+    name: typeof name === 'string' && ERROR_NAME.test(name) ? name : 'Error',
     ...(ERROR_CODE.test(codeText) ? { code: codeText } : {}),
     frames: frameLines(error),
     ...(cause instanceof Error && depth < MAX_DEPTH ? { cause: errorParts(cause, depth + 1) } : {}),
@@ -39,18 +39,19 @@ export function errorParts(error: unknown, depth = 1): ErrorParts {
 }
 
 /**
- * The stack's frames, after its message: a message can hold lines that read as
- * frames (the stack a git hook printed). None when the message isn't in the
- * stack to tell them from, as when it was reworded, unless the stack was made
- * without one (its first line is the class alone).
+ * The stack's frames: its last unbroken run of them, and only where a frame
+ * follows the header at once, as a message can hold lines that read as frames
+ * (the stack a git hook printed). None when the message isn't in the stack to
+ * tell them from, as when it was reworded, unless the stack was made without
+ * one (its first line is the class alone).
  */
 function frameLines({ stack = '', message }: Error): string[] {
   const header = `: ${message}`;
   const at = message ? stack.indexOf(header) : -1;
-  if (at < 0 && !/^[\w$]+(?:\n|$)/.test(stack)) return [];
-  return stack
-    .slice(at < 0 ? 0 : at + header.length)
-    .split('\n')
-    .filter((line) => FRAME_LINE.test(line))
-    .slice(0, MAX_FRAMES);
+  const start = at < 0 ? /^[\w$]+(?=\n)/.exec(stack)?.[0].length : at + header.length;
+  if (start === undefined) return [];
+  const [rest, ...lines] = stack.slice(start).trimEnd().split('\n');
+  if (rest !== '' || !FRAME_LINE.test(lines[0] ?? '')) return [];
+  const lastWords = lines.map((line) => FRAME_LINE.test(line)).lastIndexOf(false);
+  return lines.slice(lastWords + 1).slice(0, MAX_FRAMES);
 }
