@@ -15,7 +15,7 @@ const rendererErrorSchema = errorPartsSchema.extend({ source: z.string() });
 
 /** PostHog telemetry: capture, and opting in or out. */
 export const telemetryContract = {
-  /** An event and its properties; main drops one outside its allowed list. */
+  /** An event and its properties; main drops one off its schema (`shared/telemetryEvents.ts`). */
   'telemetry:capture': invoke([z.string(), z.record(z.string(), z.unknown()).optional()]),
   'telemetry:exception': invoke([rendererErrorSchema]),
   'telemetry:getStatus': invoke(

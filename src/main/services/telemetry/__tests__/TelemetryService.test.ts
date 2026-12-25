@@ -4,13 +4,16 @@ import os from 'os';
 import path from 'path';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'fs';
 
-import { ExpectedError } from '@shared/caught';
+import { ExpectedError, setFaultSink } from '@shared/caught';
 import { errorParts } from '@shared/telemetry';
 import { checkMemoryFrontmatter } from '@main/claudeContract/agentFileSchemas';
 import { beforeSend } from '../exceptionReport';
 import { TelemetryService, type TelemetryServiceDeps } from '../TelemetryService';
-import { rendererEvent } from '../rendererEvents';
+import { registerNames } from '../telemetryEvent';
 import type { RealData } from '@main/utils/realData';
+
+registerNames('channel', ['git:push', ...Array.from({ length: 40 }, (_, i) => `git:c${i}`)]);
+registerNames('command', ['tasks.list', 'tasks.create']);
 
 /** The run each test's service sees: its data folder, packaging and `--real-data`. */
 const env: { userData: string; isPackaged: boolean; realData: RealData } = {
@@ -90,7 +93,7 @@ describe('TelemetryService guards', () => {
     const telemetry = service();
     telemetry.initialize();
     expect(telemetry.isEnabled()).toBe(false);
-    expect(telemetry.capture('task_created')).toBe(false);
+    expect(telemetry.capture('task_deleted')).toBe(false);
     expect(constructed).not.toHaveBeenCalled();
   });
 
@@ -123,7 +126,7 @@ describe('TelemetryService guards', () => {
     env.isPackaged = true;
     const telemetry = service();
     telemetry.initialize();
-    expect(telemetry.capture('task_created')).toBe(false);
+    expect(telemetry.capture('task_deleted')).toBe(false);
     expect(captured).not.toHaveBeenCalled();
   });
 });
@@ -146,85 +149,48 @@ describe('TelemetryService properties', () => {
     expect(props()).toMatchObject({ kind: 'worktree-new-branch', source: 'ui' });
   });
 
-  it('keeps the memory metric the memory warning reports', () => {
-    const t = packaged();
-    t.capture('memory_warning_shown', { reason: 'threshold', memory_metric: 'footprint' });
-    expect(props()).toMatchObject({ reason: 'threshold', memory_metric: 'footprint' });
-  });
-
-  it('drops the old free-text exception properties from plain capture', () => {
-    const t = packaged();
-    t.capture('task_created', { $exception_message: 'x', error_message: 'y' });
-    expect(props()).not.toHaveProperty('$exception_message');
-    expect(props()).not.toHaveProperty('error_message');
-  });
-});
-
-describe('renderer events', () => {
-  const BASE = ['app_version', 'platform', 'arch', 'is_dev', 'claude_version'];
-
-  /** What main sends for `event` as the renderer gave it, or null when it sends nothing. */
-  function fromRenderer(event: string, properties?: Record<string, unknown>) {
-    writeConfig(true);
-    env.isPackaged = true;
-    const telemetry = service();
-    telemetry.initialize();
-    captured.mockClear();
-    const allowed = rendererEvent(event, properties);
-    if (allowed) telemetry.capture(allowed.event, allowed.properties);
-    const sent = captured.mock.calls.at(-1)?.[0] as
-      | { event: string; properties: Record<string, unknown> }
-      | undefined;
-    if (!sent) return null;
-    const own = Object.fromEntries(
-      Object.entries(sent.properties).filter(([key]) => !BASE.includes(key)),
-    );
-    return { event: sent.event, properties: own };
+  /** The faults reported while `run` did what it does. */
+  function faultsOf(run: () => void) {
+    const faults: [string, Error & { code?: string }][] = [];
+    setFaultSink((where, error) => faults.push([where, error as Error]));
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+    run();
+    setFaultSink(null);
+    const log = logged.mock.calls.flat().map(String).join(' ');
+    logged.mockRestore();
+    return { faults, log };
   }
 
   it.each([
-    ['review_comments_offered', { count: 3 }, { count: '2_3' }],
-    ['review_comments_sent', { count: 1 }, { count: '1' }],
-    [
-      'memory_warning_acted',
-      { source: 'health_row', task_count: 1 },
-      { source: 'health_row', task_count: '1' },
-    ],
-    [
-      'memory_warning_acted',
-      { source: 'warning', task_count: 4 },
-      { source: 'warning', task_count: '4_5' },
-    ],
-  ])('sends %s with exactly its own properties, counts bucketed', (event, given, sent) => {
-    expect(fromRenderer(event, given)).toEqual({ event, properties: sent });
+    ['a value that is no member of its enum', { kind: 'canary', source: 'ui' }],
+    ['a property the event does not have', { kind: 'in-place-no-git', source: 'ui', canary: 1 }],
+    ['a property that is missing', { kind: 'in-place-no-git' }],
+    ['an object for a value', { kind: { canary: 'canary' }, source: 'ui' }],
+  ])('sends no event with %s, and reports it without the value', (_what, given) => {
+    const t = packaged();
+    const { faults, log } = faultsOf(() =>
+      expect(t.capture('task_created', given as never)).toBe(false),
+    );
+    expect(captured).not.toHaveBeenCalled();
+    expect(faults.map(([where, { code }]) => [where, code])).toEqual([
+      ['telemetry.capture', 'task_created'],
+    ]);
+    expect(log).not.toContain('canary');
   });
 
-  it('strips a property the event does not list, a comment body among them', () => {
-    const sent = fromRenderer('review_comments_offered', {
-      count: 2,
-      body: 'Please rename fooBar in src/secret/plan.ts',
-      author: 'octocat',
-      pr: 42,
-      channel: 'ipc:smuggled',
-    });
-    expect(sent).toEqual({ event: 'review_comments_offered', properties: { count: '2_3' } });
+  it('sends a name of the code only once the module that owns it has registered it', () => {
+    const t = packaged();
+    const called = (command: string) => t.capture('dashctl_called', { command, source: 'task' });
+    expect(called('tasks.list')).toBe(true);
+    faultsOf(() => expect(called('tasks.canary')).toBe(false));
   });
 
-  it('drops an event whose value is off its schema, so no renderer string gets through', () => {
-    expect(fromRenderer('review_comments_sent', { count: 'Fix the login bug' })).toBeNull();
-    expect(fromRenderer('memory_warning_acted', { source: 'my-task', task_count: 1 })).toBeNull();
-    expect(
-      fromRenderer('pr_opened', { provider: 'https://github.com/acme/app/pull/7' }),
-    ).toBeNull();
-  });
-
-  it('drops an event not on the list', () => {
-    expect(fromRenderer('made_up')).toBeNull();
-  });
-
-  it('drops an event the renderer may not send', () => {
-    expect(fromRenderer('git_host_abandoned')).toBeNull();
-    expect(fromRenderer('__proto__')).toBeNull();
+  it("buckets the renderer's counts", () => {
+    const t = packaged();
+    t.capture('review_comments_offered', { count: 3 });
+    expect(props()).toMatchObject({ count: '2_3' });
+    t.capture('memory_warning_acted', { source: 'warning', task_count: 4 });
+    expect(props()).toMatchObject({ source: 'warning', task_count: '4_5' });
   });
 });
 
@@ -250,7 +216,7 @@ describe('captureDaily', () => {
     env.isPackaged = true;
     const telemetry = service();
     telemetry.initialize();
-    const props = { command: 'tasks.list', source: 'task' };
+    const props = { command: 'tasks.list', source: 'task' } as const;
     expect(telemetry.captureDaily('a', 'dashctl_called', props)).toBe(true);
     expect(telemetry.captureDaily('a', 'dashctl_called', props)).toBe(false);
     expect(telemetry.captureDaily('b', 'dashctl_called', props)).toBe(true);
@@ -329,7 +295,11 @@ describe('before_send', () => {
 
   it('lets out no event, and no property of one, that Dash does not name', () => {
     const event = (name: string) =>
-      filter({ event: name, distinctId: 'x', properties: { kind: 'k', canary: 'canary' } });
+      filter({
+        event: name,
+        distinctId: 'x',
+        properties: { kind: 'k', mode: 'now', canary: 'canary' },
+      });
     expect(event('task_created')!.properties).toEqual({ kind: 'k' });
     expect(event('$pageview')).toBeNull();
   });
@@ -406,9 +376,9 @@ describe('error tracking', () => {
   it('sends a lost process once an hour per kind and reason', () => {
     const telemetry = packaged();
     const sent = [
-      telemetry.captureProcessGone('gpu', 'crashed'),
-      telemetry.captureProcessGone('gpu', 'crashed'),
-      telemetry.captureProcessGone('gpu', 'oom'),
+      telemetry.captureProcessGone({ kind: 'gpu', reason: 'crashed' }),
+      telemetry.captureProcessGone({ kind: 'gpu', reason: 'crashed' }),
+      telemetry.captureProcessGone({ kind: 'gpu', reason: 'oom' }),
     ];
     expect(sent).toEqual([true, false, true]);
   });
@@ -856,12 +826,12 @@ describe('opting in and out', () => {
     telemetry.setEnabled(true);
     expect(configOnDisk().enabled).toBe(true);
     expect(constructed).toHaveBeenCalledTimes(1);
-    expect(telemetry.capture('task_created')).toBe(true);
+    expect(telemetry.capture('task_deleted')).toBe(true);
 
     telemetry.setEnabled(false);
     expect(configOnDisk().enabled).toBe(false);
     expect(shutdowns).toHaveBeenCalledTimes(1);
-    expect(telemetry.capture('task_created')).toBe(false);
+    expect(telemetry.capture('task_deleted')).toBe(false);
   });
 
   it('turned on mid-run, sends the daily-active and starts the daily and active-minute timers', () => {
@@ -981,41 +951,6 @@ describe('opt-outs that win', () => {
   });
 });
 
-describe('capture', () => {
-  function packaged() {
-    writeConfig(true);
-    env.isPackaged = true;
-    const telemetry = service();
-    telemetry.initialize();
-    captured.mockClear();
-    return telemetry;
-  }
-
-  it('caps strings, clamps numbers, keeps booleans and drops anything else', () => {
-    const t = packaged();
-    t.capture('task_created', {
-      kind: 'k'.repeat(150),
-      count: 5_000_000,
-      task_count: -3,
-      ok: false,
-      source: { nested: true },
-    });
-    const sent = captured.mock.calls[0]![0] as {
-      distinctId: string;
-      properties: Record<string, unknown>;
-    };
-    expect(sent.distinctId).toBe('test');
-    expect(sent.properties).toMatchObject({
-      kind: 'k'.repeat(100),
-      count: 1_000_000,
-      task_count: 0,
-      ok: false,
-      app_version: '0.0.0',
-    });
-    expect(sent.properties).not.toHaveProperty('source');
-  });
-});
-
 describe('shutdown', () => {
   it('sends the session and the close, stops both timers and flushes the client', async () => {
     vi.useFakeTimers();
@@ -1035,7 +970,7 @@ describe('shutdown', () => {
       });
       expect(vi.getTimerCount()).toBe(0);
       expect(shutdowns).toHaveBeenCalledWith(3_000);
-      expect(telemetry.capture('task_created')).toBe(false);
+      expect(telemetry.capture('task_deleted')).toBe(false);
     } finally {
       vi.useRealTimers();
     }

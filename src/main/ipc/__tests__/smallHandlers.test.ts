@@ -59,7 +59,8 @@ vi.mock('@main/services/claude/update', () => ({ claudeUpdateService: m.claudeUp
 // The renderer's allowlist is the real one: it is the policy under test.
 vi.mock('@main/services/telemetry', async (importOriginal) => ({
   telemetryService: m.telemetry,
-  rendererEvent: (await importOriginal<typeof import('@main/services/telemetry')>()).rendererEvent,
+  isRendererEventName: (await importOriginal<typeof import('@main/services/telemetry')>())
+    .isRendererEventName,
 }));
 vi.mock('@main/services/forge', () => ({
   ...m.github,
@@ -92,6 +93,7 @@ import { registerDiffCommentsIpc } from '../diffCommentsIpc';
 import { drawerTabsWatch, registerDrawerTabsIpc } from '../drawerTabsIpc';
 import { registerGithubIpc } from '../githubIpc';
 import { healthWatch, registerSystemHealthIpc } from '../systemHealthIpc';
+import { setFaultSink } from '@shared/caught';
 import { registerTelemetryIpc } from '../telemetryIpc';
 import { registerTokenStatsIpc } from '../tokenStatsIpc';
 import { registerWizardIpc } from '../wizardIpc';
@@ -235,18 +237,18 @@ describe('what the handlers make of their arguments', () => {
     expect(m.health.stopProcess).not.toHaveBeenCalled();
   });
 
-  it('telemetry:capture sends an event the renderer may send, with only its own properties, and drops any other', async () => {
-    expect(await invoke('telemetry:capture', 'file_opened', { n: 1 })).toEqual(ok());
-    expect(m.telemetry.capture).toHaveBeenCalledWith('file_opened', {});
-    await invoke('telemetry:capture', 'review_comments_sent', {
-      count: 2,
-      body: 'Rename the token in .env',
-    });
-    expect(m.telemetry.capture).toHaveBeenLastCalledWith('review_comments_sent', { count: '2_3' });
+  it('telemetry:capture passes on an event of the renderer, and reports any other', async () => {
+    expect(await invoke('telemetry:capture', 'review_comments_sent', { count: 2 })).toEqual(ok());
+    expect(m.telemetry.capture).toHaveBeenCalledWith('review_comments_sent', { count: 2 });
     m.telemetry.capture.mockClear();
-    await invoke('telemetry:capture', 'made_up');
-    await invoke('telemetry:capture', 'review_comments_sent', { count: 'the comment itself' });
+    const faults: string[] = [];
+    setFaultSink((where) => faults.push(where));
+    for (const event of ['made_up', 'git_host_abandoned', '__proto__']) {
+      await invoke('telemetry:capture', event);
+    }
+    setFaultSink(null);
     expect(m.telemetry.capture).not.toHaveBeenCalled();
+    expect(faults).toEqual(Array(3).fill('telemetry.rendererEvent'));
   });
 
   it("telemetry:exception reports a renderer error's parts, and refuses text in place of one", async () => {

@@ -15,18 +15,23 @@ import {
   type ExceptionContext,
 } from './exceptionReport';
 import { caught } from '@shared/caught';
+import type { IpcErrorCode } from '@shared/ipcResponse';
 import { errorParts, type ErrorParts } from '@shared/telemetry';
+import { bootBucket, countBucket, minutesBucket } from '@shared/telemetryBuckets';
 import type { DriftReport } from '@main/claudeContract/types';
 import { claudeVersionFor } from '@main/claudeContract/claudeVersions';
-import { bootBucket, countBucket, minutesBucket } from './telemetryBuckets';
 import { UsageLedger, type UsageLedgerState } from './usageLedger';
-import { ALLOWED_PROPERTIES, installedUpdate, type TelemetryEventName } from './telemetryEvent';
+import {
+  checkedProperties,
+  installedUpdate,
+  type TelemetryEvent,
+  type TelemetryEventArgs,
+  type TelemetryEventName,
+} from './telemetryEvent';
 
 const POSTHOG_KEY = 'phc_zEKzF3cpq9lpt1x3ONeDemYkilhWjC1XgZSGN6AyX01';
 const POSTHOG_HOST = 'https://eu.i.posthog.com';
 const CONFIG_FILE = 'telemetry.json';
-const MAX_STRING_LENGTH = 100;
-const MAX_NUMBER = 1_000_000;
 /** Dash runs for days; the daily-active check runs this often, not only at launch. */
 const DAILY_CHECK_MS = 60 * 60 * 1000;
 /** Quit waits this long for queued events (main.ts's safety net is 8 s). */
@@ -87,7 +92,7 @@ const faultLines = ({ name, code = '', frames, cause }: ErrorParts): string[] =>
 const unsent = (err: unknown): void => console.info('[telemetry] not sent:', err);
 
 /**
- * PostHog for main: the client, the opt-out, the allowlists, the daily
+ * PostHog for main: the client, the opt-out, the daily
  * usage reports and their timers (docs/telemetry.md).
  *
  * @internal exported for its tests; the app uses `telemetryService`.
@@ -154,18 +159,20 @@ export class TelemetryService {
     }
   }
 
-  /** Queue an event; true when it was queued (telemetry on). */
-  capture(event: TelemetryEventName, properties?: Record<string, unknown>): boolean {
+  /** Queue an event; true when it was queued (telemetry on). One off its schema
+   *  is a fault of Dash's, told with telemetry off too, and isn't sent. */
+  capture<E extends TelemetryEventName>(event: E, ...[properties]: TelemetryEventArgs<E>): boolean {
     try {
+      const checked = checkedProperties(event, properties ?? {});
+      if ('fault' in checked) {
+        caught('telemetry.capture', checked.fault, event);
+        return false;
+      }
       if (!this.client || !this.config || !this.isEnabled()) return false;
-
-      const sanitized = this.sanitizeProperties(properties);
-      const baseProps = this.getBaseProperties();
-
       this.client.capture({
         distinctId: this.config.instanceId,
         event,
-        properties: { ...baseProps, ...sanitized },
+        properties: { ...this.getBaseProperties(), ...checked.sent },
       });
       return true;
     } catch (err) {
@@ -198,9 +205,10 @@ export class TelemetryService {
       const value = reportValue(named, parts.code);
       const key = [value, ...faultLines(parts)].join('\n');
       if (!this.exceptions.allow(key, Date.now())) return false;
+      const own = Object.entries({ ...named, error_code: parts.code });
       this.client.captureException(sentError(parts, value), this.config.instanceId, {
         ...this.getBaseProperties(),
-        ...this.sanitizeProperties({ ...named, error_code: parts.code }),
+        ...Object.fromEntries(own.filter(([, given]) => given !== undefined)),
       });
       return true;
     } catch (err) {
@@ -220,7 +228,7 @@ export class TelemetryService {
   }
 
   /** A process of Dash's that ended without an error, by Electron's own words for it. */
-  captureProcessGone(kind: string, reason: string): boolean {
+  captureProcessGone({ kind, reason }: TelemetryEvent<'process_gone'>['properties']): boolean {
     if (!this.exceptions.allow(`process:${kind}:${reason}`, Date.now())) return false;
     return this.capture('process_gone', { kind, reason });
   }
@@ -234,20 +242,20 @@ export class TelemetryService {
   }
 
   /** At most once a day per `key` (in memory: a restart may send it again). */
-  captureDaily(
+  captureDaily<E extends TelemetryEventName>(
     key: string,
-    event: TelemetryEventName,
-    properties?: Record<string, unknown>,
+    event: E,
+    ...properties: TelemetryEventArgs<E>
   ): boolean {
     const dayKey = `${today()}:${key}`;
     if (this.dailySent.has(dayKey)) return false;
-    const sent = this.capture(event, properties);
+    const sent = this.capture(event, ...properties);
     if (sent) this.dailySent.add(dayKey);
     return sent;
   }
 
   /** An IPC handler that answered with a failure: its channel and error code, no message. */
-  captureIpcFailure(channel: string, errorCode: string): boolean {
+  captureIpcFailure(channel: string, errorCode: IpcErrorCode): boolean {
     if (!this.ipcFailures.allow(`${channel}:${errorCode}`, Date.now())) return false;
     return this.capture('ipc_failed', { channel, error_code: errorCode });
   }
@@ -260,7 +268,7 @@ export class TelemetryService {
       claude_version: report.claudeVersion,
       source: report.source,
       kind: report.kind,
-      field_path: report.path,
+      field_path: report.path.slice(0, 100),
     });
   }
 
@@ -446,25 +454,6 @@ export class TelemetryService {
       // The installed Claude Code (`M.m.p`), for the version mix.
       claude_version: claudeVersionFor(),
     };
-  }
-
-  private sanitizeProperties(props?: Record<string, unknown>): Record<string, unknown> {
-    if (!props) return {};
-
-    const result: Record<string, unknown> = {};
-    for (const [key, value] of Object.entries(props)) {
-      if (!ALLOWED_PROPERTIES.has(key)) continue;
-
-      if (typeof value === 'string') {
-        result[key] = value.slice(0, MAX_STRING_LENGTH);
-      } else if (typeof value === 'number') {
-        result[key] = Math.min(Math.max(value, 0), MAX_NUMBER);
-      } else if (typeof value === 'boolean') {
-        result[key] = value;
-      }
-      // Objects and other types are dropped
-    }
-    return result;
   }
 
   /** The first check of a day. `active_minutes_bucket` is the last closed

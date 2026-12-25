@@ -1,7 +1,13 @@
 import { webContents } from 'electron';
 import { broadcast, sendTo } from '@main/utils/broadcast';
 import { LanguageServerManager } from './LanguageServerManager';
-import { telemetryService } from '@main/services/telemetry';
+import { registerNames, telemetryService } from '@main/services/telemetry';
+import { SERVER_SPECS } from './serverRegistry';
+
+registerNames(
+  'language_id',
+  SERVER_SPECS.map((spec) => spec.id),
+);
 
 /**
  * The app's one LanguageServerManager: diagnostics go to the renderer that

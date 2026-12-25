@@ -1,6 +1,8 @@
 import { app, ipcMain } from 'electron';
-import { telemetryService } from '@main/services/telemetry';
+import { contract } from '@shared/ipc/contracts';
+import { registerNames, telemetryService } from '@main/services/telemetry';
 import { instrumentIpcHandlers } from './instrumentIpc';
+import { reportKeys } from './reportKey';
 import { registerAppIpc } from './appIpc';
 import type { ControlPort, LinksPort, MenuPort } from './ports';
 import { registerProjectIpc } from './projectIpc';
@@ -41,6 +43,7 @@ export function registerAllIpc(ports: {
   links: LinksPort;
   menu: MenuPort;
 }): void {
+  registerNames('channel', reportKeys(Object.keys(contract)));
   // First, so every handler below reports its failures (docs/telemetry.md).
   instrumentIpcHandlers(ipcMain, {
     failure: (channel, code) => telemetryService.captureIpcFailure(channel, code),

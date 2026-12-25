@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { SESSION_PERMISSION_MODES } from '@shared/types';
 import { STOP_FAILURE_ERRORS } from '@shared/activity';
 import { checkShape } from './check';
-import type { DriftFinding, DriftSource } from './types';
+import { DRIFT_SOURCES, type DriftFinding, type DriftSource } from './types';
 
 /**
  * What Dash expects of every hook payload it registers for, per event, from
@@ -226,6 +226,14 @@ export const ENDPOINT_EVENTS: Readonly<Record<string, string>> = {
   '/hook/session-start': 'SessionStart',
   '/hook/inbox': 'SessionStart',
 };
+
+/** Whether `source` is one Dash's code names: a hook's is one of an event Dash has a schema for. */
+export function isDriftSource(source: unknown): source is DriftSource {
+  return (
+    DRIFT_SOURCES.some((known) => known === source) ||
+    Object.keys(HOOK_SCHEMAS).some((event) => `hook:${event}` === source)
+  );
+}
 
 export interface SourcedFindings {
   source: DriftSource;

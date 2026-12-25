@@ -19,27 +19,29 @@ export const DRIFT_KINDS = [
 ] as const;
 export type DriftKind = (typeof DRIFT_KINDS)[number];
 
+export const DRIFT_SOURCES = [
+  'hook',
+  'statusline',
+  'agents-json',
+  'dispatch',
+  'cli-version',
+  'auth-status',
+  'job-state',
+  'session-registry',
+  'transcript',
+  'remote-control',
+  'scratchpad',
+  'memory-file',
+  'installed-plugins',
+  'claude-state',
+  'process-tree',
+] as const;
+
 /**
  * Where the data came from. Hook payloads are `hook:<Event>` (the event the
  * payload names, or the one its endpoint expects when it names none).
  */
-export type DriftSource =
-  | `hook:${string}`
-  | 'hook'
-  | 'statusline'
-  | 'agents-json'
-  | 'dispatch'
-  | 'cli-version'
-  | 'auth-status'
-  | 'job-state'
-  | 'session-registry'
-  | 'transcript'
-  | 'remote-control'
-  | 'scratchpad'
-  | 'memory-file'
-  | 'installed-plugins'
-  | 'claude-state'
-  | 'process-tree';
+export type DriftSource = `hook:${string}` | (typeof DRIFT_SOURCES)[number];
 
 /** One mismatch inside a payload: what kind, at which field. */
 export interface DriftFinding {

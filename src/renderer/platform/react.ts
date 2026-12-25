@@ -6,7 +6,6 @@
  */
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { clock } from './clock';
-import { track } from './telemetry';
 import { attachToastHost, type ToastHost } from './toast';
 import {
   IDLE,
@@ -203,21 +202,23 @@ export function useMinuteClock(): number {
 }
 
 /**
- * Report `value` (as `property`) once it has held for `settleMs` and differs from
- * the last report, so a state passed mid-ease isn't counted; the first is the baseline.
+ * Pass `value` to `report` once it has held for `settleMs` and differs from the
+ * last one passed, so a state gone through mid-ease isn't counted; the first is
+ * the baseline.
  */
-export function useSettledTrack(
-  event: string,
-  property: string,
-  value: string,
+export function useSettledReport<T extends string>(
+  value: T,
+  report: (value: T) => void,
   settleMs = 1_000,
 ): void {
   const reported = useRef(value);
+  const reportRef = useRef(report);
+  reportRef.current = report;
   useEffect(() => {
     if (value === reported.current) return;
     return clock.after(settleMs, () => {
       reported.current = value;
-      track(event, { [property]: value });
+      reportRef.current(value);
     });
-  }, [event, property, value, settleMs]);
+  }, [value, settleMs]);
 }

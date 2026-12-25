@@ -280,6 +280,9 @@ const KNOWN_FLAGS: ReadonlySet<string> = new Set([
   '--verbose',
 ]);
 
+/** What `extraArgFlagNames` can answer. */
+export const EXTRA_FLAG_NAMES: readonly string[] = [...KNOWN_FLAGS, 'other'];
+
 /** The flag names in valid extra arguments, for telemetry: never values, and
  *  a name Dash doesn't know, which can be anything the person typed, as `other`. */
 export function extraArgFlagNames(args: readonly string[]): string[] {

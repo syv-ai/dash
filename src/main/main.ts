@@ -206,7 +206,7 @@ const booted = app.whenReady().then(async () => {
   // once for the daily usage snapshot (docs/telemetry.md).
   trackActivity(
     { activity: activityEvents, hooks: hookEvents, tasks: taskEvents },
-    (event, props) => telemetryService.capture(event, props),
+    ({ event, properties }) => telemetryService.capture(event, properties),
   );
   activityEvents.on('change', (all) => telemetryService.noteSessions(sessionCounts(all)));
   telemetryService.setUsageSource({

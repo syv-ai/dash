@@ -32,10 +32,10 @@ it("says a lost process's kind and reason, and no name; nothing for a clean exit
   app.emit('browser-window-created', {}, window);
   window.emit('unresponsive');
   expect(telemetry.captureProcessGone.mock.calls).toEqual([
-    ['renderer', 'crashed'],
-    ['gpu', 'oom'],
-    ['utility', 'killed'],
-    ['other', 'launch-failed'],
-    ['renderer', 'unresponsive'],
+    [{ kind: 'renderer', reason: 'crashed' }],
+    [{ kind: 'gpu', reason: 'oom' }],
+    [{ kind: 'utility', reason: 'killed' }],
+    [{ kind: 'other', reason: 'launch-failed' }],
+    [{ kind: 'renderer', reason: 'unresponsive' }],
   ]);
 });

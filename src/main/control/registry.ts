@@ -131,6 +131,8 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
 
 /** What the app adds to every call. */
 export interface RegistryHooks {
+  /** Each capability as it is registered, by name. */
+  onRegister?: (name: string) => void;
   /** Each call to a capability the caller may use (analytics: its name only). Never throws into the call. */
   onCall?: (name: string, callerKind: CallerKind) => void;
   /** The status an app error answers with (a refused folder: 409); undefined for 500. */
@@ -144,6 +146,7 @@ export function createRegistry(deps: ScopeLookups, hooks: RegistryHooks = {}): R
     register(cap) {
       if (caps.has(cap.name)) throw new Error(`capability ${cap.name} registered twice`);
       caps.set(cap.name, cap);
+      hooks.onRegister?.(cap.name);
     },
 
     listFor(caller) {

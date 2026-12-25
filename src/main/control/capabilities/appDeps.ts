@@ -45,7 +45,7 @@ import {
   projectDefaultBranch,
 } from '@main/services/projects';
 import { branchExists, detectRepo, getCurrentBranch, mainCheckout } from '@main/services/git';
-import { telemetryService } from '@main/services/telemetry';
+import { registerNames, telemetryService } from '@main/services/telemetry';
 import { outsideRoots, resolveEditorPath } from '@main/services/editor';
 // The session access port's types: control/taskAccess and control/index.ts implement it.
 export type { SessionAccess, TaskSessionPorts } from '@main/services/session';
@@ -141,6 +141,7 @@ export function registryDeps(): {
       getTask: (id) => databaseService.getTask(id),
     },
     hooks: {
+      onRegister: (name) => registerNames('command', [name]),
       // Which commands get used, by whom: once per command and caller kind a day.
       onCall: (name, callerKind) =>
         telemetryService.captureDaily(`dashctl:${name}:${callerKind}`, 'dashctl_called', {

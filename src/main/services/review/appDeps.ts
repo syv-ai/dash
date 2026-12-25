@@ -114,10 +114,8 @@ export function appTaskPrs(taskId: string): Promise<TaskPrs> {
 /** Enter review mode for `pr` (null exits it). */
 export function appSetReviewMode(taskId: string, pr: PrRef | null): void {
   reviewModeDeps.storeMode(taskId, pr);
-  telemetryService.capture(
-    pr ? 'review_mode_entered' : 'review_mode_exited',
-    pr ? { provider: pr.provider } : {},
-  );
+  if (pr) telemetryService.capture('review_mode_entered', { provider: pr.provider });
+  else telemetryService.capture('review_mode_exited');
 }
 
 /** dashctl's PR without `--number` (see `defaultReviewPr`). */

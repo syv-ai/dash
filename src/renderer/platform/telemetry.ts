@@ -1,13 +1,16 @@
 import { caught, isAborted, setFaultSink } from '@shared/caught';
 import { errorParts, type RendererErrorReport } from '@shared/telemetry';
+import type { EventArgs, RendererEventName, RendererEvents } from '@shared/telemetryEvents';
 import { ipc } from './ipc';
 
 /**
  * Renderer analytics: forwards an event to main, which owns the PostHog
- * client, the opt-out and the allowlist (telemetryIpc's renderer list,
- * docs/telemetry.md). Fire and forget; never throws.
+ * client and the opt-out (docs/telemetry.md). Fire and forget; never throws.
  */
-export function track(event: string, properties?: Record<string, string | number | boolean>): void {
+export function track<E extends RendererEventName>(
+  event: E,
+  ...[properties]: EventArgs<RendererEvents[E]>
+): void {
   try {
     void ipc()
       .invoke('telemetry:capture', event, properties)

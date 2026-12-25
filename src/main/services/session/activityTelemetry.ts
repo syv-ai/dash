@@ -1,7 +1,8 @@
 import type { EventEmitter } from 'events';
 import type { ActivityInfo } from '@shared/activity';
 import type { HookEventMap, WaitKind } from '@main/services/claude';
-import { countBucket, durationBucket, type TelemetryEvent } from '@main/services/telemetry';
+import type { TelemetryEvent } from '@main/services/telemetry';
+import { countBucket, durationBucket } from '@shared/telemetryBuckets';
 import type { ActivityEventMap } from './ActivityMonitor';
 
 interface TaskTrack {
@@ -176,7 +177,7 @@ export function trackActivity(
     hooks: EventEmitter<HookEventMap>;
     tasks: EventEmitter;
   },
-  capture: (event: TelemetryEvent['event'], properties: TelemetryEvent['properties']) => void,
+  capture: (event: TelemetryEvent) => void,
 ): void {
   const tracker = new ActivityTelemetry();
   sources.hooks.on('wait-opened', (e) => tracker.noteWait(e.ptyId, e.kind));
@@ -184,6 +185,6 @@ export function trackActivity(
   sources.hooks.on('subagent-started', (e) => tracker.noteSubagent(e.ptyId));
   sources.tasks.on('task-created', (taskId: string) => tracker.noteTaskCreated(taskId, Date.now()));
   sources.activity.on('change', (all) => {
-    for (const e of tracker.observe(all, Date.now())) capture(e.event, e.properties);
+    for (const e of tracker.observe(all, Date.now())) capture(e);
   });
 }

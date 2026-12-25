@@ -54,7 +54,7 @@ import { AgentView } from '@renderer/features/agent/views';
 import { IssuesView } from '@renderer/features/issues/views';
 import { selectIssueKind } from '@renderer/features/issues';
 import { cn } from '@renderer/lib';
-import { clock, track, useSettledTrack } from '@renderer/platform';
+import { clock, track, useSettledReport } from '@renderer/platform';
 import { commentScope, useNotesOnScreen } from '@renderer/features/comments';
 import { EditorGroups } from '@renderer/features/editor/views';
 import { useEditorWorkspace } from '@renderer/features/editor/browser';
@@ -206,10 +206,8 @@ export function RightInspector({
   const editorMounted = diff !== null;
   // Going narrow, the expanded layout holds until the ease ends.
   const expanded = (expandedProp || holdsSplit(motion)) && editorMounted;
-  useSettledTrack(
-    'sidebar_mode_changed',
-    'mode',
-    railed ? 'rail' : expandedProp ? 'expanded' : 'narrow',
+  useSettledReport(railed ? 'rail' : expandedProp ? 'expanded' : 'narrow', (mode) =>
+    track('sidebar_mode_changed', { mode }),
   );
   // Files' scope: the user's pick for this task, else the changes when its
   // status first loads with any, else all files. Taken once, so the tree

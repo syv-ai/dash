@@ -1,9 +1,10 @@
 import type { IpcMain } from 'electron';
+import type { IpcErrorCode } from '@shared/ipcResponse';
 import { reportKey, type ReportKey } from './reportKey';
 
 export interface IpcFailureSink {
   /** A handler answered `{ success: false, code }`. */
-  failure(channel: string, code: string): void;
+  failure(channel: string, code: IpcErrorCode): void;
   /** A handler threw: the renderer gets a rejected invoke, or `handle`'s failure answer. */
   exception(error: unknown, channel: string): void;
 }
@@ -58,7 +59,7 @@ export function instrumentIpcHandlers(
   };
 }
 
-function isFailure(value: unknown): value is { success: false; code?: string } {
+function isFailure(value: unknown): value is { success: false; code?: IpcErrorCode } {
   return (
     typeof value === 'object' &&
     value !== null &&

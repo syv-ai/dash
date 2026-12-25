@@ -38,7 +38,8 @@ import { claudeVersionFor } from '@main/claudeContract/claudeVersions';
 import { reportDrift } from '@main/claudeContract/driftReporter';
 import { databaseService } from '@main/db';
 import { isJobRunning, supervisorService } from '@main/services/session';
-import { telemetryService, countBucket, memoryBucket } from '@main/services/telemetry';
+import { telemetryService } from '@main/services/telemetry';
+import { countBucket, memoryBucket } from '@shared/telemetryBuckets';
 import {
   FOOTPRINT_PERL,
   SYSTEM_PERL,

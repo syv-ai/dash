@@ -27,7 +27,7 @@ export {
   useResource,
   useSearch,
   useSettled,
-  useSettledTrack,
+  useSettledReport,
   useStartupWindow,
   useToastHost,
   useWatch,

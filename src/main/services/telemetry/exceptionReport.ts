@@ -1,7 +1,7 @@
 import * as path from 'path';
 import type { BeforeSendFn } from 'posthog-node';
 import { ERROR_CODE, ERROR_NAME, type ErrorParts } from '@shared/telemetry';
-import { ALLOWED_PROPERTIES, EXCEPTION_PROPERTIES, isTelemetryEventName } from './telemetryEvent';
+import { EXCEPTION_PROPERTIES, isTelemetryEventName, propertiesOf } from './telemetryEvent';
 
 /** Where an error was caught, in the words of Dash's code. */
 export interface ExceptionContext {
@@ -71,7 +71,7 @@ export const beforeSend =
       Object.fromEntries(Object.entries(properties).filter(([key]) => allowed.has(key)));
     if (event.event !== '$exception') {
       if (!isTelemetryEventName(event.event)) return null;
-      return { ...event, properties: named(ALLOWED_PROPERTIES) };
+      return { ...event, properties: named(propertiesOf(event.event)) };
     }
     const errors = properties.$exception_list as SentException[];
     if (!isDashReport(properties, errors)) return null;

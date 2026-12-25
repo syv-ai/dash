@@ -1,0 +1,37 @@
+import { z } from 'zod';
+import type { PrProvider } from './pr';
+import { countBucket } from './telemetryBuckets';
+
+/** A count the renderer reports, bucketed in main so its exact value never leaves there. */
+const count = z.number().int().min(0).transform(countBucket);
+const provider = z.enum(['github', 'ado'] satisfies PrProvider[]);
+
+/**
+ * The events the renderer sends, each with all it may carry (docs/telemetry.md).
+ * The renderer imports only their types (`track`), as zod stays out of its bundle;
+ * main holds what arrives to the schema.
+ */
+export const RENDERER_EVENTS = {
+  file_opened: z.strictObject({}),
+  project_switched: z.strictObject({}),
+  terminal_drawer_opened: z.strictObject({}),
+  task_finder_opened: z.strictObject({}),
+  sidebar_mode_changed: z.strictObject({ mode: z.enum(['rail', 'narrow', 'expanded']) }),
+  pr_opened: z.strictObject({ provider }),
+  branch_merged: z.strictObject({ provider }),
+  memory_warning_acted: z.strictObject({
+    source: z.enum(['warning', 'health_row']),
+    task_count: count,
+  }),
+  review_comments_offered: z.strictObject({ count }),
+  review_comments_sent: z.strictObject({ count }),
+};
+
+export type RendererEvents = typeof RENDERER_EVENTS;
+export type RendererEventName = keyof RendererEvents;
+
+/** What follows an event's name where it is captured: its properties, or nothing for
+ *  one that has none (`strictObject({})` takes a record of no keys). */
+export type EventArgs<S extends z.ZodType> = string extends keyof z.input<S>
+  ? []
+  : [properties: z.input<S>];

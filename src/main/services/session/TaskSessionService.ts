@@ -758,8 +758,8 @@ export class TaskSessionService {
       model: opts.model ?? 'default',
       permission_mode: permissionMode ?? 'default',
       effort: effort ?? 'default',
-      // Flag names only, never their values (paths, prompts); '' for none.
-      extra_flags: extraArgFlagNames(extra.args).join(','),
+      // Flag names only, never their values (paths, prompts).
+      extra_flags: extraArgFlagNames(extra.args),
     });
     // The supervisor accepted the folder, so it is trusted now (trusted outside
     // Dash, or after the trust prompt).

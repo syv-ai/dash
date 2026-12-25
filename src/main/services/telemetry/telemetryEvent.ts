@@ -1,162 +1,258 @@
-/** Every event Dash sends (docs/telemetry.md); `$exception` goes through `captureException`. */
-export const TELEMETRY_EVENTS = [
+import { z } from 'zod';
+import { STOP_FAILURE_ERRORS } from '@shared/activity';
+import { TASK_EFFORTS } from '@shared/effort';
+import { EXTRA_FLAG_NAMES } from '@shared/extraArgs';
+import { IPC_ERROR_CODES } from '@shared/ipcResponse';
+import {
+  BOOT_BUCKETS,
+  COUNT_BUCKETS,
+  DURATION_BUCKETS,
+  MEMORY_BUCKETS,
+  MINUTES_BUCKETS,
+} from '@shared/telemetryBuckets';
+import { RENDERER_EVENTS, type EventArgs, type RendererEventName } from '@shared/telemetryEvents';
+import { PERMISSION_MODES, TASK_MODELS } from '@shared/types';
+import { isDriftSource } from '@main/claudeContract/hookSchemas';
+import { DRIFT_KINDS, type DriftSource } from '@main/claudeContract/types';
+
+/** Names only a module above this one can list, handed over as it registers them. */
+const registered = {
+  /** An IPC channel's report key (`ipc/reportKey.ts`). */
+  channel: new Set<string>(),
+  /** A control API capability (`tasks.create`). */
+  command: new Set<string>(),
+  /** A language server's id. */
+  language_id: new Set<string>(),
+};
+
+/** Let events carry these names of Dash's own code for `property`. */
+export function registerNames(property: keyof typeof registered, names: Iterable<string>): void {
+  for (const name of names) registered[property].add(name);
+}
+
+const registeredName = (property: keyof typeof registered) =>
+  z.string().refine((name) => registered[property].has(name));
+
+const durationBucket = z.enum(DURATION_BUCKETS);
+const countBucket = z.enum(COUNT_BUCKETS);
+const provider = z.enum(['github', 'ado']);
+const nothing = z.strictObject({});
+
+/* No list can hold these; each shape leaves no room for words. */
+/** A release of Dash (`0.38.2`, `0.39.0-beta.1`). */
+const dashVersion = z.string().regex(/^\d{1,5}\.\d{1,5}\.\d{1,5}(?:-[\w.]{1,20})?$/);
+const claudeVersion = z.string().regex(/^(?:\d+\.\d+\.\d+|unknown)$/);
+/** electron-updater's, Node's or Chromium's own code (`updateErrorCode`). */
+const updateErrorCode = z.string().regex(/^[A-Za-z][\w.:-]{0,47}$/);
+/** Dash's names for Claude Code's fields, or the name of one it added (`checkShape`). */
+const driftPath = z.string().regex(/^[\w$*.:[\]-]{1,100}$/);
+
+/**
+ * Every event Dash sends and all each may carry (docs/telemetry.md);
+ * `$exception` goes through `captureException`. A property is an enum, a
+ * boolean, a number, a bucket or one of the names and shapes above: never text.
+ */
+const EVENTS = {
+  ...RENDERER_EVENTS,
+
   // App lifecycle
-  'app_started',
-  'app_closed',
-  'app_session',
-  'daily_active_user',
-  'usage_snapshot',
+  app_started: z.strictObject({ boot_duration_bucket: z.enum(BOOT_BUCKETS) }),
+  app_closed: nothing,
+  app_session: z.strictObject({
+    // The cap the dashboard's median has been read under.
+    session_duration_ms: z.number().transform((ms) => Math.min(Math.max(ms, 0), 1_000_000)),
+  }),
+  daily_active_user: z.strictObject({
+    date: z.iso.date(),
+    active_minutes_bucket: z.enum(MINUTES_BUCKETS).optional(),
+  }),
+  usage_snapshot: z.strictObject({
+    project_count: countBucket,
+    open_task_count: countBucket,
+    live_session_count: countBucket,
+    peak_busy_sessions: countBucket.optional(),
+  }),
+  // What ends without an error (processEvents, TelemetryService's run marker)
+  process_gone: z.strictObject({
+    kind: z.enum(['renderer', 'gpu', 'utility', 'other']),
+    reason: z.enum([
+      'abnormal-exit',
+      'killed',
+      'crashed',
+      'oom',
+      'launch-failed',
+      'integrity-failure',
+      'memory-eviction',
+      'unresponsive',
+    ]),
+  }),
+  app_ended_uncleanly: z.strictObject({
+    phase: z.enum(['running', 'quitting']),
+    from_version: dashVersion.optional(),
+  }),
 
-  // Projects
-  'project_added',
-  'project_deleted',
-  'project_archived',
-  'project_restored',
+  // Dash's own updates (AutoUpdateService), and setup
+  app_update_available: z.strictObject({ from_version: dashVersion, to_version: dashVersion }),
+  app_update_downloaded: z.strictObject({ from_version: dashVersion, to_version: dashVersion }),
+  app_update_installed: z.strictObject({ from_version: dashVersion, to_version: dashVersion }),
+  app_update_failed: z.strictObject({
+    stage: z.enum(['check', 'download', 'install']),
+    error_code: updateErrorCode,
+    from_version: dashVersion,
+    to_version: dashVersion.optional(),
+  }),
+  claude_cli_missing: nothing,
 
-  // Tasks
-  'task_created',
-  'task_deleted',
-  'task_archived',
-  'task_restored',
+  // Projects and tasks
+  project_added: z.strictObject({ source: z.enum(['ui', 'api']) }),
+  project_deleted: nothing,
+  project_archived: nothing,
+  project_restored: nothing,
+  task_created: z.strictObject({
+    kind: z.enum([
+      'worktree-new-branch',
+      'worktree-existing',
+      'in-place-checkout',
+      'in-place-no-git',
+    ]),
+    source: z.enum(['ui', 'api', 'builtin']),
+  }),
+  task_deleted: nothing,
+  task_archived: nothing,
+  task_restored: nothing,
+  worktree_created: nothing,
+  worktree_created_existing_branch: nothing,
+  worktree_removed: nothing,
+  session_adopted: nothing,
 
-  // Features
-  'worktree_created',
-  'worktree_created_existing_branch',
-  'worktree_removed',
-  'terminal_started',
-  'session_adopted',
+  // Sessions and turns
+  session_started: z.strictObject({
+    resumed: z.boolean(),
+    model: z.enum(TASK_MODELS),
+    permission_mode: z.enum(PERMISSION_MODES),
+    effort: z.enum([...TASK_EFFORTS, 'default']),
+    extra_flags: z.array(z.enum(EXTRA_FLAG_NAMES)).transform((names) => names.join(',')),
+  }),
+  session_woken: nothing,
+  session_reloaded: nothing,
+  session_slept: z.strictObject({
+    reason: z.enum(['manual', 'auto_sleep', 'task_archived', 'project_archived', 'quit']),
+  }),
+  session_restarted: nothing,
+  terminal_started: nothing,
+  turn_completed: z.strictObject({
+    duration_bucket: durationBucket,
+    interrupted: z.boolean(),
+    tool_call_bucket: countBucket,
+    subagent_used: z.boolean(),
+  }),
+  turn_failed: z.strictObject({ error_type: z.enum([...STOP_FAILURE_ERRORS, 'supervisor']) }),
+  wait_ended: z.strictObject({
+    duration_bucket: durationBucket,
+    kind: z.enum(['permission', 'question', 'elicitation', 'quota', 'unknown']),
+  }),
+  first_turn_started: z.strictObject({ duration_bucket: durationBucket }),
 
-  // Sessions and turns (docs/telemetry.md)
-  'session_started',
-  'session_woken',
-  'session_reloaded',
-  'session_slept',
-  'session_restarted',
-  'turn_completed',
-  'turn_failed',
-  'wait_ended',
-  'first_turn_started',
-
-  // Review and editor
-  'review_mode_entered',
-  'review_mode_exited',
-  'pr_review_submitted',
-  'file_opened',
-
-  // Task outcomes (renderer, from PR polling)
-  'pr_opened',
-  'branch_merged',
-
-  // Claude Code updates
-  'claude_update_detected',
-  'claude_update_restart_requested',
-
-  // Setup
-  'claude_cli_missing',
-
-  // Dash's own updates (AutoUpdateService)
-  'app_update_available',
-  'app_update_downloaded',
-  'app_update_installed',
-  'app_update_failed',
+  // Review
+  review_mode_entered: z.strictObject({ provider }),
+  review_mode_exited: nothing,
+  pr_review_submitted: z.strictObject({
+    provider,
+    verdict: z.enum([
+      'comment',
+      'approve',
+      'request_changes',
+      'approve_with_suggestions',
+      'wait_for_author',
+      'reject',
+    ]),
+    comment_count: z.number().int().min(0),
+    ok: z.boolean(),
+  }),
 
   // Feature use
-  'project_switched',
-  'sidebar_mode_changed',
-  'terminal_drawer_opened',
-  'task_finder_opened',
-  'dashctl_called',
-  'lsp_failed',
+  dashctl_called: z.strictObject({
+    command: registeredName('command'),
+    source: z.enum(['task', 'orchestrator']),
+  }),
+  lsp_failed: z.strictObject({ language_id: registeredName('language_id') }),
 
-  // System health (SystemHealthService; the action from the renderer)
-  'memory_warning_shown',
-  'memory_warning_acted',
+  // System health
+  memory_warning_shown: z.strictObject({
+    reason: z.enum(['threshold', 'pressure']),
+    memory_bucket: z.enum(MEMORY_BUCKETS),
+    memory_metric: z.enum(['footprint', 'rss', 'working_set']),
+    live_session_count: countBucket,
+  }),
 
-  // New PR review comments (renderer)
-  'review_comments_offered',
-  'review_comments_sent',
+  // Claude Code
+  claude_update_detected: z.strictObject({ outdated_count: z.number().int().min(0) }),
+  claude_update_restart_requested: z.strictObject({
+    mode: z.enum(['now', 'whenDone']),
+    outdated_count: z.number().int().min(0),
+  }),
+  claude_contract_drift: z.strictObject({
+    claude_version: claudeVersion,
+    source: z.custom<DriftSource>(isDriftSource),
+    kind: z.enum(DRIFT_KINDS),
+    field_path: driftPath,
+  }),
 
-  // Git left its utility process for main (GitHost)
-  'git_host_abandoned',
+  // Failures that are not exceptions
+  ipc_failed: z.strictObject({
+    channel: registeredName('channel'),
+    error_code: z.enum(IPC_ERROR_CODES),
+  }),
+  git_host_abandoned: nothing,
+};
 
-  // Errors
-  'ipc_failed',
+type Events = typeof EVENTS;
+export type TelemetryEventName = keyof Events;
+/** What follows the event's name in `capture`. */
+export type TelemetryEventArgs<E extends TelemetryEventName> = EventArgs<Events[E]>;
 
-  // What ends without an error (processEvents, TelemetryService's run marker)
-  'process_gone',
-  'app_ended_uncleanly',
+/** One event with its properties as `capture` takes them, for code that makes it apart from sending it. */
+export type TelemetryEvent<E extends TelemetryEventName = TelemetryEventName> = {
+  [N in E]: { event: N; properties: z.input<Events[N]> };
+}[E];
 
-  // Claude Code behaving differently than Dash expects (claudeContract/)
-  'claude_contract_drift',
-] as const;
+const EVENT_NAMES: ReadonlySet<string> = new Set(Object.keys(EVENTS));
+const RENDERER_EVENT_NAMES: ReadonlySet<string> = new Set(Object.keys(RENDERER_EVENTS));
 
-export type TelemetryEventName = (typeof TELEMETRY_EVENTS)[number];
-
-const EVENT_NAMES: ReadonlySet<string> = new Set(TELEMETRY_EVENTS);
-
-/** A name from outside the type system (the renderer's, over IPC) that is on the list. */
+/** A name from outside the type system that is an event's. */
 export function isTelemetryEventName(name: string): name is TelemetryEventName {
   return EVENT_NAMES.has(name);
 }
 
-/** Every property an event may carry; one that isn't here is dropped. */
-export const ALLOWED_PROPERTIES: ReadonlySet<string> = new Set([
-  'app_version',
-  'platform',
-  'arch',
-  'is_dev',
-  'project_count',
-  'task_count',
-  'date',
-  'session_duration_ms',
-  'source',
-  'kind',
-  'claude_version',
-  'field_path',
-  'duration_bucket',
-  'interrupted',
-  'resumed',
-  'model',
-  'permission_mode',
-  'extra_flags',
-  'effort',
-  'provider',
-  'verdict',
-  'comment_count',
-  'ok',
-  'mode',
-  'outdated_count',
-  'error_type',
-  'error_code',
-  'channel',
-  'severity',
-  'reason',
-  'tool_call_bucket',
-  'subagent_used',
-  'active_minutes_bucket',
-  'open_task_count',
-  'live_session_count',
-  'peak_busy_sessions',
-  'from_version',
-  'to_version',
-  'stage',
-  'command',
-  'language_id',
-  'memory_bucket',
-  'memory_metric',
-  'count',
-  'boot_duration_bucket',
-  'phase',
-]);
+/** The same, of the events the renderer may send. */
+export function isRendererEventName(name: string): name is RendererEventName {
+  return RENDERER_EVENT_NAMES.has(name);
+}
+
+/** The properties as they are sent, or for ones off the event's schema the
+ *  fault, which says where they are off it and never what was there. */
+export function checkedProperties(
+  event: TelemetryEventName,
+  properties: unknown,
+): { sent: Record<string, unknown> } | { fault: Error } {
+  const parsed = EVENTS[event].safeParse(properties);
+  if (parsed.success) return { sent: parsed.data };
+  const off = parsed.error.issues.map(({ code, path }) => `${path.join('.') || 'all'} ${code}`);
+  // The event's name is the code: a report sends that, and not the message.
+  return { fault: Object.assign(new Error(`off its schema: ${off.join(', ')}`), { code: event }) };
+}
+
+const BASE_PROPERTIES = ['app_version', 'platform', 'arch', 'is_dev', 'claude_version'];
+
+/** Every property the event may carry, those of every event among them. */
+export function propertiesOf(event: TelemetryEventName): ReadonlySet<string> {
+  return new Set([...BASE_PROPERTIES, ...Object.keys(EVENTS[event].shape)]);
+}
 
 /** The properties of an `$exception` event beside its list of errors: every
  *  event's own, where it was caught, and posthog-node's level. */
 export const EXCEPTION_PROPERTIES: ReadonlySet<string> = new Set([
-  'app_version',
-  'platform',
-  'arch',
-  'is_dev',
-  'claude_version',
+  ...BASE_PROPERTIES,
   'source',
   'channel',
   'error_code',
@@ -164,17 +260,11 @@ export const EXCEPTION_PROPERTIES: ReadonlySet<string> = new Set([
   '$exception_level',
 ]);
 
-/** One analytics event, shape only (docs/telemetry.md). */
-export interface TelemetryEvent {
-  event: TelemetryEventName;
-  properties: Record<string, string | number | boolean>;
-}
-
 /** A launch on another version than the last one (the update took). */
 export function installedUpdate(
   lastVersion: string | undefined,
   currentVersion: string,
-): TelemetryEvent | null {
+): TelemetryEvent<'app_update_installed'> | null {
   if (!lastVersion || lastVersion === currentVersion) return null;
   return {
     event: 'app_update_installed',
