@@ -2,15 +2,18 @@ import { z } from 'zod';
 import type { Caller, CallerKind } from '@main/utils/callers';
 import { scopeFor, type ScopeLookups, type ScopeView } from './scope';
 import type { Project } from '@shared/types';
+import { caught, ExpectedError } from '@shared/caught';
 
-/** An error with the HTTP status the control server should answer with. */
-export class ControlError extends Error {
+/** An error with the HTTP status the control server should answer with; one made
+ *  of another error takes it as `cause`, which is reported when it is a fault. */
+export class ControlError extends ExpectedError {
   constructor(
     readonly status: number,
     message: string,
     readonly details?: unknown,
+    options?: { cause?: unknown },
   ) {
-    super(message);
+    super(message, options);
     this.name = 'ControlError';
   }
 }
@@ -182,8 +185,9 @@ export function createRegistry(deps: ScopeLookups, hooks: RegistryHooks = {}): R
       }
       try {
         hooks.onCall?.(name, caller.kind);
-      } catch {
+      } catch (err) {
         // Observing a call never fails it.
+        caught('control.onCall', err);
       }
 
       let raw: unknown = rawInput ?? {};
@@ -234,6 +238,8 @@ export function createRegistry(deps: ScopeLookups, hooks: RegistryHooks = {}): R
         const rescope = () => scopeOrThrow(caller, deps);
         return await cap.handler({ caller, scope, rescope }, parsed.data, stream ?? NO_STREAM);
       } catch (err) {
+        // Here, as the answer made of it below is a refusal like any other.
+        caught('control.capability', err);
         if (err instanceof ControlError) throw err;
         const message = err instanceof Error ? err.message : String(err);
         throw new ControlError(hooks.errorStatus?.(err) ?? 500, message);

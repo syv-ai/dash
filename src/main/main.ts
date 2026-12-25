@@ -3,14 +3,13 @@ import { bringToFront, isAppFocused, mainWindow } from '@main/utils/appWindow';
 import { createLinkOpener } from '@main/utils/linkOpener';
 import { realData } from '@main/utils/realData';
 import { isControlSupported } from '@main/utils/controlSupport';
-import { disposeTelemetry, telemetryService } from '@main/services/telemetry';
-import { flushDriftLog, installDriftReporter } from '@main/claudeContract';
+import { telemetryService } from '@main/services/telemetry';
+import { installDriftReporter } from '@main/claudeContract';
 import { databaseService, MigrationRefusedError } from '@main/db';
-import { disposeMemory, memoryWatcher, startMemoryBadges } from '@main/services/memory';
-import { disposeGit, hasGit } from '@main/services/git';
+import { memoryWatcher, startMemoryBadges } from '@main/services/memory';
+import { hasGit } from '@main/services/git';
 import {
   detectClaudeCli,
-  disposeClaude,
   redetectClaudeCli,
   folderTranscripts,
   hookEvents,
@@ -22,7 +21,6 @@ import {
   activityMonitor,
   commandPriorityService,
   cpuBudgetService,
-  disposeSession,
   noteHookSession,
   ptyRegistry,
   sessionCounts,
@@ -33,18 +31,13 @@ import {
   trackActivity,
 } from '@main/services/session';
 import type { TaskSessionPorts } from '@main/services/session';
-import { disposeUsage, limitNotice, logLimitEvent, usageLimitService } from '@main/services/usage';
+import { limitNotice, logLimitEvent, usageLimitService } from '@main/services/usage';
 import { ensureOrchestratorTask, setTaskLifecyclePort, taskEvents } from '@main/services/tasks';
 import { appLinkCreatedPrs } from '@main/services/review';
-import {
-  disposeProjects,
-  gitPresenceWatcher,
-  startProjectGitWatches,
-} from '@main/services/projects';
-import { disposePorts, portsConfigWatcher } from '@main/services/ports';
-import { claudeUpdateService, disposeClaudeUpdate } from '@main/services/claude/update';
-import { autoUpdateService, disposeAppUpdate } from '@main/services/appUpdate';
-import { disposeHealth } from '@main/services/health';
+import { gitPresenceWatcher, startProjectGitWatches } from '@main/services/projects';
+import { portsConfigWatcher } from '@main/services/ports';
+import { claudeUpdateService } from '@main/services/claude/update';
+import { autoUpdateService } from '@main/services/appUpdate';
 import { languageServers } from '@main/lsp';
 import { wizardHost } from '@main/wizard';
 import { cleanupWizardsAtBoot, registerAllIpc } from '@main/ipc';
@@ -52,7 +45,9 @@ import { linkOpenerDeps } from './linkOpenerDeps';
 import { createWindow } from './window';
 import { launchPathSettled } from './boot';
 import { installAppMenu, setAppMenu } from './menu';
+import { installQuit } from './quit';
 import { startDevMemoryLog } from './devMemory';
+import { caught } from '@shared/caught';
 
 // The single-instance lock is taken in entry.ts, before this loads. Every
 // module is imported here, before `ready`, so none may touch the app at load;
@@ -81,8 +76,6 @@ function openWindow(): Promise<void> {
 }
 
 const booted = app.whenReady().then(async () => {
-  telemetryService.initialize();
-
   // The auto-updater (the packaged app only, so never a run on its data under
   // --real-data; disabled on Windows custom builds) starts before anything that
   // can throw: a release that fails to boot must still take the next one.
@@ -157,7 +150,7 @@ const booted = app.whenReady().then(async () => {
   // rows as one more project. Never blocks boot.
   if (realData() === 'off' && isControlSupported()) {
     await ensureOrchestratorTask(app.getPath('userData')).catch((err: unknown) =>
-      console.error('[main] The orchestrator failed to set up:', err),
+      caught('main.orchestrator', err, 'the orchestrator failed to set up'),
     );
   }
 
@@ -167,7 +160,7 @@ const booted = app.whenReady().then(async () => {
     controlAccess = control.sessionAccessPort;
     await control.startControl();
   } catch (err) {
-    console.error('[main] Control API failed to start:', err);
+    caught('main.control', err, 'the control API failed to start');
   }
 
   // Before IPC, so the renderer's drawer tabs carry none of the last run's dead
@@ -279,70 +272,8 @@ app.on('activate', () => {
     if (!mainWindow()) await openWindow();
   })().catch((err: unknown) => {
     // Dash stays up, windowless; the Dock icon tries again on the next click.
-    console.error('[main] reopening the window failed:', err);
-    telemetryService.captureException(err, { source: 'activate', severity: 'error' });
+    caught('main.activate', err, 'reopening the window failed');
   });
 });
 
-/**
- * What quit disposes, in order: the hook server stops before the PTYs die, and
- * telemetry goes last, to send what the others reported. Nothing closes the
- * database: the process's exit closes it and folds the WAL in, and a close
- * before that would refuse a task start still landing in the exit window.
- */
-const QUIT_STEPS: readonly (readonly [name: string, run: () => unknown])[] = [
-  ['appUpdate', disposeAppUpdate],
-  ['claude', disposeClaude],
-  // Removes the control API's port file.
-  ['control', async () => (await import('@main/control')).stopControl()],
-  ['claude/update', disposeClaudeUpdate],
-  ['health', disposeHealth],
-  ['usage', disposeUsage],
-  ['session', disposeSession],
-  // A shutdown handshake, SIGKILL after each server's budget.
-  ['lsp', () => languageServers.shutdownAll()],
-  ['git', disposeGit],
-  ['projects', disposeProjects],
-  ['ports', disposePorts],
-  ['memory', disposeMemory],
-  ['claudeContract', flushDriftLog],
-  ['telemetry', disposeTelemetry],
-];
-
-// Set once cleanup has finished so the re-issued quit passes straight through.
-let quitCleanupComplete = false;
-
-app.on('before-quit', (event) => {
-  // Second pass (after cleanup re-issues app.quit()): let the quit proceed.
-  if (quitCleanupComplete) return;
-  // Hold the quit so the attach clients and shells can exit gracefully (and,
-  // with stopSessionsOnQuit, the supervisor gets its `claude stop` calls).
-  event.preventDefault();
-
-  // Hard safety net: never let a hung cleanup wedge the quit. app.exit bypasses
-  // before-quit entirely and force-terminates.
-  const forceExit = setTimeout(() => app.exit(0), 8000);
-
-  const started = Date.now();
-  void (async () => {
-    // One step failing must not keep the rest from running.
-    for (const [name, run] of QUIT_STEPS) {
-      try {
-        await run();
-      } catch (err) {
-        console.error(`[main] quit: disposing ${name} failed:`, err);
-      }
-    }
-
-    // Cleanup done — cancel the safety net and let the re-issued quit through.
-    clearTimeout(forceExit);
-    // The smoke run reads this line: Dash's own share of a quit, up to where
-    // Electron takes over (its teardown after that stretches to seconds under
-    // load), logged only once the re-issued quit has gone through.
-    app.once('will-quit', () => console.log(`[main] quit: through in ${Date.now() - started}ms`));
-    quitCleanupComplete = true;
-    // Not inline: a quick cleanup ends inside Electron's own quit call, which
-    // would reset its quitting flag after this nested one, leaving Dash up.
-    setImmediate(() => app.quit());
-  })();
-});
+installQuit();

@@ -566,7 +566,7 @@ export function registerTaskCapabilities(registry: Registry, deps: TaskCapabilit
     try {
       return await deps.getGithubIssue(project.path, n);
     } catch (err) {
-      throw new ControlError(404, `issue #${n}: ${reasonOf(err)}`);
+      throw new ControlError(404, `issue #${n}: ${reasonOf(err)}`, undefined, { cause: err });
     }
   };
   /** Fetch what `--issue` / `--work-item` name, as the task dialog stores them. */
@@ -581,7 +581,9 @@ export function registerTaskCapabilities(registry: Registry, deps: TaskCapabilit
       try {
         wi = await deps.getAdoWorkItem(project.id, input.workItem);
       } catch (err) {
-        throw new ControlError(404, `work item ${input.workItem}: ${reasonOf(err)}`);
+        throw new ControlError(404, `work item ${input.workItem}: ${reasonOf(err)}`, undefined, {
+          cause: err,
+        });
       }
       if (!wi) throw new ControlError(400, `${project.name} has no Azure DevOps connection`);
       items.push(wi);
@@ -596,7 +598,7 @@ export function registerTaskCapabilities(registry: Registry, deps: TaskCapabilit
     try {
       found = await deps.getPr(project.id, pr.number);
     } catch (err) {
-      throw new ControlError(404, `PR #${pr.number}: ${reasonOf(err)}`);
+      throw new ControlError(404, `PR #${pr.number}: ${reasonOf(err)}`, undefined, { cause: err });
     }
     if (!found) throw new ControlError(404, `PR #${pr.number}: ${project.name} has no such PR`);
     const { title, url, state } = found;
@@ -800,7 +802,12 @@ export function registerTaskCapabilities(registry: Registry, deps: TaskCapabilit
           try {
             linking = await deps.readLinkedItems(project.id, picked);
           } catch (err) {
-            throw new ControlError(404, `work item ${input.workItem}: ${reasonOf(err)}`);
+            throw new ControlError(
+              404,
+              `work item ${input.workItem}: ${reasonOf(err)}`,
+              undefined,
+              { cause: err },
+            );
           }
         }
         if (linking.items.length > 0) createInput = { ...createInput, linkedItems: linking.items };
@@ -1183,11 +1190,13 @@ export function registerTaskCapabilities(registry: Registry, deps: TaskCapabilit
           deps.dropInbox(task.id, inbox.socket);
           const reason = reasonOf(err);
           if (deps.isUndelivered(err)) {
-            throw new ControlError(502, `${reason}; nothing was sent`);
+            throw new ControlError(502, `${reason}; nothing was sent`, undefined, { cause: err });
           }
           throw new ControlError(
             502,
             `${reason}. It may have been delivered: don't send it again, check \`dashctl tasks output ${task.id}\``,
+            undefined,
+            { cause: err },
           );
         }
         deps.messages.recordTaskMessage(task.id, {

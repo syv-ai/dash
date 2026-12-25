@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { EventEmitter } from 'events';
 import * as os from 'os';
+import { isExpected } from '@shared/caught';
 import { GIT_HOST_LOST, GitHost, isGitHostLost, type GitHostChild } from '../GitHost';
 import type { GitReply, GitRequest } from '../gitRun';
 
@@ -72,6 +73,16 @@ describe('GitHost', () => {
     expect(children).toHaveLength(2);
     children[1]!.answer({ stdout: 'ok', stderr: '' });
     await expect(next).resolves.toMatchObject({ stdout: 'ok' });
+  });
+
+  it('fails a run a quit cuts off as lost, and as no fault', async () => {
+    const { gitHost, children } = host();
+    const run = gitHost.exec(['fetch'], opts);
+    gitHost.dispose();
+    children[0]!.exit(0);
+    const failure = await run.catch((e: unknown) => e);
+    expect(isGitHostLost(failure)).toBe(true);
+    expect(isExpected(failure)).toBe(true);
   });
 
   it('runs git in-process for the rest of the run once two hosts in a row die unanswered', async () => {

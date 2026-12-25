@@ -1,6 +1,7 @@
 import type { LeftBehind } from '@shared/systemHealth';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import type { CreateTaskInput, Project, Task } from '@shared/types';
+import { ExpectedError, isExpected } from '@shared/caught';
 
 vi.mock('electron', () => ({ BrowserWindow: { getAllWindows: () => [] } }));
 
@@ -491,6 +492,18 @@ describe('createTask', () => {
     startTaskSession.mockResolvedValueOnce({ needsTrust: '/repo/app' });
     const untrusted = await createTask(newBranchInput(), api);
     expect(untrusted.session).toBe('needs-trust');
+  });
+
+  it.each([
+    ['an answer', new ExpectedError('claude is not installed'), true],
+    ['a fault', new TypeError('x is undefined'), false],
+  ])('says the task exists when its start fails, and keeps %s one', async (_, cause, expected) => {
+    startTaskSession.mockRejectedValueOnce(cause);
+    const failed = await createTask(newBranchInput(), { startSession: true, source: 'api' }).catch(
+      (err: unknown) => err,
+    );
+    expect(failed).toMatchObject({ message: expect.stringContaining('was created, but') });
+    expect(isExpected(failed)).toBe(expected);
   });
 });
 

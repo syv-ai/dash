@@ -1,4 +1,5 @@
 import type { WebContents } from 'electron';
+import { caught } from '@shared/caught';
 
 /**
  * Main-side watches held for a page, keyed by its web contents. A renderer's own
@@ -84,7 +85,7 @@ export function release(sender: Pick<WebContents, 'id'>, key: string): void {
   try {
     watch.stop();
   } catch (error) {
-    console.error(`[senderWatches] stopping ${key} threw`, error);
+    caught('senderWatches.stop', error, `stopping ${key}`);
   }
   log('stop', key);
 }

@@ -1,3 +1,5 @@
+import { caught } from '@shared/caught';
+
 /**
  * A port's stand-in until main.ts wires the real one. Each method answers as
  * `fallback`'s does (what the real one would before its service starts), and
@@ -9,7 +11,7 @@ export function unwiredPort<T extends object>(name: string, fallback: T): T {
   const report = (method: string) => {
     if (reported) return;
     reported = true;
-    console.error(`[ports] ${name} is not wired: ${method} ran its default`);
+    caught('ports.unwired', new Error(), `${name} is not wired: ${method} ran its default`);
   };
   const wrap = (obj: object, prefix: string): object =>
     Object.fromEntries(

@@ -261,12 +261,32 @@ export function validateExtraArgs(
   return { ok, args: ok ? words : [], blocked, risky };
 }
 
-/** The flag names in valid extra arguments, for telemetry: names only, never values. */
+/** The flags Dash knows by name: those with a rule, and Claude Code's others a person adds. */
+const KNOWN_FLAGS: ReadonlySet<string> = new Set([
+  ...BLOCKED.keys(),
+  ...ORCHESTRATOR_BLOCKED.keys(),
+  ...RISKY.keys(),
+  ...Object.values(ALIASES),
+  '--add-dir',
+  '--agents',
+  '--append-system-prompt-file',
+  '--betas',
+  '--chrome',
+  '--fallback-model',
+  '--ide',
+  '--no-chrome',
+  '--plugin-dir',
+  '--strict-mcp-config',
+  '--verbose',
+]);
+
+/** The flag names in valid extra arguments, for telemetry: never values, and
+ *  a name Dash doesn't know, which can be anything the person typed, as `other`. */
 export function extraArgFlagNames(args: readonly string[]): string[] {
   const names = new Set<string>();
   for (const word of args) {
     const name = flagName(word);
-    if (name && name.length <= 40) names.add(name);
+    if (name) names.add(KNOWN_FLAGS.has(name) ? name : 'other');
   }
   return [...names].sort();
 }

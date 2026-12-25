@@ -1,20 +1,29 @@
 import type { FixPage } from '@shared/fixPages';
 import type { IpcErrorCode, IpcFailure } from '@shared/ipcResponse';
+// Relative: the git host process (services/git/gitRun.ts) loads this file, and
+// main's path aliases are installed only in main.
+// eslint-disable-next-line imports/through-alias
+import { ExpectedError } from '../../shared/caught';
 
 /**
  * A known refusal, answered to the renderer as an `IpcFailure` with its code
  * (and `data`, for a channel whose coded failure carries some) rather than
- * reported as an exception.
+ * reported as an exception. One made of another error takes it as `cause`,
+ * which is reported when it is a fault.
  */
-export class IpcError extends Error {
+export class IpcError extends ExpectedError {
   readonly code: IpcErrorCode;
   /** Dash's page for the fix (see `IpcFailure.link`). */
   readonly link?: FixPage;
   /** What the channel's coded failure carries (see `IpcResponse`'s `Coded`). */
   readonly data?: unknown;
 
-  constructor(message: string, code: IpcErrorCode, extra: { link?: FixPage; data?: unknown } = {}) {
-    super(message);
+  constructor(
+    message: string,
+    code: IpcErrorCode,
+    extra: { link?: FixPage; data?: unknown; cause?: unknown } = {},
+  ) {
+    super(message, extra);
     this.name = 'IpcError';
     this.code = code;
     if (extra.link) this.link = extra.link;
@@ -24,12 +33,11 @@ export class IpcError extends Error {
 
 /**
  * A command that ran and failed, its message the program's own words, or
- * Dash's for them. Either can name the person's branches, repositories and
- * files, so telemetry sends none of it and knows this error by its `name`.
+ * Dash's for them.
  */
-export class CommandError extends Error {
-  constructor(message: string) {
-    super(message);
+export class CommandError extends ExpectedError {
+  constructor(message: string, options?: { cause?: unknown }) {
+    super(message, options);
     this.name = 'CommandError';
   }
 }

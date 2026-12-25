@@ -1,6 +1,7 @@
 import { ipcMain, type IpcMainEvent, type IpcMainInvokeEvent } from 'electron';
 import type { z } from 'zod';
 import type { ArgsOut, DataOf, InvokeDef, SendDef } from '@shared/ipc/contracts';
+import { caught, isExpected } from '@shared/caught';
 import { errorResponse, IpcError } from '@main/utils/errors';
 import { reportIpcException } from './instrumentIpc';
 import { parseArgs } from './validate';
@@ -21,7 +22,8 @@ type Listener = (event: IpcMainEvent, args: unknown[]) => void;
  * Through `ipcMain.handle`, so `instrumentIpc` wraps it. A bad argument answers
  * `{ success: false, code: 'VALIDATION' }` without running `answer`, and a throw
  * answers through `errorResponse`, never a rejected invoke: an `IpcError` as its
- * coded failure, anything else as `UNKNOWN`, also sent to the exception sink.
+ * coded failure, anything else as `UNKNOWN`; a fault (`isExpected`), an
+ * `IpcError`'s cause too, also goes to the exception sink.
  */
 export function handleChannel(
   channel: string,
@@ -32,38 +34,39 @@ export function handleChannel(
     try {
       return await answer(event, parseArgs(channel, schemas, raw));
     } catch (error) {
-      // An IpcError is an expected answer (a bad argument, a domain refusal);
-      // anything else is a bug or a failure underneath, reported with its stack.
-      if (!(error instanceof IpcError)) {
-        // The report leaves out what names the person's work (a git command's `cmd`, its output).
-        console.error(`[ipc] ${channel} failed:`, error);
-        reportIpcException(error, channel, raw);
+      // Not `caught`, which has no place for the channel a report names.
+      const fault = !isExpected(error);
+      if (fault || !(error instanceof IpcError)) {
+        console.error(`${fault ? '[fault] ' : ''}[ipc] ${channel} failed:`, error);
       }
+      if (fault) reportIpcException(error, channel, raw);
       return errorResponse(error);
     }
   });
 }
 
-/** Through `ipcMain.on`. With no caller to answer, a bad argument is logged and the message dropped. */
+/** Through `ipcMain.on`. With no caller to answer, a bad argument drops the message, and is
+ *  reported: only Dash's own renderer sends, so it is a fault whatever its class. */
 function listenChannel(channel: string, schemas: readonly z.ZodType[], listener: Listener): void {
   ipcMain.on(channel, (event, ...raw: unknown[]) => {
     let args: unknown[];
     try {
       args = parseArgs(channel, schemas, raw);
     } catch (error) {
-      console.error(`[ipc] dropping ${channel}: ${(error as Error).message}`);
+      console.error(`[fault] [ipc] dropping ${channel}:`, error);
+      reportIpcException(error, channel, raw);
       return;
     }
     listener(event, args);
   });
 }
 
-/** Runs a send's handler at once; with no caller to answer, its throw or rejection is logged. */
+/** Runs a send's handler at once; with no caller to answer, its throw or rejection ends here. */
 async function logged(channel: string, run: () => unknown): Promise<void> {
   try {
     await run();
   } catch (error) {
-    console.error(`[ipc] ${channel} failed:`, error);
+    caught('ipc.send', error, `${channel} failed`);
   }
 }
 

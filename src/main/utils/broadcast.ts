@@ -1,5 +1,6 @@
 import { BrowserWindow, type WebContents } from 'electron';
 import type { EventArgs, MainEvent } from '@shared/ipc';
+import { caught } from '@shared/caught';
 
 /**
  * Main's only two ways to send the renderer an event, typed by `MainEvents`
@@ -10,7 +11,7 @@ import type { EventArgs, MainEvent } from '@shared/ipc';
 
 /**
  * Send an event to one window (or its web contents). Skips a destroyed target
- * and never throws: a send that fails (a window torn down mid-call) is logged.
+ * and never throws: a send that fails (a payload that can't be cloned) is `caught`.
  * Returns whether the event was sent.
  */
 export function sendTo<K extends MainEvent>(
@@ -24,7 +25,7 @@ export function sendTo<K extends MainEvent>(
     contents.send(channel, ...args);
     return true;
   } catch (err) {
-    console.warn(`[broadcast] ${channel} send failed`, err);
+    caught('broadcast.send', err, `${channel} was not sent`);
     return false;
   }
 }

@@ -82,6 +82,10 @@ export const TELEMETRY_EVENTS = [
   // Errors
   'ipc_failed',
 
+  // What ends without an error (processEvents, TelemetryService's run marker)
+  'process_gone',
+  'app_ended_uncleanly',
+
   // Claude Code behaving differently than Dash expects (claudeContract/)
   'claude_contract_drift',
 ] as const;
@@ -94,6 +98,71 @@ const EVENT_NAMES: ReadonlySet<string> = new Set(TELEMETRY_EVENTS);
 export function isTelemetryEventName(name: string): name is TelemetryEventName {
   return EVENT_NAMES.has(name);
 }
+
+/** Every property an event may carry; one that isn't here is dropped. */
+export const ALLOWED_PROPERTIES: ReadonlySet<string> = new Set([
+  'app_version',
+  'platform',
+  'arch',
+  'is_dev',
+  'project_count',
+  'task_count',
+  'date',
+  'session_duration_ms',
+  'source',
+  'kind',
+  'claude_version',
+  'field_path',
+  'duration_bucket',
+  'interrupted',
+  'resumed',
+  'model',
+  'permission_mode',
+  'extra_flags',
+  'effort',
+  'provider',
+  'verdict',
+  'comment_count',
+  'ok',
+  'mode',
+  'outdated_count',
+  'error_type',
+  'error_code',
+  'channel',
+  'severity',
+  'reason',
+  'tool_call_bucket',
+  'subagent_used',
+  'active_minutes_bucket',
+  'open_task_count',
+  'live_session_count',
+  'peak_busy_sessions',
+  'from_version',
+  'to_version',
+  'stage',
+  'command',
+  'language_id',
+  'memory_bucket',
+  'memory_metric',
+  'count',
+  'boot_duration_bucket',
+  'phase',
+]);
+
+/** The properties of an `$exception` event beside its list of errors: every
+ *  event's own, where it was caught, and posthog-node's level. */
+export const EXCEPTION_PROPERTIES: ReadonlySet<string> = new Set([
+  'app_version',
+  'platform',
+  'arch',
+  'is_dev',
+  'claude_version',
+  'source',
+  'channel',
+  'error_code',
+  'severity',
+  '$exception_level',
+]);
 
 /** One analytics event, shape only (docs/telemetry.md). */
 export interface TelemetryEvent {

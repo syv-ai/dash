@@ -51,7 +51,7 @@ import { outsideRoots, resolveEditorPath } from '@main/services/editor';
 export type { SessionAccess, TaskSessionPorts } from '@main/services/session';
 import { getTaskPorts, portLivenessService } from '@main/services/ports';
 import { ControlError } from '../registry';
-import { IpcError } from '@main/utils/errors';
+import { CommandError, IpcError } from '@main/utils/errors';
 import type { CliDeps } from '../cli';
 import type { RegistryHooks } from '../registry';
 import type { ScopeLookups } from '../scope';
@@ -262,7 +262,7 @@ export function taskDeps(): TaskCapabilityDeps {
       } catch (err) {
         // gh's own reason, not execFile's "Command failed: gh …".
         const stderr = (err as { stderr?: unknown }).stderr;
-        throw new Error(typeof stderr === 'string' && stderr.trim() ? stderr.trim() : String(err));
+        throw typeof stderr === 'string' && stderr.trim() ? new CommandError(stderr.trim()) : err;
       }
     },
     getAdoWorkItem: async (projectId, id) => {

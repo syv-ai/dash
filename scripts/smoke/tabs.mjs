@@ -478,6 +478,15 @@ export async function taskSidebarTabChecks({ inPage, check }) {
     `
     const label = 'Task sidebar view';
     const width = () => Math.round(document.querySelector('[data-testid=changes]').getBoundingClientRect().width);
+    // A loaded machine stretches the move past any fixed wait: over once the width holds for half a second.
+    const moved = async () => {
+      await wait(1000);
+      for (let i = 0, held = 0, was = width(); i < 80 && held < 5; i++) {
+        await wait(100);
+        held = width() === was ? held + 1 : 0;
+        was = width();
+      }
+    };
     // The DOM click that opened the file left the focus in the agent terminal,
     // which keeps Escape for Claude Code; a person's click takes it to the row.
     document.activeElement?.blur();
@@ -490,10 +499,10 @@ export async function taskSidebarTabChecks({ inPage, check }) {
     await wait(1200);
     const clicked = width();
     doubleClick(tab(label, 'Files'));
-    await wait(1500);
+    await moved();
     const expanded = width();
     doubleClick(tab(label, 'Files'));
-    await wait(1500);
+    await moved();
     const back = width();
     await swipe(group(label), 60);
     const swiped = selected(label);

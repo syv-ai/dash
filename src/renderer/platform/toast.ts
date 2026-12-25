@@ -16,6 +16,7 @@ import type { ReactElement } from 'react';
 import type { LucideIcon } from 'lucide-react';
 import type { FixPage } from '@shared/fixPages';
 import type { ToastKind, ToastPayload } from '@shared/toast';
+import { caught } from '@shared/caught';
 import { problemOf } from './ipc';
 import { openLink } from './links';
 import {
@@ -152,8 +153,9 @@ export const toast = {
   error: simple('error'),
 
   /** `title` for something that didn't happen, with the caught error's
-   *  message and fix page (`problemOf`) under it. */
+   *  message and fix page (`problemOf`) under it; a fault among them is reported. */
   failure(title: string, error: unknown): string {
+    caught('toast', error);
     const { message, link } = problemOf(error);
     return toast.error(title, { description: message, ...(link ? { link } : {}) });
   },

@@ -10,6 +10,7 @@ vi.mock('electron', () => ({
   },
 }));
 
+import { setFaultSink } from '@shared/caught';
 import { hookServer } from '../HookServer';
 import { noopHookPorts, type HookPorts } from '../hookPorts';
 
@@ -129,7 +130,7 @@ describe('HookServer routes', () => {
       throw new Error('boom');
     });
     hookServer.connect({ ...recordingPorts(), noteToolEnd });
-    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    vi.spyOn(console, 'error').mockImplementation(() => {});
     const call = {
       tool_name: 'Bash',
       tool_input: { command: 'gh pr create --fill' },
@@ -271,7 +272,9 @@ describe('HookServer routes', () => {
   it('a port that fails later costs nothing either', async () => {
     const unhandled = vi.fn();
     process.on('unhandledRejection', unhandled);
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const faults = vi.fn();
+    setFaultSink(faults);
     hookServer.connect({
       ...recordingPorts(),
       noteToolEnd: () => Promise.reject(new Error('later')),
@@ -281,8 +284,23 @@ describe('HookServer routes', () => {
     process.off('unhandledRejection', unhandled);
     expect(res.status).toBe(200);
     expect(calls).toEqual(['activity.setToolEnd']);
-    expect(warn).toHaveBeenCalledWith('[HookServer] noteToolEnd failed:', expect.any(Error));
+    expect(faults).toHaveBeenCalledWith('hookServer.noteToolEnd', expect.any(Error));
+    setFaultSink(null);
     expect(unhandled).not.toHaveBeenCalled();
+  });
+
+  it('answers 500 for a hook it could not handle, and reports it', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const faults = vi.fn();
+    setFaultSink(faults);
+    const ports = recordingPorts();
+    const setBusy = () => {
+      throw new TypeError('a bug');
+    };
+    hookServer.connect({ ...ports, activity: { ...ports.activity, setBusy } });
+    expect((await post('/hook/busy', '{}')).status).toBe(500);
+    expect(faults.mock.calls).toEqual([['hookServer.callback', expect.any(TypeError)]]);
+    setFaultSink(null);
   });
 
   it('refuses what is not a hook', async () => {
@@ -294,7 +312,7 @@ describe('HookServer routes', () => {
     live = () => true;
     expect((await post('/hook/unknown', '{}')).status).toBe(404);
     expect((await post('/hook/toString', '{}')).status).toBe(404);
-    vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
     expect((await post('/hook/stop', 'not json')).status).toBe(400);
     expect((await post('/hook/stop', '[]')).status).toBe(400);
     expect(calls).toEqual([]);

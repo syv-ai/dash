@@ -64,6 +64,7 @@ import {
 import type { WorkspaceSessionConfig } from '@shared/workspaceConfig';
 import type { RendererSleepReason } from '@shared/pty';
 import { sessionPtyId } from '@shared/ptyIds';
+import { ExpectedError } from '@shared/caught';
 
 /** What a task with Dash access needs in its session (control/taskAccess builds it). */
 export interface SessionAccess {
@@ -95,7 +96,7 @@ const NO_PORTS: TaskSessionPorts = { sessionAccess: () => null, taskListChanged:
  * (the task's folder, or an `--add-dir` one). A background session cannot show
  * the prompt, so the pane runs it (runTrustPrompt) and starts again.
  */
-export class UntrustedWorkspaceError extends Error {
+export class UntrustedWorkspaceError extends ExpectedError {
   constructor(
     message: string,
     readonly root: string,
@@ -121,6 +122,7 @@ export class TaskSettingsError extends IpcError {
     super(
       `Dash couldn't write this task's session settings (${cause instanceof Error ? cause.message : String(cause)}), so its session wasn't started.`,
       'UNAVAILABLE',
+      { cause },
     );
     this.name = 'TaskSettingsError';
   }

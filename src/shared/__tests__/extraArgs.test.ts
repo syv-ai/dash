@@ -162,6 +162,13 @@ describe('extraArgFlagNames', () => {
       '--debug',
     ]);
   });
+
+  it('counts a flag Dash does not know as other, whatever was typed', () => {
+    expect(extraArgFlagNames(['--acme-secret-plan', '--chrome', '-z'])).toEqual([
+      '--chrome',
+      'other',
+    ]);
+  });
 });
 
 describe('extraArgsMessages', () => {

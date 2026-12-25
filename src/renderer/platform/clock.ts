@@ -7,6 +7,7 @@
  * with vitest's fake timers; there is no test setter.
  */
 import type { Unsubscribe } from './bus';
+import { caught } from '@shared/caught';
 
 export interface EveryOptions {
   /**
@@ -73,7 +74,7 @@ export function createClock(activity: WindowActivity): Clock {
     try {
       reader.fn();
     } catch (error) {
-      console.error('[clock] a reader threw', error);
+      caught('clock.reader', error, 'a reader threw');
     }
   }
 

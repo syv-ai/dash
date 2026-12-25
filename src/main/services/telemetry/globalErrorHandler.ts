@@ -22,13 +22,13 @@ let installed = false;
 /**
  * Log and report a single main-process error. Exported (and side-effect-light)
  * so it can be unit-tested directly without emitting real process events.
- * TelemetryService throttles duplicates and scrubs the report.
+ * An uncaught error is a fault whatever its class, so this never asks `isExpected`.
  */
 export function reportMainProcessError(kind: ErrorKind, error: unknown): void {
   const err = error instanceof Error ? error : new Error(String(error));
   // Always log (stderr is EPIPE-guarded in boot.ts).
   console.error(`[globalError] ${kind}:`, err);
-  telemetryService.captureException(err, { source: kind, severity: 'error' });
+  telemetryService.captureUncaught(err, kind);
 }
 
 /** Install the process-wide handlers. Idempotent. */

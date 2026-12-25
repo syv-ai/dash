@@ -1,4 +1,5 @@
-import type { RendererErrorReport } from '@shared/telemetry';
+import { isAborted, setFaultSink } from '@shared/caught';
+import { errorParts, type RendererErrorReport } from '@shared/telemetry';
 import { ipc } from './ipc';
 
 /**
@@ -16,26 +17,20 @@ export function track(event: string, properties?: Record<string, string | number
   }
 }
 
-/** Send a renderer error to main for PostHog error tracking (scrubbed and throttled there);
- *  `module` names the store module whose init failed. */
-export function reportError(
-  source: RendererErrorReport['source'],
-  error: unknown,
-  module?: string,
-): void {
+/** The errors reported already: one caught, then rethrown, comes by twice. */
+const reported = new WeakSet<object>();
+
+/** Send what may leave Dash of an error (`errorParts`, never its message) to main for
+ *  PostHog error tracking; `source` is where it was caught, a name written in the code. */
+export function reportError(source: string, error: unknown): void {
   try {
-    const err: Error & { code?: unknown } =
-      error instanceof Error ? error : new Error(String(error));
+    if (typeof error === 'object' && error !== null) {
+      if (reported.has(error)) return;
+      reported.add(error);
+    }
+    const report: RendererErrorReport = { source, ...errorParts(error) };
     void ipc()
-      .invoke('telemetry:exception', {
-        source,
-        name: err.name,
-        message: err.message,
-        // Main withholds a failed call's message, which the stack would repeat.
-        stack: err.stack?.replace(err.message, ''),
-        code: err.name === 'IpcFailure' && typeof err.code === 'string' ? err.code : undefined,
-        module,
-      })
+      .invoke('telemetry:exception', report)
       .catch(() => {});
   } catch {
     // No bridge: nothing to send.
@@ -49,16 +44,27 @@ export function reportError(
  */
 const RESIZE_OBSERVER_LOOP = /^ResizeObserver loop/;
 
-/** Report the renderer's uncaught errors and unhandled rejections, until the returned stop. */
+/** An `error` event that came without its error, as one with the event's place for its only frame. */
+function eventError({ filename, lineno, colno }: ErrorEvent): Error {
+  const error = new Error();
+  error.stack = `Error\n    at ? (${filename}:${lineno}:${colno})`;
+  return error;
+}
+
+/** Report the renderer's uncaught errors, unhandled rejections and caught faults (`caught`), until the returned stop. */
 export function installErrorReporting(): () => void {
   const onError = (e: ErrorEvent) => {
     if (!e.error && RESIZE_OBSERVER_LOOP.test(e.message)) return;
-    reportError('window', e.error ?? e.message);
+    reportError('window', e.error ?? eventError(e));
   };
-  const onRejection = (e: PromiseRejectionEvent) => reportError('unhandledrejection', e.reason);
+  const onRejection = (e: PromiseRejectionEvent) => {
+    if (!isAborted(e.reason)) reportError('unhandledrejection', e.reason);
+  };
   window.addEventListener('error', onError);
   window.addEventListener('unhandledrejection', onRejection);
+  setFaultSink(reportError);
   return () => {
+    setFaultSink(null);
     window.removeEventListener('error', onError);
     window.removeEventListener('unhandledrejection', onRejection);
   };

@@ -24,6 +24,9 @@ describe('unwiredPort', () => {
     port.a();
     port.nested.b();
     expect(error).toHaveBeenCalledTimes(1);
-    expect(error).toHaveBeenCalledWith('[ports] demo is not wired: nested.b ran its default');
+    expect(error).toHaveBeenCalledWith(
+      '[fault] [ports.unwired] demo is not wired: nested.b ran its default',
+      expect.any(Error),
+    );
   });
 });

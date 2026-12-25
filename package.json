@@ -41,7 +41,8 @@
       "output": "release"
     },
     "files": [
-      "dist/**/*"
+      "dist/**/*",
+      "!dist/renderer/**/*.map"
     ],
     "afterPack": "scripts/afterPack.cjs",
     "asarUnpack": [

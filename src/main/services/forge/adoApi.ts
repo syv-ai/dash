@@ -4,6 +4,7 @@ import { searchedIssueId } from '@shared/issues';
 import type { PrCheck } from '@shared/pr';
 import { IpcError } from '@main/utils/errors';
 import { normalizeAdoProject } from '@shared/urls';
+import { ExpectedError } from '@shared/caught';
 import {
   AzCliMissingError,
   AzSignedOutError,
@@ -32,7 +33,7 @@ export interface AdoAccess {
 
 /** A failed Azure DevOps call, with the HTTP status and content type when
  *  there was a response (see `isAdoAuthRefusal`), and what signed it. */
-export class AdoRequestError extends Error {
+export class AdoRequestError extends ExpectedError {
   constructor(
     message: string,
     readonly status?: number,

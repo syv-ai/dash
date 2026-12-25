@@ -279,10 +279,8 @@ describe('boot', () => {
     expect(telemetryException).toHaveBeenCalledTimes(1);
     expect(telemetryException).toHaveBeenCalledWith(
       expect.objectContaining({
-        source: 'boot',
-        module: 'broken',
+        source: 'boot.broken',
         name: 'TypeError',
-        message: 'no bridge',
       }),
     );
     // Only what started is stopped.
@@ -290,29 +288,16 @@ describe('boot', () => {
     expect(log.slice(2)).toEqual(['stop c', 'stop a']);
   });
 
-  it("reports a failed call in an init with its code, and no other error's", async () => {
+  it('boots with the platform first, which reports a caught fault from then on', async () => {
     const telemetryException = vi.fn((_report: unknown) => Promise.resolve({ success: true }));
     installWindow({}, { 'telemetry:exception': telemetryException });
-    const { boot } = await freshBoot();
-    const failing = (name: string, error: Error): StoreModule => ({
-      name,
-      init: () => {
-        throw error;
-      },
-    });
-    boot([
-      failing(
-        'call',
-        Object.assign(new Error('no such task'), { name: 'IpcFailure', code: 'NOT_FOUND' }),
-      ),
-      failing('uncoded', Object.assign(new Error('y'), { name: 'IpcFailure' })),
-      failing('other', Object.assign(new Error('x'), { code: 'ENOENT' })),
-    ]);
-    expect(telemetryException.mock.calls.map(([report]) => report)).toEqual([
-      expect.objectContaining({ module: 'call', name: 'IpcFailure', code: 'NOT_FOUND' }),
-      expect.objectContaining({ module: 'uncoded', name: 'IpcFailure', code: undefined }),
-      expect.objectContaining({ name: 'Error', code: undefined }),
-    ]);
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const { boot, BOOT_ORDER } = await freshBoot();
+    const { caught } = await import('@shared/caught');
+    const stop = boot(BOOT_ORDER.slice(0, 1));
+    caught('demo', new TypeError('x'));
+    expect(telemetryException).toHaveBeenCalledWith(expect.objectContaining({ source: 'demo' }));
+    stop();
   });
 
   it('an init that throws half way leaves nothing behind', async () => {

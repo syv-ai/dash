@@ -18,6 +18,7 @@
 import { clock } from './clock';
 import { noteMeasuresCleared, startDevMemory } from './devMemory';
 import { installErrorReporting } from './telemetry';
+import { caught } from '@shared/caught';
 
 export type Teardown = () => void;
 
@@ -46,7 +47,7 @@ export function runInit(init: (scope: InitScope) => void): Teardown {
       try {
         teardown();
       } catch (error) {
-        console.error('[boot] a teardown threw', error);
+        caught('module.teardown', error, 'a teardown threw');
       }
     }
   };

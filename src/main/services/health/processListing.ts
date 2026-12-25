@@ -29,6 +29,7 @@ export async function listProcesses(): Promise<ProcRow[]> {
 /** Every process that runs, to signal by: read once more when the first read fails, and
  *  refused when it isn't whole. */
 export async function listProcessesToSignal(): Promise<ProcRow[]> {
+  let cause: unknown;
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
       const rows = await listProcesses();
@@ -37,7 +38,8 @@ export async function listProcessesToSignal(): Promise<ProcRow[]> {
       console.warn('[SystemHealth] ps listed no Dash');
     } catch (err) {
       console.warn('[SystemHealth] ps failed:', err);
+      cause = err;
     }
   }
-  throw new IpcError('Dash could not list the processes; try again', 'UNAVAILABLE');
+  throw new IpcError('Dash could not list the processes; try again', 'UNAVAILABLE', { cause });
 }

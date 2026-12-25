@@ -1,15 +1,14 @@
-import { CommandError } from '@main/utils/errors';
 import { PostHog } from 'posthog-node';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import os from 'os';
 import path from 'path';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'fs';
 
-import {
-  TelemetryService,
-  exceptionScrubber,
-  type TelemetryServiceDeps,
-} from '../TelemetryService';
+import { ExpectedError } from '@shared/caught';
+import { errorParts } from '@shared/telemetry';
+import { checkMemoryFrontmatter } from '@main/claudeContract/agentFileSchemas';
+import { beforeSend } from '../exceptionReport';
+import { TelemetryService, type TelemetryServiceDeps } from '../TelemetryService';
 import { rendererEvent } from '../rendererEvents';
 import type { RealData } from '@main/utils/realData';
 
@@ -26,7 +25,12 @@ const APP_ROOT = path.join(os.homedir(), 'repos', 'dash');
 const captured = vi.fn();
 const exceptions = vi.fn();
 const shutdowns = vi.fn(async () => {});
-const client = { capture: captured, captureException: exceptions, shutdown: shutdowns };
+const client = {
+  capture: captured,
+  captureException: exceptions,
+  flush: vi.fn(async () => {}),
+  shutdown: shutdowns,
+};
 const constructed = vi.fn<NonNullable<TelemetryServiceDeps['createClient']>>(() => client);
 
 /** A run of the service, its PostHog client the fake above. */
@@ -48,6 +52,7 @@ beforeEach(() => {
   env.isPackaged = true;
   env.realData = 'off';
   delete process.env.TELEMETRY_ENABLED;
+  delete process.env.TELEMETRY_HOST;
 });
 
 afterEach(() => {
@@ -89,13 +94,28 @@ describe('TelemetryService guards', () => {
     expect(constructed).not.toHaveBeenCalled();
   });
 
-  it('sends from a dev run only when TELEMETRY_ENABLED=true asks for it', () => {
+  it('sends from a dev run only to the host TELEMETRY_HOST names, and nothing without one', () => {
     writeConfig(true);
     env.isPackaged = false;
     process.env.TELEMETRY_ENABLED = 'true';
-    const telemetry = service();
-    telemetry.initialize();
-    expect(telemetry.isEnabled()).toBe(true);
+    const unnamed = service();
+    unnamed.initialize();
+    unnamed.setEnabled(true);
+    expect(unnamed.captureException(new Error('x'), { source: 'ipc' })).toBe(false);
+    expect(constructed).not.toHaveBeenCalled();
+
+    process.env.TELEMETRY_HOST = 'http://127.0.0.1:9';
+    const named = service();
+    named.initialize();
+    expect(named.isEnabled()).toBe(true);
+    expect(constructed.mock.calls).toEqual([['http://127.0.0.1:9']]);
+  });
+
+  it('sends from the packaged app to PostHog, whatever TELEMETRY_HOST says', () => {
+    writeConfig(true);
+    process.env.TELEMETRY_HOST = 'http://127.0.0.1:9';
+    service().initialize();
+    expect(constructed.mock.calls).toEqual([['https://eu.i.posthog.com']]);
   });
 
   it('honours the opt-out', () => {
@@ -262,8 +282,56 @@ describe('claude_contract_drift', () => {
       source: 'hook:Notification',
       kind: 'unknown-enum-value',
       field_path: 'notification_type',
-      enum_value: 'agent_waiting',
     });
+    expect(JSON.stringify(msg)).not.toContain('agent_waiting');
+  });
+
+  it('sends no word of a memory file, which the person writes', () => {
+    const telemetry = service();
+    telemetry.initialize();
+    captured.mockClear();
+    const findings = checkMemoryFrontmatter({
+      name: 'a',
+      description: 'b',
+      canary: 'canary',
+      metadata: { type: 'canary-merger', canary: 'canary' },
+    });
+    for (const finding of findings) {
+      telemetry.captureDrift({ ...finding, source: 'memory-file', claudeVersion: '2.1.0' });
+    }
+    const sent = captured.mock.calls.map(([m]) => m as { properties: Record<string, unknown> });
+    expect(sent.map((m) => m.properties.field_path)).toEqual(['metadata.type']);
+    expect(JSON.stringify(sent)).not.toContain('canary');
+  });
+});
+
+describe('before_send', () => {
+  const filter = beforeSend(APP_ROOT);
+  const exception = (properties: Record<string, unknown>) =>
+    filter({ event: '$exception', distinctId: 'x', properties });
+  const report = (type: unknown, value: string, cause = 'cause EPERM') => ({
+    source: 'ipc',
+    channel: 'git:push',
+    $exception_list: [
+      { type, value },
+      { type: 'Error', value: cause },
+    ],
+  });
+
+  it('lets out an exception only as Dash builds one', () => {
+    expect(exception(report('TypeError', 'ipc git:push'))).not.toBeNull();
+    expect(exception({ $exception_list: [{ type: 'Error', value: 'canary' }] })).toBeNull();
+    expect(exception(report('TypeError', 'canary'))).toBeNull();
+    expect(exception(report('TypeError', 'ipc git:push', 'canary'))).toBeNull();
+    expect(exception(report('the canary', 'ipc git:push'))).toBeNull();
+    expect(exception(report({ canary: 1 }, 'ipc git:push'))).toBeNull();
+  });
+
+  it('lets out no event, and no property of one, that Dash does not name', () => {
+    const event = (name: string) =>
+      filter({ event: name, distinctId: 'x', properties: { kind: 'k', canary: 'canary' } });
+    expect(event('task_created')!.properties).toEqual({ kind: 'k' });
+    expect(event('$pageview')).toBeNull();
   });
 });
 
@@ -276,60 +344,294 @@ describe('error tracking', () => {
     return telemetry;
   }
 
-  it('reports an exception once a minute per error, with its source', () => {
+  /** The error posthog-node was given last. */
+  const given = () => exceptions.mock.calls.at(-1)![0] as Error;
+
+  it('says where an error was caught and its code, where its message would be', () => {
     const telemetry = packaged();
-    const err = new Error('boom');
-    expect(telemetry.captureException(err, { source: 'ipc', channel: 'git:push' })).toBe(true);
-    expect(telemetry.captureException(err, { source: 'ipc', channel: 'git:push' })).toBe(false);
-    expect(exceptions).toHaveBeenCalledTimes(1);
-    const [sentErr, distinctId, props] = exceptions.mock.calls[0]!;
-    expect(sentErr).toBe(err);
+    const refused = Object.assign(new Error("EPERM: open '/secret'"), { code: 'EPERM' });
+    telemetry.captureException(refused, { source: 'hookServer.callback' });
+    expect(given().message).toBe('hookServer.callback EPERM');
+    telemetry.captureException(new TypeError('secret'), { source: 'ipc', channel: 'task:create' });
+    expect(given()).toMatchObject({ name: 'TypeError', message: 'ipc task:create' });
+    const [, distinctId, props] = exceptions.mock.lastCall!;
     expect(distinctId).toBe('test');
-    expect(props).toMatchObject({ source: 'ipc', channel: 'git:push', app_version: '0.0.0' });
+    expect(props).toMatchObject({ source: 'ipc', channel: 'task:create', app_version: '0.0.0' });
+    telemetry.captureException(new Error('x'), { source: 'task secret plan' });
+    expect(given().message).toBe('unnamed');
   });
 
-  it('throttles by the message as sent: git failures as one, a boot failure per module', () => {
+  it('sends an error once an hour from one place, and one from another place too', () => {
+    vi.useFakeTimers();
+    try {
+      const telemetry = packaged();
+      const from = (line: number, source = 'ipc') => {
+        const stack = `Error: x\n    at run (/app.asar/dist/main/main/git.js:${line}:2)`;
+        return telemetry.captureException(Object.assign(new Error('x'), { stack }), { source });
+      };
+      expect([from(1), from(1), from(2), from(1, 'toast')]).toEqual([true, false, true, true]);
+      vi.advanceTimersByTime(60 * 60_000);
+      expect(from(1)).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('tells two errors apart that share the frames of a dependency on top', () => {
     const telemetry = packaged();
-    const send = (err: Error) => telemetry.captureException(err, { source: 'ipc' });
-    expect(send(new CommandError("fatal: invalid reference: 'a'"))).toBe(true);
-    expect(send(new CommandError("fatal: invalid reference: 'b'"))).toBe(false);
-    expect(send(new Error('projects: IPC call failed (UNKNOWN)'))).toBe(true);
-    expect(send(new Error('settings: IPC call failed (UNKNOWN)'))).toBe(true);
+    const from = (place: string) => {
+      const at = (file: string) => `    at run (/app.asar/${file}:5:21)`;
+      const stack = `Error: x\n${at('node_modules/better-sqlite3/lib/methods/wrappers.js')}`;
+      const error = Object.assign(new Error('x'), { stack: `${stack}\n${at(place)}` });
+      return telemetry.captureException(error, { source: 'control.capability' });
+    };
+    expect([from('dist/a.js'), from('dist/b.js'), from('dist/a.js')]).toEqual([true, true, false]);
   });
 
-  it('scrubs every string of an $exception event before it is sent', () => {
-    const home = os.homedir();
-    const event = exceptionScrubber(APP_ROOT)({
-      event: '$exception',
-      distinctId: 'x',
-      properties: {
-        $exception_list: [
-          {
-            value: `ENOENT: open '${home}/repos/secret/a.md'`,
-            stacktrace: {
-              frames: [{ filename: `${home}/repos/dash/x.js`, abs_path: `${home}/x.js` }],
-            },
-          },
-        ],
-      },
-    });
-    expect(JSON.stringify(event)).not.toContain(home);
-    expect(JSON.stringify(event)).toContain("ENOENT: open '<path>'");
+  it('tells two faults apart that one refusal wraps in one place', () => {
+    const telemetry = packaged();
+    const from = (cause: Error) => {
+      const error = new ExpectedError('no', { cause });
+      error.stack = 'Error: no\n    at write (/app.asar/dist/settings.js:5:21)';
+      return telemetry.captureException(error, { source: 'ipc' });
+    };
+    const refused = () => Object.assign(new Error('x'), { code: 'EPERM', stack: 'Error: x' });
+    expect([from(refused()), from(refused()), from(new TypeError('x'))]).toEqual([
+      true,
+      false,
+      true,
+    ]);
   });
 
-  it.each([
-    ['the cap', 'x'.repeat(1_980)],
-    ['text that scrubs to far less', `/repos/${'long-folder/'.repeat(8)}x `.repeat(152)],
-  ])('scrubs a name past %s before it caps the message', (_at, before) => {
-    const value = `${before} branch 'secret-plan-for-acme' is gone ${'y'.repeat(5_000)}`;
-    const event = exceptionScrubber(APP_ROOT)({
-      event: '$exception',
-      distinctId: 'x',
-      properties: { value },
+  it('sends a lost process once an hour per kind and reason', () => {
+    const telemetry = packaged();
+    const sent = [
+      telemetry.captureProcessGone('gpu', 'crashed'),
+      telemetry.captureProcessGone('gpu', 'crashed'),
+      telemetry.captureProcessGone('gpu', 'oom'),
+    ];
+    expect(sent).toEqual([true, false, true]);
+  });
+
+  it('sends an uncaught error before the queue would', async () => {
+    const requests = vi.fn(async () => new Response('{}'));
+    const posthog = new PostHog('phc_test', {
+      host: 'http://127.0.0.1:9',
+      fetch: requests,
+      flushAt: 100,
+      flushInterval: 60_000,
+      before_send: beforeSend(APP_ROOT),
     });
-    const sent = event!.properties!.value as string;
-    expect(sent).not.toContain('secret');
-    expect(sent.length).toBeLessThanOrEqual(2_000);
+    constructed.mockReturnValueOnce(posthog);
+    packaged().captureUncaught(new Error('x'), 'uncaughtException');
+    await vi.waitFor(() => expect(requests).toHaveBeenCalled());
+    await posthog.shutdown();
+  });
+
+  it('sends one error object once, however often it is reported', () => {
+    const telemetry = packaged();
+    const error = new Error('x');
+    expect(telemetry.captureException(error, { source: 'db.write' })).toBe(true);
+    expect(telemetry.captureException(error, { source: 'ipc' })).toBe(false);
+  });
+
+  it('keeps an hour of refused calls from using up the hour of errors', () => {
+    const telemetry = packaged();
+    for (let i = 0; i < 40; i++) telemetry.captureIpcFailure(`git:c${i}`, 'BUSY');
+    expect(telemetry.captureException(new Error('x'), { source: 'ipc' })).toBe(true);
+  });
+
+  describe("through posthog-node's own parsing", () => {
+    /** The `$exception` events a report becomes, as `before_send` lets them out. */
+    async function sent(report: (telemetry: TelemetryService) => boolean) {
+      let event: ReturnType<ReturnType<typeof beforeSend>> = null;
+      const filter = beforeSend(APP_ROOT);
+      const posthog = new PostHog('phc_test', {
+        fetch: () => Promise.reject(new Error('tests send nothing')),
+        before_send: (e) => {
+          event = filter(e);
+          return null;
+        },
+      });
+      constructed.mockReturnValueOnce({
+        ...client,
+        captureException: posthog.captureException.bind(posthog),
+      });
+      expect(report(packaged())).toBe(true);
+      await vi.waitFor(() => expect(event).not.toBeNull());
+      await posthog.shutdown();
+      return event!.properties as Record<string, unknown> & {
+        $exception_list: {
+          type: string;
+          value: string;
+          stacktrace: { frames: { filename: string; function: string; lineno: number }[] };
+        }[];
+      };
+    }
+    const reported = (error: unknown) =>
+      sent((telemetry) => telemetry.captureException(error, { source: 'ipc' }));
+
+    const DASH_FRAME =
+      '    at checkout (/Applications/Dash.app/Contents/Resources/app.asar/dist/main/main/git.js:1:2)';
+    /** `error` as thrown in the installed app. */
+    const thrown = <E extends Error>(error: E) =>
+      Object.assign(error, { stack: `Error: ${error.message}\n${DASH_FRAME}` });
+
+    /** The person's own script, there for posthog-node to read. */
+    const script = () => {
+      const file = path.join(env.userData, 'canary-hook.js');
+      writeFileSync(file, "const canaryKey = 1;\nthrow new Error('x');\n");
+      return file;
+    };
+
+    /** Words of the person's, with lines in them that read as frames, of Dash's bundle too. */
+    const words = () =>
+      [
+        "fatal: invalid reference: 'canary-plan'",
+        'error: bad object at canary-plan',
+        `    at canaryStep (${script()}:2:7)`,
+        '    at canaryStep (/x/app.asar/dist/main/canary.js:2:7)',
+        '    at CanaryWatcher.emit (node:events:518:28)',
+      ].join('\n');
+
+    /** An error with the canary everywhere one can hold text. */
+    const canary = (cause?: Error) =>
+      Object.assign(thrown(new Error(words())), {
+        name: 'the canary name',
+        code: 'the canary code',
+        cmd: 'gh pr list --head canary',
+        stderr: words(),
+        path: '/canary',
+        canary: 'canary',
+        cause,
+      });
+
+    it('sends none of the words in an error, its causes or its properties', async () => {
+      const event = await reported(canary(canary(canary())));
+      expect(JSON.stringify(event)).not.toMatch(/canary/i);
+      expect(event.$exception_list.map(({ type, value }) => [type, value])).toEqual([
+        ['Error', 'ipc'],
+        ['Error', 'cause'],
+        ['Error', 'cause'],
+      ]);
+      for (const { stacktrace } of event.$exception_list) {
+        expect(stacktrace.frames.map((f) => f.filename)).toEqual(['app:/dist/main/main/git.js']);
+      }
+    });
+
+    it("sends none of the words in a renderer's error", async () => {
+      const parts = errorParts(canary(canary()));
+      expect(JSON.stringify(parts)).not.toMatch(/canary/i);
+      const event = await sent((t) => t.captureReport(parts, { source: 'renderer:toast' }));
+      expect(JSON.stringify(event)).not.toMatch(/canary/i);
+      expect(event.$exception_list[0]!.value).toBe('renderer:toast');
+    });
+
+    it('sends nothing of a message cut short after its stack was made', async () => {
+      const error = new Error(
+        'hook failed\n    at canaryStep (/x/app.asar/dist/canary.js:1:1)\nend',
+      );
+      error.stack = `Error: ${error.message}\n${DASH_FRAME}`;
+      error.message = 'hook failed';
+      expect(JSON.stringify(await reported(error))).not.toMatch(/canary/i);
+      error.message = 'hook';
+      expect(errorParts(error).frames).toEqual([]);
+    });
+
+    it('sends no key a function was called by, and no class that is not a word', async () => {
+      const error = new Error('x');
+      error.stack = `Error: x\n${DASH_FRAME.replace('checkout', 'Object.run [as canary plan]')}`;
+      Object.assign(error, { name: { toString: () => 'Ok', canary: 'canary' } });
+      const event = await reported(error);
+      expect(JSON.stringify(event)).not.toMatch(/canary/i);
+      expect(event.$exception_list[0]!.type).toBe('Error');
+      expect(event.$exception_list[0]!.stacktrace.frames[0]!.function).toBe('Object.run');
+    });
+
+    it("sends no stack it can't tell the message from", async () => {
+      const error = canary();
+      error.message = 'reworded';
+      const event = await reported(error);
+      expect(JSON.stringify(event)).not.toMatch(/canary/i);
+      expect(event.$exception_list[0]!.stacktrace?.frames ?? []).toEqual([]);
+    });
+
+    it('sends the properties Dash names, and none posthog-node adds', async () => {
+      vi.stubEnv('POSTHOG_RELEASE_ID', 'canary');
+      const event = await reported(Object.assign(new Error('x'), { code: 'EPERM' }));
+      vi.unstubAllEnvs();
+      expect(Object.keys(event).sort()).toEqual([
+        '$exception_level',
+        '$exception_list',
+        'app_version',
+        'arch',
+        'claude_version',
+        'error_code',
+        'is_dev',
+        'platform',
+        'source',
+      ]);
+    });
+
+    it("keeps a dev checkout's own frames, and none from beside or inside it", async () => {
+      const error = new Error('boom');
+      const frame = (...file: string[]) => `    at run (${path.join(APP_ROOT, ...file)}:1:2)`;
+      error.stack = [
+        'Error: boom',
+        frame('dist', 'main', 'main', 'git.js'),
+        frame('node_modules', 'zod', 'index.js'),
+        frame('..', 'dash-canary', 'dist', 'main', 'x.js'),
+        frame('..', 'canary', 'x.js'),
+        frame('.claude', 'worktrees', 'canary', 'dist', 'x.js'),
+        `    at canaryStep (${script()}:2:7)`,
+      ].join('\n');
+      const event = await reported(error);
+      expect(event.$exception_list[0]!.stacktrace.frames.map((f) => f.filename)).toEqual([
+        'app:/node_modules/zod/index.js',
+        'app:/dist/main/main/git.js',
+      ]);
+      expect(JSON.stringify(event)).not.toMatch(/canary/i);
+    });
+
+    describe('in an app started from the desktop', () => {
+      const { argv } = process;
+      beforeEach(() => {
+        // As launchd and a desktop entry start it: at the root, with no script argument.
+        vi.spyOn(process, 'cwd').mockReturnValue('/');
+        process.argv = [process.execPath];
+      });
+      afterEach(() => {
+        vi.mocked(process.cwd).mockRestore();
+        process.argv = argv;
+      });
+
+      it.each([
+        ['macOS', '/Users/bob/Secret Apps/Dash.app/Contents/Resources'],
+        ['macOS, with a parenthesis', '/Secret Apps (old)/Dash.app/Contents/Resources'],
+        ['Linux', '/opt/Secret Apps/dash/resources'],
+      ])('says nothing of where Dash is installed: %s', async (_os, resources) => {
+        const error = new Error('boom');
+        const file = `${resources}/app.asar/dist/main/main/git.js`;
+        error.stack = [
+          'Error: boom',
+          `    at checkout (${file}:1:2)`,
+          `    at ${file}:3:4`,
+          `    at async file://${encodeURI(file)}:5:6`,
+          '    at SecretWatcher (/srv/Secret Plan/x.js:1:2)',
+          '    at emit (node:events:518:28)',
+        ].join('\n');
+        const { $exception_list: list } = await reported(error);
+        expect(JSON.stringify(list)).not.toMatch(/ecret|bob|resources/i);
+        expect(
+          list[0]!.stacktrace.frames.map(({ filename, lineno }) => `${filename}:${lineno}`),
+        ).toEqual([
+          'node:events:518',
+          'app:/dist/main/main/git.js:5',
+          'app:/dist/main/main/git.js:3',
+          'app:/dist/main/main/git.js:1',
+        ]);
+      });
+    });
   });
 
   // In the shape posthog-node gives them on Windows, as its modifiers follow the platform's `path`.
@@ -359,13 +661,16 @@ describe('error tracking', () => {
       colno: 2,
       in_app: true,
       abs_path: 'C:\\Secret Apps\\Dash',
-      context_line: "open('C:\\Users\\bob\\Secret Plan')",
+      context_line: 'await git(cwd, args);',
     };
-    const event = exceptionScrubber(APP_ROOT)({
+    const event = beforeSend(APP_ROOT)({
       event: '$exception',
       distinctId: 'x',
       properties: {
-        $exception_list: [{ type: 'Error', stacktrace: { type: 'raw', frames: [frame] } }],
+        source: 'ipc',
+        $exception_list: [
+          { type: 'Error', value: 'ipc', stacktrace: { type: 'raw', frames: [frame] } },
+        ],
       },
     });
     expect(event!.properties!.$exception_list[0].stacktrace).toEqual({
@@ -378,138 +683,25 @@ describe('error tracking', () => {
           lineno: 1,
           colno: 2,
           in_app: true,
-          context_line: "open('<path>')",
+          context_line: 'await git(cwd, args);',
         },
       ],
     });
   });
 
-  describe("through posthog-node's own parsing", () => {
-    /** The `$exception` event `error` becomes, caught in `before_send` and dropped there. */
-    async function event(error: Error) {
-      let sent: ReturnType<ReturnType<typeof exceptionScrubber>> = null;
-      const posthog = new PostHog('phc_test', {
-        fetch: () => Promise.reject(new Error('tests send nothing')),
-        before_send: (e) => {
-          sent = exceptionScrubber(APP_ROOT)(e);
-          return null;
-        },
-      });
-      constructed.mockReturnValueOnce({
-        ...client,
-        captureException: posthog.captureException.bind(posthog),
-      });
-      expect(packaged().captureException(error, { source: 'ipc' })).toBe(true);
-      await vi.waitFor(() => expect(sent).not.toBeNull());
-      await posthog.shutdown();
-      return JSON.stringify(sent);
-    }
-
-    describe('in an app started from the desktop', () => {
-      const { argv } = process;
-      beforeEach(() => {
-        // As launchd and a desktop entry start it: at the root, with no script argument.
-        vi.spyOn(process, 'cwd').mockReturnValue('/');
-        process.argv = [process.execPath];
-      });
-      afterEach(() => {
-        vi.mocked(process.cwd).mockRestore();
-        process.argv = argv;
-      });
-
-      it.each([
-        ['macOS', '/Users/bob/Secret Apps/Dash.app/Contents/Resources'],
-        ['macOS, with a parenthesis', '/Secret Apps (old)/Dash.app/Contents/Resources'],
-        ['Linux', '/opt/Secret Apps/dash/resources'],
-      ])('says nothing of where Dash is installed: %s', async (_os, resources) => {
-        const error = new Error('boom');
-        const file = `${resources}/app.asar/dist/main/main/git.js`;
-        error.stack = [
-          'Error: boom',
-          `    at checkout (${file}:1:2)`,
-          `    at ${file}:3:4`,
-          `    at async file://${encodeURI(file)}:5:6`,
-          '    at SecretWatcher (/srv/Secret Plan/x.js:1:2)',
-          '    at emit (node:events:518:28)',
-        ].join('\n');
-        const { $exception_list: list } = JSON.parse(await event(error)).properties;
-        const frames: { filename: string; lineno: number }[] = list[0].stacktrace.frames;
-        expect(JSON.stringify(list)).not.toMatch(/ecret|bob|resources/i);
-        expect(frames.map(({ filename, lineno }) => `${filename}:${lineno}`)).toEqual([
-          'node:events:518',
-          'app:/dist/main/main/git.js:5',
-          'app:/dist/main/main/git.js:3',
-          'app:/dist/main/main/git.js:1',
-        ]);
-      });
-    });
-
-    const DASH_FRAME =
-      '    at checkout (/Applications/Dash.app/Contents/Resources/app.asar/dist/main/main/git.js:1:2)';
-    /** `error` as thrown in the installed app. */
-    const thrown = (error: Error) =>
-      Object.assign(error, { stack: `Error: ${error.message}\n${DASH_FRAME}` });
-
-    /** The person's own script, there for posthog-node to read. */
-    const script = () => {
-      const file = path.join(env.userData, 'secret-hook.js');
-      writeFileSync(file, "const secretKey = 1;\nthrow new Error('x');\n");
-      return file;
-    };
-
-    /** What git prints when a hook of the person's crashes, and names in its own lines. */
-    const gitsWords = () =>
-      [
-        "fatal: invalid reference: 'secret-plan'",
-        'error: bad object at secret-plan',
-        `    at secretStep (${script()}:2:7)`,
-        '    at SecretWatcher.emit (node:events:518:28)',
-      ].join('\n');
-
-    it.each(['CommandError', 'RemoteError', 'MissingCommitError'])(
-      "sends none of git's words from a %s, itself or a cause",
-      async (name) => {
-        const git = () => Object.assign(thrown(new Error(gitsWords())), { name });
-        const wrapped = Object.assign(thrown(new Error('Could not switch')), { cause: git() });
-        for (const sent of [await event(git()), await event(wrapped)]) {
-          expect(sent).not.toMatch(/secret/i);
-          expect(sent).toContain(name);
-          expect(sent).toContain('app:/dist/main/main/git.js');
-        }
+  it('sends none of what a newer posthog-node may add to how an error was caught', () => {
+    const mechanism = { type: 'generic', handled: true, synthetic: false };
+    const event = beforeSend(APP_ROOT)({
+      event: '$exception',
+      distinctId: 'x',
+      properties: {
+        source: 'ipc',
+        $exception_list: [
+          { type: 'Error', value: 'ipc', mechanism: { ...mechanism, data: { cwd: '/Users/me' } } },
+        ],
       },
-    );
-
-    it("sends no stack it can't tell the message from", async () => {
-      const git = thrown(new CommandError(gitsWords()));
-      git.message = 'reworded';
-      expect(await event(git)).not.toMatch(/secret/i);
     });
-
-    it("keeps a dev checkout's own frames, and none from beside or inside it", async () => {
-      const error = new Error('boom');
-      const frame = (...file: string[]) => `    at run (${path.join(APP_ROOT, ...file)}:1:2)`;
-      error.stack = [
-        'Error: boom',
-        frame('dist', 'main', 'main', 'git.js'),
-        frame('node_modules', 'zod', 'index.js'),
-        frame('..', 'dash-secret', 'dist', 'main', 'x.js'),
-        frame('..', 'secret', 'x.js'),
-        frame('.claude', 'worktrees', 'secret', 'dist', 'x.js'),
-      ].join('\n');
-      const sent = await event(error);
-      expect(sent).toContain('"app:/dist/main/main/git.js"');
-      expect(sent).toContain('"app:/node_modules/zod/index.js"');
-      expect(sent).not.toMatch(/secret/i);
-    });
-
-    it("sends none of the person's source, whatever error a frame in it came with", async () => {
-      const error = thrown(new Error('boom'));
-      error.stack += `\n    at secretStep (${script()}:2:7)`;
-      const sent = await event(error);
-      expect(sent).toContain('boom');
-      expect(sent).toContain('app:/dist/main/main/git.js');
-      expect(sent).not.toMatch(/secret/i);
-    });
+    expect(event!.properties!.$exception_list[0].mechanism).toEqual(mechanism);
   });
 
   it('counts an IPC failure by channel and code only', () => {
@@ -552,7 +744,50 @@ describe('app_update_installed', () => {
   });
 });
 
+describe('how the last run ended', () => {
+  /** What a launch says of the run before it. */
+  const launch = () => {
+    captured.mockClear();
+    const telemetry = service();
+    telemetry.initialize();
+    const said = captured.mock.calls
+      .map(([m]) => m as { event: string; properties: Record<string, unknown> })
+      .find((m) => m.event === 'app_ended_uncleanly');
+    return { telemetry, said: said && said.properties };
+  };
+
+  it('is said by the next launch, once, unless its quit ended', async () => {
+    writeConfig(true);
+    expect(launch().said).toBeUndefined();
+    // The run above never quit.
+    const second = launch();
+    expect(second.said).toMatchObject({ phase: 'running', from_version: '0.0.0' });
+    second.telemetry.noteQuitting();
+    const third = launch();
+    expect(third.said).toMatchObject({ phase: 'quitting' });
+    third.telemetry.noteQuitting();
+    await third.telemetry.shutdown();
+    expect(launch().said).toBeUndefined();
+  });
+
+  it('is kept while telemetry is off, and not said', async () => {
+    writeConfig(false);
+    launch();
+    const { telemetry, said } = launch();
+    expect(said).toBeUndefined();
+    await telemetry.shutdown();
+    expect(configOnDisk().run).toBe('clean');
+  });
+});
+
 describe('daily usage', () => {
+  it('says the day of a daily-active, and nothing of where the person is', () => {
+    start(true);
+    const { properties } = sent('daily_active_user')[0]!;
+    expect(properties).toHaveProperty('date');
+    expect(properties).not.toHaveProperty('timezone');
+  });
+
   const sent = (event: string) =>
     captured.mock.calls
       .map((c) => c[0] as { event: string; properties: Record<string, unknown> })

@@ -1,4 +1,5 @@
 import { IpcError } from '@main/utils/errors';
+import { ExpectedError } from '@shared/caught';
 
 /** A task session lifecycle operation, as `sessionOps` orders them. */
 export type SessionOpKind = 'start' | 'stop' | 'remove' | 'restart' | 'files';
@@ -14,7 +15,7 @@ interface Op<S> {
 const noop = () => {};
 
 /** A start that ran past its deadline (sessionOps' `startDeadlineMs`). */
-export class StartDeadlineError extends Error {
+export class StartDeadlineError extends ExpectedError {
   constructor(ms: number) {
     super(`The session start took longer than ${Math.round(ms / 1000)} s`);
     this.name = 'StartDeadlineError';

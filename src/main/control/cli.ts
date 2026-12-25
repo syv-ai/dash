@@ -1,4 +1,5 @@
 import type { Project } from '@shared/types';
+import { ExpectedError } from '@shared/caught';
 import type { Caller } from '@main/utils/callers';
 import { ControlError, type CapabilityListing, type Registry, type StreamSink } from './registry';
 import { projectAtPath, resolveFrom } from '@main/utils/projectPaths';
@@ -108,7 +109,7 @@ export function helpText(c: CapabilityListing): string {
   return lines.join('\n');
 }
 
-class UsageError extends Error {}
+class UsageError extends ExpectedError {}
 
 /** What `dashctl` needs from the app (capabilities/appDeps.ts `cliDeps`). */
 export interface CliDeps {

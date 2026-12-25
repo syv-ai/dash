@@ -2,6 +2,7 @@ import type { Database, Statement } from 'better-sqlite3';
 import { databaseService } from '@main/db';
 import { parseDbTime } from '@shared/time';
 import type { PrProvider, PrReviewSummary } from '@shared/pr';
+import { ExpectedError } from '@shared/caught';
 
 /** A task's draft summary for a PR: the review's PR-level comment, which
  *  Submit posts and clears. */
@@ -19,7 +20,7 @@ export interface ReviewSummariesRepo {
 }
 
 /** A conditional summary write found it changed since the version it named. */
-export class SummaryConflictError extends Error {
+export class SummaryConflictError extends ExpectedError {
   constructor(readonly current: PrReviewSummary | null) {
     super('the summary changed since it was read');
     this.name = 'SummaryConflictError';

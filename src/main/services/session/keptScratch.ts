@@ -36,6 +36,7 @@ export class ScratchNotKeptError extends IpcError {
     super(
       `${reasonOf(cause)} while setting aside the scratchpad ${tildePath(scratch, os.homedir())}`,
       'UNAVAILABLE',
+      { cause },
     );
     this.name = 'ScratchNotKeptError';
   }

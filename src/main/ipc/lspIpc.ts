@@ -38,10 +38,6 @@ function watchOwner(sender: WebContents): void {
   sender.once('destroyed', () => watchedOwners.delete(id));
 }
 
-function logDropped(channel: string, err: unknown): void {
-  console.warn(`[ipc] ${channel}:`, err instanceof Error ? err.message : err);
-}
-
 export function registerLspIpc(): void {
   implement(lspContract, {
     'lsp:open': (event, args) => {
@@ -54,13 +50,7 @@ export function registerLspIpc(): void {
       worktree,
       servers: languageServers.status(worktree),
     }),
-    'lsp:change': (_event, args) => {
-      try {
-        languageServers.change(args);
-      } catch (err) {
-        logDropped('lsp:change', err);
-      }
-    },
+    'lsp:change': (_event, args) => languageServers.change(args),
     'lsp:close': (_event, { uri }) => languageServers.close(uri),
     'lsp:cancel': (event, { requestId }) => languageServers.cancel(event.sender.id, requestId),
   });

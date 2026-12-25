@@ -13,6 +13,7 @@ import type {
 import type { RemoveWorktreeOptions } from '@main/services/worktree';
 import { leftByTaskToast, leftToast, type LeftBehind } from '@shared/systemHealth';
 import { buildTaskContext, relinkTaskContext } from '@shared/taskContext';
+import { ExpectedError } from '@shared/caught';
 import { databaseService, FolderOccupiedError } from '@main/db';
 import { worktreeService } from '@main/services/worktree';
 import {
@@ -365,7 +366,10 @@ export async function createTask(
     if (opts.startSession) {
       const started = await taskSessionService.start(task.id).catch((err: unknown) => {
         const reason = err instanceof Error ? err.message : String(err);
-        throw new Error(`Task "${name}" was created, but its session did not start: ${reason}`);
+        throw new ExpectedError(
+          `Task "${name}" was created, but its session did not start: ${reason}`,
+          { cause: err },
+        );
       });
       session = 'needsTrust' in started ? 'needs-trust' : 'started';
     }
