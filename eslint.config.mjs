@@ -18,15 +18,28 @@ import {
   linkDoorRule,
 } from './scripts/guard/selectors.mjs';
 import { PRE_ALIAS_BOOT_FILES, throughAliasRule } from './scripts/guard/relativeImports.mjs';
+import { caughtErrorsRule } from './scripts/guard/caughtErrors.mjs';
 import { noPlanRefsRule } from './scripts/guard/planRefs.mjs';
 import { warmReimportsRule } from './scripts/guard/warmReimports.mjs';
 
-const [GUARD, BRIDGE, PLATFORM, LINKS, IMPORTS, COMMENTS, REGEXP, DB] = GUARDED_PLUGINS;
+const [GUARD, BRIDGE, PLATFORM, LINKS, IMPORTS, COMMENTS, REGEXP, DB, FAULTS] = GUARDED_PLUGINS;
 
 // One object: a file under two of its rules may not see the plugin redefined.
 const importsPlugin = {
   rules: { 'through-alias': throughAliasRule, 'warm-reimports': warmReimportsRule },
 };
+
+// They log an error themselves, as each reports it another way than `caught` does
+// (an uncaught one, an IPC channel's, a module's that didn't start) or runs before it can.
+const REPORTING_FILES = [
+  'src/shared/caught.ts',
+  'src/main/entry.ts',
+  'src/main/ipc/implement.ts',
+  'src/main/ipc/instrumentIpc.ts',
+  'src/main/services/telemetry/globalErrorHandler.ts',
+  'src/renderer/main.tsx',
+  'src/renderer/app/boot.ts',
+];
 
 // Motion is calm: every transition and animation takes a motion token
 // (`duration-quick|calm|slow`, `ease-settle|calm`, or `MOTION_MS`/`EASE` from
@@ -154,6 +167,20 @@ export default tseslint.config(
     files: ['src/**/*.{ts,tsx}'],
     plugins: { [COMMENTS]: { rules: { 'no-plan-refs': noPlanRefsRule } } },
     rules: { [`${COMMENTS}/no-plan-refs`]: 'error' },
+  },
+  // A caught error goes through `caught` (src/shared/caught.ts), which tells a
+  // fault from an answer and reports it: a handler neither only logs its error
+  // nor drops a wide block's (caughtErrors.mjs). `console.info` is for a notice.
+  {
+    files: ['src/**/*.{ts,tsx}'],
+    ignores: ['src/**/__tests__/**', 'src/renderer/app/gallery/**'],
+    plugins: { [FAULTS]: { rules: { 'caught-errors': caughtErrorsRule } } },
+    rules: { [`${FAULTS}/caught-errors`]: 'error' },
+  },
+  {
+    files: ['src/**/*.{ts,tsx}'],
+    ignores: ['src/**/__tests__/**', 'src/renderer/app/gallery/**', ...REPORTING_FILES],
+    rules: { 'no-console': ['error', { allow: ['log', 'info', 'debug'] }] },
   },
   // Main sends the renderer events only through broadcast/sendTo, which are
   // typed by MainEvents (@shared/ipc). The selector goes by the literal
