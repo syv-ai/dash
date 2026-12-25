@@ -7,7 +7,7 @@ import { execFile } from 'child_process';
 import { readFile } from 'fs/promises';
 import { promisify } from 'util';
 import { dashTagId, TASK_TAG, taskOfTag } from '@main/utils/taskTag';
-import { SYSTEM_PERL } from './processTree';
+import { stillRunning, SYSTEM_PERL, type ProcRow } from './processTree';
 import type { ProcessTags } from './taskOwnership';
 
 const execFileAsync = promisify(execFile);
@@ -15,6 +15,20 @@ const execFileAsync = promisify(execFile);
 const READ_TIMEOUT_MS = 5_000;
 
 export const NO_TAGS: ProcessTags = { taskOf: new Map(), hidden: new Set() };
+
+/** What `tags`, read while `before` ran, still say of `now`: a process keeps the environment it
+ *  started with, so an answer holds as long as its process and no longer. */
+export function tagsStillOf(
+  { taskOf, hidden }: ProcessTags,
+  before: readonly ProcRow[],
+  now: readonly ProcRow[],
+): ProcessTags {
+  const same = new Set(stillRunning(before, now).map((r) => r.pid));
+  return {
+    taskOf: new Map([...taskOf].filter(([pid]) => same.has(pid))),
+    hidden: new Set([...hidden].filter((pid) => same.has(pid))),
+  };
+}
 
 /**
  * Prints `<pid> <tag>` for each process that carries one, and `<pid> -` for one whose line shows

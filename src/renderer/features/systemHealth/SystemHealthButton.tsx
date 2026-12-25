@@ -23,6 +23,7 @@ import { idleTaskIds, useRuntime } from '@renderer/state/runtime';
 import { memoryColor } from '@renderer/features/usage';
 import { selectTaskById, useProjects } from '@renderer/state/projects';
 import {
+  confirmStop,
   healthLive,
   sleepIdleTasks,
   sleepTaskFromHealth,
@@ -142,9 +143,7 @@ export function HealthPanel({
   );
   const sleepLabel = sleepIdleLabel(idle.size);
   const listed = snapshot ? listedTasks(snapshot.tasks) : [];
-  const anyButton = listed.some(
-    (t) => idle.has(t.taskId) || t.leftRunning.some((p) => !p.detached),
-  );
+  const anyButton = listed.some((t) => idle.has(t.taskId) || t.leftRunning.length > 0);
 
   function openAutoSleep() {
     onOpenSettings();
@@ -213,8 +212,8 @@ export function HealthPanel({
                         <LeftRunningRow
                           key={p.pid}
                           taskId={t.taskId}
+                          taskName={task?.name ?? t.name}
                           process={p}
-                          anyButton={anyButton}
                         />
                       ))}
                     </Fragment>
@@ -254,22 +253,23 @@ function withoutSession({ name, archived }: TaskHealth): string | null {
   return archived ? 'Archived' : 'Not running';
 }
 
-/** A process left running, under its task's row: what it runs, for how long, its memory, and Stop
- *  for one under the task's session. */
+/** A process left running, under its task's row: what it runs, for how long, its memory and Stop,
+ *  which asks first for one that runs on its own. */
 function LeftRunningRow({
   taskId,
+  taskName,
   process,
-  anyButton,
 }: {
   taskId: string;
+  /** Null for a deleted task. */
+  taskName: string | null;
   process: TaskProcess;
-  /** Another row has a button, so the figures line up. */
-  anyButton: boolean;
 }) {
   const [stopping, setStopping] = useState(false);
   const app = appNameOf(process.command);
 
   async function stop() {
+    if (process.detached && !(await confirmStop(taskName, process))) return;
     setStopping(true);
     await stopLeftRunning(taskId, process);
     setStopping(false);
@@ -284,19 +284,15 @@ function LeftRunningRow({
       trailing={
         <>
           <span className="tabular-nums">{formatMemory(process.memoryBytes)}</span>
-          {process.detached ? (
-            anyButton && <span aria-hidden className="size-6" />
-          ) : (
-            <IconButton
-              title="Stop"
-              description="Ends this process and what it runs, but nothing it started detached"
-              size="sm"
-              disabled={stopping}
-              onClick={() => void stop()}
-            >
-              <Square size={12} strokeWidth={1.8} />
-            </IconButton>
-          )}
+          <IconButton
+            title="Stop"
+            description="Ends this process and what it runs, but nothing it started detached"
+            size="sm"
+            disabled={stopping}
+            onClick={() => void stop()}
+          >
+            <Square size={12} strokeWidth={1.8} />
+          </IconButton>
         </>
       }
     >

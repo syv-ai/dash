@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import { create } from 'zustand';
 import { caught } from '@shared/caught';
 import {
+  appNameOf,
   HEALTH_HISTORY_MS,
   HEALTH_HISTORY_POINTS,
   HealthHistory,
@@ -11,7 +12,9 @@ import {
   type SystemHealthSnapshot,
   type TaskProcess,
 } from '@shared/systemHealth';
-import { createWatch, ipc, request, toast, track } from '@renderer/platform';
+import { plural } from '@renderer/lib';
+import { duration } from '@shared/time';
+import { confirm, createWatch, ipc, request, toast, track } from '@renderer/platform';
 import { idleTaskIds, useRuntime } from '@renderer/state/runtime';
 import { useProjects } from '@renderer/state/projects';
 
@@ -100,14 +103,39 @@ export function sleepTaskFromHealth(taskId: string): void {
   track('memory_warning_acted', { source: 'health_row', task_count: 1 });
 }
 
+/** Ask before stopping what runs on its own: nothing tells Docker from a forgotten server but the
+ *  person. */
+export function confirmStop(taskName: string | null, process: TaskProcess): Promise<boolean> {
+  const { command, processCount, ageSec } = process;
+  const app = appNameOf(command);
+  const program = command.split(' ', 1)[0]!.split('/').at(-1)!;
+  const under = processCount - 1;
+  return confirm({
+    title: app ? `Stop the app ${app}?` : `Stop ${program}?`,
+    message: [
+      `${taskName ?? 'A deleted task'} started it ${duration(ageSec * 1000)} ago, and it runs on its own.`,
+      under > 0 && `Stopping it also ends the ${plural(under, 'process', 'processes')} under it.`,
+    ]
+      .filter(Boolean)
+      .join(' '),
+    confirmLabel: 'Stop',
+    focusCancel: true,
+  });
+}
+
 /** End a process a task left running, from its row in the health popover. Main samples
  *  again after, so the row goes with the next snapshot. */
 export async function stopLeftRunning(
   taskId: string,
-  { pid, startedAt }: Pick<TaskProcess, 'pid' | 'startedAt'>,
+  { pid, startedAt, detached }: Pick<TaskProcess, 'pid' | 'startedAt' | 'detached'>,
 ): Promise<void> {
   try {
-    const outcome = await request('systemHealth:stopProcess', { taskId, pid, startedAt });
+    const outcome = await request('systemHealth:stopProcess', {
+      taskId,
+      pid,
+      startedAt,
+      detached,
+    });
     if (outcome.kind === 'already-ended') toast.info('It had already ended');
     if (outcome.kind === 'no-session') {
       toast.info("The task's session isn't running, so nothing was stopped");

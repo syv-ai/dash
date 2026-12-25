@@ -3,6 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { BYTES_PER_GB, type SystemHealthSnapshot, type TaskHealth } from '@shared/systemHealth';
 import { withChannels } from '@renderer/platform/__tests__/helpers/electronApiMock';
+import { confirmQueue } from '@renderer/platform';
 import type { IconButton } from '@renderer/ui/components';
 
 /** The icon buttons a render made: static markup has no clicks. */
@@ -115,8 +116,56 @@ describe('HealthPanel, what tasks left running', () => {
       expect(stops).toHaveLength(2);
       stops[1]!.onClick!({} as never);
       await vi.waitFor(() =>
-        expect(stopProcess.mock.calls).toEqual([[{ taskId: 'one', pid: 7, startedAt: 5 }]]),
+        expect(stopProcess.mock.calls).toEqual([
+          [{ taskId: 'one', pid: 7, startedAt: 5, detached: false }],
+        ]),
       );
+    });
+  });
+
+  describe('the Stop of one that runs on its own', () => {
+    const docker = {
+      ...electron,
+      detached: true,
+      ageSec: 34 * 3600,
+      command: '/Applications/Docker.app/Contents/MacOS/com.docker.backend services',
+    };
+    /** Presses its Stop: what it asks, and what `answer` lets through to main. */
+    const press = async (process: typeof electron, name: string | null, answer: boolean) => {
+      const stopProcess = vi.fn(async () => ({
+        success: true,
+        data: { kind: 'stopped', apart: [] },
+      }));
+      (globalThis as unknown as { window: unknown }).window = {
+        electronAPI: withChannels({ 'systemHealth:stopProcess': stopProcess }),
+      };
+      buttons.length = 0;
+      markup([{ taskId: 'one', name, archived: false, bytes: null, leftRunning: [process] }]);
+      buttons.find((b) => b.title === 'Stop')!.onClick!({} as never);
+      const { title, message, settle, close } = confirmQueue.pending()!;
+      settle({ confirmed: answer, checked: false });
+      close();
+      await new Promise((resolve) => setTimeout(resolve));
+      return { asked: `${title} ${message}`, stopped: stopProcess.mock.calls };
+    };
+    afterEach(() => {
+      delete (globalThis as unknown as { window?: unknown }).window;
+    });
+
+    it('asks first, by the program, its age and what is under it, and stops nothing on a no', async () => {
+      const python = { ...docker, command: '/usr/local/bin/python3 -m http.server' };
+      expect(await press(python, 'Fix login', false)).toEqual({
+        asked:
+          'Stop python3? Fix login started it 34 h ago, and it runs on its own. Stopping it also ends the 3 processes under it.',
+        stopped: [],
+      });
+    });
+
+    it('calls an app an app, and stops it on a yes', async () => {
+      expect(await press({ ...docker, processCount: 1 }, null, true)).toEqual({
+        asked: 'Stop the app Docker? A deleted task started it 34 h ago, and it runs on its own.',
+        stopped: [[{ taskId: 'one', pid: 7, startedAt: 5, detached: true }]],
+      });
     });
   });
 

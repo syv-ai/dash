@@ -6,17 +6,20 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { SupervisorSession } from '@shared/supervisor';
 
 const sessions = vi.hoisted(() => ({ rows: [] as Array<Partial<SupervisorSession>> }));
-vi.mock('electron', () => ({ app: {} }));
+vi.mock('electron', () => ({ app: { getPath: () => '/data/Dash' } }));
 vi.mock('@main/utils/appWindow', () => ({}));
 vi.mock('@main/utils/broadcast', () => ({ broadcast: vi.fn() }));
 vi.mock('@main/utils/devMemoryLog', () => ({ devMemoryLog: {} }));
-vi.mock('@main/services/telemetry', () => ({}));
-vi.mock('@main/db', () => ({ databaseService: { getTask: () => ({ jobId: 'job1' }) } }));
+vi.mock('@main/services/telemetry', () => ({ telemetryService: { capture: vi.fn() } }));
+vi.mock('@main/db', () => ({
+  databaseService: { getTask: () => ({ jobId: 'job1' }), getProject: () => undefined },
+}));
 vi.mock('@main/services/session', () => ({
   isJobRunning: () => true,
   supervisorService: { listAll: async () => sessions.rows, mayRun: () => true },
 }));
 
+import { taskTag } from '@main/utils/taskTag';
 import { listProcesses } from '../processListing';
 import { systemHealthService } from '../SystemHealthService';
 
@@ -112,7 +115,7 @@ afterEach(() => {
 
 async function stopShell() {
   const shell = (await listProcesses()).find((r) => r.pid === pidOf('shell'))!;
-  return systemHealthService.stopProcess({ taskId: 't1', ...shell });
+  return systemHealthService.stopProcess({ taskId: 't1', ...shell, detached: false });
 }
 
 it('ends a real shell and its child that ignores SIGTERM and changes its title, neither the session nor what was started detached', async () => {
@@ -156,4 +159,41 @@ it('ends what a real session left once it is gone, and names what was started de
   });
   expect(alive([pidOf('shell'), pidOf('stubborn')])).toEqual([]);
   expect(alive([pidOf('apart')])).toHaveLength(1);
+}, 15_000);
+
+it('ends a real process that runs on its own in a kernel session of its own, with what is under it, for the task its tag names alone', async () => {
+  sessions.rows = [];
+  // Electron as Node: macOS shows no environment of its own programs, such as Perl.
+  const server = `const { spawn } = require('child_process');
+    if (process.argv[1] === 'start') {
+      const child = spawn(process.execPath, ['-e', process.env.SERVER], { detached: true, stdio: ['ignore', 1, 1] });
+      console.log('server ' + child.pid);
+      child.unref();
+    } else {
+      console.log('under ' + spawn('/bin/sleep', ['60']).pid);
+      setTimeout(() => {}, 60000);
+    }`;
+  const launcher = spawn(process.execPath, ['-e', server, 'start'], {
+    env: {
+      ELECTRON_RUN_AS_NODE: '1',
+      PATH: process.env.PATH,
+      SERVER: server,
+      DASH_TASK: taskTag('/data/Dash', 't1'),
+    },
+    stdio: ['ignore', 'pipe', 'inherit'],
+  });
+  let out = '';
+  launcher.stdout.on('data', (chunk) => {
+    out += String(chunk);
+    for (const [, name, pid] of out.matchAll(/^(\w+) (\d+)\n/gm)) started.set(name!, Number(pid));
+  });
+  await vi.waitFor(() => expect([started.size, launcher.exitCode]).toEqual([2, 0]), 10_000);
+
+  const { startedAt } = (await listProcesses()).find((r) => r.pid === pidOf('server'))!;
+  const stop = (taskId: string) =>
+    systemHealthService.stopProcess({ taskId, pid: pidOf('server'), startedAt, detached: true });
+  await expect(stop('t2')).rejects.toThrow('can no longer tell');
+  expect(alive([pidOf('server'), pidOf('under')])).toHaveLength(2);
+  await expect(stop('t1')).resolves.toEqual({ kind: 'stopped', apart: [] });
+  expect(alive([pidOf('server'), pidOf('under')])).toEqual([]);
 }, 15_000);

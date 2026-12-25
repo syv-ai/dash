@@ -200,6 +200,11 @@ const EVENTS = {
     memory_metric: z.enum(['footprint', 'rss', 'working_set']),
     live_session_count: countBucket,
   }),
+  left_process_stopped: z.strictObject({
+    found: z.enum(['under_session', 'by_tag']),
+    task_state: z.enum(['running', 'asleep', 'archived', 'deleted']),
+    outcome: z.enum(['stopped', 'already_ended', 'failed']),
+  }),
   left_processes_found: z.strictObject({
     count: countBucket,
     tasks: countBucket,

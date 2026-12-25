@@ -118,9 +118,9 @@ describe('stopLeftRunning', () => {
   });
 
   it("asks main to end the task's process, and says nothing when it did", async () => {
-    await store.stopLeftRunning('t1', { pid: 7, startedAt: 5 });
+    await store.stopLeftRunning('t1', { pid: 7, startedAt: 5, detached: false });
     expect(api['systemHealth:stopProcess'].mock.calls).toEqual([
-      [{ taskId: 't1', pid: 7, startedAt: 5 }],
+      [{ taskId: 't1', pid: 7, startedAt: 5, detached: false }],
     ]);
     expect(toast.info).not.toHaveBeenCalled();
     expect(toast.failure).not.toHaveBeenCalled();
@@ -130,7 +130,7 @@ describe('stopLeftRunning', () => {
     api['systemHealth:stopProcess'].mockResolvedValueOnce(
       ok({ kind: 'stopped', apart: [{ pid: 8, command: 'vite' }] }),
     );
-    await store.stopLeftRunning('t1', { pid: 7, startedAt: 5 });
+    await store.stopLeftRunning('t1', { pid: 7, startedAt: 5, detached: false });
     expect(toast.info).toHaveBeenCalledWith(expect.any(String), {
       description:
         'vite (pid 8). It runs in its own session and may be another Claude Code session.',
@@ -140,10 +140,10 @@ describe('stopLeftRunning', () => {
 
   it('says so when it had already ended, when the session does not run, and when it could not be stopped', async () => {
     api['systemHealth:stopProcess'].mockResolvedValueOnce(ok({ kind: 'already-ended' }));
-    await store.stopLeftRunning('t1', { pid: 7, startedAt: 5 });
+    await store.stopLeftRunning('t1', { pid: 7, startedAt: 5, detached: false });
     expect(toast.info).toHaveBeenLastCalledWith('It had already ended');
     api['systemHealth:stopProcess'].mockResolvedValueOnce(ok({ kind: 'no-session' }));
-    await store.stopLeftRunning('t1', { pid: 7, startedAt: 5 });
+    await store.stopLeftRunning('t1', { pid: 7, startedAt: 5, detached: false });
     expect(toast.info).toHaveBeenLastCalledWith(
       "The task's session isn't running, so nothing was stopped",
     );
@@ -152,7 +152,7 @@ describe('stopLeftRunning', () => {
       error: 'no listing',
       code: 'UNAVAILABLE',
     });
-    await store.stopLeftRunning('t1', { pid: 7, startedAt: 5 });
+    await store.stopLeftRunning('t1', { pid: 7, startedAt: 5, detached: false });
     expect(toast.failure).toHaveBeenCalledOnce();
   });
 });

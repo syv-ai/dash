@@ -19,7 +19,7 @@
  * parent links don't, under no session, nothing of Claude Code's and not Dash. Most programs under
  * a session show no tag, and a supervisor that a Dash inside a task started hands that task's to
  * every session, so where both speak the links are right. It is told and shown apart, and counts
- * neither to the figures nor to what ends with the session.
+ * neither to the figures nor to what ends with the session: only the person ends it (Stop).
  */
 import { claudeProcessKind } from '@main/claudeContract/processCommands';
 import { childIndex, descend } from './treeWalk';
@@ -74,11 +74,11 @@ export interface ProcessOwnership {
   below(rootPid: number): ReadonlySet<number>;
   /** What counts to the task with this session; nothing for a session that isn't in the listing. */
   task(sessionPid: number): TaskOwned;
-  /** Which of `roots`, processes the session at `sessionPid` started, may be signalled, with what
-   *  is under them up to the next leader of a kernel session. Never a session Claude Code lists, of
+  /** Which of `roots`, processes the session at `sessionPid` started (null for ones that run on
+   *  their own), may be signalled, with what is under them up to the next leader of a kernel session. Never a session Claude Code lists, of
    *  any kind, a stopped one's pid too, nor its own processes, nor anything under one of those; nor
    *  what this Dash runs under. */
-  endable(roots: Iterable<number>, sessionPid: number): ReadonlySet<number>;
+  endable(roots: Iterable<number>, sessionPid: number | null): ReadonlySet<number>;
   /** What runs apart from `ended`, an answer of `endable`'s, in whole branches: those it stopped
    *  at, and those from `known`, seen apart before. Never a branch that is or holds what
    *  `endable` spares by itself: those are Claude Code's sessions, and no task's to tell of. */
@@ -141,7 +141,7 @@ export function processOwnership(
   const isClaudes = (pid: number): boolean =>
     listedPids.has(pid) || isClaudesOwn(byPid.get(pid)?.command);
   const isSpared = (pid: number): boolean => hosts.has(pid) || isClaudes(pid);
-  const isUnderSpared = (pid: number, sessionPid: number): boolean => {
+  const isUnderSpared = (pid: number, sessionPid: number | null): boolean => {
     const seen = new Set([pid]);
     // Pid 1 is no session, whatever the listing says, and every orphan is under it. Nor does what
     // is under a host count: on Linux that can be `systemd --user`, which orphans go to as well.

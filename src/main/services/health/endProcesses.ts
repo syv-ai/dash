@@ -55,7 +55,8 @@ export interface Ending {
   rows: readonly ProcRow[];
   /** An answer of `endable`'s for `rows`. */
   targets: ReadonlySet<number>;
-  sessionPid: number;
+  /** Null for what runs on its own. */
+  sessionPid: number | null;
   ownershipOf: (rows: readonly ProcRow[]) => ProcessOwnership;
   /** What was read while the session still ran, when that was before `rows`. */
   earlier?: {

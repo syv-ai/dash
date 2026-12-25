@@ -69,6 +69,18 @@ describe('isLeftRunning', () => {
   });
 });
 
+describe('whyLeft', () => {
+  const [a, b] = [1, 2].map((pid) => ({ pid, command: 'x' }));
+  it('sends the person to where what runs on its own can be stopped', () => {
+    expect(whyLeft({ unended: [], apart: [], alone: [a!] })).toBe(
+      'It runs on its own: stop it in System health.',
+    );
+    expect(whyLeft({ unended: [a!], apart: [], alone: [b!] })).toBe(
+      'Dash could not end pid 1. Pid 2 runs on its own: stop it in System health.',
+    );
+  });
+});
+
 describe('appNameOf', () => {
   it.each([
     ['/Applications/Docker.app/Contents/MacOS/com.docker.backend services', 'Docker'],

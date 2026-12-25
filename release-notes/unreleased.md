@@ -15,3 +15,5 @@ Lengths count the text as shown, without inline code's backticks. `releaseNotes.
 
 - **System health:** its popover also shows what a task left running on its own, ten minutes on. Not on Windows.
 - **Sessions:** each idle session restarts once after this update, its conversation kept. Nothing to do.
+- **System health:** Stop ends what a task left running on its own, once you confirm it.
+- **Tasks:** archiving or deleting a task also names what it had left running on its own.

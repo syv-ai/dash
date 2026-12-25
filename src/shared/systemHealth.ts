@@ -227,7 +227,7 @@ export function appNameOf(command: string): string | null {
   return /\/Applications\/([^/]+)\.app\/Contents\//.exec(command)?.[1] ?? null;
 }
 
-/** What came of asking to stop a process a task's session started. */
+/** What came of asking to stop a process a task started. */
 export type StopProcessOutcome =
   /** `apart`: what it had started that Dash doesn't end and that still runs. */
   { kind: 'stopped'; apart: LeftApart[] } | { kind: 'already-ended' } | { kind: 'no-session' };
@@ -248,18 +248,22 @@ export interface LeftBehind {
 }
 
 /** Why processes go on: `unended` ones Dash could not end, `apart` ones it doesn't. No advice to
- *  end an `apart` one: it can be what another task's session runs under. */
+ *  end an `apart` one: it can be what another task's session runs under. An `alone` one the person
+ *  can stop, where Dash still shows it. */
 export function whyLeft({
   unended,
   apart,
+  alone = [],
   checked = true,
 }: {
   unended: readonly LeftApart[];
   apart: readonly LeftApart[];
+  /** What had been running on its own before (`TaskProcess.detached`). */
+  alone?: readonly LeftApart[];
   /** Whether Dash could look for them, and so tried to end any. */
   checked?: boolean;
 }): string {
-  const mixed = unended.length > 0 && apart.length > 0;
+  const mixed = [unended, apart, alone].filter((some) => some.length > 0).length > 1;
   const pids = (some: readonly LeftApart[]) =>
     `${some.length > 1 ? 'pids' : 'pid'} ${some.map((p) => p.pid).join(', ')}`;
   const said: string[] = [];
@@ -273,6 +277,13 @@ export function whyLeft({
       many
         ? `${who} run in their own sessions and may be other Claude Code sessions.`
         : `${who} runs in its own session and may be another Claude Code session.`,
+    );
+  }
+  if (alone.length > 0) {
+    const many = alone.length > 1;
+    const who = mixed ? pids(alone).replace('p', 'P') : many ? 'They' : 'It';
+    said.push(
+      `${who} ${many ? 'run on their' : 'runs on its'} own: stop ${many ? 'them' : 'it'} in System health.`,
     );
   }
   if (!checked) said.push('Dash could not check what still runs.');
