@@ -217,12 +217,13 @@ async function mergeInto(from: string, into: string, links: ScratchMove): Promis
       if (PARTIAL_NAME.test(entry.name)) continue;
       const source = path.join(from, entry.name);
       const target = path.join(into, entry.name);
-      const bothFolders = entry.isDirectory() && (await statOf(target))?.isDirectory();
       try {
+        await repointJunctions(source, entry, links);
+        // Asked after that walk: the session may make a folder of this name meanwhile.
+        const bothFolders = entry.isDirectory() && (await statOf(target))?.isDirectory();
         if (bothFolders && (await canChange(source)) && (await canChange(target))) {
           await mergeInto(source, target, links);
         } else {
-          await repointJunctions(source, entry, links);
           await move(source, target, links);
         }
       } catch (err) {

@@ -349,6 +349,37 @@ describe("a session's scratch files over a restart", () => {
       expect(path.relative(target, fs.readlinkSync(scratch('app', 'x')))).toBe('');
     });
 
+    it('put a link in place where its rename is refused', async () => {
+      fs.symlinkSync(scratch('notes'), scratch('plans'), 'junction');
+      const rename = fs.promises.rename;
+      vi.spyOn(fs.promises, 'rename').mockImplementation(async (from, to) => {
+        if (String(from).endsWith('.dash-partial') && path.basename(String(to)) === 'plans') {
+          throw new Error('refused');
+        }
+        return rename(from, to);
+      });
+      await restart();
+      await delivered();
+      expect(read(scratch('plans', 'plan.md'))).toBe('step one');
+      expect(fs.readdirSync(scratch()).sort()).toEqual(['handoff.md', 'notes', 'plans']);
+    });
+
+    it('join a folder the session made while they were looked through', async () => {
+      write(scratch('app', 'index.js'), '');
+      const readdir = fs.promises.readdir as (...args: unknown[]) => Promise<unknown>;
+      vi.spyOn(fs.promises, 'readdir').mockImplementation((async (...args: unknown[]) => {
+        const from = String(args[0]);
+        if (from.startsWith(m.userData) && path.basename(from) === 'app') {
+          write(scratch('app', 'new.md'), '');
+        }
+        return readdir(...args);
+      }) as never);
+      await restart();
+      await delivered();
+      expect(fs.readdirSync(scratch()).sort()).toEqual(['app', 'handoff.md', 'notes']);
+      expect(fs.readdirSync(scratch('app')).sort()).toEqual(['index.js', 'new.md']);
+    });
+
     it('drop a link Dash quit before it put in place', async () => {
       write(kept('1-aaaaaaaa', 'app', 'a.md'), '');
       const half = kept('1-aaaaaaaa', 'app', 'x.0123abcd.dash-partial');
