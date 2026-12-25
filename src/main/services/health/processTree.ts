@@ -214,7 +214,11 @@ export function taskProcesses(
   rows: readonly ProcRow[],
   { owned, detached }: { owned?: TaskOwned; detached?: Detached },
   bytesByPid: ReadonlyMap<number, number>,
-  { now, flag }: { now: number; flag: boolean },
+  {
+    now,
+    flag,
+    endCountOf,
+  }: { now: number; flag: boolean; endCountOf: (top: number, isDetached: boolean) => number },
 ): TaskProcess[] {
   const held = rows.filter((r) => owned?.pids.has(r.pid) || detached?.pids.has(r.pid));
   const children = childIndex(held);
@@ -255,6 +259,7 @@ export function taskProcesses(
         ageSec,
         memoryBytes,
         processCount: tree.size,
+        endCount: endCountOf(pid, isDetached),
         detached: isDetached,
         leftRunning:
           (flag || isDetached) &&

@@ -22,10 +22,10 @@ const HEAVIEST_PROCESSES = 5;
 /** The processes an answer lists for a task: its heaviest, and any other left running. */
 export function shownProcesses(
   processes: readonly TaskProcess[],
-): Omit<TaskProcess, 'startedAt' | 'program'>[] {
+): Omit<TaskProcess, 'startedAt' | 'program' | 'endCount'>[] {
   return processes
     .filter((p, i) => i < HEAVIEST_PROCESSES || p.leftRunning)
-    .map(({ startedAt: _shownAsAge, program: _shownAsCommand, ...shown }) => shown);
+    .map(({ startedAt: _a, program: _p, endCount: _e, ...shown }) => shown);
 }
 
 const MEMORY_FIELDS =

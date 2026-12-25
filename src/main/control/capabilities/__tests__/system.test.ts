@@ -13,6 +13,7 @@ const proc = (pid: number, over: Partial<TaskProcess> = {}): TaskProcess => ({
   ageSec: 60,
   memoryBytes: BYTES_PER_GB,
   processCount: 9,
+  endCount: 9,
   detached: false,
   leftRunning: false,
   ...over,
@@ -77,7 +78,7 @@ describe('system.get', () => {
     ((await registry.call(caller, 'system.get', {})) as SystemReport).tasks.map((t) => t.taskId);
 
   it('gives a task the whole machine, and only its own and its children’s usage', async () => {
-    // Without `startedAt` and `program`: `ageSec` and `command` say them.
+    // Without what only the popover needs.
     const shown = {
       pid: 4711,
       command: 'electron .',

@@ -70,6 +70,14 @@ describe('isLeftRunning', () => {
 
 describe('whyLeft', () => {
   const [a, b] = [1, 2].map((pid) => ({ pid, command: 'x' }));
+  it('says that an app was only asked to quit', () => {
+    expect(whyLeft({ unended: [], open: [a!], apart: [] })).toBe(
+      'It was asked to quit and is still running.',
+    );
+    expect(whyLeft({ unended: [a!], open: [b!], apart: [] })).toBe(
+      'Dash could not end pid 1. Pid 2 was asked to quit and is still running.',
+    );
+  });
   it('sends the person to where what runs on its own can be stopped', () => {
     expect(whyLeft({ unended: [], apart: [], alone: [a!] })).toBe(
       'It runs on its own: stop it in System health.',

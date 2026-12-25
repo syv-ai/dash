@@ -82,6 +82,7 @@ describe('buildSystemReport', () => {
               ageSec: 700,
               memoryBytes: 501,
               processCount: 2,
+              endCount: 2,
               detached: false,
               leftRunning: false,
             },
@@ -186,20 +187,23 @@ describe('what runs on its own', () => {
     ...rows,
     { pid: 400, ppid: 1, rssKb: 0, command: 'python serve.py', startedAt: NOW - 600 * 1000 },
     { pid: 401, ppid: 400, rssKb: 0, command: 'python', startedAt: NOW - 1000 },
+    { pid: 402, ppid: 400, rssKb: 0, command: 'zsh', startedAt: NOW - 1000 },
+    { pid: 403, ppid: 402, rssKb: 0, command: 'vim', startedAt: NOW - 1000 },
     { pid: 500, ppid: 1, rssKb: 0, command: 'node watch.js', startedAt: NOW - 599 * 1000 },
-  ].map((r): ProcRow => ({ ...r, leadsSession: false }));
+    // 402 is a terminal's shell.
+  ].map((r): ProcRow => ({ ...r, leadsSession: r.pid === 402 }));
   const bytes = new Map([...bytesByPid, [400, 7], [401, 2], [500, 9_000]]);
-  const old = { tops: [400], pids: new Set([400, 401]) };
+  const old = { tops: [400], pids: new Set([400, 401, 402, 403]) };
   const young = { tops: [500], pids: new Set([500]) };
   const label = (taskId: string, archived = false) => ({ taskId, name: taskId, archived });
 
-  it("is told with its own size, and is in neither the task's figure nor Dash's", () => {
+  it("is told with its own size and how much of it Stop ends, and is in neither the task's figure nor Dash's", () => {
     const got = report(listing, 1_000, bytes, [{ ...label('a'), ...old }]);
     expect(got.dashBytes).toBe(report(rows).dashBytes);
     expect(got.tasks[0]).toMatchObject({ taskId: 'a', memoryBytes: 531 });
     expect(got.tasks[0]!.processes).toMatchObject([
       { pid: 201, detached: false },
-      { pid: 400, detached: true, leftRunning: true, memoryBytes: 9, processCount: 2 },
+      { pid: 400, detached: true, leftRunning: true, memoryBytes: 9, processCount: 4, endCount: 2 },
     ]);
   });
 

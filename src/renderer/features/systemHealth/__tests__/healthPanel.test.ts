@@ -58,6 +58,7 @@ describe('HealthPanel, what tasks left running', () => {
     ageSec: 37 * 3600,
     memoryBytes: 13 * BYTES_PER_GB,
     processCount: 4,
+    endCount: 4,
     detached: false,
     leftRunning: true,
   };
@@ -161,10 +162,10 @@ describe('HealthPanel, what tasks left running', () => {
     });
 
     it('asks first, by the program, its age and what is under it, and stops nothing on a no', async () => {
-      const python = { ...docker, program: { name: 'python3', isApp: false } };
+      const python = { ...docker, program: { name: 'python3', isApp: false }, endCount: 3 };
       expect(await press(python, { name: 'Fix login' }, false)).toEqual({
         asked:
-          'Stop python3? Fix login started it 34 h ago, and it runs on its own. Stopping it also ends the 3 processes under it.',
+          'Stop python3? Fix login started it 34 h ago, and it runs on its own. Stopping it also ends the 2 processes under it.',
         stopped: [],
       });
     });
@@ -176,7 +177,7 @@ describe('HealthPanel, what tasks left running', () => {
     });
 
     it('calls an app an app, and stops it on a yes', async () => {
-      expect(await press({ ...docker, processCount: 1 }, { name: null }, true)).toEqual({
+      expect(await press({ ...docker, endCount: 1 }, { name: null }, true)).toEqual({
         asked: 'Stop the app Docker? A deleted task started it 34 h ago, and it runs on its own.',
         stopped: [[{ taskId: 'one', pid: 7, startedAt: 5, detached: true }]],
       });

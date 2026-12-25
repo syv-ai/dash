@@ -670,6 +670,52 @@ describe.each(['darwin', 'linux'] as const)('SystemHealthService on %s', (os) =>
         expect(counted()).toMatchObject([{ outcome: 'failed' }]);
       });
 
+      it('refuses one that a session in a terminal runs under, before it signals any', async () => {
+        list(...listing.ps!.split('\n'), '302 300 2048 20:00 zsh', '303 302 2048 20:00 claude');
+        // The terminal's shell leads a kernel session, so it would not be signalled itself.
+        listing.leaders.add(302);
+        supervisor.now = [...supervisor.now!, { kind: 'interactive', pid: 303 }];
+        await expect(stopAlone()).rejects.toThrow('A Claude Code session runs under this');
+        expect(sent).toEqual([]);
+      });
+
+      describe('that is, or runs, an app', () => {
+        const APP = '/Applications/Docker.app/Contents/MacOS/com.docker.backend';
+        const pids = (signal: string) => sent.filter(([, s]) => s === signal).map(([pid]) => pid);
+
+        it('asks it to quit, and says so when it goes on', async () => {
+          list(...SESSION, `300 1 2048 20:00 ${APP}`, '301 300 2048 20:00 helper');
+          stubborn = new Set([300, 301]);
+          expect(await outcome(stopAlone())).toEqual({
+            kind: 'still-running',
+            left: {
+              processes: [{ pid: 300, command: APP }],
+              reason: 'It was asked to quit and is still running.',
+            },
+          });
+          expect(sent).toEqual([
+            [301, 'SIGTERM'],
+            [300, 'SIGTERM'],
+          ]);
+          expect(counted()).toMatchObject([{ outcome: 'failed' }]);
+        });
+
+        it('kills what started it, and what it had started not even once it has quit', async () => {
+          list(
+            ...SESSION,
+            '300 1 2048 20:00 node run.js',
+            `301 300 2048 20:00 ${APP}`,
+            '302 301 2048 20:00 helper',
+          );
+          stubborn = new Set([300, 302]);
+          expect(await outcome(stopAlone())).toMatchObject({
+            kind: 'still-running',
+            left: { processes: [{ pid: 302 }] },
+          });
+          expect(pids('SIGKILL')).toEqual([300]);
+        });
+      });
+
       it('takes one for ended whose pid another program got while the tags were read', async () => {
         listing.duringTags = () =>
           list(

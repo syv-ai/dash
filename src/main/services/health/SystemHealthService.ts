@@ -336,16 +336,18 @@ const shown = (rows: readonly ProcRow[]): LeftApart[] =>
 
 function leftBehind(left: {
   failed: readonly ProcRow[];
+  open?: readonly ProcRow[];
   apart: readonly ProcRow[];
   alone?: readonly ProcRow[];
   checked: boolean;
 }): LeftBehind {
   const unended = shown(left.failed);
+  const open = shown(left.open ?? []);
   const apart = shown(left.apart);
   const alone = shown(left.alone ?? []);
   return {
-    processes: [...unended, ...apart, ...alone],
-    reason: whyLeft({ unended, apart, alone, checked: left.checked }),
+    processes: [...unended, ...open, ...apart, ...alone],
+    reason: whyLeft({ unended, open, apart, alone, checked: left.checked }),
   };
 }
 
@@ -373,10 +375,11 @@ async function endOne(ending: Omit<Ending, 'earlier'>): Promise<StopProcessOutco
     );
   }
   const left = await endProcesses(ending);
+  const behind = leftBehind({ ...left, checked: true });
   if (left.failed.length > 0) {
-    const behind = leftBehind({ ...left, checked: true });
     throw new IpcError(leftText(behind, { commandChars: TOAST_COMMAND_CHARS }), 'UNAVAILABLE');
   }
+  if (left.open.length > 0) return { kind: 'still-running', left: behind };
   return { kind: 'stopped', apart: shown(left.apart) };
 }
 
@@ -585,6 +588,12 @@ class SystemHealthServiceImpl {
       if (!own?.tops.includes(pid)) {
         throw new IpcError(
           'Dash can no longer tell that this task started it, so it was left running',
+          'CONFLICT',
+        );
+      }
+      if (ownership.holdsSession(pid)) {
+        throw new IpcError(
+          'A Claude Code session runs under this and would end with it, so it was left running',
           'CONFLICT',
         );
       }

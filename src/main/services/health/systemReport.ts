@@ -90,6 +90,8 @@ function tasksWithProcesses(
     return taskProcesses(rows, { owned, detached: alone.get(taskId) }, bytesByPid, {
       now: at,
       flag: flagsProcesses,
+      endCountOf: (top, isDetached) =>
+        ownership.endable([top], isDetached ? null : (pid ?? null)).size,
     });
   };
   return [

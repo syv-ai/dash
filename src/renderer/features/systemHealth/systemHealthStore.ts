@@ -106,9 +106,9 @@ export function sleepTaskFromHealth(taskId: string): void {
  *  person. */
 export function confirmStop(
   task: { name: string | null; hasSession: boolean },
-  { program, processCount, ageSec }: TaskProcess,
+  { program, endCount, ageSec }: TaskProcess,
 ): Promise<boolean> {
-  const under = processCount - 1;
+  const under = endCount - 1;
   const use = task.hasSession ? 'its session may still be using it' : 'it runs on its own';
   return confirm({
     title: `Stop ${program.isApp ? 'the app ' : ''}${program.name}?`,
@@ -139,6 +139,9 @@ export async function stopLeftRunning(
     if (outcome.kind === 'already-ended') toast.info('It had already ended');
     if (outcome.kind === 'no-session') {
       toast.info("The task's session isn't running, so nothing was stopped");
+    }
+    if (outcome.kind === 'still-running') {
+      toast.info('Asked to quit, but still running', leftToast(outcome.left));
     }
     if (outcome.kind === 'stopped' && outcome.apart.length > 0) {
       const { apart } = outcome;

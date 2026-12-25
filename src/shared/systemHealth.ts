@@ -210,6 +210,8 @@ export interface TaskProcess {
   /** The whole subtree's memory. */
   memoryBytes: number;
   processCount: number;
+  /** How many of them Stop ends: it spares Claude Code's own, and what leads a kernel session. */
+  endCount: number;
   /** No session is above it any more: the command that started it ended, or the session did. Not
    *  in the task's memory. A session restarted in place may still be using it, as it goes on
    *  waiting for the background commands it had. */
@@ -236,7 +238,11 @@ export function isLeftRunning(
 /** What came of asking to stop a process a task started. */
 export type StopProcessOutcome =
   /** `apart`: what it had started that Dash doesn't end and that still runs. */
-  { kind: 'stopped'; apart: LeftApart[] } | { kind: 'already-ended' } | { kind: 'no-session' };
+  | { kind: 'stopped'; apart: LeftApart[] }
+  /** An app that was asked to quit hasn't, and what else goes on. */
+  | { kind: 'still-running'; left: LeftBehind }
+  | { kind: 'already-ended' }
+  | { kind: 'no-session' };
 
 /** A process a task started that Dash left running. */
 export interface LeftApart {
@@ -253,28 +259,38 @@ export interface LeftBehind {
   reason: string;
 }
 
-/** Why processes go on: `unended` ones Dash could not end, `apart` ones it doesn't. No advice to
+/** Why processes go on: `unended` ones Dash could not end, `open` apps it only asks, `apart` ones
+ *  it doesn't end. No advice to
  *  end an `apart` one: it can be what another task's session runs under. An `alone` one the person
  *  can stop, where Dash still shows it. */
 export function whyLeft({
   unended,
+  open = [],
   apart,
   alone = [],
   checked = true,
 }: {
   unended: readonly LeftApart[];
+  open?: readonly LeftApart[];
   apart: readonly LeftApart[];
   /** What had been running on its own before (`TaskProcess.detached`). */
   alone?: readonly LeftApart[];
   /** Whether Dash could look for them, and so tried to end any. */
   checked?: boolean;
 }): string {
-  const mixed = [unended, apart, alone].filter((some) => some.length > 0).length > 1;
+  const mixed = [unended, open, apart, alone].filter((some) => some.length > 0).length > 1;
   const pids = (some: readonly LeftApart[]) =>
     `${some.length > 1 ? 'pids' : 'pid'} ${some.map((p) => p.pid).join(', ')}`;
   const said: string[] = [];
   if (checked && unended.length > 0) {
     said.push(`Dash could not end ${mixed ? pids(unended) : unended.length > 1 ? 'them' : 'it'}.`);
+  }
+  if (open.length > 0) {
+    const many = open.length > 1;
+    const who = mixed ? pids(open).replace('p', 'P') : many ? 'They' : 'It';
+    said.push(
+      `${who} ${many ? 'were' : 'was'} asked to quit and ${many ? 'are' : 'is'} still running.`,
+    );
   }
   if (apart.length > 0) {
     const many = apart.length > 1;
