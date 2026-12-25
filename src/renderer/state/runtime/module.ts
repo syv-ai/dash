@@ -1,17 +1,17 @@
 import { caught } from '@shared/caught';
 import type { ActivityInfo } from '@shared/activity';
 import type { ClaudeBilling } from '@shared/claudeBilling';
-import type { UsageLimitHit } from '@shared/rateLimits';
+import type { RateLimits, UsageLimitHit } from '@shared/rateLimits';
 import type { StatusLineData } from '@shared/statusLine';
 import { bus, ipc, snapshot, type InitScope, type StoreModule } from '@renderer/platform';
-import { mergeRateLimits, withLimitHit } from '@shared/rateLimits';
+import { withLimitHit } from '@shared/rateLimits';
 import { replaceEqualDeep } from '@renderer/lib';
 import { useProjects } from '@renderer/state/projects';
 import { useSettings } from '@renderer/state/settings';
 import { emptyTracker, observeActivity } from './activityTransitions';
 import { readClaudeCli } from './claudeCli';
 import { limitPaces, recordLimits } from './pace';
-import { useRuntime } from './runtimeStore';
+import { useRuntime, type RuntimeState } from './runtimeStore';
 
 /** The tasks an activity push moved: `finished` a turn, `started` one (`observeActivity`). */
 export interface ActivityTransitions {
@@ -68,10 +68,23 @@ function followActivity({ add }: InitScope): void {
   }, snapshotFailed('pty:activity'));
 }
 
+/** The limits read at `now`, with all the store derives from them. */
+function limitsRead(s: RuntimeState, limits: RateLimits | undefined, now: number) {
+  const rateLimits = replaceEqualDeep(s.rateLimits, limits);
+  const limitHistories = rateLimits
+    ? recordLimits(s.limitHistories, rateLimits, now)
+    : s.limitHistories;
+  return {
+    rateLimits,
+    limitHistories,
+    paces: replaceEqualDeep(s.paces, limitPaces(limitHistories, rateLimits ?? {})),
+    shownLimits: replaceEqualDeep(s.shownLimits, withLimitHit(rateLimits, s.usageLimit, now)),
+  };
+}
+
 // Stale entries go with ContextUsageService.unregister() on PTY exit.
 function followStatusLines({ add }: InitScope): void {
-  const receive = (data: Record<string, StatusLineData>) => {
-    const now = Date.now();
+  const receive = (data: Record<string, StatusLineData>) =>
     set((s) => {
       const statusLine = replaceEqualDeep(s.statusLine, data);
       const contextUsage = replaceEqualDeep(
@@ -82,20 +95,19 @@ function followStatusLines({ add }: InitScope): void {
           ),
         ),
       );
-      const rateLimits = replaceEqualDeep(s.rateLimits, mergeRateLimits(statusLine, now));
-      const limitHistories = rateLimits
-        ? recordLimits(s.limitHistories, rateLimits, now)
-        : s.limitHistories;
-      const paces = replaceEqualDeep(s.paces, limitPaces(limitHistories, rateLimits ?? {}));
-      const shownLimits = replaceEqualDeep(
-        s.shownLimits,
-        withLimitHit(rateLimits, s.usageLimit, now),
-      );
-      return { statusLine, contextUsage, rateLimits, shownLimits, limitHistories, paces };
+      // Main sends the limits only as they change: the pace slows by the
+      // readings that stay the same.
+      return { statusLine, contextUsage, ...limitsRead(s, s.rateLimits, Date.now()) };
     });
-  };
   add(bus.on('pty:statusLine', receive));
   void snapshot('pty:statusLine').then(receive, snapshotFailed('pty:statusLine'));
+}
+
+function followRateLimits({ add }: InitScope): void {
+  const receive = (limits: RateLimits | null) =>
+    set((s) => limitsRead(s, limits ?? undefined, Date.now()));
+  add(bus.on('usage:rateLimits', receive));
+  void snapshot('usage:rateLimits').then(receive, snapshotFailed('usage:rateLimits'));
 }
 
 function followBilling({ add }: InitScope): void {
@@ -156,6 +168,7 @@ export const runtimeModule: StoreModule = {
   init(scope) {
     followActivity(scope);
     followStatusLines(scope);
+    followRateLimits(scope);
     followBilling(scope);
     followUsageLimit(scope);
     followRemoteControl(scope);

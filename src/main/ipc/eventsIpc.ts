@@ -3,7 +3,7 @@ import { eventsContract } from '@shared/ipc/contracts';
 import { implement } from './implement';
 import { activityMonitor, supervisorService } from '@main/services/session';
 import { claudeBillingService, contextUsageService } from '@main/services/claude';
-import { usageLimitService } from '@main/services/usage';
+import { limitReadingsService, usageLimitService } from '@main/services/usage';
 import { autoUpdateService } from '@main/services/appUpdate';
 import { claudeUpdateService } from '@main/services/claude/update';
 
@@ -13,6 +13,7 @@ const SNAPSHOTS = {
   'pty:statusLine': () => contextUsageService.getAllStatusLine(),
   'claude:billing': () => claudeBillingService.getAll(),
   'usage:limit': () => usageLimitService.get(),
+  'usage:rateLimits': () => limitReadingsService.get(),
   'session:list': () => supervisorService.getSessions(),
   'autoUpdate:status': () => autoUpdateService.getStatus(),
   'claudeUpdate:state': () => claudeUpdateService.getState(),

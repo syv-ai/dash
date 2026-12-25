@@ -20,7 +20,7 @@ export interface RuntimeState {
   billing: Record<string, ClaudeBilling>;
   /** Each live session's context, from its status line, by task id. */
   contextUsage: Record<string, ContextUsage>;
-  /** The account's limits, merged across the sessions' status lines (`mergeRateLimits`). */
+  /** The account's limits, as main reads them from the sessions' status lines. */
   rateLimits: RateLimits | undefined;
   /** The usage limit the account is at, held in main (UsageLimitService); null when none. */
   usageLimit: UsageLimitHit | null;

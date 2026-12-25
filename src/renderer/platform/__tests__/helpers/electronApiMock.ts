@@ -10,6 +10,7 @@ const EMPTY_SNAPSHOTS: { [K in SnapshotEvent]: MainEvents[K] } = {
   'pty:statusLine': {},
   'claude:billing': {},
   'usage:limit': null,
+  'usage:rateLimits': null,
   'session:list': [],
   'autoUpdate:status': {
     state: 'idle',

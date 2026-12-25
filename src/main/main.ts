@@ -31,7 +31,12 @@ import {
   trackActivity,
 } from '@main/services/session';
 import type { TaskSessionPorts } from '@main/services/session';
-import { limitNotice, logLimitEvent, usageLimitService } from '@main/services/usage';
+import {
+  limitNotice,
+  limitReadingsService,
+  logLimitEvent,
+  usageLimitService,
+} from '@main/services/usage';
 import { ensureOrchestratorTask, setTaskLifecyclePort, taskEvents } from '@main/services/tasks';
 import { appLinkCreatedPrs } from '@main/services/review';
 import { gitPresenceWatcher, startProjectGitWatches } from '@main/services/projects';
@@ -110,6 +115,7 @@ const booted = app.whenReady().then(async () => {
 
   // Start hook server (must be ready before any PTY spawns).
   // Before start: the first hook already reports to session and usage.
+  void limitReadingsService.start(app.getPath('userData'));
   hookServer.connect({
     activity: activityMonitor,
     setTaskInbox,
@@ -117,6 +123,7 @@ const booted = app.whenReady().then(async () => {
     noteToolEnd: appLinkCreatedPrs,
     isHookTarget: (id) => taskSessionService.isHookTarget(id),
     usage: {
+      noteLimits: (sessionId, limits) => limitReadingsService.noteLimits(sessionId, limits),
       noteLimitOver: () => usageLimitService.noteLimitOver(),
       noteRateLimited: (ptyId, text) => usageLimitService.noteRateLimited(ptyId, text),
       limitNotice,

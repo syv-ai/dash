@@ -1,4 +1,4 @@
-import type { RateLimitInfo, RateLimits } from '@shared/rateLimits';
+import { sameWindow, type RateLimitInfo, type RateLimits } from '@shared/rateLimits';
 
 /*
  * Pace, in two parts. The barometer: how fast a usage limit is
@@ -70,8 +70,6 @@ export const MIN_ELAPSED_MS = 15 * MINUTE;
 export const MIN_SPAN_MS = 5 * MINUTE;
 /** A reading this close to the one before it replaces it (bounds the history). */
 export const SAMPLE_GAP_MS = 15_000;
-/** Sessions report the reset time independently; this close is the same window. */
-const SAME_WINDOW_S = 60;
 /** Slower than this (%/h) is not rising. */
 const MIN_RATE = 0.05;
 
@@ -84,7 +82,7 @@ export function recordSample(
 ): LimitHistory {
   const sample = { at: now, pct: info.usedPercentage };
   const last = history?.samples.at(-1);
-  const newWindow = !history || Math.abs(history.resetsAt - info.resetsAt) > SAME_WINDOW_S;
+  const newWindow = !history || !sameWindow(history, info);
   if (newWindow || !last || sample.pct < last.pct) {
     return { resetsAt: info.resetsAt, samples: [sample] };
   }

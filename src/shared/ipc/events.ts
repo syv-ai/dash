@@ -6,7 +6,7 @@ import type { HeldTaskNotice } from '../types';
 import type { PortLivenessUpdate } from '../ports';
 import type { PrRef } from '../pr';
 import type { RemoteControlNotice, RemoteControlState } from '../pty';
-import type { UsageLimitHit } from '../rateLimits';
+import type { RateLimits, UsageLimitHit } from '../rateLimits';
 import type { StatusLineData } from '../statusLine';
 import type { SupervisorSession } from '../supervisor';
 import type { TokenStatsUpdate } from '../tokenStats';
@@ -68,6 +68,8 @@ export interface MainEvents {
   'claude:billing': Record<string, ClaudeBilling>;
   /** The account's usage limit hit, or null; sent on every change. */
   'usage:limit': UsageLimitHit | null;
+  /** What the account has used of its limits, or null; sent on every change (LimitReadingsService). */
+  'usage:rateLimits': RateLimits | null;
   /** News of a task's remote control the person should see. */
   'pty:remoteControlNotice': RemoteControlNotice;
   /** A PTY's remote control state, or null once it has none. */
@@ -120,6 +122,7 @@ export const SNAPSHOT_EVENTS = [
   'pty:statusLine',
   'claude:billing',
   'usage:limit',
+  'usage:rateLimits',
   'session:list',
   'autoUpdate:status',
   'claudeUpdate:state',

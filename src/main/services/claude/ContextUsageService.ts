@@ -1,5 +1,5 @@
 import { broadcast } from '@main/utils/broadcast';
-import type { RateLimits } from '@shared/rateLimits';
+import type { RateLimitInfo, RateLimits } from '@shared/rateLimits';
 import type { ContextUsage, RequestTokens, StatusLineData, SessionCost } from '@shared/statusLine';
 
 const EMIT_DEBOUNCE_MS = 500;
@@ -112,17 +112,35 @@ function contextUsageOf(
   };
 }
 
+/** A limit a status line reports; none without its figure, which would read as an empty window. */
+function limitOf(raw: { used_percentage?: number; resets_at?: number } | undefined) {
+  if (typeof raw?.used_percentage !== 'number') return undefined;
+  const info: RateLimitInfo = {
+    usedPercentage: raw.used_percentage,
+    resetsAt: typeof raw.resets_at === 'number' ? raw.resets_at : 0,
+  };
+  return info;
+}
+
+function rateLimitsOf(raw: RawStatusLinePayload['rate_limits']): RateLimits | undefined {
+  if (!raw || typeof raw !== 'object') return undefined;
+  const fiveHour = limitOf(raw.five_hour);
+  const sevenDay = limitOf(raw.seven_day);
+  return { ...(fiveHour ? { fiveHour } : {}), ...(sevenDay ? { sevenDay } : {}) };
+}
+
 /** Each task's context-window usage and session stats, from its statusLine (/hook/context). */
 
 class ContextUsageServiceImpl {
   private statusLineData = new Map<string, StatusLineData>();
   private emitTimer: ReturnType<typeof setTimeout> | null = null;
 
-  updateFromStatusLine(ptyId: string, data: RawStatusLinePayload): void {
+  /** Takes a session's status line; none of a payload without a context window. */
+  updateFromStatusLine(ptyId: string, data: RawStatusLinePayload): StatusLineData | undefined {
     // Drift in the payload (no context_window, a size that isn't a number) is
     // the contract's to report (statusLineSchema, checked in HookServer).
     const cw = data.context_window;
-    if (!cw) return;
+    if (!cw) return undefined;
 
     const now = Date.now();
     const usage = contextUsageOf(cw);
@@ -140,25 +158,6 @@ class ContextUsageServiceImpl {
       };
     }
 
-    let rateLimits: RateLimits | undefined;
-    if (data.rate_limits && typeof data.rate_limits === 'object') {
-      rateLimits = {};
-      const fh = data.rate_limits.five_hour;
-      if (fh) {
-        rateLimits.fiveHour = {
-          usedPercentage: typeof fh.used_percentage === 'number' ? fh.used_percentage : 0,
-          resetsAt: typeof fh.resets_at === 'number' ? fh.resets_at : 0,
-        };
-      }
-      const sd = data.rate_limits.seven_day;
-      if (sd) {
-        rateLimits.sevenDay = {
-          usedPercentage: typeof sd.used_percentage === 'number' ? sd.used_percentage : 0,
-          resetsAt: typeof sd.resets_at === 'number' ? sd.resets_at : 0,
-        };
-      }
-    }
-
     const modelRaw = data.model;
     const model =
       typeof modelRaw === 'string' ? modelRaw : (modelRaw?.display_name ?? modelRaw?.id);
@@ -166,13 +165,14 @@ class ContextUsageServiceImpl {
     const statusLine: StatusLineData = {
       ...(usage ? { contextUsage: usage } : {}),
       cost,
-      rateLimits,
+      rateLimits: rateLimitsOf(data.rate_limits),
       model: typeof model === 'string' ? model : undefined,
       updatedAt: now,
     };
 
     this.statusLineData.set(ptyId, statusLine);
     this.scheduleEmit();
+    return statusLine;
   }
 
   getAllStatusLine(): Record<string, StatusLineData> {

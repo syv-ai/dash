@@ -323,7 +323,10 @@ class HookServerImpl {
       this.ports.activity.answerElicitation(ptyId, elicitationOf(payload)),
     // The statusLine (context usage): a command hook, as http isn't supported there.
     context: ({ ptyId, payload }) => {
-      contextUsageService.updateFromStatusLine(ptyId, payload);
+      const line = contextUsageService.updateFromStatusLine(ptyId, payload);
+      if (line && typeof payload.session_id === 'string') {
+        void this.ports.usage.noteLimits(payload.session_id, line.rateLimits ?? {});
+      }
       scratchpadWatcher.note(ptyId, payload);
       // The one payload that names the session's Claude Code version.
       if (typeof payload.version === 'string') noteTaskClaudeVersion(ptyId, payload.version);

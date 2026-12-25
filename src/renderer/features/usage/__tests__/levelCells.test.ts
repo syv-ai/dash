@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { mergeRateLimits, resetClock, type RateLimits } from '@shared/rateLimits';
+import { resetClock, type RateLimits } from '@shared/rateLimits';
 import type { ContextUsage } from '@shared/statusLine';
 import { formatTtr } from '@renderer/lib';
 import { levelCells } from '../levels';
@@ -90,21 +90,10 @@ describe('levelCells', () => {
 
   it('reads 0% for a window that has ended with nothing since', () => {
     // A dormant session: its 5-hour window passed its reset, so Claude Code
-    // drops `five_hour` from the status line (and Dash drops an expired one
+    // drops `five_hour` from the status line (and Dash drops an ended one
     // too) while the weekly window still runs.
-    const now = 1_800_000_000_000;
-    const merged = mergeRateLimits(
-      {
-        idle: {
-          rateLimits: {
-            fiveHour: { usedPercentage: 42, resetsAt: now / 1000 - 60 },
-            sevenDay: { usedPercentage: 59, resetsAt: now / 1000 + 3600 },
-          },
-        },
-      },
-      now,
-    );
-    expect(keys({ rateLimits: merged, now })).toEqual([
+    const idle = { sevenDay: { usedPercentage: 59, resetsAt: 0 } };
+    expect(keys({ rateLimits: idle })).toEqual([
       ['session', 20],
       ['fiveHour', 0],
       ['sevenDay', 59],

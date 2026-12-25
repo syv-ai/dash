@@ -68,6 +68,8 @@ export interface HookActivity {
 
 /** The account's usage limit as the hooks report it. */
 export interface HookUsage {
+  /** The limits a session's status line reports, by Claude session id (LimitReadingsService.noteLimits). */
+  noteLimits(sessionId: string, limits: RateLimits): void | Promise<void>;
   /** A limit is over (UsageLimitService.noteLimitOver). */
   noteLimitOver(): void;
   /** A StopFailure said rate_limit: the hit, once per hit; null when it's one already known. */
@@ -139,6 +141,7 @@ export const noopHookPorts = (): HookPorts => ({
   noteToolEnd: none,
   isHookTarget: () => true,
   usage: {
+    noteLimits: none,
     noteLimitOver: none,
     noteRateLimited: () => null,
     limitNotice: () => ({ title: '', body: '' }),

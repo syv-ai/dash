@@ -221,6 +221,19 @@ describe('.claude.json', () => {
     expect(checkClaudeState({ numStartups: 1 })).toEqual([]);
   });
 
+  it('passes a login with or without its organization, and none; reports ids of another shape', () => {
+    for (const oauthAccount of [
+      { accountUuid: 'a', organizationUuid: 'o', seatTier: null },
+      { accountUuid: 'a', organizationUuid: null },
+      null,
+    ]) {
+      expect(checkClaudeState({ oauthAccount })).toEqual([]);
+    }
+    expect(checkClaudeState({ oauthAccount: { accountUuid: 7 } })).toEqual([
+      { kind: 'wrong-type', path: 'oauthAccount.accountUuid' },
+    ]);
+  });
+
   it('reports a trust flag or a projects map of another shape, never naming the folder', () => {
     const projects = {
       '/r': { hasTrustDialogAccepted: 'yes' },

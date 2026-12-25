@@ -43,6 +43,7 @@ describe('HookServer ports', () => {
 
   it('a rate-limit StopFailure sets the error, logs the evidence and tells usage of the hit', async () => {
     const usage: HookPorts['usage'] = {
+      noteLimits: vi.fn(),
       noteLimitOver: vi.fn(),
       noteRateLimited: vi.fn(() => null),
       limitNotice: vi.fn(() => ({ title: '', body: '' })),

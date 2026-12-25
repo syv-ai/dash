@@ -99,12 +99,14 @@ describe('runtimeModule — snapshots', () => {
 
   it('fills each whole-state event from its snapshot on boot', async () => {
     const limit = { kind: 'session', resetsAt: 0 };
+    const rateLimits = { sevenDay: { usedPercentage: 40, resetsAt: 9 } };
     api = makeElectronApiMock({
       'events:snapshot': mockSnapshots({
         'pty:activity': { a: { state: 'busy' } },
         'pty:statusLine': { a: { model: 'Opus', contextUsage: null, updatedAt: 1 } },
         'claude:billing': { a: 'api' },
         'usage:limit': limit,
+        'usage:rateLimits': rateLimits,
       }),
     });
     installWindow(api);
@@ -117,11 +119,13 @@ describe('runtimeModule — snapshots', () => {
     expect(s.statusLine.a?.model).toBe('Opus');
     expect(s.billing).toEqual({ a: 'api' });
     expect(s.usageLimit).toEqual(limit);
+    expect(s.rateLimits).toEqual(rateLimits);
     expect(api['events:snapshot'].mock.calls.map(([channel]) => channel).sort()).toEqual([
       'claude:billing',
       'pty:activity',
       'pty:statusLine',
       'usage:limit',
+      'usage:rateLimits',
     ]);
     cleanup();
   });
@@ -135,7 +139,7 @@ describe('runtimeModule — snapshots', () => {
     const { useRuntime, init } = await freshStores();
     const before = useRuntime.getState();
     const cleanup = runInit(init);
-    await vi.waitFor(() => expect(fault).toHaveBeenCalledTimes(4));
+    await vi.waitFor(() => expect(fault).toHaveBeenCalledTimes(5));
 
     const s = useRuntime.getState();
     expect(s.taskActivity).toBe(before.taskActivity);
@@ -147,6 +151,7 @@ describe('runtimeModule — snapshots', () => {
       '[fault] [runtime.snapshot] pty:activity: the first read failed',
       '[fault] [runtime.snapshot] pty:statusLine: the first read failed',
       '[fault] [runtime.snapshot] usage:limit: the first read failed',
+      '[fault] [runtime.snapshot] usage:rateLimits: the first read failed',
     ]);
     expect(toast.error).not.toHaveBeenCalled();
     cleanup();
@@ -202,6 +207,49 @@ describe('runtimeModule — structural sharing', () => {
   });
 });
 
+describe('runtimeModule — limits', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ now: 1_800_000_000_000 });
+    installWindow(makeElectronApiMock());
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    resetWindow();
+  });
+
+  const weekly = (usedPercentage: number) => ({
+    sevenDay: { usedPercentage, resetsAt: 1_800_000_000 + 90 * 3600 },
+  });
+  const line = (usedPercentage: number) =>
+    ({ a: { rateLimits: weekly(usedPercentage), updatedAt: 1 } }) as never;
+
+  it("shows main's reading, whatever a session's own line says", async () => {
+    const { bus, useRuntime, init } = await freshStores();
+    const cleanup = runInit(init);
+    bus.emit('usage:rateLimits', weekly(2));
+    bus.emit('pty:statusLine', line(81));
+    expect(useRuntime.getState().rateLimits).toEqual(weekly(2));
+    expect(useRuntime.getState().shownLimits).toEqual(weekly(2));
+    bus.emit('usage:rateLimits', null);
+    expect(useRuntime.getState().shownLimits).toBeUndefined();
+    cleanup();
+  });
+
+  it('slows the pace while status lines come and the reading stays the same', async () => {
+    const { bus, useRuntime, init } = await freshStores();
+    const cleanup = runInit(init);
+    const perHour = () => useRuntime.getState().paces.sevenDay?.perHour;
+    bus.emit('usage:rateLimits', weekly(10));
+    vi.advanceTimersByTime(10 * 60_000);
+    bus.emit('usage:rateLimits', weekly(12));
+    expect(perHour()).toBeCloseTo(12);
+    vi.advanceTimersByTime(10 * 60_000);
+    bus.emit('pty:statusLine', line(12));
+    expect(perHour()).toBeCloseTo(6);
+    cleanup();
+  });
+});
+
 describe('runtimeModule — remote control', () => {
   let api: ReturnType<typeof makeElectronApiMock>;
   beforeEach(() => {
@@ -252,6 +300,7 @@ describe('runtimeModule — cleanup', () => {
         'pty:activity',
         'pty:statusLine',
         'usage:limit',
+        'usage:rateLimits',
         'pty:remoteControlChanged',
       ]),
     );
