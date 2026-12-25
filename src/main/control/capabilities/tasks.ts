@@ -56,6 +56,7 @@ import {
   taskModelSchema,
 } from '@shared/schemas/task';
 import { ControlError, defineCapability, type Registry } from '../registry';
+import { forgeNumber } from './fields';
 import { messageHeader, replyAfterMessage } from './transcriptReply';
 import { assertLaunchOptions } from './launchOptionsGate';
 import { callerString } from '@main/utils/callers';
@@ -394,10 +395,7 @@ const linkInputs = {
     .union([z.string(), z.number()])
     .optional()
     .describe("A GitHub issue of the project's repository to link: its number, #number or URL"),
-  workItem: z
-    .number()
-    .int()
-    .positive()
+  workItem: forgeNumber
     .optional()
     .describe(
       'An Azure DevOps work item id to link (the project needs an Azure DevOps connection)',
@@ -438,6 +436,13 @@ async function githubRepoOf(
   return repo;
 }
 
+/** An issue's or PR's number as typed, refused where no forge could have it. */
+function readNumber(typed: string | number): number {
+  const read = forgeNumber.safeParse(Number(typed));
+  if (!read.success) throw new ControlError(400, `${typed} is too large for a number`);
+  return read.data;
+}
+
 /**
  * `123`, `#123` or the issue's URL, which must be of the project's GitHub
  * repository (`githubRepoOf`). A project with no GitHub remote (a plain
@@ -454,7 +459,7 @@ export async function issueNumber(
   }
   const s = String(ref).trim();
   const plain = s.match(/^#?([1-9]\d*)$/);
-  if (plain) return Number(plain[1]);
+  if (plain) return readNumber(plain[1]!);
   const issue = githubIssueRef(s);
   if (!issue) throw new ControlError(400, `${s} is not an issue number or GitHub issue URL`);
   const repo = await githubRepoOf(project, project.path, deps);
@@ -464,7 +469,7 @@ export async function issueNumber(
       `${issue.host}/${issue.slug} is not ${project.name}'s repository (${repo})`,
     );
   }
-  return issue.number;
+  return readNumber(issue.number);
 }
 
 /** `--pr` on tasks.link and tasks.unlink. */
@@ -486,7 +491,7 @@ async function prRefOf(
   }
   const s = String(ref).trim();
   const plain = s.match(/^#?([1-9]\d*)$/);
-  if (plain) return { provider, number: Number(plain[1]) };
+  if (plain) return { provider, number: readNumber(plain[1]!) };
   const repo =
     provider === 'github' ? await githubRepoOf(project, task.path, deps) : project.gitRemote;
   const pr = prOfRemote(s, repo);
@@ -496,7 +501,7 @@ async function prRefOf(
       `${s} is not a PR number or a PR URL of ${project.name}'s repository`,
     );
   }
-  return pr;
+  return { ...pr, number: readNumber(pr.number) };
 }
 
 const reasonOf = (err: unknown) => (err instanceof Error ? err.message : String(err));

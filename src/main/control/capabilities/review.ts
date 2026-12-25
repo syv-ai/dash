@@ -1,6 +1,6 @@
 import { randomUUID } from 'crypto';
 import { z } from 'zod';
-import { caught } from '@shared/caught';
+import { caughtAs } from '@shared/caught';
 import type { DiffComment, DiffCommentAnchor, DiffCommentKind } from '@shared/diffComments';
 import type { PrProvider, PrRef, PrReview, PrReviewComment, PrReviewThread } from '@shared/pr';
 import type { Task } from '@shared/types';
@@ -17,7 +17,7 @@ import {
   sortLine,
 } from '@shared/diffComments';
 import { ControlError, defineCapability, type Registry } from '../registry';
-import { ON_TASK, taskIdField } from './fields';
+import { forgeNumber, ON_TASK, taskIdField } from './fields';
 import type { SummaryConflictError, TaskReviews } from '@main/services/review';
 
 export interface ReviewCapabilityDeps {
@@ -41,10 +41,7 @@ export interface ReviewCapabilityDeps {
 }
 
 const TASK_ID_FIELD = taskIdField('The task whose drafts these are');
-const NUMBER = z
-  .number()
-  .int()
-  .positive()
+const NUMBER = forgeNumber
   .optional()
   .describe(
     "The PR number (ADO: the pull request id); defaults to the PR the task is in review mode for, else the task's own open PR",
@@ -326,10 +323,7 @@ export function registerReviewCapabilities(registry: Registry, deps: ReviewCapab
   /** PR `number`'s head now, to anchor a line draft to; null when it can't be
    *  read (the draft is still written, its status 'unknown'). */
   const headOrNull = (taskId: string, number: number) =>
-    deps.prHead(deps.getTask(taskId)!, number).catch((err: unknown) => {
-      caught('control.prHead', err);
-      return null;
-    });
+    deps.prHead(deps.getTask(taskId)!, number).catch(caughtAs('control.prHead', null));
 
   const numberOf = (c: DiffComment) => parsePrScope(c.viewScope)!.number;
 
@@ -520,10 +514,7 @@ export function registerReviewCapabilities(registry: Registry, deps: ReviewCapab
         id: z.string().describe('From `dashctl review drafts-list`'),
         body: BODY.optional(),
         kind: KIND.optional(),
-        number: z
-          .number()
-          .int()
-          .positive()
+        number: forgeNumber
           .optional()
           .describe("Move it to this PR (the project's); a reply can't move"),
         provider: PROVIDER,
@@ -632,10 +623,7 @@ export function registerReviewCapabilities(registry: Registry, deps: ReviewCapab
           .array(z.string())
           .optional()
           .describe('From `dashctl review drafts-list`; several may be given'),
-        number: z
-          .number()
-          .int()
-          .positive()
+        number: forgeNumber
           .optional()
           .describe(
             'With --all, the PR to clear (required: --all never defaults); with ids, refuse any draft not on it',
