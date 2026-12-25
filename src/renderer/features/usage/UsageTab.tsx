@@ -1,7 +1,6 @@
 import React from 'react';
 import type { RateLimitInfo } from '@shared/rateLimits';
-import type { LimitKey } from '@renderer/state/runtime';
-import { resetClock } from '@shared/rateLimits';
+import { LIMIT_KEYS, resetClock } from '@shared/rateLimits';
 import { quietUsageColor } from './usageColor';
 import { useRuntime } from '@renderer/state/runtime';
 import { useMinuteClock } from '@renderer/platform';
@@ -12,8 +11,6 @@ import { Input, Meter } from '@renderer/ui/primitives';
 import { LIMIT_LABELS } from './levels';
 import { useTokenStats } from './tokenStats';
 
-const LIMIT_KEYS = Object.keys(LIMIT_LABELS) as LimitKey[];
-
 /** A limit's meter; a window that isn't running (it reset, and no message
  *  has started the next) reads 0%, as in the task sidebar, not "-". */
 function LimitMeter({
@@ -22,7 +19,7 @@ function LimitMeter({
   now,
 }: {
   label: string;
-  info: RateLimitInfo | undefined;
+  info: RateLimitInfo | null;
   now: number;
 }) {
   const pct = info?.usedPercentage ?? 0;
@@ -73,14 +70,14 @@ export function UsageTab() {
       <FormSection title="Rate limits">
         {latestRateLimits ? (
           <div className="grid gap-3">
-            {LIMIT_KEYS.map((key) => (
-              <LimitMeter
-                key={key}
-                label={LIMIT_LABELS[key]}
-                info={latestRateLimits[key]}
-                now={now}
-              />
-            ))}
+            {LIMIT_KEYS.map((key) => {
+              const info = latestRateLimits[key];
+              return (
+                info !== undefined && (
+                  <LimitMeter key={key} label={LIMIT_LABELS[key]} info={info} now={now} />
+                )
+              );
+            })}
           </div>
         ) : (
           <p className="type-caption py-1">Shown after the first reply from the API.</p>

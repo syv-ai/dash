@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import type { ActivityInfo } from '@shared/activity';
 import type { ClaudeBilling } from '@shared/claudeBilling';
-import type { RateLimits, UsageLimitHit } from '@shared/rateLimits';
+import type { AccountLimits, UsageLimitHit } from '@shared/rateLimits';
 import type { ContextUsage, StatusLineData } from '@shared/statusLine';
 import type { RemoteControlState } from '@shared/pty';
 import type { LimitHistories, LimitPaces } from './pace';
@@ -21,13 +21,13 @@ export interface RuntimeState {
   /** Each live session's context, from its status line, by task id. */
   contextUsage: Record<string, ContextUsage>;
   /** The account's limits, as main reads them from the sessions' status lines. */
-  rateLimits: RateLimits | undefined;
+  rateLimits: AccountLimits | undefined;
   /** The usage limit the account is at, held in main (UsageLimitService); null when none. */
   usageLimit: UsageLimitHit | null;
   /** The limits as the usage rings show them: `rateLimits` with the hit window
    *  full while the account is at it (`withLimitHit`). Alerts and pace read
    *  `rateLimits`, the readings themselves. */
-  shownLimits: RateLimits | undefined;
+  shownLimits: AccountLimits | undefined;
   /** Recent readings of the limits, in memory, for their pace. */
   limitHistories: LimitHistories;
   paces: LimitPaces;

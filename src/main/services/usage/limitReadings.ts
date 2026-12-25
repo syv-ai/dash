@@ -1,5 +1,12 @@
 import { z } from 'zod';
-import { LIMIT_KEYS, sameWindow, type RateLimitInfo, type RateLimits } from '@shared/rateLimits';
+import {
+  LIMIT_KEYS,
+  sameWindow,
+  type AccountLimits,
+  type RateLimitInfo,
+  type RateLimits,
+} from '@shared/rateLimits';
+import type { ClaudeAccount } from '@main/services/claude';
 
 /*
  * The usage limits of each account: one reading per limit, which every session
@@ -14,6 +21,11 @@ import { LIMIT_KEYS, sameWindow, type RateLimitInfo, type RateLimits } from '@sh
  * - The first figure of a session, or its first since Dash started, may be of
  *   any age: it is taken only when it is higher, or of a later window.
  *
+ * A status line leaves out a limit the account doesn't have and one whose
+ * window has ended alike. So an account keeps every limit it ever reported, and
+ * one it never did is not shown; a change of plan forgets those with no window
+ * running, as the new plan may not have them.
+ *
  * Pure: LimitReadingsService holds the state and saves it.
  */
 
@@ -22,23 +34,33 @@ const limitsSchema = z.object({
   fiveHour: infoSchema.optional(),
   sevenDay: infoSchema.optional(),
 });
+const accountSchema = z.object({
+  fiveHour: infoSchema.nullable().optional(),
+  sevenDay: infoSchema.nullable().optional(),
+});
 const readingsSchema = z.object({
   /** The account last heard from (`claudeAccount`), the one on show; null before the first. */
   account: z.string().nullable(),
-  /** Each account's reading of its limits. */
-  accounts: z.record(z.string(), limitsSchema),
+  /** Each account's reading of each limit it has reported. */
+  accounts: z.record(z.string(), accountSchema),
+  /** The plan each account was on when last heard from, where Claude Code says. */
+  plans: z.record(z.string(), z.string()).default({}),
   /** The last figures each session reported, by Claude session id. */
   sessions: z.record(z.string(), limitsSchema),
 });
 
 export type LimitReadings = z.infer<typeof readingsSchema>;
 
-export const NO_READINGS: LimitReadings = { account: null, accounts: {}, sessions: {} };
+export const NO_READINGS: LimitReadings = { account: null, accounts: {}, plans: {}, sessions: {} };
 
 /** True while the window `info` describes is still running at `nowMs`. An
  *  unknown reset time (0) counts as running. */
 function isRunning(info: RateLimitInfo, nowMs: number): boolean {
   return !info.resetsAt || info.resetsAt * 1000 > nowMs;
+}
+
+function runningOf(info: RateLimitInfo | null | undefined, nowMs: number): RateLimitInfo | null {
+  return info && isRunning(info, nowMs) ? info : null;
 }
 
 function isRepeat(info: RateLimitInfo, last: RateLimitInfo | undefined): boolean {
@@ -59,59 +81,60 @@ export function hasNews(state: LimitReadings, sessionId: string, limits: RateLim
 /** The readings after a report; `heard`: Dash has had one of the session since it started. */
 export function noteReport(
   state: LimitReadings,
-  report: { account: string; sessionId: string; limits: RateLimits; heard: boolean },
+  report: { account: ClaudeAccount; sessionId: string; limits: RateLimits; heard: boolean },
   nowMs: number,
 ): LimitReadings {
   const last = state.sessions[report.sessionId];
   const session = { ...last };
-  const account = { ...state.accounts[report.account] };
+  const { key: accountKey, plan } = report.account;
+  const planWas = state.plans[accountKey];
+  const account = { ...state.accounts[accountKey] };
   for (const key of LIMIT_KEYS) {
+    if (plan && planWas && plan !== planWas && !runningOf(account[key], nowMs)) delete account[key];
     const info = report.limits[key];
     if (!info || isRepeat(info, last?.[key])) continue;
     session[key] = info;
+    account[key] ??= null;
     if (!isRunning(info, nowMs)) continue;
-    const held = account[key];
+    const held = runningOf(account[key], nowMs);
     const justHeard = report.heard && last?.[key] !== undefined;
-    if (justHeard || !held || !isRunning(held, nowMs) || supersedes(info, held)) {
+    if (justHeard || !held || supersedes(info, held)) {
       account[key] = info;
     }
   }
   return {
-    account: report.account,
-    accounts: { ...state.accounts, [report.account]: account },
+    account: accountKey,
+    accounts: { ...state.accounts, [accountKey]: account },
+    plans: plan ? { ...state.plans, [accountKey]: plan } : state.plans,
     sessions: { ...state.sessions, [report.sessionId]: session },
   };
 }
 
-/** `limits` without the windows `keep` refuses. */
-function pick(limits: RateLimits, keep: (info: RateLimitInfo) => boolean): RateLimits {
-  const kept: RateLimits = {};
+/** The limits of the account on show, null for one with no window running; null before any report. */
+export function shownReadings(state: LimitReadings, nowMs: number): AccountLimits | null {
+  const limits = state.accounts[state.account ?? ''];
+  if (!limits) return null;
+  const shown: AccountLimits = {};
   for (const key of LIMIT_KEYS) {
-    const info = limits[key];
-    if (info && keep(info)) kept[key] = info;
+    if (limits[key] !== undefined) shown[key] = runningOf(limits[key], nowMs);
   }
-  return kept;
-}
-
-/** The limits of the account on show whose window is running; null when there is none. */
-export function shownReadings(state: LimitReadings, nowMs: number): RateLimits | null {
-  const limits = pick(state.accounts[state.account ?? ''] ?? {}, (info) => isRunning(info, nowMs));
-  return Object.keys(limits).length > 0 ? limits : null;
+  return shown;
 }
 
 /**
- * The readings an earlier run saved. Only windows still running count, so the
- * sessions kept are those of the last week; one with no reset time would never
- * end, so it goes too. Throws on a file of another shape.
+ * The readings an earlier run saved. A window with no reset time would never
+ * end, so it counts as ended. The sessions kept are those with a window still
+ * running, the last week's. Throws on a file of another shape.
  */
 export function savedReadings(json: string, nowMs: number): LimitReadings {
   const saved = readingsSchema.parse(JSON.parse(json));
-  const running = (all: Record<string, RateLimits>) =>
-    Object.fromEntries(
-      Object.entries(all).flatMap(([id, limits]) => {
-        const kept = pick(limits, (info) => info.resetsAt * 1000 > nowMs);
-        return Object.keys(kept).length > 0 ? [[id, kept]] : [];
-      }),
-    );
-  return { ...saved, accounts: running(saved.accounts), sessions: running(saved.sessions) };
+  const ended = (info: RateLimitInfo) => info.resetsAt * 1000 <= nowMs;
+  for (const limits of Object.values(saved.accounts)) {
+    for (const key of LIMIT_KEYS) if (limits[key] && ended(limits[key])) limits[key] = null;
+  }
+  for (const [id, limits] of Object.entries(saved.sessions)) {
+    for (const key of LIMIT_KEYS) if (limits[key] && ended(limits[key])) delete limits[key];
+    if (Object.keys(limits).length === 0) delete saved.sessions[id];
+  }
+  return saved;
 }

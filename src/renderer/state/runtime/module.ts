@@ -1,7 +1,7 @@
 import { caught } from '@shared/caught';
 import type { ActivityInfo } from '@shared/activity';
 import type { ClaudeBilling } from '@shared/claudeBilling';
-import type { RateLimits, UsageLimitHit } from '@shared/rateLimits';
+import type { AccountLimits, UsageLimitHit } from '@shared/rateLimits';
 import type { StatusLineData } from '@shared/statusLine';
 import { bus, ipc, snapshot, type InitScope, type StoreModule } from '@renderer/platform';
 import { withLimitHit } from '@shared/rateLimits';
@@ -69,7 +69,7 @@ function followActivity({ add }: InitScope): void {
 }
 
 /** The limits read at `now`, with all the store derives from them. */
-function limitsRead(s: RuntimeState, limits: RateLimits | undefined, now: number) {
+function limitsRead(s: RuntimeState, limits: AccountLimits | undefined, now: number) {
   const rateLimits = replaceEqualDeep(s.rateLimits, limits);
   const limitHistories = rateLimits
     ? recordLimits(s.limitHistories, rateLimits, now)
@@ -104,7 +104,7 @@ function followStatusLines({ add }: InitScope): void {
 }
 
 function followRateLimits({ add }: InitScope): void {
-  const receive = (limits: RateLimits | null) =>
+  const receive = (limits: AccountLimits | null) =>
     set((s) => limitsRead(s, limits ?? undefined, Date.now()));
   add(bus.on('usage:rateLimits', receive));
   void snapshot('usage:rateLimits').then(receive, snapshotFailed('usage:rateLimits'));

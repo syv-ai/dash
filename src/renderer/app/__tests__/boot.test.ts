@@ -234,7 +234,6 @@ describe('boot', () => {
       'agent',
       'appUpdate',
       'claudeUpdate',
-      'limitsExpected',
       'tokenStats',
       'control',
       'notifications',

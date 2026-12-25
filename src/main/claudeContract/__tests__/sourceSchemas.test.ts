@@ -223,7 +223,7 @@ describe('.claude.json', () => {
 
   it('passes a login with or without its organization, and none; reports ids of another shape', () => {
     for (const oauthAccount of [
-      { accountUuid: 'a', organizationUuid: 'o', seatTier: null },
+      { accountUuid: 'a', organizationUuid: 'o', userRateLimitTier: null },
       { accountUuid: 'a', organizationUuid: null },
       null,
     ]) {

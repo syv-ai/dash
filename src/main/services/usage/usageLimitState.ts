@@ -1,4 +1,4 @@
-import type { RateLimits, UsageLimitHit } from '@shared/rateLimits';
+import type { AccountLimits, RateLimits, UsageLimitHit } from '@shared/rateLimits';
 import { nearestLimit, resetClock } from '@shared/rateLimits';
 
 /*
@@ -28,7 +28,7 @@ function windowInText(text: string | undefined): LimitKey | undefined {
  */
 export function inferLimitHit(
   text: string | undefined,
-  limits: RateLimits | undefined,
+  limits: AccountLimits | undefined,
   nowMs: number,
 ): Omit<UsageLimitHit, 'hitAt'> {
   const limit = windowInText(text) ?? nearestLimit(limits);

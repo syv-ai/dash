@@ -29,7 +29,6 @@ export {
   useSettled,
   useDailyReport,
   useSettledReport,
-  useStartupWindow,
   useToastHost,
   useWatch,
 } from './react';

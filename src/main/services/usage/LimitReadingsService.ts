@@ -1,7 +1,7 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import { caught } from '@shared/caught';
-import type { RateLimits } from '@shared/rateLimits';
+import type { AccountLimits, RateLimits } from '@shared/rateLimits';
 import { writeFileAtomic } from '@main/utils/atomicWrite';
 import { broadcast } from '@main/utils/broadcast';
 import { createTurns } from '@main/utils/turns';
@@ -42,14 +42,14 @@ class LimitReadingsServiceImpl {
     this.publish();
     return this.turns('readings', async () => {
       const account = await claudeAccount();
-      if (!account || account === this.state.account) return;
-      this.state = { ...this.state, account };
+      if (!account || account.key === this.state.account) return;
+      this.state = { ...this.state, account: account.key };
       this.publish();
     });
   }
 
-  /** The limits to show now; null when no window is running. */
-  get(): RateLimits | null {
+  /** The limits to show now; null until the account has reported any. */
+  get(): AccountLimits | null {
     return shownReadings(this.state, Date.now());
   }
 
@@ -60,7 +60,10 @@ class LimitReadingsServiceImpl {
       this.heard.add(sessionId);
       // The account is read only for news: a status line comes many times a minute.
       if (!hasNews(this.state, sessionId, limits)) return;
-      const account = (await claudeAccount()) ?? this.state.account ?? 'unknown';
+      const account = (await claudeAccount()) ?? {
+        key: this.state.account ?? 'unknown',
+        plan: null,
+      };
       this.state = noteReport(this.state, { account, sessionId, limits, heard }, Date.now());
       this.save();
       this.publish();
@@ -81,7 +84,7 @@ class LimitReadingsServiceImpl {
     broadcast('usage:rateLimits', limits);
     if (this.timer) clearTimeout(this.timer);
     this.timer = null;
-    const resets = Object.values(limits ?? {}).flatMap((info) => info.resetsAt || []);
+    const resets = Object.values(limits ?? {}).flatMap((info) => info?.resetsAt || []);
     if (resets.length === 0) return;
     const delay = Math.min(Math.min(...resets) * 1000 - Date.now(), MAX_TIMER_MS);
     this.timer = setTimeout(() => this.publish(), delay);

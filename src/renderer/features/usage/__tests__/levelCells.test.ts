@@ -1,10 +1,10 @@
 import { describe, it, expect } from 'vitest';
-import { resetClock, type RateLimits } from '@shared/rateLimits';
+import { resetClock, type AccountLimits } from '@shared/rateLimits';
 import type { ContextUsage } from '@shared/statusLine';
 import { formatTtr } from '@renderer/lib';
 import { levelCells } from '../levels';
 
-const rateLimits: RateLimits = {
+const rateLimits: AccountLimits = {
   fiveHour: { usedPercentage: 35, resetsAt: 0 },
   sevenDay: { usedPercentage: 59, resetsAt: 0 },
 };
@@ -88,11 +88,20 @@ describe('levelCells', () => {
     expect(keys({ rateLimits: undefined })).toEqual([['session', 20]]);
   });
 
+  it('shows no limit the account never reported, either one', () => {
+    const { fiveHour, sevenDay } = rateLimits;
+    expect(keys({ rateLimits: { sevenDay } })).toEqual([
+      ['session', 20],
+      ['sevenDay', 59],
+    ]);
+    expect(keys({ rateLimits: { fiveHour } })).toEqual([
+      ['session', 20],
+      ['fiveHour', 35],
+    ]);
+  });
+
   it('reads 0% for a window that has ended with nothing since', () => {
-    // A dormant session: its 5-hour window passed its reset, so Claude Code
-    // drops `five_hour` from the status line (and Dash drops an ended one
-    // too) while the weekly window still runs.
-    const idle = { sevenDay: { usedPercentage: 59, resetsAt: 0 } };
+    const idle = { fiveHour: null, sevenDay: { usedPercentage: 59, resetsAt: 0 } };
     expect(keys({ rateLimits: idle })).toEqual([
       ['session', 20],
       ['fiveHour', 0],
@@ -103,7 +112,7 @@ describe('levelCells', () => {
 
 describe("a limit's cell", () => {
   /** The cell `levelCells` makes for `limit`, the account reporting `limits`. */
-  const limitCell = (limit: 'fiveHour' | 'sevenDay', limits: RateLimits) => {
+  const limitCell = (limit: 'fiveHour' | 'sevenDay', limits: AccountLimits) => {
     const cells = levelCells({ rateLimits: limits, showSession: false, showLimits: true, now: 0 });
     const cell = cells.find((c) => c.key === limit);
     if (!cell) throw new Error(`no ${limit} cell`);
@@ -116,7 +125,7 @@ describe("a limit's cell", () => {
   });
 
   it('reads a window that is not running as 0%, with no reset time', () => {
-    const cell = limitCell('sevenDay', { fiveHour: { usedPercentage: 10, resetsAt: 3600 } });
+    const cell = limitCell('sevenDay', { sevenDay: null });
     expect([cell.pct, cell.caption]).toEqual([0, undefined]);
     expect(cell.tooltip.lines).toEqual([{ label: 'Used', value: '0%' }]);
   });

@@ -1,4 +1,9 @@
-import { sameWindow, type RateLimitInfo, type RateLimits } from '@shared/rateLimits';
+import {
+  sameWindow,
+  type AccountLimits,
+  type RateLimitInfo,
+  type RateLimits,
+} from '@shared/rateLimits';
 
 /*
  * Pace, in two parts. The barometer: how fast a usage limit is
@@ -97,7 +102,7 @@ export function recordSample(
 /** Every limit in `limits` recorded into `histories`; limits not reported keep theirs. */
 export function recordLimits(
   histories: LimitHistories,
-  limits: RateLimits,
+  limits: AccountLimits,
   now: number,
 ): LimitHistories {
   const next = { ...histories };
@@ -149,7 +154,7 @@ export function projectAverage(
 }
 
 /** Each reported limit's pace as of its latest reading. */
-export function limitPaces(histories: LimitHistories, limits: RateLimits): LimitPaces {
+export function limitPaces(histories: LimitHistories, limits: AccountLimits): LimitPaces {
   const out: LimitPaces = {};
   for (const key of Object.keys(LOOK_BACK_MS) as LimitKey[]) {
     const info = limits[key];

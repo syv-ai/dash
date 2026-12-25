@@ -21,10 +21,9 @@ import { quietUsageColor, usageColor } from './usageColor';
 import { useMinuteClock } from '@renderer/platform';
 import { useSettings } from '@renderer/state/settings';
 import { LEVEL_FIGURE, LevelText, type LevelSize, ProgressRing } from '@renderer/ui/components';
-import { Skeleton, Tooltip, type TooltipLine } from '@renderer/ui/primitives';
+import { Tooltip, type TooltipLine } from '@renderer/ui/primitives';
 import { useFittedDensity } from '@renderer/ui/hooks';
 import { fitUsage, USAGE_MEASURED, type UsageDensity } from './usageDensity';
-import { useLimitsPending } from './useLimitsPending';
 import { LIMIT_LABELS, levelCells, type LevelCell, type UsageColumn } from './levels';
 
 /*
@@ -35,12 +34,8 @@ import { LIMIT_LABELS, levelCells, type LevelCell, type UsageColumn } from './le
  * measured width (`fitUsage`), dropping the pace, then the rings and TTRs.
  * Details (the exact reset time) live in tooltips at every density.
  */
-/** One column's content: a level (the session's context, a limit), the
- *  pace, or a limit on its way. */
-type Cell =
-  | LevelCell
-  | (UsageColumn &
-      ({ kind: 'pace'; rate: string; outlook: PaceOutlook | null } | { kind: 'loading' }));
+/** One column's content: a level (the session's context, a limit), or the pace. */
+type Cell = LevelCell | (UsageColumn & { kind: 'pace'; rate: string; outlook: PaceOutlook | null });
 
 /** The pace's figure by its outlook, at the level ramp's three stops: green,
  *  it resets first; amber, close; red, the limit comes first; plain ink with
@@ -60,11 +55,9 @@ function Column({ cell, density, bare }: { cell: Cell; density: UsageDensity; ba
       <Figure cell={cell} density={density} />
       <span className="flex w-full flex-col items-center">
         <span className="max-w-full truncate type-label">{cell.label}</span>
-        {cell.kind === 'loading'
-          ? density !== 'compact' && <Skeleton className="h-4 w-14" />
-          : caption && (
-              <span className="max-w-full truncate type-caption tabular-nums">{caption}</span>
-            )}
+        {caption && (
+          <span className="max-w-full truncate type-caption tabular-nums">{caption}</span>
+        )}
       </span>
     </div>
   );
@@ -86,13 +79,6 @@ function Figure({ cell, density }: { cell: Cell; density: UsageDensity }) {
         {cell.rate}
         <span className="text-ink-2">{RATE_UNIT}</span>
       </span>
-    );
-  }
-  if (cell.kind === 'loading') {
-    return density === 'compact' ? (
-      <Skeleton className="h-5 w-8" />
-    ) : (
-      <Skeleton shape="circle" className="size-16" />
     );
   }
   if (density === 'compact') return <LevelReading cell={cell} />;
@@ -135,17 +121,6 @@ export function LevelReading({
 /** The cells at `density`: the pace only where there is room for it. */
 const shown = (cells: Cell[], density: UsageDensity) =>
   density === 'full' ? cells : cells.filter((c) => c.kind !== 'pace');
-
-/** The limits' columns while they are on their way: ring, label, reset. */
-const LOADING_LIMITS: Cell[] = (Object.keys(LIMIT_LABELS) as LimitKey[]).map((limit) => ({
-  key: limit,
-  kind: 'loading',
-  label: LIMIT_LABELS[limit],
-  tooltip: {
-    title: `${LIMIT_LABELS[limit]} limit`,
-    body: "Waiting for Claude Code's first reading.",
-  },
-}));
 
 /** How far back the barometer looks: "last 30 min", "last hour". */
 function lookBack(key: LimitKey): string {
@@ -212,12 +187,10 @@ export function UsageSection({ taskId }: { taskId: string }) {
   const showLimits = useSettings((s) => s.showRateLimits);
   const showPace = useSettings((s) => s.showPace);
   const now = useMinuteClock();
-  const limitsPending = useLimitsPending(rateLimits);
 
   const pressing = showPace && showLimits && rateLimits ? pressingPace(paces) : null;
 
   const cells: Cell[] = levelCells({ contextUsage, rateLimits, showSession, showLimits, now });
-  if (showLimits && limitsPending) cells.push(...LOADING_LIMITS);
   if (pressing) cells.push(paceCell(paces, pressing));
 
   const { rootRef, sizerRef, density } = useFittedDensity<UsageDensity>(

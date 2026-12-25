@@ -14,3 +14,4 @@ A `release-notes/<version>.md` is what the What's-new dialog shows, and the GitH
 Lengths count the text as shown, without inline code's backticks. `releaseNotes.test.ts` fails on a file that breaks any of these.
 
 - **Usage:** the usage circles follow a limit you reset on claude.ai, once a running session replies. Nothing to do.
+- **Usage:** a limit your account doesn't have, such as the 5-hour one, no longer shows a bar. Nothing to do.
