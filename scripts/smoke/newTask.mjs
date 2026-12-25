@@ -6,12 +6,14 @@
 // With the run's own fixture (`plan`, --fresh), `dashctl tasks create` makes a
 // second one through the control API, and the file those sessions' commands
 // source for DASH_CPU_BUDGET holds one, as the one for their priority holds the
-// clamp on macOS. Both tasks are deleted again, worktree, branch and job, and
-// the task selected before is selected again. cdp.mjs calls this in the app.
+// clamp on macOS. There too, a long branch name held by a worktree at a long
+// path is picked first, and stays in its column. Both tasks are deleted again,
+// worktree, branch and job, and the task selected before is selected again.
+// cdp.mjs calls this in the app.
 
 import { execFile } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { promisify } from 'node:util';
 import { withoutCaller } from '../instance/fixture.mjs';
 import { sleep } from '../instance/process.mjs';
@@ -20,6 +22,7 @@ import { select } from './nav.mjs';
 const PROJECT = 'p1';
 const DIALOG_TASK = 'smoke dialog task';
 const API_TASK = 'smoke api task';
+const LONG_BRANCH = `smoke/${'long_'.repeat(16)}name`;
 
 /** The task named `name` once its row is in the sidebar: its id, and whether the row sits under PROJECT. */
 const taskRow = ({ until }, name) =>
@@ -58,38 +61,115 @@ const startedSession = ({ until }, id) =>
     return job && state === 'idle' && dot ? { job, state, dot } : null;
   }, id);
 
-/** Fill New task for PROJECT and create it: a name, a new branch, not pushed (the fixture has no remote). */
-async function createFromDialog({ inPage, until, send }) {
+/** Open New task for PROJECT, its name field focused; false when it doesn't open. */
+async function openNewTask({ inPage, until }) {
   await inPage(
     (key) =>
       document.querySelector(`[role=treeitem][data-key="${key}"] [aria-label="New task"]`)?.click(),
     `p:${PROJECT}`,
   );
-  const named = await until(() => {
+  return until(() => {
     const input = document.querySelector('[role=dialog] input');
     input?.focus();
     return input && document.activeElement === input;
   });
-  if (!named) return 'New task did not open with its name field';
+}
+
+/** Set the dialog's switch named `label`; false when it has none. */
+const setSwitch = ({ until }, label, on) =>
+  until(
+    (name, wanted) => {
+      const control = [...document.querySelectorAll('[role=dialog] [role=switch]')].find(
+        (s) => document.querySelector(`label[for="${s.id}"]`)?.innerText.trim() === name,
+      );
+      if (!control) return false;
+      if ((control.getAttribute('aria-checked') === 'true') !== wanted) control.click();
+      return true;
+    },
+    label,
+    on,
+  );
+
+/** Pick `branch`, which a worktree has, in New task without a new branch; how far the field and
+ *  its notice reach past the name field above them, and whether the branch's name is cut. */
+async function pickBranchInUse(ctx, branch) {
+  if (!(await openNewTask(ctx))) return 'New task did not open with its name field';
+  if (!(await setSwitch(ctx, 'New branch', false))) return 'no New branch switch';
+  return ctx.inPage(async (name) => {
+    const until = async (find) => {
+      for (let i = 0; i < 50; i++) {
+        const found = find();
+        if (found) return found;
+        await new Promise((resolve) => setTimeout(resolve, 100));
+      }
+      return null;
+    };
+    const dialog = document.querySelector('[role=dialog]');
+    const field = () =>
+      [...dialog.querySelectorAll('button[aria-haspopup=dialog]:enabled')].find((b) =>
+        b.querySelector('.lucide-git-branch'),
+      );
+    const trigger = await until(field);
+    if (!trigger) return 'no branch field';
+    trigger.click();
+    const option = await until(() =>
+      [...document.querySelectorAll('[role=option]')].find((o) => o.innerText.includes(name)),
+    );
+    if (!option) return 'the branch is not in the list';
+    option.click();
+    const notice = await until(() =>
+      [...dialog.querySelectorAll('[role=status]')].find((n) => n.innerText.includes(name)),
+    );
+    if (!notice) return 'no notice that it is in use';
+    const edge = dialog.querySelector('input').getBoundingClientRect().right;
+    const past = (el) => Math.round(el.getBoundingClientRect().right - edge);
+    const words = notice.lastElementChild;
+    const label = [...field().querySelectorAll('span')].find(
+      (s) => s.childElementCount === 0 && s.innerText === name,
+    );
+    return {
+      field: past(field()),
+      notice: past(notice),
+      noticeWords: words.scrollWidth - words.clientWidth,
+      nameCut: !!label && label.scrollWidth > label.clientWidth,
+    };
+  }, branch);
+}
+
+const cancelDialog = ({ inPage, until }) =>
+  inPage(() =>
+    [...document.querySelectorAll('[role=dialog] button')]
+      .find((b) => b.innerText.trim() === 'Cancel')
+      ?.click(),
+  ).then(() => until(() => !document.querySelector('[role=dialog]')));
+
+/** A long branch name, held by a worktree at a long path, stays in New task's column. */
+async function longBranchChecks(ctx, { git, projectPath }) {
+  const folder = join(dirname(projectPath), 'long_'.repeat(16));
+  await git('worktree', 'add', '--quiet', '-b', LONG_BRANCH, folder);
+  try {
+    const at = await pickBranchInUse(ctx, LONG_BRANCH);
+    ctx.check(
+      at.field <= 1 && at.notice <= 1 && at.noticeWords <= 1 && at.nameCut,
+      `new task: a long branch name is cut and its worktree's path wraps, in their column (${JSON.stringify(at)})`,
+    );
+    ctx.check(await cancelDialog(ctx), 'new task: Cancel closes it');
+  } finally {
+    await git('worktree', 'remove', '--force', folder);
+    await git('branch', '--quiet', '-D', LONG_BRANCH);
+  }
+}
+
+/** Fill New task for PROJECT and create it: a name, a new branch, not pushed (the fixture has no remote). */
+async function createFromDialog(ctx) {
+  const { inPage, send } = ctx;
+  if (!(await openNewTask(ctx))) return 'New task did not open with its name field';
   await send('Input.insertText', { text: DIALOG_TASK });
+  if (!(await setSwitch(ctx, 'New branch', true))) return 'no New branch switch';
+  if (!(await setSwitch(ctx, 'Push the branch', false))) return 'no Push the branch switch';
   return inPage(async () => {
     const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
     const dialog = () => document.querySelector('[role=dialog]');
-    const toggle = async (label, on) => {
-      for (let i = 0; i < 20; i++) {
-        const control = [...(dialog()?.querySelectorAll('[role=switch]') ?? [])].find(
-          (s) => document.querySelector(`label[for="${s.id}"]`)?.innerText.trim() === label,
-        );
-        if (control) {
-          if ((control.getAttribute('aria-checked') === 'true') !== on) control.click();
-          return true;
-        }
-        await wait(100);
-      }
-      return false;
-    };
-    if (!(await toggle('New branch', true))) return 'no New branch switch';
-    if (!(await toggle('Push the branch', false))) return 'no Push the branch switch';
     await wait(300);
     const create = [...dialog().querySelectorAll('button')].find(
       (b) => b.innerText.trim() === 'Create task',
@@ -140,21 +220,21 @@ const deleteFromMenu = ({ inPage }, id) =>
 function fixtureTools(plan) {
   const run = promisify(execFile);
   const env = withoutCaller(process.env);
+  const projectPath = plan.projects.find((p) => p.id === PROJECT).path;
+  const git = async (...args) => (await run('git', args, { cwd: projectPath, env })).stdout;
   return {
+    projectPath,
+    /** git in PROJECT's folder. */
+    git,
     dashctl: async (...args) =>
       JSON.parse(
         (await run(join(plan.userData, 'control', 'bin', 'dashctl'), args, { env })).stdout,
       ),
     /** PROJECT's local branches. */
-    branches: async () => {
-      const cwd = plan.projects.find((p) => p.id === PROJECT).path;
-      const { stdout } = await run(
-        'git',
-        ['for-each-ref', '--format=%(refname:short)', 'refs/heads'],
-        { cwd, env },
-      );
-      return stdout.split('\n').filter(Boolean);
-    },
+    branches: async () =>
+      (await git('for-each-ref', '--format=%(refname:short)', 'refs/heads'))
+        .split('\n')
+        .filter(Boolean),
     /** The ids of the jobs the stub lists. */
     jobs: async () => {
       const { stdout } = await run(plan.claudeBin, ['agents', '--json'], { env });
@@ -183,6 +263,7 @@ export async function newTaskChecks(ctx, plan) {
   // and those an earlier group's restart dispatched for the fixture's tasks.
   const jobsBefore = new Set(tools ? await tools.jobs() : []);
   try {
+    if (tools) await longBranchChecks(ctx, tools);
     const created = await createFromDialog(ctx);
     check(created === 'created', `new task: New task creates a task (${created})`);
     const row = created === 'created' && (await taskRow(ctx, DIALOG_TASK));

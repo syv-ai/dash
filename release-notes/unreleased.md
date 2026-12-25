@@ -17,3 +17,4 @@ Lengths count the text as shown, without inline code's backticks. `releaseNotes.
 - **Sessions:** On macOS and Linux a full-path link into the scratchpad still works after a fresh restart.
 - **Tasks:** New task's branch list now marks a branch as in use while another worktree rebases or bisects it.
 - **Editor:** A language server that closes its connection but keeps running is now restarted. Nothing to do.
+- **Tasks:** A long branch name or path no longer pushes New task's fields past their column. Nothing to do.

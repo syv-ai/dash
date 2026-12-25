@@ -15,6 +15,10 @@ import {
  * control at the end); `Field` is a labelled input (label above). What a
  * row does goes behind an ⓘ (`hint`); only a short, essential line (a
  * consequence, an error) stays in the open (`note`).
+ *
+ * Each names its one column (`grid-cols-1`): the one a bare `grid` makes is
+ * never narrower than its longest unbroken text, so a long branch name would
+ * push the row past the column it sits in instead of being cut.
  */
 
 /** A titled group of rows. No card, no fill, no rules: rows are set apart by
@@ -47,7 +51,7 @@ export function FormSection({
           {action && <div className="flex shrink-0 items-center gap-1">{action}</div>}
         </header>
       )}
-      <div className="grid gap-1">{children}</div>
+      <div className="grid grid-cols-1 gap-1">{children}</div>
     </section>
   );
 }
@@ -144,7 +148,7 @@ export function Field({
       aria-labelledby={group ? id : undefined}
       aria-describedby={group ? noteId : undefined}
       className={cn(
-        'grid min-w-0 content-start gap-1.5 py-1',
+        'grid min-w-0 grid-cols-1 content-start gap-1.5 py-1',
         fill && 'flex-1 grid-rows-fill content-stretch pb-0',
         className,
       )}
@@ -193,7 +197,7 @@ export function SettingRow({
 }) {
   const Name = htmlFor ? Label : 'span';
   return (
-    <div className="grid gap-2 py-1">
+    <div className="grid grid-cols-1 gap-2 py-1">
       <div className="flex min-h-7.5 items-center gap-6">
         <div className="grid min-w-0 flex-1 gap-0.5">
           <div className="flex min-w-0 items-center gap-1.5">
