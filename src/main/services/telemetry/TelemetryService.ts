@@ -14,7 +14,7 @@ import {
   sourceName,
   type ExceptionContext,
 } from './exceptionReport';
-import { caught } from '@shared/caught';
+import { caught, TakenErrors } from '@shared/caught';
 import { errorParts, type ErrorParts } from '@shared/telemetry';
 import type { DriftReport } from '@main/claudeContract/types';
 import { claudeVersionFor } from '@main/claudeContract/claudeVersions';
@@ -114,8 +114,7 @@ export class TelemetryService {
   private readonly exceptions = new ErrorThrottle({ windowMs: 60 * 60_000, maxPerHour: 30 });
   /** Apart from `exceptions`, so calls that are refused don't use up the faults' hour. */
   private readonly ipcFailures = new ErrorThrottle({ windowMs: 60_000, maxPerHour: 30 });
-  /** The errors reported already: one caught, then rethrown, comes by twice. */
-  private readonly reported = new WeakSet<object>();
+  private readonly reported = new TakenErrors();
 
   constructor(deps: TelemetryServiceDeps = {}) {
     this.createClient = deps.createClient ?? createPostHogClient;
@@ -174,14 +173,12 @@ export class TelemetryService {
     }
   }
 
-  /** An error as PostHog's `$exception`, once per error object: only what
+  /** An error as PostHog's `$exception`, once per fault (`TakenErrors`): only what
    *  `errorParts` takes from it is sent, never its message. */
   captureException(error: unknown, context: ExceptionContext): boolean {
     try {
-      if (typeof error === 'object' && error !== null) {
-        if (this.reported.has(error)) return false;
-        if (this.client) this.reported.add(error);
-      }
+      // Taken only once there is a client: telemetry may be turned on later.
+      if (this.client && !this.reported.take(error)) return false;
       return this.captureReport(errorParts(error), context);
     } catch (err) {
       unsent(err);
@@ -432,8 +429,8 @@ export class TelemetryService {
     if (this.realData() !== 'off') return;
     try {
       writeFileAtomic(this.getConfigPath(), JSON.stringify(config, null, 2));
-    } catch {
-      // Best effort
+    } catch (err) {
+      caught('telemetry.writeConfig', err);
     }
   }
 

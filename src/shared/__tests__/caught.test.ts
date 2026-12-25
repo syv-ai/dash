@@ -1,6 +1,6 @@
 import { execFile } from 'node:child_process';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { caught, ExpectedError, isExpected, setFaultSink } from '../caught';
+import { caught, caughtAs, ExpectedError, isExpected, setFaultSink, TakenErrors } from '../caught';
 
 /** What Node really rejects with, for a program run with `args`. */
 const childFailure = (args: string[], options = {}) =>
@@ -104,9 +104,38 @@ describe('caught', () => {
     expect(sink).not.toHaveBeenCalled();
   });
 
+  it('goes on with a value', async () => {
+    const error = new TypeError('x');
+    await expect(Promise.reject(error).catch(caughtAs('demo.read', null))).resolves.toBeNull();
+    expect(sink.mock.calls).toEqual([['demo.read', error]]);
+  });
+
   it('only logs before a sink is set', () => {
     setFaultSink(null);
     expect(() => caught('demo.write', new Error('x'))).not.toThrow();
     expect(console.error).toHaveBeenCalledOnce();
+  });
+});
+
+describe('TakenErrors', () => {
+  it('takes one fault once, whichever error of its chain comes first', () => {
+    const wrap = (cause: unknown) => Object.assign(new Error('wrapped'), { cause });
+    const [inner, outer] = [new Error('x'), new Error('y')];
+    const taken = new TakenErrors();
+    expect(taken.take(inner)).toBe(true);
+    expect(taken.take(wrap(wrap(inner)))).toBe(false);
+    const wrapped = wrap(outer);
+    expect(taken.take(wrapped)).toBe(true);
+    expect(taken.take(outer)).toBe(false);
+    expect(taken.take(wrap(outer))).toBe(false);
+    expect(taken.take(new Error('x'))).toBe(true);
+  });
+
+  it('takes what is no object each time, and ends on a chain that leads back', () => {
+    const taken = new TakenErrors();
+    expect([taken.take('x'), taken.take('x')]).toEqual([true, true]);
+    const loop: Error & { cause?: unknown } = new Error('x');
+    loop.cause = loop;
+    expect([taken.take(loop), taken.take(loop)]).toEqual([true, false]);
   });
 });
