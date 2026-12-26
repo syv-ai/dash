@@ -175,7 +175,7 @@ export function TreeHeader({
 }
 
 /** What a tree's tally says: "7 changed · 2 viewed +580 −10". */
-export function TreeTally({ tally, viewed }: { tally: FolderTally; viewed?: number }) {
+function TreeTally({ tally, viewed }: { tally: FolderTally; viewed?: number }) {
   return (
     <>
       <span className="tabular-nums">
