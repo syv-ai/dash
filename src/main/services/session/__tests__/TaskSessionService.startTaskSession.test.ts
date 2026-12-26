@@ -1,8 +1,12 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import type { Task } from '@shared/types';
+import type { DispatchCall } from '../SupervisorService';
+import { taskTag } from '@main/utils/taskTag';
+import { app } from './helpers/electronApp';
 
 // No windows under test (utils/__mocks__/broadcast.ts).
 vi.mock('@main/utils/broadcast');
+vi.mock('electron', () => import('./helpers/electronApp'));
 
 const sup = vi.hoisted(() => {
   class DispatchError extends Error {
@@ -16,10 +20,10 @@ const sup = vi.hoisted(() => {
   return {
     DispatchError,
     find: vi.fn(async (_jobId: string): Promise<unknown> => null),
-    dispatch: vi.fn(async (_opts: Record<string, unknown>) => ({
-      jobId: 'job-new',
-      sessionId: 'sess-new' as string | null,
-    })),
+    dispatch: vi.fn(async (_opts: Record<string, unknown>, call: DispatchCall) => {
+      call.created?.('job-new');
+      return { jobId: 'job-new', sessionId: 'sess-new' as string | null };
+    }),
     stop: vi.fn(async () => {}),
     remove: vi.fn(async () => {}),
     respawn: vi.fn(async (_jobId: string) => {}),
@@ -232,7 +236,7 @@ describe('startTaskSession', () => {
       }),
     );
     expect(legacySweeps).toEqual(['/wt/fix-login']);
-    expect(sessions).toEqual([['t1', { jobId: 'job-new', sessionId: 'sess-new' }]]);
+    expect(sessions.at(-1)).toEqual(['t1', { jobId: 'job-new', sessionId: 'sess-new' }]);
     expect(activityMonitor.has('t1')).toBe(true);
     expect(ptySpawn).not.toHaveBeenCalled();
   });
@@ -588,6 +592,7 @@ describe('startTaskSession', () => {
             WEB_PORT: '3001',
             DASH_CALLER: 'task:t1',
             DASH_TOKEN: 'tok',
+            DASH_TASK: taskTag(app.getPath(), 't1'),
           },
           // The hooks that report the session, beside dashctl's own.
           hooks: {

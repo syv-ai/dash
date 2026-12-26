@@ -37,6 +37,7 @@ vi.mock('@main/db/DatabaseService', () => ({
       if (fail.contextPrompt) throw new Error('disk full');
       db.contextPrompts[id] = prompt;
     },
+    getPendingPrompt: (id: string) => initialPrompts[id] ?? null,
     deleteTask: (id: string) => {
       db.tasks = db.tasks.filter((t) => t.id !== id);
     },
@@ -562,6 +563,22 @@ describe('createTask', () => {
     );
     expect(failed).toMatchObject({ message: expect.stringContaining('was created, but') });
     expect(isExpected(failed)).toBe(expected);
+  });
+
+  it.each([
+    ['says its prompt is kept', 'Go.', false, true],
+    ['says nothing of a prompt it had none of', undefined, false, false],
+    ['says nothing of a prompt its job took', 'Go.', true, false],
+  ])('a failed start %s', async (_what, initialPrompt, taken, told) => {
+    startTaskSession.mockImplementationOnce(async (id) => {
+      if (taken) delete initialPrompts[id];
+      throw new ExpectedError('no');
+    });
+    const failed = await createTask(newBranchInput({ initialPrompt }), {
+      startSession: true,
+      source: 'api',
+    }).catch((err: unknown) => err as Error);
+    expect((failed as Error).message.includes("don't send it again")).toBe(told);
   });
 });
 

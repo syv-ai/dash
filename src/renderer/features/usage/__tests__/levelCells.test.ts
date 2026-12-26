@@ -42,22 +42,23 @@ describe('levelCells', () => {
       now: 0,
     });
     expect(session?.pct).toBe(0);
-    expect(session?.tooltip.lines).toContainEqual({ label: 'Used', value: '0%' });
+    expect(session?.tooltip.body).toMatch(/^0% /);
   });
 
-  it("names the auto-compact window the share is of, beside the model's", () => {
-    const lines = (usage: ContextUsage) =>
+  it("names the auto-compact window the share is of, as a share of the model's", () => {
+    const body = (usage: ContextUsage) =>
       levelCells({ contextUsage: usage, showSession: true, showLimits: false, now: 0 })[0]!.tooltip
-        .lines;
-    const usage = { used: 336_000, total: 1_000_000, percentage: 56 };
-    expect(lines({ ...usage, window: 600_000 })).toEqual([
-      { label: 'Used', value: '56%' },
-      { label: 'Tokens', value: '336k' },
-      { label: 'Auto-compact window', value: 'about 600k' },
-      { label: "Model's window", value: '1M' },
-    ]);
-    expect(lines({ ...usage, window: 1_000_000 })?.map((l) => l.label)).not.toContain(
-      'Auto-compact window',
+        .body;
+    const usage = { used: 112_000, total: 1_000_000, percentage: 19 };
+    expect(body({ ...usage, window: 590_000 })).toBe(
+      "19% (112k tokens) of the auto-compact window, set to ~60% (~590k) of the model's 1M window.",
+    );
+    expect(body({ ...usage, window: 1_000_000 })).toBe(
+      "19% (112k tokens) of the model's 1M window.",
+    );
+    // Not known yet: the share may already be of an auto-compact window.
+    expect(body({ ...usage, used: 26_000, percentage: 7 })).toBe(
+      "7% used (26k tokens). The model's window is 1M.",
     );
   });
 
@@ -74,27 +75,22 @@ describe('levelCells', () => {
     expect(caption()).toBeUndefined();
   });
 
-  it('breaks the tokens in the window out, and keeps the output apart from them', () => {
+  it('says what the tokens in the window are made of', () => {
     const [session] = levelCells({
       contextUsage: {
-        used: 336_000,
+        used: 112_702,
         total: 1_000_000,
-        percentage: 34,
-        lastRequest: { input: 1_000, cacheWrite: 15_000, cacheRead: 320_000, output: 2_000 },
+        percentage: 11,
+        window: 1_000_000,
+        lastRequest: { input: 2, cacheWrite: 4_700, cacheRead: 108_000, output: 491 },
       },
       showSession: true,
       showLimits: false,
       now: 0,
     });
-    expect(session!.tooltip.lines).toEqual([
-      { label: 'Used', value: '34%' },
-      { label: 'Tokens', value: '336k' },
-      { label: 'Read from cache', value: '320k' },
-      { label: 'Written to cache', value: '15k' },
-      { label: 'Uncached input', value: '1k' },
-      { label: "Model's window", value: '1M' },
-      { label: 'Last output, not counted', value: '2k' },
-    ]);
+    expect(session!.tooltip.body).toBe(
+      "11% (113k tokens) of the model's 1M window.\n108k read from cache. 4.7k written to cache. 2 uncached.",
+    );
   });
 
   it('leaves out what the settings hide, and the limits before the account reports them', () => {

@@ -767,9 +767,12 @@ describe('scratch files when a restart is cut short', () => {
 
   /**
    * With files set aside, a start that runs past its deadline: its job lands
-   * just before or just after that, and its `claude stop` waits for `letStop`.
+   * just before that, and stays the task's, or just after, and is undone: its
+   * `claude stop` waits for `letStop`.
    */
-  async function startPastDeadline(lands: 'before' | 'after'): Promise<{ letStop: () => void }> {
+  async function startPastDeadline(
+    lands: 'before' | 'after',
+  ): Promise<{ jobId: string; letStop: () => void }> {
     before['--bg'] = () => Promise.reject(new Error('no'));
     await expect(restart()).rejects.toThrow();
     let land!: () => void;
@@ -806,16 +809,15 @@ describe('scratch files when a restart is cut short', () => {
     await vi.advanceTimersByTimeAsync(1000);
     await start;
     land();
-    await until(() => stopping);
+    if (lands === 'after') await until(() => stopping);
     vi.useRealTimers();
     before = { stop };
-    return { letStop };
+    return { jobId: late, letStop };
   }
 
-  it("go on to the task's job from one that landed just before the deadline", async () => {
-    const { letStop } = await startPastDeadline('before');
-    await dash.sessions.start(taskId);
-    letStop();
+  it('stay in a job that landed just before the deadline, which the next start finds', async () => {
+    const { jobId } = await startPastDeadline('before');
+    expect(await dash.sessions.start(taskId)).toEqual({ jobId });
     await vi.waitFor(() => expect(read(scratch('handoff.md'))).toBe('read me'));
   });
 
