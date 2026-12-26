@@ -55,8 +55,8 @@ async function run(file: string, args: string[]): Promise<string> {
   } catch (err) {
     const { code, stdout } = err as { code?: unknown; stdout?: string };
     // lsof exits 1 when one of the pids has ended, and still prints the others, or when none
-    // listens.
-    if (code === 1) return stdout ?? '';
+    // listens. For ss that is a failure.
+    if (file === 'lsof' && code === 1) return stdout ?? '';
     throw err;
   }
 }

@@ -376,6 +376,20 @@ describe('what runs on its own', () => {
     });
   });
 
+  it('holds a session that runs in a terminal under it, neither one the supervisor runs there nor what is under that', () => {
+    const rows = [
+      ...[row(40, 1, 'tmux'), leader(41, 40, 'zsh'), row(42, 41, 'claude'), row(43, 42)],
+      ...[row(50, 1, 'electron .'), leader(51, 50, SUPERVISOR), row(52, 51, HOST)],
+      ...[row(53, 52, SESSION), row(54, 53, 'zsh'), row(55, 54, 'claude')],
+    ];
+    const inTerminal = [42, 55].map((pid) => ({ pid, background: false, running: true }));
+    const { holdsSession } = processOwnership(rows, {
+      listed: [...background(53), ...inTerminal],
+      dashPid: DASH,
+    });
+    expect([40, 41, 43, 50].map(holdsSession)).toEqual([true, true, false, false]);
+  });
+
   it('is nothing that is Dash, runs under it, or that Dash runs under', () => {
     const rows = [row(40, 1, 'pnpm dev'), row(DASH, 40, 'electron .'), row(901, DASH, 'zsh')];
     expect(detached(rows, tagged({ 40: 'a', [DASH]: 'a', 901: 'a' }))).toEqual({});
