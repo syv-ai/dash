@@ -86,6 +86,8 @@ export interface SettingsState {
   /** Where a file path clicked in a terminal opens: the task's own editor, or
    *  the external one (`openFileLink`, features/editor). */
   openFilesIn: 'dash' | 'ide';
+  /** Every HTML file's scripts run in its preview, without asking (features/editor's `htmlScripts`). */
+  runHtmlScripts: boolean;
   keybindings: KeyOverrides;
   sidebarCollapsed: boolean;
   taskSidebarCollapsed: boolean;
@@ -203,6 +205,7 @@ export const SETTINGS_REGISTRY: RegistryEntry[] = [
   entry('unseenTaskIds', 'unseenTaskIds', stringSet()),
   entry('commitAttribution', 'commitAttribution', strOrUndefined()),
   entry('preferredIDE', 'preferredIDE', str('auto')),
+  entry('runHtmlScripts', 'runHtmlScripts', boolDefaultFalse()),
   entry('openFilesIn', 'openFilesIn', strEnum(['dash', 'ide'] as const, 'dash')),
   entry('keybindings', 'keybindings', keybindingsCodec()),
   entry('sidebarCollapsed', 'sidebarCollapsed', boolDefaultFalse()),
