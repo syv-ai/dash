@@ -1,0 +1,145 @@
+import { readdirSync, readFileSync } from 'fs';
+import path from 'path';
+import { describe, expect, it } from 'vitest';
+import { NUMBER_PROMPT } from '../grammar';
+import { parseScreen } from '../parseScreen';
+import type { Panel, PanelItem, Screen } from '../types';
+
+// The screens `pnpm parity` recorded from Claude Code, and what the parser makes
+// of each, side by side: a `.screen.txt` and its `.frame.txt` (JSON).
+const DIR = path.join(__dirname, 'screens');
+const SESSION = 'parity session';
+const names = readdirSync(DIR)
+  .filter((file) => file.endsWith('.screen.txt'))
+  .map((file) => file.slice(0, -'.screen.txt'.length));
+
+function screenOf(name: string): Screen {
+  const [head = '', ...lines] = readFileSync(path.join(DIR, `${name}.screen.txt`), 'utf8')
+    .trimEnd()
+    .split('\n');
+  const [x = 0, y = 0] = head.replace('cursor ', '').split(',').map(Number);
+  return { lines, cursor: { x, y } };
+}
+
+const frameOf = (name: string) => parseScreen(screenOf(name), SESSION);
+
+function panelOf(name: string): Panel {
+  const frame = frameOf(name);
+  if (frame.kind !== 'panel') throw new Error(`${name} reads as the message box`);
+  return frame.panel;
+}
+
+const options = (panel: Panel) =>
+  panel.items.filter((item): item is PanelItem & { kind: 'option' } => item.kind === 'option');
+
+const words = (text: string) => text.match(/[\p{L}\d][\p{L}\d./+-]*/gu) ?? [];
+
+/** The words that are Claude Code's marks: the frame holds what they say, not them. */
+const MARKS = new Set(
+  words(`selected current disabled unavailable opens checked not collapsed expanded y n
+    Search type to search more above below of tab from Text adjust Enter y/n`),
+);
+
+/** Every word in the frame but in `raw`, which holds the lines as they are. */
+function heldWords(panel: Panel): Set<string> {
+  const held: string[] = [];
+  JSON.stringify({ ...panel, raw: undefined }, (_key, value: unknown) => {
+    if (typeof value === 'string' || typeof value === 'number') held.push(...words(String(value)));
+    return value;
+  });
+  return new Set(held);
+}
+
+describe('recorded screens', () => {
+  it.each(names)('%s', async (name) => {
+    await expect(`${JSON.stringify(frameOf(name), null, 2)}\n`).toMatchFileSnapshot(
+      `./screens/${name}.frame.txt`,
+    );
+  });
+
+  it.each(names)('%s keeps every line of the panel', (name) => {
+    const frame = frameOf(name);
+    if (frame.kind !== 'panel') return;
+    const held = heldWords(frame.panel);
+    const lost = frame.panel.raw
+      .filter((line) => !NUMBER_PROMPT.test(line))
+      .flatMap(words)
+      .filter((w) => !held.has(w) && !MARKS.has(w));
+    // An option's number is written with its full stop.
+    expect(lost.filter((w) => !held.has(w.replace(/\.$/, '')))).toEqual([]);
+  });
+});
+
+describe('what an answer goes to', () => {
+  it("leaves a plan's own numbered steps out of the options", () => {
+    expect(options(panelOf('plan.open')).map(({ label }) => label)).toEqual([
+      'Yes, and use auto mode',
+      'Yes, manually approve edits',
+      'No, keep planning',
+    ]);
+  });
+
+  it('finds the prompt below a conversation longer than the screen', () => {
+    const panel = panelOf('permission-long-chat.open');
+    expect(panel.title).toBe('Permission Required: Bash command');
+    expect(options(panel).map(({ key }) => key)).toEqual(['1', '2', '3', '4']);
+  });
+
+  it('names the agent that asks', () => {
+    expect(panelOf('subagent.permission').from).toBe('the general-purpose agent');
+  });
+
+  it('says when a question takes several answers', () => {
+    expect(panelOf('question.one').input).toMatchObject({ kind: 'number', several: false });
+    expect(panelOf('question.several').input).toMatchObject({ kind: 'number', several: true });
+  });
+
+  it("never takes the session's name for a title", () => {
+    const titles = names
+      .map(frameOf)
+      .flatMap((frame) => (frame.kind === 'panel' ? [frame.panel.title] : []));
+    expect(titles).not.toContain(SESSION);
+  });
+});
+
+describe('screens a run rarely leaves behind', () => {
+  const read = (lines: string[], row = lines.length - 1) =>
+    parseScreen({ lines, cursor: { x: 0, y: row } }, SESSION);
+  const PROMPT = [
+    'Permission Required: Bash command',
+    'Do you want to proceed?',
+    '1. Yes',
+    '2. No',
+    'Select with numbers [1-2]. Then Enter to submit or Escape to cancel:',
+    'esc to cancel',
+  ];
+
+  it('reads the prompt, not a message box an attach left above it', () => {
+    expect(read(['manual mode on', '$  a draft', ...PROMPT]).kind).toBe('panel');
+  });
+
+  it('reads the message box, not a prompt that a tool printed above it', () => {
+    const frame = read(['claude: this is how it looks', ...PROMPT, 'manual mode on', '$  2']);
+    expect(frame).toMatchObject({ kind: 'compose', draft: '2' });
+  });
+
+  it('keeps the effort line out of a draft in shell mode', () => {
+    const lines = ['claude: hi', '! for shell mode', 'effort: medium · /effort', 'ls'];
+    expect(read(lines)).toMatchObject({ shell: true, draft: 'ls' });
+  });
+
+  it('says that a prompt is coming while it cannot be answered', () => {
+    const lines = ['tool: Bash (ls)', 'Waiting for permission…', 'manual mode on', '$'];
+    expect(read(lines)).toMatchObject({ kind: 'compose', promptComing: true });
+  });
+
+  it('calls a panel plain when nothing says how to answer it', () => {
+    const frame = read(['you: /new-thing', 'A new thing', 'Pick with the mouse']);
+    expect(frame).toMatchObject({ panel: { fidelity: 'plain', raw: expect.any(Array) } });
+  });
+
+  it('calls a prompt plain when it lacks one of the options it asks for', () => {
+    const frame = read(PROMPT.filter((line) => line !== '1. Yes'));
+    expect(frame).toMatchObject({ panel: { fidelity: 'plain' } });
+  });
+});

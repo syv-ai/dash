@@ -1,0 +1,53 @@
+{
+  "kind": "panel",
+  "panel": {
+    "fidelity": "parsed",
+    "title": "MCP server “parity” wants to open a URL",
+    "from": null,
+    "tabs": [],
+    "input": {
+      "kind": "choice"
+    },
+    "items": [
+      {
+        "kind": "text",
+        "text": "Open the page to go on"
+      },
+      {
+        "kind": "quote",
+        "text": "https://example.com/visit"
+      },
+      {
+        "kind": "choice",
+        "options": [
+          {
+            "label": "Accept",
+            "selected": true
+          },
+          {
+            "label": "Decline",
+            "selected": false
+          }
+        ]
+      }
+    ],
+    "hints": [
+      {
+        "chord": "←/→",
+        "action": "switch"
+      },
+      {
+        "chord": "esc",
+        "action": "cancel"
+      }
+    ],
+    "announced": [],
+    "raw": [
+      "MCP server “parity” wants to open a URL",
+      "Open the page to go on",
+      "> https://example.com/visit",
+      "Accept (selected)  Decline",
+      "←/→ to switch · esc to cancel"
+    ]
+  }
+}

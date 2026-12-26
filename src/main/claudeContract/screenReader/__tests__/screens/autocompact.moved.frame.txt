@@ -1,0 +1,56 @@
+{
+  "kind": "panel",
+  "panel": {
+    "fidelity": "parsed",
+    "title": "Auto-compact window",
+    "from": null,
+    "tabs": [],
+    "input": {
+      "kind": "slider"
+    },
+    "items": [
+      {
+        "kind": "text",
+        "text": "Current setting for Opus 5.6: auto (400k tokens)"
+      },
+      {
+        "kind": "text",
+        "text": "Auto-compact runs as the context nears this size, or your model's maximum context window if that is smaller."
+      },
+      {
+        "kind": "text",
+        "text": "The auto setting picks a window tuned for your model and is strongly recommended for the best cost and performance. You can override it below."
+      },
+      {
+        "kind": "slider",
+        "label": "Window",
+        "value": "100k tokens",
+        "at": 2,
+        "of": 11
+      }
+    ],
+    "hints": [
+      {
+        "chord": "←/→",
+        "action": "adjust"
+      },
+      {
+        "chord": "enter",
+        "action": "apply"
+      },
+      {
+        "chord": "esc",
+        "action": "cancel"
+      }
+    ],
+    "announced": [],
+    "raw": [
+      "Auto-compact window",
+      "Current setting for Opus 5.6: auto (400k tokens)",
+      "Auto-compact runs as the context nears this size, or your model's maximum context window if that is smaller.",
+      "The auto setting picks a window tuned for your model and is strongly recommended for the best cost and performance. You can override it below.",
+      "Window: 100k tokens, 2 of 11",
+      "←/→ to adjust · enter to apply · esc to cancel"
+    ]
+  }
+}

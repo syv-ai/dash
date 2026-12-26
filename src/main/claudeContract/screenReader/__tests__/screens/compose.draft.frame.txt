@@ -1,0 +1,24 @@
+{
+  "kind": "panel",
+  "panel": {
+    "fidelity": "plain",
+    "title": "manual mode on",
+    "from": null,
+    "tabs": [],
+    "input": {
+      "kind": "read"
+    },
+    "items": [
+      {
+        "kind": "text",
+        "text": "$  a draft"
+      }
+    ],
+    "hints": [],
+    "announced": [],
+    "raw": [
+      "manual mode on",
+      "$  a draft"
+    ]
+  }
+}

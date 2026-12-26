@@ -1,0 +1,55 @@
+{
+  "kind": "panel",
+  "panel": {
+    "fidelity": "parsed",
+    "title": "MCP servers",
+    "from": null,
+    "tabs": [],
+    "input": {
+      "kind": "number",
+      "min": 1,
+      "max": 1,
+      "several": false,
+      "typed": ""
+    },
+    "items": [
+      {
+        "kind": "text",
+        "text": "1 server"
+      },
+      {
+        "kind": "text",
+        "text": "User MCPs (/fixture/config/.claude.json)"
+      },
+      {
+        "kind": "option",
+        "key": "1",
+        "label": "connected: parity, 2 tools",
+        "description": null,
+        "selected": false,
+        "disabled": false,
+        "opens": false
+      },
+      {
+        "kind": "text",
+        "text": "Learn more: https://code.claude.com/docs/en/mcp"
+      }
+    ],
+    "hints": [
+      {
+        "chord": "esc",
+        "action": "close"
+      }
+    ],
+    "announced": [],
+    "raw": [
+      "MCP servers",
+      "1 server",
+      "User MCPs (/fixture/config/.claude.json)",
+      "1. connected: parity, 2 tools",
+      "Select with numbers [1-1]. Then Enter to submit:",
+      "Learn more: https://code.claude.com/docs/en/mcp",
+      "esc to close"
+    ]
+  }
+}

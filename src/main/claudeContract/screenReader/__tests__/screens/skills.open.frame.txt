@@ -1,0 +1,66 @@
+{
+  "kind": "panel",
+  "panel": {
+    "fidelity": "parsed",
+    "title": "Skills",
+    "from": null,
+    "tabs": [],
+    "input": {
+      "kind": "rows"
+    },
+    "items": [
+      {
+        "kind": "text",
+        "text": "2 skills"
+      },
+      {
+        "kind": "search",
+        "value": "",
+        "focused": false
+      },
+      {
+        "kind": "row",
+        "state": "on",
+        "label": "alpha, user · < 20 tokens",
+        "focused": true
+      },
+      {
+        "kind": "row",
+        "state": "on",
+        "label": "beta, user · < 20 tokens",
+        "focused": false
+      }
+    ],
+    "hints": [
+      {
+        "chord": "↑/↓",
+        "action": "navigate"
+      },
+      {
+        "chord": "space",
+        "action": "change"
+      },
+      {
+        "chord": "/",
+        "action": "search"
+      },
+      {
+        "chord": "t",
+        "action": "sort"
+      },
+      {
+        "chord": "esc",
+        "action": "close"
+      }
+    ],
+    "announced": [],
+    "raw": [
+      "Skills",
+      "2 skills",
+      "Search skills…",
+      "on: alpha, user · < 20 tokens",
+      "on: beta, user · < 20 tokens",
+      "↑/↓ to navigate · space to change · / to search · t to sort · esc to close"
+    ]
+  }
+}

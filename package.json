@@ -28,6 +28,7 @@
     "fix": "node scripts/hooks/fix.mjs",
     "smoke": "node scripts/smoke/cdp.mjs",
     "smoke:fixture": "node scripts/smoke/instance.mjs",
+    "parity": "node scripts/parity/index.mjs",
     "perf": "node scripts/perf/index.mjs",
     "memlog": "node scripts/memlog.mjs",
     "verify": "pnpm type-check && pnpm lint && pnpm test --coverage",

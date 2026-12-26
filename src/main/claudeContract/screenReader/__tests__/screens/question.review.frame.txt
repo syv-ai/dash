@@ -1,0 +1,57 @@
+{
+  "kind": "panel",
+  "panel": {
+    "fidelity": "parsed",
+    "title": "Questions: Colour (answered), Sizes (answered)",
+    "from": null,
+    "tabs": [],
+    "input": {
+      "kind": "confirm",
+      "typed": ""
+    },
+    "items": [
+      {
+        "kind": "text",
+        "text": "Colour: teal"
+      },
+      {
+        "kind": "text",
+        "text": "Sizes: Small, Large"
+      },
+      {
+        "kind": "option",
+        "key": "y",
+        "label": "Submit answers",
+        "description": null,
+        "selected": false,
+        "disabled": false,
+        "opens": false
+      },
+      {
+        "kind": "option",
+        "key": "n",
+        "label": "Cancel",
+        "description": null,
+        "selected": false,
+        "disabled": false,
+        "opens": false
+      }
+    ],
+    "hints": [
+      {
+        "chord": "esc",
+        "action": "cancel"
+      }
+    ],
+    "announced": [],
+    "raw": [
+      "Questions: Colour (answered), Sizes (answered)",
+      "Colour: teal",
+      "Sizes: Small, Large",
+      "y. Submit answers",
+      "n. Cancel",
+      "Enter y/n:",
+      "esc to cancel"
+    ]
+  }
+}

@@ -1,0 +1,11 @@
+cursor 17,9
+Claude Code v0.0.0
+Opus 5.6 · API Usage Billing
+/fixture/project
+you: say hi
+claude: Hello from the mock.
+Worked for 0s · done 1:00 AM
+accept edits on (shift+tab to cycle)
+ parity session
+$
+[accept edits on]

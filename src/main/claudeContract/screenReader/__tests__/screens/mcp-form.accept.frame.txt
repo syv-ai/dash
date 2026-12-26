@@ -1,0 +1,113 @@
+{
+  "kind": "panel",
+  "panel": {
+    "fidelity": "parsed",
+    "title": "MCP server “parity” requests your input",
+    "from": null,
+    "tabs": [],
+    "input": {
+      "kind": "form"
+    },
+    "items": [
+      {
+        "kind": "text",
+        "text": "Pick a deploy target"
+      },
+      {
+        "kind": "field",
+        "label": "Environment",
+        "required": true,
+        "value": "staging",
+        "focused": false,
+        "expanded": null
+      },
+      {
+        "kind": "field",
+        "label": "Release name",
+        "required": true,
+        "value": "rel-1",
+        "focused": false,
+        "expanded": null
+      },
+      {
+        "kind": "quote",
+        "text": "Shown in the log"
+      },
+      {
+        "kind": "field",
+        "label": "Replicas",
+        "required": true,
+        "value": "5",
+        "focused": false,
+        "expanded": null
+      },
+      {
+        "kind": "field",
+        "label": "Dry run",
+        "required": false,
+        "value": "Yes",
+        "focused": false,
+        "expanded": null
+      },
+      {
+        "kind": "field",
+        "label": "Tags",
+        "required": false,
+        "value": "not set",
+        "focused": false,
+        "expanded": null
+      },
+      {
+        "kind": "choice",
+        "options": [
+          {
+            "label": "Accept",
+            "selected": true
+          },
+          {
+            "label": "Decline",
+            "selected": false
+          }
+        ]
+      }
+    ],
+    "hints": [
+      {
+        "chord": "↑/↓",
+        "action": "navigate"
+      },
+      {
+        "chord": "backspace",
+        "action": "unset"
+      },
+      {
+        "chord": "→",
+        "action": "expand"
+      },
+      {
+        "chord": "space",
+        "action": "toggle or select"
+      },
+      {
+        "chord": "esc",
+        "action": "cancel"
+      }
+    ],
+    "announced": [
+      "Accept (selected)"
+    ],
+    "raw": [
+      "MCP server “parity” requests your input",
+      "Pick a deploy target",
+      "  Environment *: staging",
+      "  Release name *: rel-1",
+      "> Shown in the log",
+      "  Replicas *: 5",
+      "  Dry run : Yes",
+      "  Tags : not set",
+      "Accept (selected)  Decline",
+      "↑/↓ to navigate · backspace to unset · → to expand · space to toggle or select · esc to cancel",
+      "Accept (selected)"
+    ]
+  }
+}

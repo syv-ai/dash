@@ -1,0 +1,12 @@
+{
+  "kind": "compose",
+  "draft": "",
+  "shell": false,
+  "mode": "accept edits",
+  "busy": false,
+  "queued": false,
+  "promptComing": false,
+  "notes": [
+    "[accept edits on]"
+  ]
+}

@@ -1,0 +1,209 @@
+cursor 0,6
+Claude Code v0.0.0
+Opus 5.6 · API Usage Billing
+/fixture/project
+you: say hi
+claude: Hello from the mock.
+Worked for 0s · done 1:00 AM
+/model                        Switch model (currently Opus 5.6)
+/mobile                       Show QR code to download the Claude mobile app
+/auto-mode-setup              Teach auto mode about your environment
+/memory                       Edit CLAUDE.md files and memory settings
+/update-config                Change settings: hooks, permissions, environment variables
+/code-review                  Review the current diff or a PR for bugs
+/plugin-authoring             Write a mod: a live pane, view or behaviour change in Claude Code
+/effort                       Set the model's effort level
+/doctor                       Health-check your setup and fix issues: installation, unused extensions, duplicated or bloated memory files, slow hooks, updates, permissions
+/loop                         Repeat a prompt or command on an interval (e.g. /loop 5m /foo)
+/claude-api                   Build and debug apps that use the Claude API
+/cd                           Move this session to a new working directory
+/fast                         Toggle fast mode (Opus 5.5)
+/status                       Show version, account, model, MCP servers, and setup warnings
+/plan                         Turn on plan mode or view the plan
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ parity session
+$  /mo

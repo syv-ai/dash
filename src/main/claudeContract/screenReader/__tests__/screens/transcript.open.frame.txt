@@ -1,0 +1,27 @@
+{
+  "kind": "panel",
+  "panel": {
+    "fidelity": "parsed",
+    "title": "Showing detailed transcript",
+    "from": null,
+    "tabs": [],
+    "input": {
+      "kind": "read"
+    },
+    "items": [],
+    "hints": [
+      {
+        "chord": "ctrl+o",
+        "action": "toggle"
+      },
+      {
+        "chord": "ctrl+e",
+        "action": "show all verbose"
+      }
+    ],
+    "announced": [],
+    "raw": [
+      "Showing detailed transcript · ctrl+o to toggle · ctrl+e to show all verbose"
+    ]
+  }
+}

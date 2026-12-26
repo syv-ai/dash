@@ -1,0 +1,95 @@
+{
+  "kind": "panel",
+  "panel": {
+    "fidelity": "parsed",
+    "title": "Permission Required: Ready to code?",
+    "from": null,
+    "tabs": [],
+    "input": {
+      "kind": "text",
+      "value": "needs tests"
+    },
+    "items": [
+      {
+        "kind": "text",
+        "text": "Here is Claude's plan:"
+      },
+      {
+        "kind": "text",
+        "text": "heading level 1: Replay plan"
+      },
+      {
+        "kind": "text",
+        "text": "1. Add a parked state"
+      },
+      {
+        "kind": "text",
+        "text": "2. Add a replay route"
+      },
+      {
+        "kind": "text",
+        "text": "Would you like to proceed?"
+      },
+      {
+        "kind": "option",
+        "key": "1",
+        "label": "Yes, and use auto mode",
+        "description": null,
+        "selected": false,
+        "disabled": false,
+        "opens": false
+      },
+      {
+        "kind": "option",
+        "key": "2",
+        "label": "Yes, manually approve edits",
+        "description": null,
+        "selected": false,
+        "disabled": false,
+        "opens": false
+      },
+      {
+        "kind": "option",
+        "key": "3",
+        "label": "No, keep planning",
+        "description": "shift+tab to approve with this feedback",
+        "selected": false,
+        "disabled": false,
+        "opens": false
+      },
+      {
+        "kind": "text",
+        "text": "Enter text for option 3 (No, keep planning), or Escape for the list."
+      },
+      {
+        "kind": "text",
+        "text": "/fixture/config/plans/a-plan.md"
+      }
+    ],
+    "hints": [
+      {
+        "chord": "ctrl+g",
+        "action": "edit in Editor"
+      },
+      {
+        "chord": "esc",
+        "action": "cancel"
+      }
+    ],
+    "announced": [],
+    "raw": [
+      "Permission Required: Ready to code?",
+      "Here is Claude's plan:",
+      "heading level 1: Replay plan",
+      "1. Add a parked state",
+      "2. Add a replay route",
+      "Would you like to proceed?",
+      "1. Yes, and use auto mode",
+      "2. Yes, manually approve edits",
+      "3. No, keep planning — shift+tab to approve with this feedback",
+      "Enter text for option 3 (No, keep planning), or Escape for the list.",
+      "Text: needs tests",
+      "ctrl+g to edit in Editor · /fixture/config/plans/a-plan.md · esc to cancel"
+    ]
+  }
+}

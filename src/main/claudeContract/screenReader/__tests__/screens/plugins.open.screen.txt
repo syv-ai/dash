@@ -1,0 +1,22 @@
+cursor 0,13
+Claude Code v0.0.0
+Opus 5.6 · API Usage Billing
+/fixture/project
+you: say hi
+claude: Hello from the mock.
+Worked for 0s · done 1:00 AM
+you: /plugins
+ parity session
+Plugins Discover (selected)  Installed   Built-in   Marketplaces   Errors
+Discover tab
+1 mod active · parity
+Search plugins…
+warning: Couldn't load marketplace 'anthropic-plugin-directory': Anthropic Directory is unavailable: it could not be reached; check your network connection. Showing available plugins.
+not checked: plugin-1, parity-market. About plugin-1
+not checked: plugin-2, parity-market. About plugin-2
+not checked: plugin-3, parity-market. About plugin-3
+not checked: plugin-4, parity-market. About plugin-4
+not checked: plugin-5, parity-market. About plugin-5
+not checked: plugin-6, parity-market. About plugin-6
+3 more below
+↑/↓ to navigate · ←/→ to switch · space to toggle · / to search · enter to select · esc to close
