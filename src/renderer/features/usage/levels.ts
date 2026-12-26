@@ -71,7 +71,7 @@ function limitCell(limit: LimitKey, info: RateLimitInfo | null, now: number): Le
 const windowShare = (window: number, total: number) => Math.round((window / total) * 20) * 5;
 
 /** How full the context is and of which window; no window is named as the share's until it is known. */
-function contextShare({ percentage, used, total, window }: ContextUsage): string {
+export function contextShare({ percentage, used, total, window }: ContextUsage): string {
   const tokens = `${formatTokens(used)} tokens`;
   const model = `the model's ${formatTokens(total)} window`;
   const share = `${Math.round(percentage)}%`;

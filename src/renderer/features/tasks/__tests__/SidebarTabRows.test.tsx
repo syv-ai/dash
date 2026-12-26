@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { render, screen } from '@testing-library/react';
-import { expect, it } from 'vitest';
+import { expect, it, onTestFinished } from 'vitest';
+import { useSettings } from '@renderer/state/settings';
 import { SidebarTabRows } from '../SidebarTabRows';
 
 const shown = (tab: string) => screen.getByRole('combobox', { name: `${tab} tab` }).textContent;
@@ -23,4 +24,14 @@ it("has nothing to inherit at the app's level", () => {
   render(<SidebarTabRows value={{ prs: 'hide' }} onPick={() => {}} />);
   expect(shown('PRs')).toBe('Hide');
   expect(shown('History')).toBe('Show');
+});
+
+it('calls Agent what its tab is called', () => {
+  useSettings.setState({ contextTab: true });
+  onTestFinished(() => {
+    useSettings.setState({ contextTab: false });
+  });
+  render(<SidebarTabRows value={{ agent: 'hide' }} onPick={() => {}} />);
+  expect(shown('Context')).toBe('Hide');
+  expect(screen.queryByRole('combobox', { name: 'Agent tab' })).toBeNull();
 });

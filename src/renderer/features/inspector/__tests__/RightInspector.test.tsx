@@ -8,6 +8,8 @@ import { gitStatus } from '@renderer/features/git';
 import { makeElectronApiMock } from '@renderer/platform/__tests__/helpers/electronApiMock';
 import { useListFold } from '@renderer/features/editor';
 import { commands } from '@renderer/state/keyboard';
+import { useRuntime } from '@renderer/state/runtime';
+import { useSettings } from '@renderer/state/settings';
 import { ClipboardWriteProvider } from '@renderer/ui/blocks';
 import { inspectorCommands } from '../commands';
 import { LIST_DEFAULTS } from '../inspectorWidths';
@@ -140,6 +142,74 @@ it('has no tab, and no command, for a view the task hides', async () => {
   expect(screen.queryByRole('tab', { name: 'Agent' })).toBeNull();
   expect(commands.run('view.agent', null)).toBe(false);
   expect(commands.run('view.files', null)).toBe(true);
+});
+
+describe('the Context tab setting', () => {
+  const CONTEXT = {
+    used: 112_000,
+    total: 1_000_000,
+    percentage: 19,
+    window: 590_000,
+    lastRequest: { input: 2, cacheWrite: 4_700, cacheRead: 108_000, output: 491 },
+  };
+  const parts = () =>
+    [...screen.getByRole('tablist', { name: /^Scratchpad/ }).querySelectorAll('[role=tab]')].map(
+      (tab) => tab.querySelector('.whitespace-nowrap')?.textContent,
+    );
+  const press = (name: string) =>
+    fireEvent.mouseDown(screen.getByRole('tab', { name }), { button: 0 });
+  beforeEach(() => {
+    onTestFinished(() => {
+      useSettings.setState({ contextTab: false });
+    });
+    useRuntime.setState({ contextUsage: { [TASK.id]: CONTEXT } });
+    onTestFinished(() => {
+      useRuntime.setState({ contextUsage: {} });
+    });
+  });
+
+  it('is off by default: Agent, on its two parts', async () => {
+    renderPlanned();
+    await frame();
+    expect(screen.queryByRole('tab', { name: 'Context' })).toBeNull();
+    press('Agent');
+    expect(parts()).toEqual(['Scratchpad', 'Memory']);
+  });
+
+  it("on, calls the tab Context and adds Window: the circle's words and the last request's tokens", async () => {
+    useSettings.setState({ contextTab: true });
+    renderPlanned();
+    await frame();
+    expect(screen.queryByRole('tab', { name: 'Agent' })).toBeNull();
+    press('Context');
+    expect(parts()).toEqual(['Scratchpad', 'Memory', 'Window']);
+    press('Window');
+    expect(
+      screen.getByText(
+        "19% (112k tokens) of the auto-compact window, set to ~60% (~590k) of the model's 1M window.",
+      ),
+    ).toBeTruthy();
+    const figure = (label: string) => screen.getByText(label).nextElementSibling?.textContent;
+    expect(
+      ['Read from cache', 'Written to cache', 'Uncached', 'Output'].map((label) => figure(label)),
+    ).toEqual(['108k', '4.7k', '2', '491']);
+  });
+
+  it('turned off while Window shows goes back to the scratchpad', async () => {
+    useSettings.setState({ contextTab: true });
+    renderPlanned();
+    await frame();
+    press('Context');
+    press('Window');
+    act(() => {
+      useSettings.setState({ contextTab: false });
+    });
+    expect(parts()).toEqual(['Scratchpad', 'Memory']);
+    expect(screen.queryByText('Last request')).toBeNull();
+    expect(screen.getByRole('tab', { name: 'Scratchpad' }).getAttribute('aria-selected')).toBe(
+      'true',
+    );
+  });
 });
 
 describe('a link to History, its tab hidden', () => {

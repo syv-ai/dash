@@ -23,6 +23,7 @@ export const RENDERER_EVENTS = {
     tab: z.enum(HIDEABLE_TABS),
     level: z.enum(['task', 'project', 'app']),
   }),
+  context_window_shown: z.strictObject({}),
   memory_opened: z.strictObject({ surface: z.enum(['task', 'project', 'new_button']) }),
   pr_opened: z.strictObject({ provider }),
   branch_merged: z.strictObject({ provider }),

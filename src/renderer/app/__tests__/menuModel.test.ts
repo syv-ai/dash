@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi, onTestFinished } from 'vitest';
 import { chord } from '@shared/keyChord';
 import type { AppMenuModel, MenuCommand, MenuEntry } from '@shared/appMenu';
 import { makeElectronApiMock } from '@renderer/platform/__tests__/helpers/electronApiMock';
@@ -8,7 +8,7 @@ import { useSettings } from '@renderer/state/settings';
 import { sidebarCommands } from '@renderer/features/sidebar';
 import {
   inspectorCommands,
-  SIDEBAR_PLACES,
+  sidebarPlaces,
   viewHandlers,
   type ViewShell,
 } from '@renderer/features/inspector';
@@ -116,7 +116,7 @@ describe('menuModel', () => {
     });
 
     it('lists every place of the task sidebar by the name its tab and Go to… give it', () => {
-      for (const place of SIDEBAR_PLACES)
+      for (const place of sidebarPlaces())
         expect(item(model().go, place.command)?.label).toBe(place.label);
     });
 
@@ -213,7 +213,7 @@ describe("the Go menu's views", () => {
   const greyed = () => labelled(go(), false);
 
   it('are all greyed with no task sidebar on screen, the other items not', () => {
-    expect(greyed()).toEqual(SIDEBAR_PLACES.map((p) => p.label));
+    expect(greyed()).toEqual(sidebarPlaces().map((p) => p.label));
     expect(labelled(go(), true)).toContain('Next Pane');
   });
 
@@ -236,6 +236,17 @@ describe("the Go menu's views", () => {
     expect(greyed()).toEqual(['Changes', 'Agent', 'Issues', 'PRs']);
   });
 
+  it('name Agent as Context once the setting is on', async () => {
+    onTestFinished(() => {
+      useSettings.setState({ contextTab: false });
+    });
+    const agent = () => go()?.find((e) => 'id' in e && e.id === 'view.agent');
+    expect(agent()).toMatchObject({ label: 'Agent' });
+    useSettings.getState().setContextTab(true);
+    await settled();
+    expect(agent()).toMatchObject({ label: 'Context' });
+  });
+
   it('go grey as the sidebar leaves, and a switch between two alike pushes nothing', async () => {
     const { off } = sidebar();
     await settled();
@@ -246,6 +257,6 @@ describe("the Go menu's views", () => {
     expect(api['app:setMenu']).toHaveBeenCalledTimes(sent);
     next.off();
     await settled();
-    expect(greyed()).toEqual(SIDEBAR_PLACES.map((p) => p.label));
+    expect(greyed()).toEqual(sidebarPlaces().map((p) => p.label));
   });
 });

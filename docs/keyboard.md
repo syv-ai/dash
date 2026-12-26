@@ -127,6 +127,8 @@ without a chord is still in the palette (`>`), and Settings can bind one.
   DevOps; PRs while the branch has none; History, Agent, Issues or PRs whose tab the
   person hides; Editor with no file open): ↑↓ pass it, and its letter shakes the row (under reduced motion
   it only stays greyed) and leaves the box open.
+- With Settings → Appearance → Agent as Context on, Agent is listed as
+  Context, picked with X; its command stays `view.agent`.
 - N turns the box to the notes of the view on screen, the ones ⌥F9 steps
   through and in its order (`scopeNotes`, `features/comments/notesOnScreen.ts`):
   each its text's first line over its file and line, a comment's icon apart

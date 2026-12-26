@@ -1,6 +1,6 @@
 import { caught } from '@shared/caught';
 import { databaseService } from '@main/db';
-import { tokenStatsService } from '@main/services/claude';
+import { latestTaskSession, tokenStatsService } from '@main/services/claude';
 
 /** Each pair recorded this run and the transcript path it has, so a hook per turn costs no write. */
 const noted = new Map<string, string | undefined>();
@@ -16,11 +16,29 @@ export function noteTaskSession(taskId: string, sessionId: string, transcriptPat
   if (noted.has(key) && (transcriptPath === undefined || noted.get(key) === transcriptPath)) return;
   try {
     const isNew = databaseService.noteTaskSession(taskId, sessionId, transcriptPath);
-    noted.set(key, transcriptPath ?? noted.get(key));
     if (isNew) void tokenStatsService.recomputeForTask(taskId);
+    // While a copy is owed every hook asks again, to see its transcript once it is there.
+    if (owedCopy(taskId) === null) noted.set(key, transcriptPath ?? noted.get(key));
   } catch (err) {
     caught('taskSessions.record', err, 'a session was not recorded');
   }
+}
+
+/**
+ * The session the task's next dispatch copies the conversation of; null when it
+ * is owed no copy. It is until a session of its own has a transcript, which
+ * comes with the first message: `--resume` of one without fails the job
+ * (verified live, 2.1.358), so a copy nobody wrote to is made again. Once Dash
+ * has seen that transcript none is owed any more, even when it is gone later:
+ * the task never takes on the other's conversation as that is by then.
+ */
+export function owedCopy(taskId: string): string | null {
+  const from = databaseService.getOwedCopy(taskId);
+  const task = from ? databaseService.getTask(taskId) : undefined;
+  if (!task) return null;
+  if (!latestTaskSession(task, databaseService.getTaskSessions(taskId))) return from;
+  databaseService.settleCopy(taskId);
+  return null;
 }
 
 /**
