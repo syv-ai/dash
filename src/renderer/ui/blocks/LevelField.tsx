@@ -1,3 +1,4 @@
+import { useRef } from 'react';
 import type { LucideIcon } from 'lucide-react';
 import {
   Button,
@@ -49,6 +50,7 @@ export function LevelField<T extends string>({
   /** The new value of its own; null leaves it to the wider levels. */
   onPick: (value: T | null) => void;
 }) {
+  const picker = useRef<HTMLButtonElement>(null);
   if (!level) {
     if (bare) return <Skeleton className="h-7.5 w-full" />;
     const control = (
@@ -61,9 +63,14 @@ export function LevelField<T extends string>({
   const { own, inherited } = level;
   const value = own ?? inherited.value;
   const inheritedName = options.find((o) => o.value === inherited.value)?.label ?? inherited.value;
+  const onReset = () => {
+    // The button goes with the value, and would take the focus along.
+    picker.current?.focus();
+    onPick(null);
+  };
   const reset = own !== null && (
     <Tooltip content={`Back to ${inheritedName}, from the ${inherited.from}`}>
-      <Button variant="ghost" size="sm" aria-label={`Reset ${name}`} onClick={() => onPick(null)}>
+      <Button variant="ghost" size="sm" aria-label={`Reset ${name}`} onClick={onReset}>
         Reset
       </Button>
     </Tooltip>
@@ -73,6 +80,7 @@ export function LevelField<T extends string>({
       <div className="flex items-center gap-1">
         <div className="min-w-0 flex-1">
           <Select
+            ref={picker}
             aria-label={name}
             value={value}
             inherited={own === null}
@@ -86,6 +94,7 @@ export function LevelField<T extends string>({
   }
   return (
     <OptionPicker
+      selectRef={picker}
       label={label}
       aria-label={name}
       icon={icon}

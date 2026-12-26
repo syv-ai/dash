@@ -58,6 +58,7 @@ vi.mock('@main/services/worktree/WorktreeService', () => ({
   },
 }));
 
+import { ORCHESTRATOR_TASK_ID } from '@shared/orchestrator';
 import { databaseService as db } from '@main/db';
 import {
   DEFAULT_HOME,
@@ -71,6 +72,7 @@ import { memoryWatcher } from '@main/services/memory';
 import { startHomeOf, supervisorService, taskSessionService } from '@main/services/session';
 import { telemetryService } from '@main/services/telemetry';
 import { chooseAccount, countTasksByAccount, placedAccount, removeAccount } from '../accountChoice';
+import { ensureOrchestratorTask } from '../orchestratorTask';
 import { adoptSession, createTask, deleteTask, updateTask } from '../taskLifecycle';
 
 pinPlatform('linux');
@@ -807,6 +809,12 @@ it('counts the open tasks on each account: by their session, else by where they 
   expect(countTasksByAccount()).toEqual({ default: 1, [work.id]: 2 });
   db.setProjectArchived(projectId, true);
   expect(countTasksByAccount()).toEqual({});
+
+  // Its own task counts, as Remove refuses for it.
+  await ensureOrchestratorTask(m.userData);
+  await chooseAccount(at(ORCHESTRATOR_TASK_ID), work.id);
+  expect(countTasksByAccount()).toEqual({ [work.id]: 1 });
+  expect(() => removeAccount(work.id)).toThrow(/in use/);
 });
 
 describe('removing an account', () => {

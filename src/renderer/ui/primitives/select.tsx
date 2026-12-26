@@ -37,6 +37,8 @@ function OptionLabel<T extends string>({ option }: { option: SelectOption<T> }) 
 }
 
 interface SelectProps<T extends string> {
+  /** The trigger's. */
+  ref?: React.Ref<HTMLButtonElement>;
   value: T;
   /** The value is one from elsewhere, not set here: it shows quieter, and a pick of it is a change too. */
   inherited?: boolean;
@@ -58,6 +60,7 @@ interface SelectProps<T extends string> {
  * for (a restart) gives the focus back to the trigger, not to the gone row.
  */
 export function Select<T extends string>({
+  ref,
   value,
   inherited = false,
   onValueChange,
@@ -73,6 +76,7 @@ export function Select<T extends string>({
   const selected = options[index];
   const render = renderOption ?? ((o: SelectOption<T>) => <OptionLabel option={o} />);
   const trigger = React.useRef<HTMLButtonElement>(null);
+  React.useImperativeHandle(ref, () => trigger.current!, []);
   const layer = useLayerContent(undefined, trigger);
 
   return (

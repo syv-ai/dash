@@ -2,15 +2,17 @@ import { useState } from 'react';
 import { Plus } from 'lucide-react';
 import {
   ACCOUNT_NAME_MAX,
+  DEFAULT_ACCOUNT_ID,
   accountName,
   isUnnamed,
   type Account,
+  type AccountInput,
   type AccountSignIn,
 } from '@shared/accounts';
 import { caught } from '@shared/caught';
 import { signInPtyId } from '@shared/ptyIds';
 import { errorText } from '@renderer/lib';
-import { bus, pickFolder, request, useResource } from '@renderer/platform';
+import { bus, ipc, pickFolder, request, unwrap, useResource } from '@renderer/platform';
 import { useAccounts } from '@renderer/state/accounts';
 import { CommandTerminal } from '@renderer/features/terminal/views';
 import {
@@ -33,19 +35,26 @@ import {
 } from '@renderer/ui/primitives';
 import { accountSignIn, folderOf, suggestedFolder } from './accountActions';
 
+/** Why a form was refused, and of which input it is said; null where it is of none. */
+interface Refusal {
+  text: string;
+  field: AccountInput | null;
+}
+
 /** What a form's request answered with: whether it runs, and why it was refused. */
 function useSubmit() {
   const [isBusy, setIsBusy] = useState(false);
-  const [refusal, setRefusal] = useState<string | null>(null);
-  const submit = async (work: () => Promise<void>) => {
+  const [refusal, setRefusal] = useState<Refusal | null>(null);
+  /** `work` answers with a refusal it can place; what it throws is of no one input. */
+  const submit = async (work: () => Promise<Refusal | void>) => {
     if (isBusy) return;
     setIsBusy(true);
     setRefusal(null);
     try {
-      await work();
+      setRefusal((await work()) ?? null);
     } catch (err) {
       caught('accounts.save', err);
-      setRefusal(errorText(err));
+      setRefusal({ text: errorText(err), field: null });
     } finally {
       setIsBusy(false);
     }
@@ -82,15 +91,31 @@ function AddAccountForm({ onAdded }: { onAdded: (account: Account) => void }) {
   const accounts = useAccounts((s) => s.accounts);
   const folder = typed ?? suggestedFolder(name, accounts.length + 1);
   const { isBusy, refusal, submit } = useSubmit();
+  const [isFolderOpen, setIsFolderOpen] = useState(false);
+  const first = accounts.find((a) => a.id === DEFAULT_ACCOUNT_ID);
+  const asksFirst = !!first && isUnnamed(first);
+  /** Where a refusal shows: at the foot too when the input it is of is gone. */
+  const at = refusal?.field === 'firstName' && !asksFirst ? null : refusal?.field;
+  const inputProps = (field: AccountInput) => ({ 'aria-invalid': at === field || undefined });
+  const note = (field: AccountInput | null) =>
+    refusal && at === field && <NoteLine tone="fail">{refusal.text}</NoteLine>;
+
+  const add = async (): Promise<Refusal | void> => {
+    const named = asksFirst && firstName.trim() ? { firstName } : {};
+    const response = await ipc().invoke('accounts:add', { name, folder, ...named });
+    if (!response.success && response.code === 'VALIDATION' && response.data) {
+      const { field } = response.data;
+      if (field === 'folder') setIsFolderOpen(true);
+      return { text: response.error, field };
+    }
+    onAdded(unwrap(response));
+  };
   return (
     <Form
       className="flex min-h-0 flex-1 flex-col"
       onSubmit={(e) => {
         e.preventDefault();
-        void submit(async () => {
-          const named = firstName.trim() ? { firstName } : {};
-          onAdded(await request('accounts:add', { name, folder, ...named }));
-        });
+        void submit(add);
       }}
     >
       <DialogHeader title="Add a Claude account" />
@@ -99,8 +124,9 @@ function AddAccountForm({ onAdded }: { onAdded: (account: Account) => void }) {
           It starts with its own settings, plugins, skills and memory, and your global CLAUDE.md
           doesn&apos;t load there. Each project asks for trust once.
         </p>
-        <Field label="Name">
+        <Field label="Name" note={note('name')}>
           <Input
+            {...inputProps('name')}
             value={name}
             onChange={(e) => setName(e.target.value)}
             placeholder="Work"
@@ -108,9 +134,10 @@ function AddAccountForm({ onAdded }: { onAdded: (account: Account) => void }) {
             autoFocus
           />
         </Field>
-        {accounts.some(isUnnamed) && (
-          <Field label="Name the one you have now" trailing="optional">
+        {asksFirst && (
+          <Field label="Name the one you have now" trailing="optional" note={note('firstName')}>
             <Input
+              {...inputProps('firstName')}
               value={firstName}
               onChange={(e) => setFirstName(e.target.value)}
               placeholder="Personal"
@@ -118,7 +145,7 @@ function AddAccountForm({ onAdded }: { onAdded: (account: Account) => void }) {
             />
           </Field>
         )}
-        <Collapsible>
+        <Collapsible open={isFolderOpen} onOpenChange={setIsFolderOpen}>
           <DisclosureButton className="-ml-1.5 w-full">
             <span className="flex h-7 min-w-0 items-center gap-2">
               <span className="shrink-0 type-label">Folder</span>
@@ -129,8 +156,10 @@ function AddAccountForm({ onAdded }: { onAdded: (account: Account) => void }) {
             <Field
               label="Folder path"
               hint="Where Claude Code keeps this account's sign-in, settings and conversations. Dash makes it if it isn't there, and uses one that is as it stands."
+              note={note('folder')}
             >
               <PathInput
+                {...inputProps('folder')}
                 value={folder}
                 onValueChange={setTyped}
                 pickFolder={pickFolder}
@@ -139,7 +168,7 @@ function AddAccountForm({ onAdded }: { onAdded: (account: Account) => void }) {
             </Field>
           </CollapsibleContent>
         </Collapsible>
-        {refusal && <NoteLine tone="fail">{refusal}</NoteLine>}
+        {note(null)}
       </DialogBody>
       <DialogFooter>
         <Button variant="ghost" onClick={close}>
@@ -183,7 +212,7 @@ function RenameAccount({ account }: { account: Account }) {
     >
       <DialogHeader title="Rename the account" />
       <DialogBody>
-        <Field label="Name" note={refusal && <NoteLine tone="fail">{refusal}</NoteLine>}>
+        <Field label="Name" note={refusal && <NoteLine tone="fail">{refusal.text}</NoteLine>}>
           <Input
             value={name}
             onChange={(e) => setName(e.target.value)}

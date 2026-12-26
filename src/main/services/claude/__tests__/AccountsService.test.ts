@@ -96,7 +96,7 @@ it('refuses what is no folder, and a name that is empty, too long or taken', () 
   fs.writeFileSync(path.join(root, 'file'), '');
   for (const folder of ['', 'relative/folder']) expect(() => add(folder)).toThrow(/full path/);
   expect(() => add(path.join(root, 'file'))).toThrow(/a file/);
-  for (const name of [' ', 'x'.repeat(41), 'Default', 'main account']) {
+  for (const name of [' ', 'x'.repeat(41), 'Default', ' default ', 'main account']) {
     expect(() => add(path.join(root, 'work'), name)).toThrow();
   }
   expect(fs.existsSync(path.join(root, 'work'))).toBe(false);
@@ -115,4 +115,42 @@ it('names the default account as another is added, or does neither', () => {
   expect(names()).toEqual(['Default']);
   both('Work', ' Personal ');
   expect(names()).toEqual(['Personal', 'Work']);
+});
+
+it('names the default account only while it has no name of its own', () => {
+  const names = () => accountsService.list().map((a) => a.name);
+  accountsService.rename('default', 'Personal');
+  // As an earlier Dash let one be named.
+  databaseService.addAccount({ id: 'old', name: 'Default', configDir: path.join(root, 'old') });
+  accountsService.start();
+  const input = { name: 'Work', folder: path.join(root, 'work'), firstName: 'Mine' };
+  expect(() => accountsService.add(input)).toThrow(/named Personal already/);
+  expect(names()).toEqual(['Personal', 'Default']);
+});
+
+it('says which input a refusal is about', () => {
+  const file = path.join(root, 'file');
+  fs.writeFileSync(file, '');
+  const fieldOf = (over: object) => {
+    try {
+      accountsService.add({ name: 'Work', folder: path.join(root, 'work'), ...over });
+    } catch (err) {
+      return (err as { data?: { field: string } }).data?.field;
+    }
+  };
+  expect(fieldOf({ name: 'default' })).toBe('name');
+  expect(fieldOf({ firstName: 'default' })).toBe('firstName');
+  expect([file, '~', 'relative', '~/.claude'].map((folder) => fieldOf({ folder }))).toEqual(
+    Array(4).fill('folder'),
+  );
+});
+
+it('adds no account where the first could not be named with it', () => {
+  vi.spyOn(databaseService, 'renameAccount').mockImplementationOnce(() => {
+    throw new Error('disk full');
+  });
+  const input = { name: 'Work', folder: path.join(root, 'work'), firstName: 'Personal' };
+  expect(() => accountsService.add(input)).toThrow('disk full');
+  accountsService.start();
+  expect(accountsService.list().map((a) => a.name)).toEqual(['Default']);
 });

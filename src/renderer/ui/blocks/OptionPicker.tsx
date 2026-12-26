@@ -12,6 +12,7 @@ export type PickerWidth = keyof typeof PICKER_WIDTHS;
  *  effort, agent). The ⓘ describes the chosen option (`hintFor`), so it
  *  follows the pick. */
 export function OptionPicker<T extends string>({
+  selectRef,
   label,
   icon,
   value,
@@ -24,6 +25,7 @@ export function OptionPicker<T extends string>({
   onChange,
   'aria-label': name = label,
 }: {
+  selectRef?: React.Ref<HTMLButtonElement>;
   /** The row's name and, unless `aria-label` says otherwise, the select's accessible name. */
   label: string;
   /** The icon of every option that brings none of its own. */
@@ -53,6 +55,7 @@ export function OptionPicker<T extends string>({
           {action}
           <div className={PICKER_WIDTHS[width]}>
             <Select<T>
+              ref={selectRef}
               aria-label={name}
               value={value}
               inherited={inherited}

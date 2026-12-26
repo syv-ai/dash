@@ -1,5 +1,6 @@
 import { z } from 'zod';
-import type { Account, AccountSignIn } from '../../accounts';
+import type { Account, AccountInput, AccountSignIn } from '../../accounts';
+import type { IpcFailure } from '../../ipcResponse';
 import { invoke, returns, type DomainContract } from './define';
 
 const account = { id: z.string().min(1) };
@@ -10,11 +11,12 @@ export const accountsContract = {
   'accounts:list': invoke([], returns<Account[]>()),
   /**
    * Add one on a folder, made if it isn't there; refused where another account
-   * has it. `firstName` names the default account in the same step.
+   * has it. `firstName` names the default account in the same step, while it
+   * has no name of its own. A refusal says which input it is about.
    */
   'accounts:add': invoke(
     [z.object({ name: z.string(), folder: z.string(), firstName: z.string().optional() })],
-    returns<Account>(),
+    returns<Account, IpcFailure<'VALIDATION', { field: AccountInput } | undefined>>(),
   ),
   'accounts:rename': invoke([z.object({ ...account, name: z.string() })]),
   /** Forget one, its folder left on disk; refused while the app, a project or a task uses it. */

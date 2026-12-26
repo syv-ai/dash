@@ -200,6 +200,14 @@ describe("every account's column", () => {
     expect(cell).toMatchObject({ pct: 100, caption: 'Weekly · 3d 4h' });
   });
 
+  it('shows the limit that is reached before one that rounds to as full, and says so', () => {
+    const [cell] = cellsOf({
+      limits: { fiveHour: { ...at(100, 2), reached: true }, sevenDay: at(99.6, 76) },
+    });
+    expect(cell).toMatchObject({ pct: 100, caption: '5-hour · 2h 0m' });
+    expect(cell!.pressName).toBe('Personal, 5-hour limit reached, 100%: show Settings › Usage');
+  });
+
   it('keeps its place with no figure until there is one, and reads 0% with no window running', () => {
     const cells = cellsOf({ id: 'a' }, { id: 'b', limits: { sevenDay: null } });
     expect(cells.map((c) => [c.key, c.pct, c.caption])).toEqual([

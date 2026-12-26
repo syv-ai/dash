@@ -5,7 +5,7 @@ import {
   makeElectronApiMock,
   resetWindow,
 } from '@renderer/platform/__tests__/helpers/electronApiMock';
-import { accountsModule, useAccounts } from '..';
+import { accountsModule, accountTaskCounts, useAccounts } from '..';
 
 const LISTED = [
   { id: 'default', name: 'Personal', configDir: null },
@@ -47,4 +47,21 @@ it('keeps the accounts it read before where a later read fails', async () => {
   await vi.waitFor(() => expect(list).toHaveBeenCalledTimes(2));
   await new Promise((resolve) => setTimeout(resolve, 10));
   expect(names()).toEqual(['Personal', 'Work']);
+});
+
+it.each([
+  ['levels:changed', { key: 'account' }],
+  ['task:changed', { projectId: 'p' }],
+  ['accounts:changed', { count: 2 }],
+] as const)('counts the tasks again on %s, while the count is shown', async (channel, payload) => {
+  const count = vi.fn(async () => ({ success: true, data: { work: count.mock.calls.length } }));
+  list.mockResolvedValue({ success: true, data: LISTED });
+  installWindow(makeElectronApiMock({ 'accounts:list': list, 'accounts:countTasks': count }));
+  stop = runInit(accountsModule.init);
+  const leave = accountTaskCounts.subscribe('all', () => {});
+  await vi.waitFor(() => expect(count).toHaveBeenCalledTimes(1));
+  bus.emit(channel, payload as never);
+  await vi.waitFor(() => expect(count).toHaveBeenCalledTimes(2));
+  leave();
+  accountTaskCounts.clear();
 });

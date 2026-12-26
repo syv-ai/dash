@@ -58,13 +58,22 @@ beforeEach(() => {
   const heard = new Map<string, (payload: unknown) => void>();
   tell = (channel, payload) => act(() => heard.get(channel)?.(payload));
   const ok = (data?: unknown) => ({ success: true, data });
+  const refused = (field: string, error: string) => ({
+    success: false,
+    code: 'VALIDATION',
+    error,
+    data: { field },
+  });
   window.electronAPI = {
     getHomeDir: () => '/home/me',
     on: ((channel: string, handler: (payload: unknown) => void) => {
       heard.set(channel, handler);
       return () => heard.delete(channel);
     }) as never,
-    invoke: (async (channel: string, args: { id: string; name: string; folder: string }) => {
+    invoke: (async (
+      channel: string,
+      args: { id: string; name: string; folder: string; firstName?: string },
+    ) => {
       calls.push([channel, args]);
       if (channel === 'accounts:list') return ok(accounts);
       if (channel === 'accounts:countTasks') return ok({ default: 9 });
@@ -75,9 +84,9 @@ beforeEach(() => {
       }
       if (channel === 'accounts:readSignIn') return (await answer) ?? ok(signIns[args.id]);
       if (channel === 'accounts:add') {
-        if (args.name === 'Taken') {
-          return { success: false, error: 'There is an account named Taken already.' };
-        }
+        if (args.name === 'Taken') return refused('name', 'That name is taken.');
+        if (args.firstName === 'Taken') return refused('firstName', 'That name is taken.');
+        if (args.folder === '/file') return refused('folder', 'That is a file.');
         const account = { id: 'two', name: args.name, configDir: '/home/me/.claude-work' };
         accounts = [...accounts, account];
         signIns.two = { signedIn: false, email: null };
@@ -104,7 +113,7 @@ it('adds an account on a folder named after it, then signs in to it', async () =
   type('Name', 'Taken');
   screen.getByRole('button', { name: 'Folder ~/.claude-taken' });
   fireEvent.click(screen.getByRole('button', { name: 'Add and sign in' }));
-  await screen.findByText(/an account named Taken already/);
+  await screen.findByText('That name is taken.');
   type('Name', 'Work');
   type('Name the one you have now', 'Personal');
   fireEvent.click(screen.getByRole('button', { name: 'Add and sign in' }));
@@ -238,5 +247,58 @@ it('gives a project an account, and the circles to every account', async () => {
   ]);
   fireEvent.click(screen.getByRole('radio', { name: 'Every account' }));
   expect(useSettings.getState().limitCircles).toBe('every');
+  stop();
+});
+
+it('says a refusal at the input it is about, the folder unfolded for it', async () => {
+  const stop = await show();
+  fireEvent.click(screen.getByRole('button', { name: 'Add account' }));
+  /** The one input a refusal is at, by what describes it. */
+  const refusedAt = async (text: string) => {
+    fireEvent.click(screen.getByRole('button', { name: 'Add and sign in' }));
+    await waitFor(() => expect(document.querySelectorAll('[aria-invalid=true]')).toHaveLength(1));
+    const input = document.querySelector<HTMLInputElement>('[aria-invalid=true]')!;
+    const by = document.getElementById(input.getAttribute('aria-describedby') ?? '');
+    expect(by?.textContent).toBe(text);
+    return input;
+  };
+  type('Name', 'Taken');
+  expect(await refusedAt('That name is taken.')).toBe(screen.getByLabelText('Name'));
+  type('Name', 'Work');
+  type('Name the one you have now', 'Taken');
+  await waitFor(async () =>
+    expect(await refusedAt('That name is taken.')).toBe(
+      screen.getByLabelText('Name the one you have now'),
+    ),
+  );
+  type('Name the one you have now', '');
+  const disclosure = screen.getByRole('button', { name: /^Folder ~/ });
+  fireEvent.click(disclosure);
+  type('Folder path', '/file');
+  fireEvent.click(disclosure);
+  expect(disclosure.getAttribute('aria-expanded')).toBe('false');
+  await waitFor(async () =>
+    expect(await refusedAt('That is a file.')).toBe(screen.getByLabelText('Folder path')),
+  );
+  expect(disclosure.getAttribute('aria-expanded')).toBe('true');
+  stop();
+});
+
+it('asks for a name for the first account alone, and sends none once it has one', async () => {
+  const stop = await show();
+  fireEvent.click(screen.getByRole('button', { name: 'Add account' }));
+  type('Name', 'Work');
+  type('Name the one you have now', 'Mine');
+  // Named elsewhere meanwhile, beside a second that an earlier Dash let be named Default.
+  accounts = [
+    { id: 'default', name: 'Personal', configDir: null },
+    { id: 'old', name: 'Default', configDir: '/old' },
+  ];
+  tell('accounts:changed', { count: 2 });
+  await waitFor(() => expect(screen.queryByLabelText('Name the one you have now')).toBeNull());
+  fireEvent.click(screen.getByRole('button', { name: 'Add and sign in' }));
+  await waitFor(() =>
+    expect(calls).toContainEqual(['accounts:add', { name: 'Work', folder: '~/.claude-work' }]),
+  );
   stop();
 });

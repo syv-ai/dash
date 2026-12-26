@@ -120,15 +120,16 @@ export const limitFigures = (limits: AccountLimits | undefined) =>
   });
 
 /**
- * An account's column: the limit closest to full, named under its account
+ * An account's column: the limit it has reached, else the one closest to full, named under its account
  * with the time to its reset. Of two as full the weekly one, which holds longer.
  */
 function accountCell({ id, name, limits, isCurrent }: AccountUsage, now: number): LevelCell {
   const figures = limitFigures(limits);
-  const fuller = figures.reduce<(typeof figures)[number] | undefined>(
-    (most, f) => (most && most.pct > f.pct ? most : f),
-    undefined,
-  );
+  // One reached stops the account, however near the other is.
+  const reached = figures.filter((f) => f.info?.reached);
+  const fuller = (reached.length > 0 ? reached : figures).reduce<
+    (typeof figures)[number] | undefined
+  >((most, f) => (most && most.pct > f.pct ? most : f), undefined);
   const cell = { key: `account:${id}`, kind: 'level', label: name, isCurrent } as const;
   const title = isCurrent ? `${name}, this task’s account` : name;
   if (!fuller) {
@@ -141,7 +142,8 @@ function accountCell({ id, name, limits, isCurrent }: AccountUsage, now: number)
       tooltip: { title, body: 'No figures yet. They show after its first reply.' },
     };
   }
-  const aria = `${name}, ${fuller.label.toLowerCase()} limit used`;
+  const state = fuller.info?.reached ? 'reached' : 'used';
+  const aria = `${name}, ${fuller.label.toLowerCase()} limit ${state}`;
   const resetsAt = fuller.info?.resetsAt;
   return {
     ...cell,

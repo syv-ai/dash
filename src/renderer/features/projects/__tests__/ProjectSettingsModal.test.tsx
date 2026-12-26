@@ -120,7 +120,11 @@ describe("the account a project's tasks start on", () => {
     };
     expect(screen.queryByRole('button', { name: 'Reset Account' })).toBeNull();
     await pickInherited();
-    fireEvent.click(await screen.findByRole('button', { name: 'Reset Account' }));
+    const reset = await screen.findByRole('button', { name: 'Reset Account' });
+    // By keyboard: the button holds the focus as it goes.
+    reset.focus();
+    fireEvent.click(reset);
+    expect(document.activeElement).toBe(field);
     expect(screen.queryByRole('button', { name: 'Reset Account' })).toBeNull();
     await pickInherited();
     save();
