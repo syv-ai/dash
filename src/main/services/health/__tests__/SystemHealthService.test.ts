@@ -1492,6 +1492,10 @@ describe.each(['darwin', 'linux'] as const)('SystemHealthService on %s', (os) =>
     expect(reports[0]!.tasks.map((t) => t.taskId)).toEqual(['t1']);
     // Another config folder that never told its own holds nothing back.
     expect(reports[0]!.unlistedHomes).toBe(1);
+    expect(broadcast).toHaveBeenLastCalledWith(
+      'systemHealth:snapshot',
+      expect.objectContaining({ unlistedHomes: 1 }),
+    );
   });
 
   describe('with a sample in flight', () => {
