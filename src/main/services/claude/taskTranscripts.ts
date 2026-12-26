@@ -176,6 +176,16 @@ export type LatestConversation =
   | { exists: 'unknown'; home: ClaudeHome }
   | { exists: 'no' };
 
+/** Whether `file`, a transcript in `home`, may be there unseen: its own folder, or all of them, can't be looked in. */
+function isHidden(file: string, home: ClaudeHome): boolean {
+  try {
+    fs.statSync(file);
+    return false;
+  } catch (err) {
+    return !isMissing(err) || !fs.existsSync(home.projectsDir());
+  }
+}
+
 /**
  * The recorded session whose transcript changed last, in whichever account:
  * newest mtime follows /clear and /compact, which each write a fresh file.
@@ -187,7 +197,7 @@ export function latestConversation(sessions: readonly TaskSession[]): LatestConv
   const lookups = claudeHomes().map((home) => ({ home, find: conversationsIn(home, null) }));
   let latest: { sessionId: string; home: ClaudeHome; mtimeMs: number } | null = null;
   let unread: ClaudeHome | null = null;
-  /** As `unread`, of a session whose hooks named its transcript there. */
+  /** As `unread`, of a session whose hooks named its transcript where nothing can be seen. */
   let hidden: ClaudeHome | null = null;
   for (const { sessionId, transcriptPath } of sessions) {
     // Its hooks name its path; one without is from before there were accounts.
@@ -196,7 +206,7 @@ export function latestConversation(sessions: readonly TaskSession[]): LatestConv
       const found = find(sessionId);
       if (found.exists === 'unknown' && home.id === recordedIn.id) {
         unread ??= home;
-        if (transcriptPath) hidden ??= home;
+        if (transcriptPath && isHidden(transcriptPath, home)) hidden ??= home;
       }
       if (found.exists !== 'yes') continue;
       const mtimeMs = fs.statSync(found.file, { throwIfNoEntry: false })?.mtimeMs ?? 0;
