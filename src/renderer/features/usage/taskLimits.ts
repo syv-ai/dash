@@ -20,7 +20,8 @@ export function useTaskAccount(taskId: string | null): string | undefined {
     hasChoice && !task?.sessionHome ? { key: 'account' as const, place } : null,
   ).data;
   if (accounts.length === 0) return undefined;
-  if (!hasChoice) return DEFAULT_ACCOUNT_ID;
+  // Where the list could not be read, only the default stands in it.
+  if (!hasChoice) return task?.sessionHome ?? DEFAULT_ACCOUNT_ID;
   // A row can lack the session it has: main tells of a start's account only with several. `held` knows.
   const id = task?.sessionHome ?? (level && (level.held ?? level.own ?? level.inherited.value));
   // One that is gone runs on the default, as main has it.

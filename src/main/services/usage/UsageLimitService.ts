@@ -49,15 +49,16 @@ class UsageLimitServiceImpl {
    * A turn ended on `rate_limit`: the hit to notify about, once per hit, and
    * where there are several accounts those it is for; null for a repeat.
    */
-  noteRateLimited(
+  async noteRateLimited(
     ptyId: string,
     text: string | undefined,
-  ): { hit: UsageLimitHit; account: string | undefined } | null {
+  ): Promise<{ hit: UsageLimitHit; account: string | undefined } | null> {
+    const home = homeOf(ptyId);
+    // Read now: a `/login` past a limit can land on one that is at its own.
+    const login = await limitReadingsService.currentLoginKey(home);
     const now = Date.now();
-    const { id } = homeOf(ptyId);
-    const login = limitReadingsService.loginKey(id);
     const held = this.limits.get(login) ?? NO_LIMIT;
-    const limits = limitReadingsService.get()[id]?.limits;
+    const limits = limitReadingsService.get()[home.id]?.limits;
     const r = hitLimit(held, ptyId, inferLimitHit(text, limits, now), now);
     this.limits.set(login, r.state);
     if (r.state.hit !== held.hit) {

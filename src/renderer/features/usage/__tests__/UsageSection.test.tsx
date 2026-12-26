@@ -124,3 +124,20 @@ it("shows no limits until the accounts are read, as they may be another account'
   render(<UsageSection taskId="t1" />);
   expect(screen.queryByRole('button')).toBeNull();
 });
+
+it("shows a session's own account where the accounts could not be read", () => {
+  useAccounts.setState({ accounts: [{ id: 'default', name: 'Default', configDir: null }] });
+  useProjects.setState({
+    tasksByProject: { p: [{ id: 't1', sessionHome: 'work' } as Task, { id: 't2' } as Task] },
+  });
+  const usage = (usedPercentage: number) => ({
+    shown: { sevenDay: { usedPercentage, resetsAt: 0 } },
+    histories: {},
+    paces: {},
+  });
+  useRuntime.setState({ limitUsage: { default: usage(11), work: usage(71) } });
+  const { rerender } = render(<UsageSection taskId="t1" />);
+  expect(screen.getByRole('button').getAttribute('aria-label')).toContain('71%');
+  rerender(<UsageSection taskId="t2" />);
+  expect(screen.getByRole('button').getAttribute('aria-label')).toContain('11%');
+});

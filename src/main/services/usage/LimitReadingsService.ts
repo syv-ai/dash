@@ -42,6 +42,8 @@ interface TaskReport {
   limits: RateLimits;
   /** How long its session has waited on the API so far: longer than before, and a reply came. */
   apiMs: number;
+  /** Set aside, as nothing says which login its figures are of; its session's next reply does. */
+  isDoubtful?: boolean;
 }
 
 /**
@@ -89,7 +91,15 @@ class LimitReadingsServiceImpl {
     );
   }
 
-  /** Who is signed in to an account, as a key for main alone: a hash. */
+  /** `loginKey` as it is now, read after every report before this. */
+  currentLoginKey(home: ClaudeHome): Promise<string> {
+    return this.turns('readings', async () => {
+      await this.readLogin(home);
+      return this.loginKey(home.id);
+    });
+  }
+
+  /** Who is signed in to an account when last read, as a key for main alone: a hash. */
   loginKey(accountId: string): string {
     return loginOf(this.state, accountId).key;
   }
@@ -103,13 +113,17 @@ class LimitReadingsServiceImpl {
     const home = homeOf(taskId);
     return this.turns('readings', async () => {
       const last = this.byTask.get(taskId);
-      this.byTask.set(taskId, { sessionId, limits, apiMs });
+      const hasReplied = last?.sessionId === sessionId && apiMs > last.apiMs;
+      const isSettled = !!last?.isDoubtful && hasReplied;
+      const isRepeat = !hasNews(limits, last?.limits);
+      const isDoubtful = isRepeat && !isSettled && last?.isDoubtful;
+      this.byTask.set(taskId, { sessionId, limits, apiMs, isDoubtful });
       // The login is read only for news: a status line comes many times a minute.
-      if (!hasNews(limits, this.state.sessions[sessionId])) {
-        if (last?.sessionId === sessionId && apiMs > last.apiMs) await this.noteReply(home, limits);
+      if (!isSettled && !hasNews(limits, this.state.sessions[sessionId])) {
+        if (hasReplied) await this.noteReply(home, limits);
         return;
       }
-      if (!hasNews(limits, last?.limits)) {
+      if (!isSettled && isRepeat) {
         // The figures of the session its process had before, so of that one's login.
         const login = last && this.state.sessions[last.sessionId]?.login;
         this.state = noteSession(this.state, { sessionId, limits, login }, Date.now());
@@ -119,7 +133,12 @@ class LimitReadingsServiceImpl {
       await this.readLogin(home);
       const login = loginOf(this.state, home.id);
       const report = { login, sessionId, limits, fresh: last !== undefined };
-      this.state = noteReport(this.state, report, Date.now());
+      const next = noteReport(this.state, report, Date.now());
+      // Noted for its session alone.
+      if (next.accounts === this.state.accounts) {
+        this.byTask.set(taskId, { sessionId, limits, apiMs, isDoubtful: true });
+      }
+      this.state = next;
       this.save();
       this.publish();
     });

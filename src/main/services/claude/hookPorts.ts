@@ -81,7 +81,7 @@ export interface HookUsage {
   noteRateLimited(
     ptyId: string,
     text: string | undefined,
-  ): { hit: UsageLimitHit; account: string | undefined } | null;
+  ): Promise<{ hit: UsageLimitHit; account: string | undefined } | null>;
   /** The toast or notification for a hit, `account` named where there are several (usageLimitState.limitNotice). */
   limitNotice(
     hit: UsageLimitHit,
@@ -151,7 +151,7 @@ export const noopHookPorts = (): HookPorts => ({
   usage: {
     noteLimits: none,
     noteLimitOver: none,
-    noteRateLimited: () => null,
+    noteRateLimited: async () => null,
     limitNotice: () => ({ title: '', body: '' }),
     logLimitEvent: none,
   },

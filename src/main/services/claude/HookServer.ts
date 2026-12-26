@@ -385,8 +385,9 @@ class HookServerImpl {
       this.ports.activity.setError(ptyId, error);
       // The limit is the account's: one notice per hit, not one per task.
       if (error.type === 'rate_limit') {
-        const news = this.ports.usage.noteRateLimited(ptyId, stopFailureText(payload));
-        if (news) this.notifyLimit(ptyId, news);
+        void this.ports.usage.noteRateLimited(ptyId, stopFailureText(payload)).then((news) => {
+          if (news) this.notifyLimit(ptyId, news);
+        });
       }
     },
     'subagent-start': ({ ptyId, payload }) => {

@@ -254,6 +254,27 @@ describe('several accounts', () => {
     expect(weeks()).toEqual({ work: 5 });
   });
 
+  it('take a figure set aside so once a reply says it again', async () => {
+    await report('w', { week: [70, WEEKLY] }, undefined, 100);
+    limitReadingsService.stop();
+    loginAt('work', 'somebody-else');
+    await limitReadingsService.start(data);
+    await report('w', { week: [75, WEEKLY] }, undefined, 200);
+    await report('w', { week: [75, WEEKLY] }, undefined, 200);
+    expect(weeks()).toEqual({});
+    await report('w', { week: [75, WEEKLY] }, undefined, 300);
+    expect(weeks()).toEqual({ work: 75 });
+    expect(limitReadingsService.get().work?.heardAt).toEqual(expect.any(Number));
+  });
+
+  it('take no figure of the login before for longer API time alone, as after a request that failed', async () => {
+    await report('w', { week: [70, WEEKLY] }, undefined, 100);
+    loginAt('work', 'somebody-else');
+    await seen(() => expect(weeks()).toEqual({}));
+    await report('w', { week: [70, WEEKLY] }, undefined, 300);
+    expect(weeks()).toEqual({});
+  });
+
   it('show the same where one login is signed in to two', async () => {
     loginAt('spare', 'work');
     await seen(() =>
@@ -295,11 +316,11 @@ describe('several accounts', () => {
 
     it('are each at their own, until a turn on that account succeeds', async () => {
       await report('w', { week: [97, WEEKLY] });
-      expect(usageLimitService.noteRateLimited('task-w', HIT)).toMatchObject({
+      expect(await usageLimitService.noteRateLimited('task-w', HIT)).toMatchObject({
         hit: { resetsAt: WEEKLY },
       });
-      expect(usageLimitService.noteRateLimited('task-w2', HIT)).toBeNull();
-      expect(usageLimitService.noteRateLimited('task-s', HIT)).toMatchObject({
+      expect(await usageLimitService.noteRateLimited('task-w2', HIT)).toBeNull();
+      expect(await usageLimitService.noteRateLimited('task-s', HIT)).toMatchObject({
         hit: { resetsAt: 0 },
       });
       expect(hits()).toEqual(['work', 'spare']);
@@ -317,8 +338,8 @@ describe('several accounts', () => {
       await report('s', { week: [97, WEEKLY] });
       vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'], now: Date.now() });
       try {
-        usageLimitService.noteRateLimited('task-w', undefined);
-        usageLimitService.noteRateLimited('task-s', undefined);
+        await usageLimitService.noteRateLimited('task-w', undefined);
+        await usageLimitService.noteRateLimited('task-s', undefined);
         vi.advanceTimersByTime(4 * HOUR * 1000);
         expect(hits()).toEqual(['spare']);
         vi.advanceTimersByTime(90 * HOUR * 1000);
@@ -333,8 +354,8 @@ describe('several accounts', () => {
       await limitReadingsService.start(data, { pollMs: 60_000 });
       await report('w', { week: [97, WEEKLY] });
       await report('a', { week: [96, WEEKLY] });
-      usageLimitService.noteRateLimited('task-w', HIT);
-      usageLimitService.noteRateLimited('task-a', HIT);
+      await usageLimitService.noteRateLimited('task-w', HIT);
+      await usageLimitService.noteRateLimited('task-a', HIT);
       const sent = () =>
         Object.keys(
           broadcast.mock.calls.filter(([c]) => c === 'usage:limit').at(-1)?.[1] as object,
@@ -349,18 +370,30 @@ describe('several accounts', () => {
     });
 
     it('are named in one notice where one login is signed in to two', async () => {
-      const named = (task: string) => usageLimitService.noteRateLimited(task, HIT)?.account;
-      expect(named('task-a')).toBe('Default');
+      const named = async (task: string) =>
+        (await usageLimitService.noteRateLimited(task, HIT))?.account;
+      expect(await named('task-a')).toBe('Default');
       loginAt('spare', 'work');
       await seen(() =>
         expect(limitReadingsService.loginKey('spare')).toBe(limitReadingsService.loginKey('work')),
       );
-      expect(named('task-w')).toBe('work and spare');
-      expect(named('task-s')).toBeUndefined();
+      expect(await named('task-w')).toBe('work and spare');
+      expect(await named('task-s')).toBeUndefined();
+    });
+
+    it('are told of, and at it, where the login just signed in to is at its own', async () => {
+      limitReadingsService.stop();
+      await limitReadingsService.start(data, { pollMs: 60_000 });
+      await usageLimitService.noteRateLimited('task-w', HIT);
+      loginAt('work', 'somebody-else');
+      expect(await usageLimitService.noteRateLimited('task-w', HIT)).toMatchObject({
+        account: 'work',
+      });
+      expect(hits()).toEqual(['work']);
     });
 
     it('leave it behind with the login: its tasks go back at the next turn there', async () => {
-      usageLimitService.noteRateLimited('task-w', HIT);
+      await usageLimitService.noteRateLimited('task-w', HIT);
       broadcast.mockClear();
       loginAt('work', 'somebody-else');
       await seen(() => expect(hits()).toEqual([]));
@@ -746,7 +779,7 @@ describe('accounts', () => {
 
 it('names the limit a hit that names none was on: the one nearest full', async () => {
   await report('a', { five: [30, FIVE], week: [95, WEEKLY] });
-  const hit = usageLimitService.noteRateLimited('task-a', undefined);
+  const hit = await usageLimitService.noteRateLimited('task-a', undefined);
   usageLimitService.stop();
   expect(hit).toEqual({
     hit: { limit: 'sevenDay', resetsAt: WEEKLY, hitAt: expect.any(Number) },

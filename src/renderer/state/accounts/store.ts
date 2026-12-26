@@ -1,10 +1,16 @@
 /** The person's Claude accounts (`accounts:list`), the default first; read again as main says they changed. */
 import { create } from 'zustand';
-import type { Account } from '@shared/accounts';
+import { DEFAULT_ACCOUNT_ID, type Account } from '@shared/accounts';
 import { caught } from '@shared/caught';
 import { levelReading } from './levels';
 import { bus, createGeneration, request, type StoreModule } from '@renderer/platform';
 
+/** The one account that is always there, as main first names it. */
+const DEFAULT_ALONE: readonly Account[] = [
+  { id: DEFAULT_ACCOUNT_ID, name: 'Default', configDir: null },
+];
+
+/** Empty until main has answered. */
 export const useAccounts = create<{ accounts: readonly Account[] }>(() => ({ accounts: [] }));
 
 const reads = createGeneration();
@@ -15,6 +21,9 @@ async function read(): Promise<void> {
     const accounts = await request('accounts:list');
     if (token.current) useAccounts.setState({ accounts });
   } catch (err) {
+    if (token.current && useAccounts.getState().accounts.length === 0) {
+      useAccounts.setState({ accounts: DEFAULT_ALONE });
+    }
     caught('accounts.list', err, 'the accounts shown may be out of date');
   }
 }
