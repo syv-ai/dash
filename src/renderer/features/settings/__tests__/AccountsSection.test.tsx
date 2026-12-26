@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { useEffect, useRef } from 'react';
 import { beforeEach, expect, it, vi } from 'vitest';
 import type { Account, AccountSignIn } from '@shared/accounts';
 import { runInit } from '@renderer/platform';
@@ -14,10 +15,12 @@ vi.mock('@renderer/features/terminal/views', async (importOriginal) => ({
     onStarting,
   }: {
     start: (size: object) => void;
-    onStarting: () => void;
+    onStarting: () => () => void;
   }) => {
+    const stop = useRef(() => {});
+    useEffect(() => () => stop.current(), []);
     terminal.run = () => {
-      onStarting();
+      stop.current = onStarting();
       start({ cols: 80, rows: 24 });
     };
     return <div>terminal</div>;
@@ -28,6 +31,8 @@ import { AccountsSection } from '../AccountsSection';
 
 let accounts: Account[];
 let signIns: Record<string, AccountSignIn>;
+/** Holds each `accounts:readSignIn` while set. */
+let answer: Promise<{ success: boolean; error?: string } | null> | null;
 let tell: (channel: string, payload: unknown) => void;
 const calls: [string, unknown][] = [];
 
@@ -35,6 +40,7 @@ beforeEach(() => {
   accounts = [{ id: 'default', name: 'Default', configDir: null }];
   signIns = { default: { signedIn: true, email: 'me@example.com' } };
   calls.length = 0;
+  answer = null;
   const heard = new Map<string, (payload: unknown) => void>();
   tell = (channel, payload) => act(() => heard.get(channel)?.(payload));
   const ok = (data?: unknown) => ({ success: true, data });
@@ -47,7 +53,7 @@ beforeEach(() => {
     invoke: (async (channel: string, args: { id: string; name: string; folder: string }) => {
       calls.push([channel, args]);
       if (channel === 'accounts:list') return ok(accounts);
-      if (channel === 'accounts:readSignIn') return ok(signIns[args.id]);
+      if (channel === 'accounts:readSignIn') return (await answer) ?? ok(signIns[args.id]);
       if (channel === 'accounts:add') {
         if (args.name === 'Taken') {
           return { success: false, error: 'There is an account named Taken already.' };
@@ -109,5 +115,33 @@ it('lists an account as main says the accounts changed', async () => {
   signIns.two = { signedIn: true, email: 'work@example.com' };
   tell('accounts:changed', undefined);
   await screen.findByText(/work@example\.com/);
+  stop();
+});
+
+it('says that it is asking, not that nobody is signed in, until Claude Code answers', async () => {
+  const stop = await show();
+  fireEvent.click(screen.getByRole('button', { name: 'Add account' }));
+  type('Name', 'Work');
+  fireEvent.click(screen.getByRole('button', { name: 'Add and sign in' }));
+  await screen.findByRole('heading', { name: 'Sign in to Work' });
+  // Nobody was, before.
+  tell('accounts:changed', { count: 2 });
+  await screen.findByText(/^Not signed in/);
+  const end = async (reply: Awaited<NonNullable<typeof answer>>) => {
+    let settle = (_: typeof reply) => {};
+    answer = new Promise((resolve) => (settle = resolve));
+    act(() => terminal.run!());
+    tell('pty:exit:signIn:two', { exitCode: 0 });
+    expect((await screen.findByRole('status')).textContent).toMatch(/^Asking Claude Code/);
+    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
+    await act(async () => settle(reply));
+  };
+  await end(null);
+  await waitFor(() =>
+    expect(screen.getByRole('status').textContent).toBe('Nobody is signed in yet.'),
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+  await end({ success: false, error: 'timed out' });
+  await waitFor(() => expect(screen.getByRole('status').textContent).toMatch(/didn’t say who/));
   stop();
 });

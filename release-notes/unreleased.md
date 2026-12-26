@@ -13,14 +13,4 @@ A `release-notes/<version>.md` is what the What's-new dialog shows, and the GitH
 
 Lengths count the text as shown, without inline code's backticks. `releaseNotes.test.ts` fails on a file that breaks any of these.
 
-- **Sidebar:** Tasks a task created sit under it, and fold; folded, it shows the group's state and cost.
-- **dashctl:** a task under a main task creates tasks beside it, which the main task's agent sees too.
-- **Tasks:** Put a task under a main task from its menu or New task, and move it out again.
-- **Tasks:** archiving or deleting a main task asks whether to archive the tasks under it too or move them out.
-- **dashctl:** `tasks create --under <task-id>` puts a task under a main task (orchestrator only).
-- **Tasks:** a new task under a main task can start from that task's branch: switch it on in New task.
-- **Tasks:** a new task under a main task can start with a copy of that task's conversation.
-- **Task sidebar:** it goes down to 240 px, its tabs turning to icons where their names don't fit.
-- **Task sidebar:** Settings → Appearance can call Agent Context and add the session's context window to it.
 - **Accounts:** Settings → Claude adds Claude accounts, each with a folder and a sign-in of its own.
-- **System health:** what a search left running is listed by its name, no longer as `_`. Nothing to do.

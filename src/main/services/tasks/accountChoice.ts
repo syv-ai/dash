@@ -132,24 +132,55 @@ async function chooseForTask(taskId: string, accountId: string | null): Promise<
 
 const NAMED_USERS = 3;
 
-/** Remove an account from Dash; its folder stays on disk. Refused, with who, while anything is on it. */
+/**
+ * Remove an account from Dash; its folder stays on disk. Refused, with who,
+ * while anything is on it: a level, a job, a conversation, or a start under way.
+ */
 export function removeAccount(id: string): void {
   assertAccount(id);
+  const name = accountsService.nameOf(id);
+  const [starting] = taskSessionService.startsIn(id);
+  if (starting) {
+    const task = databaseService.getTask(starting);
+    throw new IpcError(
+      `"${task?.name}" is starting on ${name}, so it can't be removed now.`,
+      'CONFLICT',
+    );
+  }
   const names = new Set<string>();
+  /** What a main task set for tasks it no longer has under it, its own conversation being elsewhere. */
+  const unused: LevelScope[] = [];
   for (const level of databaseService.getLevelsSetTo('account', id)) {
     if (level.scope === 'app') names.add('all of Dash');
     else if (level.scope === 'project') names.add(databaseService.getProject(level.id)?.name ?? '');
+    else if (setsForNone(level.id, id)) unused.push(level);
     else names.add(databaseService.getTask(level.id)?.name ?? '');
   }
-  for (const task of allTasks()) if (task.sessionHome === id) names.add(task.name);
+  for (const task of allTasks()) if (isOn(task, id)) names.add(task.name);
   if (names.size > 0) {
     const users = [...names];
     const rest = users.length - NAMED_USERS;
     const said = users.slice(0, NAMED_USERS).join(', ') + (rest > 0 ? ` and ${rest} more` : '');
     throw new IpcError(
-      `${accountsService.nameOf(id)} is still in use, by ${said}. Give those another account, or delete the tasks that ran on it, archived ones too.`,
+      `${name} is still in use, by ${said}. Give those another account, or delete the tasks that ran on it, archived ones too.`,
       'CONFLICT',
     );
   }
+  for (const level of unused) setLevel('account', level, null);
   accountsService.remove(id);
+}
+
+/** Whether the task's job, or its conversation, is in the account. */
+function isOn(task: StoredTask, accountId: string): boolean {
+  if (task.sessionHome !== null) return task.sessionHome === accountId;
+  const conversation = taskConversation(task);
+  return conversation.exists !== 'no' && conversation.home.id === accountId;
+}
+
+/** Whether a task's own value, `accountId`, decides for no task: its conversation is in another, and none is under it. */
+function setsForNone(taskId: string, accountId: string): boolean {
+  const task = databaseService.getTask(taskId);
+  if (!task || tasksUnderIt(task).length > 0) return false;
+  const conversation = taskConversation(task);
+  return conversation.exists !== 'no' && conversation.home.id !== accountId;
 }

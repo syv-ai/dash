@@ -472,6 +472,39 @@ describe('removing an account', () => {
     expect(accountsService.list().map((a) => a.id)).toEqual(['default']);
     expect(fs.existsSync(work.dir)).toBe(true);
   });
+
+  it('is refused while a start on it is under way, though no level says it any more', async () => {
+    const task = await create('fix login', { account: work.id });
+    const open = holdStarts();
+    const start = taskSessionService.start(task.id);
+    await startUnderWayIn(work.id);
+    db.setLevelValue('account', at(task.id), null);
+    expect(() => removeAccount(work.id)).toThrow(/"fix login" is starting on Work/);
+    open();
+    await start;
+    expect(homeOf(task.id).id).toBe(work.id);
+  });
+
+  it('is refused for a conversation in it that is no longer its task’s current one', async () => {
+    const task = await running('fix login', { account: work.id });
+    const dir = say(task.id);
+    const { sessionId } = db.getTask(task.id)!;
+    db.noteTaskSession(task.id, sessionId!, path.join(dir, `${sessionId}.jsonl`));
+    db.setTaskSession(task.id, { jobId: null, sessionId: null });
+    db.setLevelValue('account', at(task.id), null);
+    expect(() => removeAccount(work.id)).toThrow(/in use, by fix login\./);
+  });
+
+  it('is not held up by what a main task set for tasks no longer under it', async () => {
+    const main = await running('main');
+    say(main.id);
+    const under = await create('under', { parentTaskId: main.id });
+    await chooseAccount(at(main.id), work.id);
+    expect(() => removeAccount(work.id)).toThrow(/in use, by main\./);
+    updateTask(under.id, { parentTaskId: null });
+    removeAccount(work.id);
+    expect(ownAccount(main.id)).toBeNull();
+  });
 });
 
 it('keeps an adopted session in the account it was started in', async () => {
