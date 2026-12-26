@@ -1,0 +1,115 @@
+# Records Claude Code's screens (`pnpm parity`) on its newest version and opens
+# an issue when they differ from the committed ones. A difference is news about
+# Claude Code, not a fault in Dash, so it never fails the run.
+name: Claude Code screens
+
+on:
+  push:
+    branches: [try/claude-screens]
+  schedule:
+    - cron: '23 5 * * *'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Claude Code version (the newest without it)
+        default: latest
+
+concurrency:
+  group: ${{ github.workflow }}
+
+permissions:
+  contents: read
+  issues: read
+
+env:
+  SCREENS: src/main/claudeContract/screenReader/__tests__/screens
+  ISSUE_TITLE: Claude Code's screens changed
+  ASSIGNEE: nthomsencph
+
+jobs:
+  record:
+    # The committed screens are from macOS, and Claude Code names keys by OS.
+    runs-on: macos-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        version: ['2.1.358', latest]
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+
+      # By hand it runs on a checked version too, to try the recorder itself.
+      - name: Find the version
+        id: claude
+        env:
+          WANTED: ${{ matrix.version }}
+        run: |
+          VERSION=$(npm view "@anthropic-ai/claude-code@$WANTED" version)
+          CHECKED=$(cat "$SCREENS/version.txt")
+          echo "Claude Code $VERSION; the screens are from $CHECKED"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "checked=$CHECKED" >> "$GITHUB_OUTPUT"
+          if [ "$VERSION" != "$CHECKED" ] || [ "$GITHUB_EVENT_NAME" != schedule ]; then
+            echo "record=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: ./.github/actions/setup
+        if: steps.claude.outputs.record
+
+      - name: Install Claude Code
+        if: steps.claude.outputs.record
+        env:
+          VERSION: ${{ steps.claude.outputs.version }}
+        run: npm install --prefix "$RUNNER_TEMP/claude" "@anthropic-ai/claude-code@$VERSION"
+
+      # Both may fail on what changed; the report says how.
+      - name: Record and read the screens
+        id: record
+        if: steps.claude.outputs.record
+        run: |
+          mkdir "$RUNNER_TEMP/report"
+          pnpm parity --claude "$RUNNER_TEMP/claude/node_modules/.bin/claude" 2>&1 \
+            | tee "$RUNNER_TEMP/report/record.log" || true
+          pnpm test screenReader -u --reporter=default --reporter=json \
+            --outputFile.json="$RUNNER_TEMP/tests.json" || true
+          node scripts/parity/report.mjs --log "$RUNNER_TEMP/report/record.log" \
+            --tests "$RUNNER_TEMP/tests.json" --out "$RUNNER_TEMP/report"
+          if [ -f "$RUNNER_TEMP/report/issue.md" ]; then
+            cat "$RUNNER_TEMP/report/issue.md" >> "$GITHUB_STEP_SUMMARY"
+            echo "differs=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/upload-artifact@v6
+        if: steps.record.outputs.differs
+        with:
+          name: claude-screens-${{ matrix.version }}
+          path: ${{ runner.temp }}/report
+
+      # One issue at a time: a later version's report replaces the text of the
+      # open one, as it is compared with the same committed screens.
+      - name: Open or update the issue
+        if: steps.record.outputs.differs && steps.claude.outputs.version != steps.claude.outputs.checked
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.claude.outputs.version }}
+          CHECKED: ${{ steps.claude.outputs.checked }}
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          BODY="$RUNNER_TEMP/body.md"
+          {
+            echo "Claude Code $VERSION against the screens recorded from $CHECKED. [The run]($RUN) holds the log and the whole diff."
+            echo
+            echo "To take it in: \`pnpm parity\` on $VERSION, \`pnpm test screenReader -u\`, read the diff, fix the parser where it misreads."
+            echo
+            cat "$RUNNER_TEMP/report/issue.md"
+          } > "$BODY"
+          OPEN=$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --app github-actions \
+            --json number,title --jq "map(select(.title == env.ISSUE_TITLE)) | .[0].number // empty")
+          if [ -n "$OPEN" ]; then
+            echo edit "$OPEN" --repo "$GITHUB_REPOSITORY" --body-file "$BODY"
+          else
+            echo create --repo "$GITHUB_REPOSITORY" --title "$ISSUE_TITLE" \
+              --assignee "$ASSIGNEE" --body-file "$BODY"
+          fi

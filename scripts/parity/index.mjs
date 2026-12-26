@@ -6,7 +6,7 @@
 // Each scenario runs in its own throwaway fixture against a mock API, so it
 // needs no account. `git diff` afterwards is what a Claude Code version changed;
 // `pnpm test screenReader -u` writes what the parser makes of the new screens.
-// macOS and Linux.
+// macOS, as the committed screens are: Claude Code names keys by OS.
 
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
