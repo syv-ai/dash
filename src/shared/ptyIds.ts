@@ -1,12 +1,13 @@
+import { DEFAULT_ACCOUNT_ID } from './accounts';
 import { jobKey, type JobRef } from './supervisor';
 
 /**
  * PTY ids, the one place either process builds or reads one. A task's agent
  * PTY is the task id itself; every other kind leads with its name:
  * `shell:<taskId>[:<tab>]`, `service:<taskId>:<slug>[:logs]`
- * `session:<jobId>[:<home>]` (an attach client for a session that belongs to no task, in Dash's own home without one)
+ * `session:<jobId>[:<account>]` (an attach client for a session that belongs to no task, in the default account without one)
  * and `scaffold:<sessionId>` (a New Project generator). Task ids, slugs,
- * tabs and job ids hold no colon.
+ * tabs, job ids and account ids hold no colon.
  */
 export type PtyId =
   | { kind: 'agent'; taskId: string }
@@ -40,8 +41,7 @@ export function parsePtyId(id: string): PtyId {
     case 'service':
       return { kind: 'service', taskId: a, slug: b, logs: c === 'logs' };
     case 'session':
-      // The home is a path: on Windows it holds a colon of its own.
-      return { kind: 'session', jobId: a, home: b ? id.slice(colon + a.length + 2) : null };
+      return { kind: 'session', jobId: a, home: b || DEFAULT_ACCOUNT_ID };
     case 'scaffold':
       return { kind: 'scaffold', sessionId: id.slice(colon + 1) };
     default:

@@ -11,6 +11,7 @@ import { hasGit } from '@main/services/git';
 import {
   detectClaudeCli,
   redetectClaudeCli,
+  accountsService,
   DEFAULT_HOME,
   folderTranscripts,
   hookEvents,
@@ -109,6 +110,9 @@ const booted = app.whenReady().then(async () => {
     },
     shared: ({ off: undefined, on: 'refuse', migrate: 'backup' } as const)[realData()],
   });
+
+  // Before anything asks for a task's or a project's Claude home.
+  accountsService.start();
 
   // Tasks' env values kept in plain text, encrypted once there is a keychain
   // (safeStorage needs the app ready).
@@ -222,7 +226,7 @@ const booted = app.whenReady().then(async () => {
         (n, p) => n + databaseService.getTasks(p.id).filter((t) => !t.archivedAt).length,
         0,
       );
-      return { projects: open.length, openTasks };
+      return { projects: open.length, openTasks, accounts: accountsService.list().length };
     },
     isForeground: isAppFocused,
   });

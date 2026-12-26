@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { STOP_FAILURE_ERRORS } from '@shared/activity';
 import { TASK_EFFORTS } from '@shared/effort';
 import { EXTRA_FLAG_NAMES } from '@shared/extraArgs';
+import type { LeveledSetting, LevelScope } from '@shared/leveledSettings';
 import { IPC_ERROR_CODES } from '@shared/ipcResponse';
 import {
   AGE_BUCKETS,
@@ -75,6 +76,7 @@ const EVENTS = {
     open_task_count: countBucket,
     live_session_count: countBucket,
     peak_busy_sessions: countBucket.optional(),
+    accounts_count: z.enum(['1', '2', '3+']),
   }),
   // What ends without an error (processEvents, TelemetryService's run marker)
   process_gone: z.strictObject({
@@ -133,6 +135,11 @@ const EVENTS = {
   worktree_created_existing_branch: nothing,
   worktree_removed: nothing,
   session_adopted: nothing,
+  account_added: nothing,
+  setting_level_set: z.strictObject({
+    setting: z.enum(['account'] satisfies LeveledSetting[]),
+    level: z.enum(['task', 'project', 'app'] satisfies LevelScope['scope'][]),
+  }),
 
   // Sessions and turns
   session_started: z.strictObject({

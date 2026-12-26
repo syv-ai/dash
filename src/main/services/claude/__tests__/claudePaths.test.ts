@@ -111,7 +111,7 @@ describe('DEFAULT_HOME', () => {
 });
 
 describe('a home of its own folder', () => {
-  const home = new ClaudeHome('/srv/second');
+  const home = new ClaudeHome('second', '/srv/second');
   beforeEach(() => {
     vi.stubEnv('CLAUDE_CONFIG_DIR', '/srv/dashs-own');
     vi.stubEnv('CLAUDE_CODE_PROJECT_DIR_NAME', undefined);
@@ -186,7 +186,7 @@ describe('isWorkspaceTrusted', () => {
   it('asks the home it is given: trust in one is none in another', async () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dash-trust-'));
     process.env.CLAUDE_CONFIG_DIR = path.join(dir, 'own');
-    const second = new ClaudeHome(path.join(dir, 'second'));
+    const second = new ClaudeHome('second', path.join(dir, 'second'));
     fs.mkdirSync(second.configDir());
     fs.writeFileSync(
       second.stateFile(),

@@ -11,7 +11,7 @@ import { broadcast } from '@main/utils/broadcast';
 import { watchFolder } from '@main/utils/watchFolder';
 import { databaseService } from '@main/db';
 import { listPlainFolder } from '@main/services/git';
-import { homeOf } from './claudePaths';
+import { homeOf } from './homes';
 import { deriveScratchpadDir, jobScratchDir, scratchpadFromPayload } from './scratchpad';
 
 const DEBOUNCE_MS = 200;

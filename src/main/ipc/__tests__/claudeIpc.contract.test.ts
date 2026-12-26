@@ -8,7 +8,8 @@ const m = vi.hoisted(() => ({
     redetectClaudeCli: vi.fn(),
     describeUnsupportedClaude: vi.fn(),
     MIN_CLAUDE_VERSION: '2.1.0',
-    DEFAULT_HOME: 'default home',
+    appHome: () => 'home of the app',
+    startHomeOf: (task: { id: string }) => `home of task ${task.id}`,
     homeOfProject: (id: string) => `home of ${id}`,
     readCommitAttribution: vi.fn(),
     readBypassAvailability: vi.fn(),
@@ -18,7 +19,12 @@ const m = vi.hoisted(() => ({
 }));
 
 vi.mock('electron', () => ({ ipcMain: { handle: vi.fn(), on: vi.fn() } }));
-vi.mock('@main/db', () => ({ databaseService: { getProjectAt: m.getProjectAt } }));
+vi.mock('@main/db', () => ({
+  databaseService: {
+    getProjectAt: m.getProjectAt,
+    getTask: (id: string) => (id === 't' ? { id, path: '/wt/t' } : undefined),
+  },
+}));
 vi.mock('@main/services/claude', () => m.claude);
 
 import { ipcMain } from 'electron';
@@ -73,7 +79,7 @@ describe('claude IPC', () => {
     expect(m.claude.readCommitAttribution).not.toHaveBeenCalled();
   });
 
-  it("claude:getAttribution reads the project's home, or without one the default", async () => {
+  it("claude:getAttribution reads the project's home, or without one the app's", async () => {
     m.getProjectAt.mockReturnValue({ id: 'a', path: '/repos/a' });
     m.claude.readCommitAttribution.mockResolvedValue('Made by me');
     expect(await invoke('claude:getAttribution', '/repos/a')).toEqual({
@@ -82,22 +88,30 @@ describe('claude IPC', () => {
     });
     expect(m.claude.readCommitAttribution).toHaveBeenLastCalledWith('home of a', '/repos/a');
     await invoke('claude:getAttribution');
-    expect(m.claude.readCommitAttribution).toHaveBeenLastCalledWith('default home', undefined);
+    expect(m.claude.readCommitAttribution).toHaveBeenLastCalledWith('home of the app', undefined);
   });
 
   it('claude:bypassAvailability rejects a malformed argument', async () => {
-    expect(await invoke('claude:bypassAvailability', '')).toMatchObject(VALIDATION);
+    for (const malformed of ['', {}, { projectPath: '' }]) {
+      expect(await invoke('claude:bypassAvailability', malformed)).toMatchObject(VALIDATION);
+    }
     expect(m.claude.readBypassAvailability).not.toHaveBeenCalled();
   });
 
-  it('claude:bypassAvailability delegates to readBypassAvailability', async () => {
+  it("claude:bypassAvailability reads the task's own home, or the project's for a new one", async () => {
     const availability = { available: true };
     m.claude.readBypassAvailability.mockResolvedValue(availability);
-    expect(await invoke('claude:bypassAvailability', '/repos/dash')).toEqual({
+    m.getProjectAt.mockReturnValue({ id: 'a', path: '/repos/a' });
+    expect(await invoke('claude:bypassAvailability', { taskId: 't' })).toEqual({
       success: true,
       data: availability,
     });
-    expect(m.claude.readBypassAvailability).toHaveBeenCalledWith('default home', '/repos/dash');
+    await invoke('claude:bypassAvailability', { projectPath: '/repos/a' });
+    expect(m.claude.readBypassAvailability.mock.calls).toEqual([
+      ['home of task t', '/wt/t'],
+      ['home of a', '/repos/a'],
+    ]);
+    expect(await invoke('claude:bypassAvailability', { taskId: 'gone' })).toMatchObject(NOT_FOUND);
   });
 
   it('claude:listSlashCommands and claude:listAgents answer only for a Dash project', async () => {

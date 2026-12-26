@@ -2,6 +2,7 @@ import type { ActivityInfo } from '../activity';
 import type { AutoUpdateStatus } from '../autoUpdate';
 import type { ClaudeBilling } from '../claudeBilling';
 import type { ClaudeUpdateState } from '../claudeUpdate';
+import type { LeveledSetting } from '../leveledSettings';
 import type { HeldTaskNotice } from '../types';
 import type { PortLivenessUpdate } from '../ports';
 import type { PrRef } from '../pr';
@@ -45,6 +46,12 @@ export interface MainEvents {
   'systemHealth:snapshot': SystemHealthSnapshot;
   /** Dev runs only, where the memory log is kept: send it this moment's report (`devMemory:report`). */
   'devMemory:requestReport': void;
+
+  // Accounts and the settings with levels
+  /** An account was added, renamed or removed. */
+  'accounts:changed': { count: number };
+  /** Some place's own value of the setting changed: what others inherit may too. */
+  'levels:changed': { key: LeveledSetting };
 
   // Projects and tasks
   /** Main added or changed a project (the control API added one, its folder became a git checkout). */

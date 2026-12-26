@@ -8,10 +8,9 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import { promisify } from 'util';
+import { DEFAULT_ACCOUNT_ID } from '@shared/accounts';
 import { caught } from '@shared/caught';
 import { pathIn } from '@shared/paths';
-import { jobKey, type JobRef } from '@shared/supervisor';
-import type { Task } from '@shared/types';
 import { withinGitRepo } from '@main/services/git';
 import { claudeVersionFor } from '@main/claudeContract/claudeVersions';
 import { reportFindings } from '@main/claudeContract/driftReporter';
@@ -48,13 +47,16 @@ const DEVICE_NAME_RE = /^(con|prn|aux|nul|com[1-9]|lpt[1-9])$/i;
 
 /**
  * One Claude Code config folder with all that belongs to it: its sign-in,
- * settings, jobs and transcripts. `dir` is the folder's full path; null is the
+ * settings, jobs and transcripts: an account's. `dir` is the folder's full path; null is the
  * one Dash's own environment gives: `CLAUDE_CONFIG_DIR` when set, else
  * `~/.claude`. That environment is read per call, so a change needs no restart.
  */
 export class ClaudeHome {
-  /** @internal Callers take theirs from `homeOf`, `homeOfProject` or `DEFAULT_HOME`. */
-  constructor(readonly dir: string | null) {}
+  /** Made by `accountsService` alone, `DEFAULT_HOME` aside; `id` is the account's. */
+  constructor(
+    readonly id: string,
+    readonly dir: string | null,
+  ) {}
 
   /** The folder a session here finds in its `CLAUDE_CONFIG_DIR`; undefined when it has none. */
   private get named(): string | undefined {
@@ -111,40 +113,8 @@ export class ClaudeHome {
   }
 }
 
-/** The home of Dash's own environment, for what belongs to no task and no project. */
-export const DEFAULT_HOME = new ClaudeHome(null);
-
-/** Every home Dash knows of. */
-export function claudeHomes(): readonly ClaudeHome[] {
-  return [DEFAULT_HOME];
-}
-
-/** The home the task's sessions are in. */
-export function homeOf(_taskId: string): ClaudeHome {
-  return DEFAULT_HOME;
-}
-
-/** The home a new session in the project starts in, whose memory and commands are the project's. */
-export function homeOfProject(_projectId: string): ClaudeHome {
-  return DEFAULT_HOME;
-}
-
-/** A background session. Its id is its home's own: another home can hold the same. */
-export interface ClaudeJob {
-  home: ClaudeHome;
-  id: string;
-}
-
-/** The task's job; null when it has none. */
-export function jobOf(task: Pick<Task, 'id' | 'jobId'> | undefined): ClaudeJob | null {
-  return task?.jobId ? { home: homeOf(task.id), id: task.jobId } : null;
-}
-
-/** The job as the renderer and a listing name it. */
-export const refOf = (job: ClaudeJob): JobRef => ({ home: job.home.dir, jobId: job.id });
-
-/** The job as `sessionsByJob` keys it. */
-export const keyOf = (job: ClaudeJob): string => jobKey(refOf(job));
+/** The home of Dash's own environment, the default account's. */
+export const DEFAULT_HOME = new ClaudeHome(DEFAULT_ACCOUNT_ID, null);
 
 /** The main checkout of the repo `dir` is in (a linked worktree's too) in the platform's own spelling, else null. */
 export async function mainRepoRoot(dir: string): Promise<string | null> {

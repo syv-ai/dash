@@ -98,7 +98,7 @@ async function begin(forks: string | null = null): Promise<void> {
       if (started.size === (forks === null ? 5 : 6)) resolve();
     });
   });
-  sessions.rows = [{ home: null, id: 'job1', kind: 'background', pid: pidOf('session') }];
+  sessions.rows = [{ home: 'default', id: 'job1', kind: 'background', pid: pidOf('session') }];
 }
 
 afterEach(() => {

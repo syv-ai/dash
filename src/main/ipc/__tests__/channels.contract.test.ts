@@ -157,6 +157,7 @@ async function registerMain() {
 
 /** Every channel's domain: the noun the renderer sees. */
 const DOMAINS = [
+  'accounts',
   'ado',
   'agent',
   'app',
@@ -171,6 +172,7 @@ const DOMAINS = [
   'git',
   'github',
   'issue',
+  'levels',
   'links',
   'lsp',
   'memory',

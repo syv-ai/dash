@@ -3,7 +3,7 @@ import type { Task } from '../../types';
 import { invoke, returns, type DomainContract } from './define';
 
 /** A session as the listing names it (`JobRef`). */
-const jobRef = z.object({ home: z.string().nullable(), jobId: z.string() });
+const jobRef = z.object({ home: z.string(), jobId: z.string() });
 
 /** Sessions under Claude Code's supervisor (`claude agents --json`; the listing is the `session:list` event), including ones started outside Dash. Task-owned sessions are driven through pty. */
 export const sessionContract = {

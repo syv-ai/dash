@@ -14,7 +14,7 @@ const task = (over: Partial<Task>): Task =>
     ...over,
   }) as Task;
 const row = (over: Partial<SupervisorSession>): SupervisorSession => ({
-  home: null,
+  home: 'default',
   cwd: '/repo',
   kind: 'background',
   startedAt: 0,

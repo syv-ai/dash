@@ -10,21 +10,23 @@ import type { SecretStorage } from '@shared/taskEnv';
 import type { PullRequest } from '@shared/pr';
 import { createResource, request, useResource } from '@renderer/platform';
 
-/** Whether Claude Code's settings let a session in a folder (the key) skip permissions. */
-export const bypassAvailability = createResource<string, BypassAvailability>({
+/** Whose session is asked about: a task's, or a new one's in a project. */
+type SessionOf = { taskId: string } | { projectPath: string };
+
+/** Whether Claude Code's settings let that session skip permissions. */
+export const bypassAvailability = createResource<SessionOf, BypassAvailability>({
   name: 'bypassAvailability',
-  key: (cwd) => cwd,
-  fetch: (cwd) => request('claude:bypassAvailability', cwd),
+  key: (of) => JSON.stringify(of),
+  fetch: (of) => request('claude:bypassAvailability', of),
   staleMs: 0,
 });
 
 /**
- * Bypass availability for a session in `cwd` (a task's checkout, or the
- * project a new task starts in), read when the caller mounts (a menu opens);
- * null until known, and never another folder's.
+ * Bypass availability for a session, read when the caller mounts (a menu
+ * opens); null until known, and never another's.
  */
-export function useBypassAvailability(cwd: string | undefined): BypassAvailability | null {
-  return useResource(bypassAvailability, cwd ?? null).data ?? null;
+export function useBypassAvailability(of: SessionOf | null): BypassAvailability | null {
+  return useResource(bypassAvailability, of).data ?? null;
 }
 
 /** How this run keeps a task's env values. One key; it doesn't change while Dash runs. */

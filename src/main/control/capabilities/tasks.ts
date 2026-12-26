@@ -1098,8 +1098,9 @@ export function registerTaskCapabilities(registry: Registry, deps: TaskCapabilit
   const startAndWait = async (task: StoredTask, deadline: number): Promise<boolean> => {
     const started = await deps.startSession(task.id);
     if ('needsTrust' in started) throw new ControlError(409, view(task).detail!);
-    const ready = (): boolean =>
-      !!deps.getLiveSessions()({ id: task.id, jobId: started.jobId })?.messagingSocketPath;
+    // Its row as the start left it, which says the account the job is in.
+    const running = { ...(deps.getTask(task.id) ?? task), jobId: started.jobId };
+    const ready = (): boolean => !!deps.getLiveSessions()(running)?.messagingSocketPath;
     while (!ready()) {
       if (Date.now() >= deadline) return false;
       await sleep(WAKE_POLL_MS);

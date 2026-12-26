@@ -1,9 +1,10 @@
+import { DEFAULT_ACCOUNT_ID } from '@shared/accounts';
 import { trimEnd } from '@shared/trimChars';
 import type { Project, Task } from '@shared/types';
 import { jobKey, type SupervisorSession } from '@shared/supervisor';
 import { pathIn } from '@shared/paths';
 
-/** The jobs (`jobKey`) and directories the tasks own. Every task's job is in Dash's own home. */
+/** The jobs (`jobKey`) and directories the tasks own. */
 export function taskOwnership(tasks: readonly Task[]): {
   jobs: Set<string>;
   paths: Set<string>;
@@ -11,7 +12,7 @@ export function taskOwnership(tasks: readonly Task[]): {
   const jobs = new Set<string>();
   const paths = new Set<string>();
   for (const t of tasks) {
-    if (t.jobId) jobs.add(jobKey({ home: null, jobId: t.jobId }));
+    if (t.jobId) jobs.add(jobKey({ home: t.sessionHome ?? DEFAULT_ACCOUNT_ID, jobId: t.jobId }));
     paths.add(trimEnd(t.path, '\\/'));
     if (t.previousPath) paths.add(trimEnd(t.previousPath, '\\/'));
   }

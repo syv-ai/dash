@@ -34,7 +34,16 @@ import {
 import { telemetryService } from '@main/services/telemetry';
 import { forgetPortsTask, portsConfigWatcher, setupTaskPorts } from '@main/services/ports';
 import { loadWorkspaceConfig } from '@main/services/projects';
-import { jobOf, keyOf, scratchpadWatcher, sessionTranscriptPath } from '@main/services/claude';
+import {
+  accountsService,
+  homeAt,
+  homeOf,
+  jobOf,
+  keyOf,
+  scratchpadWatcher,
+  sessionTranscriptPath,
+  type ClaudeHome,
+} from '@main/services/claude';
 import { systemHealthService, type StartedProcesses } from '@main/services/health';
 import type { WorkspaceTaskDefaults } from '@shared/workspaceConfig';
 import { normalizeAddDirs } from '@shared/addDirs';
@@ -53,6 +62,7 @@ import {
   supervisorService,
   type SleepReason,
 } from '@main/services/session';
+import { assertAccount, chooseAccount } from './accountChoice';
 import { taskEvents } from './taskEvents';
 import { taskLifecyclePort } from './taskLifecyclePort';
 import { forgetTaskNotices } from './taskNotices';
@@ -123,14 +133,25 @@ function assertGoesUnder(projectId: string, mainId: string, task: StoredTask | n
   if (refusal) throw new IpcError(refusal, 'VALIDATION');
 }
 
-/** The session `mainId`'s conversation is in now, for a new task to start as a copy of. */
-function conversationOf(mainId: string): string {
+/**
+ * The session `mainId`'s conversation is in now, for a new task to start as a
+ * copy of; refused where the task starts in another home (`startsIn`): Claude
+ * Code finds a conversation only in its own.
+ */
+function conversationOf(mainId: string, startsIn: ClaudeHome): { sessionId: string; home: string } {
   const main = databaseService.getTask(mainId);
   const transcript = main && sessionTranscriptPath(main);
   if (!transcript || !fs.existsSync(transcript)) {
     throw new IpcError(`"${main?.name}" has no conversation to copy yet`, 'VALIDATION');
   }
-  return path.basename(transcript, '.jsonl');
+  const home = homeOf(main).id;
+  if (home !== startsIn.id) {
+    throw new IpcError(
+      `The conversation of "${main.name}" is on the account ${accountsService.nameOf(home)}, so only a task on that one can start with a copy`,
+      'VALIDATION',
+    );
+  }
+  return { sessionId: path.basename(transcript, '.jsonl'), home };
 }
 
 /**
@@ -295,8 +316,14 @@ export async function createTask(
   }
   // Before the worktree, as every refusal here: it must leave nothing behind.
   if (input.parentTaskId) assertGoesUnder(project.id, input.parentTaskId, null);
+  if (input.account) assertAccount(input.account);
+  const startsIn = input.account
+    ? accountsService.home(input.account)!
+    : homeAt({ scope: 'newTask', projectId: project.id, mainTaskId: input.parentTaskId ?? null });
   const copied =
-    input.copyConversation && input.parentTaskId ? conversationOf(input.parentTaskId) : null;
+    input.copyConversation && input.parentTaskId
+      ? conversationOf(input.parentTaskId, startsIn)
+      : null;
   const { name, linkedItems, contextPrompt } = input;
   const projectDefaults = readTaskDefaults(project.path);
   const extraArgs = input.extraArgs ?? projectDefaults?.extraArgs;
@@ -402,6 +429,7 @@ export async function createTask(
       createdByTaskId: opts.createdByTaskId,
     });
 
+    if (input.account) await chooseAccount({ scope: 'task', id: task.id }, input.account);
     if (copied) databaseService.setForkedFrom(task.id, copied);
 
     // SQLite is the only record of which ports are taken; the agent's spawn
@@ -685,7 +713,7 @@ export async function adoptSession(projectId: string, job: JobRef): Promise<Stor
     path: row.cwd,
     useWorktree: !!dirs && dirs.gitDir !== dirs.commonDir,
   });
-  setTaskSession(task.id, { jobId, sessionId: row.sessionId ?? null });
+  setTaskSession(task.id, { jobId, sessionId: row.sessionId ?? null, home: job.home });
   portsConfigWatcher.followTask(task);
   telemetryService.capture('session_adopted');
   taskEvents.emitChanged(projectId);

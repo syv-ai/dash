@@ -60,7 +60,7 @@ describe("buildClaudeEnv and Dash's CLAUDE_CONFIG_DIR", () => {
 
   it("names a home's own folder over Dash's, with the shell's env as the base too", () => {
     process.env.CLAUDE_CONFIG_DIR = '/cfg/holi';
-    const second = new ClaudeHome('/cfg/second');
+    const second = new ClaudeHome('second', '/cfg/second');
     expect(buildClaudeEnv(second, true).CLAUDE_CONFIG_DIR).toBe('/cfg/second');
     setSyncShellEnv(true);
     try {

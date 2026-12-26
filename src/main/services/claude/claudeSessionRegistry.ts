@@ -9,7 +9,8 @@
 import { createHash } from 'crypto';
 import * as fs from 'fs';
 import * as path from 'path';
-import { homeOf, type ClaudeHome } from './claudePaths';
+import type { ClaudeHome } from './claudePaths';
+import { homeOf } from './homes';
 import type { Task, TaskMessageAddresses } from '@shared/types';
 import { claudeVersionFor, parseClaudeVersion } from '@main/claudeContract/claudeVersions';
 import { reportFindings } from '@main/claudeContract/driftReporter';
@@ -130,17 +131,19 @@ export function readLiveSessions(home: ClaudeHome): Map<string, LiveSession> {
 }
 
 /** A task's live session; undefined when its job isn't running. */
-export type LiveSessionOf = (task: Pick<Task, 'id' | 'jobId'>) => LiveSession | undefined;
+export type LiveSessionOf = (
+  task: Pick<Task, 'id' | 'jobId' | 'sessionHome'>,
+) => LiveSession | undefined;
 
 /** The tasks' live sessions, for one look at them: each home is read at most once, and only for a task with a job. */
 export function liveSessions(): LiveSessionOf {
-  const read = new Map<ClaudeHome['dir'], Map<string, LiveSession>>();
-  return ({ id, jobId }) => {
-    if (!jobId) return undefined;
-    const home = homeOf(id);
-    let sessions = read.get(home.dir);
-    if (!sessions) read.set(home.dir, (sessions = readLiveSessions(home)));
-    return sessions.get(jobId);
+  const read = new Map<ClaudeHome['id'], Map<string, LiveSession>>();
+  return (task) => {
+    if (!task.jobId) return undefined;
+    const home = homeOf(task);
+    let sessions = read.get(home.id);
+    if (!sessions) read.set(home.id, (sessions = readLiveSessions(home)));
+    return sessions.get(task.jobId);
   };
 }
 

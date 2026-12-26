@@ -201,7 +201,7 @@ function TaskModalBody({
   const addDirsOk = addDirs.every((d) => !addDirProblem(d));
   // The project's folder decides it for a task not made yet: a worktree reads
   // the same project files, and its local file sits at this root.
-  const bypass = useBypassAvailability(projectPath);
+  const bypass = useBypassAvailability({ projectPath });
   const controlSupported = useControlInfo()?.supported ?? false;
   const [gitInitLoading, setGitInitLoading] = useState(false);
   const [isCreating, setIsCreating] = useState(false);

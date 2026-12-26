@@ -152,7 +152,11 @@ describe('SupervisorService.dispatch', () => {
 describe('SupervisorService verbs', () => {
   it('find reads the job from the full listing', async () => {
     responses = [listing([{ id: 'a1', cwd: '/x', kind: 'background', startedAt: 1, pid: 2 }])];
-    expect(await supervisorService.find(job('a1'))).toMatchObject({ id: 'a1', home: null, pid: 2 });
+    expect(await supervisorService.find(job('a1'))).toMatchObject({
+      id: 'a1',
+      home: 'default',
+      pid: 2,
+    });
     expect(calls[0]!.args).toEqual(['agents', '--json', '--all']);
   });
 

@@ -6,7 +6,7 @@ import type { AccountLimits, RateLimits } from '@shared/rateLimits';
 import { writeFileAtomic } from '@main/utils/atomicWrite';
 import { broadcast } from '@main/utils/broadcast';
 import { createTurns } from '@main/utils/turns';
-import { claudeAccount, DEFAULT_HOME, homeOf } from '@main/services/claude';
+import { appHome, claudeAccount, homeOf } from '@main/services/claude';
 import {
   hasNews,
   NO_READINGS,
@@ -44,7 +44,7 @@ class LimitReadingsServiceImpl {
     this.publish();
     powerMonitor.on('resume', this.onResume);
     return this.turns('readings', async () => {
-      const account = await claudeAccount(DEFAULT_HOME);
+      const account = await claudeAccount(appHome());
       if (!account) return;
       this.state = { ...this.state, account: account.key, plan: account.plan };
       this.publish();
@@ -58,6 +58,8 @@ class LimitReadingsServiceImpl {
 
   /** What a task's status line says of the limits: none before its process's first reply. */
   noteLimits(taskId: string, sessionId: string, limits: RateLimits): Promise<void> {
+    // Now: by its turn the task can be deleted, and nothing says whose account it was on.
+    const home = homeOf(taskId);
     return this.turns('readings', async () => {
       const last = this.byTask.get(taskId);
       this.byTask.set(taskId, limits);
@@ -68,7 +70,7 @@ class LimitReadingsServiceImpl {
         this.save();
         return;
       }
-      const account = (await claudeAccount(homeOf(taskId))) ?? {
+      const account = (await claudeAccount(home)) ?? {
         key: this.state.account ?? 'unknown',
         plan: this.state.plan,
       };

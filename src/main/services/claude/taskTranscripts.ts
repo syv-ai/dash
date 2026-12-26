@@ -1,9 +1,11 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import { caught, caughtAs } from '@shared/caught';
+import { pathIn } from '@shared/paths';
 import type { Task } from '@shared/types';
 import { databaseService, type TaskSession } from '@main/db';
-import { homeOf, type ClaudeHome } from './claudePaths';
+import type { ClaudeHome } from './claudePaths';
+import { claudeHomes, homeOf } from './homes';
 import { liveSessions, type LiveSessionOf } from './claudeSessionRegistry';
 
 /**
@@ -71,7 +73,7 @@ function transcriptIn(dirs: readonly string[], sessionId: string): string {
   return files.find((f) => fs.existsSync(f)) ?? files[0]!;
 }
 
-type TranscriptTask = TaskFolders & Pick<Task, 'jobId' | 'sessionId'>;
+type TranscriptTask = TaskFolders & Pick<Task, 'jobId' | 'sessionId' | 'sessionHome'>;
 
 /** Where `task`'s transcript may be, the likeliest first; none without a
  *  session. */
@@ -134,12 +136,18 @@ export async function sessionsLastActiveMs(
  * The task's session whose transcript changed last, for a dispatch of a task
  * with none recorded as current: newest mtime follows /clear and /compact,
  * which each write a fresh file. Null when none of its sessions has one.
+ * `home`: the one it starts in; a transcript in another account's is not found there.
  */
 export function latestTaskSession(
   task: TaskFolders,
   sessions: readonly TaskSession[],
+  home?: ClaudeHome,
 ): string | null {
-  const dirs = taskTranscriptDirs(task, sessions);
+  const others = home ? claudeHomes().filter((other) => other.id !== home.id) : [];
+  const dirs = taskTranscriptDirs(task, sessions).filter(
+    (dir) => !others.some((other) => pathIn(other.projectsDir(), dir) !== null),
+  );
+  if (dirs.length === 0) return null;
   let latest: { sessionId: string; mtimeMs: number } | null = null;
   for (const { sessionId } of sessions) {
     let mtimeMs: number;

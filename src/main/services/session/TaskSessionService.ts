@@ -12,6 +12,7 @@ import {
   requireSupportedClaude,
   buildClaudeEnv,
   homeOf,
+  startHomeOf,
   jobOf,
   keyOf,
   refOf,
@@ -384,7 +385,7 @@ export class TaskSessionService {
   async recheckTrust(taskId: string): Promise<boolean> {
     const root = this.untrustedRoots.get(taskId);
     if (!root) return true;
-    if (!(await isWorkspaceTrusted(homeOf(taskId), root))) return false;
+    if (!(await isWorkspaceTrusted(startHomeOf(taskId), root))) return false;
     if (this.untrustedRoots.get(taskId) === root) this.untrustedRoots.delete(taskId);
     return true;
   }
@@ -477,7 +478,7 @@ export class TaskSessionService {
         },
         taskHooks: buildTaskHooks(task.id),
         attribution: sessionAttribution(),
-        preGrantProjectMcp: preGrantsProjectMcp(homeOf(task.id), task.cwd),
+        preGrantProjectMcp: preGrantsProjectMcp(startHomeOf(task.id), task.cwd),
         remoteControl: remoteControlService.isWanted(task.id),
         autoCompactWindow: projectSessionConfig(task)?.autoCompactWindow,
         sessionStart: [
@@ -712,7 +713,7 @@ export class TaskSessionService {
     if (copy) resumeSessionId = copied;
     else if (!resumeSessionId && !this.freshStarts.has(opts.id)) {
       const own = databaseService.getTaskSessions(opts.id);
-      if (own.length > 0) resumeSessionId = latestTaskSession(task, own);
+      if (own.length > 0) resumeSessionId = latestTaskSession(task, own, opts.home);
       else if (!databaseService.sharesTranscriptDir(task)) {
         resumeSessionId = findLatestSessionId(opts.home, opts.cwd, opts.previousPath);
       }
@@ -745,6 +746,7 @@ export class TaskSessionService {
         jobId,
         // Never the copied one: it is another task's, whose tokens and turns it holds.
         sessionId: copied ? null : resumeSessionId,
+        home: opts.home.id,
         promptSent: prompt !== undefined,
       });
       if (copy?.lost) {
@@ -967,7 +969,7 @@ export class TaskSessionService {
     }
 
     if (opts.isDark !== undefined) this.lastIsDark = opts.isDark;
-    const home = homeOf(taskId);
+    const home = startHomeOf(task);
     const env = buildClaudeEnv(home, opts.isDark ?? this.lastIsDark, task.path);
 
     removeLegacyFolderHooks(task.path);
@@ -1103,7 +1105,7 @@ export class TaskSessionService {
     if (!root) return false;
     const start = this.ptys.beginStart(options.id, options.sender);
     try {
-      if (await isWorkspaceTrusted(homeOf(options.id), root)) {
+      if (await isWorkspaceTrusted(startHomeOf(options.id), root)) {
         this.untrustedRoots.delete(options.id);
         return true;
       }
@@ -1126,7 +1128,7 @@ export class TaskSessionService {
     root: string,
     claudePath: string,
   ): Promise<boolean> {
-    const home = homeOf(options.id);
+    const home = startHomeOf(options.id);
     // Agent kind: it dies with its page, and its removal leaves the task's
     // activity entry alone; no task id, so keystrokes here never count as an
     // interrupt.

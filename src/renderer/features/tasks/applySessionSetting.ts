@@ -6,9 +6,9 @@ import { confirm, toast } from '@renderer/platform';
 import { bypassAvailability } from './resources';
 import { activityOf, hasSession, restartNow } from './restartSession';
 
-/** Whether Claude Code's settings let a session in `cwd` skip permissions, read now; null when unknown. */
-function readBypassAvailability(cwd: string): Promise<BypassAvailability | null> {
-  return bypassAvailability.refresh(cwd).catch(caughtAs('sessionSetting.bypass', null));
+/** Whether Claude Code's settings let the task's session skip permissions, read now; null when unknown. */
+function readBypassAvailability(taskId: string): Promise<BypassAvailability | null> {
+  return bypassAvailability.refresh({ taskId }).catch(caughtAs('sessionSetting.bypass', null));
 }
 
 function save(task: Task, change: SessionSettingChange): Promise<Task | null> {
@@ -47,7 +47,7 @@ export async function applySessionSetting(
     task,
     change,
     hasSession: hasSession(task, activityOf(task.id)),
-    bypass: toBypass ? await readBypassAvailability(task.path) : null,
+    bypass: toBypass ? await readBypassAvailability(task.id) : null,
   });
   if (plan.kind === 'none') return null;
   if (plan.kind === 'blocked') {

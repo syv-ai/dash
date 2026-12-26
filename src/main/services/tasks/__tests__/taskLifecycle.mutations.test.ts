@@ -270,8 +270,8 @@ describe('archiveProject and restoreProject', () => {
 });
 
 describe('adoptSession', () => {
-  const job = { home: null, jobId: 'job-1' };
-  const session = { home: null, id: 'job-1', cwd: '/repo/wt', name: 'spike', sessionId: 's1' };
+  const job = { home: 'default', jobId: 'job-1' };
+  const session = { home: 'default', id: 'job-1', cwd: '/repo/wt', name: 'spike', sessionId: 's1' };
 
   it('makes the session a task at its cwd, on its branch, and announces it', async () => {
     m.sessions = [session];

@@ -59,7 +59,7 @@ interface TelemetryConfig {
 /** What main tells telemetry about the app, for the daily usage reports. */
 export interface UsageSource {
   /** Open projects, and open tasks in them (archived ones left out). */
-  counts(): { projects: number; openTasks: number };
+  counts(): { projects: number; openTasks: number; accounts: number };
   /** A Dash window has focus. */
   isForeground(): boolean;
 }
@@ -469,12 +469,13 @@ export class TelemetryService {
   private checkUsageSnapshot(): void {
     try {
       if (!this.usageSource) return;
-      const { projects, openTasks } = this.usageSource.counts();
+      const { projects, openTasks, accounts } = this.usageSource.counts();
       const closed = this.usage.finished;
       const sent = this.capture('usage_snapshot', {
         project_count: countBucket(projects),
         open_task_count: countBucket(openTasks),
         live_session_count: countBucket(this.liveSessions),
+        accounts_count: accounts > 2 ? '3+' : accounts === 2 ? '2' : '1',
         ...(closed ? { peak_busy_sessions: countBucket(closed.peakBusy) } : {}),
       });
       if (!sent) return;

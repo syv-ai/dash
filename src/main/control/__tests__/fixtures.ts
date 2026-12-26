@@ -22,6 +22,7 @@ export function makeTask(
     model: 'default',
     branchCreatedByDash: true,
     linkedItems: null,
+    sessionHome: null,
     contextPrompt: null,
     previousPath: null,
     jobId: null,

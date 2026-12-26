@@ -174,10 +174,10 @@ export class RemoteControlService {
         // Never had it, and has no link now: no transcript to read.
         if (!choice && !job.url && !known?.linked)
           return { ...job, startedAt: null, seen: fresh(null), byDefault: false };
-        const session = liveOf({ id: job.taskId, jobId: job.jobId });
+        const task = databaseService.getTask(job.taskId);
+        const session = liveOf({ id: job.taskId, sessionHome: null, ...task, jobId: job.jobId });
         const startedAt = session?.startedAt ?? null;
         const seen = known && known.startedAt === startedAt ? known : fresh(startedAt);
-        const task = databaseService.getTask(job.taskId);
         const file =
           task &&
           sessionTranscriptPath({

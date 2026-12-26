@@ -48,9 +48,9 @@ describe('scratchpadFromPayload', () => {
 
 describe('jobScratchDir', () => {
   it("is the background session's tmp folder, for a job id only", () => {
-    expect(jobScratchDir(new ClaudeHome('/home/.claude'), '0c76302b')).toBe(
+    expect(jobScratchDir(new ClaudeHome('second', '/home/.claude'), '0c76302b')).toBe(
       path.normalize('/home/.claude/jobs/0c76302b/tmp'),
     );
-    expect(jobScratchDir(new ClaudeHome('/home/.claude'), '../x')).toBeNull();
+    expect(jobScratchDir(new ClaudeHome('second', '/home/.claude'), '../x')).toBeNull();
   });
 });

@@ -5,9 +5,11 @@ import { app, powerMonitor } from 'electron';
 import { isAppOnScreen } from '@main/utils/appWindow';
 import { IpcError } from '@main/utils/errors';
 import { broadcast } from '@main/utils/broadcast';
+import { DEFAULT_ACCOUNT_ID } from '@shared/accounts';
 import type { SupervisorSession } from '@shared/supervisor';
 import { caught, ExpectedError } from '@shared/caught';
 import {
+  accountsService,
   claudeHomes,
   DEFAULT_HOME,
   findClaudePath,
@@ -288,7 +290,7 @@ class HomeSupervisor {
       throw err;
     }
     reportFindings('agents-json', checkAgentsJson(stdout), claudeVersionFor());
-    return parseAgentsJson(stdout)?.map((row) => ({ ...row, home: this.home.dir })) ?? null;
+    return parseAgentsJson(stdout)?.map((row) => ({ ...row, home: this.home.id })) ?? null;
   }
 
   async stop(jobId: string, call: CliCall = {}): Promise<void> {
@@ -428,7 +430,7 @@ class HomeSupervisor {
    * case, so a session started in one left alone is heard of.
    */
   isWanted(): boolean {
-    if (this.home.dir === null || !this.listed) return true;
+    if (this.home.id === DEFAULT_ACCOUNT_ID || !this.listed) return true;
     const tasks = this.tasksHere();
     if (!tasks) return true;
     const owned = new Set(tasks.map((task) => task.jobId));
@@ -440,7 +442,7 @@ class HomeSupervisor {
     try {
       return databaseService
         .getTasksWithSessions()
-        .filter((task) => homeOf(task.id).dir === this.home.dir);
+        .filter((task) => homeOf(task).id === this.home.id);
     } catch (err) {
       caught('supervisor.homeTasks', err, 'the tasks were not read');
       return null;
@@ -575,7 +577,7 @@ class HomeSupervisor {
     // How long a hook outranks the listing: the on-screen cadences, even while hidden.
     const pollMs = this.host.isFocused() ? POLL_FOCUSED_MS : POLL_BLURRED_MS;
     for (const task of tasks) {
-      if (homeOf(task.id).dir !== this.home.dir) {
+      if (homeOf(task).id !== this.home.id) {
         unsettled.add(task.id);
         continue;
       }
@@ -614,15 +616,15 @@ class HomeSupervisor {
  * names both. Emits `sessions`, every home's rows, when a listing changes some.
  */
 class SupervisorServiceImpl extends EventEmitter implements SupervisorHost {
-  private readonly byHome = new Map<string | null, HomeSupervisor>();
+  private readonly byHome = new Map<string, HomeSupervisor>();
   private focused = true;
   private running = false;
 
   private of(home: ClaudeHome): HomeSupervisor {
-    let supervisor = this.byHome.get(home.dir);
+    let supervisor = this.byHome.get(home.id);
     if (!supervisor) {
       supervisor = new HomeSupervisor(home, this);
-      this.byHome.set(home.dir, supervisor);
+      this.byHome.set(home.id, supervisor);
     }
     return supervisor;
   }
@@ -630,10 +632,10 @@ class SupervisorServiceImpl extends EventEmitter implements SupervisorHost {
   /** The supervisor of every home Dash has now; one of a home it no longer has is ended and forgotten. */
   private all(): HomeSupervisor[] {
     const homes = claudeHomes();
-    const kept = new Set(homes.map((home) => home.dir));
-    for (const [dir, supervisor] of this.byHome) {
-      if (kept.has(dir)) continue;
-      this.byHome.delete(dir);
+    const kept = new Set(homes.map((home) => home.id));
+    for (const [id, supervisor] of this.byHome) {
+      if (kept.has(id)) continue;
+      this.byHome.delete(id);
       supervisor.end();
     }
     return homes.map((home) => this.of(home));
@@ -676,7 +678,19 @@ class SupervisorServiceImpl extends EventEmitter implements SupervisorHost {
 
   /** Every home's jobs, running or not. Rejects when one of them can't be listed. */
   async listAll(): Promise<SupervisorSession[]> {
-    return (await Promise.all(this.all().map((s) => s.listAll()))).flat();
+    const homes = claudeHomes();
+    const listings = homes.map((home) =>
+      this.of(home)
+        .listAll()
+        .catch((err: unknown) => {
+          if (homes.length === 1) throw err;
+          throw new ExpectedError(
+            `Claude Code did not list the sessions of the account ${accountsService.nameOf(home.id)}`,
+            { cause: err },
+          );
+        }),
+    );
+    return (await Promise.all(listings)).flat();
   }
 
   /** Every home's rows, as each last listed them. */
@@ -768,7 +782,7 @@ class SupervisorServiceImpl extends EventEmitter implements SupervisorHost {
 
   /** Dash's own home is always listed, so its listing is also when those left alone are looked at again. */
   listingEnded(home: ClaudeHome): void {
-    if (!this.running || home.dir !== null) return;
+    if (!this.running || home.id !== DEFAULT_ACCOUNT_ID) return;
     for (const supervisor of this.all()) supervisor.lookAgain();
   }
 }

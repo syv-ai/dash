@@ -457,7 +457,7 @@ it('keeps which session a task began as a copy of out of its row, over a restart
   const t = database.saveTask({ ...base, name: 'copy' });
   expect(database.getForkedFrom(t.id)).toBeNull();
   expect(database.getOwedCopy(t.id)).toBeNull();
-  database.setForkedFrom(t.id, 'main-session');
+  database.setForkedFrom(t.id, { sessionId: 'main-session', home: 'default' });
   database.setTaskSession(t.id, { jobId: 'j', sessionId: 's' });
   expect(database.getOwedCopy(t.id)).toBe('main-session');
   database.settleCopy(t.id);

@@ -1,6 +1,9 @@
+import * as fs from 'fs';
 import { caught } from '@shared/caught';
+import type { StoredTask } from '@shared/types';
 import { databaseService } from '@main/db';
-import { latestTaskSession, tokenStatsService } from '@main/services/claude';
+import { latestTaskSession, sessionTranscriptPath, tokenStatsService } from '@main/services/claude';
+import { activityMonitor } from './ActivityMonitor';
 
 /** Each pair recorded this run and the transcript path it has, so a hook per turn costs no write. */
 const noted = new Map<string, string | undefined>();
@@ -42,12 +45,24 @@ export function owedCopy(taskId: string): string | null {
 }
 
 /**
+ * Whether the task has a conversation to lose: one it was to start as a copy
+ * of, a turn under way, or a transcript, which comes with a session's first
+ * message. A session nobody has written to is none.
+ */
+export function hasConversation(task: StoredTask): boolean {
+  if (owedCopy(task.id) !== null) return true;
+  if (activityMonitor.isTurnRunning(task.id)) return true;
+  const transcript = sessionTranscriptPath(task);
+  return transcript !== null && fs.existsSync(transcript);
+}
+
+/**
  * Set the task's job and current session (DatabaseService.setTaskSession);
  * a session new to the task has its token total read again.
  */
 export function setTaskSession(
   taskId: string,
-  session: { jobId: string | null; sessionId: string | null; promptSent?: boolean },
+  session: NonNullable<Parameters<typeof databaseService.setTaskSession>[1]>,
 ): void {
   if (databaseService.setTaskSession(taskId, session)) {
     void tokenStatsService.recomputeForTask(taskId);

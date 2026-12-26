@@ -32,7 +32,7 @@ afterEach(() => resetWindow());
 
 describe('sessions', () => {
   it('seeds from the session:list snapshot and follows pushed listings', async () => {
-    const row = { home: null, id: 'abcd1234', cwd: '/p/a', kind: 'background', startedAt: 1 };
+    const row = { home: 'default', id: 'abcd1234', cwd: '/p/a', kind: 'background', startedAt: 1 };
     api['events:snapshot'] = mockSnapshots({ 'session:list': [row] });
     const { bus, runInit, sessionsModule, useSessions } = await fresh();
     const stop = runInit(sessionsModule.init);
@@ -49,11 +49,11 @@ describe('sessions', () => {
     api['task:list'] = vi.fn(() => Promise.resolve({ success: true, data: [adopted] }));
     const { useSessions, useProjects } = await fresh();
     useProjects.setState({ projects: [{ id: 'a' } as Project] });
-    const result = await useSessions.getState().adopt('a', { home: null, jobId: 'abcd1234' });
+    const result = await useSessions.getState().adopt('a', { home: 'default', jobId: 'abcd1234' });
     expect(result).toEqual(adopted);
     expect(api['session:adopt']).toHaveBeenCalledWith({
       projectId: 'a',
-      home: null,
+      home: 'default',
       jobId: 'abcd1234',
     });
     expect(useProjects.getState().tasksByProject.a).toEqual([adopted]);

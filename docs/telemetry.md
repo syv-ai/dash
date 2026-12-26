@@ -28,13 +28,13 @@ The source of truth for what Dash sends to PostHog. Change this file in the same
 
 ### App
 
-| Event               | When                                                                  | Properties                                                                     |
-| ------------------- | --------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
-| `app_started`       | launch, as the first window is ready to show                          | `boot_duration_bucket`                                                         |
-| `app_session`       | quit                                                                  | `session_duration_ms`                                                          |
-| `app_closed`        | quit                                                                  |                                                                                |
-| `daily_active_user` | first launch of a day, then checked hourly                            | `date`, `active_minutes_bucket`                                                |
-| `usage_snapshot`    | at most once a day, a few minutes after launch or on the hourly check | `project_count`, `open_task_count`, `live_session_count`, `peak_busy_sessions` |
+| Event               | When                                                                  | Properties                                                                                       |
+| ------------------- | --------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| `app_started`       | launch, as the first window is ready to show                          | `boot_duration_bucket`                                                                           |
+| `app_session`       | quit                                                                  | `session_duration_ms`                                                                            |
+| `app_closed`        | quit                                                                  |                                                                                                  |
+| `daily_active_user` | first launch of a day, then checked hourly                            | `date`, `active_minutes_bucket`                                                                  |
+| `usage_snapshot`    | at most once a day, a few minutes after launch or on the hourly check | `project_count`, `open_task_count`, `live_session_count`, `peak_busy_sessions`, `accounts_count` |
 
 `boot_duration_bucket` is the time from process start to the first window ready to show (`lt_500ms`, `500ms_1s`, `1s_2s`, `2s_5s`, `gt_5s`). `app_started` waits for that window, so a launch that fails before it sends none.
 
@@ -42,7 +42,7 @@ The source of truth for what Dash sends to PostHog. Change this file in the same
 
 `active_minutes_bucket` is the minutes a Dash window had focus on the last closed day (`0`, `lt_15m`, `15m_1h`, `1h_2h`, `2h_4h`, `4h_8h`, `gt_8h`), absent on an install's first day. Main counts them a minute at a time into `telemetry.json` (`UsageLedger`), so a day that ends in a crash still counts; `app_session` stays as it was and fires only on a clean quit.
 
-`usage_snapshot` measures parallel work: open projects, open tasks in them, live sessions (any not asleep) now, and `peak_busy_sessions`, the most sessions working at once on the last closed day (absent on the first day). All four are count buckets: `0`, `1`, `2_3`, `4_5`, `6_10`, `11_20`, `21_50`, `gt_50`.
+`usage_snapshot` measures parallel work: open projects, open tasks in them, live sessions (any not asleep) now, and `peak_busy_sessions`, the most sessions working at once on the last closed day (absent on the first day). All four are count buckets: `0`, `1`, `2_3`, `4_5`, `6_10`, `11_20`, `21_50`, `gt_50`. `accounts_count` is how many Claude accounts Dash has (`1`, `2`, `3+`): whether running tasks on several is worth more work. Nothing about an account is ever sent: no name, folder, plan, id or email.
 
 ### Dash updates and setup
 
@@ -130,6 +130,8 @@ Dash doesn't open PRs itself (the agent or the user does, with `gh` or on the fo
 | `sidebar_tab_hidden`      | the person hides a tab: in a task's Details, a project's settings (as they are saved) or Settings (renderer)                                                | `tab` (never `files`), `level` (`task`, `project`, `app`)                                                                        |
 | `memory_opened`           | the Memory view opens in a task's Agent tab or on the project's page, or a project row's "new memories" count is clicked, once per surface a day (renderer) | `surface` (`task`, `project`, `new_button`)                                                                                      |
 | `context_window_shown`    | the Context tab's Window part has been on show for a second with the window in front, once a day (renderer)                                                 |                                                                                                                                  |
+| `account_added`           | a Claude account is added in Settings                                                                                                                       |                                                                                                                                  |
+| `setting_level_set`       | the app, a project or a task is given its own value of a setting that has levels; not when it goes back to inheriting, nor what the value is                | `setting` (`account`), `level` (`task`, `project`, `app`)                                                                        |
 | `auto_compact_window_set` | Project settings → Just for you saves a changed auto-compact window; not one `dashctl` sets                                                                 | `window_bucket` (`cleared`, `100k_200k`, `gt_200k`)                                                                              |
 | `dashctl_called`          | a control API call to a capability the caller may use, once per command and caller a day                                                                    | `command` (the capability, `tasks.create`), `source` (`task`, `orchestrator`)                                                    |
 | `dashctl_failed`          | a control API call gets no result, once per command and kind of answer a day                                                                                | `command` (the capability, or `unknown`), `status` (`usage`, `refused`, `not_found`, `error`), `source` (`task`, `orchestrator`) |
@@ -144,6 +146,7 @@ What they are to answer:
 - `task_created.from_issue`: whether to polish the way from an issue to a task, or New task alone.
 - `task_created.unattended`: whether agents that create tasks (`source` `api`) say that nobody watches them, now that Dash no longer assumes it. The event has it from 0.44.0 on: an older event without it says nothing either way, so don't count it as false.
 - `memory_opened`: whether the project page's Memory view and the "new memories" count are used at all. A click on the count also opens one of the two views, which counts too.
+- `setting_level_set`: at which levels an account is chosen, and so whether another setting should have them too.
 - `context_window_shown`: whether the Context tab, a setting that is off by default, is used, and so whether to make it the default. The tab itself still counts as `agent` in `sidebar_tab_shown` and `sidebar_tab_hidden`.
 - `auto_compact_window_set`: whether to keep the setting per project, and what its default should be. Claude Code takes no window under 100k tokens.
 - `dashctl_failed`: which commands agents get wrong, so the help text or the skill is fixed. `usage` is a wrong flag, argument or input; `not_found` a command (`unknown`), task or project that isn't there; `refused` any other answer without a result (a command that isn't this caller's, a state in the way, a forge or tool that said no); `error` a call that failed for a reason Dash has no answer for: an error report too when that is a fault, and not when it is an expected error (a program that failed, a file that isn't there). `source` is the first caller's of the day. Asking for help isn't counted, nor a call refused before its command was read (a bad token, orchestrator access off).

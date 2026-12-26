@@ -60,7 +60,8 @@ vi.mock('@main/db/DatabaseService', () => ({
     setPendingPrompt: (id: string, prompt: string) => pendingPrompts.set(id, prompt),
     getPendingPrompt: (id: string) => pendingPrompts.get(id) ?? null,
     getOwedCopy: () => copied.from,
-    setForkedFrom: (_id: string, sessionId: string | null) => (copied.from = sessionId),
+    setForkedFrom: (_id: string, from: { sessionId: string } | null) =>
+      (copied.from = from?.sessionId ?? null),
     settleCopy: () => (copied.from = null),
     setTaskSession: (
       id: string,

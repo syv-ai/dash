@@ -27,7 +27,7 @@ const typeOnlyIdx = (layer) => ({ layer, index: true, typeOnly: true });
 // measured, not a guess. HookServer (claude)
 // reaches session and usage through the HookPorts main.ts connects.
 const SERVICE_TIERS = [
-  ['telemetry'],
+  ['telemetry', 'levels'],
   ['appUpdate', 'git'],
   ['projects', 'forge', 'comments', 'ports'],
   ['review', 'claude'],

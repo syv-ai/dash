@@ -34,7 +34,8 @@ import {
   type HookToolCall,
 } from './hookPorts';
 import { answersReported, interruptsReported, type DashHookEndpoint } from './hookEndpoints';
-import { homeOf, type ClaudeHome } from './claudePaths';
+import type { ClaudeHome } from './claudePaths';
+import { homeOf } from './homes';
 import { checkShape } from '@main/claudeContract/check';
 import { claudeVersionFor, noteTaskClaudeVersion } from '@main/claudeContract/claudeVersions';
 import { reportFindings } from '@main/claudeContract/driftReporter';

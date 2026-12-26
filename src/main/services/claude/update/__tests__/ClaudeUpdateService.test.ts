@@ -34,7 +34,8 @@ vi.mock('@main/services/session', async () => ({
     on: vi.fn(),
     removeListener: vi.fn(),
     // No such process: the version comes from the job's state.json.
-    getSessions: () => ['t1', 't2'].map((id) => ({ home: null, id: `job-${id}`, pid: 2 ** 30 })),
+    getSessions: () =>
+      ['t1', 't2'].map((id) => ({ home: 'default', id: `job-${id}`, pid: 2 ** 30 })),
   },
   taskSessionService: {
     restartAndStart: async (taskId: string, opts: { tell: (failure: RestartFailure) => void }) => {

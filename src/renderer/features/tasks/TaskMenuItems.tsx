@@ -119,7 +119,7 @@ export function TaskMenuItems({
   const builtin = isOrchestratorTask(taskId);
   // Read as the menu opens. While unknown, or when a setting turns it off,
   // the item stays out: Task settings shows it off with the reason.
-  const bypass = useBypassAvailability(task?.path);
+  const bypass = useBypassAvailability(task ? { taskId: task.id } : null);
   const canSwitchToYolo =
     !!task && task.permissionMode !== 'bypassPermissions' && !!bypass?.available;
   return (

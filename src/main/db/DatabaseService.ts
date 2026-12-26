@@ -1,4 +1,4 @@
-import { eq, desc, and, isNull, ne, asc, sql, isNotNull } from 'drizzle-orm';
+import { eq, desc, and, inArray, isNull, ne, or, asc, sql, isNotNull } from 'drizzle-orm';
 import { randomUUID } from 'crypto';
 import { drizzle, type BetterSQLite3Database } from 'drizzle-orm/better-sqlite3';
 import type Database from 'better-sqlite3';
@@ -6,7 +6,17 @@ import { openAppDatabase } from './appDatabase';
 import { runMigrations, type MigrationPorts } from './migrate';
 import { guardSharedMigration, type SharedMigration } from './migrationGuard';
 import * as schema from './schema';
-import { projects, tasks, taskPorts, featureDismissals, taskSessions } from './schema';
+import {
+  accounts,
+  featureDismissals,
+  levelValues,
+  projects,
+  taskPorts,
+  tasks,
+  taskSessions,
+} from './schema';
+import type { Account } from '@shared/accounts';
+import type { LeveledSetting, LevelScope } from '@shared/leveledSettings';
 import { caught } from '@shared/caught';
 import type {
   Project,
@@ -88,6 +98,12 @@ function mapProject(row: typeof projects.$inferSelect): Project {
 
 export type TaskRemoteControl = NonNullable<(typeof tasks.$inferSelect)['remoteControl']>;
 
+const scopeId = (scope: LevelScope): string => (scope.scope === 'app' ? '' : scope.id);
+
+/** The `level_values` rows of one place. */
+const levelRow = (scope: LevelScope) =>
+  and(eq(levelValues.scope, scope.scope), eq(levelValues.scopeId, scopeId(scope)));
+
 /** A `sidebar_tabs` column's choices; none for null or JSON that doesn't parse. */
 function tabChoicesOf(json: string | null): TabChoices {
   try {
@@ -127,6 +143,7 @@ function mapTask(
     previousPath: row.previousPath ?? null,
     jobId: row.jobId ?? null,
     sessionId: row.sessionId ?? null,
+    sessionHome: row.jobId || row.sessionId || row.copyOwed ? row.sessionHome : null,
     sessionStoppedAt: row.sessionStoppedAt ?? null,
     archivedAt: row.archivedAt,
     dashAccess: row.dashAccess ?? false,
@@ -371,7 +388,18 @@ export class DatabaseService {
       .all()) {
       this.unreadableEnv.delete(row.id);
     }
-    db.delete(projects).where(eq(projects.id, id)).run();
+    db.transaction((tx) => {
+      const under = tx.select({ id: tasks.id }).from(tasks).where(eq(tasks.projectId, id));
+      tx.delete(levelValues)
+        .where(
+          or(
+            and(eq(levelValues.scope, 'project'), eq(levelValues.scopeId, id)),
+            and(eq(levelValues.scope, 'task'), inArray(levelValues.scopeId, under)),
+          ),
+        )
+        .run();
+      tx.delete(projects).where(eq(projects.id, id)).run();
+    });
     this.opened().watches.syncMemoryWatches(this.getAllProjects());
     this.opened().watches.syncGitPresenceWatches(this.getListedProjects());
   }
@@ -757,6 +785,80 @@ export class DatabaseService {
     db.update(tasks).set({ favorite }).where(eq(tasks.id, id)).run();
   }
 
+  /** Every Claude account, the default first, then as they were added. Ask claude's `accountsService`. */
+  getAccounts(): Account[] {
+    return this.db()
+      .select()
+      .from(accounts)
+      .orderBy(sql`rowid`)
+      .all();
+  }
+
+  addAccount(account: Account): void {
+    this.db().insert(accounts).values(account).run();
+  }
+
+  renameAccount(id: string, name: string): void {
+    this.db().update(accounts).set({ name }).where(eq(accounts.id, id)).run();
+  }
+
+  deleteAccount(id: string): void {
+    this.db().delete(accounts).where(eq(accounts.id, id)).run();
+  }
+
+  /** The tasks, archived ones too, whose job or conversation is in the account. */
+  getTasksInAccount(id: string): StoredTask[] {
+    return this.db()
+      .select()
+      .from(tasks)
+      .where(
+        and(
+          eq(tasks.sessionHome, id),
+          or(isNotNull(tasks.jobId), isNotNull(tasks.sessionId), eq(tasks.copyOwed, true)),
+        ),
+      )
+      .all()
+      .map((row) => mapTask(row, this.unreadableEnv));
+  }
+
+  /** What `scope` itself sets for `key`; null when it inherits. */
+  getLevelValue(key: LeveledSetting, scope: LevelScope): string | null {
+    const row = this.db()
+      .select({ value: levelValues.value })
+      .from(levelValues)
+      .where(and(levelRow(scope), eq(levelValues.key, key)))
+      .get();
+    return row?.value ?? null;
+  }
+
+  /** Null: `scope` inherits again. */
+  setLevelValue(key: LeveledSetting, scope: LevelScope, value: string | null): void {
+    const db = this.db();
+    if (value === null) {
+      db.delete(levelValues)
+        .where(and(levelRow(scope), eq(levelValues.key, key)))
+        .run();
+      return;
+    }
+    db.insert(levelValues)
+      .values({ scope: scope.scope, scopeId: scopeId(scope), key, value })
+      .onConflictDoUpdate({
+        target: [levelValues.scope, levelValues.scopeId, levelValues.key],
+        set: { value },
+      })
+      .run();
+  }
+
+  /** Every place that sets `key` to `value` itself. */
+  getLevelsSetTo(key: LeveledSetting, value: string): LevelScope[] {
+    return this.db()
+      .select({ scope: levelValues.scope, id: levelValues.scopeId })
+      .from(levelValues)
+      .where(and(eq(levelValues.key, key), eq(levelValues.value, value)))
+      .all()
+      .map(({ scope, id }) => (scope === 'app' ? { scope } : { scope, id }));
+  }
+
   /** The first prompt the task's next dispatch submits, kept until `setTaskSession` says it was sent. */
   setPendingPrompt(id: string, prompt: string): void {
     this.db().update(tasks).set({ pendingPrompt: prompt }).where(eq(tasks.id, id)).run();
@@ -771,11 +873,15 @@ export class DatabaseService {
     return row?.pendingPrompt ?? null;
   }
 
-  /** Have the task's conversation begin as a copy of `sessionId`'s; null for no copy after all. */
-  setForkedFrom(id: string, sessionId: string | null): void {
+  /** Have the task's conversation begin as a copy of `from`'s, in the account that one is in; null for no copy after all. */
+  setForkedFrom(id: string, from: { sessionId: string; home: string } | null): void {
     this.db()
       .update(tasks)
-      .set({ forkedFrom: sessionId, copyOwed: sessionId !== null })
+      .set({
+        forkedFrom: from?.sessionId ?? null,
+        copyOwed: from !== null,
+        ...(from && { sessionHome: from.home }),
+      })
       .where(eq(tasks.id, id))
       .run();
   }
@@ -807,12 +913,18 @@ export class DatabaseService {
 
   /** After a dispatch, or after `claude rm` with `jobId: null` (keep `sessionId` so
    *  the next dispatch resumes). Resets `sessionStoppedAt` (markTaskSessionStopped sets it).
+   *  `home`: the account a new job is in; left out, that stays as it was.
    *  `promptSent`: the session took the pending prompt, forgotten in the same write.
    *  True when the session is new to the task (noteTaskSession): call it
    *  through session's `setTaskSession`, which has the token total read then. */
   setTaskSession(
     id: string,
-    session: { jobId: string | null; sessionId: string | null; promptSent?: boolean } | null,
+    session: {
+      jobId: string | null;
+      sessionId: string | null;
+      home?: string;
+      promptSent?: boolean;
+    } | null,
   ): boolean {
     const db = this.db();
     db.update(tasks)
@@ -820,6 +932,7 @@ export class DatabaseService {
         jobId: session?.jobId ?? null,
         sessionId: session?.sessionId ?? null,
         sessionStoppedAt: null,
+        ...(session?.home && { sessionHome: session.home }),
         ...(session?.promptSent && { pendingPrompt: null }),
         updatedAt: new Date().toISOString(),
       })
@@ -1018,6 +1131,9 @@ export class DatabaseService {
   deleteTask(id: string): void {
     this.db().transaction((tx) => {
       tx.update(tasks).set({ parentTaskId: null }).where(eq(tasks.parentTaskId, id)).run();
+      tx.delete(levelValues)
+        .where(levelRow({ scope: 'task', id }))
+        .run();
       tx.delete(tasks).where(eq(tasks.id, id)).run();
     });
     this.unreadableEnv.delete(id);

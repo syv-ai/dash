@@ -1,8 +1,8 @@
 import { claudeContract } from '@shared/ipc/contracts';
 import { implement } from './implement';
-import { knownProject } from './known';
+import { knownProject, knownTask } from './known';
 import {
-  DEFAULT_HOME,
+  appHome,
   detectClaudeCli,
   homeOfProject,
   listAgents,
@@ -10,6 +10,7 @@ import {
   readBypassAvailability,
   readCommitAttribution,
   redetectClaudeCli,
+  startHomeOf,
 } from '@main/services/claude';
 import { pluginDirsOf } from '@shared/pluginDirs';
 
@@ -31,11 +32,17 @@ export function registerClaudeIpc(): void {
     },
     'claude:getAttribution': (_event, projectPath) =>
       readCommitAttribution(
-        projectPath ? homeOfProject(knownProject({ path: projectPath }).id) : DEFAULT_HOME,
+        projectPath ? homeOfProject(knownProject({ path: projectPath }).id) : appHome(),
         projectPath,
       ),
-    // Keyed by folder, so a task not made yet (the New task dialog) asks for its project's.
-    'claude:bypassAvailability': (_event, cwd) => readBypassAvailability(DEFAULT_HOME, cwd),
+    'claude:bypassAvailability': (_event, ask) => {
+      if ('taskId' in ask) {
+        const task = knownTask(ask.taskId);
+        return readBypassAvailability(startHomeOf(task), task.path);
+      }
+      const project = knownProject({ path: ask.projectPath });
+      return readBypassAvailability(homeOfProject(project.id), project.path);
+    },
     'claude:listSlashCommands': (_event, { projectPath }) => {
       const project = knownProject({ path: projectPath });
       return listSlashCommands(homeOfProject(project.id), project.path);

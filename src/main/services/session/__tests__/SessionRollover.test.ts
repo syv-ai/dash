@@ -3,7 +3,7 @@ import { EventEmitter } from 'events';
 
 const sup = vi.hoisted(() => ({ rows: [] as object[], emitter: null as EventEmitter | null }));
 const inDefaultHome = vi.hoisted(
-  () => (rows: object[]) => rows.map((row) => ({ home: null, ...row })),
+  () => (rows: object[]) => rows.map((row) => ({ home: 'default', ...row })),
 );
 vi.mock('../SupervisorService', async () => {
   const { EventEmitter } = await import('events');

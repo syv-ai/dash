@@ -20,18 +20,21 @@ export {
   setDefaultEffort,
   setSyncShellEnv,
 } from './claudeEnv';
+export { accountsService } from './AccountsService';
+export { DEFAULT_HOME, isWorkspaceTrusted, mainRepoRoot } from './claudePaths';
+export type { ClaudeHome } from './claudePaths';
 export {
+  appHome,
   claudeHomes,
-  DEFAULT_HOME,
+  homeAt,
   homeOf,
   homeOfProject,
-  isWorkspaceTrusted,
+  jobOf,
   keyOf,
   refOf,
-  jobOf,
-  mainRepoRoot,
-} from './claudePaths';
-export type { ClaudeHome, ClaudeJob } from './claudePaths';
+  startHomeOf,
+} from './homes';
+export type { ClaudeJob } from './homes';
 export { liveSessions, messageAddress, messageAddresses } from './claudeSessionRegistry';
 export {
   folderTranscripts,

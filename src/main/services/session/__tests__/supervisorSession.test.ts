@@ -344,7 +344,7 @@ describe('parseAgentsJson', () => {
 
 describe('sameSessions', () => {
   const row = (over: Partial<SupervisorSession> = {}): SupervisorSession => ({
-    home: null,
+    home: 'default',
     id: 'a1',
     sessionId: 'a1-uuid',
     cwd: '/wt',
@@ -379,7 +379,7 @@ describe('sameSessions', () => {
 
 describe('activityFromSupervisor', () => {
   const base = {
-    home: null,
+    home: 'default',
     cwd: '/x',
     kind: 'background' as const,
     startedAt: 0,

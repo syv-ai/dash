@@ -35,7 +35,7 @@ beforeEach(() => {
   const project = databaseService.saveProject({ name: 'p', path: path.join(root, 'p') });
   const task = { projectId: project.id, name: 't', branch: 'b', path: path.join(root, 'wt') };
   taskId = databaseService.saveTask(task).id;
-  databaseService.setForkedFrom(taskId, 'main-session');
+  databaseService.setForkedFrom(taskId, { sessionId: 'main-session', home: 'default' });
   transcript = path.join(DEFAULT_HOME.projectDir(task.path), 'its-own.jsonl');
   fs.mkdirSync(path.dirname(transcript), { recursive: true });
 });

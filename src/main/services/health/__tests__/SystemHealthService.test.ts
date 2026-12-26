@@ -54,7 +54,7 @@ const supervisor = vi.hoisted(() => ({
   now: [] as object[] | null,
 }));
 const inDefaultHome = vi.hoisted(
-  () => (rows: object[]) => rows.map((row) => ({ home: null, ...row })),
+  () => (rows: object[]) => rows.map((row) => ({ home: 'default', ...row })),
 );
 /** When a process of that age in `listing.ps` started. */
 const startOf = (age: string): number => {

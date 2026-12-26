@@ -40,7 +40,7 @@ const shellWord = (word: string) => (/^[\w./=:@%+,-]+$/.test(word) ? word : shel
  * be auto-slept, and the command they make.
  */
 export function OrchestratorSettings({ task }: { task: Task }) {
-  const bypass = useBypassAvailability(task.path);
+  const bypass = useBypassAvailability({ taskId: task.id });
   const sessionMode = useRuntime((s) => s.taskActivity[task.id]?.permissionMode);
   const liveModel = useTaskModelName(task);
   const setProtected = useProjects((s) => s.setProtected);

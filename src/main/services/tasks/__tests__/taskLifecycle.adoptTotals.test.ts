@@ -62,7 +62,7 @@ describe('adoptSession', () => {
       .run(root);
     m.listing = JSON.stringify([{ id: 'j1', sessionId: 's1', cwd, kind: 'background' }]);
 
-    const task = await adoptSession('p1', { home: null, jobId: 'j1' });
+    const task = await adoptSession('p1', { home: 'default', jobId: 'j1' });
 
     await vi.waitFor(() => expect(databaseService.getTask(task.id)!.totalTokens).toBe(150));
   });

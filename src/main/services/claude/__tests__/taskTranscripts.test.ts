@@ -19,7 +19,14 @@ import {
 
 let configDir: string;
 const ORIGINAL_CONFIG_DIR = process.env.CLAUDE_CONFIG_DIR;
-const task = { id: 't1', path: '/repo/wt-a', previousPath: null, jobId: null, sessionId: null };
+const task = {
+  id: 't1',
+  path: '/repo/wt-a',
+  previousPath: null,
+  jobId: null,
+  sessionHome: null,
+  sessionId: null,
+};
 
 /** Write a session's transcript in a folder's transcript dir, last changed at `mtime` (s). */
 function transcript(folder: string, sessionId: string, mtime: number): string {

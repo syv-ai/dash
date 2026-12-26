@@ -19,7 +19,9 @@ vi.mock('@main/services/session', () => ({ activityMonitor: { clearError: vi.fn(
 
 import { powerMonitor } from 'electron';
 import type { RateLimits } from '@shared/rateLimits';
-import { hookServer } from '@main/services/claude';
+import type { StoredTask } from '@shared/types';
+import { databaseService } from '@main/db';
+import { accountsService, hookServer } from '@main/services/claude';
 import { limitReadingsService, usageLimitService } from '..';
 
 const HOUR = 3600;
@@ -94,6 +96,33 @@ afterEach(() => {
   limitReadingsService.stop();
   vi.unstubAllEnvs();
   fs.rmSync(root, { recursive: true, force: true });
+});
+
+it('files a report under the account its task was on as it came, the task gone since or not', async () => {
+  const work = path.join(root, 'work');
+  fs.mkdirSync(work);
+  fs.writeFileSync(
+    path.join(work, '.claude.json'),
+    JSON.stringify({ oauthAccount: { accountUuid: 'two' } }),
+  );
+  const accountsNow = vi.spyOn(databaseService, 'getAccounts');
+  accountsNow.mockReturnValue([{ id: 'work', name: 'Work', configDir: work }]);
+  vi.spyOn(databaseService, 'getLevelValue').mockReturnValue(null);
+  const row = vi.spyOn(databaseService, 'getTask').mockReturnValue(undefined);
+  accountsService.start();
+  const limits = (used: number) => ({ sevenDay: { usedPercentage: used, resetsAt: WEEKLY } });
+  const accounts = () =>
+    Object.keys(JSON.parse(fs.readFileSync(readingsFile(), 'utf8')).accounts).length;
+  await report('a', { week: [10, WEEKLY] });
+  expect(accounts()).toBe(1);
+  row.mockReturnValue({ id: 't', sessionHome: 'work' } as StoredTask);
+  const filed = limitReadingsService.noteLimits('t', 's', limits(70) as RateLimits);
+  row.mockReturnValue(undefined);
+  await filed;
+  expect(accounts()).toBe(2);
+  accountsNow.mockReturnValue([]);
+  accountsService.start();
+  vi.restoreAllMocks();
 });
 
 describe('the limits a reset lowers', () => {

@@ -118,6 +118,28 @@ describe('runMigrations: sidebar tabs', () => {
   });
 });
 
+describe('runMigrations: accounts', () => {
+  it('puts the tasks of an install from before them in the default account, whose name a next start keeps', () => {
+    runMigrations({ hasGit: () => false }, db);
+    db.prepare(`INSERT INTO projects (id, name, path) VALUES ('p1', 'p', '/repo')`).run();
+    db.prepare(
+      `INSERT INTO tasks (id, project_id, name, branch, path, job_id) VALUES ('t1', 'p1', 'old', 'b', '/w', 'j')`,
+    ).run();
+    db.exec(`ALTER TABLE tasks DROP COLUMN session_home; DROP TABLE accounts`);
+
+    runMigrations({ hasGit: () => false }, db);
+    expect(db.prepare(`SELECT job_id, session_home FROM tasks`).get()).toEqual({
+      job_id: 'j',
+      session_home: 'default',
+    });
+    db.prepare(`UPDATE accounts SET name = 'Me'`).run();
+    runMigrations({ hasGit: () => false }, db);
+    expect(db.prepare(`SELECT * FROM accounts`).all()).toEqual([
+      { id: 'default', name: 'Me', config_dir: null },
+    ]);
+  });
+});
+
 describe('runMigrations: a pending first prompt', () => {
   it('adds pending_prompt to an install from before it, null for its tasks, and keeps one on the next start', () => {
     runMigrations({ hasGit: () => false }, db);
