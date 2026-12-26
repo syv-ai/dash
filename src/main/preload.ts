@@ -36,6 +36,7 @@ window.addEventListener(
 
 /** Every static channel main sends; `on` refuses any other. */
 const STATIC_EVENTS = [
+  'accounts:changed',
   'agent:scratchpadChanged',
   'app:focusTask',
   'app:openPr',
@@ -54,6 +55,7 @@ const STATIC_EVENTS = [
   'editor:treeChanged',
   'git:commitEvent',
   'git:statusChanged',
+  'levels:changed',
   'links:incoming',
   'lsp:diagnostics',
   'lsp:statusChanged',

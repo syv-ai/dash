@@ -1,7 +1,8 @@
 import { caught } from '@shared/caught';
 import type { Project } from '@shared/types';
+import { homeOfProject } from '@main/services/claude';
 import { watchFolder } from '@main/utils/watchFolder';
-import { resolveMemoryDir } from './projectMemory';
+import { resolveMemoryDir, type MemoryProject } from './projectMemory';
 
 // Claude writes a memory and then its MEMORY.md line in quick succession;
 // one notification covers both.
@@ -17,13 +18,15 @@ export interface MemoryWatcherDeps {
   /** Hears that a project's memory folder is watched from now on, whatever it holds. */
   watching?: (projectId: string, memoryDir: string) => void;
   /** Where a project's memory lives; by default its repository root's, asked of git. */
-  resolveMemoryDir?: (projectPath: string) => Promise<string>;
+  resolveMemoryDir?: (project: MemoryProject) => Promise<string>;
 }
 
 interface Watch {
   /** What `memoryDir` was resolved from. */
   path: string;
   isGitRepo: boolean;
+  /** The account its folder is in. */
+  home: string;
   memoryDir: string;
   close: () => void;
 }
@@ -94,11 +97,14 @@ export class MemoryWatcher {
       const entry = this.watches.get(project.id);
       // A project's memory follows its repository's root, so it is resolved
       // again only when its path moved or its folder gained or lost its own
-      // `.git` (the git presence watch saves that flip, which syncs).
-      if (entry?.path === project.path && entry.isGitRepo === project.isGitRepo) continue;
+      // `.git` (the git presence watch saves that flip, which syncs), or as its
+      // account changed.
+      const home = homeOfProject(project.id).id;
+      const isSame = entry?.path === project.path && entry.isGitRepo === project.isGitRepo;
+      if (isSame && entry.home === home) continue;
       let memoryDir: string;
       try {
-        memoryDir = await this.resolveMemoryDir(project.path);
+        memoryDir = await this.resolveMemoryDir(project);
       } catch (err) {
         caught('memoryWatcher.resolve', err, `no memory folder for ${project.path}`);
         // The old folder is no longer known to be the project's; the next sync tries again.
@@ -110,6 +116,7 @@ export class MemoryWatcher {
       if (entry?.memoryDir === memoryDir) {
         entry.path = project.path;
         entry.isGitRepo = project.isGitRepo;
+        entry.home = home;
         continue;
       }
       entry?.close();
@@ -120,6 +127,7 @@ export class MemoryWatcher {
       this.watches.set(project.id, {
         path: project.path,
         isGitRepo: project.isGitRepo,
+        home,
         memoryDir,
         close,
       });

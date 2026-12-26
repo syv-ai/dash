@@ -39,7 +39,8 @@ vi.mock('@main/db/DatabaseService', () => ({
       db.tasks.push(t);
       return t;
     },
-    setForkedFrom: (id: string, sessionId: string) => (db.forkedFrom[id] = sessionId),
+    setForkedFrom: (id: string, from: { sessionId: string }) =>
+      (db.forkedFrom[id] = from.sessionId),
     setTaskContextPrompt: (id: string, prompt: string) => {
       if (fail.contextPrompt) throw new Error('disk full');
       db.contextPrompts[id] = prompt;
@@ -88,6 +89,7 @@ const transcript = vi.hoisted(() => ({ path: '/nonexistent/main-session.jsonl' }
 vi.mock('@main/services/claude/taskTranscripts', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   sessionTranscriptPath: () => transcript.path,
+  sessionConversation: () => (fs.existsSync(transcript.path) ? 'yes' : 'no'),
 }));
 
 const initialPrompts: Record<string, string> = {};

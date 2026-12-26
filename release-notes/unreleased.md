@@ -12,3 +12,9 @@ A `release-notes/<version>.md` is what the What's-new dialog shows, and the GitH
 - `## What changed`: free Markdown, for the GitHub release only; the app doesn't show it.
 
 Lengths count the text as shown, without inline code's backticks. `releaseNotes.test.ts` fails on a file that breaks any of these.
+
+- **Accounts:** Settings → Claude adds Claude accounts, each with a folder and a sign-in of its own.
+- **Accounts:** choose one for the app, a project, a main task with those under it, or a task.
+- **Accounts:** a task with a conversation stays on its account; pick a new task's in New task.
+- **Usage:** Settings → Usage lists every account's limits; click a limit's circle to open it.
+- **Usage:** the limits' circles are those of the open task's account, and an alert names its account.

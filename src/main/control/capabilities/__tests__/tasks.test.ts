@@ -2,11 +2,12 @@ import { describe, it, expect, vi, beforeEach, afterEach, type Mock } from 'vite
 import type { LeftBehind } from '@shared/systemHealth';
 import type { CreateTaskRunOptions, DeletedTask } from '@main/services/tasks';
 import type { ActivityInfo } from '@shared/activity';
-import type { CreateTaskInput, LinkedItem, StoredTask, TaskPatch } from '@shared/types';
+import type { CreateTaskInput, LinkedItem, Project, StoredTask, TaskPatch } from '@shared/types';
 import { ControlError, createRegistry, type Registry } from '../../registry';
 import {
   fakeLookups,
   fakeMessageAddress,
+  liveIn,
   fakeMessageLog,
   fakeNoticeBoard,
   makeProject,
@@ -102,7 +103,7 @@ beforeEach(() => {
     getActivityTiming: vi.fn(() => ({})),
     getStatusLine: vi.fn(() => ({})),
     getUntrustedRoot: vi.fn((id: string) => untrusted[id]),
-    getLiveSessions: vi.fn(() => sessions),
+    getLiveSessions: vi.fn(() => liveIn(sessions)),
     messageAddress: vi.fn(fakeMessageAddress),
     createMirror: vi.fn(() => mirror),
     messages: fakeMessageLog(),
@@ -242,7 +243,7 @@ const sources = (over: Partial<TaskViewSources> = {}): TaskViewSources => ({
   timing: {},
   statusLine: {},
   untrustedRoot: () => undefined,
-  sessions: new Map(),
+  liveSessionOf: () => undefined,
   messageAddress: fakeMessageAddress,
   ...over,
 });
@@ -279,7 +280,7 @@ describe('toTaskView', () => {
   it("gives a live session's socket as its message address, else null", () => {
     const withJob = makeTask({ id: 't', projectId: 'p', jobId: 'job-t' });
     const at = (s: Map<string, LiveSession>, task: StoredTask = withJob) =>
-      toTaskView(task, sources({ sessions: s })).messageAddress;
+      toTaskView(task, sources({ liveSessionOf: liveIn(s) })).messageAddress;
     expect(at(new Map([['job-t', live()]]))).toBe('uds:/tmp/cc-socks/7.sock');
     expect(at(new Map([['job-t', live(null)]]))).toBeNull();
     expect(at(new Map([['job-other', live()]]))).toBeNull();
@@ -289,10 +290,8 @@ describe('toTaskView', () => {
   it('reads a live session the monitor still calls stopped as idle, or working when it is busy', () => {
     const withJob = makeTask({ id: 't', projectId: 'p', jobId: 'job-t' });
     const state = (info: ActivityInfo | undefined, s: LiveSession) =>
-      toTaskView(
-        withJob,
-        sources({ activity: info ? { t: info } : {}, sessions: new Map([['job-t', s]]) }),
-      ).state;
+      toTaskView(withJob, sources({ activity: info ? { t: info } : {}, liveSessionOf: () => s }))
+        .state;
     expect(state({ state: 'stopped' }, live())).toBe('idle');
     expect(state(undefined, live())).toBe('idle');
     expect(state({ state: 'stopped' }, { ...live(), status: 'busy' })).toBe('working');
@@ -572,13 +571,15 @@ describe('tasks.create', () => {
   });
 
   it("checks the agent against the task's --plugin-dir plugins too, or the project default's", async () => {
-    deps.listAgents.mockImplementation(async (_path: string, dirs: string[]) =>
+    deps.listAgents.mockImplementation(async (_project: Project, dirs: string[]) =>
       dirs.includes('/tw') ? [{ name: 'tw:lead', description: '', source: 'plugin' }] : [],
     );
     const create = (input: object) =>
       registry.call(orch, 'tasks.create', { projectId: 'pA', name: 'x', ...input });
     await create({ agent: 'tw:lead', extraArgs: '--plugin-dir /tw' });
-    expect(deps.listAgents).toHaveBeenLastCalledWith('/repos/pA', ['/tw']);
+    expect(deps.listAgents).toHaveBeenLastCalledWith(expect.objectContaining({ id: 'pA' }), [
+      '/tw',
+    ]);
     deps.taskDefaults.mockReturnValue({ extraArgs: '--plugin-dir=/tw' });
     await create({ agent: 'tw:lead' });
     expect(deps.createTask).toHaveBeenCalledTimes(2);
@@ -1003,7 +1004,7 @@ describe('tasks.output', () => {
     expect(await registry.call(orch, 'tasks.output', { taskId: 'child', lines: 2 })).toEqual({
       text: 'two\nthree',
     });
-    expect(deps.readLogs).toHaveBeenCalledWith('job-c');
+    expect(deps.readLogs).toHaveBeenCalledWith(expect.objectContaining({ jobId: 'job-c' }));
     expect(mirror.write).toHaveBeenCalledWith('\x1b[2J\x1b[Hone');
     expect(mirror.toPlainText).toHaveBeenCalledWith(2);
     expect(mirror.dispose).toHaveBeenCalled();
@@ -1443,7 +1444,7 @@ describe('tasks.watch', () => {
     expect(ids(all.lines)).toEqual(['me', 'child', 'sibling', 'other']);
     expect(all.lines[0]).toEqual({
       event: 'task',
-      task: toTaskView(task('me'), sources({ activity, sessions })),
+      task: toTaskView(task('me'), sources({ activity, liveSessionOf: liveIn(sessions) })),
     });
     const mine = watch(asTask('me'));
     expect(ids(mine.lines)).toEqual(['me', 'child']);

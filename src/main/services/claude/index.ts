@@ -20,15 +20,29 @@ export {
   setDefaultEffort,
   setSyncShellEnv,
 } from './claudeEnv';
-export { claudeConfigDir, claudeProjectDir, isWorkspaceTrusted, mainRepoRoot } from './claudePaths';
-export { messageAddress, messageAddresses, readLiveSessions } from './claudeSessionRegistry';
+export { readAccountSignIn } from './accountSignIn';
+export { accountsService } from './AccountsService';
+export { DEFAULT_HOME, isWorkspaceTrusted, mainRepoRoot } from './claudePaths';
+export type { ClaudeHome } from './claudePaths';
+export { appHome, claudeHomes, homeAt, homeOf, homeOfProject, jobOf, keyOf, refOf } from './homes';
+export type { ClaudeJob } from './homes';
+export {
+  currentSessionId,
+  liveSessions,
+  messageAddress,
+  messageAddresses,
+  resumedSession,
+} from './claudeSessionRegistry';
 export {
   folderTranscripts,
-  latestTaskSession,
+  conversationExists,
+  latestConversation,
+  sessionConversation,
   sessionsLastActiveMs,
   sessionTranscriptPath,
-  transcriptExists,
 } from './taskTranscripts';
+export type { LiveSessionOf } from './claudeSessionRegistry';
+/** @internal Test seam: other modules' tests make live sessions. */
 export type { LiveSession } from './claudeSessionRegistry';
 export { CLI_PROBE_TIMEOUT_MS, detectClaudeCli, redetectClaudeCli } from './cliDetection';
 export {

@@ -11,6 +11,8 @@ import { hasGit } from '@main/services/git';
 import {
   detectClaudeCli,
   redetectClaudeCli,
+  accountsService,
+  DEFAULT_HOME,
   folderTranscripts,
   hookEvents,
   hookServer,
@@ -104,13 +106,16 @@ const booted = app.whenReady().then(async () => {
   // database after this build has run, so a schema change waits for consent.
   databaseService.initialize({
     hasGit,
-    transcriptsIn: folderTranscripts,
+    transcriptsIn: (folder) => folderTranscripts(DEFAULT_HOME, folder),
     watches: {
       syncMemoryWatches: (projects) => void memoryWatcher.sync(projects),
       syncGitPresenceWatches: (projects) => gitPresenceWatcher.sync(projects),
     },
     shared: ({ off: undefined, on: 'refuse', migrate: 'backup' } as const)[realData()],
   });
+
+  // Before anything asks for a task's or a project's Claude home.
+  accountsService.start();
 
   // Tasks' env values kept in plain text, encrypted once there is a keychain
   // (safeStorage needs the app ready).
@@ -126,9 +131,9 @@ const booted = app.whenReady().then(async () => {
     noteToolEnd: appLinkCreatedPrs,
     isHookTarget: (id) => taskSessionService.isHookTarget(id),
     usage: {
-      noteLimits: (taskId, sessionId, limits) =>
-        limitReadingsService.noteLimits(taskId, sessionId, limits),
-      noteLimitOver: () => usageLimitService.noteLimitOver(),
+      noteLimits: (taskId, sessionId, limits, apiMs) =>
+        limitReadingsService.noteLimits(taskId, sessionId, limits, apiMs),
+      noteLimitOver: (taskId) => usageLimitService.noteLimitOver(taskId),
       noteRateLimited: (ptyId, text) => usageLimitService.noteRateLimited(ptyId, text),
       limitNotice,
       logLimitEvent,
@@ -227,7 +232,7 @@ const booted = app.whenReady().then(async () => {
         (n, p) => n + databaseService.getTasks(p.id).filter((t) => !t.archivedAt).length,
         0,
       );
-      return { projects: open.length, openTasks };
+      return { projects: open.length, openTasks, accounts: accountsService.list().length };
     },
     isForeground: isAppFocused,
   });

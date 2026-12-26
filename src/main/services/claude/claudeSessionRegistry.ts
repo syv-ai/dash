@@ -9,8 +9,11 @@
 import { createHash } from 'crypto';
 import * as fs from 'fs';
 import * as path from 'path';
-import { claudeConfigDir } from './claudePaths';
-import type { TaskMessageAddresses } from '@shared/types';
+import type { ClaudeHome } from './claudePaths';
+import { homeOf } from './homes';
+import { JOB_STATE_FILE } from './jobsWatcher';
+import { caught } from '@shared/caught';
+import type { Task, TaskMessageAddresses } from '@shared/types';
 import { claudeVersionFor, parseClaudeVersion } from '@main/claudeContract/claudeVersions';
 import { reportFindings } from '@main/claudeContract/driftReporter';
 import { checkSessionEntry } from '@main/claudeContract/internalSchemas';
@@ -78,11 +81,11 @@ function isAlive(pid: number): boolean {
 }
 
 /**
- * The live sessions under `configDir`, by job id. A job with several entries
+ * The live sessions of `home`, by job id. A job with several entries
  * (a crashed run's file left beside the new one) keeps the newest.
  */
-export function readLiveSessions(configDir: string = claudeConfigDir()): Map<string, LiveSession> {
-  const dir = path.join(configDir, 'sessions');
+export function readLiveSessions(home: ClaudeHome): Map<string, LiveSession> {
+  const dir = path.join(home.configDir(), 'sessions');
   let names: string[];
   try {
     names = fs.readdirSync(dir).filter((n) => n.endsWith('.json'));
@@ -129,12 +132,54 @@ export function readLiveSessions(configDir: string = claudeConfigDir()): Map<str
   return live;
 }
 
-/** Where SendMessage reaches a job's live session (`uds:<socket>`); null when it is not running. */
-export function messageAddress(
-  jobId: string | null | undefined,
-  sessions: ReadonlyMap<string, LiveSession> = readLiveSessions(),
+/**
+ * The session `jobId`'s next wake resumes, from its state file; null when that
+ * can't say. Its own `sessionId`, and the listing's while the job sleeps, stay
+ * the one it was started with after /clear or /resume took it on to another
+ * (verified live, 2.1.358).
+ */
+export function resumedSession(home: ClaudeHome, jobId: string): string | null {
+  let raw: string;
+  try {
+    raw = fs.readFileSync(path.join(home.jobsDir(), jobId, JOB_STATE_FILE), 'utf8');
+  } catch (err) {
+    // The job is gone, or its folder is away.
+    caught('sessionRegistry.jobState', err);
+    return null;
+  }
+  return str((parseJson(raw) as { resumeSessionId?: unknown } | null)?.resumeSessionId) || null;
+}
+
+/** A task's live session; undefined when its job isn't running. */
+export type LiveSessionOf = (
+  task: Pick<Task, 'id' | 'jobId' | 'sessionHome'>,
+) => LiveSession | undefined;
+
+/** The tasks' live sessions, for one look at them: each home is read at most once, and only for a task with a job. */
+export function liveSessions(): LiveSessionOf {
+  const read = new Map<ClaudeHome['id'], Map<string, LiveSession>>();
+  return (task) => {
+    if (!task.jobId) return undefined;
+    const home = homeOf(task);
+    let sessions = read.get(home.id);
+    if (!sessions) read.set(home.id, (sessions = readLiveSessions(home)));
+    return sessions.get(task.jobId);
+  };
+}
+
+/** The session the task's job is in, running or asleep; without a job, the last one recorded. */
+export function currentSessionId(
+  task: Pick<Task, 'id' | 'jobId' | 'sessionId' | 'sessionHome'>,
+  liveOf: LiveSessionOf = liveSessions(),
 ): string | null {
-  const socket = jobId ? sessions.get(jobId)?.messagingSocketPath : null;
+  const live = liveOf(task)?.sessionId;
+  if (live) return live;
+  return (task.jobId && resumedSession(homeOf(task), task.jobId)) || task.sessionId;
+}
+
+/** Where SendMessage reaches a live session (`uds:<socket>`); null when it is not running. */
+export function messageAddress(session: LiveSession | undefined): string | null {
+  const socket = session?.messagingSocketPath;
   return socket ? `uds:${socket}` : null;
 }
 
@@ -147,12 +192,8 @@ export function sessionRef(socketPath: string): string {
   return createHash('sha256').update(`session:${socketPath}`).digest('hex').slice(0, 6);
 }
 
-/** Every form of a job's address; null when its session is not running. */
-export function messageAddresses(
-  jobId: string | null | undefined,
-  sessions: ReadonlyMap<string, LiveSession> = readLiveSessions(),
-): TaskMessageAddresses | null {
-  const session = jobId ? sessions.get(jobId) : undefined;
+/** Every form of a session's address; null when it is not running. */
+export function messageAddresses(session: LiveSession | undefined): TaskMessageAddresses | null {
   const socket = session?.messagingSocketPath;
   if (!session || !socket) return null;
   const ref = sessionRef(socket);

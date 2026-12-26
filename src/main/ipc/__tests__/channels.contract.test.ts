@@ -159,6 +159,7 @@ async function registerMain() {
 
 /** Every channel's domain: the noun the renderer sees. */
 const DOMAINS = [
+  'accounts',
   'ado',
   'agent',
   'app',
@@ -173,6 +174,7 @@ const DOMAINS = [
   'git',
   'github',
   'issue',
+  'levels',
   'links',
   'lsp',
   'memory',
@@ -376,6 +378,12 @@ describe('IPC channel set', () => {
     }).toMatchInlineSnapshot(`
       {
         "invoke": [
+          "accounts:add",
+          "accounts:list",
+          "accounts:readSignIn",
+          "accounts:remove",
+          "accounts:rename",
+          "accounts:startSignIn",
           "ado:azTenant",
           "ado:checkConfigured",
           "ado:connectionsWritable",
@@ -456,6 +464,8 @@ describe('IPC channel set', () => {
           "issue:get",
           "issue:link",
           "issue:list",
+          "levels:get",
+          "levels:set",
           "links:confirm",
           "links:open",
           "lsp:open",

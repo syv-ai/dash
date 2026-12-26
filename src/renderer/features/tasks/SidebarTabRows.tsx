@@ -7,6 +7,7 @@ import {
   type TabChoices,
   type TabLevels,
 } from '@shared/sidebarTabs';
+import { LEVEL_NAMES } from '@shared/settingLevels';
 import { useSettings } from '@renderer/state/settings';
 import { Select, type SelectOption } from '@renderer/ui/primitives';
 
@@ -20,7 +21,7 @@ function inherited(wider: TabLevels, tab: HideableTab): SelectOption<'inherit'> 
   const { value, from } = tabChoice(wider, tab);
   return {
     value: 'inherit',
-    label: `${value === 'show' ? 'Shown' : 'Hidden'}, from the ${from}`,
+    label: `${value === 'show' ? 'Shown' : 'Hidden'}, from the ${LEVEL_NAMES[from]}`,
   };
 }
 

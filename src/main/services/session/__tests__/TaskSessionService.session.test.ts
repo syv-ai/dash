@@ -60,7 +60,8 @@ vi.mock('@main/db/DatabaseService', () => ({
     setPendingPrompt: (id: string, prompt: string) => pendingPrompts.set(id, prompt),
     getPendingPrompt: (id: string) => pendingPrompts.get(id) ?? null,
     getOwedCopy: () => copied.from,
-    setForkedFrom: (_id: string, sessionId: string | null) => (copied.from = sessionId),
+    setForkedFrom: (_id: string, from: { sessionId: string } | null) =>
+      (copied.from = from?.sessionId ?? null),
     settleCopy: () => (copied.from = null),
     setTaskSession: (
       id: string,
@@ -119,9 +120,12 @@ vi.mock('../CommandPriorityService', () => ({
 const transcript = vi.hoisted(() => ({ path: '/nonexistent/transcript.jsonl' }));
 vi.mock('@main/services/claude/taskTranscripts', () => ({
   sessionTranscriptPath: () => transcript.path,
-  transcriptExists: () => copied.isThere,
-  latestTaskSession: (_task: unknown, sessions: { sessionId: string }[]) =>
-    sessions.at(-1)?.sessionId ?? null,
+  conversationExists: () => (copied.isThere ? 'yes' : 'no'),
+  sessionConversation: () => (fs.existsSync(transcript.path) ? 'yes' : 'no'),
+  latestConversation: (sessions: { sessionId: string }[]) =>
+    sessions.length === 0
+      ? { exists: 'no' }
+      : { exists: 'yes', home: { id: 'default' }, sessionId: sessions.at(-1)!.sessionId },
 }));
 const latestSession = vi.hoisted(() => ({ value: null as string | null }));
 vi.mock('@main/services/claude/claudeCli', () => ({
@@ -179,7 +183,7 @@ import { PtyRegistry } from '../PtyRegistry';
 import { broadcast } from '@main/utils/broadcast';
 import { activityMonitor } from '../ActivityMonitor';
 import { remoteControlService } from '../RemoteControlService';
-import { contextUsageService } from '@main/services/claude';
+import { contextUsageService, DEFAULT_HOME } from '@main/services/claude';
 
 const PORTS = { sessionAccess: () => null, taskListChanged: () => {} };
 const loadPty = () =>
@@ -198,7 +202,8 @@ function procs(): FakeProc[] {
 }
 
 /** The job ids a supervisor verb was called with (its CLI-call options aside). */
-const jobsOf = (fn: { mock: { calls: unknown[][] } }) => fn.mock.calls.map((c) => c[0]);
+const jobsOf = (fn: { mock: { calls: unknown[][] } }) =>
+  fn.mock.calls.map(([job]) => (job as { id: string }).id);
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -306,7 +311,12 @@ describe('Escape or Ctrl+C typed into the agent pane', () => {
   });
 
   it("Escape in a shell, or in a session that is no task's, leaves the task alone", async () => {
-    await service.attachForeign({ jobId: 'j9', cwd: '/wt/t1', cols: 80, rows: 24 });
+    await service.attachForeign({
+      job: { home: DEFAULT_HOME, id: 'j9' },
+      cwd: '/wt/t1',
+      cols: 80,
+      rows: 24,
+    });
     ptys.spawn({
       id: 'shell:t1',
       kind: 'shell',
@@ -934,7 +944,12 @@ describe('a session lifecycle op during a session start', () => {
   });
 
   it("a kill while a foreign session's attach starts spawns no client", async () => {
-    const start = service.attachForeign({ jobId: 'j9', cwd: '/x', cols: 80, rows: 24 });
+    const start = service.attachForeign({
+      job: { home: DEFAULT_HOME, id: 'j9' },
+      cwd: '/x',
+      cols: 80,
+      rows: 24,
+    });
     const refused = expect(start).rejects.toMatchObject({ code: 'CANCELLED' });
     void ptys.kill('session:j9');
     await refused;

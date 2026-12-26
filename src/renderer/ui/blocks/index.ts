@@ -23,6 +23,7 @@ export {
   folderStripSlot,
   sheetSurface,
 } from './FolderTab';
+export { LevelField } from './LevelField';
 export { LineStats, lineStatsWidth } from './LineStats';
 export { OptionPicker } from './OptionPicker';
 export type { PickerWidth } from './OptionPicker';

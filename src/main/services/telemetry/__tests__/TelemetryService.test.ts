@@ -952,7 +952,7 @@ describe('daily usage', () => {
       telemetry.initialize();
       telemetry.noteSessions({ live: 7, busy: 2 });
       telemetry.setUsageSource({
-        counts: () => ({ projects: 3, openTasks: 12 }),
+        counts: () => ({ projects: 3, openTasks: 12, accounts: 1 }),
         isForeground: () => false,
       });
       expect(sent('usage_snapshot')).toEqual([]);
@@ -1023,7 +1023,7 @@ describe('opting in and out', () => {
       telemetry.initialize();
       telemetry.setEnabled(false);
       telemetry.setUsageSource({
-        counts: () => ({ projects: 0, openTasks: 0 }),
+        counts: () => ({ projects: 0, openTasks: 0, accounts: 1 }),
         isForeground: () => true,
       });
       expect(vi.getTimerCount()).toBe(0);
@@ -1180,7 +1180,7 @@ describe('active minutes', () => {
       telemetry.initialize();
       let focused = true;
       telemetry.setUsageSource({
-        counts: () => ({ projects: 0, openTasks: 0 }),
+        counts: () => ({ projects: 0, openTasks: 0, accounts: 1 }),
         isForeground: () => focused,
       });
       vi.advanceTimersByTime(2 * 60_000);

@@ -1,7 +1,7 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import { caught } from '@shared/caught';
-import { claudeConfigDir } from './claudePaths';
+import type { ClaudeHome } from './claudePaths';
 
 const MCP_APPROVAL_KEYS = ['enableAllProjectMcpServers', 'enabledMcpjsonServers'] as const;
 
@@ -27,9 +27,9 @@ function decidesMcpApproval(file: string): boolean {
  * the folder has said which servers are approved: a task's settings file
  * outranks all three, so it must not answer for them.
  */
-export function preGrantsProjectMcp(cwd: string): boolean {
+export function preGrantsProjectMcp(home: ClaudeHome, cwd: string): boolean {
   return ![
-    path.join(claudeConfigDir(), 'settings.json'),
+    home.userSettingsFile(),
     path.join(cwd, '.claude', 'settings.json'),
     path.join(cwd, '.claude', 'settings.local.json'),
   ].some(decidesMcpApproval);

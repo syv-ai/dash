@@ -32,6 +32,7 @@ import {
 } from '@renderer/features/git/views';
 import { useSectionOpen } from '@renderer/state/ui';
 import { taskDetailSections, type DetailRow } from './taskDetailRows';
+import { TaskAccount } from './TaskAccount';
 import { taskLastActive } from './lastActive';
 import { useTabLevels } from './tabLevels';
 
@@ -256,6 +257,8 @@ export function TaskDetails({ task, onEditSettings, onOpenCommit, syncLinks }: T
           </DetailList>
         </DetailSection>
       )}
+
+      <TaskAccount task={task} />
 
       <DetailSection title="Sidebar tabs">
         <SidebarTabRows

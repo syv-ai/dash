@@ -1,24 +1,34 @@
+import { joinNames } from '@shared/accounts';
+import { LIMIT_KEYS, type AccountLimits } from '@shared/rateLimits';
+import { useAccounts } from '@renderer/state/accounts';
 import { useRuntime } from '@renderer/state/runtime';
 import { selectTaskById, useProjects } from '@renderer/state/projects';
 import { useSettings } from '@renderer/state/settings';
 import { anyOf, onSelect, shallowEqual, toast, type Unsubscribe } from '@renderer/platform';
 
+/** Each limit's threshold setting, and its name in the toast. */
+const LIMITS = {
+  fiveHour: { threshold: 'fiveHourPercentage', name: '5-hour' },
+  sevenDay: { threshold: 'sevenDayPercentage', name: '7-day' },
+} as const;
+
 /**
- * Toast once when a session's context or the account's limits cross their
+ * Toast once when a session's context or an account's limits cross their
  * threshold, again only after the reading has dropped below 90% of it.
- * Checked when the usage, the thresholds or the task names change.
+ * Checked when the usage, the thresholds, the accounts or the task names change.
  */
 export function alertThresholds(): Unsubscribe {
   const fired = new Set<string>();
 
   const check = () => {
-    const { contextUsage, rateLimits } = useRuntime.getState();
+    const { contextUsage, limitReadings } = useRuntime.getState();
     const thresholds = useSettings.getState().usageThresholds;
+    const { accounts } = useAccounts.getState();
     const projects = useProjects.getState();
-    // Forget fired context keys for tasks with no context reading any more.
-    // Account-wide rate-limit keys ('global:*') are kept across task churn.
+    // Forget what fired for a task with no context reading any more. A login's
+    // stays: its number is no other's, and it may be signed in to again.
     for (const key of fired) {
-      if (key.startsWith('global:')) continue;
+      if (key.startsWith('login:')) continue;
       if (!contextUsage[key.split(':')[0]!]) fired.delete(key);
     }
 
@@ -47,30 +57,37 @@ export function alertThresholds(): Unsubscribe {
       );
     }
 
-    // Rate limits are account-wide: the account's reading, not any one
-    // session's status line, which can be stale.
-    const fh = rateLimits?.fiveHour?.usedPercentage ?? 0;
-    fire(
-      'global:fiveHour',
-      fh,
-      thresholds.fiveHourPercentage,
-      `5-hour rate limit at ${Math.round(fh)}%`,
-    );
-    const sd = rateLimits?.sevenDay?.usedPercentage ?? 0;
-    fire(
-      'global:sevenDay',
-      sd,
-      thresholds.sevenDayPercentage,
-      `7-day rate limit at ${Math.round(sd)}%`,
-    );
+    // Rate limits are a login's: its reading, not any one session's status
+    // line, which can be stale, and one toast for all the accounts on it.
+    const logins = new Map<number, { limits: AccountLimits; names: string[] }>();
+    for (const { id, name } of accounts) {
+      const reading = limitReadings[id];
+      if (!reading) continue;
+      const known = logins.get(reading.login);
+      if (known) known.names.push(name);
+      else logins.set(reading.login, { limits: reading.limits, names: [name] });
+    }
+    for (const [login, { limits, names }] of logins) {
+      for (const limit of LIMIT_KEYS) {
+        const pct = limits[limit]?.usedPercentage ?? 0;
+        const label = `${LIMITS[limit].name} rate limit at ${Math.round(pct)}%`;
+        fire(
+          `login:${login}:${limit}`,
+          pct,
+          thresholds[LIMITS[limit].threshold],
+          accounts.length > 1 ? `${joinNames(names)}: ${label}` : label,
+        );
+      }
+    }
   };
 
   return onSelect(
-    anyOf(useRuntime, useSettings, useProjects),
+    anyOf(useRuntime, useSettings, useAccounts, useProjects),
     () => [
       useRuntime.getState().contextUsage,
-      useRuntime.getState().rateLimits,
+      useRuntime.getState().limitReadings,
       useSettings.getState().usageThresholds,
+      useAccounts.getState().accounts,
       useProjects.getState().tasksByProject,
       useProjects.getState().orchestrator,
     ],

@@ -66,19 +66,27 @@ export interface HookActivity {
   setCompacting(ptyId: string, compacting: boolean): void;
 }
 
-/** The account's usage limit as the hooks report it. */
+/** The accounts' usage limits as the hooks report them. */
 export interface HookUsage {
-  /** The limits a task's status line reports, and its Claude session id (LimitReadingsService.noteLimits). */
-  noteLimits(taskId: string, sessionId: string, limits: RateLimits): void | Promise<void>;
-  /** A limit is over (UsageLimitService.noteLimitOver). */
-  noteLimitOver(): void;
-  /** A StopFailure said rate_limit: the hit, once per hit; null when it's one already known. */
-  noteRateLimited(ptyId: string, text: string | undefined): UsageLimitHit | null;
-  /** The toast or notification for a hit (usageLimitState.limitNotice). */
+  /** The limits a task's status line reports, its Claude session id, and that session's API time (LimitReadingsService.noteLimits). */
+  noteLimits(
+    taskId: string,
+    sessionId: string,
+    limits: RateLimits,
+    apiMs: number,
+  ): void | Promise<void>;
+  /** The limit of the task's account is over (UsageLimitService.noteLimitOver). */
+  noteLimitOver(taskId: string): void;
+  /** A StopFailure said rate_limit: the hit, once per hit, and whose where there are several accounts; null when it's one already known. */
+  noteRateLimited(
+    ptyId: string,
+    text: string | undefined,
+  ): Promise<{ hit: UsageLimitHit; account: string | undefined } | null>;
+  /** The toast or notification for a hit, `account` named where there are several (usageLimitState.limitNotice). */
   limitNotice(
     hit: UsageLimitHit,
     nowMs: number,
-    clock?: { locale?: string; timeZone?: string },
+    opts?: { locale?: string; timeZone?: string; account?: string },
   ): { title: string; body: string };
   /** Keep a StopFailure or quota Notification as evidence (limitEventLog). */
   logLimitEvent(e: {
@@ -143,7 +151,7 @@ export const noopHookPorts = (): HookPorts => ({
   usage: {
     noteLimits: none,
     noteLimitOver: none,
-    noteRateLimited: () => null,
+    noteRateLimited: async () => null,
     limitNotice: () => ({ title: '', body: '' }),
     logLimitEvent: none,
   },

@@ -52,7 +52,8 @@
 // the What's-new dialog's content and reveal in whatsNew.mjs; the shortcut
 // hints the reveal key shows in shortcutHints.mjs; the task header's model
 // label in taskHeader.mjs; creating a task and starting its session in
-// newTask.mjs; a main task and the tasks under it in mainTask.mjs; Dash's orchestrator in the app and through the control API in
+// newTask.mjs; a main task and the tasks under it in mainTask.mjs; Claude accounts
+// in accounts.mjs; Dash's orchestrator in the app and through the control API in
 // orchestrator.mjs; what a task left running on its own, as dashctl lists it, in
 // leftRunning.mjs; a toast's link
 // through main's link opener in links.mjs, and in that group an HTML file's
@@ -94,6 +95,7 @@ import { dialogSelectChecks, gallerySelectChecks } from './select.mjs';
 import { swapActionChecks } from './swapActions.mjs';
 import { taskEnvChecks } from './taskEnv.mjs';
 import { taskHeaderChecks } from './taskHeader.mjs';
+import { accountChecks } from './accounts.mjs';
 import { mainTaskChecks } from './mainTask.mjs';
 import { narrowWindowChecks } from './narrowWindow.mjs';
 import { newTaskChecks } from './newTask.mjs';
@@ -169,6 +171,7 @@ const GROUPS = [
   'taskHeader',
   'newTask',
   'mainTask',
+  'accounts',
   'narrowWindow',
   'suggestion',
   'orchestrator',
@@ -583,6 +586,10 @@ async function run() {
   await listGroup('mainTask', async () => {
     await mainTaskChecks(ctx, instance?.plan ?? null);
     check(await appShown(ctx), 'the app is back after the main task checks');
+  });
+  await listGroup('accounts', async () => {
+    await accountChecks(ctx, instance?.plan ?? null);
+    check(await appShown(ctx), 'the app is back after the account checks');
   });
   await listGroup('suggestion', async () => {
     await suggestionChecks(ctx);

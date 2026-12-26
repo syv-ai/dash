@@ -1,4 +1,3 @@
-import * as fs from 'fs';
 import * as path from 'path';
 import type {
   CreateTaskInput,
@@ -34,17 +33,29 @@ import {
 import { telemetryService } from '@main/services/telemetry';
 import { forgetPortsTask, portsConfigWatcher, setupTaskPorts } from '@main/services/ports';
 import { loadWorkspaceConfig } from '@main/services/projects';
-import { scratchpadWatcher, sessionTranscriptPath } from '@main/services/claude';
+import {
+  accountsService,
+  homeAt,
+  homeOf,
+  jobOf,
+  keyOf,
+  scratchpadWatcher,
+  sessionConversation,
+  sessionTranscriptPath,
+  type ClaudeHome,
+} from '@main/services/claude';
 import { systemHealthService, type StartedProcesses } from '@main/services/health';
 import type { WorkspaceTaskDefaults } from '@shared/workspaceConfig';
 import { normalizeAddDirs } from '@shared/addDirs';
 import { launchOptionsProblem } from '@shared/launchOptions';
 import { sessionPtyId } from '@shared/ptyIds';
+import { jobKey, sessionsByJob, type JobRef } from '@shared/supervisor';
 import { isOrchestratorProject, isOrchestratorTask } from '@shared/orchestrator';
 import { IpcError } from '@main/utils/errors';
 import { samePath } from '@main/utils/samePath';
 import { toastRenderer } from '@main/utils/toast';
 import {
+  ConversationUnreadableError,
   taskSessionService,
   ptyRegistry,
   forgetSessionTask,
@@ -52,6 +63,7 @@ import {
   supervisorService,
   type SleepReason,
 } from '@main/services/session';
+import { assertAccount, chooseAccount } from './accountChoice';
 import { taskEvents } from './taskEvents';
 import { taskLifecyclePort } from './taskLifecyclePort';
 import { forgetTaskNotices } from './taskNotices';
@@ -122,14 +134,27 @@ function assertGoesUnder(projectId: string, mainId: string, task: StoredTask | n
   if (refusal) throw new IpcError(refusal, 'VALIDATION');
 }
 
-/** The session `mainId`'s conversation is in now, for a new task to start as a copy of. */
-function conversationOf(mainId: string): string {
+/**
+ * The session `mainId`'s conversation is in now, for a new task to start as a
+ * copy of; refused where the task starts in another home (`startsIn`): Claude
+ * Code finds a conversation only in its own.
+ */
+function conversationOf(mainId: string, startsIn: ClaudeHome): { sessionId: string; home: string } {
   const main = databaseService.getTask(mainId);
   const transcript = main && sessionTranscriptPath(main);
-  if (!transcript || !fs.existsSync(transcript)) {
+  const exists = main ? sessionConversation(main) : 'no';
+  if (main && exists === 'unknown') throw new ConversationUnreadableError(homeOf(main));
+  if (!transcript || exists === 'no') {
     throw new IpcError(`"${main?.name}" has no conversation to copy yet`, 'VALIDATION');
   }
-  return path.basename(transcript, '.jsonl');
+  const home = homeOf(main).id;
+  if (home !== startsIn.id) {
+    throw new IpcError(
+      `The conversation of "${main.name}" is on the account ${accountsService.nameOf(home)}, so only a task on that one can start with a copy`,
+      'VALIDATION',
+    );
+  }
+  return { sessionId: path.basename(transcript, '.jsonl'), home };
 }
 
 /**
@@ -259,7 +284,7 @@ function leftRunningOf(taskId: string, why: string): LeftRunning {
     },
     sessionGoesOn: (err) => {
       caught('taskLifecycle.stopSession', err, `${why}: ${taskId}'s session was not stopped`);
-      const mayRun = supervisorService.mayRun(databaseService.getTask(taskId)?.jobId);
+      const mayRun = supervisorService.mayRun(jobOf(databaseService.getTask(taskId)));
       const ran = started !== null && started.sessionPid !== null;
       goesOn = ran || isUnread || mayRun;
     },
@@ -294,8 +319,14 @@ export async function createTask(
   }
   // Before the worktree, as every refusal here: it must leave nothing behind.
   if (input.parentTaskId) assertGoesUnder(project.id, input.parentTaskId, null);
+  if (input.account) assertAccount(input.account);
+  const startsIn = input.account
+    ? accountsService.home(input.account)!
+    : homeAt({ scope: 'newTask', projectId: project.id, mainTaskId: input.parentTaskId ?? null });
   const copied =
-    input.copyConversation && input.parentTaskId ? conversationOf(input.parentTaskId) : null;
+    input.copyConversation && input.parentTaskId
+      ? conversationOf(input.parentTaskId, startsIn)
+      : null;
   const { name, linkedItems, contextPrompt } = input;
   const projectDefaults = readTaskDefaults(project.path);
   const extraArgs = input.extraArgs ?? projectDefaults?.extraArgs;
@@ -401,6 +432,7 @@ export async function createTask(
       createdByTaskId: opts.createdByTaskId,
     });
 
+    if (input.account) await chooseAccount({ scope: 'task', id: task.id }, input.account);
     if (copied) databaseService.setForkedFrom(task.id, copied);
 
     // SQLite is the only record of which ports are taken; the agent's spawn
@@ -664,17 +696,19 @@ export function restoreProject(projectId: string): void {
  * branch is read from the folder; the task uses a worktree when the cwd is
  * a linked worktree of its repository (its git dir isn't the common one).
  */
-export async function adoptSession(projectId: string, jobId: string): Promise<StoredTask> {
+export async function adoptSession(projectId: string, job: JobRef): Promise<StoredTask> {
   assertTakesTasks(projectId);
-  const row = (await supervisorService.refresh('adopt')).find((r) => r.id === jobId);
+  const { jobId } = job;
+  const key = jobKey(job);
+  const row = sessionsByJob(await supervisorService.refresh('adopt')).get(key);
   if (!row) throw new IpcError(`Session ${jobId} is no longer listed`, 'NOT_FOUND');
-  if (databaseService.getTaskByJobId(jobId)) {
+  if (databaseService.getTasksWithSessions().some((task) => keyOf(jobOf(task)!) === key)) {
     throw new IpcError('That session already belongs to a task', 'VALIDATION');
   }
   // A plain folder, or git that can't tell: in place, with no branch label.
   const dirs = gitDirs(row.cwd);
   const branch = dirs ? ((await getCurrentBranch(row.cwd)) ?? '') : '';
-  await ptyRegistry.kill(sessionPtyId(jobId));
+  await ptyRegistry.kill(sessionPtyId(job));
   const task = databaseService.saveTask({
     projectId,
     name: row.name || `session ${jobId}`,
@@ -682,7 +716,7 @@ export async function adoptSession(projectId: string, jobId: string): Promise<St
     path: row.cwd,
     useWorktree: !!dirs && dirs.gitDir !== dirs.commonDir,
   });
-  setTaskSession(task.id, { jobId, sessionId: row.sessionId ?? null });
+  setTaskSession(task.id, { jobId, sessionId: row.sessionId ?? null, home: job.home });
   portsConfigWatcher.followTask(task);
   telemetryService.capture('session_adopted');
   taskEvents.emitChanged(projectId);

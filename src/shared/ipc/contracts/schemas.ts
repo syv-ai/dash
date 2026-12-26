@@ -78,6 +78,7 @@ const createTaskCommon = {
   protected: z.boolean().optional(),
   parentTaskId: z.string().nullable().optional(),
   copyConversation: z.boolean().optional(),
+  account: z.string().min(1).optional(),
 };
 
 /** `task:create`: one variant per task kind. */

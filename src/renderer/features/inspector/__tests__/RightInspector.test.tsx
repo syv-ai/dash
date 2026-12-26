@@ -31,6 +31,7 @@ const TASK: Task = {
   previousPath: null,
   jobId: null,
   sessionId: null,
+  sessionHome: null,
   sessionStoppedAt: null,
   archivedAt: null,
   dashAccess: false,

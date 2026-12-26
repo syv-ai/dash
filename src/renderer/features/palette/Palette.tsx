@@ -138,7 +138,7 @@ function CommandRows({
               <CommandItem
                 key={row.id}
                 value={row.id}
-                keywords={[row.label, row.category]}
+                keywords={row.keywords}
                 onSelect={() => runChosen(row.id, from, leave)}
               >
                 <span className="min-w-0 flex-1 truncate">{row.label}</span>

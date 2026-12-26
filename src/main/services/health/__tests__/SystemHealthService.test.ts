@@ -1,5 +1,6 @@
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { setFaultSink } from '@shared/caught';
+import { errorParts } from '@shared/telemetry';
 import { leftText, type LeftBehind, type SystemReport } from '@shared/systemHealth';
 import {
   noteTaskClaudeVersion,
@@ -7,6 +8,7 @@ import {
 } from '@main/claudeContract/claudeVersions';
 import { installDriftReporter } from '@main/claudeContract/driftReporter';
 import type { DriftReport } from '@main/claudeContract/types';
+import { IpcError } from '@main/utils/errors';
 import { taskTag } from '@main/utils/taskTag';
 import { restartTree } from './helpers/restartTree';
 
@@ -52,7 +54,11 @@ const supervisor = vi.hoisted(() => ({
   /** The rows Dash last read, and what Claude Code answers now; null fails it. */
   last: [] as object[],
   now: [] as object[] | null,
+  failure: new Error('claude timed out'),
 }));
+const inDefaultHome = vi.hoisted(
+  () => (rows: object[]) => rows.map((row) => ({ home: 'default', ...row })),
+);
 /** When a process of that age in `listing.ps` started. */
 const startOf = (age: string): number => {
   const [seconds = 0, minutes = 0, hours = 0] = age.split(':').map(Number).reverse();
@@ -138,16 +144,17 @@ vi.mock('@main/services/session', () => ({
   isJobRunning: (row?: { pid?: number; state?: string }) =>
     row?.pid !== undefined && row.state !== 'stopped',
   supervisorService: {
-    getSessions: () => (supervisor.listed ? supervisor.last : []),
+    getSessions: () => (supervisor.listed ? inDefaultHome(supervisor.last) : []),
     hasListed: () => supervisor.listed,
-    mayRun: (jobId?: string) =>
+    unlistedHomes: () => 1,
+    mayRun: (job: { id: string } | null) =>
       !supervisor.listed ||
       (supervisor.last as Array<{ id: string; state?: string }>).some(
-        (r) => r.id === jobId && r.state !== 'stopped',
+        (r) => r.id === job?.id && r.state !== 'stopped',
       ),
     listAll: async () => {
-      if (!supervisor.now) throw new Error('claude timed out');
-      return supervisor.now;
+      if (!supervisor.now) throw supervisor.failure;
+      return inDefaultHome(supervisor.now);
     },
   },
 }));
@@ -267,6 +274,7 @@ describe.each(['darwin', 'linux'] as const)('SystemHealthService on %s', (os) =>
     supervisor.listed = true;
     supervisor.last = [{ id: 'job1', pid: 200, startedAt: 0, kind: 'background' }];
     supervisor.now = supervisor.last;
+    supervisor.failure = new Error('claude timed out');
     release = [];
     broadcast.mockClear();
     logged.mockClear();
@@ -874,6 +882,19 @@ describe.each(['darwin', 'linux'] as const)('SystemHealthService on %s', (os) =>
       given();
       await expect(systemHealthService.sessionProcesses('t1')).rejects.toThrow('Dash could not');
       expect(sent).toEqual([]);
+    });
+
+    it('names the account whose sessions were not listed to the person, and in no error report', async () => {
+      supervisor.now = null;
+      supervisor.failure = new IpcError('No sessions of the account Acme', 'UNAVAILABLE', {
+        cause: new RangeError('a fault'),
+      });
+      const reported: unknown[] = [];
+      setFaultSink((where, error) => reported.push(where, errorParts(error)));
+      await expect(systemHealthService.sessionProcesses('t1')).rejects.toThrow(/account Acme/);
+      setFaultSink(null);
+      expect(reported[0]).toBe('systemHealth.sessions');
+      expect(JSON.stringify(reported)).not.toContain('Acme');
     });
 
     it('has nothing to say of a task that was asleep when Claude Code does not answer', async () => {
@@ -1486,6 +1507,12 @@ describe.each(['darwin', 'linux'] as const)('SystemHealthService on %s', (os) =>
     supervisor.listed = true;
     await vi.advanceTimersByTimeAsync(SAMPLE_MS);
     expect(reports[0]!.tasks.map((t) => t.taskId)).toEqual(['t1']);
+    // Another config folder that never told its own holds nothing back.
+    expect(reports[0]!.unlistedHomes).toBe(1);
+    expect(broadcast).toHaveBeenLastCalledWith(
+      'systemHealth:snapshot',
+      expect.objectContaining({ unlistedHomes: 1 }),
+    );
   });
 
   describe('with a sample in flight', () => {

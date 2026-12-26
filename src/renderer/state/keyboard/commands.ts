@@ -8,6 +8,8 @@ export interface Command {
   id: string;
   label: string;
   category: string;
+  /** Words the palette finds it by beside its label and category, which it doesn't show. */
+  keywords?: readonly string[];
   /** Default chords in keyChord's written form; absent: palette only. */
   keys?: { darwin: readonly string[]; other: readonly string[] };
   /** The panes it applies in; absent: any, or none focused. */

@@ -36,7 +36,7 @@ import {
 import type { PrRef, PullRequestInfo } from '@shared/pr';
 import type { PrSnapshot } from '@main/services/review';
 import type { WorkspaceTaskDefaults } from '@shared/workspaceConfig';
-import type { LiveSession, messageAddress } from '@main/services/claude';
+import type { LiveSessionOf, messageAddress } from '@main/services/claude';
 import type {
   TaskInbox,
   TaskMessageLog,
@@ -79,8 +79,8 @@ export interface TaskCapabilityDeps {
   /** Each session's last status line: context and cost (ContextUsageService). */
   getStatusLine(): Record<string, StatusLineData>;
   getUntrustedRoot(taskId: string): string | undefined;
-  /** Claude Code's running sessions by job id (claudeSessionRegistry). */
-  getLiveSessions(): ReadonlyMap<string, LiveSession>;
+  /** Each task's running session, for one look at them (claudeSessionRegistry). */
+  getLiveSessions(): LiveSessionOf;
   onActivityChange: (listener: () => void) => () => void;
   /** Subscribe to task list changes (created, archived, restored, deleted); returns the unsubscribe. */
   onTasksChange: (listener: () => void) => () => void;
@@ -102,7 +102,7 @@ export interface TaskCapabilityDeps {
   updateTask(id: string, patch: TaskPatch): StoredTask;
   /** The custom agents a session in the project can run as (`--agent`),
    *  with the plugins of its `--plugin-dir` folders. */
-  listAgents(projectPath: string, pluginDirs: string[]): Promise<AgentDefinition[]>;
+  listAgents(project: Project, pluginDirs: string[]): Promise<AgentDefinition[]>;
   /** One session start (taskSessionService.restartAndStart), so an open pane re-attaches.
    *  `fresh`: a new conversation; `prompt`: the new job's first message. */
   restartSession(
@@ -110,8 +110,8 @@ export interface TaskCapabilityDeps {
     opts?: { fresh?: boolean; prompt?: string },
   ): Promise<{ jobId: string } | { needsTrust: string }>;
   startSession(id: string): Promise<{ jobId: string } | { needsTrust: string }>;
-  /** `claude logs <jobId>`: the raw repaint stream. */
-  readLogs(jobId: string): Promise<string>;
+  /** `claude logs` of the job of a task that has one: the raw repaint stream. */
+  readLogs(task: StoredTask): Promise<string>;
   openTask(task: Task): void;
   /** `gh issue view` in the project folder; throws with gh's reason. */
   getGithubIssue(projectPath: string, issueNumber: number): Promise<LinkedGithubIssue>;
@@ -180,7 +180,7 @@ export interface TaskViewSources {
   timing: Record<string, ActivityTiming>;
   statusLine: Record<string, StatusLineData>;
   untrustedRoot: (taskId: string) => string | undefined;
-  sessions: ReadonlyMap<string, LiveSession>;
+  liveSessionOf: LiveSessionOf;
   messageAddress: TaskCapabilityDeps['messageAddress'];
 }
 
@@ -201,7 +201,7 @@ export function viewSources(
     timing: deps.getActivityTiming(),
     statusLine: deps.getStatusLine(),
     untrustedRoot: deps.getUntrustedRoot,
-    sessions: deps.getLiveSessions(),
+    liveSessionOf: deps.getLiveSessions(),
     messageAddress: deps.messageAddress,
   };
 }
@@ -214,13 +214,13 @@ export function toTaskView(task: StoredTask, sources: TaskViewSources): TaskView
   const timing = sources.timing[task.id];
   const line = sources.statusLine[task.id];
   const trustRoot = sources.untrustedRoot(task.id);
-  const sessions = sources.sessions;
-  const address = sources.messageAddress(task.jobId, sessions);
+  const session = sources.liveSessionOf(task);
+  const address = sources.messageAddress(session);
   let state: TaskApiState = info ? STATE_FROM_ACTIVITY[info.state] : 'stopped';
   // The registry sees a started session before the monitor's next poll does:
   // a reachable session is never reported stopped.
   if (state === 'stopped' && address) {
-    state = sessions.get(task.jobId!)?.status === 'busy' ? 'working' : 'idle';
+    state = session?.status === 'busy' ? 'working' : 'idle';
   }
   let detail = info?.detail ?? (info?.state === 'error' ? info.error?.message : undefined);
   if (trustRoot) {
@@ -740,7 +740,7 @@ export function registerTaskCapabilities(registry: Registry, deps: TaskCapabilit
           // The task's own --plugin-dir plugins count: its extra arguments, or
           // the project's default when it gives none (as createTask resolves them).
           const pluginDirs = pluginDirsOf(input.extraArgs ?? defaults?.extraArgs);
-          const known = (await deps.listAgents(project.path, pluginDirs)).map((a) => a.name);
+          const known = (await deps.listAgents(project, pluginDirs)).map((a) => a.name);
           if (!known.includes(input.agent)) {
             throw new ControlError(
               400,
@@ -1081,7 +1081,7 @@ export function registerTaskCapabilities(registry: Registry, deps: TaskCapabilit
       handler: async (_ctx, input) => {
         const task = taskOrThrow(input.taskId);
         if (!task.jobId) throw new ControlError(409, `${task.name} has no session yet`);
-        const bytes = await deps.readLogs(task.jobId);
+        const bytes = await deps.readLogs(task);
         const mirror = deps.createMirror(OUTPUT_COLS, OUTPUT_ROWS);
         try {
           mirror.write(bytes);
@@ -1098,7 +1098,9 @@ export function registerTaskCapabilities(registry: Registry, deps: TaskCapabilit
   const startAndWait = async (task: StoredTask, deadline: number): Promise<boolean> => {
     const started = await deps.startSession(task.id);
     if ('needsTrust' in started) throw new ControlError(409, view(task).detail!);
-    const ready = (): boolean => !!deps.getLiveSessions().get(started.jobId)?.messagingSocketPath;
+    // Its row as the start left it, which says the account the job is in.
+    const running = { ...(deps.getTask(task.id) ?? task), jobId: started.jobId };
+    const ready = (): boolean => !!deps.getLiveSessions()(running)?.messagingSocketPath;
     while (!ready()) {
       if (Date.now() >= deadline) return false;
       await sleep(WAKE_POLL_MS);
@@ -1134,8 +1136,8 @@ export function registerTaskCapabilities(registry: Registry, deps: TaskCapabilit
   /** The inbox of the task's running session: the one reported on its live
    *  socket (another Claude Code session in the worktree reports its own). */
   const liveInbox = (taskId: string): TaskInbox | undefined => {
-    const jobId = deps.getTask(taskId)?.jobId;
-    const socket = jobId ? deps.getLiveSessions().get(jobId)?.messagingSocketPath : null;
+    const task = deps.getTask(taskId);
+    const socket = task && deps.getLiveSessions()(task)?.messagingSocketPath;
     return socket ? deps.getInbox(taskId, socket) : undefined;
   };
   const waitForInbox = async (taskId: string, deadline: number): Promise<TaskInbox | undefined> => {

@@ -1,7 +1,7 @@
 import { promises as fs } from 'fs';
 import * as path from 'path';
 import type { AgentDefinition, SlashCommand, SlashCommandSource } from '@shared/slashCommands';
-import { claudeConfigDir, claudeUserSettingsFile } from './claudePaths';
+import type { ClaudeHome } from './claudePaths';
 import { checkInstalledPlugins } from '@main/claudeContract/internalSchemas';
 import { reportFindings } from '@main/claudeContract/driftReporter';
 import { claudeVersionFor } from '@main/claudeContract/claudeVersions';
@@ -197,12 +197,12 @@ export function enabledPluginRoots(
   return roots;
 }
 
-function pluginsDir(): string {
-  return process.env.CLAUDE_CODE_PLUGIN_CACHE_DIR || path.join(claudeConfigDir(), 'plugins');
+function pluginsDir(home: ClaudeHome): string {
+  return process.env.CLAUDE_CODE_PLUGIN_CACHE_DIR || path.join(home.configDir(), 'plugins');
 }
 
-async function pluginRootsFor(projectPath: string): Promise<[string, string][]> {
-  const raw = await readJson(path.join(pluginsDir(), 'installed_plugins.json'));
+async function pluginRootsFor(home: ClaudeHome, projectPath: string): Promise<[string, string][]> {
+  const raw = await readJson(path.join(pluginsDir(home), 'installed_plugins.json'));
   if (raw === undefined) return [];
   reportFindings('installed-plugins', checkInstalledPlugins(raw), claudeVersionFor());
   const plugins = (raw as { plugins?: unknown }).plugins;
@@ -216,16 +216,16 @@ async function pluginRootsFor(projectPath: string): Promise<[string, string][]> 
     );
   }
   const enabled = {
-    ...enabledPluginsOf(await readJson(claudeUserSettingsFile())),
+    ...enabledPluginsOf(await readJson(home.userSettingsFile())),
     ...enabledPluginsOf(await readJson(path.join(projectPath, '.claude', 'settings.json'))),
     ...enabledPluginsOf(await readJson(path.join(projectPath, '.claude', 'settings.local.json'))),
   };
   return enabledPluginRoots(installed, enabled, projectPath);
 }
 
-async function pluginCommands(projectPath: string): Promise<SlashCommand[]> {
+async function pluginCommands(home: ClaudeHome, projectPath: string): Promise<SlashCommand[]> {
   const lists = await Promise.all(
-    (await pluginRootsFor(projectPath)).map(async ([name, root]) => [
+    (await pluginRootsFor(home, projectPath)).map(async ([name, root]) => [
       ...(await skillsIn(path.join(root, 'skills'), 'plugin', `${name}:`)),
       ...(await commandsIn(path.join(root, 'commands'), 'plugin', `${name}:`)),
     ]),
@@ -234,19 +234,22 @@ async function pluginCommands(projectPath: string): Promise<SlashCommand[]> {
 }
 
 /**
- * Every slash command and skill a session in `projectPath` can run, by name.
+ * Every slash command and skill a session of `home` in `projectPath` can run, by name.
  * On a name clash the user's wins over the project's, and a skill over a
  * command (the docs' precedence).
  */
-export async function listSlashCommands(projectPath: string): Promise<SlashCommand[]> {
-  const user = claudeConfigDir();
+export async function listSlashCommands(
+  home: ClaudeHome,
+  projectPath: string,
+): Promise<SlashCommand[]> {
+  const user = home.configDir();
   const project = path.join(projectPath, '.claude');
   const lists = await Promise.all([
     skillsIn(path.join(user, 'skills'), 'user'),
     skillsIn(path.join(project, 'skills'), 'project'),
     commandsIn(path.join(user, 'commands'), 'user'),
     commandsIn(path.join(project, 'commands'), 'project'),
-    pluginCommands(projectPath),
+    pluginCommands(home, projectPath),
   ]);
   const byName = new Map<string, SlashCommand>();
   for (const cmd of lists.flat()) if (!byName.has(cmd.name)) byName.set(cmd.name, cmd);
@@ -353,11 +356,12 @@ async function pluginDirRoots(
 }
 
 /**
- * The custom agents a session in `projectPath` can run as (`--agent`). On a
+ * The custom agents a session of `home` in `projectPath` can run as (`--agent`). On a
  * clash the project's wins over the user's, both over a plugin's (the docs'
  * priority); built-in, managed and `--agents` ones aren't listed.
  */
 export async function listAgents(
+  home: ClaudeHome,
   projectPath: string,
   pluginDirs: readonly string[] = [],
 ): Promise<AgentDefinition[]> {
@@ -365,8 +369,8 @@ export async function listAgents(
     (await Promise.all(roots.map(([name, root]) => pluginAgents(name, root)))).flat();
   const lists = await Promise.all([
     agentsIn(path.join(projectPath, '.claude', 'agents'), 'project'),
-    agentsIn(path.join(claudeConfigDir(), 'agents'), 'user'),
-    pluginRootsFor(projectPath).then(pluginLists),
+    agentsIn(path.join(home.configDir(), 'agents'), 'user'),
+    pluginRootsFor(home, projectPath).then(pluginLists),
     pluginDirRoots(projectPath, pluginDirs).then(pluginLists),
   ]);
   const byName = new Map<string, AgentDefinition>();

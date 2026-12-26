@@ -9,6 +9,8 @@ import {
   primaryKey,
 } from 'drizzle-orm/sqlite-core';
 import { sql } from 'drizzle-orm';
+import { DEFAULT_ACCOUNT_ID } from '@shared/accounts';
+import type { LeveledSetting } from '@shared/leveledSettings';
 
 export const projects = sqliteTable(
   'projects',
@@ -74,6 +76,9 @@ export const tasks = sqliteTable(
     jobId: text('job_id'),
     sessionId: text('session_id'),
     sessionStoppedAt: text('session_stopped_at'),
+    // The account (accounts.id) the task's job and conversation are in; says
+    // nothing while it has neither.
+    sessionHome: text('session_home').notNull().default(DEFAULT_ACCOUNT_ID),
     // The generation of the task's settings file its job last started on
     // (TASK_SETTINGS_GENERATION): a job on an older one hasn't read what the
     // file holds now, its hooks among it.
@@ -134,6 +139,29 @@ export const tasks = sqliteTable(
   (table) => ({
     projectIdIdx: index('idx_tasks_project_id').on(table.projectId),
   }),
+);
+
+// Claude accounts (shared/accounts): a name for a Claude Code config folder.
+// The default account's row is made by the migration, with no folder.
+export const accounts = sqliteTable('accounts', {
+  id: text('id').primaryKey(),
+  name: text('name').notNull(),
+  configDir: text('config_dir'),
+});
+
+// What each level sets of the settings that have levels (shared/leveledSettings);
+// a level with no row inherits. `scope_id` is '' for the app. No foreign key, as
+// a row's parent is in one of two tables: DatabaseService deletes a task's and a
+// project's with them.
+export const levelValues = sqliteTable(
+  'level_values',
+  {
+    scope: text('scope', { enum: ['app', 'project', 'task'] }).notNull(),
+    scopeId: text('scope_id').notNull(),
+    key: text('key').$type<LeveledSetting>().notNull(),
+    value: text('value').notNull(),
+  },
+  (table) => ({ pk: primaryKey({ columns: [table.scope, table.scopeId, table.key] }) }),
 );
 
 // Drawer tabs per task, so main can change the tab list (add a service's tab)

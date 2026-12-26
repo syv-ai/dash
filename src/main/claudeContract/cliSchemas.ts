@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import type { AccountSignIn } from '@shared/accounts';
 import { parseClaudeVersion } from './claudeVersions';
 import {
   SUPERVISOR_STATES,
@@ -93,12 +94,22 @@ export const authStatusSchema = z.strictObject({
   projectsDirectory: opt(z.string()),
   consoleProfileSignInOffered: opt(z.boolean()),
   consoleProfileSignInFirst: opt(z.boolean()),
-  // The account's identity: checked for shape only, never kept.
+  // The account's identity: `readSignIn` alone reads the email, and nothing keeps any of it.
   email: opt(z.string()),
   orgId: opt(z.string()),
   orgName: opt(z.string()),
   storedLoginOrganizationUuid: opt(z.string()),
 });
+
+function parseAuthStatus(stdout: string): { raw: unknown; findings: DriftFinding[] } {
+  let raw: unknown;
+  try {
+    raw = JSON.parse(stdout);
+  } catch {
+    return { raw: null, findings: [{ kind: 'unparseable-output', path: 'stdout' }] };
+  }
+  return { raw, findings: checkShape(authStatusSchema, raw) };
+}
 
 /**
  * The sign-in method in `claude auth status`'s output (null when it names
@@ -109,15 +120,24 @@ export function readAuthStatus(stdout: string): {
   authMethod: AuthMethod | null;
   findings: DriftFinding[];
 } {
-  let raw: unknown;
-  try {
-    raw = JSON.parse(stdout);
-  } catch {
-    return { authMethod: null, findings: [{ kind: 'unparseable-output', path: 'stdout' }] };
-  }
+  const { raw, findings } = parseAuthStatus(stdout);
   const method = (raw as { authMethod?: unknown } | null)?.authMethod;
-  const authMethod = AUTH_METHODS.find((m) => m === method) ?? null;
-  return { authMethod, findings: checkShape(authStatusSchema, raw) };
+  return { authMethod: AUTH_METHODS.find((m) => m === method) ?? null, findings };
+}
+
+/**
+ * Whether that output says someone is signed in, and as whom, for Settings
+ * alone to show; `signIn` is null when it says neither.
+ */
+export function readSignIn(stdout: string): {
+  signIn: AccountSignIn | null;
+  findings: DriftFinding[];
+} {
+  const { raw, findings } = parseAuthStatus(stdout);
+  const { loggedIn, email } = (raw ?? {}) as { loggedIn?: unknown; email?: unknown };
+  if (typeof loggedIn !== 'boolean') return { signIn: null, findings };
+  const known = loggedIn && typeof email === 'string' && email;
+  return { signIn: { signedIn: loggedIn, email: known || null }, findings };
 }
 
 /** `claude --version` should start with `M.m.p`. */

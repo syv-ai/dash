@@ -178,6 +178,8 @@ export interface SystemHealthSnapshot extends HealthReading {
   level: HealthLevel;
   /** Every live task session, heaviest first, then the tasks that only left something running. */
   tasks: TaskHealth[];
+  /** How many Claude Code config folders never told their sessions: the tasks in them are missing from `tasks`. */
+  unlistedHomes: number;
   /** null where it couldn't be read. */
   machine: MachineMemory | null;
   /** When it was taken (ms). */
@@ -389,6 +391,8 @@ export interface SystemReport {
   cpu: { cores: number; load: [number, number, number] };
   /** Every live task session, heaviest first, then the tasks that only left something running. */
   tasks: TaskUsage[];
+  /** How many Claude Code config folders never told their sessions: the tasks in them are missing from `tasks`. */
+  unlistedHomes: number;
 }
 
 /** One warning: main crossed the threshold, or the OS said memory is tight. */

@@ -16,10 +16,7 @@ export async function outsideRoots(cwd: string): Promise<string[]> {
   const roots = await Promise.all(
     tasks.map(async (task) => {
       const project = databaseService.getProject(task.projectId);
-      return [
-        scratchpadWatcher.dirFor(task.id),
-        project ? await resolveMemoryDir(project.path) : null,
-      ];
+      return [scratchpadWatcher.dirFor(task.id), project ? await resolveMemoryDir(project) : null];
     }),
   );
   return [...new Set(roots.flat().filter((r): r is string => r !== null))];

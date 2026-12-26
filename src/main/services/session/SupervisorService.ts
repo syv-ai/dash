@@ -5,13 +5,20 @@ import { app, powerMonitor } from 'electron';
 import { isAppOnScreen } from '@main/utils/appWindow';
 import { IpcError } from '@main/utils/errors';
 import { broadcast } from '@main/utils/broadcast';
+import { DEFAULT_ACCOUNT_ID } from '@shared/accounts';
 import type { SupervisorSession } from '@shared/supervisor';
 import { caught, ExpectedError } from '@shared/caught';
 import {
+  accountsService,
+  claudeHomes,
+  DEFAULT_HOME,
   findClaudePath,
-  claudeConfigDir,
+  homeOf,
   JobsWatcher,
   JOB_STATE_FILE,
+  resumedSession,
+  type ClaudeHome,
+  type ClaudeJob,
 } from '@main/services/claude';
 import { activityMonitor } from './ActivityMonitor';
 import { databaseService } from '@main/db';
@@ -38,7 +45,7 @@ import { checkJobState } from '@main/claudeContract/internalSchemas';
 import { claudeVersionFor } from '@main/claudeContract/claudeVersions';
 import { reportFindings } from '@main/claudeContract/driftReporter';
 import { execCli } from '@main/utils/cliExec';
-import { noteTaskSession, setTaskSession } from './taskSessions';
+import { followSession, noteTaskSession } from './taskSessions';
 import { DISPATCH_TIMEOUT_MS, LIST_TIMEOUT_MS, RESOLVE_SESSION_BUDGET_MS } from './cliTimeouts';
 
 /** Poll cadence for `claude agents --json --all` (design doc §6.6). */
@@ -64,6 +71,7 @@ export interface DispatchCall extends CliCall {
 
 /** A dispatch: where and with what env, plus everything its argv is built from. */
 export interface DispatchOptions extends DispatchArgsOptions {
+  home: ClaudeHome;
   cwd: string;
   env: Record<string, string>;
 }
@@ -87,25 +95,29 @@ function reportDispatchOutput(output: string): void {
   reportFindings('dispatch', checkDispatchOutput(output), claudeVersionFor());
 }
 
-/** `<claude config dir>/jobs`: watched as a change trigger only (JobsWatcher). */
-function jobsDir(): string {
-  return path.join(claudeConfigDir(), 'jobs');
+/** What each home's supervisor asks of the service that holds them. */
+interface SupervisorHost {
+  /** Whether Dash polls, and still has the home. */
+  isFollowed(supervisor: HomeSupervisor): boolean;
+  isFocused(): boolean;
+  rowsChanged(): void;
+  /** A listing of `home` ended, whatever came of it. */
+  listingEnded(home: ClaudeHome): void;
 }
 
 /**
- * Dash's boundary to Claude Code's session supervisor: dispatch, listing and
- * the lifecycle verbs, all via execFile; the supervisor owns the processes and
- * Dash never signals them. Emits `sessions` when a listing's rows change.
+ * One home's supervisor: Claude Code runs one per config folder, each with its
+ * own jobs. Its listing and watch, what Dash changed there, and every CLI call.
  */
-class SupervisorServiceImpl extends EventEmitter {
+class HomeSupervisor {
   private timer: ReturnType<typeof setTimeout> | null = null;
   private watcher: JobsWatcher | null = null;
   private watchPending: ReturnType<typeof setTimeout> | null = null;
   private inflight: Promise<SupervisorSession[]> | null = null;
-  private focused = true;
-  private running = false;
   private lastRows: SupervisorSession[] = [];
   private listed = false;
+  /** Its first listing has ended, whatever came of it. */
+  private asked = false;
   /**
    * Per job, when Dash last changed it (dispatch, stop, respawn, rm), on a
    * counter: a listing that began earlier can't speak for it.
@@ -114,6 +126,11 @@ class SupervisorServiceImpl extends EventEmitter {
   private changes = 0;
   /** Jobs whose session id a dispatch is looking up: their row can still be missing. */
   private lookingUp = new Set<string>();
+
+  constructor(
+    private readonly home: ClaudeHome,
+    private readonly host: SupervisorHost,
+  ) {}
 
   /** Dash just changed `jobId`: a listing in flight is stale for it. */
   private changed(jobId: string): void {
@@ -137,7 +154,7 @@ class SupervisorServiceImpl extends EventEmitter {
     const fullArgs = isWin ? ['/c', claudePath, ...args] : args;
     return execCli(file, fullArgs, {
       cwd: opts.cwd,
-      env: opts.env ?? process.env,
+      env: { ...(opts.env ?? process.env), ...this.home.env() },
       timeout: opts.timeout,
       signal: opts.signal,
     });
@@ -241,7 +258,7 @@ class SupervisorServiceImpl extends EventEmitter {
     return null;
   }
 
-  async list(
+  private async list(
     opts: { cwd?: string; all?: boolean } = {},
     call: CliCall = {},
   ): Promise<SupervisorSession[]> {
@@ -274,7 +291,17 @@ class SupervisorServiceImpl extends EventEmitter {
       throw err;
     }
     reportFindings('agents-json', checkAgentsJson(stdout), claudeVersionFor());
-    return parseAgentsJson(stdout);
+    return parseAgentsJson(stdout)?.map((row) => this.ownRow(row)) ?? null;
+  }
+
+  /**
+   * A row of this home. A sleeping job's names the session it is in, or none
+   * where that can't be told: the listing's is the one it was started with.
+   */
+  private ownRow(row: Omit<SupervisorSession, 'home'>): SupervisorSession {
+    const own = { ...row, home: this.home.id };
+    if (!row.id || row.pid !== undefined) return own;
+    return { ...own, sessionId: resumedSession(this.home, row.id) ?? undefined };
   }
 
   async stop(jobId: string, call: CliCall = {}): Promise<void> {
@@ -335,7 +362,7 @@ class SupervisorServiceImpl extends EventEmitter {
   private async jobState(jobId: string): Promise<unknown> {
     let raw: unknown;
     try {
-      const file = path.join(jobsDir(), jobId, JOB_STATE_FILE);
+      const file = path.join(this.home.jobsDir(), jobId, JOB_STATE_FILE);
       raw = JSON.parse(await fs.promises.readFile(file, 'utf8'));
     } catch (err) {
       // Gone, or mid-write (Claude Code renames a temp file over it).
@@ -395,41 +422,60 @@ class SupervisorServiceImpl extends EventEmitter {
     return this.lastRows;
   }
 
-  /** Whether a listing has answered yet: until then `getSessions` is empty for want of one. */
   hasListed(): boolean {
     return this.listed;
   }
 
-  /** Whether the job may run, by the last listing; before the first one, any may. */
-  mayRun(jobId: string | null | undefined): boolean {
-    if (!jobId) return false;
+  wasAsked(): boolean {
+    return this.asked;
+  }
+
+  mayRun(jobId: string): boolean {
     return !this.listed || isJobRunning(this.lastRows.find((r) => r.id === jobId));
   }
 
-  startPolling(): void {
-    if (this.running) return;
-    this.running = true;
-    app.on('browser-window-focus', this.onFocus);
-    app.on('browser-window-blur', this.onBlur);
+  /**
+   * Whether to go on listing on a timer: Dash's own home always, another while
+   * a task's session can be in it or it lists one no task owns; and until it
+   * has answered once, as only a listing tells that. The watch goes on in any
+   * case, so a session started in one left alone is heard of.
+   */
+  isWanted(): boolean {
+    if (this.home.id === DEFAULT_ACCOUNT_ID || !this.listed) return true;
+    const tasks = this.tasksHere();
+    if (!tasks) return true;
+    const owned = new Set(tasks.map((task) => task.jobId));
+    return tasks.some((task) => !task.shelved) || this.lastRows.some((r) => !owned.has(r.id!));
+  }
+
+  /** The tasks with a job in this home; null when they can't be read. */
+  private tasksHere(): ReturnType<typeof databaseService.getTasksWithSessions> | null {
     try {
-      powerMonitor.on('resume', this.onResume);
-    } catch {
-      // powerMonitor is unavailable before app ready / under tests.
+      return databaseService
+        .getTasksWithSessions()
+        .filter((task) => homeOf(task).id === this.home.id);
+    } catch (err) {
+      caught('supervisor.homeTasks', err, 'the tasks were not read');
+      return null;
     }
+  }
+
+  start(): void {
     this.armWatcher();
     void this.refresh('start');
   }
 
-  stopPolling(): void {
-    if (!this.running) return;
-    this.running = false;
-    app.removeListener('browser-window-focus', this.onFocus);
-    app.removeListener('browser-window-blur', this.onBlur);
-    try {
-      powerMonitor.removeListener('resume', this.onResume);
-    } catch {
-      // see startPolling()
-    }
+  /**
+   * Look at a home left alone again: a task may have been restored there, or
+   * its jobs folder made since, which nothing could watch until now.
+   */
+  lookAgain(): void {
+    if (this.timer || this.inflight) return;
+    if (this.armWatcher() || this.isWanted()) void this.refresh('look-again');
+  }
+
+  /** Stop listing and watching; its last rows stay. */
+  end(): void {
     if (this.timer) clearTimeout(this.timer);
     this.timer = null;
     if (this.watchPending) clearTimeout(this.watchPending);
@@ -438,26 +484,16 @@ class SupervisorServiceImpl extends EventEmitter {
     this.watcher = null;
   }
 
-  private onFocus = (): void => {
-    this.focused = true;
-    void this.refresh('focus');
-  };
-
-  private onBlur = (): void => {
-    this.focused = false;
-  };
-
-  private onResume = (): void => {
-    void this.refresh('power-resume');
-  };
-
-  /** The jobs dir is a trigger only: a change never reads its files. */
-  private armWatcher(): void {
-    // Only while polling: a refresh after stopPolling() (say, during quit) must
+  /**
+   * The jobs dir is a trigger only: a change never reads its files. Whether the
+   * watch began just now: a missing dir is tried again on every refresh.
+   */
+  private armWatcher(): boolean {
+    // Only while followed: a refresh after stopPolling() (say, during quit) must
     // not re-arm it, nor a unit test watch the real ~/.claude/jobs.
-    if (!this.running) return;
-    this.watcher ??= new JobsWatcher(jobsDir(), this.onJobsChange);
-    if (!this.watcher.watching) this.watcher.start(); // a missing dir is retried on every refresh
+    if (!this.host.isFollowed(this)) return false;
+    this.watcher ??= new JobsWatcher(this.home.jobsDir(), this.onJobsChange);
+    return !this.watcher.watching && this.watcher.start();
   }
 
   /**
@@ -474,13 +510,14 @@ class SupervisorServiceImpl extends EventEmitter {
   };
 
   private schedule(): void {
-    if (!this.running) return;
     if (this.timer) clearTimeout(this.timer);
+    this.timer = null;
+    if (!this.host.isFollowed(this) || !this.isWanted()) return;
     this.timer = setTimeout(() => void this.refresh('timer'), this.pollInterval());
   }
 
   private pollInterval(): number {
-    if (this.focused) return POLL_FOCUSED_MS;
+    if (this.host.isFocused()) return POLL_FOCUSED_MS;
     // Wayland can't report minimize and some X11 window managers call a window
     // on another workspace visible, so there this stays at the blurred rate.
     return isAppOnScreen() ? POLL_BLURRED_MS : POLL_HIDDEN_MS;
@@ -506,10 +543,7 @@ class SupervisorServiceImpl extends EventEmitter {
         this.lastRows = rows;
         const reconciled = this.reconcile(rows, since);
         stale = reconciled.stale;
-        if (changed) {
-          this.emit('sessions', rows);
-          broadcast('session:list', rows);
-        }
+        if (changed) this.host.rowsChanged();
         await this.syncRemoteControl(reconciled.running, reconciled.unsettled, since);
         return rows;
       } catch (err) {
@@ -517,11 +551,13 @@ class SupervisorServiceImpl extends EventEmitter {
         return this.lastRows;
       } finally {
         this.inflight = null;
+        this.asked = true;
         // No listing from now on began before these.
         for (const [jobId, at] of this.changedAt) if (at <= since) this.changedAt.delete(jobId);
         this.armWatcher();
         this.schedule();
         if (stale) void this.refresh('stale-listing');
+        this.host.listingEnded(this.home);
       }
     })();
     return this.inflight;
@@ -530,8 +566,9 @@ class SupervisorServiceImpl extends EventEmitter {
   /**
    * Map every task's job onto ActivityMonitor (design doc §6.6), from a
    * listing begun at change `since`. Returns the tasks whose job is running,
-   * and those it skipped: Dash changed their job after that (`stale`: list
-   * again), or is still looking up its first row, and lists again after.
+   * and those it skipped: their job is another home's, or Dash changed it after
+   * that (`stale`: list again), or is still looking up its first row, and lists
+   * again after.
    */
   private reconcile(
     rows: SupervisorSession[],
@@ -549,8 +586,12 @@ class SupervisorServiceImpl extends EventEmitter {
     }
     const byId = new Map(rows.filter((r) => r.id).map((r) => [r.id!, r] as const));
     // How long a hook outranks the listing: the on-screen cadences, even while hidden.
-    const pollMs = this.focused ? POLL_FOCUSED_MS : POLL_BLURRED_MS;
+    const pollMs = this.host.isFocused() ? POLL_FOCUSED_MS : POLL_BLURRED_MS;
     for (const task of tasks) {
+      if (homeOf(task).id !== this.home.id) {
+        unsettled.add(task.id);
+        continue;
+      }
       if (task.shelved) {
         activityMonitor.unregister(task.id);
         continue;
@@ -566,9 +607,7 @@ class SupervisorServiceImpl extends EventEmitter {
         continue;
       }
       if (row?.sessionId) {
-        if (!task.sessionId) {
-          setTaskSession(task.id, { jobId: task.jobId, sessionId: row.sessionId });
-        }
+        followSession(task, row.sessionId);
         // A session whose hooks Dash missed (it ran while Dash was closed).
         noteTaskSession(task.id, row.sessionId);
       }
@@ -576,6 +615,188 @@ class SupervisorServiceImpl extends EventEmitter {
       if (row && isJobRunning(row)) running.set(task.id, row);
     }
     return { running, unsettled, stale };
+  }
+}
+
+/**
+ * Dash's boundary to Claude Code's session supervisors, one per home: dispatch,
+ * listing and the lifecycle verbs, all via execFile; a supervisor owns its
+ * processes and Dash never signals them. A job is a home's, so every call on one
+ * names both. Emits `sessions`, every home's rows, when a listing changes some.
+ */
+class SupervisorServiceImpl extends EventEmitter implements SupervisorHost {
+  private readonly byHome = new Map<string, HomeSupervisor>();
+  private focused = true;
+  private running = false;
+
+  private of(home: ClaudeHome): HomeSupervisor {
+    let supervisor = this.byHome.get(home.id);
+    if (!supervisor) {
+      supervisor = new HomeSupervisor(home, this);
+      this.byHome.set(home.id, supervisor);
+    }
+    return supervisor;
+  }
+
+  /** The supervisor of every home Dash has now; one of a home it no longer has is ended and forgotten. */
+  private all(): HomeSupervisor[] {
+    const homes = claudeHomes();
+    const kept = new Set(homes.map((home) => home.id));
+    for (const [id, supervisor] of this.byHome) {
+      if (kept.has(id)) continue;
+      this.byHome.delete(id);
+      supervisor.end();
+      // Its rows are in no list from here on, and no listing of another home says so.
+      if (supervisor.getSessions().length > 0) this.rowsChanged();
+    }
+    return homes.map((home) => this.of(home));
+  }
+
+  dispatch(
+    opts: DispatchOptions,
+    call?: DispatchCall,
+  ): Promise<{ jobId: string; sessionId: string | null }> {
+    return this.of(opts.home).dispatch(opts, call);
+  }
+
+  stop(job: ClaudeJob, call?: CliCall): Promise<void> {
+    return this.of(job.home).stop(job.id, call);
+  }
+
+  respawn(job: ClaudeJob, call?: CliCall): Promise<void> {
+    return this.of(job.home).respawn(job.id, call);
+  }
+
+  remove(job: ClaudeJob, call?: CliCall): Promise<void> {
+    return this.of(job.home).remove(job.id, call);
+  }
+
+  logs(job: ClaudeJob): Promise<string> {
+    return this.of(job.home).logs(job.id);
+  }
+
+  find(job: ClaudeJob, call?: CliCall): Promise<SupervisorSession | undefined> {
+    return this.of(job.home).find(job.id, call);
+  }
+
+  launchOf(job: ClaudeJob): Promise<JobLaunch | undefined> {
+    return this.of(job.home).launchOf(job.id);
+  }
+
+  noteRemoteControl(taskId: string, job: ClaudeJob): Promise<void> {
+    return this.of(job.home).noteRemoteControl(taskId, job.id);
+  }
+
+  /** Every home's jobs, running or not. Rejects when one of them can't be listed. */
+  async listAll(): Promise<SupervisorSession[]> {
+    const homes = claudeHomes();
+    const listings = homes.map((home) =>
+      this.of(home)
+        .listAll()
+        .catch((err: unknown) => {
+          if (homes.length === 1) throw err;
+          // The person reads which one: an error report never carries a message.
+          throw new IpcError(
+            `Claude Code did not list the sessions of the account ${accountsService.nameOf(home.id)}; try again`,
+            'UNAVAILABLE',
+            { cause: err },
+          );
+        }),
+    );
+    return (await Promise.all(listings)).flat();
+  }
+
+  /** Every home's rows, as each last listed them. */
+  getSessions(): SupervisorSession[] {
+    return this.all().flatMap((s) => s.getSessions());
+  }
+
+  /**
+   * Whether `getSessions` is worth reading yet: Dash's own home has answered,
+   * and every other has been asked. One that can't answer (its folder is
+   * unreadable) counts in `unlistedHomes` rather than hold back the rest.
+   */
+  hasListed(): boolean {
+    return this.of(DEFAULT_HOME).hasListed() && this.all().every((s) => s.wasAsked());
+  }
+
+  /** How many homes were asked for their sessions and have never answered. */
+  unlistedHomes(): number {
+    return this.all().filter((s) => s.wasAsked() && !s.hasListed()).length;
+  }
+
+  /** Whether the job may run, by its home's last listing; before the first one, any may. */
+  mayRun(job: ClaudeJob | null): boolean {
+    return job !== null && this.of(job.home).mayRun(job.id);
+  }
+
+  /** Re-read the listing of each home that is followed, and answer with every home's rows. */
+  async refresh(reason: string): Promise<SupervisorSession[]> {
+    await Promise.all(
+      this.all()
+        .filter((s) => s.isWanted())
+        .map((s) => s.refresh(reason)),
+    );
+    return this.getSessions();
+  }
+
+  startPolling(): void {
+    if (this.running) return;
+    this.running = true;
+    app.on('browser-window-focus', this.onFocus);
+    app.on('browser-window-blur', this.onBlur);
+    try {
+      powerMonitor.on('resume', this.onResume);
+    } catch {
+      // powerMonitor is unavailable before app ready / under tests.
+    }
+    for (const supervisor of this.all()) supervisor.start();
+  }
+
+  stopPolling(): void {
+    if (!this.running) return;
+    this.running = false;
+    app.removeListener('browser-window-focus', this.onFocus);
+    app.removeListener('browser-window-blur', this.onBlur);
+    try {
+      powerMonitor.removeListener('resume', this.onResume);
+    } catch {
+      // see startPolling()
+    }
+    for (const supervisor of this.byHome.values()) supervisor.end();
+  }
+
+  private onFocus = (): void => {
+    this.focused = true;
+    void this.refresh('focus');
+  };
+
+  private onBlur = (): void => {
+    this.focused = false;
+  };
+
+  private onResume = (): void => {
+    void this.refresh('power-resume');
+  };
+
+  isFollowed(supervisor: HomeSupervisor): boolean {
+    return this.running && this.all().includes(supervisor);
+  }
+
+  isFocused(): boolean {
+    return this.focused;
+  }
+
+  rowsChanged(): void {
+    const rows = this.getSessions();
+    this.emit('sessions', rows);
+    broadcast('session:list', rows);
+  }
+
+  /** Dash's own home is always listed, so its listing is also when those left alone are looked at again. */
+  listingEnded(home: ClaudeHome): void {
+    if (!this.running || home.id !== DEFAULT_ACCOUNT_ID) return;
+    for (const supervisor of this.all()) supervisor.lookAgain();
   }
 }
 

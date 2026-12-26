@@ -42,6 +42,7 @@ import { MainBranchNote } from './MainBranchNote';
 import { queryAdoWorkItems, queryGithubIssues } from './actions';
 import { BranchPrPicker } from './BranchPrPicker';
 import { findBranchHolder, describeBranchHolder } from './branchHolder';
+import { useAccounts } from '@renderer/state/accounts';
 import { useProjects } from '@renderer/state/projects';
 import { useSlashCommands } from './useSlashCommands';
 import { sharedFolderWarning } from './sharedFolder';
@@ -51,6 +52,7 @@ import { addDirProblem, normalizeAddDirs } from '@shared/addDirs';
 import { AddDirsField } from './AddDirsField';
 import { EffortPicker } from './EffortPicker';
 import { AgentPicker } from './AgentPicker';
+import { AccountField, useAccountLevel } from './AccountField';
 import { MainTaskPicker } from './MainTaskPicker';
 import { selectMainTaskChoices } from './mainTaskChoices';
 import { toast, useResource } from '@renderer/platform';
@@ -199,9 +201,21 @@ function TaskModalBody({
   const mainContext = useRuntime((s) => (mainTask ? s.contextUsage[mainTask.id] : undefined));
   const extraArgsOk = validateExtraArgs(extraArgs).ok;
   const addDirsOk = addDirs.every((d) => !addDirProblem(d));
+  const accountLevel = useAccountLevel(
+    projectId
+      ? { scope: 'newTask', projectId, mainTaskId: mainTask?.id ?? null }
+      : { scope: 'app' },
+  );
+  // One removed while the dialog is open is no choice any more; undefined with one account.
+  const accounts = useAccounts((s) => s.accounts);
+  const ownAccount = accounts.find((a) => a.id === form.account)?.id ?? null;
+  const account = ownAccount ?? accountLevel?.inherited.value;
+  // Claude Code finds a conversation only in the account it is in.
+  const mainAccount = accounts.find((a) => a.id === mainTask?.sessionHome);
+  const copyElsewhere = !!account && !!mainAccount && mainAccount.id !== account;
   // The project's folder decides it for a task not made yet: a worktree reads
   // the same project files, and its local file sits at this root.
-  const bypass = useBypassAvailability(projectPath);
+  const bypass = useBypassAvailability({ projectPath, account });
   const controlSupported = useControlInfo()?.supported ?? false;
   const [gitInitLoading, setGitInitLoading] = useState(false);
   const [isCreating, setIsCreating] = useState(false);
@@ -336,7 +350,8 @@ function TaskModalBody({
       // [] (not undefined) when cleared, as above.
       addDirs: normalizeAddDirs(addDirs),
       parentTaskId: mainTask?.id ?? null,
-      copyConversation: canCopy && form.copyConversation,
+      copyConversation: canCopy && !copyElsewhere && form.copyConversation,
+      account: ownAccount ?? undefined,
     };
 
     // Only for a direct checkout of a branch behind its upstream, as the banner shows.
@@ -567,10 +582,23 @@ function TaskModalBody({
                 <SwitchField
                   label="Copy its conversation"
                   hint={`The task starts knowing what ${mainTask.name} knows, its context as full${mainContext ? ` (${Math.round(mainContext.percentage)}% now)` : ''}. The two go on apart.`}
-                  checked={form.copyConversation}
+                  helperText={
+                    copyElsewhere
+                      ? `Only on ${mainAccount.name}, the account that conversation is on.`
+                      : undefined
+                  }
+                  disabled={copyElsewhere}
+                  checked={form.copyConversation && !copyElsewhere}
                   onCheckedChange={setter('copyConversation')}
                 />
               )}
+              <AccountField
+                width="sm"
+                level={accountLevel}
+                own={ownAccount}
+                hint="The Claude account its session runs on. Once it has a conversation, it stays on that account."
+                onPick={setter('account')}
+              />
               <PermissionModePicker
                 width="sm"
                 value={permissionMode}

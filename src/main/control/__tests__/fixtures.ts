@@ -1,6 +1,6 @@
 import { brokenOnWindows } from '@shared/__tests__/helpers/platform';
 import type { Project, StoredTask } from '@shared/types';
-import type { LiveSession } from '@main/services/claude';
+import type { LiveSession, LiveSessionOf } from '@main/services/claude';
 import type { TaskMessageLog, TaskMessageRecord } from '@main/services/session';
 import type { TaskNotice, TaskNoticeBoard } from '@main/services/tasks';
 
@@ -22,6 +22,7 @@ export function makeTask(
     model: 'default',
     branchCreatedByDash: true,
     linkedItems: null,
+    sessionHome: null,
     contextPrompt: null,
     previousPath: null,
     jobId: null,
@@ -76,12 +77,15 @@ export function fakeLookups(projects: Project[], tasks: StoredTask[]) {
 // ── Stand-ins for the task capabilities' service ports (appDeps wires the
 // real ones; capabilities/__tests__/appDeps.test.ts pins that wiring).
 
+/** The tasks' live sessions, kept by job id here. */
+export const liveIn =
+  (sessions: ReadonlyMap<string, LiveSession>): LiveSessionOf =>
+  ({ jobId }) =>
+    jobId ? sessions.get(jobId) : undefined;
+
 /** A live session's address, as claudeSessionRegistry.messageAddress gives it. */
-export function fakeMessageAddress(
-  jobId: string | null | undefined,
-  sessions: ReadonlyMap<string, LiveSession> = new Map(),
-): string | null {
-  const socket = jobId ? sessions.get(jobId)?.messagingSocketPath : null;
+export function fakeMessageAddress(session: LiveSession | undefined): string | null {
+  const socket = session?.messagingSocketPath;
   return socket ? `uds:${socket}` : null;
 }
 

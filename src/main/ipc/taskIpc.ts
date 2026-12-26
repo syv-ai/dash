@@ -4,7 +4,7 @@ import { knownProject, knownTask } from './known';
 import { archiveTask, createTask, deleteTask, restoreTask, updateTask } from '@main/services/tasks';
 import { databaseService } from '@main/db';
 import { readLinkedItems } from '@main/services/forge';
-import { messageAddresses, sessionsLastActiveMs } from '@main/services/claude';
+import { liveSessions, messageAddresses, sessionsLastActiveMs } from '@main/services/claude';
 import { ORCHESTRATOR_PROJECT_ID, ORCHESTRATOR_TASK_ID } from '@shared/orchestrator';
 import { isControlSupported } from '@main/utils/controlSupport';
 import { taskSessionService } from '@main/services/session';
@@ -41,7 +41,7 @@ export function registerTaskIpc(): void {
     'task:lastActive': (_event, ids) =>
       sessionsLastActiveMs(ids.flatMap((id) => databaseService.getTask(id) ?? [])),
     // Read at the moment of copying: the socket changes whenever the session restarts.
-    'task:messageAddresses': (_event, id) => messageAddresses(knownTask(id).jobId),
+    'task:messageAddresses': (_event, id) => messageAddresses(liveSessions()(knownTask(id))),
     'task:orchestrator': () => {
       // Rows an earlier run left on a platform without the control API stay, unserved.
       if (!isControlSupported()) return null;

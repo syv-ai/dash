@@ -3,7 +3,7 @@ import { describe, it, expect, vi, beforeAll, afterAll } from 'vitest';
 // Real HTTP path through HookServer: what a hook reports to the packages above claude.
 vi.mock('electron', () => ({
   app: { getPath: () => '/tmp/dash-hookserver-ports-test', getLocale: () => 'en-US' },
-  BrowserWindow: { getAllWindows: () => [] },
+  BrowserWindow: { getAllWindows: () => [], getFocusedWindow: () => null },
   Notification: class {
     static isSupported = () => false;
   },
@@ -45,7 +45,7 @@ describe('HookServer ports', () => {
     const usage: HookPorts['usage'] = {
       noteLimits: vi.fn(),
       noteLimitOver: vi.fn(),
-      noteRateLimited: vi.fn(() => null),
+      noteRateLimited: vi.fn(async () => null),
       limitNotice: vi.fn(() => ({ title: '', body: '' })),
       logLimitEvent: vi.fn(),
     };
@@ -63,6 +63,20 @@ describe('HookServer ports', () => {
       expect.objectContaining({ event: 'StopFailure' }),
     );
     expect(vi.mocked(usage.noteRateLimited).mock.calls[0]?.[0]).toBe('t1');
+  });
+
+  it('puts the account usage names in the notice of a limit', async () => {
+    const { usage } = noopHookPorts();
+    const hit = { limit: 'sevenDay' as const, resetsAt: 0, hitAt: 1 };
+    const limitNotice = vi.fn(usage.limitNotice);
+    hookServer.connect({
+      ...noopHookPorts(),
+      usage: { ...usage, noteRateLimited: async () => ({ hit, account: 'Work' }), limitNotice },
+    });
+    await post('stop-failure', { hook_event_name: 'StopFailure', error: 'rate_limit' });
+    await settle();
+    expect(limitNotice.mock.lastCall?.[0]).toBe(hit);
+    expect(limitNotice.mock.lastCall?.[2]?.account).toBe('Work');
   });
 
   it('a Stop ends the turn', async () => {

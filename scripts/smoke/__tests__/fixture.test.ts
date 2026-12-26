@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeAll, afterAll } from 'vitest';
+import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
 import { windowsLacks } from '@shared/__tests__/helpers/platform';
 import { execFileSync } from 'node:child_process';
 import { chmodSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
@@ -13,6 +13,7 @@ import {
   GH_SIGNED_IN_FLAG,
   GH_STUB,
   STUB_JOBS_DIR,
+  STUB_SECOND_LOGIN,
 } from '../../instance/fixture.mjs';
 import { fixturePlan } from '../fixture.mjs';
 import { FAKE_ADO_PR, FAKE_ADO_TENANT, startFakeAdo } from '../fakeAdo.mjs';
@@ -30,7 +31,7 @@ import {
   buildDispatchArgs,
   parseAgentsJson,
 } from '@main/services/session/supervisorSession';
-import { checkAgentsJson, checkDispatchOutput } from '@main/claudeContract/cliSchemas';
+import { checkAgentsJson, checkDispatchOutput, readSignIn } from '@main/claudeContract/cliSchemas';
 import { parseDispatchOutput } from '@main/claudeContract/supervisorOutput';
 import { compareClaudeVersions, parseClaudeVersion } from '@main/claudeContract/claudeVersions';
 import { MIN_CLAUDE_VERSION } from '@main/services/claude/claudeCli';
@@ -78,6 +79,9 @@ describe.skipIf(windowsLacks('shell scripts it can start by path'))('claudeStub'
   let dir: string;
   let stub: string;
   const run = (...args: string[]) => execFileSync(stub, args, { encoding: 'utf8' });
+  // The stub answers for the fixture's own account where no config folder is named.
+  beforeAll(() => void vi.stubEnv('CLAUDE_CONFIG_DIR', undefined));
+  afterAll(() => void vi.unstubAllEnvs());
 
   beforeAll(() => {
     dir = mkdtempSync(join(tmpdir(), 'stub-'));
@@ -111,6 +115,32 @@ describe.skipIf(windowsLacks('shell scripts it can start by path'))('claudeStub'
 
   it('lists its jobs in the shape Claude Code does', () => {
     expect(checkAgentsJson(run('agents', '--json'))).toEqual([]);
+  });
+
+  it('is another account in another config folder: signed in, trusted and with jobs only there', () => {
+    const home = join(dir, "it's another");
+    const project = realpathSync(mkdtempSync(join(dir, 'project-')));
+    const inHome = (args: string[], input = '') =>
+      execFileSync(stub, args, {
+        cwd: project,
+        input,
+        encoding: 'utf8',
+        env: { ...process.env, CLAUDE_CONFIG_DIR: home },
+        stdio: 'pipe',
+      });
+    const dispatchArgs = buildDispatchArgs({ name: 'there', prompt: 'go' });
+    expect(() => inHome(['auth', 'status'])).toThrow();
+    inHome(['auth', 'login'], 'code\n');
+    expect(readSignIn(inHome(['auth', 'status'])).signIn).toEqual({
+      signedIn: true,
+      email: STUB_SECOND_LOGIN,
+    });
+
+    expect(() => inHome(dispatchArgs)).toThrow(/Workspace not trusted\. Run `claude` in .* once/);
+    writeFileSync(join(home, 'stub-trusted'), `${project}\n`);
+    const jobId = parseDispatchOutput(inHome(dispatchArgs));
+    expect(parseAgentsJson(inHome(['agents', '--json'])).map((r) => r.id)).toEqual([jobId]);
+    expect(parseAgentsJson(run('agents', '--json')).map((r) => r.id)).not.toContain(jobId);
   });
 
   describe('a dispatch', () => {

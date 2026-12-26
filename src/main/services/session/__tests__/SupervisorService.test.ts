@@ -35,7 +35,7 @@ vi.mock('@main/services/claude/claudeCli', () => ({
 }));
 /** The task rows the reconcile reads, as getTasksWithSessions returns them. */
 const taskRows = vi.hoisted(() => [] as Array<{ id: string; jobId: string; shelved: boolean }>);
-const db = vi.hoisted(() => ({ setTaskSession: vi.fn(), noteTaskSession: vi.fn() }));
+const db = vi.hoisted(() => ({ setTaskSessionId: vi.fn(), noteTaskSession: vi.fn() }));
 vi.mock('@main/db/DatabaseService', () => ({
   databaseService: {
     getTasksWithSessions: () => taskRows,
@@ -56,9 +56,11 @@ import * as path from 'path';
 import { supervisorService, DispatchError } from '../SupervisorService';
 import { remoteControlService } from '../RemoteControlService';
 import { RESOLVE_SESSION_BUDGET_MS } from '../cliTimeouts';
+import { DEFAULT_HOME } from '@main/services/claude';
 
 pinPlatform('linux');
 
+const job = (id: string) => ({ home: DEFAULT_HOME, id });
 const listing = (rows: unknown[]) => ({ stdout: JSON.stringify(rows) });
 
 beforeEach(() => {
@@ -86,6 +88,7 @@ describe('SupervisorService.dispatch', () => {
       listing([]), // refresh('dispatch') fired in the background
     ];
     const result = await supervisorService.dispatch({
+      home: DEFAULT_HOME,
       cwd: '/wt',
       name: 'my task',
       permissionMode: 'acceptEdits',
@@ -107,7 +110,7 @@ describe('SupervisorService.dispatch', () => {
   it('throws a DispatchError when no job id was printed', async () => {
     responses = [{ stdout: '', stderr: "Couldn't start a background session: no such dir" }];
     await expect(
-      supervisorService.dispatch({ cwd: '/gone', name: 't', env: {} }),
+      supervisorService.dispatch({ home: DEFAULT_HOME, cwd: '/gone', name: 't', env: {} }),
     ).rejects.toBeInstanceOf(DispatchError);
   });
 
@@ -120,7 +123,12 @@ describe('SupervisorService.dispatch', () => {
       listing([]),
       listing([]),
     ];
-    const result = await supervisorService.dispatch({ cwd: '/wt', name: 't', env: {} });
+    const result = await supervisorService.dispatch({
+      home: DEFAULT_HOME,
+      cwd: '/wt',
+      name: 't',
+      env: {},
+    });
     expect(result).toEqual({ jobId: 'deadbeef', sessionId: null });
   }, 10_000);
 
@@ -128,21 +136,30 @@ describe('SupervisorService.dispatch', () => {
     responses = [
       { stdout: 'backgrounded · cafebabe · t\n' },
       listing([]),
-      listing([{ id: 'cafebabe', sessionId: 'cafebabe-2', cwd: '/wt', kind: 'background' }]),
+      listing([
+        { id: 'cafebabe', sessionId: 'cafebabe-2', cwd: '/wt', kind: 'background', pid: 1 },
+      ]),
       listing([]),
     ];
-    const result = await supervisorService.dispatch({ cwd: '/wt', name: 't', env: {} });
+    const result = await supervisorService.dispatch({
+      home: DEFAULT_HOME,
+      cwd: '/wt',
+      name: 't',
+      env: {},
+    });
     expect(result).toEqual({ jobId: 'cafebabe', sessionId: 'cafebabe-2' });
   });
 });
 
 describe('SupervisorService verbs', () => {
-  it('list passes --all and --cwd through and parses rows', async () => {
-    responses = [listing([{ id: 'a', cwd: '/x', kind: 'background', startedAt: 1, pid: 2 }])];
-    const rows = await supervisorService.list({ all: true, cwd: '/x' });
-    expect(calls[0]!.args).toEqual(['agents', '--json', '--all', '--cwd', '/x']);
-    expect(rows).toHaveLength(1);
-    expect(rows[0]!.id).toBe('a');
+  it('find reads the job from the full listing', async () => {
+    responses = [listing([{ id: 'a1', cwd: '/x', kind: 'background', startedAt: 1, pid: 2 }])];
+    expect(await supervisorService.find(job('a1'))).toMatchObject({
+      id: 'a1',
+      home: 'default',
+      pid: 2,
+    });
+    expect(calls[0]!.args).toEqual(['agents', '--json', '--all']);
   });
 
   it('listAll tells no jobs from an answer that is no listing', async () => {
@@ -154,9 +171,9 @@ describe('SupervisorService verbs', () => {
 
   it('stop / respawn / rm shell out with the job id', async () => {
     responses = [{}, listing([]), {}, listing([]), {}, listing([])];
-    await supervisorService.stop('a1');
-    await supervisorService.respawn('a1');
-    await supervisorService.remove('a1');
+    await supervisorService.stop(job('a1'));
+    await supervisorService.respawn(job('a1'));
+    await supervisorService.remove(job('a1'));
     const verbs = calls.map((c) => c.args.slice(0, 2).join(' '));
     expect(verbs).toContain('stop a1');
     expect(verbs).toContain('respawn a1');
@@ -165,27 +182,27 @@ describe('SupervisorService verbs', () => {
 
   it('logs prints the raw terminal output of the job', async () => {
     responses = [{ stdout: '\x1b[2J\x1b[Hhello' }];
-    expect(await supervisorService.logs('a1')).toBe('\x1b[2J\x1b[Hhello');
+    expect(await supervisorService.logs(job('a1'))).toBe('\x1b[2J\x1b[Hhello');
     expect(calls[0]!.args).toEqual(['logs', 'a1']);
   });
 
   it('logs keeps what was printed when the command times out', async () => {
     const timeout = Object.assign(new Error('timed out'), { killed: true });
     responses = [{ error: timeout, stdout: 'partial' }];
-    expect(await supervisorService.logs('a1')).toBe('partial');
+    expect(await supervisorService.logs(job('a1'))).toBe('partial');
   });
 
   it.each(["No session matching 'a1'", 'No such job: a1'])(
     'remove tolerates an already-removed job: %s',
     async (stderr) => {
       responses = [{ error: new Error('exit 1'), stderr }, listing([])];
-      await expect(supervisorService.remove('a1')).resolves.toBeUndefined();
+      await expect(supervisorService.remove(job('a1'))).resolves.toBeUndefined();
     },
   );
 
   it('remove fails when the job may still be there', async () => {
     responses = [{ error: new Error('exit 1'), stderr: "Couldn't reach the supervisor" }];
-    await expect(supervisorService.remove('a1')).rejects.toThrow('exit 1');
+    await expect(supervisorService.remove(job('a1'))).rejects.toThrow('exit 1');
   });
 });
 
@@ -197,14 +214,14 @@ describe('SupervisorService.refresh', () => {
     responses = [{ stdout: 'Update available!' }];
     await fresh.refresh('test');
     expect(fresh.hasListed()).toBe(false);
-    expect(fresh.mayRun('a')).toBe(true);
+    expect(fresh.mayRun(job('a'))).toBe(true);
     expect(fresh.mayRun(null)).toBe(false);
 
     responses = [listing([{ id: 'a', cwd: '/x', kind: 'background', startedAt: 1, pid: 2 }])];
     await fresh.refresh('test');
     expect(fresh.hasListed()).toBe(true);
-    expect(fresh.mayRun('a')).toBe(true);
-    expect(fresh.mayRun('b')).toBe(false);
+    expect(fresh.mayRun(job('a'))).toBe(true);
+    expect(fresh.mayRun(job('b'))).toBe(false);
     taskRows.push({ id: 't', jobId: 'a', shelved: false });
     activity.applySupervisor.mockClear();
     responses = [{ stdout: 'Update available!' }];
@@ -325,7 +342,7 @@ describe('a listing that began before a lifecycle verb', () => {
     const stale = supervisorService.refresh('timer');
     const row = { id: 'abcd1234', sessionId: 'abcd1234-s', cwd: '/wt', kind: 'background', pid: 1 };
     responses.push({ stdout: 'backgrounded · abcd1234 · t\n' }, listing([row]), listing([row]));
-    await supervisorService.dispatch({ cwd: '/wt', name: 't', env: {} });
+    await supervisorService.dispatch({ home: DEFAULT_HOME, cwd: '/wt', name: 't', env: {} });
     // The session start records the job on the task row once the dispatch returns.
     taskRows.push({ id: 't1', jobId: 'abcd1234', shelved: false });
     listingFromBefore.release();
@@ -350,7 +367,10 @@ describe('a listing that began before a lifecycle verb', () => {
     ];
     // As a session start does: on the task row before the lookup.
     const created = (jobId: string) => void taskRows.push({ id: 't1', jobId, shelved: false });
-    const dispatched = supervisorService.dispatch({ cwd: '/wt', name: 't', env: {} }, { created });
+    const dispatched = supervisorService.dispatch(
+      { home: DEFAULT_HOME, cwd: '/wt', name: 't', env: {} },
+      { created },
+    );
     await vi.waitFor(() => expect(calls).toHaveLength(2));
     const during = supervisorService.refresh('jobs-watch');
     await vi.waitFor(() => expect(calls).toHaveLength(3));
@@ -372,7 +392,7 @@ describe('a listing that began before a lifecycle verb', () => {
     responses = [{ ...listing([running]), hold: listingFromBefore.hold }];
     const stale = supervisorService.refresh('timer');
     responses.push({ stdout: '' }, listing([{ ...running, pid: undefined, state: 'stopped' }]));
-    await supervisorService.stop('abcd1234');
+    await supervisorService.stop(job('abcd1234'));
     listingFromBefore.release();
     await stale;
     expect(readingsOf('t1')).not.toContain('idle');
@@ -384,13 +404,16 @@ describe("a session start's signal", () => {
   it('reaches every CLI call a start makes', async () => {
     const start = new AbortController();
     const { signal } = start;
-    const row = { id: 'abcd1234', sessionId: 'abcd1234-s', cwd: '/wt', kind: 'background' };
+    const row = { id: 'abcd1234', sessionId: 'abcd1234-s', cwd: '/wt', kind: 'background', pid: 1 };
     responses = [{ stdout: 'backgrounded · abcd1234 · t\n' }, listing([row])];
-    await supervisorService.dispatch({ cwd: '/wt', name: 't', env: {} }, { signal });
-    await supervisorService.find('abcd1234', { signal });
-    await supervisorService.respawn('abcd1234', { signal });
-    await supervisorService.stop('abcd1234', { signal });
-    await supervisorService.remove('abcd1234', { signal });
+    await supervisorService.dispatch(
+      { home: DEFAULT_HOME, cwd: '/wt', name: 't', env: {} },
+      { signal },
+    );
+    await supervisorService.find(job('abcd1234'), { signal });
+    await supervisorService.respawn(job('abcd1234'), { signal });
+    await supervisorService.stop(job('abcd1234'), { signal });
+    await supervisorService.remove(job('abcd1234'), { signal });
     const signalled = calls.filter((c) => c.opts.signal === signal).map((c) => c.args[0]);
     // The background refreshes the verbs fire are no start's: they take none.
     expect(signalled).toEqual(['--bg', 'agents', 'respawn', 'stop', 'rm']);
@@ -408,7 +431,10 @@ describe("a session start's signal", () => {
     drift.reportFindings.mockClear();
     responses = [{ error: Object.assign(new Error('aborted'), { name: 'AbortError' }) }];
     await expect(
-      supervisorService.dispatch({ cwd: '/wt', name: 't', env: {} }, { signal: abort.signal }),
+      supervisorService.dispatch(
+        { home: DEFAULT_HOME, cwd: '/wt', name: 't', env: {} },
+        { signal: abort.signal },
+      ),
     ).rejects.toThrow('aborted');
     expect(drift.reportFindings.mock.calls.filter(([source]) => source === 'dispatch')).toEqual([]);
   });
@@ -418,7 +444,9 @@ describe("a session start's signal", () => {
     abort.abort();
     drift.reportFindings.mockClear();
     responses = [{ error: Object.assign(new Error('aborted'), { name: 'AbortError' }) }];
-    await expect(supervisorService.find('abcd1234', { signal: abort.signal })).rejects.toThrow();
+    await expect(
+      supervisorService.find(job('abcd1234'), { signal: abort.signal }),
+    ).rejects.toThrow();
     expect(drift.reportFindings).not.toHaveBeenCalled();
   });
 });
@@ -430,7 +458,9 @@ describe("a dispatch's session-id lookup", () => {
       const never = new Promise<void>(() => {});
       responses = [{ stdout: 'backgrounded · abcd1234 · t\n' }, { ...listing([]), hold: never }];
       const settled = vi.fn();
-      void supervisorService.dispatch({ cwd: '/wt', name: 't', env: {} }).then(settled);
+      void supervisorService
+        .dispatch({ home: DEFAULT_HOME, cwd: '/wt', name: 't', env: {} })
+        .then(settled);
       await vi.advanceTimersByTimeAsync(RESOLVE_SESSION_BUDGET_MS);
       expect(settled).toHaveBeenCalledWith({ jobId: 'abcd1234', sessionId: null });
     } finally {

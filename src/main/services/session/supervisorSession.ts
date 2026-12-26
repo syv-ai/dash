@@ -298,7 +298,7 @@ function oneOf<T extends string>(value: string | undefined, allowed: readonly T[
  * is no listing Dash can read (not one, or none of its rows parse), which says
  * nothing of the sessions.
  */
-export function parseAgentsJson(stdout: string): SupervisorSession[] | null {
+export function parseAgentsJson(stdout: string): Omit<SupervisorSession, 'home'>[] | null {
   let raw: unknown;
   try {
     raw = JSON.parse(stdout);
@@ -306,7 +306,7 @@ export function parseAgentsJson(stdout: string): SupervisorSession[] | null {
     return null;
   }
   if (!Array.isArray(raw)) return null;
-  const rows: SupervisorSession[] = [];
+  const rows: Omit<SupervisorSession, 'home'>[] = [];
   for (const item of raw) {
     const parsed = rowSchema.safeParse(item);
     if (!parsed.success) continue;
@@ -333,6 +333,7 @@ export function parseAgentsJson(stdout: string): SupervisorSession[] | null {
  * SupervisorSession fails to compile here until sameSessions compares it.
  */
 const ROW_FIELDS: Record<keyof SupervisorSession, true> = {
+  home: true,
   id: true,
   sessionId: true,
   name: true,

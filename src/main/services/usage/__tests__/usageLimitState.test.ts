@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  clearLimit,
+  freeTasks,
   hitLimit,
   inferLimitHit,
   limitExpired,
@@ -61,10 +61,11 @@ describe('the limit state', () => {
     expect(hitLimit(b.state, 't3', { limit: 'sevenDay', resetsAt: SOON }, NOW).notify).toBe(true);
   });
 
-  it('clears to no limit and hands back the tasks to put back', () => {
+  it('hands back the tasks that left the login, and stands', () => {
     const s = hitLimit(hitLimit(NO_LIMIT, 't1', five, NOW).state, 't2', five, NOW).state;
-    expect(clearLimit(s)).toEqual({ state: NO_LIMIT, revert: ['t1', 't2'] });
-    expect(hitLimit(NO_LIMIT, 't1', five, NOW).notify).toBe(true);
+    const { state, revert } = freeTasks(s, (id) => id === 't1');
+    expect(revert).toEqual(['t1']);
+    expect([state.hit, [...state.tasks]]).toEqual([s.hit, ['t2']]);
   });
 
   it('expires at the reset time, never without one', () => {
@@ -90,6 +91,10 @@ describe('limitNotice', () => {
     ).toBe('Resets at Sat 20:40');
     expect(limitNotice({ limit: null, resetsAt: 0, hitAt: now }, now, clock).title).toBe(
       'Usage limit reached',
+    );
+    const named = { ...clock, account: 'Work' };
+    expect(limitNotice({ limit: 'sevenDay', resetsAt: 0, hitAt: now }, now, named).title).toBe(
+      'Work: Weekly limit reached',
     );
   });
 });

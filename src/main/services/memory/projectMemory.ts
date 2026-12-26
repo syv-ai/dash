@@ -2,7 +2,8 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { caught } from '@shared/caught';
 import { MEMORY_INDEX_FILE, type MemoryEntry, type ProjectMemory } from '@shared/memory';
-import { claudeProjectDir, mainRepoRoot } from '@main/services/claude';
+import type { Project } from '@shared/types';
+import { homeOfProject, mainRepoRoot } from '@main/services/claude';
 import { checkMemoryFrontmatter } from '@main/claudeContract/agentFileSchemas';
 import { claudeVersionFor } from '@main/claudeContract/claudeVersions';
 import { reportFindings } from '@main/claudeContract/driftReporter';
@@ -24,14 +25,17 @@ function isMissing(err: unknown): boolean {
   return (err as NodeJS.ErrnoException)?.code === 'ENOENT';
 }
 
+/** What a memory is found by: whose home it is in, and where the project is. */
+export type MemoryProject = Pick<Project, 'id' | 'path'>;
+
 /**
  * A project's auto-memory folder. Claude keys it on the repository's main
  * checkout, so every linked worktree (and a monorepo subfolder) shares one
  * memory; outside git, on the path itself.
  */
-export async function resolveMemoryDir(projectPath: string): Promise<string> {
-  const root = (await mainRepoRoot(projectPath)) ?? projectPath;
-  return path.join(claudeProjectDir(root), 'memory');
+export async function resolveMemoryDir(project: MemoryProject): Promise<string> {
+  const root = (await mainRepoRoot(project.path)) ?? project.path;
+  return path.join(homeOfProject(project.id).projectDir(root), 'memory');
 }
 
 async function readEntry(
@@ -67,10 +71,10 @@ async function readEntry(
  * memories of the folder it resolves to were added.
  */
 export async function readProjectMemory(
-  projectPath: string,
+  project: MemoryProject,
   addedDates: (dir: string) => AddedDates,
 ): Promise<ProjectMemory> {
-  const dir = await resolveMemoryDir(projectPath);
+  const dir = await resolveMemoryDir(project);
   let names: string[];
   try {
     names = await fs.promises.readdir(dir);
@@ -159,12 +163,12 @@ async function readIndexFile(dir: string): Promise<string | null> {
  * it alone, so Claude isn't sent to a file that's gone.
  */
 export async function deleteMemory(
-  projectPath: string,
+  project: MemoryProject,
   file: string,
   remove: (fullPath: string) => Promise<void>,
 ): Promise<void> {
   if (!isMemoryFileName(file)) throw new Error(`Not a memory file: ${file}`);
-  const dir = await resolveMemoryDir(projectPath);
+  const dir = await resolveMemoryDir(project);
   const full = path.join(dir, file);
   await fs.promises.lstat(full);
   await remove(full);

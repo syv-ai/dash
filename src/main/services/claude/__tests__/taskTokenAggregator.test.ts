@@ -7,7 +7,7 @@ import {
   TokenStatsAggregator,
   type TaskTokenRead,
 } from '../taskTokenAggregator';
-import { claudeProjectDir } from '../claudePaths';
+import { DEFAULT_HOME } from '../claudePaths';
 import { parseJsonlLine } from '../jsonlParser';
 import { computeCostUsd } from '../claudePricing';
 import type { ParsedSessionMessage } from '@shared/sessionTypes';
@@ -31,7 +31,7 @@ afterEach(() => {
 });
 
 function writeSession(taskPath: string, sessionId: string, lines: object[]) {
-  const file = path.join(claudeProjectDir(taskPath), `${sessionId}.jsonl`);
+  const file = path.join(DEFAULT_HOME.projectDir(taskPath), `${sessionId}.jsonl`);
   fs.mkdirSync(path.dirname(file), { recursive: true });
   fs.writeFileSync(file, lines.map((l) => JSON.stringify(l)).join('\n') + '\n');
 }
@@ -41,7 +41,7 @@ function sessionsIn(taskPaths: string[]): string[] {
   const ids = new Set<string>();
   for (const p of taskPaths) {
     try {
-      for (const name of fs.readdirSync(claudeProjectDir(p))) {
+      for (const name of fs.readdirSync(DEFAULT_HOME.projectDir(p))) {
         if (name.endsWith('.jsonl')) ids.add(name.slice(0, -'.jsonl'.length));
       }
     } catch {
@@ -65,9 +65,14 @@ async function summed(reading: Promise<TaskTokenRead>) {
 
 /** The totals of a task that ran every session in its folders. */
 const readAll = (agg: TokenStatsAggregator, taskPaths: string[]) =>
-  summed(agg.aggregate(taskPaths.map(claudeProjectDir), sessionsIn(taskPaths)));
+  summed(
+    agg.aggregate(
+      taskPaths.map((p) => DEFAULT_HOME.projectDir(p)),
+      sessionsIn(taskPaths),
+    ),
+  );
 const aggregateAll = (taskPath: string) =>
-  summed(aggregateTokenStats([claudeProjectDir(taskPath)], sessionsIn([taskPath])));
+  summed(aggregateTokenStats([DEFAULT_HOME.projectDir(taskPath)], sessionsIn([taskPath])));
 
 function asstLine(opts: {
   uuid: string;
@@ -117,7 +122,7 @@ describe('aggregateTokenStats', () => {
   it('reads a worktree task from the directory Claude Code writes under CLAUDE_CONFIG_DIR', async () => {
     const configDir = path.join(tmpHome, 'alt-claude');
     process.env.CLAUDE_CONFIG_DIR = configDir;
-    // Written by hand, not via claudeProjectDir, so the path is an oracle: the
+    // Written by hand, not via DEFAULT_HOME, so the path is an oracle: the
     // `.` of `.claude` encodes to `-` just like the `/` before it.
     const dir = path.join(configDir, 'projects', '-tmp-repo--claude-worktrees-fix-1a2b');
     fs.mkdirSync(dir, { recursive: true });
@@ -144,7 +149,7 @@ describe('aggregateTokenStats', () => {
       asstLine({ uuid: 'b', requestId: 'r2', input: 2000, output: 1000 }),
     ]);
     const read = async (...ids: string[]) =>
-      [...(await aggregateTokenStats([claudeProjectDir(taskPath)], ids)).sessions].map(
+      [...(await aggregateTokenStats([DEFAULT_HOME.projectDir(taskPath)], ids)).sessions].map(
         ([id, { totalTokens }]) => [id, totalTokens],
       );
 
@@ -155,9 +160,13 @@ describe('aggregateTokenStats', () => {
     // Branched from a session that isn't the task's: nothing else counts it.
     expect(await read('session-2')).toEqual([['session-2', 4500]]);
     // A copy of another task's conversation: that task counts it.
-    const { sessions } = await aggregateTokenStats([claudeProjectDir(taskPath)], ['session-2'], {
-      isCopy: true,
-    });
+    const { sessions } = await aggregateTokenStats(
+      [DEFAULT_HOME.projectDir(taskPath)],
+      ['session-2'],
+      {
+        isCopy: true,
+      },
+    );
     expect(sessions.get('session-2')?.totalTokens).toBe(3000);
   });
 
@@ -221,7 +230,7 @@ describe('aggregateTokenStats', () => {
       asstLine({ uuid: 'c', requestId: 'rc', input: 30000, output: 0 }),
     ]);
     const agg = new TokenStatsAggregator();
-    const read = (...ids: string[]) => summed(agg.aggregate([claudeProjectDir(plain)], ids));
+    const read = (...ids: string[]) => summed(agg.aggregate([DEFAULT_HOME.projectDir(plain)], ids));
 
     expect((await read('sess-a')).totalTokens).toBe(110);
     expect((await read('sess-b')).totalTokens).toBe(2000);
@@ -243,7 +252,9 @@ describe('aggregateTokenStats', () => {
     writeSession('/tmp/test-task-other', 'sess-theirs', [
       asstLine({ uuid: 'c', requestId: 'rc', input: 30000, output: 0 }),
     ]);
-    const dirs = ['/tmp/test-task-own', '/tmp/test-task-other'].map(claudeProjectDir);
+    const dirs = ['/tmp/test-task-own', '/tmp/test-task-other'].map((p) =>
+      DEFAULT_HOME.projectDir(p),
+    );
 
     const own = await summed(aggregateTokenStats(dirs, ['sess-early', 'sess-moved']));
 
@@ -255,7 +266,7 @@ describe('aggregateTokenStats', () => {
     writeSession(taskPath, 'session-1', [
       asstLine({ uuid: 'a', requestId: 'r1', input: 1000, output: 500 }),
     ]);
-    const own = path.join(claudeProjectDir(taskPath), 'session-1');
+    const own = path.join(DEFAULT_HOME.projectDir(taskPath), 'session-1');
     fs.mkdirSync(own);
     const line = asstLine({ uuid: 'b', requestId: 'r2', input: 1, output: 1 });
     fs.writeFileSync(path.join(own, 'notes.txt'), JSON.stringify(line) + '\n');
@@ -273,7 +284,7 @@ describe('aggregateTokenStats', () => {
 async function fullRead(paths: string[]) {
   const bySession = new Map<string, ParsedSessionMessage[]>();
   for (const p of new Set(paths)) {
-    const dir = claudeProjectDir(p);
+    const dir = DEFAULT_HOME.projectDir(p);
     let entries: string[];
     try {
       entries = await fs.promises.readdir(dir, { recursive: true });
@@ -363,7 +374,7 @@ describe('TokenStatsAggregator, read on as transcripts grow', () => {
   it('equals a full read after every append, across files and both task paths', async () => {
     const paths = ['/tmp/test-task-grow', '/tmp/test-task-grow-old'];
     const agg = new TokenStatsAggregator();
-    const [now, old] = paths.map(claudeProjectDir) as [string, string];
+    const [now, old] = paths.map((p) => DEFAULT_HOME.projectDir(p)) as [string, string];
     await growAndCheck(agg, paths, path.join(old, 's0.jsonl'), transcript('o', 60));
     await growAndCheck(agg, paths, path.join(now, 's1.jsonl'), transcript('a', 120));
     await growAndCheck(
@@ -383,7 +394,7 @@ describe('TokenStatsAggregator, read on as transcripts grow', () => {
 
   it('reads a file again whole when it shrinks, is rewritten or replaced', async () => {
     const paths = ['/tmp/test-task-rewrite'];
-    const file = path.join(claudeProjectDir(paths[0]!), 's1.jsonl');
+    const file = path.join(DEFAULT_HOME.projectDir(paths[0]!), 's1.jsonl');
     const agg = new TokenStatsAggregator();
     await growAndCheck(agg, paths, file, transcript('a', 50));
 
@@ -403,7 +414,7 @@ describe('TokenStatsAggregator, read on as transcripts grow', () => {
 
   it('counts a last line without its newline, and once it gets one', async () => {
     const paths = ['/tmp/test-task-tail'];
-    const file = path.join(claudeProjectDir(paths[0]!), 's1.jsonl');
+    const file = path.join(DEFAULT_HOME.projectDir(paths[0]!), 's1.jsonl');
     const agg = new TokenStatsAggregator();
     fs.mkdirSync(path.dirname(file), { recursive: true });
     const line = (uuid: string, requestId: string, input: number) =>
@@ -420,7 +431,7 @@ describe('TokenStatsAggregator, read on as transcripts grow', () => {
 
   it('leaves out a session whose transcript was deleted', async () => {
     const paths = ['/tmp/test-task-delete'];
-    const dir = claudeProjectDir(paths[0]!);
+    const dir = DEFAULT_HOME.projectDir(paths[0]!);
     const agg = new TokenStatsAggregator();
     await growAndCheck(agg, paths, path.join(dir, 's1.jsonl'), transcript('a', 40));
     await growAndCheck(agg, paths, path.join(dir, 's2.jsonl'), transcript('b', 40));
@@ -430,7 +441,7 @@ describe('TokenStatsAggregator, read on as transcripts grow', () => {
 
   it('keeps concurrent recomputes of one task from counting an append twice', async () => {
     const paths = ['/tmp/test-task-concurrent'];
-    const file = path.join(claudeProjectDir(paths[0]!), 's1.jsonl');
+    const file = path.join(DEFAULT_HOME.projectDir(paths[0]!), 's1.jsonl');
     const agg = new TokenStatsAggregator();
     await growAndCheck(agg, paths, file, transcript('a', 30));
     fs.appendFileSync(file, transcript('b', 30));

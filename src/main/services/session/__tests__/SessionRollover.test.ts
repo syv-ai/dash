@@ -1,13 +1,16 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { EventEmitter } from 'events';
 
-const sup = vi.hoisted(() => ({ rows: [] as unknown[], emitter: null as EventEmitter | null }));
+const sup = vi.hoisted(() => ({ rows: [] as object[], emitter: null as EventEmitter | null }));
+const inDefaultHome = vi.hoisted(
+  () => (rows: object[]) => rows.map((row) => ({ home: 'default', ...row })),
+);
 vi.mock('../SupervisorService', async () => {
   const { EventEmitter } = await import('events');
   const emitter = new EventEmitter();
   sup.emitter = emitter;
   return {
-    supervisorService: Object.assign(emitter, { getSessions: () => sup.rows }),
+    supervisorService: Object.assign(emitter, { getSessions: () => inDefaultHome(sup.rows) }),
   };
 });
 
@@ -38,7 +41,7 @@ const task = (id: string, over: Partial<Row> = {}): Row => ({
   settingsGeneration: 0,
   ...over,
 });
-const listed = (rows: unknown[]) => sup.emitter!.emit('sessions', rows);
+const listed = (rows: object[]) => sup.emitter!.emit('sessions', inDefaultHome(rows));
 const settle = () => new Promise<void>((resolve) => setImmediate(resolve));
 
 beforeEach(() => {

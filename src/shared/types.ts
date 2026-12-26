@@ -136,6 +136,9 @@ export interface Task {
   jobId: string | null;
   /** Claude session UUID of that job; used for `--bg --resume` re-dispatches. */
   sessionId: string | null;
+  /** The account (shared/accounts) the task's job and conversation are in, where
+   *  they stay; null while it has neither, nor a copy of one to begin with. */
+  sessionHome: string | null;
   /** Set when Dash or the supervisor stopped the session (archive, idle stop). */
   sessionStoppedAt: string | null;
   archivedAt: string | null;
@@ -218,6 +221,8 @@ export type CreateTaskOptions = {
   parentTaskId?: string | null;
   /** Its first session starts as a copy of the conversation of the main task it goes under. */
   copyConversation?: boolean;
+  /** The account the task runs on, its own choice; left out, it inherits one. */
+  account?: string;
 } & (
   | { kind: 'worktree-new-branch'; baseRef: string; pushRemote: boolean }
   | { kind: 'worktree-existing'; branch: string; updateFromRemote?: boolean }
