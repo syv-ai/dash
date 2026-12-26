@@ -57,6 +57,7 @@ export { Form, FormControl } from './form';
 export { HoverCard } from './hover-card';
 export { Input } from './input';
 export { Kbd, Keys } from './kbd';
+export { EasedHeight, Fade } from './fade';
 export { Label } from './label';
 export { MessageScroller, MessageScrollerItem } from './message-scroller';
 export {

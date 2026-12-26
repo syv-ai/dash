@@ -1,4 +1,4 @@
-import { memo, useId, type ReactNode } from 'react';
+import { memo, useId, useState, type ReactNode } from 'react';
 import {
   Ban,
   Bot,
@@ -183,6 +183,18 @@ function CallMark({ state }: { state: CallState }) {
   );
 }
 
+/** What a call says of itself: another word or mark than it began with fades in. */
+function Changing({ now, children }: { now: string; children: ReactNode }) {
+  const [first] = useState(now);
+  const [hasChanged, setHasChanged] = useState(false);
+  if (now !== first && !hasChanged) setHasChanged(true);
+  return (
+    <span key={now} className={cn('flex', hasChanged && 'animate-fade-in')}>
+      {children}
+    </span>
+  );
+}
+
 /** A tool call on one line; what it was given and gave back unfold under it. */
 function Tool({
   row,
@@ -219,8 +231,12 @@ function Tool({
       }
       marks={
         <>
-          <LineStats add={add} del={del} />
-          <CallMark state={state} />
+          <Changing now={`${add} ${del}`}>
+            <LineStats add={add} del={del} />
+          </Changing>
+          <Changing now={state}>
+            <CallMark state={state} />
+          </Changing>
         </>
       }
     >
@@ -329,7 +345,7 @@ function Fold({
         </span>
         <DisclosureChevron />
       </div>
-      <CollapsibleContent lazy>
+      <CollapsibleContent lazy fades>
         <div className="flex flex-col gap-2 pt-1 pr-2 pb-3 pl-7.5">{children}</div>
       </CollapsibleContent>
     </Collapsible>

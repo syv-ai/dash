@@ -5,6 +5,7 @@ import { MarkdownLink, type MarkdownParts } from '@renderer/ui/blocks';
 import { pathsIn } from '@renderer/features/terminal';
 import { FileLink } from './FileLink';
 import { placeOf } from './filePlaces';
+import { Written } from './Written';
 
 /** A web address, without the punctuation of the sentence it ends. */
 const ADDRESS = /(https?:\/\/[^\s<>"']*[^\s<>"'.,;:!?)\]])/;
@@ -23,7 +24,8 @@ function withFiles(text: string, isGrowing: boolean): ReactNode[] {
     );
     at = endIndex;
   }
-  return [...parts, text.slice(at)];
+  // Its place in the list is its own while nothing is found before it, so the words go on in it.
+  return [...parts, <Written key="end" text={text.slice(at)} isGrowing={isGrowing} />];
 }
 
 /** Text as it was written, the web addresses and the files in it as links. */

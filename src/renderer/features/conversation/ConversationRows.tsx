@@ -60,15 +60,30 @@ export function ConversationRows({ rows, entries, days, ...session }: RowsProps)
   // Set while rendering, React's own way for state that follows a prop: a row must never be drawn under two keys.
   if (became.size > 0) setKeys(new Map([...keys, ...became]));
 
+  /** The last row there was as the view opened: one after it is new, one before it only read later. */
+  const [opened, setOpened] = useState(() => rows.at(-1)?.id);
+  const openedAt = rows.findIndex(({ id }) => id === opened);
+  // Taken back by a rewind, or another session's: what is there now is what it opens with.
+  if (opened !== undefined && openedAt < 0) setOpened(rows.at(-1)?.id);
+
   // One list: React keeps an element only under the same key of the same list.
   return [
-    ...rows.map((row) => {
+    ...rows.map((row, i) => {
       const key = keys.get(row.id) ?? row.id;
-      return <Row key={key} id={key} row={row} day={days.get(row.id)} {...session} />;
+      return (
+        <Row
+          key={key}
+          id={key}
+          row={row}
+          day={days.get(row.id)}
+          isNew={i > openedAt}
+          {...session}
+        />
+      );
     }),
     ...outline
       .filter((block) => block.isDrawn && !isRecorded(block))
-      .map((block) => <Row key={block.key} id={block.key} block={block} {...session} />),
+      .map((block) => <Row key={block.key} id={block.key} block={block} isNew {...session} />),
   ];
 }
 
@@ -78,21 +93,27 @@ interface RowProps extends Pick<RowsProps, 'taskId' | 'cwd' | 'isLive' | 'isAwak
   row?: ConversationRow;
   block?: LiveOutline;
   day?: string;
+  /** It came while the conversation was on screen, so it fades in. */
+  isNew: boolean;
 }
 
-function Row({ id, row: recorded, block, day, taskId, cwd, isLive, isAwake }: RowProps) {
+function Row({ id, row: recorded, block, day, isNew, taskId, cwd, isLive, isAwake }: RowProps) {
   const written = useLive((s) => block && liveOf(s, taskId).blocks.find((b) => b.id === block.id));
+  // The session's screen says that a turn runs a moment after the turn's first call is written, or
+  // even recorded: until it has, that call's turn is yet to be seen, not over.
+  const [awaitsTurn, setAwaitsTurn] = useState(!!block && !isLive);
+  if (awaitsTurn && isLive) setAwaitsTurn(false);
   const row = recorded ?? (written && rowOf(written));
   if (!row) return null;
   return (
-    <MessageScrollerItem messageId={id} data-row={row.kind} data-day={day}>
+    <MessageScrollerItem messageId={id} data-row={row.kind} data-day={day} isNew={isNew}>
       {day && <p className="type-caption pb-5 text-center">{day}</p>}
       <ConversationRowView
         row={row}
         taskId={taskId}
         cwd={cwd}
-        // A call that is still being written runs, whatever the session's screen says yet.
-        isLive={isLive || (!!block && !block.row)}
+        // A call that is still being written runs, whatever the screen says.
+        isLive={isLive || (!!block && !block.row) || (awaitsTurn && isAwake)}
         isAwake={isAwake || !!block}
         isGrowing={!!block}
       />

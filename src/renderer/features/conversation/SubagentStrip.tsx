@@ -2,6 +2,7 @@ import type { LiveAgent } from '@shared/live';
 import { runningTime } from '@shared/time';
 import { useNow } from '@renderer/platform';
 import { StatusDot } from '@renderer/ui/components';
+import { EasedHeight, Fade } from '@renderer/ui/primitives';
 import { formatTokens } from '@renderer/lib';
 import { liveOf, useLive } from './liveStore';
 
@@ -10,16 +11,18 @@ const TICK_MS = 1000;
 /** The subagents that run, under the message box as Claude Code lists them; one that ended leaves. */
 export function SubagentStrip({ taskId }: { taskId: string }) {
   const agents = useLive((s) => liveOf(s, taskId).agents);
-  if (agents.length === 0) return null;
   return (
-    <ul
-      aria-label="Subagents"
-      className="scrollbar-thin-hover -mt-2 mb-3 max-h-40 shrink-0 overflow-y-auto"
-    >
-      {agents.map((agent) => (
-        <Subagent key={agent.id} agent={agent} />
-      ))}
-    </ul>
+    <EasedHeight>
+      {agents.length > 0 && (
+        <Fade>
+          <ul aria-label="Subagents" className="scrollbar-thin-hover mb-3 max-h-40 overflow-y-auto">
+            {agents.map((agent) => (
+              <Subagent key={agent.id} agent={agent} />
+            ))}
+          </ul>
+        </Fade>
+      )}
+    </EasedHeight>
   );
 }
 

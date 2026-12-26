@@ -77,7 +77,7 @@ export function ConversationPane({ taskId, cwd }: { taskId: string; cwd: string 
   return (
     <div
       {...pane}
-      className={cn(pane.className, '@container/conversation relative flex h-full flex-col')}
+      className={cn(pane.className, 'conversation-pane relative flex h-full flex-col')}
     >
       <FolderContext value={cwd}>
         <MessageScroller
@@ -121,8 +121,8 @@ export function ConversationPane({ taskId, cwd }: { taskId: string; cwd: string 
           )}
         </MessageScroller>
       </FolderContext>
-      <div ref={dock} className="scrollbar-thin-beside flex max-h-2/3 shrink-0 flex-col">
-        <div className="conversation-column flex min-h-0 flex-col">
+      <div ref={dock} className="scrollbar-thin-beside shrink-0">
+        <div className="conversation-column">
           <Dock taskId={taskId} cwd={cwd} />
           <SubagentStrip taskId={taskId} />
         </div>

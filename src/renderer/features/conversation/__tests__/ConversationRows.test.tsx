@@ -28,7 +28,7 @@ const claude = (id: string, text: string): ConversationEntry => ({
   ...entry(id),
   blocks: [{ kind: 'claude', text: { text, cut: 0 } }],
 });
-const rowsOf = (entries: ConversationEntry[]) => (
+const rowsOf = (entries: ConversationEntry[], life = { isLive: true, isAwake: true }) => (
   <MessageScroller label="Conversation" isGrowing={false} onJump={() => {}}>
     <ConversationRows
       taskId="t1"
@@ -36,8 +36,7 @@ const rowsOf = (entries: ConversationEntry[]) => (
       entries={entries}
       rows={toRows(entries, false)}
       days={new Map()}
-      isLive
-      isAwake
+      {...life}
     />
   </MessageScroller>
 );
@@ -64,6 +63,33 @@ it('shows the reply grow, and records it in the very element it grew in', () => 
   expect(said()).toEqual(['Hello you', 'And']);
   expect(document.querySelector('[data-message-id]')).toBe(row);
   expect(row.querySelector('p')).toBe(words);
+});
+
+it('brings in only what is new: not what it opened with, what is read later or what was seen written', () => {
+  const coming = () =>
+    [...document.querySelectorAll('[data-message-id].animate-row-in')].map((row) =>
+      row.textContent.replace(/\d\d:\d\d/, ''),
+    );
+  const old = [claude('e1', 'One'), claude('e2', 'Two')];
+  const { rerender } = render(rowsOf(old));
+  expect(coming()).toEqual([]);
+  rerender(rowsOf([claude('e0', 'Earlier'), ...old]));
+  expect(coming()).toEqual([]);
+  rerender(rowsOf([...old, claude('e3', 'Three')]));
+  expect(coming()).toEqual(['Three']);
+  take([block({ text: 'Four', row: 'e4' })]);
+  const written = [...document.querySelectorAll('[data-message-id]')].at(-1);
+  rerender(rowsOf([...old, claude('e3', 'Three'), claude('e4', 'Four')]));
+  expect(coming()).toEqual(['Three', 'Four']);
+  expect([...document.querySelectorAll('[data-message-id]')].at(-1)).toBe(written);
+});
+
+it('brings in what follows a rewind as new', () => {
+  const { rerender } = render(rowsOf([claude('e1', 'One'), claude('e2', 'Two')]));
+  rerender(rowsOf([claude('e1', 'One')]));
+  expect(document.querySelectorAll('.animate-row-in')).toHaveLength(0);
+  rerender(rowsOf([claude('e1', 'One'), claude('e3', 'Other')]));
+  expect(document.querySelectorAll('.animate-row-in')).toHaveLength(1);
 });
 
 it('finds a reply that was cut short in the row before the note of it', () => {
@@ -98,6 +124,28 @@ it('shows a tool call by the argument that names it, as it is written', () => {
   take([block({ kind: 'tool', name: 'Bash', callId: 'c1', text: '{"command":"npm te' })]);
   screen.getByText('npm te');
   screen.getByText('Running');
+});
+
+it('takes a call to run from before the screen says its turn does until that turn ends', () => {
+  const idle = { isLive: false, isAwake: true };
+  const call = { kind: 'tool', name: 'Bash', callId: 'c1' } as const;
+  const input = { title: 'npm test', command: null, text: { text: '', cut: 0 } };
+  const recorded: ConversationEntry[] = [{ ...entry('e1'), blocks: [{ ...call, input }] }];
+  const { rerender } = render(rowsOf([], idle));
+  take([block({ ...call, row: 'e1' })]);
+  screen.getByText('Running');
+  rerender(rowsOf(recorded, idle));
+  screen.getByText('Running');
+  rerender(rowsOf(recorded));
+  screen.getByText('Running');
+  rerender(rowsOf(recorded, idle));
+  screen.getByText('Stopped');
+});
+
+it('takes no call to run in a session that is gone', () => {
+  render(rowsOf([], { isLive: false, isAwake: false }));
+  take([block({ kind: 'tool', name: 'Bash', callId: 'c1', row: 'e1' })]);
+  screen.getByText('Stopped');
 });
 
 it('lists the subagents that run with their state, time and tokens', () => {

@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
+import type { Dock as DockState } from '@shared/dock';
 import { useRuntime } from '@renderer/state/runtime';
-import { Button, ErrorText } from '@renderer/ui/primitives';
+import { Button, EasedHeight, ErrorText, Fade } from '@renderer/ui/primitives';
 import { StatusDot } from '@renderer/ui/components';
 import { Composer } from './Composer';
 import { reopen, switchNow, useDocks } from './dockStore';
@@ -9,10 +10,31 @@ import { PanelView } from './PanelView';
 
 /**
  * The foot of a conversation, the one place to talk to its session: the message
- * box, or what Claude Code asks in its place.
+ * box, or what Claude Code asks in its place. One gives way to the other in a fade.
  */
 export function Dock({ taskId, cwd }: { taskId: string; cwd: string }) {
   const dock = useDocks((s) => s.docks[taskId]);
+  const kind = dock?.kind ?? 'starting';
+  return (
+    <>
+      <EasedHeight>
+        {dock?.kind === 'compose' && dock.busy && (
+          <Fade>
+            <Now taskId={taskId} promptComing={dock.promptComing} />
+          </Fade>
+        )}
+      </EasedHeight>
+      <EasedHeight>
+        {/* Another panel starts over: what was typed or ticked was for the last. */}
+        <Fade key={dock?.kind === 'panel' ? dock.rev : kind} className="conversation-cap">
+          <Foot taskId={taskId} cwd={cwd} dock={dock} />
+        </Fade>
+      </EasedHeight>
+    </>
+  );
+}
+
+function Foot({ taskId, cwd, dock }: { taskId: string; cwd: string; dock: DockState | undefined }) {
   switch (dock?.kind) {
     case undefined:
     case 'starting':
@@ -34,23 +56,9 @@ export function Dock({ taskId, cwd }: { taskId: string; cwd: string }) {
     case 'detached':
       return <Detached taskId={taskId} problem={dock.problem} />;
     case 'panel':
-      return (
-        // Another panel starts over: what was typed or ticked was for the last.
-        <PanelView
-          key={dock.rev}
-          taskId={taskId}
-          rev={dock.rev}
-          panel={dock.panel}
-          outcome={dock.outcome}
-        />
-      );
+      return <PanelView taskId={taskId} rev={dock.rev} panel={dock.panel} outcome={dock.outcome} />;
     case 'compose':
-      return (
-        <>
-          <Now taskId={taskId} busy={dock.busy} promptComing={dock.promptComing} />
-          <Composer taskId={taskId} cwd={cwd} busy={dock.busy} mode={dock.mode} />
-        </>
-      );
+      return <Composer taskId={taskId} cwd={cwd} busy={dock.busy} mode={dock.mode} />;
   }
 }
 
@@ -90,28 +98,19 @@ function Detached({ taskId, problem }: { taskId: string; problem: string | null 
 }
 
 /** What the turn does now, which the conversation shows only once it is done. */
-function Now({
-  taskId,
-  busy,
-  promptComing,
-}: {
-  taskId: string;
-  busy: boolean;
-  promptComing: boolean;
-}) {
+function Now({ taskId, promptComing }: { taskId: string; promptComing: boolean }) {
   const activity = useRuntime((s) => s.taskActivity[taskId]);
   const thinks = useLive((s) => isThinking(liveOf(s, taskId)));
-  if (!busy) return null;
   const doing = activity?.state === 'busy' ? activity.tool?.label : undefined;
+  const words = promptComing
+    ? 'Claude is about to ask you something'
+    : (doing ?? (thinks ? 'Thinking' : 'Working'));
   return (
-    <div className="flex items-center gap-2 pb-2">
+    <div className="relative flex items-center gap-2 pb-2">
       <StatusDot state={promptComing ? 'needs' : 'work'} />
-      <span className="type-caption truncate">
-        {promptComing
-          ? 'Claude is about to ask you something'
-          : (doing ?? (thinks ? 'Thinking' : 'Working'))}
-        …
-      </span>
+      <Fade key={words} className="min-w-0">
+        <span className="type-caption truncate">{words}…</span>
+      </Fade>
     </div>
   );
 }

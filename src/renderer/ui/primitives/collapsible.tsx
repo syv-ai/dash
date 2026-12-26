@@ -60,15 +60,18 @@ export function CollapsibleTrigger({
  * first toggle, so any transition belongs on a child, never on the content
  * (its `visibility` flip in `index.css` is a delay, which that leaves alone).
  * `className` styles the content, which clips: put padding on a child inside
- * it, so it folds to nothing.
+ * it, so it folds to nothing. `fades`, where what unfolds is much text: it comes
+ * and goes as the height does, rather than being cut off by its edge.
  */
 export function CollapsibleContent({
   className,
   lazy = false,
+  fades = false,
   children,
   ...props
 }: Omit<React.ComponentProps<typeof CollapsiblePrimitive.Content>, 'forceMount'> & {
   lazy?: boolean;
+  fades?: boolean;
 }) {
   const open = React.useContext(OpenContext);
   // Mounted once opened: adjusted during render, React's pattern for state
@@ -76,7 +79,7 @@ export function CollapsibleContent({
   const [opened, setOpened] = React.useState(open);
   if (open && !opened) setOpened(true);
   return (
-    <div className="collapse-grid">
+    <div className={cn('collapse-grid', fades && 'collapse-fades')}>
       <CollapsiblePrimitive.Content forceMount className={className} {...props}>
         {!lazy || opened ? children : null}
       </CollapsiblePrimitive.Content>

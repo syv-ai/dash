@@ -65,6 +65,7 @@ describe('Markdown', () => {
         ),
       );
     expect(shown(true)).toContain(code);
-    expect(shown(true)).toBe(shown(false));
+    // Its blocks fade in, and are the same ones.
+    expect(shown(true).replace(' markdown-writing', '')).toBe(shown(false));
   });
 });

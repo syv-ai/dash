@@ -6,6 +6,7 @@ import {
   useMessageScrollerScrollable,
 } from '@shadcn/react/message-scroller';
 import { cn } from '@renderer/lib';
+import { useOnResize } from '@renderer/ui/hooks';
 import { Button } from './button';
 import { focusRing, focusRingInset } from './styles';
 import { Tooltip } from './tooltip';
@@ -69,39 +70,70 @@ export function MessageScroller({
 
 const DOWN = new Set(['ArrowDown', 'End', 'PageDown', ' ']);
 
+/** How long after the pane's height moved, or a person did something, a scroll is still its doing. */
+const JUST_NOW_MS = 100;
+
 /**
- * What scrolls. Any wheel or scroll key lets go of the end, so one that goes on
- * down when there is no further to go (a trackpad's glide, Space on a row's
- * button) takes hold of it again: the next line written would go out of view.
+ * What scrolls. Only a person lets go of the end, by going up. The library takes
+ * two more things for that, and here they take hold of it again: a wheel or key
+ * that goes on down when there is no further to go (a trackpad's glide, Space on
+ * a row's button), and a row that comes in as the pane gets taller, for which the
+ * browser moves the scroll up.
  */
 function Viewport(props: Pick<React.ComponentProps<'div'>, 'aria-label' | 'children'>) {
   const { scrollToEnd } = useMessageScroller();
   const isAtEnd = !useMessageScrollerScrollable().end;
-  const stay = () => {
-    if (isAtEnd) scrollToEnd();
+  const isHeld = React.useRef(isAtEnd);
+  const resizedAt = React.useRef(-Infinity);
+  const wentAt = React.useRef(-Infinity);
+  const isPersons = () => performance.now() - wentAt.current < JUST_NOW_MS;
+  const ref = useOnResize<HTMLDivElement>(() => {
+    resizedAt.current = performance.now();
+    if (isHeld.current && !isPersons()) scrollToEnd();
+  });
+  React.useEffect(() => {
+    const isResizes = performance.now() - resizedAt.current < JUST_NOW_MS;
+    isHeld.current = isAtEnd || (isResizes && !isPersons());
+    if (!isAtEnd && isHeld.current) scrollToEnd();
+  }, [isAtEnd, scrollToEnd]);
+  const goes = (isDown: boolean) => {
+    if (!isDown) wentAt.current = performance.now();
+    else if (isAtEnd) scrollToEnd();
   };
   return (
     <Primitive.Viewport
+      ref={ref}
       className={cn(
         'scrollbar-thin-hover size-full overflow-y-auto data-pending-scroll:invisible',
+        // At its end the browser's own anchoring would hold a row in the middle as the pane gets
+        // narrower, which looks like a person scrolling up; anywhere else it is wanted.
+        isAtEnd && '[overflow-anchor:none]',
         focusRing,
         focusRingInset,
       )}
-      onWheel={(e) => e.deltaY >= 0 && stay()}
-      onKeyDown={(e) => DOWN.has(e.key) && stay()}
+      onWheel={(e) => goes(e.deltaY >= 0)}
+      onKeyDown={(e) => goes(DOWN.has(e.key))}
+      // A hand on the scrollbar, or selecting past the edge.
+      onPointerMove={(e) => e.buttons > 0 && goes(false)}
       {...props}
     />
   );
 }
 
 /**
- * One message, or a row of any other kind. shadcn's leaves one far from view
- * unpainted (`content-visibility`); here it is drawn, as each new one would be a
- * frame at a guessed height, and the end move with it. `messageId` stays the same
- * for as long as the row does.
+ * One message, or a row of any other kind; for one that `isNew` as it mounts,
+ * room is made as it fades in, and the scroller follows. shadcn's leaves one far
+ * from view unpainted (`content-visibility`); here it is drawn, as each new one
+ * would be a frame at a guessed height, and the end move with it. `messageId`
+ * stays the same for as long as the row does.
  */
-export function MessageScrollerItem(
-  props: Omit<React.ComponentProps<typeof Primitive.Item>, 'scrollAnchor'>,
-) {
-  return <Primitive.Item {...props} />;
+export function MessageScrollerItem({
+  isNew = false,
+  ...props
+}: Omit<React.ComponentProps<typeof Primitive.Item>, 'scrollAnchor' | 'className'> & {
+  isNew?: boolean;
+}) {
+  // As it came: a row on screen doesn't come again.
+  const [comes] = React.useState(isNew);
+  return <Primitive.Item className={comes ? 'animate-row-in' : undefined} {...props} />;
 }

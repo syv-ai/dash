@@ -168,10 +168,14 @@
      and rail as it opens or closes); a theme animation, so `motion-safe:`
      applies (`fadeIn` below). */
   --animate-fade-in: fadeIn var(--motion-calm) var(--ease-settle);
+  /* `animate-row-in`: a row added to a conversation that is on screen: room is
+     made for it as it fades in (`message-scroller`). */
+  --animate-row-in: rowIn var(--motion-calm) var(--ease-settle);
   /* A dialog's card arriving, and the scrim and card backing out (held at
      their last frame until the dialog unmounts). Theme animations, so they
      take variants (`data-[state=closed]:animate-fade-out`). */
   --animate-scale-in: scaleIn var(--motion-calm) var(--ease-settle);
+  --animate-popover-in: popoverIn var(--motion-calm) var(--ease-settle);
   --animate-fade-out: fadeOut var(--motion-calm) var(--ease-calm) forwards;
   --animate-scale-out: scaleOut var(--motion-calm) var(--ease-calm) forwards;
   /* `animate-skeleton`: a placeholder's slow pulse while its content loads
@@ -474,6 +478,15 @@
     margin-top: 0.45em;
   }
 }
+/* A text that is being written: each block, and each line of a list or a table,
+   fades in as it begins. The words that go on in one are `Written`'s. */
+@utility markdown-writing {
+  & > *,
+  & li,
+  & tr {
+    animation: var(--animate-fade-in);
+  }
+}
 @utility markdown-list {
   padding-left: 1.7em;
   & > li + li {
@@ -500,6 +513,9 @@
    its right, which takes from the left one where the pane has no room for both.
    A pane narrower still (the editor open beside it) has no such margin, and a
    time stands over its message. */
+@utility conversation-pane {
+  container: conversation / size;
+}
 @utility conversation-column {
   width: 100%;
   max-width: 816px;
@@ -508,6 +524,10 @@
   @container conversation (width < 480px) {
     padding-inline: 16px;
   }
+}
+/* What takes the message box's place, at most this much of the pane. */
+@utility conversation-cap {
+  max-height: 66cqh;
 }
 @utility conversation-time {
   position: absolute;
@@ -1001,6 +1021,20 @@ html {
 
 /* ── Animations ───────────────────────────────────────────── */
 
+/* To its height as it is by then, since a reply goes on growing meanwhile. Only
+   the height is clipped: a message's time hangs beside it. */
+@keyframes rowIn {
+  from {
+    opacity: 0;
+    height: 0;
+    margin-top: 0;
+    overflow-y: clip;
+  }
+  to {
+    height: calc-size(auto, size);
+    overflow-y: clip;
+  }
+}
 @keyframes fadeIn {
   from {
     opacity: 0;
@@ -1045,6 +1079,15 @@ html {
 .collapse-grid > * {
   overflow: hidden;
 }
+.collapse-fades {
+  opacity: 0;
+  transition:
+    height var(--motion-calm) var(--ease-settle),
+    opacity var(--motion-calm) var(--ease-settle);
+}
+.collapse-fades:has(> [data-state='open']) {
+  opacity: 1;
+}
 /* Shut, the content stays mounted but out of the Tab order and the
    accessibility tree: hidden once the fold has closed, shown at once as it
    opens. */
@@ -1088,9 +1131,6 @@ html {
     opacity: 1;
     transform: translateY(0) scale(1);
   }
-}
-.animate-popover-in {
-  animation: popoverIn var(--motion-calm) var(--ease-settle);
 }
 
 @keyframes fadeOut {

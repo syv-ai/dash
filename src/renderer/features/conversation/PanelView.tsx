@@ -3,7 +3,7 @@ import type { AnswerOutcome, PanelAction } from '@shared/dock';
 import { hintedChords, isKeyed, takesNote, type Panel } from '@shared/panel';
 import { CheckboxField, OptionButton, StatusDot } from '@renderer/ui/components';
 import { useSettledKeys } from '@renderer/ui/hooks';
-import { Button, Textarea } from '@renderer/ui/primitives';
+import { Button, Fade, Textarea } from '@renderer/ui/primitives';
 import { actOn, useDocks } from './dockStore';
 import { HintButtons } from './HintButtons';
 import { CHOSEN, focusDock, TAKES_KEYS } from './dockFocus';
@@ -58,7 +58,7 @@ export function PanelView({
     <section
       ref={section}
       aria-label="Claude Code asks"
-      className="scrollbar-thin-hover mb-4 flex min-h-0 flex-col gap-3 overflow-y-auto rounded-xl border border-line bg-raised px-4 py-3"
+      className="scrollbar-thin-hover relative mb-4 flex min-h-0 flex-col gap-3 overflow-y-auto rounded-xl border border-line bg-raised px-4 py-3"
     >
       <header className="flex items-center gap-2">
         <StatusDot state="needs" />
@@ -84,9 +84,11 @@ export function PanelView({
         </>
       )}
       {showsOutcome && (
-        <p role="status" className="type-caption shrink-0">
-          {OUTCOMES[outcome]}
-        </p>
+        <Fade key={outcome} className="shrink-0">
+          <p role="status" className="type-caption">
+            {OUTCOMES[outcome]}
+          </p>
+        </Fade>
       )}
       {hasDraft && <p className="type-caption">Your unsent message is kept.</p>}
     </section>

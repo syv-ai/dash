@@ -9,18 +9,31 @@ import { MessageScroller, MessageScrollerItem } from '../message-scroller';
 let view = 100;
 /** Each row's height, by its id. */
 let heights: Record<string, number> = {};
-let report = () => {};
+const observers = new Set<{ tell: () => void }>();
+/** What a layout tells whoever watches a size. */
+const report = () => observers.forEach(({ tell }) => tell());
 
 vi.stubGlobal(
   'ResizeObserver',
   class {
-    constructor(callback: () => void) {
-      const before = report;
-      report = () => (before(), callback());
+    private readonly targets = new Set<Element>();
+    readonly tell: () => void;
+    constructor(callback: (entries: { target: Element; contentRect: DOMRect }[]) => void) {
+      this.tell = () => {
+        const seen = [...this.targets].filter((target) => target.isConnected);
+        callback(seen.map((target) => ({ target, contentRect: target.getBoundingClientRect() })));
+      };
+      observers.add(this);
     }
-    observe() {}
-    unobserve() {}
-    disconnect() {}
+    observe(target: Element) {
+      this.targets.add(target);
+    }
+    unobserve(target: Element) {
+      this.targets.delete(target);
+    }
+    disconnect() {
+      this.targets.clear();
+    }
   },
 );
 
@@ -81,7 +94,6 @@ const fromEnd = () => total(pane()) - pane().scrollTop - view;
 beforeEach(() => {
   view = 100;
   heights = { a: 300, b: 300 };
-  report = () => {};
   layOut();
 });
 
@@ -131,6 +143,26 @@ it.each([
 it('stays at its end when what stands under it takes from its height', async () => {
   await open();
   view = 40;
+  await settle();
+  expect(fromEnd()).toBe(0);
+});
+
+it('keeps hold of the end when a row comes in as the pane gets taller', async () => {
+  view = 40;
+  await open();
+  // Past the time the library puts a scroll down to itself.
+  await act(() => new Promise((resolve) => setTimeout(resolve, 250)));
+  /** The browser moves the scroll up as the pane grows, and tells of it a frame later. */
+  const grow = (to: number) => {
+    view = to;
+    pane().scrollTop = total(pane()) - view;
+    report();
+  };
+  act(() => grow(100));
+  heights.b = 350;
+  fireEvent.scroll(pane());
+  await settle();
+  heights.b = 400;
   await settle();
   expect(fromEnd()).toBe(0);
 });

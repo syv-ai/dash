@@ -99,6 +99,9 @@ Motion is calm: use the motion tokens, never ad-hoc durations (`index.css`, mirr
 
 - `animate-nudge`, on `calm`, the one shake: a row a few px each way and back, for a key that has nothing to act on (Go to…'s greyed place; `CommandItem`'s `nudge`).
 
+- What comes, goes or gives way to something else in one place is a `Fade` in an `EasedHeight` (`ui/primitives/fade`): it fades in, a still of what left fades out where it stood, and the height eases to the content, which is laid out once and never slides. A conversation's dock is made of them.
+- A row added to a conversation on screen takes `animate-row-in` (`MessageScrollerItem`'s `isNew`): its height opens as it fades in. What the conversation opens with, and earlier messages, are simply there. A reply being written fades in by opacity alone, block by block (`markdown-writing`) and piece by piece (`Written`), since a height eased for every line would lay the conversation out at each frame.
+
 No bounce, small distances, and the editor's code never slides sideways. Every motion skips under reduced motion. The token-timed ones do through the tokens, and `animate-spin` and `animate-pulse` through one rule in `index.css`, so neither needs `motion-safe:`.
 
 ## What's-new scenes

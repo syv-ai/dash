@@ -1,4 +1,4 @@
-import { memo, useMemo, type ComponentType, type ReactNode } from 'react';
+import { memo, useMemo, useState, type ComponentType, type ReactNode } from 'react';
 import { marked, type Token, type Tokens } from 'marked';
 import { cn } from '@renderer/lib';
 import { CheckboxMark, Code, TextLink } from '@renderer/ui/primitives';
@@ -85,8 +85,10 @@ export const Markdown = memo(function Markdown({
 }) {
   const tokens = useMemo(() => tokensOf(text), [text]);
   const style = { size, parts };
+  // Kept once it is whole: what still fades in goes on doing so.
+  const [wasGrowing] = useState(isGrowing);
   return (
-    <div className="markdown-flow min-w-0 wrap-break-word">
+    <div className={cn('markdown-flow min-w-0 wrap-break-word', wasGrowing && 'markdown-writing')}>
       {tokens ? blocks(tokens, style, isGrowing) : <p className="whitespace-pre-wrap">{text}</p>}
     </div>
   );

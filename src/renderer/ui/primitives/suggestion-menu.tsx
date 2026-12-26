@@ -54,6 +54,10 @@ export function SuggestionMenu({
   const id = React.useId();
   const optionId = (i: number) => `${id}-${i}`;
   const shown = open && items.length > 0;
+  // While it fades out it says what it last said.
+  const [last, setLast] = React.useState({ items, label });
+  if (shown && (last.items !== items || last.label !== label)) setLast({ items, label });
+  const says = shown ? { items, label } : last;
   const anchor = React.useRef<HTMLDivElement>(null);
   // Focus stays in the field, so nothing else scrolls to the row the keys moved to.
   React.useEffect(() => {
@@ -97,14 +101,14 @@ export function SuggestionMenu({
           anchor.current?.querySelector<HTMLElement>('textarea, input')?.focus();
         }}
         className={cn(
-          'p-1.5',
+          'p-1.5 data-[state=closed]:pointer-events-none data-[state=closed]:animate-fade-out',
           size === 'field' ? 'w-(--radix-popover-trigger-width)' : 'min-w-48 max-w-72',
         )}
       >
-        {label && <div className={menuLabel}>{label}</div>}
+        {says.label && <div className={menuLabel}>{says.label}</div>}
         <div className="scrollbar-thin-hover max-h-[min(20rem,calc(var(--radix-popover-content-available-height)-3rem))] overflow-y-auto">
-          <div role="listbox" id={id} aria-label={label}>
-            {items.map((item, i) => (
+          <div role="listbox" id={id} aria-label={says.label}>
+            {says.items.map((item, i) => (
               <div
                 key={item.value}
                 id={optionId(i)}
