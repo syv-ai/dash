@@ -126,16 +126,17 @@ describe('a home of its own folder', () => {
       home.projectsDir(),
       home.projectDir('/repo'),
       home.jobsDir(),
-    ]).toEqual(
-      [
-        '/srv/second',
+    ]).toEqual([
+      // As it was given: only what is joined to it is spelled the platform's way.
+      '/srv/second',
+      ...[
         '/srv/second/.claude.json',
         '/srv/second/settings.json',
         '/srv/second/projects',
         '/srv/second/projects/-repo',
         '/srv/second/jobs',
       ].map(path.normalize),
-    );
+    ]);
   });
 
   it('gives its folder to what starts there; the default home only one Dash was given', () => {
