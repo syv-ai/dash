@@ -113,6 +113,30 @@ describe('the reply', () => {
     expect(passed).toEqual(chunks.filter((c) => typeof c !== 'function'));
   });
 
+  it('gives up a response in a shape it does not know, and passes it on untouched', async () => {
+    const unknown = {
+      get kind(): string {
+        throw new Error('unknown');
+      },
+    };
+    const chunks = [text('One '), unknown, text('two')];
+    const passed = await respond([...chunks, settled, () => expect(held()).toEqual([])]);
+    expect(passed).toHaveLength(3);
+
+    await respond([text('Next'), settled, () => expect(held()).toEqual([['text', 'Next', null]])]);
+  });
+
+  it('lets a line it cannot read into the transcript, and has Dash read the file', async () => {
+    const before = () => (dash.posts.at(-1) as unknown as { recorded: number }).recorded;
+    for (const message of [{ content: null }, {}, null]) {
+      await settled();
+      const was = before();
+      await expect(append('response', 'r1', message)).resolves.toEqual({});
+      await settled();
+      expect(before()).toBeGreaterThan(was);
+    }
+  });
+
   it('never waits for a Dash that does not answer', async () => {
     dash.answer = () => new Promise(() => {});
     const chunks = [text('a'), text('b'), text('c')];

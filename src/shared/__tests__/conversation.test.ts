@@ -4,6 +4,7 @@ import {
   type ConversationBlock,
   type ConversationEntry,
   type ConversationRow,
+  type TaskState,
 } from '../conversation';
 
 const whole = (text: string) => ({ text, cut: 0 });
@@ -15,12 +16,18 @@ const call = (callId: string): ConversationBlock => ({
   name: 'Bash',
   input: { title: callId, command: null, text: whole(callId) },
 });
-const result = (callId: string): ConversationBlock => ({
+const result = (callId: string, taskId: string | null = null): ConversationBlock => ({
   kind: 'result',
   callId,
   outcome: 'done',
   output: whole(`${callId} ran`),
   patches: [],
+  taskId,
+});
+const task = (taskId: string, state: TaskState): ConversationBlock => ({
+  kind: 'task',
+  taskId,
+  state,
 });
 const entry = (
   id: string,
@@ -35,6 +42,41 @@ const says = (row: ConversationRow) =>
     : row.kind === 'notice'
       ? row.text
       : row.text.text;
+
+describe('a background task', () => {
+  const launch = [entry('1', null, call('a')), entry('2', '1', result('a', 'task1'))];
+  const stands = (...after: ConversationEntry[]) =>
+    toRows([...launch, ...after], false).flatMap((row) => (row.kind === 'tool' ? [row.task] : []));
+
+  it('runs from its launch, whatever is said meanwhile, until its end is told', () => {
+    expect(stands()).toEqual(['running']);
+    const said = entry('3', '2', claude('It runs.'));
+    expect(stands(said)).toEqual(['running']);
+    expect(stands(said, entry('4', '3', task('task2', 'done')))).toEqual(['running']);
+    expect(stands(said, entry('4', '3', task('task1', 'failed')))).toEqual(['failed']);
+  });
+
+  it('stands as last told: started again after its end, or ended more than once', () => {
+    const done = entry('3', '2', task('task1', 'done'));
+    const again = entry('4', '3', task('task1', 'running'));
+    expect(stands(done, again)).toEqual(['running']);
+    expect(stands(done, again, entry('5', '4', task('task1', 'stopped')))).toEqual(['stopped']);
+    expect(stands(done, entry('4', '3', task('task1', 'done')))).toEqual(['done']);
+  });
+
+  it('has ended though a rewind took back the word of it', () => {
+    expect(stands(entry('3', '2', task('task1', 'done')), entry('4', '2', you('instead')))).toEqual(
+      ['done'],
+    );
+  });
+
+  it('draws nothing of its own, its launch read or not', () => {
+    expect(toRows([entry('9', '8', task('task1', 'done'))], true)).toEqual([]);
+    expect(toRows([entry('1', null, call('b')), entry('2', '1', result('b'))], false)).toEqual([
+      expect.objectContaining({ callId: 'b', task: null }),
+    ]);
+  });
+});
 
 describe('toRows', () => {
   it('puts a result with its call, and leaves a call without one running', () => {

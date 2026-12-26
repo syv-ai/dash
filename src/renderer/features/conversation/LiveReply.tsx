@@ -47,6 +47,7 @@ const LiveRow = memo(function LiveRow({ block, taskId, cwd, isLive }: LiveRowPro
       taskId={taskId}
       cwd={cwd}
       isLive={isLive || !block.row}
+      isAwake
       isGrowing
     />
   );

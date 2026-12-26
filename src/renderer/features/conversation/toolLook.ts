@@ -1,4 +1,4 @@
-import type { CallOutcome, ConversationRow, FilePatch } from '@shared/conversation';
+import type { CallOutcome, ConversationRow, FilePatch, TaskState } from '@shared/conversation';
 import { tildePath } from '@renderer/lib';
 
 /** `mcp__github__create_issue` as "github: create issue"; Claude Code's own tools by their names. */
@@ -21,12 +21,23 @@ export function lineCounts(patches: readonly FilePatch[]): { add: number; del: n
 }
 
 /** How a call stands: `stopped` where it ended with no result, cut off by an interrupt or its session's end. */
-export type CallState = CallOutcome | 'running' | 'stopped';
+export type CallState = CallOutcome | TaskState;
+
+/** What a session does: `isLive` in a turn, `isAwake` while there is one at all, which its background tasks end with. */
+export interface SessionLife {
+  isLive: boolean;
+  isAwake: boolean;
+}
 
 export function callState(
-  { result, isOver }: Pick<Extract<ConversationRow, { kind: 'tool' }>, 'result' | 'isOver'>,
-  isLive: boolean,
+  {
+    result,
+    isOver,
+    task,
+  }: Pick<Extract<ConversationRow, { kind: 'tool' }>, 'result' | 'isOver' | 'task'>,
+  { isLive, isAwake }: SessionLife,
 ): CallState {
+  if (task) return task === 'running' && !isAwake ? 'stopped' : task;
   if (result) return result.outcome;
   return isLive && !isOver ? 'running' : 'stopped';
 }

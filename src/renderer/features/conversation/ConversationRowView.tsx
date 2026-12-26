@@ -40,13 +40,15 @@ interface RowProps {
   cwd: string;
   /** Claude is in a turn, so a call with no result yet may still run. */
   isLive: boolean;
+  /** Its session is there, so what a call left running in the background still may. */
+  isAwake: boolean;
   /** Claude is still writing it. */
   isGrowing?: boolean;
 }
 
 /** One row. An entry never changes once written; a tool's row only gains its result, or ends without one. */
 export const ConversationRowView = memo(
-  function ConversationRowView({ row, taskId, cwd, isLive, isGrowing }: RowProps) {
+  function ConversationRowView({ row, taskId, cwd, isLive, isAwake, isGrowing }: RowProps) {
     switch (row.kind) {
       case 'you':
         return <You row={row} taskId={taskId} />;
@@ -60,7 +62,7 @@ export const ConversationRowView = memo(
           </Message>
         );
       case 'tool':
-        return <Tool row={row} cwd={cwd} isLive={isLive} />;
+        return <Tool row={row} cwd={cwd} state={callState(row, { isLive, isAwake })} />;
       case 'notice':
         return <Notice row={row} />;
       case 'output':
@@ -73,7 +75,7 @@ export const ConversationRowView = memo(
     a.row.id === b.row.id &&
     (a.row.kind !== 'tool' ||
       b.row.kind !== 'tool' ||
-      (a.row.result === b.row.result && callState(a.row, a.isLive) === callState(b.row, b.isLive))),
+      (a.row.result === b.row.result && callState(a.row, a) === callState(b.row, b))),
 );
 
 /** What someone said, its time in a column at the right that every message shares. */
@@ -168,7 +170,7 @@ function CallMark({ state }: { state: CallState }) {
 }
 
 /** A tool call on one line; what it was given and gave back unfold under it. */
-function Tool({ row, cwd, isLive }: { row: RowOf<'tool'>; cwd: string; isLive: boolean }) {
+function Tool({ row, cwd, state }: { row: RowOf<'tool'>; cwd: string; state: CallState }) {
   const { name, input, result } = row;
   const home = ipc().getHomeDir();
   const Icon = TOOL_ICONS[name] ?? Wrench;
@@ -185,7 +187,7 @@ function Tool({ row, cwd, isLive }: { row: RowOf<'tool'>; cwd: string; isLive: b
           <span className="min-w-0 truncate text-ink-3">{shownPath(input.title, cwd, home)}</span>
           <span className="ml-auto flex shrink-0 items-center gap-3">
             <LineStats add={add} del={del} />
-            <CallMark state={callState(row, isLive)} />
+            <CallMark state={state} />
           </span>
         </>
       }

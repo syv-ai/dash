@@ -46,6 +46,14 @@ function useIsLive(taskId: string): boolean {
   return busy ?? active;
 }
 
+/** Whether the task has a session: asleep or gone, it took its background tasks with it, and no line may say so. */
+function useIsAwake(taskId: string): boolean {
+  const dock = useDocks((s) => s.docks[taskId]?.kind);
+  const state = useRuntime((s) => s.taskActivity[taskId]?.state);
+  if (dock === undefined || dock === 'starting') return state !== undefined && state !== 'stopped';
+  return dock !== 'detached';
+}
+
 /** The conversation in a task's session, in place of its terminal. `cwd` is the task's folder, which paths are shown from. */
 export function ConversationPane({ taskId, cwd }: { taskId: string; cwd: string }) {
   const { page, error } = useConversation(taskId);
@@ -56,6 +64,7 @@ export function ConversationPane({ taskId, cwd }: { taskId: string; cwd: string 
 
   const days = useMemo(() => dayStarts(rows), [rows]);
   const isLive = useIsLive(taskId);
+  const isAwake = useIsAwake(taskId);
   const isWriting = useLive((s) => liveOf(s, taskId).blocks.length > 0);
 
   const { scroller, content, onScroll } = useFollowEnd(start);
@@ -98,7 +107,13 @@ export function ConversationPane({ taskId, cwd }: { taskId: string; cwd: string 
                   {days.get(row.id)}
                 </p>
               )}
-              <ConversationRowView row={row} taskId={taskId} cwd={cwd} isLive={isLive} />
+              <ConversationRowView
+                row={row}
+                taskId={taskId}
+                cwd={cwd}
+                isLive={isLive}
+                isAwake={isAwake}
+              />
             </Fragment>
           ))}
           {page !== undefined && (

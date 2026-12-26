@@ -6,6 +6,7 @@ import {
   type ConversationBlock,
   type ConversationEntry,
   type FilePatch,
+  type TaskState,
   type ToolInput,
 } from '@shared/conversation';
 
@@ -64,6 +65,16 @@ const shellEditSchema = z.looseObject({
     files: z.array(z.looseObject({ filePath: z.string(), hunks: hunksSchema })),
   }),
 });
+
+/** What a call that only started a background task reports: a subagent, a shell command. */
+const startedSchema = z.union([
+  z.looseObject({ status: z.literal('async_launched'), agentId: z.string() }),
+  z.looseObject({ backgroundTaskId: z.string() }),
+]);
+/** What a message to a subagent that had ended reports. */
+const resumedSchema = z.looseObject({ resumedAgentId: z.string() });
+/** What TaskStop reports. A shell command stopped by it is told of nowhere else. */
+const stoppedSchema = z.looseObject({ task_id: z.string(), task_type: z.string() });
 
 const textBlock = z.looseObject({ type: z.literal('text'), text: z.string() });
 const toolUseBlock = z.looseObject({
@@ -165,13 +176,19 @@ function userBlocks(line: Line): ConversationBlock[] {
       ? []
       : content.flatMap((block) => toolResultBlock.safeParse(block).data ?? []);
   if (results.length) {
-    return results.map((result) => ({
-      kind: 'result',
-      callId: result.tool_use_id,
-      outcome: outcomeOf(result.is_error ?? false, line.toolDenialKind),
-      output: cutText(withoutAnsi(plain(result.content ?? ''))),
-      patches: patchesOf(line.toolUseResult),
-    }));
+    return [
+      ...results.map(
+        (result): ConversationBlock => ({
+          kind: 'result',
+          callId: result.tool_use_id,
+          outcome: outcomeOf(result.is_error ?? false, line.toolDenialKind),
+          output: cutText(withoutAnsi(plain(result.content ?? ''))),
+          patches: patchesOf(line.toolUseResult),
+          taskId: startedTask(line.toolUseResult),
+        }),
+      ),
+      ...taskWord(line.toolUseResult),
+    ];
   }
   // What Claude Code tells Claude on its own; another agent's message is the exception.
   if (line.isMeta && line.origin?.kind !== 'peer') return [];
@@ -180,6 +197,20 @@ function userBlocks(line: Line): ConversationBlock[] {
 
 const outcomeOf = (isError: boolean, denial: string | undefined): CallOutcome =>
   denial === 'user-rejected' ? 'declined' : isError ? 'failed' : 'done';
+
+function startedTask(result: unknown): string | null {
+  const started = startedSchema.safeParse(result).data;
+  if (!started) return null;
+  return 'agentId' in started ? (started.agentId as string) : (started.backgroundTaskId as string);
+}
+
+/** What a call's result says of a task another call started. */
+function taskWord(result: unknown): ConversationBlock[] {
+  const resumed = resumedSchema.safeParse(result).data;
+  if (resumed) return [{ kind: 'task', taskId: resumed.resumedAgentId, state: 'running' }];
+  const stopped = stoppedSchema.safeParse(result).data;
+  return stopped ? [{ kind: 'task', taskId: stopped.task_id, state: 'stopped' }] : [];
+}
 
 function patchesOf(result: unknown): FilePatch[] {
   const patch = (file: string | null, hunks: z.output<typeof hunksSchema>): FilePatch => ({
@@ -198,6 +229,25 @@ function patchesOf(result: unknown): FilePatch[] {
 const tagged = (text: string, tag: string) =>
   new RegExp(`<${tag}>([\\s\\S]*?)</${tag}>`).exec(text)?.[1]?.trim();
 
+const TASK_ENDS: Record<string, TaskState> = { completed: 'done', failed: 'failed' };
+
+/**
+ * What a notification says of its tasks. One with no status tells of a task
+ * that runs: an event of it, or that it was started again. It may name several,
+ * and need not name the call; a task's id is always there.
+ */
+function notified(text: string): ConversationBlock[] {
+  // What follows is the task's own words, which may hold anything.
+  const head = text.split('<summary>')[0]!;
+  const status = tagged(head, 'status');
+  const state = status === undefined ? 'running' : (TASK_ENDS[status] ?? 'stopped');
+  return [...head.matchAll(/<task-id>([^<]*)<\/task-id>/g)].map(([, taskId]) => ({
+    kind: 'task',
+    taskId: taskId!,
+    state,
+  }));
+}
+
 /** A message to Claude: the person's, or one Dash, an agent or a background task sent. */
 function saidBlocks(
   content: Content,
@@ -211,7 +261,10 @@ function saidBlocks(
   if (text.startsWith('<task-notification>')) {
     const summary = tagged(text, 'summary') ?? 'A background task reported';
     const result = tagged(text, 'result');
-    return [{ kind: 'notice', text: summary, detail: result ? cutText(result) : null }];
+    return [
+      { kind: 'notice', text: summary, detail: result ? cutText(result) : null },
+      ...notified(text),
+    ];
   }
   if (text.startsWith('[Request interrupted')) {
     return [{ kind: 'notice', text: 'You interrupted Claude', detail: null }];

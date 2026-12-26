@@ -20,7 +20,7 @@ const whole = (text: string) => ({ text, cut: 0 });
 const show = (row: ConversationRow, isLive = false) =>
   render(
     <ClipboardWriteProvider value={h.write}>
-      <ConversationRowView row={row} taskId="t1" cwd="/repo" isLive={isLive} />
+      <ConversationRowView row={row} taskId="t1" cwd="/repo" isLive={isLive} isAwake />
     </ClipboardWriteProvider>,
   );
 
@@ -33,6 +33,7 @@ const bash = (command: string): ConversationRow => ({
   input: { title: command, command: whole(command), text: whole('') },
   result: null,
   isOver: false,
+  task: null,
 });
 
 beforeEach(() => {

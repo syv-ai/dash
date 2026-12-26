@@ -49,5 +49,6 @@ export function rowOf({ id, kind, name, callId, text }: LiveBlock): Conversation
     },
     result: null,
     isOver: false,
+    task: null,
   };
 }

@@ -90,13 +90,27 @@ function write(block, text, limit) {
   changed();
 }
 
+function begin() {
+  isStreaming = true;
+  blocks = blocks.filter((b) => b.row).slice(-RECORDED_KEPT);
+  // The prompt, or the results of the calls before.
+  noteRecorded();
+}
+
 function take(chunk) {
+  if (!isStreaming) return;
   if (chunk.kind === 'text') write(writing(chunk.index, 'text'), chunk.text, TEXT_LIMIT);
   if (chunk.kind === 'thinking') writing(chunk.index, 'thinking');
   if (chunk.kind === 'tool') {
     writing(chunk.index, 'tool', { name: chunk.name, callId: chunk.id });
   }
   if (chunk.kind === 'input') write(writing(chunk.index, 'tool'), chunk.json, ARGUMENTS_LIMIT);
+}
+
+function end({ stopReason }) {
+  isStreaming = false;
+  // Null is a response cut short, whose words the interrupt's note is about to claim.
+  if (stopReason !== null) dropUnrecorded();
 }
 
 function dropUnrecorded() {
@@ -130,6 +144,21 @@ function noteRow({ door, uuid, message }) {
   // The transcript shows no thinking.
   blocks = blocks.filter((b) => !(b.row && b.kind === 'thinking'));
   noteRecorded();
+}
+
+/**
+ * Every hook does Dash's own work through here. One that throws is dropped by
+ * Claude Code for the rest of the response, with a line about it, so a shape
+ * not known here costs only the live view: Dash reads whole lines from the file.
+ */
+function heed(work, ...given) {
+  try {
+    work(...given);
+  } catch {
+    isStreaming = false;
+    blocks = [];
+    noteRecorded();
+  }
 }
 
 const isRunning = ({ status }) => !['completed', 'failed', 'killed'].includes(status);
@@ -219,29 +248,20 @@ export const register = (on) => {
   // A subagent's own words are no part of the conversation: `agentId` is set on all of its events.
   on('turn.step', async function* ($, e, next) {
     const isMain = e.agentId === undefined;
-    if (isMain) {
-      isStreaming = true;
-      blocks = blocks.filter((b) => b.row).slice(-RECORDED_KEPT);
-      // The prompt, or the results of the calls before.
-      noteRecorded();
-    }
+    if (isMain) heed(begin);
     const stream = next(e);
     let step = await stream.next();
     while (!step.done) {
-      if (isMain) take(step.value);
+      if (isMain) heed(take, step.value);
       yield step.value;
       step = await stream.next();
     }
-    if (isMain) {
-      isStreaming = false;
-      // Null is a response cut short, whose words the interrupt's note is about to claim.
-      if (step.value.stopReason !== null) dropUnrecorded();
-    }
+    if (isMain) heed(end, step.value);
     return step.value;
   });
 
   on('session.append', { door: ['response', 'notice', 'note'] }, ($, e, next) => {
-    if (e.agentId === undefined) noteRow(e);
+    if (e.agentId === undefined) heed(noteRow, e);
     return next(e);
   });
 

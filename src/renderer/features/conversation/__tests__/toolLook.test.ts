@@ -23,9 +23,19 @@ it('counts the lines of every patch', () => {
 
 describe('callState', () => {
   it('runs only while the turn it is in does', () => {
-    const waiting = { result: null, isOver: false };
-    expect(callState(waiting, true)).toBe('running');
-    expect(callState(waiting, false)).toBe('stopped');
-    expect(callState({ result: null, isOver: true }, true)).toBe('stopped');
+    const waiting = { result: null, isOver: false, task: null };
+    const inTurn = { isLive: true, isAwake: true };
+    expect(callState(waiting, inTurn)).toBe('running');
+    expect(callState(waiting, { ...inTurn, isLive: false })).toBe('stopped');
+    expect(callState({ ...waiting, isOver: true }, inTurn)).toBe('stopped');
+  });
+
+  it('runs on in the background past its turn, but not past its session', () => {
+    const launched = { result: null, isOver: true, task: 'running' as const };
+    expect(callState(launched, { isLive: false, isAwake: true })).toBe('running');
+    expect(callState(launched, { isLive: false, isAwake: false })).toBe('stopped');
+    expect(callState({ ...launched, task: 'failed' }, { isLive: false, isAwake: false })).toBe(
+      'failed',
+    );
   });
 });
