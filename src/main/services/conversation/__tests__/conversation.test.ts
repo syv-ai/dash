@@ -112,3 +112,19 @@ it("goes on watching a transcript that moves to another worktree's folder", asyn
   }
   expect(session.noted.size).toBe(0);
 }, 20_000);
+
+it('hears of a write to the transcript from the file itself, which is there at once', async () => {
+  // Not the folder's own events, which come late or never where macOS is behind.
+  session.folders = [];
+  write(line(0));
+  const onChange = vi.fn();
+  const stop = watchConversation(task, onChange);
+  try {
+    // The watch starts with the event loop's next round.
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    fs.appendFileSync(session.file!, line(1));
+    await vi.waitFor(() => expect(onChange).toHaveBeenCalled(), { timeout: 2_000 });
+  } finally {
+    stop();
+  }
+});

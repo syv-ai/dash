@@ -1,5 +1,6 @@
 import * as fs from 'fs';
 import * as path from 'path';
+import { caught } from '@shared/caught';
 import type { ConversationEntry, ConversationPage, ConversationRange } from '@shared/conversation';
 import type { StoredTask } from '@shared/types';
 import { isMissing, sessionTranscriptPath, taskTranscriptFolders } from '@main/services/claude';
@@ -103,17 +104,56 @@ async function readBack(handle: fs.promises.FileHandle, to: number): Promise<Str
   return { entries, start: 0, end };
 }
 
+/**
+ * Calls `onWrite` when `file` is written; null where it isn't there to watch.
+ * Where a folder's events come through a service of macOS that can be seconds
+ * late or drop them, a file's come from the kernel at once.
+ */
+function watchFile(file: string | null, onWrite: () => void): (() => void) | null {
+  if (!file) return null;
+  let timer: NodeJS.Timeout | undefined;
+  try {
+    const watcher = fs.watch(file, () => {
+      clearTimeout(timer);
+      timer = setTimeout(onWrite, DEBOUNCE_MS);
+    });
+    watcher.on('error', (err) => caught('conversation.watchFile', err));
+    return () => {
+      clearTimeout(timer);
+      watcher.close();
+    };
+  } catch (err) {
+    // Not written yet: its folder tells once it is.
+    if (!isMissing(err)) caught('conversation.watchFile', err);
+    return null;
+  }
+}
+
 /** Calls `onChange` when a transcript of the task's sessions is written, moves, or a new one starts. */
 export function watchConversation(task: StoredTask, onChange: () => void): () => void {
-  const watch = () =>
-    taskTranscriptFolders(task).map((dir) =>
+  const watch = () => {
+    let file = sessionTranscriptPath(task);
+    let closeFile = watchFile(file, onChange);
+    /** The folder has another transcript, or the first. */
+    const changed = () => {
+      const now = sessionTranscriptPath(task);
+      if (now !== file || !closeFile) {
+        closeFile?.();
+        file = now;
+        closeFile = watchFile(file, onChange);
+      }
+      onChange();
+    };
+    const folders = taskTranscriptFolders(task).map((dir) =>
       watchFolder(dir, {
         debounceMs: DEBOUNCE_MS,
-        onChange,
+        onChange: changed,
         // A subagent's transcript, in its session's own folder, is no part of it.
         ignore: (file) => path.dirname(file) !== '.' || !file.endsWith('.jsonl'),
       }),
     );
+    return [...folders, () => closeFile?.()];
+  };
   let closers = watch();
   const close = () => closers.forEach((stop) => stop());
   // A session that enters another worktree takes its transcript to that folder's.
