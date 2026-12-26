@@ -3,6 +3,7 @@ import type { Task } from '@shared/types';
 import { runInit } from '@renderer/platform';
 import { useProjects } from '@renderer/state/projects';
 import { useEditors, useEditorTabs, useListFold } from '@renderer/features/editor';
+import { useReviewModes } from '@renderer/features/review';
 import { useSettings } from '@renderer/state/settings';
 import { SIDEBAR_GUTTER_PX } from '@renderer/features/inspector';
 import { RAIL_PX } from '@renderer/ui/components';
@@ -817,6 +818,39 @@ describe('across runs', () => {
       launch();
       expect(shown().inspector).toBeCloseTo(px(30), 5);
     });
+  });
+});
+
+describe('the task sidebar at its least', () => {
+  /** Normal mode's five tabs as icons. */
+  const ICONS_PX = 180;
+  const review = (on: boolean) =>
+    useReviewModes.setState({ modes: { t1: on ? { provider: 'github', number: 4 } : null } });
+  beforeEach(() => layout.actions.setInspectorTabsPx(ICONS_PX));
+  afterEach(() => useReviewModes.setState({ modes: {} }));
+
+  it('goes down to 240 px', () => {
+    drag('inspector', 242);
+    expect(shown().inspector).toBeCloseTo(242, 5);
+    drag('inspector', 200);
+    expect(shown().inspector).toBeCloseTo(240, 5);
+  });
+
+  it('is 320 px in review mode, the width asked for back as it ends', () => {
+    drag('inspector', 250);
+    review(true);
+    expect(shown().inspector).toBeCloseTo(320, 5);
+    review(false);
+    expect(shown().inspector).toBeCloseTo(250, 5);
+  });
+
+  it("is each task's own, by its mode", () => {
+    drag('inspector', 250);
+    review(true);
+    select('t2');
+    expect(shown().inspector).toBeCloseTo(250, 5);
+    select('t1');
+    expect(shown().inspector).toBeCloseTo(320, 5);
   });
 });
 

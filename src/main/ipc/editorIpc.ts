@@ -1,4 +1,5 @@
 import { editorContract } from '@shared/ipc/contracts';
+import { release, watchFor } from '@main/utils/senderWatches';
 import { implement } from './implement';
 import type { WatchTopicDef } from './watchIpc';
 import {
@@ -12,6 +13,7 @@ import {
 } from '@main/services/git';
 import {
   blameFile,
+  htmlPages,
   listDirectory,
   locateFile,
   readAgainstBase,
@@ -29,6 +31,9 @@ export const treeWatch: WatchTopicDef<'tree'> = {
     return () => workingTreeWatcher.unwatch(cwd);
   },
 };
+
+/** A served page's hold, so that it ends with the window's page as a watch does. */
+const pageKey = (address: string) => `htmlPage:${address}`;
 
 export function registerEditorIpc(): void {
   implement(editorContract, {
@@ -51,6 +56,12 @@ export function registerEditorIpc(): void {
         ? listWorkingTree(args.cwd)
         : listCommitTree(args.cwd, args.source.hash),
     'editor:readImages': (_event, args) => readPreviewImages(args.cwd, args.paths),
+    'editor:servePage': (event, { html, version }) => {
+      const address = htmlPages.serve(html, version);
+      watchFor(event.sender, pageKey(address), () => () => htmlPages.drop(address));
+      return { address };
+    },
+    'editor:dropPage': (event, { address }) => release(event.sender, pageKey(address)),
     'editor:searchFiles': (_event, args) => searchFolderContents(args.cwd, args.query, args.paths),
     'editor:searchCommits': (_event, args) =>
       searchCommits(args.cwd, args.query, { range: args.range, changes: args.changes }),

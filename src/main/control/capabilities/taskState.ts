@@ -30,7 +30,10 @@ export interface TaskView {
   path: string;
   state: TaskApiState;
   detail?: string;
+  /** The main task it is under; null at the top level. */
   parentTaskId: string | null;
+  /** The task that created it; null for a person's. */
+  createdByTaskId: string | null;
   dashAccess: boolean;
   archived: boolean;
   createdAt: string;

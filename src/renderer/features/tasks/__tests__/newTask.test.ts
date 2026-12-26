@@ -32,7 +32,7 @@ beforeEach(() => {
 
 describe('openNewTask', () => {
   it("opening from a PR starts preparing its head in the project's folder", async () => {
-    await openNewTask('p', { pr, review: false });
+    await openNewTask('p', { fromPr: { pr, review: false } });
     expect(api['pr:prepareBranch']).toHaveBeenCalledWith({
       projectId: 'p',
       cwd: '/repo',

@@ -3,7 +3,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { execFile } from 'child_process';
 import { promisify } from 'util';
-import { claudeProjectDir } from './claudePaths';
+import type { ClaudeHome } from './claudePaths';
 import { caught } from '@shared/caught';
 import { IpcError } from '@main/utils/errors';
 import {
@@ -17,9 +17,9 @@ import { compareClaudeVersions, parseClaudeVersion } from '@main/claudeContract/
 const execFileAsync = promisify(execFile);
 
 /** Exact match only: a prefix match picks up sibling projects' transcripts (PR #117/#124). */
-function findClaudeProjectDir(cwd: string): string | null {
+function findClaudeProjectDir(home: ClaudeHome, cwd: string): string | null {
   try {
-    const pathBased = claudeProjectDir(cwd);
+    const pathBased = home.projectDir(cwd);
     return fs.existsSync(pathBased) ? pathBased : null;
   } catch (err) {
     caught('claudeCli.projectDir', err, "Claude Code's folder for the project was not checked");
@@ -43,15 +43,19 @@ export function pickLatestSessionId(
 }
 
 /**
- * The latest Claude session id for a cwd, for the first dispatch of a task
- * that has no Task.sessionId yet. Claude keys transcripts by the cwd a
+ * The latest Claude session id `home` has for a cwd, for the first dispatch of
+ * a task that has no Task.sessionId yet. Claude keys transcripts by the cwd a
  * session started in, so after a worktree move (Task.previousPath) the newest
  * file can be under either dir: both are searched.
  */
-export function findLatestSessionId(cwd: string, previousPath?: string | null): string | null {
+export function findLatestSessionId(
+  home: ClaudeHome,
+  cwd: string,
+  previousPath?: string | null,
+): string | null {
   const files: Array<{ name: string; mtimeMs: number }> = [];
   for (const dirCwd of previousPath ? [cwd, previousPath] : [cwd]) {
-    const projDir = findClaudeProjectDir(dirCwd);
+    const projDir = findClaudeProjectDir(home, dirCwd);
     if (!projDir) continue;
     try {
       for (const name of fs.readdirSync(projDir)) {

@@ -1,12 +1,13 @@
 import { describe, it, expect, vi, beforeEach, afterEach, type Mock } from 'vitest';
 import type { LeftBehind } from '@shared/systemHealth';
-import type { DeletedTask } from '@main/services/tasks';
+import type { CreateTaskRunOptions, DeletedTask } from '@main/services/tasks';
 import type { ActivityInfo } from '@shared/activity';
-import type { CreateTaskInput, LinkedItem, StoredTask, TaskPatch } from '@shared/types';
+import type { CreateTaskInput, LinkedItem, Project, StoredTask, TaskPatch } from '@shared/types';
 import { ControlError, createRegistry, type Registry } from '../../registry';
 import {
   fakeLookups,
   fakeMessageAddress,
+  liveIn,
   fakeMessageLog,
   fakeNoticeBoard,
   makeProject,
@@ -74,7 +75,13 @@ beforeEach(() => {
   ];
   tasks = [
     makeTask({ id: 'me', projectId: 'pA', dashAccess: true, name: 'Me' }),
-    makeTask({ id: 'child', projectId: 'pA', parentTaskId: 'me', name: 'Child' }),
+    makeTask({
+      id: 'child',
+      projectId: 'pA',
+      parentTaskId: 'me',
+      createdByTaskId: 'me',
+      name: 'Child',
+    }),
     makeTask({ id: 'sibling', projectId: 'pA', name: 'Sibling' }),
     makeTask({ id: 'old', projectId: 'pA', archivedAt: '2026-01-03T00:00:00.000Z' }),
     makeTask({ id: 'other', projectId: 'pB' }),
@@ -96,7 +103,7 @@ beforeEach(() => {
     getActivityTiming: vi.fn(() => ({})),
     getStatusLine: vi.fn(() => ({})),
     getUntrustedRoot: vi.fn((id: string) => untrusted[id]),
-    getLiveSessions: vi.fn(() => sessions),
+    getLiveSessions: vi.fn(() => liveIn(sessions)),
     messageAddress: vi.fn(fakeMessageAddress),
     createMirror: vi.fn(() => mirror),
     messages: fakeMessageLog(),
@@ -121,13 +128,13 @@ beforeEach(() => {
     currentBranch: vi.fn(async (): Promise<string | null> => 'live-head'),
     branchExists: vi.fn(async () => true),
     recheckTrust: vi.fn(async (id: string) => !untrusted[id]),
-    createTask: vi.fn(async (input: CreateTaskInput) => {
+    createTask: vi.fn(async (input: CreateTaskInput, opts: CreateTaskRunOptions) => {
       refuseAsTaskLifecycle({ extraArgs: input.extraArgs, addDirs: input.addDirs, env: input.env });
       const task = makeTask({
         id: 'new',
         projectId: input.projectId,
         name: input.name,
-        parentTaskId: input.parentTaskId ?? null,
+        createdByTaskId: opts.createdByTaskId ?? null,
       });
       tasks.push(task);
       return { task, session: 'started' as const };
@@ -236,7 +243,7 @@ const sources = (over: Partial<TaskViewSources> = {}): TaskViewSources => ({
   timing: {},
   statusLine: {},
   untrustedRoot: () => undefined,
-  sessions: new Map(),
+  liveSessionOf: () => undefined,
   messageAddress: fakeMessageAddress,
   ...over,
 });
@@ -273,7 +280,7 @@ describe('toTaskView', () => {
   it("gives a live session's socket as its message address, else null", () => {
     const withJob = makeTask({ id: 't', projectId: 'p', jobId: 'job-t' });
     const at = (s: Map<string, LiveSession>, task: StoredTask = withJob) =>
-      toTaskView(task, sources({ sessions: s })).messageAddress;
+      toTaskView(task, sources({ liveSessionOf: liveIn(s) })).messageAddress;
     expect(at(new Map([['job-t', live()]]))).toBe('uds:/tmp/cc-socks/7.sock');
     expect(at(new Map([['job-t', live(null)]]))).toBeNull();
     expect(at(new Map([['job-other', live()]]))).toBeNull();
@@ -283,10 +290,8 @@ describe('toTaskView', () => {
   it('reads a live session the monitor still calls stopped as idle, or working when it is busy', () => {
     const withJob = makeTask({ id: 't', projectId: 'p', jobId: 'job-t' });
     const state = (info: ActivityInfo | undefined, s: LiveSession) =>
-      toTaskView(
-        withJob,
-        sources({ activity: info ? { t: info } : {}, sessions: new Map([['job-t', s]]) }),
-      ).state;
+      toTaskView(withJob, sources({ activity: info ? { t: info } : {}, liveSessionOf: () => s }))
+        .state;
     expect(state({ state: 'stopped' }, live())).toBe('idle');
     expect(state(undefined, live())).toBe('idle');
     expect(state({ state: 'stopped' }, { ...live(), status: 'busy' })).toBe('working');
@@ -465,7 +470,7 @@ describe('tasks.wait', () => {
 });
 
 describe('tasks.create', () => {
-  it('from a task caller sets parentTaskId and maps new-branch onto a worktree', async () => {
+  it('from a task caller says which task asked and maps new-branch onto a worktree', async () => {
     const result = await registry.call(asTask('me'), 'tasks.create', {
       projectId: 'pA',
       name: 'Write README',
@@ -487,11 +492,13 @@ describe('tasks.create', () => {
         agent: null,
         env: undefined,
         denyInsteadOfPrompting: undefined,
-        parentTaskId: 'me',
       },
-      { startSession: true, source: 'api' },
+      { startSession: true, source: 'api', createdByTaskId: 'me' },
     );
-    expect(result).toMatchObject({ session: 'started', task: { id: 'new', parentTaskId: 'me' } });
+    expect(result).toMatchObject({
+      session: 'started',
+      task: { id: 'new', createdByTaskId: 'me' },
+    });
   });
 
   it("sends the project's context prompt as context and the API prompt as a one-shot", async () => {
@@ -564,13 +571,15 @@ describe('tasks.create', () => {
   });
 
   it("checks the agent against the task's --plugin-dir plugins too, or the project default's", async () => {
-    deps.listAgents.mockImplementation(async (_path: string, dirs: string[]) =>
+    deps.listAgents.mockImplementation(async (_project: Project, dirs: string[]) =>
       dirs.includes('/tw') ? [{ name: 'tw:lead', description: '', source: 'plugin' }] : [],
     );
     const create = (input: object) =>
       registry.call(orch, 'tasks.create', { projectId: 'pA', name: 'x', ...input });
     await create({ agent: 'tw:lead', extraArgs: '--plugin-dir /tw' });
-    expect(deps.listAgents).toHaveBeenLastCalledWith('/repos/pA', ['/tw']);
+    expect(deps.listAgents).toHaveBeenLastCalledWith(expect.objectContaining({ id: 'pA' }), [
+      '/tw',
+    ]);
     deps.taskDefaults.mockReturnValue({ extraArgs: '--plugin-dir=/tw' });
     await create({ agent: 'tw:lead' });
     expect(deps.createTask).toHaveBeenCalledTimes(2);
@@ -609,10 +618,25 @@ describe('tasks.create', () => {
     expect(deps.createTask.mock.calls[0]![0]).toMatchObject({ permissionMode: 'acceptEdits' });
   });
 
-  it('orchestrator-created tasks have no parent', async () => {
+  it("only an orchestrator names the main task with --under: a task's own goes under its own", async () => {
+    await registry.call(orch, 'tasks.create', { projectId: 'pA', name: 'x', under: 'me' });
+    expect(deps.createTask.mock.calls[0]![0]).toMatchObject({ parentTaskId: 'me' });
+    expect(
+      await status(
+        registry.call(asTask('me'), 'tasks.create', {
+          projectId: 'pA',
+          name: 'x',
+          under: 'sibling',
+        }),
+      ),
+    ).toBe(403);
+    expect(deps.createTask).toHaveBeenCalledTimes(1);
+  });
+
+  it('an outside orchestrator names no creating task', async () => {
     await registry.call(orch, 'tasks.create', { projectId: 'pB', name: 'x' });
+    expect(deps.createTask.mock.calls[0]![1]).toMatchObject({ createdByTaskId: null });
     expect(deps.createTask.mock.calls[0]![0]).toMatchObject({
-      parentTaskId: null,
       baseRef: 'origin/main', // none named: the project's default branch
     });
   });
@@ -807,6 +831,60 @@ describe('tasks.restart', () => {
   });
 });
 
+describe('who may see, steer, archive and delete a task under a main task', () => {
+  const OK = 'ok';
+  // `made`: created by `creator`, itself under `main`, so beside it there; `sibling` a person's.
+  beforeEach(() => {
+    const inA = (id: string, over: Partial<StoredTask> = {}) =>
+      makeTask({ id, projectId: 'pA', dashAccess: true, ...over });
+    tasks.length = 0;
+    tasks.push(
+      inA('main'),
+      inA('creator', { parentTaskId: 'main', createdByTaskId: 'main' }),
+      inA('sibling', { parentTaskId: 'main' }),
+      inA('made', { parentTaskId: 'main', createdByTaskId: 'creator' }),
+      makeTask({
+        id: ORCHESTRATOR_TASK_ID,
+        projectId: ORCHESTRATOR_PROJECT_ID,
+        dashAccess: true,
+      }),
+    );
+  });
+
+  it.each([
+    ["the main task's agent", asTask('main'), [OK, OK, OK, 403]],
+    ["the creating task's agent", asTask('creator'), [OK, OK, OK, 403]],
+    ["a sibling's agent", asTask('sibling'), [404, 404, 404, 403]],
+    ['its own agent', asTask('made'), [OK, 403, 403, 403]],
+    ["Dash's orchestrator", asTask(ORCHESTRATOR_TASK_ID), [OK, OK, OK, OK]],
+    ['an orchestrator outside Dash', orch, [OK, OK, OK, OK]],
+  ] as const)('%s: see, steer, archive, delete', async (_who, caller, expected) => {
+    const taskId = 'made';
+    const answers = [];
+    for (const [name, input] of [
+      ['tasks.get', { taskId }],
+      ['tasks.configure', { taskId, effort: 'low' }],
+      ['tasks.archive', { taskId }],
+      ['tasks.delete', { taskId }],
+    ] as const) {
+      answers.push(
+        await registry.call(caller, name, input).then(
+          () => OK,
+          (err: unknown) => (err as ControlError).status,
+        ),
+      );
+    }
+    expect(answers).toEqual(expected);
+  });
+
+  it('a task never sees the main task it is under, nor steers it', async () => {
+    for (const caller of ['creator', 'made'])
+      expect(await status(registry.call(asTask(caller), 'tasks.get', { taskId: 'main' }))).toBe(
+        404,
+      );
+  });
+});
+
 describe('protected tasks', () => {
   it('refuses every agent archiving or deleting one, naming the protection', async () => {
     tasks.find((t) => t.id === 'child')!.protected = true;
@@ -926,7 +1004,7 @@ describe('tasks.output', () => {
     expect(await registry.call(orch, 'tasks.output', { taskId: 'child', lines: 2 })).toEqual({
       text: 'two\nthree',
     });
-    expect(deps.readLogs).toHaveBeenCalledWith('job-c');
+    expect(deps.readLogs).toHaveBeenCalledWith(expect.objectContaining({ jobId: 'job-c' }));
     expect(mirror.write).toHaveBeenCalledWith('\x1b[2J\x1b[Hone');
     expect(mirror.toPlainText).toHaveBeenCalledWith(2);
     expect(mirror.dispose).toHaveBeenCalled();
@@ -1366,7 +1444,7 @@ describe('tasks.watch', () => {
     expect(ids(all.lines)).toEqual(['me', 'child', 'sibling', 'other']);
     expect(all.lines[0]).toEqual({
       event: 'task',
-      task: toTaskView(task('me'), sources({ activity, sessions })),
+      task: toTaskView(task('me'), sources({ activity, liveSessionOf: liveIn(sessions) })),
     });
     const mine = watch(asTask('me'));
     expect(ids(mine.lines)).toEqual(['me', 'child']);

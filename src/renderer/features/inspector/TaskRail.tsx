@@ -7,7 +7,7 @@ import { useChordKeys } from '@renderer/state/keyboard';
 import { SyncArrowsStacked, syncSentence } from '@renderer/features/git/views';
 import { Badge } from '@renderer/ui/primitives';
 import { IconButton, Rail, RailItem } from '@renderer/ui/components';
-import { levelCells } from '@renderer/features/usage';
+import { levelCells, showLimits, useTaskLimits } from '@renderer/features/usage';
 import { LevelReading } from '@renderer/features/usage/views';
 import { RAIL_SHOW, railParts, type RailShow, type RailTarget } from './rail';
 import { plural } from '@renderer/lib';
@@ -24,7 +24,7 @@ interface RailPrs {
 /**
  * The task sidebar collapsed: the usage levels (percent, coloured by use), ahead/behind
  * ("↑3" over "↓1"), the changes and the PRs (badged with the own PR's unresolved threads);
- * Details and the terminal at its foot. A click leads where `RAIL_SHOW` says.
+ * Details and the terminal at its foot. A click leads where `RAIL_SHOW` says, a limit's to Settings › Usage.
  */
 export function TaskRail({
   taskId,
@@ -43,13 +43,20 @@ export function TaskRail({
   onShow: (show: RailShow) => void;
 }) {
   const showSession = useSettings((s) => s.showUsageInline);
-  const showLimits = useSettings((s) => s.showRateLimits);
+  const hasLimits = useSettings((s) => s.showRateLimits);
   const toggleKeys = useChordKeys('task.toggleSidebar');
   const viewKeys = useViewKeys();
   const contextUsage = useRuntime((s) => s.contextUsage[taskId]);
-  const rateLimits = useRuntime((s) => s.shownLimits);
+  const { rateLimits, account } = useTaskLimits(taskId);
   const now = useMinuteClock();
-  const levels = levelCells({ contextUsage, rateLimits, showSession, showLimits, now });
+  const levels = levelCells({
+    contextUsage,
+    rateLimits,
+    account,
+    showSession,
+    showLimits: hasLimits,
+    now,
+  });
   const parts = railParts(status);
   const show = (target: RailTarget) => () => onShow(RAIL_SHOW[target]);
 
@@ -73,7 +80,12 @@ export function TaskRail({
       }
     >
       {levels.map((cell) => (
-        <RailItem key={cell.key} tooltip={cell.tooltip}>
+        <RailItem
+          key={cell.key}
+          tooltip={cell.tooltip}
+          aria-label={cell.pressName}
+          onClick={cell.pressName ? showLimits : undefined}
+        >
           <LevelReading cell={cell} />
           <span className="type-caption">{cell.label}</span>
         </RailItem>

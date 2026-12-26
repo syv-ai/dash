@@ -55,6 +55,7 @@ function report(
     detached,
     portsByPid,
     flagsProcesses: true,
+    unlistedHomes: 0,
   };
   return buildSystemReport({
     ...held,
@@ -73,6 +74,7 @@ describe('buildSystemReport', () => {
   it('gives the machine, Dash with every session, and each session heaviest first with what it started', () => {
     expect(report(rows)).toEqual({
       sampledAt: NOW,
+      unlistedHomes: 0,
       metric: 'footprint',
       machine: { totalBytes: 16_000, availableBytes: 4_000 },
       pressure: 'normal',
@@ -167,6 +169,7 @@ describe('a process left running', () => {
       detached: [],
       portsByPid: new Map(),
       flagsProcesses: true,
+      unlistedHomes: 0,
     };
     const { tasks } = sumMemory({ ...held, dashPids: [] });
     const got = withLeftRunning(tasks, held);
@@ -186,6 +189,7 @@ describe('a process left running', () => {
       detached: [],
       portsByPid: new Map(),
       flagsProcesses: false,
+      unlistedHomes: 0,
     };
     const { tasks } = sumMemory({ ...held, dashPids: [] });
     expect(withLeftRunning(tasks, held).flatMap((t) => t.leftRunning)).toEqual([]);
@@ -245,6 +249,7 @@ describe('what runs on its own', () => {
       ],
       portsByPid: new Map(),
       flagsProcesses: false,
+      unlistedHomes: 0,
     };
     const { tasks } = sumMemory({ ...held, dashPids: [] });
     expect(
@@ -291,6 +296,7 @@ describe("after Claude Code's supervisor came to hang under a task", () => {
       detached: [],
       portsByPid: new Map(),
       flagsProcesses: true,
+      unlistedHomes: 0,
       rows: tree,
       at: 0,
       metric: 'rss',

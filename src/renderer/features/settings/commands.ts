@@ -2,6 +2,12 @@ import type { Command } from '@renderer/state/keyboard';
 import { useUi } from '@renderer/state/ui';
 import { SETTINGS_TABS, type SettingsTab } from './tabs';
 
+/** What else a page is looked for as. */
+const KEYWORDS: Partial<Record<SettingsTab, readonly string[]>> = {
+  'claude-code': ['accounts'],
+  usage: ['rate limits', 'accounts'],
+};
+
 export const settingsCommands: readonly Command[] = [
   {
     id: 'app.settings',
@@ -19,6 +25,7 @@ export const settingsCommands: readonly Command[] = [
       id: `settings.${tab}`,
       label: `Settings: ${SETTINGS_TABS[tab]}`,
       category: 'Settings',
+      keywords: KEYWORDS[tab],
       run: () => useUi.getState().openSettings(tab),
     }),
   ),

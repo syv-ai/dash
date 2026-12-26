@@ -1,4 +1,4 @@
-import { app } from 'electron';
+import { app, session } from 'electron';
 import { bringToFront, isAppFocused, mainWindow } from '@main/utils/appWindow';
 import { createLinkOpener } from '@main/utils/linkOpener';
 import { realData } from '@main/utils/realData';
@@ -11,6 +11,8 @@ import { hasGit } from '@main/services/git';
 import {
   detectClaudeCli,
   redetectClaudeCli,
+  accountsService,
+  DEFAULT_HOME,
   folderTranscripts,
   hookEvents,
   hookServer,
@@ -48,7 +50,8 @@ import { languageServers } from '@main/lsp';
 import { wizardHost } from '@main/wizard';
 import { cleanupWizardsAtBoot, registerAllIpc } from '@main/ipc';
 import { linkOpenerDeps } from './linkOpenerDeps';
-import { createWindow } from './window';
+import { createWindow, DEV_URL } from './window';
+import { declarePageScheme, limitSession } from './pageLimits';
 import { launchPathSettled } from './boot';
 import { installAppMenu, setAppMenu } from './menu';
 import { installQuit } from './quit';
@@ -58,6 +61,8 @@ import { caught, caughtAs } from '@shared/caught';
 // The single-instance lock is taken in entry.ts, before this loads. Every
 // module is imported here, before `ready`, so none may touch the app at load;
 // the control API stays dynamic, as its load may fail and must not stop boot.
+
+declarePageScheme();
 
 /** Main's one door from a link to the OS, which re-classifies every request: IPC's and every window's. */
 const links = app
@@ -102,13 +107,16 @@ const booted = app.whenReady().then(async () => {
   // database after this build has run, so a schema change waits for consent.
   databaseService.initialize({
     hasGit,
-    transcriptsIn: folderTranscripts,
+    transcriptsIn: (folder) => folderTranscripts(DEFAULT_HOME, folder),
     watches: {
       syncMemoryWatches: (projects) => void memoryWatcher.sync(projects),
       syncGitPresenceWatches: (projects) => gitPresenceWatcher.sync(projects),
     },
     shared: ({ off: undefined, on: 'refuse', migrate: 'backup' } as const)[realData()],
   });
+
+  // Before anything asks for a task's or a project's Claude home.
+  accountsService.start();
 
   // Tasks' env values kept in plain text, encrypted once there is a keychain
   // (safeStorage needs the app ready).
@@ -124,9 +132,9 @@ const booted = app.whenReady().then(async () => {
     noteToolEnd: appLinkCreatedPrs,
     isHookTarget: (id) => taskSessionService.isHookTarget(id),
     usage: {
-      noteLimits: (taskId, sessionId, limits) =>
-        limitReadingsService.noteLimits(taskId, sessionId, limits),
-      noteLimitOver: () => usageLimitService.noteLimitOver(),
+      noteLimits: (taskId, sessionId, limits, apiMs) =>
+        limitReadingsService.noteLimits(taskId, sessionId, limits, apiMs),
+      noteLimitOver: (taskId) => usageLimitService.noteLimitOver(taskId),
       noteRateLimited: (ptyId, text) => usageLimitService.noteRateLimited(ptyId, text),
       limitNotice,
       logLimitEvent,
@@ -201,6 +209,9 @@ const booted = app.whenReady().then(async () => {
   // Keep each live worktree task's ports in step with its .dash/ports.json.
   portsConfigWatcher.start();
 
+  // Before the window, whose session it is.
+  await limitSession(session.defaultSession, DEV_URL);
+
   // The app menu, until the renderer pushes its command items.
   installAppMenu();
 
@@ -223,7 +234,7 @@ const booted = app.whenReady().then(async () => {
         (n, p) => n + databaseService.getTasks(p.id).filter((t) => !t.archivedAt).length,
         0,
       );
-      return { projects: open.length, openTasks };
+      return { projects: open.length, openTasks, accounts: accountsService.list().length };
     },
     isForeground: isAppFocused,
   });

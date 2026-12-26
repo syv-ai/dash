@@ -8,6 +8,8 @@ const m = vi.hoisted(() => ({
     redetectClaudeCli: vi.fn(),
     describeUnsupportedClaude: vi.fn(),
     MIN_CLAUDE_VERSION: '2.1.0',
+    appHome: () => 'home of the app',
+    homeOfProject: (id: string) => `home of ${id}`,
     readCommitAttribution: vi.fn(),
     readBypassAvailability: vi.fn(),
     listSlashCommands: vi.fn(),
@@ -16,8 +18,16 @@ const m = vi.hoisted(() => ({
 }));
 
 vi.mock('electron', () => ({ ipcMain: { handle: vi.fn(), on: vi.fn() } }));
-vi.mock('@main/db', () => ({ databaseService: { getProjectAt: m.getProjectAt } }));
+vi.mock('@main/db', () => ({
+  databaseService: {
+    getProjectAt: m.getProjectAt,
+    getTask: (id: string) => (id === 't' ? { id, path: '/wt/t' } : undefined),
+  },
+}));
 vi.mock('@main/services/claude', () => m.claude);
+vi.mock('@main/services/session', () => ({
+  startHomeOf: (task: { id: string }) => `home of task ${task.id}`,
+}));
 
 import { ipcMain } from 'electron';
 import { registerClaudeIpc } from '../claudeIpc';
@@ -71,32 +81,45 @@ describe('claude IPC', () => {
     expect(m.claude.readCommitAttribution).not.toHaveBeenCalled();
   });
 
-  it('claude:getAttribution delegates to readCommitAttribution', async () => {
+  it("claude:getAttribution reads the project's home, or without one the app's", async () => {
+    m.getProjectAt.mockReturnValue({ id: 'a', path: '/repos/a' });
     m.claude.readCommitAttribution.mockResolvedValue('Made by me');
     expect(await invoke('claude:getAttribution', '/repos/a')).toEqual({
       success: true,
       data: 'Made by me',
     });
-    expect(m.claude.readCommitAttribution).toHaveBeenCalledWith('/repos/a');
+    expect(m.claude.readCommitAttribution).toHaveBeenLastCalledWith('home of a', '/repos/a');
+    await invoke('claude:getAttribution');
+    expect(m.claude.readCommitAttribution).toHaveBeenLastCalledWith('home of the app', undefined);
   });
 
   it('claude:bypassAvailability rejects a malformed argument', async () => {
-    expect(await invoke('claude:bypassAvailability', '')).toMatchObject(VALIDATION);
+    for (const malformed of ['', {}, { projectPath: '' }]) {
+      expect(await invoke('claude:bypassAvailability', malformed)).toMatchObject(VALIDATION);
+    }
     expect(m.claude.readBypassAvailability).not.toHaveBeenCalled();
   });
 
-  it('claude:bypassAvailability delegates to readBypassAvailability', async () => {
+  it("claude:bypassAvailability reads the task's own home, or the project's for a new one", async () => {
     const availability = { available: true };
     m.claude.readBypassAvailability.mockResolvedValue(availability);
-    expect(await invoke('claude:bypassAvailability', '/repos/dash')).toEqual({
+    m.getProjectAt.mockReturnValue({ id: 'a', path: '/repos/a' });
+    expect(await invoke('claude:bypassAvailability', { taskId: 't' })).toEqual({
       success: true,
       data: availability,
     });
-    expect(m.claude.readBypassAvailability).toHaveBeenCalledWith('/repos/dash');
+    await invoke('claude:bypassAvailability', { projectPath: '/repos/a' });
+    expect(m.claude.readBypassAvailability.mock.calls).toEqual([
+      ['home of task t', '/wt/t'],
+      ['home of a', '/repos/a'],
+    ]);
+    expect(await invoke('claude:bypassAvailability', { taskId: 'gone' })).toMatchObject(NOT_FOUND);
   });
 
   it('claude:listSlashCommands and claude:listAgents answer only for a Dash project', async () => {
-    m.getProjectAt.mockImplementation((path: string) => (path === '/p' ? { path } : undefined));
+    m.getProjectAt.mockImplementation((path: string) =>
+      path === '/p' ? { id: 'p', path } : undefined,
+    );
     m.claude.listSlashCommands.mockResolvedValue([row]);
     m.claude.listAgents.mockResolvedValue([row]);
     expect(await invoke('claude:listSlashCommands', { projectPath: '/p' })).toEqual({
@@ -106,7 +129,7 @@ describe('claude IPC', () => {
     expect(
       await invoke('claude:listAgents', { projectPath: '/p', extraArgs: '--plugin-dir /x' }),
     ).toEqual({ success: true, data: [row] });
-    expect(m.claude.listAgents).toHaveBeenCalledWith('/p', ['/x']);
+    expect(m.claude.listAgents).toHaveBeenCalledWith('home of p', '/p', ['/x']);
     expect(await invoke('claude:listSlashCommands', { projectPath: '/other' })).toMatchObject(
       NOT_FOUND,
     );

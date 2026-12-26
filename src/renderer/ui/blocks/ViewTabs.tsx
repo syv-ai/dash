@@ -13,13 +13,28 @@ import {
 } from '@renderer/ui/components';
 import { firstFitting, useFittedDensity, useWheelTabSwitch } from '@renderer/ui/hooks';
 
-/** How the row gives way as it narrows: it drops the counts (they move into
- *  the tooltip). Its labels never truncate; the host keeps it at least as
- *  wide as `uncounted` (`onMinWidth`). */
-export type ViewTabsDensity = 'full' | 'uncounted';
-const measured = ['full', 'uncounted'] as const;
-export const fitViewTabs = (available: number, needs: readonly number[]): ViewTabsDensity =>
-  firstFitting(available, needs, measured) ?? 'uncounted';
+/** The steps the row gives way in as it narrows, widest first, every tab
+ *  alike. What a step leaves out moves into the tooltip; no name is ever cut
+ *  short. */
+const STEPS = ['full', 'uncounted', 'iconsCounted', 'icons'] as const;
+export type ViewTabsDensity = (typeof STEPS)[number];
+/** The steps of a row whose tabs have no icons. */
+const NAMED_STEPS = ['full', 'uncounted'] as const satisfies readonly ViewTabsDensity[];
+
+const SHOWS: Record<ViewTabsDensity, { named: boolean; counted: boolean }> = {
+  full: { named: true, counted: true },
+  uncounted: { named: true, counted: false },
+  iconsCounted: { named: false, counted: true },
+  icons: { named: false, counted: false },
+};
+
+/** The first of `steps` that fits, else the last: the host keeps the row at
+ *  least that wide (`onMinWidth`). */
+export const fitViewTabs = (
+  available: number,
+  needs: readonly number[],
+  steps: readonly ViewTabsDensity[] = STEPS,
+): ViewTabsDensity => firstFitting(available, needs, steps) ?? steps.at(-1)!;
 
 /**
  * The two looks. `folder`: case files (`FolderTab`) on the row's foot, the
@@ -41,26 +56,40 @@ const COUNT: Record<ViewTabsVariant, { tone: 'neutral' | 'bare'; className?: str
   pill: { tone: 'bare', className: 'px-0' },
 };
 
-function ViewTab({ variant, className, ...props }: TabProps & { variant: ViewTabsVariant }) {
+function ViewTab({
+  variant,
+  named,
+  ...props
+}: Omit<TabProps, 'className'> & { variant: ViewTabsVariant; named: boolean }) {
   return variant === 'folder' ? (
-    <FolderTab className={cn('max-w-none pr-3', className)} {...props} />
+    <FolderTab className={cn('max-w-none', named ? 'pr-3' : 'min-w-0 px-2')} {...props} />
   ) : (
-    <Tab look="pill" className={className} {...props} />
+    <Tab look="pill" className={named ? undefined : 'px-2'} {...props} />
   );
 }
 
 /** One view of a `ViewTabs`. */
 export type ViewTabsOption<T> = Pick<
   SegmentOption<T>,
-  'value' | 'label' | 'count' | 'countLabel' | 'shortcut'
+  'value' | 'label' | 'icon' | 'count' | 'countLabel' | 'shortcut'
 >;
 
-/** The label, with its count for screen readers while the badge is dropped. */
-function Label<T>({ opt, counted }: { opt: ViewTabsOption<T>; counted: boolean }) {
-  return (
+/** The label or its icon; what the step leaves out stays for screen readers. */
+function Label<T>({ opt, density }: { opt: ViewTabsOption<T>; density: ViewTabsDensity }) {
+  const { named, counted } = SHOWS[density];
+  const count = !counted && opt.count != null ? ` ${opt.count}` : null;
+  return named ? (
     <span className="whitespace-nowrap">
       {opt.label}
-      {!counted && opt.count != null && <span className="sr-only"> {opt.count}</span>}
+      {count && <span className="sr-only">{count}</span>}
+    </span>
+  ) : (
+    <span className="flex">
+      {opt.icon}
+      <span className="sr-only">
+        {opt.label}
+        {count}
+      </span>
     </span>
   );
 }
@@ -75,13 +104,65 @@ function countBadge<T>(opt: ViewTabsOption<T>, counted: boolean, variant: ViewTa
   ) : undefined;
 }
 
+/** The steps a row of `options` has: icons only where every one has its own. */
+const stepsOf = <T,>(options: readonly ViewTabsOption<T>[]): readonly ViewTabsDensity[] =>
+  options.every((o) => o.icon != null) ? STEPS : NAMED_STEPS;
+
+/** The tabs at `density`, laid out only to be measured. A tab measures the same
+ *  selected or not (its bold label's width is held, a closed folder keeps the
+ *  outline's sides), so a copy is never selected: switching never re-fits the row. */
+function MeasuredTabs<T extends string>({
+  variant,
+  options,
+  density,
+}: {
+  variant: ViewTabsVariant;
+  options: readonly ViewTabsOption<T>[];
+  density: ViewTabsDensity;
+}) {
+  const { named, counted } = SHOWS[density];
+  return (
+    <>
+      {options.map((opt) => (
+        <ViewTab
+          key={opt.value}
+          variant={variant}
+          named={named}
+          value={opt.value}
+          measuring
+          indicator={countBadge(opt, counted, variant)}
+        >
+          <Label opt={opt} density={density} />
+        </ViewTab>
+      ))}
+    </>
+  );
+}
+
+/** A `ViewTabs` at its last step, laid out only to be measured: what a host
+ *  fits something else beside (`TopRow`'s `startLeast`). */
+export function ViewTabsLeast<T extends string>({
+  variant,
+  options,
+}: {
+  variant: ViewTabsVariant;
+  options: readonly ViewTabsOption<T>[];
+}) {
+  return (
+    <div className={cn('flex gap-0.5', variant === 'folder' && FOLDER_INSET)}>
+      <MeasuredTabs variant={variant} options={options} density={stepsOf(options).at(-1)!} />
+    </div>
+  );
+}
+
 /**
  * A view switch (Files | History | Agent; Tasks | Projects) on `Tabs`: one
  * Tab stop, the arrow keys move focus and Enter or Space switches (a press
- * switches at once). None is selected while `value` names no option. Its
- * labels always read in full: it shrinks first in its row, dropping the
- * counts, never below its labels' width, which it reports through
- * `onMinWidth` so the host can keep that much room.
+ * switches at once). None is selected while `value` names no option. It
+ * shrinks first in its row, a step at a time: it drops the counts, then, where
+ * every option has an icon, the names. It never goes under its last step's
+ * width, which it reports through `onMinWidth` so the host can keep that much
+ * room.
  */
 export function ViewTabs<T extends string>({
   variant,
@@ -100,22 +181,25 @@ export function ViewTabs<T extends string>({
   /** A double click on the option that was already selected when the
    *  gesture began. */
   onReselect?: (v: T) => void;
-  /** The row's least width (its labels, and the folder's inset; no counts),
-   *  in px, once measured. */
+  /** The row's least width (its last step's, the folder's inset included), in
+   *  px, once measured. */
   onMinWidth?: (px: number) => void;
   className?: string;
   'aria-label'?: string;
 }) {
+  const steps = stepsOf(options);
   const { rootRef, sizerRef, density, needs } = useFittedDensity<ViewTabsDensity>(
-    fitViewTabs,
+    (available, widths) => fitViewTabs(available, widths, steps),
     'full',
-    options.length,
-    ([, least]) => {
+    `${steps.length} ${options.length}`,
+    (widths) => {
+      const least = widths.at(-1);
       if (least !== undefined) onMinWidth?.(least);
     },
   );
-  const [fullNeed, minNeed] = needs;
-  const counted = density !== 'uncounted';
+  const fullNeed = needs[0];
+  const minNeed = needs.at(-1);
+  const { named, counted } = SHOWS[density];
   // Whether the tab pressed first in the current click sequence was the
   // selected one: a double click reselects only then. Read on mousedown,
   // whose `detail` counts the clicks (a pointer event's is 0), before Radix
@@ -138,7 +222,7 @@ export function ViewTabs<T extends string>({
       }}
       aria-label={ariaLabel}
       // Shrinks ahead of the row's other items (by far the largest factor),
-      // from its full width down to its labels'.
+      // from its full width down to its last step's.
       className={cn(
         'relative flex shrink-1000 grow-0 basis-(--full-need) gap-0.5 min-w-(--min-need)',
         variant === 'folder' ? ['h-full items-end', FOLDER_INSET] : 'items-center',
@@ -157,11 +241,12 @@ export function ViewTabs<T extends string>({
         <PillTabIndicator active={value} />
       )}
       {options.map((opt) => {
-        const tip = segmentTip(opt, counted);
+        const tip = segmentTip(opt, counted) ?? (named ? undefined : opt.label);
         return (
           <Tooltip key={opt.value} content={tip}>
             <ViewTab
               variant={variant}
+              named={named}
               value={opt.value}
               indicator={countBadge(opt, counted, variant)}
               onMouseDown={(e) => {
@@ -174,32 +259,17 @@ export function ViewTabs<T extends string>({
                 })
               }
             >
-              <Label opt={opt} counted={counted} />
+              <Label opt={opt} density={density} />
             </ViewTab>
           </Tooltip>
         );
       })}
       <MeasuringRows
         sizerRef={sizerRef}
-        densities={measured}
+        densities={steps}
         className={variant === 'folder' ? FOLDER_INSET : undefined}
       >
-        {(d) =>
-          options.map((opt) => (
-            // A tab measures the same selected or not (its bold label's
-            // width is held, a closed folder keeps the outline's sides), so
-            // a copy is never selected: switching never re-fits the row.
-            <ViewTab
-              key={opt.value}
-              variant={variant}
-              value={opt.value}
-              measuring
-              indicator={countBadge(opt, d !== 'uncounted', variant)}
-            >
-              <Label opt={opt} counted={d !== 'uncounted'} />
-            </ViewTab>
-          ))
-        }
+        {(d) => <MeasuredTabs variant={variant} options={options} density={d} />}
       </MeasuringRows>
     </Tabs>
   );

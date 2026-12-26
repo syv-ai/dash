@@ -1,13 +1,11 @@
 import { createHash } from 'crypto';
 import type { ClaudeBilling } from '@shared/claudeBilling';
-import { exitCodeDrift, readAuthStatus, type AuthMethod } from '@main/claudeContract/cliSchemas';
+import { readAuthStatus, type AuthMethod } from '@main/claudeContract/cliSchemas';
 import { claudeVersionFor } from '@main/claudeContract/claudeVersions';
 import { reportFindings } from '@main/claudeContract/driftReporter';
 import { broadcast } from '@main/utils/broadcast';
-import { execCli, type CliExecError } from '@main/utils/cliExec';
+import { runAuthStatus } from './authStatus';
 import { claudeBilling } from './claudeBilling';
-import { findClaudePath } from './claudeCli';
-import { CLI_PROBE_TIMEOUT_MS } from './cliDetection';
 
 /** What a read found: the sign-in method (null when none Dash knows), or nothing when it couldn't run. */
 type AuthRead = { authMethod: AuthMethod | null } | null;
@@ -15,28 +13,11 @@ type AuthRead = { authMethod: AuthMethod | null } | null;
 /**
  * `claude auth status` in `cwd` under `env`, as the task's session would sign
  * in: the folder's settings can name an `apiKeyHelper`, and the env an API key,
- * a gateway token or a cloud provider. Exit 1 is "not signed in", with the
- * same JSON. Never throws.
+ * a gateway token or a cloud provider. Never throws.
  */
 async function readAuthMethod(cwd: string, env: Record<string, string>): Promise<AuthRead> {
-  const claudePath = await findClaudePath();
-  if (!claudePath) return null;
-  const isWin = process.platform === 'win32';
-  let stdout: string;
-  try {
-    ({ stdout } = await execCli(
-      isWin ? 'cmd.exe' : claudePath,
-      isWin ? ['/c', claudePath, 'auth', 'status'] : ['auth', 'status'],
-      { cwd, env, timeout: CLI_PROBE_TIMEOUT_MS },
-    ));
-  } catch (err) {
-    const failed = err as CliExecError & { code?: unknown };
-    if (failed.code !== 1) {
-      reportFindings('auth-status', exitCodeDrift(err), claudeVersionFor());
-      return null;
-    }
-    stdout = failed.stdout ?? '';
-  }
+  const stdout = await runAuthStatus(cwd, env);
+  if (stdout === null) return null;
   const { authMethod, findings } = readAuthStatus(stdout);
   reportFindings('auth-status', findings, claudeVersionFor());
   return { authMethod };

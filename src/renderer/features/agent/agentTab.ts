@@ -9,8 +9,14 @@ import type { TaskScratchpad } from '@shared/agent';
 import { tildePath } from '@renderer/lib';
 import { treeOrder } from '@renderer/features/files';
 
-/** The Agent tab's panes. */
-export type AgentPane = 'scratchpad' | 'memory';
+/** The Agent tab's panes with a search box, each keeping its own query. */
+export type SearchedPane = 'scratchpad' | 'memory';
+/** The Agent tab's panes; Window is there with the Context tab setting on. */
+export type AgentPane = SearchedPane | 'window';
+
+/** The tab's panes, in order, by the Context tab setting. */
+export const agentPanes = (contextTab: boolean): readonly AgentPane[] =>
+  contextTab ? ['scratchpad', 'memory', 'window'] : ['scratchpad', 'memory'];
 
 /**
  * The Scratchpad pane's first line and its tooltip: whose folder it is and when

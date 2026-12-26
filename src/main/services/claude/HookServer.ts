@@ -34,7 +34,8 @@ import {
   type HookToolCall,
 } from './hookPorts';
 import { answersReported, interruptsReported, type DashHookEndpoint } from './hookEndpoints';
-import { claudeConfigDir } from './claudePaths';
+import type { ClaudeHome } from './claudePaths';
+import { homeOf } from './homes';
 import { checkShape } from '@main/claudeContract/check';
 import { claudeVersionFor, noteTaskClaudeVersion } from '@main/claudeContract/claudeVersions';
 import { reportFindings } from '@main/claudeContract/driftReporter';
@@ -69,13 +70,14 @@ const noteWait = (ptyId: string, kind: WaitKind) => hookEvents.emit('wait-opened
 export function inboxFromHeaders(
   headers: http.IncomingHttpHeaders,
   payload: Record<string, unknown>,
+  home: ClaudeHome,
 ): { socket: string; token: string; transcriptPath: string | null } | null {
   const one = (v: string | string[] | undefined) => (typeof v === 'string' ? v.trim() : '');
   const socket = one(headers['x-dash-messaging-socket']);
   const token = one(headers['x-dash-messaging-token']);
   if (!socket || !token || !path.isAbsolute(socket)) return null;
-  // Only a transcript under Claude Code's own projects folder is read back later.
-  const projects = path.join(claudeConfigDir(), 'projects') + path.sep;
+  // Only a transcript under its home's own projects folder is read back later.
+  const projects = home.projectsDir() + path.sep;
   const t = payload.transcript_path;
   const transcriptPath =
     typeof t === 'string' && t.endsWith('.jsonl') && path.resolve(t).startsWith(projects)
@@ -254,14 +256,14 @@ class HookServerImpl {
         runningSubagentIds(payload),
         hookTurnId(payload),
       );
-      // A turn got through: the account isn't at its limit.
-      this.ports.usage.noteLimitOver();
+      // A turn got through: its account isn't at its limit.
+      this.ports.usage.noteLimitOver(ptyId);
       if (over) this.showDesktopNotification(ptyId);
       // A turn just ended, so the transcript has new usage to total.
       void tokenStatsService.recomputeForTask(ptyId);
     },
     busy: ({ ptyId, payload, headers }) => {
-      const inbox = inboxFromHeaders(headers, payload);
+      const inbox = inboxFromHeaders(headers, payload, homeOf(ptyId));
       if (inbox) this.ports.setTaskInbox(ptyId, inbox);
       this.ports.activity.setBusy(ptyId, {
         selfStarted: isSelfStartedPrompt(payload),
@@ -277,7 +279,7 @@ class HookServerImpl {
       if (notificationType.startsWith('quota_')) this.logLimitEvent(ptyId, payload);
       // Before the task's own effect: clearing puts the limit's red tasks back.
       if (LIMIT_OVER_NOTIFICATIONS.has(notificationType as NotificationType)) {
-        this.ports.usage.noteLimitOver();
+        this.ports.usage.noteLimitOver(ptyId);
       }
       // These notifications come ~6 s into a wait, and only when the user
       // seems away: the state may already be set by the instant
@@ -325,7 +327,12 @@ class HookServerImpl {
     context: ({ ptyId, payload }) => {
       const line = contextUsageService.updateFromStatusLine(ptyId, payload);
       if (line && typeof payload.session_id === 'string') {
-        void this.ports.usage.noteLimits(ptyId, payload.session_id, line.rateLimits ?? {});
+        void this.ports.usage.noteLimits(
+          ptyId,
+          payload.session_id,
+          line.rateLimits ?? {},
+          line.cost?.totalApiDurationMs ?? 0,
+        );
       }
       scratchpadWatcher.note(ptyId, payload);
       // The one payload that names the session's Claude Code version.
@@ -378,8 +385,9 @@ class HookServerImpl {
       this.ports.activity.setError(ptyId, error);
       // The limit is the account's: one notice per hit, not one per task.
       if (error.type === 'rate_limit') {
-        const hit = this.ports.usage.noteRateLimited(ptyId, stopFailureText(payload));
-        if (hit) this.notifyLimit(ptyId, hit);
+        void this.ports.usage.noteRateLimited(ptyId, stopFailureText(payload)).then((news) => {
+          if (news) this.notifyLimit(ptyId, news);
+        });
       }
     },
     'subagent-start': ({ ptyId, payload }) => {
@@ -404,7 +412,7 @@ class HookServerImpl {
     // SessionStart, every source: only reports the session's inbox
     // (taskInbox.ts); activity is left alone.
     inbox: ({ ptyId, payload, headers }) => {
-      const inbox = inboxFromHeaders(headers, payload);
+      const inbox = inboxFromHeaders(headers, payload, homeOf(ptyId));
       if (inbox) this.ports.setTaskInbox(ptyId, inbox);
       // The first payload of a session to name its scratchpad, and its id
       // (each SessionStart, a /clear's new session too).
@@ -449,14 +457,23 @@ class HookServerImpl {
     return this.findTask(ptyId)?.name || 'A task';
   }
 
-  /** The account hit a usage limit: a toast when Dash has focus, else a desktop notification. */
-  private notifyLimit(ptyId: string, hit: UsageLimitHit): void {
+  /** The task's account hit a usage limit: a toast when Dash has focus, else a desktop notification. */
+  private notifyLimit(
+    ptyId: string,
+    { hit, account }: { hit: UsageLimitHit; account: string | undefined },
+  ): void {
     // The renderer's locale, so the toast's clock reads as the usage ring's.
     const { title, body } = this.ports.usage.limitNotice(hit, Date.now(), {
       locale: app.getLocale(),
+      account,
     });
     if (isAppFocused()) {
-      toastRenderer({ kind: 'warning', title, description: body, key: 'usage-limit' });
+      toastRenderer({
+        kind: 'warning',
+        title,
+        description: body,
+        key: `usage-limit:${homeOf(ptyId).id}`,
+      });
     } else {
       this.showDesktopNotification(ptyId, `${title}. ${body}`);
     }

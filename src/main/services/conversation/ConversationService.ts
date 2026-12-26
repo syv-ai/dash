@@ -1,4 +1,6 @@
 import type { Dock, PanelAction } from '@shared/dock';
+import { sessionsByJob } from '@shared/supervisor';
+import type { StoredTask } from '@shared/types';
 import { databaseService } from '@main/db';
 import { claudeVersionFor } from '@main/claudeContract/claudeVersions';
 import { reportFindings } from '@main/claudeContract/driftReporter';
@@ -9,6 +11,7 @@ import {
   taskSessionService,
   UntrustedWorkspaceError,
 } from '@main/services/session';
+import { jobOf, keyOf } from '@main/services/claude';
 import { telemetryService } from '@main/services/telemetry';
 import { InputRefused } from './sessionInput';
 import { SessionDock, type DockSession } from './SessionDock';
@@ -16,8 +19,10 @@ import { SessionDock, type DockSession } from './SessionDock';
 const isCancelled = (err: unknown) => (err as { code?: unknown } | null)?.code === 'CANCELLED';
 
 /** The task's row in the last listing; none while its job is being replaced. */
-const listedRow = (jobId: string | null | undefined) =>
-  jobId ? supervisorService.getSessions().find(({ id }) => id === jobId) : undefined;
+function listedRow(task: StoredTask | undefined) {
+  const job = jobOf(task);
+  return job ? sessionsByJob(supervisorService.getSessions()).get(keyOf(job)) : undefined;
+}
 
 /** The session a task's job is, read through the client `attachBridge` keeps for it. */
 function sessionOf(taskId: string): DockSession {
@@ -38,7 +43,7 @@ function sessionOf(taskId: string): DockSession {
     write: (keys) => ptyRegistry.write(taskId, keys),
     name: () => {
       const task = databaseService.getTask(taskId);
-      return listedRow(task?.jobId)?.name ?? task?.name ?? null;
+      return listedRow(task)?.name ?? task?.name ?? null;
     },
   };
 }
@@ -65,7 +70,7 @@ class ConversationService {
   /** Not one put to sleep or archived meanwhile: attaching would wake it. */
   private trySwitch(taskId: string, dock: SessionDock): void {
     const task = databaseService.getTask(taskId);
-    const row = listedRow(task?.jobId);
+    const row = listedRow(task);
     if (!task || databaseService.isTaskShelved(task) || (row && !isJobRunning(row))) dock.lost();
     else if (row) void dock.open();
   }

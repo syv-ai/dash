@@ -128,6 +128,7 @@ export interface SystemReportInput {
   rows: readonly ProcRow[];
   bytesByPid: ReadonlyMap<number, number>;
   sessions: HeldProcesses['sessions'];
+  unlistedHomes: number;
   flagsProcesses: boolean;
   ownership: ProcessOwnership;
   detached: HeldProcesses['detached'];
@@ -153,6 +154,7 @@ export function buildSystemReport(input: SystemReportInput): SystemReport {
     thresholdBytes,
     level: healthLevel({ totalBytes, thresholdBytes, pressure }),
     cpu: input.cpu,
+    unlistedHomes: input.unlistedHomes,
     // A session with no process (it just ended, or there is no `ps`) uses nothing known.
     tasks: tasksWithProcesses(input.tasks, input)
       .filter((t) => t.processes.length > 0 || running.has(pids.get(t.taskId) ?? 0))

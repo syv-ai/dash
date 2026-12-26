@@ -68,8 +68,8 @@ async function claude(args: string[]): Promise<string> {
     jobs.set(job.id, job);
     fs.mkdirSync(path.join(jobDir(job.id), 'tmp'), { recursive: true });
     fs.writeFileSync(path.join(jobDir(job.id), 'state.json'), '{}');
-    const { claudeProjectDir } = await import('@main/services/claude');
-    const transcripts = claudeProjectDir(path.join(root, 'wt'));
+    const { DEFAULT_HOME } = await import('@main/services/claude');
+    const transcripts = DEFAULT_HOME.projectDir(path.join(root, 'wt'));
     fs.mkdirSync(transcripts, { recursive: true });
     fs.writeFileSync(path.join(transcripts, `${sessionId}.jsonl`), '');
     await before.started?.(job.id);

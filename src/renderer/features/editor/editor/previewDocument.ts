@@ -3,7 +3,8 @@ import { imageSources, inlineImages, type ImageShown } from './previewImages';
 
 /*
  * The documents the editor's rendered preview shows (`PreviewFrame`). Both
- * kinds are untrusted file content, so every document carries the same head:
+ * kinds are untrusted file content, so every document but an HTML file's whose
+ * scripts the person let run (`runningDocument`) carries the same head:
  * a CSP (no network, scripts or form posts) and a default link target that
  * turns a click into a window-open request main hands to the browser (http(s)
  * only, `window.ts`). The iframe's sandbox and main's navigation guard are the
@@ -47,10 +48,30 @@ const SAFE_HEAD = `<meta http-equiv="Content-Security-Policy" content="${PREVIEW
 /** Put the safe head first in `html`, after its doctype and any comments ahead of
  *  that (an element before the doctype puts the page in quirks mode). The
  *  parser lifts it into the document's head, ahead of what the author wrote. */
-export function withSafeHead(html: string): string {
-  const doctype = /^\uFEFF?(?:\s|<!--[\s\S]*?-->)*<!doctype[^>]*>/i.exec(html);
-  if (!doctype) return SAFE_HEAD + html;
-  return doctype[0] + SAFE_HEAD + html.slice(doctype[0].length);
+export function withSafeHead(html: string, head = SAFE_HEAD): string {
+  // A comment ends at its first `-->`: one free to run past it takes exponential time to fail.
+  const doctype = /^\uFEFF?(?:\s|<!--(?:(?!-->)[\s\S])*-->)*<!doctype[^>]*>/i.exec(html);
+  if (!doctype) return head + html;
+  return doctype[0] + head + html.slice(doctype[0].length);
+}
+
+/**
+ * The head of a page whose scripts run; its policy is main's header (`HtmlPages`).
+ * A link that navigated the frame would be refused and leave an error page in
+ * it, so links ask for a window, which the sandbox refuses in silence
+ * (`RunningFrame`). A link within the page (`#totals`) must stay in the frame.
+ */
+const RUNNING_HEAD = `<base target="_blank"><script>addEventListener('click', (e) => {
+  const link = e.target.closest?.('a[href^="#"]');
+  if (link && !link.target) link.target = '_self';
+}, true);</script>`;
+
+/** The document of an HTML file whose scripts run, its images as `previewDocument`'s. */
+export function runningDocument(
+  text: string,
+  images: (src: string) => ImageShown | null = () => null,
+): string {
+  return withSafeHead(inlineImages(text, images), RUNNING_HEAD);
 }
 
 /** The Markdown preview's colours: Dash's role tokens, resolved (`PreviewFrame`). */

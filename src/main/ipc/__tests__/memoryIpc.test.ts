@@ -77,7 +77,7 @@ describe('memory handlers', () => {
   });
 
   it('opens only the memory folder it computes itself', async () => {
-    const dir = await resolveMemoryDir(project);
+    const dir = await resolveMemoryDir({ id: `id:${project}`, path: project });
     fs.mkdirSync(dir, { recursive: true });
     expect(await openDir({ projectPath: project })).toEqual({ success: true });
     expect(shell.openPath).toHaveBeenCalledWith(dir);
@@ -92,7 +92,9 @@ describe('memory handlers', () => {
   });
 
   it("surfaces the OS's failure to open the folder", async () => {
-    fs.mkdirSync(await resolveMemoryDir(project), { recursive: true });
+    fs.mkdirSync(await resolveMemoryDir({ id: `id:${project}`, path: project }), {
+      recursive: true,
+    });
     vi.mocked(shell.openPath).mockResolvedValue('no handler');
     expect(await openDir({ projectPath: project })).toMatchObject({
       success: false,
@@ -107,7 +109,9 @@ describe('memory handlers', () => {
 
   it("refuses a folder that is not one of Dash's projects, on every channel", async () => {
     const stranger = path.join(tmp, 'stranger');
-    fs.mkdirSync(await resolveMemoryDir(stranger), { recursive: true });
+    fs.mkdirSync(await resolveMemoryDir({ id: `id:${stranger}`, path: stranger }), {
+      recursive: true,
+    });
     for (const channel of ['memory:get', 'memory:openDir', 'memory:delete']) {
       expect(await invoke(channel, { projectPath: stranger, file: 'a.md' }), channel).toMatchObject(
         { success: false, code: 'NOT_FOUND' },
@@ -135,7 +139,7 @@ describe('memory handlers', () => {
   });
 
   it("reads a project's memory through the handler", async () => {
-    const dir = await resolveMemoryDir(project);
+    const dir = await resolveMemoryDir({ id: `id:${project}`, path: project });
     fs.mkdirSync(dir, { recursive: true });
     fs.writeFileSync(path.join(dir, 'a.md'), '---\nname: A\n---\nbody');
     expect(await invoke('memory:get', { projectPath: project })).toMatchObject({
@@ -149,7 +153,7 @@ describe('memory handlers', () => {
       `id:${project}`,
       project,
     );
-    const dir = await resolveMemoryDir(project);
+    const dir = await resolveMemoryDir({ id: `id:${project}`, path: project });
     fs.mkdirSync(dir, { recursive: true });
     fs.writeFileSync(path.join(dir, 'old.md'), 'x');
     await invoke('memory:get', { projectPath: project });

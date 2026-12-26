@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import { commands } from '@renderer/state/keyboard';
-import { SIDEBAR_PLACES } from '@renderer/features/inspector';
+import { sidebarPlaces } from '@renderer/features/inspector';
 
 /** A place Go to… reaches: the letter that picks it, and the command that shows and focuses it. */
 export interface GoToTarget {
@@ -18,17 +18,17 @@ export interface GoToRow extends GoToTarget {
 export const GO_TO_NOTES = 'notes.goTo';
 
 /** Every place, in the box's order. */
-const TARGETS: readonly GoToTarget[] = [
+const targets = (): GoToTarget[] => [
   { label: 'Terminal', letter: 't', command: 'pane.agent' },
   { label: 'Editor', letter: 'e', command: 'editor.focus' },
   { label: 'Notes', letter: 'n', command: GO_TO_NOTES },
-  ...SIDEBAR_PLACES.map(({ label, letter, command }) => ({ label, letter, command })),
+  ...sidebarPlaces(),
   { label: 'Shell', letter: 's', command: 'pane.shell' },
 ];
 
 /** Every place, each available or not for the active task, from the pane focused as the box opens (null: none). */
 export function goToRows(from: string | null): GoToRow[] {
-  return TARGETS.map((t) => ({ ...t, available: commands.handler(t.command, from) !== null }));
+  return targets().map((t) => ({ ...t, available: commands.handler(t.command, from) !== null }));
 }
 
 /** The row a key picks, available or not: its letter, pressed with no modifier but Shift. */

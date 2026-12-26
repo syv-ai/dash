@@ -1,6 +1,7 @@
 import { caught } from '@shared/caught';
-import type { SupervisorSession } from '@shared/supervisor';
+import { sessionsByJob, type SupervisorSession } from '@shared/supervisor';
 import { databaseService } from '@main/db';
+import { jobOf, keyOf } from '@main/services/claude';
 import { taskSessionService } from './TaskSessionService';
 import { supervisorService } from './SupervisorService';
 import { activityFromSupervisor } from './supervisorSession';
@@ -10,8 +11,8 @@ import { activityFromSupervisor } from './supervisorSession';
  * Claude Code reads a task's settings file only as its job starts, so a job
  * from before the file changed (an upgrade of Dash) lacks what was added: its
  * hooks, for one from before they moved there, which leaves Dash with the
- * supervisor's listing alone for it. So does one from before
- * the person chose to see sessions as conversations, or not to. Such a job is restarted in place the
+ * supervisor's listing alone for it. So does one from before the person chose to
+ * see sessions as conversations, or not to. Such a job is restarted in place the
  * first time a listing shows it between turns, never during one: a respawn
  * drops the turn in flight.
  */
@@ -44,10 +45,10 @@ class SessionRolloverImpl {
       caught('sessionRollover.tasks', err, 'the tasks were not read');
       return;
     }
-    const byId = new Map(rows.filter((r) => r.id).map((r) => [r.id!, r] as const));
+    const byJob = sessionsByJob(rows);
     for (const task of tasks) {
       if (task.shelved || taskSessionService.isOnCurrentSettings(task.id)) continue;
-      const row = byId.get(task.jobId!);
+      const row = byJob.get(keyOf(jobOf(task)!));
       // Not listed: its next start dispatches a new job, on the current file.
       if (!row) continue;
       if (row.state === 'stopped') {

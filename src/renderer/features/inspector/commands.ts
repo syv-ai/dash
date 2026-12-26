@@ -1,7 +1,8 @@
 import type { FilesScope } from '@renderer/features/git';
 import type { Command, Handlers } from '@renderer/state/keyboard';
+import { useSettings } from '@renderer/state/settings';
 import { NOTES_SEND } from '@renderer/features/comments';
-import { SIDEBAR_VIEWS, type SidebarView, type TabView } from './sidebarViews';
+import { lookOf, SIDEBAR_VIEWS, type SidebarView, type TabView } from './sidebarViews';
 
 export const VIEW_CHANGES = 'view.changes';
 export const VIEW_FILES_SCOPE = 'view.filesScope';
@@ -23,11 +24,13 @@ const CHANGES_PLACE: SidebarPlace = {
   letter: 'c',
 };
 
-/** The views' places, in order, Changes right after Files. */
-const VIEW_PLACES: readonly SidebarPlace[] = SIDEBAR_VIEWS.flatMap(({ id, label, place }) => {
-  const own: SidebarPlace = { label, ...place };
-  return id === 'files' ? [own, CHANGES_PLACE] : [own];
-});
+/** The views' places, in order, Changes right after Files, as `contextTab` names them. */
+const viewPlaces = (contextTab: boolean): SidebarPlace[] =>
+  SIDEBAR_VIEWS.flatMap(({ id, place: { command } }) => {
+    const { label, letter } = lookOf(id, contextTab);
+    const own: SidebarPlace = { command, label, letter };
+    return id === 'files' ? [own, CHANGES_PLACE] : [own];
+  });
 
 /** The task's details, the view row's end button rather than a tab. */
 export const DETAILS_PLACE: SidebarPlace = {
@@ -36,18 +39,24 @@ export const DETAILS_PLACE: SidebarPlace = {
   letter: 'd',
 };
 
-/** Every place, in order: in Go to…, the app menu and the palette. */
-export const SIDEBAR_PLACES: readonly SidebarPlace[] = [...VIEW_PLACES, DETAILS_PLACE];
+/** Every place, in order, as the person's settings name them now: in Go to…, the app menu and the palette. */
+export const sidebarPlaces = (): SidebarPlace[] => [
+  ...viewPlaces(useSettings.getState().contextTab),
+  DETAILS_PLACE,
+];
 
-const command = ({ command: id, label }: SidebarPlace): Command => ({
+const command = ({ command: id }: SidebarPlace): Command => ({
   id,
-  label: `Show ${label}`,
+  // Read as it is listed: the Context tab setting renames one.
+  get label() {
+    return `Show ${sidebarPlaces().find((p) => p.command === id)!.label}`;
+  },
   category: 'Task sidebar',
 });
 
 /** The task sidebar's views, palette-only: the mounted sidebar answers each (`viewHandlers`). */
 export const inspectorCommands: readonly Command[] = [
-  ...VIEW_PLACES.map(command),
+  ...viewPlaces(false).map(command),
   { id: VIEW_FILES_SCOPE, label: 'Files: all files or changes', category: 'Task sidebar' },
   command(DETAILS_PLACE),
 ];

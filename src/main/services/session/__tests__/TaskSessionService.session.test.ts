@@ -5,6 +5,7 @@ import * as os from 'os';
 import * as path from 'path';
 import type { Task } from '@shared/types';
 import type { DispatchCall } from '../SupervisorService';
+import { emptyHomeFolder } from './helpers/emptyHomeFolder';
 
 // No windows under test (utils/__mocks__/broadcast.ts).
 vi.mock('@main/utils/broadcast');
@@ -59,6 +60,10 @@ vi.mock('@main/db/DatabaseService', () => ({
     readTaskEnv: () => ({ env: {}, unreadable: [] }),
     setPendingPrompt: (id: string, prompt: string) => pendingPrompts.set(id, prompt),
     getPendingPrompt: (id: string) => pendingPrompts.get(id) ?? null,
+    getOwedCopy: () => copied.from,
+    setForkedFrom: (_id: string, from: { sessionId: string } | null) =>
+      (copied.from = from?.sessionId ?? null),
+    settleCopy: () => (copied.from = null),
     setTaskSession: (
       id: string,
       { promptSent, ...s }: Partial<Task> & { promptSent?: boolean },
@@ -79,6 +84,8 @@ vi.mock('@main/db/DatabaseService', () => ({
 }));
 /** What the row says of remote control. */
 const remoteControl = vi.hoisted(() => ({ choice: null as 'on' | null }));
+/** The session t1 is owed a copy of, and whether Claude Code still has its transcript. */
+const copied = vi.hoisted(() => ({ from: null as string | null, isThere: true }));
 /** Whether another task works in t1's folder. */
 const folder = vi.hoisted(() => ({ shared: false }));
 /** The sessions recorded as t1's own, the last of them the one that changed last. */
@@ -117,8 +124,12 @@ vi.mock('../CommandPriorityService', () => ({
 const transcript = vi.hoisted(() => ({ path: '/nonexistent/transcript.jsonl' }));
 vi.mock('@main/services/claude/taskTranscripts', () => ({
   sessionTranscriptPath: () => transcript.path,
-  latestTaskSession: (_task: unknown, sessions: { sessionId: string }[]) =>
-    sessions.at(-1)?.sessionId ?? null,
+  conversationExists: () => (copied.isThere ? 'yes' : 'no'),
+  sessionConversation: () => (fs.existsSync(transcript.path) ? 'yes' : 'no'),
+  latestConversation: (sessions: { sessionId: string }[]) =>
+    sessions.length === 0
+      ? { exists: 'no' }
+      : { exists: 'yes', home: { id: 'default' }, sessionId: sessions.at(-1)!.sessionId },
 }));
 const latestSession = vi.hoisted(() => ({ value: null as string | null }));
 vi.mock('@main/services/claude/claudeCli', () => ({
@@ -173,9 +184,10 @@ const ptySpawn = vi.fn();
 import { TaskSessionService, START_DEADLINE_MS } from '../TaskSessionService';
 import { PtyRegistry } from '../PtyRegistry';
 
+import { broadcast } from '@main/utils/broadcast';
 import { activityMonitor } from '../ActivityMonitor';
 import { remoteControlService } from '../RemoteControlService';
-import { contextUsageService } from '@main/services/claude';
+import { contextUsageService, DEFAULT_HOME } from '@main/services/claude';
 
 const PORTS = {
   sessionAccess: () => null,
@@ -198,7 +210,10 @@ function procs(): FakeProc[] {
 }
 
 /** The job ids a supervisor verb was called with (its CLI-call options aside). */
-const jobsOf = (fn: { mock: { calls: unknown[][] } }) => fn.mock.calls.map((c) => c[0]);
+const jobsOf = (fn: { mock: { calls: unknown[][] } }) =>
+  fn.mock.calls.map(([job]) => (job as { id: string }).id);
+
+emptyHomeFolder();
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -306,7 +321,12 @@ describe('Escape or Ctrl+C typed into the agent pane', () => {
   });
 
   it("Escape in a shell, or in a session that is no task's, leaves the task alone", async () => {
-    await service.attachForeign({ jobId: 'j9', cwd: '/wt/t1', cols: 80, rows: 24 });
+    await service.attachForeign({
+      job: { home: DEFAULT_HOME, id: 'j9' },
+      cwd: '/wt/t1',
+      cols: 80,
+      rows: 24,
+    });
     ptys.spawn({
       id: 'shell:t1',
       kind: 'shell',
@@ -436,6 +456,100 @@ describe('stopping or restarting the session under an open pane', () => {
       expect.objectContaining({ resumeSessionId: null }),
     );
     latestSession.value = null;
+  });
+
+  describe("a task that starts with a copy of its main task's conversation", () => {
+    const attach = () =>
+      service.attach({ id: 't1', cols: 80, rows: 24, sender: fakeOwner() as never });
+    const launched = () => {
+      const { resumeSessionId, forkSession } = sup.dispatch.mock.lastCall![0];
+      return { resumeSessionId, forkSession };
+    };
+    const COPY = { resumeSessionId: 'main-session', forkSession: true };
+    beforeEach(() => {
+      copied.from = 'main-session';
+      Object.assign(tasks.get('t1')!, { jobId: null, sessionId: null });
+    });
+    afterEach(() => {
+      Object.assign(copied, { from: null, isThere: true });
+      own.sessions = [];
+    });
+    const FRESH = { resumeSessionId: null, forkSession: false };
+    const toasts = () =>
+      vi.mocked(broadcast).mock.calls.filter(([channel]) => channel === 'app:toast');
+
+    it("copies it into a session of its own, and never records the main task's as its own", async () => {
+      // The job is listed too late for its session's id.
+      const listedLate = async (_opts: unknown, call: { created?: (jobId: string) => void }) => {
+        call.created?.('job-new');
+        return { jobId: 'job-new', sessionId: null };
+      };
+      sup.dispatch.mockImplementationOnce(listedLate as never);
+      await attach();
+      expect(launched()).toEqual(COPY);
+      expect(tasks.get('t1')).toMatchObject({ jobId: 'job-new', sessionId: null });
+    });
+
+    it('copies it again while nobody wrote to the copy, which has no transcript to resume', async () => {
+      await attach();
+      await service.restartAndStart('t1');
+      expect(sup.dispatch).toHaveBeenCalledTimes(2);
+      expect(launched()).toEqual(COPY);
+    });
+
+    it('goes on in its own session once that has a transcript', async () => {
+      own.sessions = ['its-own'];
+      Object.assign(tasks.get('t1')!, { jobId: null, sessionId: 'its-own' });
+      await attach();
+      expect(launched()).toEqual({ resumeSessionId: 'its-own', forkSession: false });
+    });
+
+    it('starts a new conversation when asked to, and copies none after that', async () => {
+      await attach();
+      await service.restartAndStart('t1', { fresh: true });
+      expect(launched()).toEqual(FRESH);
+      expect(copied.from).toBeNull();
+    });
+
+    it('starts fresh once its own conversation is lost, though the one it copied is still there', async () => {
+      own.sessions = ['its-own'];
+      Object.assign(tasks.get('t1')!, { jobId: null, sessionId: 'its-own' });
+      await attach();
+      own.sessions = [];
+      await service.restartAndStart('t1');
+      expect(launched()).toEqual(FRESH);
+    });
+
+    it('starts fresh, says so and sends its first prompt when what it was to copy is gone', async () => {
+      vi.mocked(broadcast).mockClear();
+      copied.isThere = false;
+      service.setInitialPrompt('t1', 'Go.');
+      await attach();
+      expect(launched()).toEqual(FRESH);
+      expect(sup.dispatch.mock.lastCall![0]).toMatchObject({ prompt: 'Go.' });
+      expect(pendingPrompts.has('t1')).toBe(false);
+      expect(toasts()).toEqual([
+        ['app:toast', expect.objectContaining({ title: expect.stringMatching(/empty/) })],
+      ]);
+      // Back in its folder, it is still not the task's any more.
+      copied.isThere = true;
+      await service.restartAndStart('t1');
+      expect(launched()).toEqual(FRESH);
+      expect(toasts()).toHaveLength(1);
+    });
+
+    it('replaces a sleeping copy nobody wrote to once it has nothing to wake from', async () => {
+      await attach();
+      const asleep = { id: 'job-new', cwd: '/repo/t1', sessionId: 'unwritten', state: 'stopped' };
+      sup.find.mockResolvedValueOnce(asleep as never);
+      await service.start('t1');
+      expect(sup.dispatch).toHaveBeenCalledTimes(1);
+      copied.isThere = false;
+      sup.find.mockResolvedValueOnce(asleep as never);
+      await service.start('t1');
+      expect(jobsOf(sup.remove)).toEqual(['job-new']);
+      expect(launched()).toEqual(FRESH);
+    });
   });
 
   it("resumes the folder's newest conversation for a task with none recorded, unless the folder is shared", async () => {
@@ -840,7 +954,12 @@ describe('a session lifecycle op during a session start', () => {
   });
 
   it("a kill while a foreign session's attach starts spawns no client", async () => {
-    const start = service.attachForeign({ jobId: 'j9', cwd: '/x', cols: 80, rows: 24 });
+    const start = service.attachForeign({
+      job: { home: DEFAULT_HOME, id: 'j9' },
+      cwd: '/x',
+      cols: 80,
+      rows: 24,
+    });
     const refused = expect(start).rejects.toMatchObject({ code: 'CANCELLED' });
     void ptys.kill('session:j9');
     await refused;

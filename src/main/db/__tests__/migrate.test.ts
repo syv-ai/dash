@@ -48,6 +48,33 @@ describe('runMigrations: Dash access and parent task columns', () => {
   });
 });
 
+describe('runMigrations: which task created a task', () => {
+  it('takes it once from parent_task_id, which held it until then and stays what the task is under', () => {
+    runMigrations({ hasGit: () => false }, db);
+    db.prepare(`INSERT INTO projects (id, name, path) VALUES ('p1', 'p', '/repo')`).run();
+    const add = db.prepare(
+      `INSERT INTO tasks (id, project_id, name, branch, path, parent_task_id) VALUES (?, 'p1', ?, 'b', '/w', ?)`,
+    );
+    add.run('main', 'main', null);
+    add.run('t1', 't1', 'main');
+    db.exec(`ALTER TABLE tasks DROP COLUMN created_by_task_id`);
+    const rows = () =>
+      db.prepare(`SELECT id, parent_task_id, created_by_task_id FROM tasks ORDER BY id`).all();
+
+    runMigrations({ hasGit: () => false }, db);
+    const moved = [
+      { id: 'main', parent_task_id: null, created_by_task_id: null },
+      { id: 't1', parent_task_id: 'main', created_by_task_id: 'main' },
+    ];
+    expect(rows()).toEqual(moved);
+
+    // The person moves it out: the next start leaves both as they are.
+    db.exec(`UPDATE tasks SET parent_task_id = NULL`);
+    runMigrations({ hasGit: () => false }, db);
+    expect(rows()).toEqual([moved[0], { ...moved[1], parent_task_id: null }]);
+  });
+});
+
 describe('runMigrations: favourite tasks', () => {
   type Col = { name: string; type: string; notnull: number; dflt_value: string | null };
   const column = (name: string) =>
@@ -88,6 +115,28 @@ describe('runMigrations: sidebar tabs', () => {
     db.prepare(`UPDATE tasks SET sidebar_tabs = '{"prs":"hide"}'`).run();
     runMigrations({ hasGit: () => false }, db);
     expect(row()).toEqual({ name: 'old', sidebar_tabs: '{"prs":"hide"}' });
+  });
+});
+
+describe('runMigrations: accounts', () => {
+  it('puts the tasks of an install from before them in the default account, whose name a next start keeps', () => {
+    runMigrations({ hasGit: () => false }, db);
+    db.prepare(`INSERT INTO projects (id, name, path) VALUES ('p1', 'p', '/repo')`).run();
+    db.prepare(
+      `INSERT INTO tasks (id, project_id, name, branch, path, job_id) VALUES ('t1', 'p1', 'old', 'b', '/w', 'j')`,
+    ).run();
+    db.exec(`ALTER TABLE tasks DROP COLUMN session_home; DROP TABLE accounts`);
+
+    runMigrations({ hasGit: () => false }, db);
+    expect(db.prepare(`SELECT job_id, session_home FROM tasks`).get()).toEqual({
+      job_id: 'j',
+      session_home: 'default',
+    });
+    db.prepare(`UPDATE accounts SET name = 'Me'`).run();
+    runMigrations({ hasGit: () => false }, db);
+    expect(db.prepare(`SELECT * FROM accounts`).all()).toEqual([
+      { id: 'default', name: 'Me', config_dir: null },
+    ]);
   });
 });
 

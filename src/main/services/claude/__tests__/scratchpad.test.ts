@@ -1,5 +1,6 @@
 import * as path from 'path';
 import { describe, expect, it } from 'vitest';
+import { ClaudeHome } from '../claudePaths';
 import { deriveScratchpadDir, jobScratchDir, scratchpadFromPayload } from '../scratchpad';
 
 const mac = {
@@ -47,9 +48,9 @@ describe('scratchpadFromPayload', () => {
 
 describe('jobScratchDir', () => {
   it("is the background session's tmp folder, for a job id only", () => {
-    expect(jobScratchDir('/home/.claude', '0c76302b')).toBe(
+    expect(jobScratchDir(new ClaudeHome('second', '/home/.claude'), '0c76302b')).toBe(
       path.normalize('/home/.claude/jobs/0c76302b/tmp'),
     );
-    expect(jobScratchDir('/home/.claude', '../x')).toBeNull();
+    expect(jobScratchDir(new ClaudeHome('second', '/home/.claude'), '../x')).toBeNull();
   });
 });

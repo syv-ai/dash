@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { RAIL_PX } from '@renderer/ui/components';
-import { SIDEBAR_GUTTER_PX, viewRowMinPx } from '@renderer/features/inspector';
+import { listLeastPx, SIDEBAR_GUTTER_PX } from '@renderer/features/inspector';
 import { LEFT_SIDEBAR_DEFAULT_PCT, LEFT_SIDEBAR_MIN_PX } from '@renderer/features/sidebar';
 import {
   dragged,
@@ -22,7 +22,7 @@ import {
 } from '../shellModel';
 
 const WIDE = 1278;
-const INSPECTOR_MIN = viewRowMinPx(180);
+const INSPECTOR_MIN = listLeastPx(180, false);
 const pctOf = (px: number) => (px / WIDE) * 100;
 
 const shell = (asked: Partial<ShellAsked> = {}, rest: Partial<ShellState> = {}): ShellState => ({

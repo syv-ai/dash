@@ -2,13 +2,13 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { pathIn } from '@shared/paths';
 
-/** `p` with symlinks resolved as far as it exists, so one to something deleted has its real spelling too. */
-function realAsFarAsItExists(p: string): string {
+/** Absolute `p` with symlinks resolved as far as it exists, so one to something deleted has its real spelling too. */
+export function realPathOf(p: string): string {
   try {
     return fs.realpathSync.native(p);
   } catch {
     const parent = path.dirname(p);
-    return parent === p ? p : path.join(realAsFarAsItExists(parent), path.basename(p));
+    return parent === p ? p : path.join(realPathOf(parent), path.basename(p));
   }
 }
 
@@ -18,6 +18,6 @@ function realAsFarAsItExists(p: string): string {
  * `/tmp`), with `/` for `\` on Windows (git again), or there in another case.
  */
 export function samePath(a: string, b: string): boolean {
-  const real = (p: string) => realAsFarAsItExists(path.resolve(p));
+  const real = (p: string) => realPathOf(path.resolve(p));
   return pathIn(real(a), real(b)) === '';
 }
