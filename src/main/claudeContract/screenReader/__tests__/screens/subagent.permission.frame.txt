@@ -5,6 +5,8 @@
     "title": "Permission Required: Bash command",
     "from": "the general-purpose agent",
     "tabs": [],
+    "onTabs": false,
+    "isPrompt": true,
     "input": {
       "kind": "number",
       "min": 1,

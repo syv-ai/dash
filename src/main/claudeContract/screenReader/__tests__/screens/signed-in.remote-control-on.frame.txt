@@ -1,0 +1,68 @@
+{
+  "kind": "panel",
+  "panel": {
+    "fidelity": "parsed",
+    "title": "Remote Control",
+    "from": null,
+    "tabs": [],
+    "onTabs": false,
+    "isPrompt": false,
+    "input": {
+      "kind": "number",
+      "min": 1,
+      "max": 3,
+      "several": false,
+      "typed": ""
+    },
+    "items": [
+      {
+        "kind": "text",
+        "text": "This session is available in the Claude mobile app and at https://claude.ai/code/a-session-id."
+      },
+      {
+        "kind": "option",
+        "key": "1",
+        "label": "Disconnect this session",
+        "description": null,
+        "selected": false,
+        "disabled": false,
+        "opens": false
+      },
+      {
+        "kind": "option",
+        "key": "2",
+        "label": "Copy session link",
+        "description": null,
+        "selected": false,
+        "disabled": false,
+        "opens": false
+      },
+      {
+        "kind": "option",
+        "key": "3",
+        "label": "Continue",
+        "description": null,
+        "selected": false,
+        "disabled": false,
+        "opens": false
+      }
+    ],
+    "hints": [
+      {
+        "chord": "esc",
+        "action": "close"
+      }
+    ],
+    "announced": [],
+    "raw": [
+      "Remote Control",
+      "This session is available in the Claude mobile app and at https://claude.ai/code/a-session-id.",
+      "1. Disconnect this session",
+      "2. Copy session link",
+      "3. Continue",
+      "Select with numbers [1-3]. Then Enter to submit:",
+      "esc to close"
+    ],
+    "cursor": 5
+  }
+}

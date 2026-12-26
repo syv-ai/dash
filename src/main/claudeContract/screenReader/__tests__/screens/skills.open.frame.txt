@@ -5,6 +5,8 @@
     "title": "Skills",
     "from": null,
     "tabs": [],
+    "onTabs": false,
+    "isPrompt": false,
     "input": {
       "kind": "rows"
     },

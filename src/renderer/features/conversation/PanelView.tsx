@@ -1,12 +1,12 @@
 import { useRef, useState, type ReactNode } from 'react';
-import type { PanelAction } from '@shared/dock';
+import type { AnswerOutcome, PanelAction } from '@shared/dock';
 import { hintedChords, isKeyed, takesNote, type Panel } from '@shared/panel';
 import { CheckboxField, OptionButton, StatusDot } from '@renderer/ui/components';
 import { useSettledKeys } from '@renderer/ui/hooks';
 import { Button, Textarea } from '@renderer/ui/primitives';
 import { actOn, useDocks } from './dockStore';
 import { HintButtons } from './HintButtons';
-import { focusDock, TAKES_KEYS } from './dockFocus';
+import { CHOSEN, focusDock, TAKES_KEYS } from './dockFocus';
 import { KeyArea } from './KeyArea';
 import { KeyedPanel } from './KeyedPanel';
 import { optionsOf, passagesOf, type OptionItem } from './panelBody';
@@ -19,10 +19,27 @@ interface PanelProps {
   /** An answer is on its way, or it would come too soon after the panel did. */
   disabled: boolean;
   act: (action: PanelAction) => void;
+  outcome: AnswerOutcome | null;
 }
 
+const OUTCOMES: Readonly<Record<AnswerOutcome, string>> = {
+  changed: 'Claude Code took that. Close this when you are done.',
+  already: 'That was the choice already.',
+  nothing: "Nothing came of that. Pick again, or use one of the panel's own keys.",
+};
+
 /** What Claude Code asks, or the panel a command opened, with its answers as controls. */
-export function PanelView({ taskId, rev, panel }: { taskId: string; rev: number; panel: Panel }) {
+export function PanelView({
+  taskId,
+  rev,
+  panel,
+  outcome,
+}: {
+  taskId: string;
+  rev: number;
+  panel: Panel;
+  outcome: AnswerOutcome | null;
+}) {
   const [acting, setActing] = useState(false);
   const settled = useSettledKeys();
   const hasDraft = useDocks((s) => !!s.drafts[taskId]?.trim());
@@ -33,7 +50,9 @@ export function PanelView({ taskId, rev, panel }: { taskId: string; rev: number;
     setActing(true);
     void actOn(taskId, rev, action).then(() => setActing(false));
   };
-  const props = { panel, act, disabled: acting || !settled };
+  // In a list any key may change a row, which shows; only one without effect needs saying.
+  const showsOutcome = outcome && !acting && (!isKeyed(panel) || outcome === 'nothing');
+  const props = { panel, act, outcome, disabled: acting || !settled };
   return (
     <section
       ref={section}
@@ -62,6 +81,11 @@ export function PanelView({ taskId, rev, panel }: { taskId: string; rev: number;
           <PanelText panel={panel} />
           <Answers {...props} />
         </>
+      )}
+      {showsOutcome && (
+        <p role="status" className="type-caption shrink-0">
+          {OUTCOMES[outcome]}
+        </p>
       )}
       {hasDraft && <p className="type-caption">Your unsent message is kept.</p>}
     </section>
@@ -98,14 +122,19 @@ function Answers(props: PanelProps) {
   return <OneOption {...props} />;
 }
 
-function OneOption({ panel, disabled, act }: PanelProps) {
+function OneOption({ panel, disabled, act, outcome }: PanelProps) {
   const [note, setNote] = useState('');
   const options = optionsOf(panel);
   const pick = (key: string) => act({ do: 'pick', keys: [key], note: note.trim() || undefined });
+  const hints = hintedChords(panel);
+  const press = (chord: string) => act({ do: 'press', chord });
   const onKey = (pressed: string) => {
     const option = options.find(({ key, disabled: off }) => key === pressed && !off);
     if (option && !disabled) pick(option.key);
-    return !!option;
+    // Up and down move among the options here; the other two are the panel's own, for its tabs.
+    const sideways = hints.find(({ chord }) => chord === SIDEWAYS[pressed]);
+    if (sideways && !disabled) press(sideways.chord);
+    return !!option || !!sideways;
   };
   return (
     <KeyArea
@@ -121,6 +150,7 @@ function OneOption({ panel, disabled, act }: PanelProps) {
         {options.map((option) => (
           <OptionButton
             key={option.key}
+            {...(option.selected && CHOSEN)}
             shortcut={option.key}
             disabled={disabled || option.disabled}
             onClick={() => pick(option.key)}
@@ -139,22 +169,30 @@ function OneOption({ panel, disabled, act }: PanelProps) {
         />
       )}
       <HintButtons
-        hints={hintedChords(panel).filter(({ chord, action }) => !hasControl(chord, action))}
+        // Enter alone is worth a try where a pick, which submits, came to nothing.
+        hints={hints.filter(
+          ({ chord, action }) =>
+            !hasControl(chord, action) || (chord === 'enter' && outcome === 'nothing'),
+        )}
         disabled={disabled}
-        press={(chord) => act({ do: 'press', chord })}
+        press={press}
       />
       <Footer>
         <CancelButton disabled={disabled} act={act}>
-          {panel.hints.some(({ action }) => action === 'save and close') ? 'Close' : 'Cancel'}
+          {outcome === 'changed' || panel.hints.some(({ action }) => action === 'save and close')
+            ? 'Close'
+            : 'Cancel'}
         </CancelButton>
       </Footer>
     </KeyArea>
   );
 }
 
+const SIDEWAYS: Readonly<Record<string, string>> = { ArrowLeft: '←', ArrowRight: '→' };
+
 /** Whether a hinted key has a control of its own here: Cancel, the note, the options, which submit as they are picked. */
 const hasControl = (chord: string, action: string) =>
-  chord === 'esc' || chord === 'enter' || action === 'amend';
+  ['esc', 'enter', '↑', '↓'].includes(chord) || action === 'amend';
 
 function OptionText({ option: { label, description, selected } }: { option: OptionItem }) {
   return (
@@ -167,8 +205,10 @@ function OptionText({ option: { label, description, selected } }: { option: Opti
 }
 
 function SeveralOptions({ panel, disabled, act }: PanelProps) {
-  const [picked, setPicked] = useState<string[]>([]);
   const options = optionsOf(panel);
+  const [picked, setPicked] = useState(() =>
+    options.filter(({ selected }) => selected).map(({ key }) => key),
+  );
   const toggle = (key: string) => {
     if (disabled) return;
     setPicked(picked.includes(key) ? picked.filter((k) => k !== key) : [...picked, key]);

@@ -5,8 +5,11 @@
     "title": "Add allow permission rule",
     "from": null,
     "tabs": [],
+    "onTabs": false,
+    "isPrompt": false,
     "input": {
-      "kind": "read"
+      "kind": "text",
+      "value": ""
     },
     "items": [
       {
@@ -16,10 +19,6 @@
       {
         "kind": "text",
         "text": "Rule"
-      },
-      {
-        "kind": "text",
-        "text": ">"
       },
       {
         "kind": "text",

@@ -2,12 +2,13 @@ import { readdirSync, readFileSync } from 'fs';
 import path from 'path';
 import { describe, expect, it } from 'vitest';
 import { NUMBER_PROMPT } from '../grammar';
-import { isDrawn, parseScreen } from '../parseScreen';
+import { isDrawn, isPassing, parseScreen } from '../parseScreen';
 import type { Panel, PanelItem } from '@shared/panel';
 import type { Screen } from '../types';
 
 // The screens `pnpm parity` recorded from Claude Code, and what the parser makes
-// of each, side by side: a `.screen.txt` and its `.frame.txt` (JSON).
+// of each, side by side: a `.screen.txt` and its `.frame.txt` (JSON). The
+// `signed-in` ones need an account, so they were written down by hand (2.1.358).
 const DIR = path.join(__dirname, 'screens');
 const SESSION = 'parity session';
 const names = readdirSync(DIR)
@@ -119,6 +120,28 @@ describe('what an answer goes to', () => {
       .flatMap((frame) => (frame.kind === 'panel' ? [frame.panel.title] : []));
     expect(titles).not.toContain(SESSION);
   });
+});
+
+describe('what a key goes to', () => {
+  it.each([
+    ['sandbox.open', true],
+    ['permissions.open', true],
+    ['model.open', false],
+  ])('%s: the tabs (%s), its options picked by number all the same', (name, onTabs) => {
+    expect(panelOf(name)).toMatchObject({ onTabs, input: { kind: 'number', several: false } });
+  });
+
+  it('is the entry of a panel that opened with the cursor elsewhere', () => {
+    expect(panelOf('permissions.add').input).toEqual({ kind: 'text', value: '' });
+  });
+});
+
+it('tells a panel on its way from one that is there', () => {
+  const passing = names.filter((name) => {
+    const frame = frameOf(name);
+    return frame.kind === 'panel' && isPassing(frame.panel);
+  });
+  expect(passing).toEqual(['signed-in.privacy-loading']);
 });
 
 describe('the message box', () => {

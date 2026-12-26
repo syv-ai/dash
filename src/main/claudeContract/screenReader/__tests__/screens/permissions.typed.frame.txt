@@ -5,6 +5,8 @@
     "title": "Add allow permission rule",
     "from": null,
     "tabs": [],
+    "onTabs": false,
+    "isPrompt": false,
     "input": {
       "kind": "text",
       "value": "Bash(ls:*)"
@@ -17,10 +19,6 @@
       {
         "kind": "text",
         "text": "Rule"
-      },
-      {
-        "kind": "quote",
-        "text": "Bash(ls:*)"
       },
       {
         "kind": "text",

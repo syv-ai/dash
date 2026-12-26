@@ -5,6 +5,8 @@
     "title": "Auto-compact window",
     "from": null,
     "tabs": [],
+    "onTabs": false,
+    "isPrompt": false,
     "input": {
       "kind": "slider"
     },

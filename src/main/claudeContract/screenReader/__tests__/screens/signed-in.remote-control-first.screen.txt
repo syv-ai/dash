@@ -1,0 +1,16 @@
+cursor 69,13
+Claude Code v0.0.0
+Opus 5.6 · Claude Max
+/fixture/project
+you: say hi
+claude: Hello from the mock.
+Worked for 0s · done 1:00 AM
+you: /remote-control
+Permission Required: Remote Control
+Take this session with you and pick up right where you left off on any device. Open the Code tab in the Claude mobile app, or visit claude.ai/code in a browser.
+
+The session keeps running on this machine. Use your other devices as a remote control. Disconnect anytime with /remote-control.
+1. Enable Remote Control — Opens a secure connection to claude.ai.
+2. Never mind — You can always enable it later with /remote-control.
+Select with numbers [1-2]. Then Enter to submit or Escape to cancel:
+ parity session

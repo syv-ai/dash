@@ -1,6 +1,6 @@
 import type { KeyboardEvent, ReactNode } from 'react';
 import { cn } from '@renderer/lib';
-import { focusDock } from './dockFocus';
+import { focusDock, moveAmongAnswers } from './dockFocus';
 
 interface KeyAreaProps {
   /** Too many answers to show in full: they scroll, and give way before the text they are about. */
@@ -13,7 +13,7 @@ interface KeyAreaProps {
 
 const isField = (target: Element) => target.matches('input, textarea');
 
-/** The answers to a prompt, picked by Claude Code's own keys from whichever of them has focus. */
+/** The answers to a prompt, picked by Claude Code's own keys from whichever of them has focus; the arrow keys move among them. */
 export function KeyArea({ long, onKey, onEscape, children }: KeyAreaProps) {
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
     const target = e.target as Element;
@@ -23,7 +23,9 @@ export function KeyArea({ long, onKey, onEscape, children }: KeyAreaProps) {
       if (isField(target)) focusDock(e.currentTarget);
       else onEscape();
       e.preventDefault();
-    } else if (!isField(target) && onKey(e.key)) e.preventDefault();
+    } else if (!isField(target) && (onKey(e.key) || moveAmongAnswers(e.currentTarget, e.key))) {
+      e.preventDefault();
+    }
   };
   return (
     <div

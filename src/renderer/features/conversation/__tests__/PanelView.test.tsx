@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { AnswerOutcome } from '@shared/dock';
 import type { Panel, PanelItem } from '@shared/panel';
 
 /* What Claude Code asks, as controls: what each sends, and that none answers by accident. */
@@ -14,6 +15,7 @@ vi.mock('../dockStore', () => ({
 }));
 
 const { PanelView } = await import('../PanelView');
+const { focusDock } = await import('../dockFocus');
 
 const option = (key: string, label: string): PanelItem => ({
   kind: 'option',
@@ -29,6 +31,8 @@ const permission: Panel = {
   title: 'Bash command',
   from: null,
   tabs: [],
+  onTabs: false,
+  isPrompt: true,
   input: { kind: 'number', min: 1, max: 2, several: false, typed: '' },
   items: [{ kind: 'quote', text: 'npm test' }, option('1', 'Yes'), option('2', 'No')],
   hints: [
@@ -40,7 +44,10 @@ const permission: Panel = {
   cursor: null,
 };
 
-const show = (panel: Panel) => render(<PanelView taskId="t1" rev={4} panel={panel} />);
+const view = (panel: Panel, outcome: AnswerOutcome | null = null) => (
+  <PanelView taskId="t1" rev={4} panel={panel} outcome={outcome} />
+);
+const show = (panel: Panel) => render(view(panel));
 /** Past the wait for keys still being typed. */
 const settle = (ms = 600) => act(() => vi.advanceTimersByTimeAsync(ms));
 const button = (name: RegExp) => screen.getByRole<HTMLButtonElement>('button', { name });
@@ -107,6 +114,53 @@ describe('a prompt with options', () => {
     expect(actOn).toHaveBeenLastCalledWith('t1', 4, { do: 'cancel' });
   });
 
+  it('has the arrow keys move among its answers, from the one chosen, and Enter is for that one', async () => {
+    const chosen = { ...option('2', 'No'), selected: true };
+    show({ ...permission, items: [option('1', 'Yes'), chosen, option('3', 'Later')] });
+    await settle();
+    const focused = () => document.activeElement?.textContent;
+    const arrow = (key: string) => fireEvent.keyDown(document.activeElement!, { key });
+    act(() => void focusDock(document.body));
+    expect(focused()).toContain('No');
+    arrow('ArrowDown');
+    expect(focused()).toContain('Later');
+    arrow('ArrowDown');
+    expect(focused()).toContain('Later');
+    arrow('Home');
+    expect(focused()).toContain('Yes');
+    expect(actOn).not.toHaveBeenCalled();
+    await act(async () => void fireEvent.click(document.activeElement!));
+    expect(actOn).toHaveBeenCalledWith('t1', 4, { do: 'pick', keys: ['1'], note: undefined });
+  });
+
+  it('leaves the sideways arrows to the panel where it has a use for them', async () => {
+    const tabbed = { chord: '←/→', action: 'switch' };
+    show({ ...permission, hints: [tabbed] });
+    await settle();
+    await act(async () => void fireEvent.keyDown(button(/Yes/), { key: 'ArrowRight' }));
+    expect(actOn.mock.calls).toEqual([['t1', 4, { do: 'press', chord: '→' }]]);
+  });
+
+  it('stays usable after an answer without effect, says so, and offers Enter alone', async () => {
+    const hints = [
+      { chord: 'enter', action: 'confirm' },
+      { chord: 'esc', action: 'cancel' },
+    ];
+    const panel = { ...permission, isPrompt: false, hints };
+    const { rerender } = show(panel);
+    await settle();
+    expect(screen.queryByRole('button', { name: /confirm/ })).toBeNull();
+    await press(/No/);
+    rerender(view(panel, 'nothing'));
+    expect(screen.getByRole('status').textContent).toMatch(/^Nothing came of that/);
+    expect(isOff(/Yes/)).toBe(false);
+    await press(/confirm/);
+    expect(actOn).toHaveBeenLastCalledWith('t1', 4, { do: 'press', chord: 'enter' });
+    rerender(view(panel, 'changed'));
+    expect(screen.getByRole('status').textContent).toMatch(/took that/);
+    expect(isOff(/Close/)).toBe(false);
+  });
+
   it('has no note where the prompt takes none', () => {
     show({ ...permission, hints: [] });
     expect(screen.queryByLabelText('Note to go with the answer')).toBeNull();
@@ -147,6 +201,12 @@ it("one Dash can't read shows word for word, its keys as buttons", async () => {
   expect(screen.getByLabelText('What Claude Code shows').textContent).toBe('Something new> here');
   await press(/^↓$/);
   expect(actOn).toHaveBeenLastCalledWith('t1', 4, { do: 'press', chord: '↓' });
+  // The arrows are the panel's from its buttons too, which keep Enter for themselves.
+  fireEvent.keyDown(button(/^↓$/), { key: 'ArrowUp' });
+  expect(actOn).toHaveBeenLastCalledWith('t1', 4, { do: 'press', chord: '↑' });
+  const calls = actOn.mock.calls.length;
+  fireEvent.keyDown(button(/^↓$/), { key: 'Enter' });
+  expect(actOn).toHaveBeenCalledTimes(calls);
   // Its field passes keys on while it is empty; what is written there goes with Enter.
   const field = screen.getByLabelText('Text to type into the panel');
   fireEvent.keyDown(field, { key: 'ArrowUp' });

@@ -22,7 +22,10 @@ export type Dock =
       pasted: readonly Stretch[];
     }
   /** `rev` names the panel to an action, so one meant for another is refused. */
-  | { kind: 'panel'; rev: number; panel: Panel };
+  | { kind: 'panel'; rev: number; panel: Panel; outcome: AnswerOutcome | null };
+
+/** What the last answer did to a panel that stayed open: its options changed, it was the choice already, or nothing came of it. */
+export type AnswerOutcome = 'changed' | 'already' | 'nothing';
 
 /** What the person does with an open panel. */
 export type PanelAction =

@@ -26,6 +26,8 @@
         "selected": false
       }
     ],
+    "onTabs": false,
+    "isPrompt": false,
     "input": {
       "kind": "rows"
     },

@@ -270,6 +270,79 @@ it('attaches again, once, for a prompt its editor left half drawn', async () => 
   expect(openPanel().panel.items).not.toEqual([]);
 });
 
+describe("a command's panel, which stays open after an answer", () => {
+  beforeEach(async () => {
+    await dock.open();
+    await draws();
+  });
+  const open = (state?: Parameters<FakeSession['openSetting']>[0]) =>
+    draws(() => session.openSetting(state));
+  const pick = (key: string) => done(dock.act(openPanel().rev, { do: 'pick', keys: [key] }));
+  const chosen = () =>
+    openPanel().panel.items.flatMap((item) =>
+      item.kind === 'option' && item.selected ? [item.key] : [],
+    );
+
+  it('shows once, when it has loaded', async () => {
+    const before = docks.length;
+    session.openSetting({ says: 'Loading…' });
+    hooks.onOutput();
+    await vi.advanceTimersByTimeAsync(700);
+    expect(docks).toHaveLength(before);
+    session.openSetting();
+    hooks.onOutput();
+    await vi.advanceTimersByTimeAsync(200);
+    expect(docks.slice(before)).toHaveLength(1);
+    expect(chosen()).toEqual(['1']);
+  });
+
+  it('shows as it is when it goes on loading, however often it draws', async () => {
+    session.openSetting({ says: 'Loading…' });
+    for (let i = 0; i < 35; i++) {
+      hooks.onOutput();
+      await vi.advanceTimersByTimeAsync(100);
+    }
+    expect(openPanel().panel.raw).toContain('Loading…');
+  });
+
+  it('is the same one with another choice, once that is saved', async () => {
+    await open();
+    const { rev } = openPanel();
+    session.settles = (picked) => {
+      session.openSetting({ says: 'Saving…' });
+      setTimeout(() => {
+        session.openSetting({ chosen: picked });
+        hooks.onOutput();
+      }, 500);
+    };
+    const before = docks.length;
+    expect(await pick('2')).toBe('done');
+    expect(docks.slice(before)).toHaveLength(1);
+    expect(openPanel()).toMatchObject({ rev, outcome: 'changed' });
+    expect(chosen()).toEqual(['2']);
+  });
+
+  it('says when nothing came of an answer, and takes the next', async () => {
+    await open();
+    const { rev } = openPanel();
+    const settles = session.settles;
+    session.settles = () => {};
+    expect(await pick('2')).toBe('done');
+    expect(openPanel()).toMatchObject({ rev, outcome: 'nothing' });
+    expect(await pick('1')).toBe('done');
+    expect(openPanel()).toMatchObject({ rev, outcome: 'already' });
+    session.settles = settles;
+    expect(await pick('2')).toBe('done');
+    expect(openPanel()).toMatchObject({ rev, outcome: 'changed' });
+  });
+
+  it('is answered by number while its keyboard is on its tabs', async () => {
+    await open({ onTabs: true });
+    expect(await pick('2')).toBe('done');
+    expect(chosen()).toEqual(['2']);
+  });
+});
+
 describe('input', () => {
   beforeEach(async () => {
     await dock.open();

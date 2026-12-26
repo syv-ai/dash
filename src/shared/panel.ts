@@ -20,6 +20,10 @@ export interface Panel {
   /** Who asks, when it isn't the main conversation ("the general-purpose agent"). */
   from: string | null;
   tabs: { name: string; selected: boolean }[];
+  /** The keyboard is on the tabs: what is typed goes to them, not to the options, until ↓ leaves them. */
+  onTabs: boolean;
+  /** Something is asked, and an answer closes it; a command's panel may stay open after one. */
+  isPrompt: boolean;
   input: PanelInput;
   items: PanelItem[];
   hints: Hint[];
@@ -120,9 +124,17 @@ export function chordBytes(chord: string): string[] | null {
 const chordsIn = ({ chord }: Hint): string[] =>
   chord === '/' ? [chord] : chord.split('/').filter((key) => chordBytes(key) !== null);
 
+/** The keys of a slider beside the options, which its own line names and no hint does. */
+const sliderHints = ({ hints, items }: Panel): Hint[] =>
+  items.some(({ kind }) => kind === 'slider') && !hints.some((hint) => hint.chord.includes('←'))
+    ? [{ chord: '←/→', action: 'adjust' }]
+    : [];
+
 /** Each hint as one button's worth: a chord and what it does. */
-export const hintedChords = ({ hints }: Panel): Hint[] =>
-  hints.flatMap((hint) => chordsIn(hint).map((chord) => ({ chord, action: hint.action })));
+export const hintedChords = (panel: Panel): Hint[] =>
+  [...sliderHints(panel), ...panel.hints].flatMap((hint) =>
+    chordsIn(hint).map((chord) => ({ chord, action: hint.action })),
+  );
 
 /** Whether the person may press `chord` on the panel: any on one worked with keys, elsewhere only what it hints at. */
 export const takesChord = (panel: Panel, chord: string): boolean =>

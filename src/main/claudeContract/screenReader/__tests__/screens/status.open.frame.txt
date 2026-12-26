@@ -22,6 +22,8 @@
         "selected": false
       }
     ],
+    "onTabs": true,
+    "isPrompt": false,
     "input": {
       "kind": "read"
     },

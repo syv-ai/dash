@@ -5,6 +5,8 @@
     "title": "Questions: Colour (answered), Sizes (answered)",
     "from": null,
     "tabs": [],
+    "onTabs": false,
+    "isPrompt": true,
     "input": {
       "kind": "confirm",
       "typed": ""

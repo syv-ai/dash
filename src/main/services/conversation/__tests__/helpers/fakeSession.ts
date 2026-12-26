@@ -11,6 +11,10 @@ export class FakeSession implements SessionTerminal {
   prompt: { typed: string; note: string | null } | null = null;
   /** An open list, by the row its cursor is on. */
   list: number | null = null;
+  /** A command's panel that stays open after an answer; it may say it is busy, or have its keyboard on its tabs. */
+  setting: { chosen: number; typed: string; says: string | null; onTabs: boolean } | null = null;
+  /** What an answer in it comes to. */
+  settles: (picked: number) => void = (picked) => (this.setting!.chosen = picked);
   sent: string[] = [];
   answered: { typed: string; note: string | null }[] = [];
   /** Runs before the nth write (from 1) lands: what happens in the session meanwhile. */
@@ -43,7 +47,35 @@ export class FakeSession implements SessionTerminal {
     return ['claude: hi', ` ${NAME}`, 'Things', ...rows, '↑/↓ to navigate · esc to close'];
   }
 
+  openSetting(state: Partial<NonNullable<FakeSession['setting']>> = {}) {
+    this.setting = { chosen: 1, typed: '', says: null, onTabs: false, ...state };
+  }
+
+  private settingScreen({ chosen, typed, says, onTabs }: NonNullable<FakeSession['setting']>) {
+    const mark = (key: number) => (key === chosen ? '(selected) ' : '');
+    const answer = `Select with numbers [1-2]. Then Enter to submit or Escape to cancel: ${typed}`;
+    const lines = [
+      ...['claude: hi', ` ${NAME}`, 'Data  Sharing (selected)  Other', 'Sharing tab'],
+      ...(says ? [says] : [`1. ${mark(1)}Share: ON`, `2. ${mark(2)}Share: OFF`, answer]),
+      `${onTabs ? '↓ to navigate · ' : ''}enter to confirm · esc to cancel`,
+    ];
+    return { lines, cursor: { x: 0, y: onTabs ? 2 : lines.length - 2 } };
+  }
+
+  private takeInSetting(keys: string) {
+    const setting = this.setting!;
+    if (keys === '\x1b') this.setting = null;
+    else if (keys === '\x1b[B') setting.onTabs = false;
+    else if (setting.onTabs) return;
+    else if (keys === '\r') {
+      const picked = Number(setting.typed);
+      setting.typed = '';
+      if (picked) this.settles(picked);
+    } else setting.typed = keys === '\x7f' ? setting.typed.slice(0, -1) : setting.typed + keys;
+  }
+
   screen(): Screen {
+    if (this.setting) return this.settingScreen(this.setting);
     const lines = this.lines();
     if (this.list !== null) return { lines, cursor: { x: 0, y: this.list + 3 } };
     const last = lines.length - 1;
@@ -100,7 +132,8 @@ export class FakeSession implements SessionTerminal {
     this.before[++this.writes]?.();
     if (this.deaf) return;
     const { prompt } = this;
-    if (this.list !== null) {
+    if (this.setting) this.takeInSetting(keys);
+    else if (this.list !== null) {
       if (keys === '\x1b') this.list = null;
       if (keys === '\x1b[B') this.list = 1;
       if (keys === '\x1b[A') this.list = 0;

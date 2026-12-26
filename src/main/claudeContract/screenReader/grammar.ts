@@ -72,6 +72,10 @@ export const CONFIRM_PROMPT = /^Enter y\/n: ?(.*)$/;
 export const TEXT_PROMPT = /^Text: ?(.*)$/;
 /** An entry on its own line; elsewhere the same mark is a quote. */
 export const TEXT_ENTRY = /^>(?: (.*))?$/;
+/** An entry with nothing in it, which the cursor may not be on yet as the panel opens. */
+export const EMPTY_ENTRY = /^>$/;
+/** All that a panel says while it reads or saves something. */
+export const PASSING = /^\p{Lu}[\p{L} ]{2,30}…$/u;
 export const QUOTE = /^> (.*)$/;
 
 export const NUMBERED = /^(\d+)\. (.*)$/;

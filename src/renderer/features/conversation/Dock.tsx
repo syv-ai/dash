@@ -36,7 +36,13 @@ export function Dock({ taskId, cwd }: { taskId: string; cwd: string }) {
     case 'panel':
       return (
         // Another panel starts over: what was typed or ticked was for the last.
-        <PanelView key={dock.rev} taskId={taskId} rev={dock.rev} panel={dock.panel} />
+        <PanelView
+          key={dock.rev}
+          taskId={taskId}
+          rev={dock.rev}
+          panel={dock.panel}
+          outcome={dock.outcome}
+        />
       );
     case 'compose':
       return (

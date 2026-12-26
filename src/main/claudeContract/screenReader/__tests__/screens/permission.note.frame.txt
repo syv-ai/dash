@@ -5,6 +5,8 @@
     "title": "Permission Required: Bash command",
     "from": null,
     "tabs": [],
+    "onTabs": false,
+    "isPrompt": true,
     "input": {
       "kind": "text",
       "value": "use a better name"

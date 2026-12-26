@@ -1,0 +1,67 @@
+{
+  "kind": "panel",
+  "panel": {
+    "fidelity": "parsed",
+    "title": "Data privacy",
+    "from": null,
+    "tabs": [],
+    "onTabs": false,
+    "isPrompt": false,
+    "input": {
+      "kind": "number",
+      "min": 1,
+      "max": 2,
+      "several": false,
+      "typed": ""
+    },
+    "items": [
+      {
+        "kind": "text",
+        "text": "Review and manage your privacy settings at https://claude.ai/settings/data-privacy-controls"
+      },
+      {
+        "kind": "text",
+        "text": "Allow the use of your chats and coding sessions to train and improve Anthropic AI models."
+      },
+      {
+        "kind": "option",
+        "key": "1",
+        "label": "Help improve our AI models: ON",
+        "description": null,
+        "selected": true,
+        "disabled": false,
+        "opens": false
+      },
+      {
+        "kind": "option",
+        "key": "2",
+        "label": "Help improve our AI models: OFF",
+        "description": null,
+        "selected": false,
+        "disabled": false,
+        "opens": false
+      }
+    ],
+    "hints": [
+      {
+        "chord": "enter",
+        "action": "confirm"
+      },
+      {
+        "chord": "esc",
+        "action": "cancel"
+      }
+    ],
+    "announced": [],
+    "raw": [
+      "Data privacy",
+      "Review and manage your privacy settings at https://claude.ai/settings/data-privacy-controls",
+      "Allow the use of your chats and coding sessions to train and improve Anthropic AI models.",
+      "1. (selected) Help improve our AI models: ON",
+      "2. Help improve our AI models: OFF",
+      "Select with numbers [1-2]. Then Enter to submit or Escape to cancel:",
+      "enter to confirm · esc to cancel"
+    ],
+    "cursor": 5
+  }
+}

@@ -1,8 +1,9 @@
 import type { Compose, Frame } from '@main/claudeContract/screenReader';
+import type { AnswerOutcome } from '@shared/dock';
 import type { IpcErrorCode } from '@shared/ipcResponse';
 import { withoutControlChars } from '@shared/controlText';
 import { partsOf, type Message } from '@shared/message';
-import { isKeyed, type Panel } from '@shared/panel';
+import { chordBytes, isKeyed, type Panel } from '@shared/panel';
 import { IpcError } from '@main/utils/errors';
 
 /*
@@ -238,6 +239,31 @@ export function isSamePrompt(panel: Panel, now: Panel): boolean {
   return !isKeyed(now) && JSON.stringify(now.items) === JSON.stringify(panel.items);
 }
 
+/** An option's words without its value: "Theme: dark" is "Theme". */
+const nameOf = (label: string) => label.split(': ')[0];
+
+const optionsOf = ({ items }: Panel) =>
+  items.flatMap((item) => (item.kind === 'option' ? [item] : []));
+
+/** Whether `now` is a command's `panel`, left open by what was done in it: the same options, whichever is chosen or set by now. */
+export function isStillOpen(panel: Panel, now: Panel): boolean {
+  if (panel.isPrompt || now.isPrompt || now.title !== panel.title || now.from !== panel.from) {
+    return false;
+  }
+  if (isKeyed(panel) !== isKeyed(now)) return false;
+  if (isKeyed(panel)) return isSamePrompt(panel, now);
+  const named = (from: Panel) => optionsOf(from).map(({ key, label }) => [key, nameOf(label)]);
+  return optionsOf(now).length > 0 && JSON.stringify(named(now)) === JSON.stringify(named(panel));
+}
+
+/** What picking `keys` on `panel` came to, where `now` is it left open; null when the panel says so itself. */
+export function outcomeOf(panel: Panel, keys: readonly string[], now: Panel): AnswerOutcome | null {
+  if (JSON.stringify(optionsOf(now)) !== JSON.stringify(optionsOf(panel))) return 'changed';
+  if (JSON.stringify(now.items) !== JSON.stringify(panel.items)) return null;
+  const picked = optionsOf(panel).filter(({ key }) => keys.includes(key));
+  return picked.length > 0 && picked.every(({ selected }) => selected) ? 'already' : 'nothing';
+}
+
 /** Whether a frame is still the panel the person answered. */
 const isSamePanel = (panel: Panel, frame: Frame): frame is Frame & { kind: 'panel' } =>
   frame.kind === 'panel' && isSamePrompt(panel, frame.panel);
@@ -262,6 +288,7 @@ export async function answerPrompt(
   if (!isSamePanel(panel, before) || typedOn(before.panel) === null) {
     throw new InputRefused('STALE');
   }
+  if (before.panel.onTabs) await leaveTabs(terminal, panel);
   await clearAnswer(terminal, panel);
   let picked: Entered | null = null;
   let typed = '';
@@ -285,6 +312,14 @@ export async function answerPrompt(
     if (!picked) return giveUp(terminal);
   }
   await submitAnswer(terminal, picked);
+}
+
+/** Goes from a panel's tabs to its options, where a number is taken. */
+async function leaveTabs(terminal: SessionTerminal, panel: Panel): Promise<void> {
+  for (const key of chordBytes('↓') ?? []) terminal.write(key);
+  const isOnOptions = (frame: Frame): frame is Frame & { kind: 'panel' } =>
+    isSamePanel(panel, frame) && !frame.panel.onTabs;
+  if (!(await shown(terminal, isOnOptions))) throw new InputRefused('NOT_TAKEN');
 }
 
 /** Submits `text` on the text line the panel has open. */

@@ -83,7 +83,9 @@ from `LIST_KEYS` beside `treeKey`, whose test checks each listed key acts.
   Claude Code. An open `/` or `@` list has ↑↓, Tab, Enter and Escape first
   (`useSuggestionField`): Tab or Enter completes the name, and Enter on one typed
   out in full sends. What Claude Code asks takes the box's place and the keyboard
-  with it (`KeyArea`): an option's key picks it, Escape cancels (in the note it
+  with it (`KeyArea`): an option's key picks it, ↑↓, Home and End move among the
+  options from the one chosen now and Enter picks that one, ← and → are the
+  panel's where it has tabs or a slider, Escape cancels (in the note it
   goes back to the options first), and a list or an unknown panel has a field
   that passes on the arrows, Enter, Space, ⌫ and Escape while it is empty and
   sends what is written in it on Enter. No key answers until none was pressed for 600 ms

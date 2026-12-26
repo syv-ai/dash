@@ -11,15 +11,35 @@ export interface Passage {
   text: string;
 }
 
+/** An item's words, with what it is set to; null for one drawn as something else. */
+function wordsOf(item: PanelItem): string | null {
+  switch (item.kind) {
+    case 'text':
+    case 'quote':
+      return item.text;
+    case 'slider':
+      return [item.label, item.value].filter(Boolean).join(': ');
+    case 'row':
+      return `${item.label}: ${item.state}`;
+    case 'choice':
+      return item.options.map(({ label }) => label).join('  ');
+    case 'more':
+      return `${item.count} more ${item.where}`;
+    default:
+      return null;
+  }
+}
+
 /** What an answerable panel says, but for its options. */
 export function passagesOf({ items }: Panel): Passage[] {
   const passages: Passage[] = [];
   for (const item of items) {
-    if (item.kind !== 'text' && item.kind !== 'quote') continue;
+    const text = wordsOf(item);
+    if (text === null) continue;
     const quoted = item.kind === 'quote';
     const last = passages.at(-1);
-    if (last?.quoted === quoted) last.text += `\n${item.text}`;
-    else passages.push({ quoted, text: item.text });
+    if (last?.quoted === quoted) last.text += `\n${text}`;
+    else passages.push({ quoted, text });
   }
   return passages;
 }

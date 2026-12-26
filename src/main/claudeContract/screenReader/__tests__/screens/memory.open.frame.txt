@@ -5,6 +5,8 @@
     "title": "Memory",
     "from": null,
     "tabs": [],
+    "onTabs": false,
+    "isPrompt": false,
     "input": {
       "kind": "number",
       "min": 1,

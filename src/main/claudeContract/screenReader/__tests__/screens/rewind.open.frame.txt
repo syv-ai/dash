@@ -5,6 +5,8 @@
     "title": "Rewind",
     "from": null,
     "tabs": [],
+    "onTabs": false,
+    "isPrompt": false,
     "input": {
       "kind": "number",
       "min": 1,

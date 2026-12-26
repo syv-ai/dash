@@ -209,6 +209,8 @@ describe('a prompt Dash cannot read', () => {
     title: 'Permission Required: Bash command',
     from: null,
     tabs: [],
+    onTabs: false,
+    isPrompt: false,
     input: { kind: 'read' },
     items: [],
     hints: [],

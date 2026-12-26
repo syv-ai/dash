@@ -40,6 +40,8 @@ export function KeyedPanel({
   const onKeyDown = (e: React.KeyboardEvent) => {
     if (e.nativeEvent.isComposing || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return;
     const chord = PRESSED[e.key];
+    // Enter and Space on a button press that; the arrows are the panel's wherever the focus is.
+    if (e.target instanceof HTMLButtonElement && [' ', 'Enter'].includes(e.key)) return;
     if (text ? e.key !== 'Enter' : !chord) return;
     e.preventDefault();
     if (disabled) return;
@@ -71,28 +73,29 @@ export function KeyedPanel({
         ))}
       </pre>
       {announced.length > 0 && <p className="type-caption">{announced.join(' · ')}</p>}
-      <HintButtons hints={hintedChords(panel)} disabled={disabled} press={press} />
-      <div className="flex shrink-0 flex-wrap items-center gap-1">
-        <Input
-          {...TAKES_KEYS}
-          className="min-w-40 flex-1"
-          aria-label="Text to type into the panel"
-          placeholder="Its keys, or text and Enter"
-          value={text}
-          onChange={(e) => setText(e.target.value)}
-          onKeyDown={onKeyDown}
-        />
-        {KEYS.map((key) => (
-          <Button
-            key={key}
-            variant="ghost"
-            size="sm"
-            disabled={disabled}
-            onClick={() => press(key)}
-          >
-            {key}
-          </Button>
-        ))}
+      <div className="flex shrink-0 flex-col gap-3" onKeyDown={onKeyDown}>
+        <HintButtons hints={hintedChords(panel)} disabled={disabled} press={press} />
+        <div className="flex flex-wrap items-center gap-1">
+          <Input
+            {...TAKES_KEYS}
+            className="min-w-40 flex-1"
+            aria-label="Text to type into the panel"
+            placeholder="Its keys, or text and Enter"
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+          />
+          {KEYS.map((key) => (
+            <Button
+              key={key}
+              variant="ghost"
+              size="sm"
+              disabled={disabled}
+              onClick={() => press(key)}
+            >
+              {key}
+            </Button>
+          ))}
+        </div>
       </div>
     </>
   );

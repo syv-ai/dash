@@ -3,7 +3,13 @@ import { withoutControlChars } from '@shared/controlText';
 import type { Dock, PanelAction } from '@shared/dock';
 import { joined, typedMessage, type Message } from '@shared/message';
 import { chordBytes, isKeyed, isLeftByEditor, takesChord, type Panel } from '@shared/panel';
-import { isDrawn, parseScreen, type Frame, type Screen } from '@main/claudeContract/screenReader';
+import {
+  isDrawn,
+  isPassing,
+  parseScreen,
+  type Frame,
+  type Screen,
+} from '@main/claudeContract/screenReader';
 import {
   answerPrompt,
   cancelPanel,
@@ -12,6 +18,8 @@ import {
   InputRefused,
   interruptTurn,
   isSamePrompt,
+  isStillOpen,
+  outcomeOf,
   pressKeys,
   sendMessage,
   showsMessage,
@@ -22,6 +30,8 @@ import {
 const QUIET_MS = 120;
 /** A screen Dash can't read may only be half drawn, so it stands this long before it shows. */
 const UNREAD_QUIET_MS = 800;
+/** A panel that is only on its way (half drawn, "Loading…") is waited for this long, and then shows as it is. */
+const HELD_MAX_MS = 2000;
 /** Output that never pauses is read this often all the same. */
 const LONGEST_WAIT_MS = 1000;
 /** Between two reads of the screen, for the keys just written to show. */
@@ -29,6 +39,9 @@ const READ_PAUSE_MS = 100;
 const READ_LIMIT_MS = 3000;
 
 const pause = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+
+/** The key as a hint names it. */
+const ENTER = 'enter';
 
 const PLACEHOLDER = /\[(?:Pasted text|Image) #\d+/;
 /** Messages kept to put back in place of their placeholders: more than are ever queued at once. */
@@ -67,6 +80,10 @@ export class SessionDock {
   private closed = false;
   private changedAt = 0;
   private unreadSince: number | null = null;
+  /** Since when what is on screen waits to be shown, for it to become the panel it is on its way to. */
+  private heldSince: number | null = null;
+  /** The answer just given on a panel that may stay open: what came of it shows with the next read. */
+  private answered: { panel: Panel; keys: readonly string[] } | null = null;
   private timer: ReturnType<typeof setTimeout> | null = null;
   /** The input queued last; the screen shows Dash's own keys while any runs, so none of it is published. */
   private last: Promise<unknown> = Promise.resolve();
@@ -161,10 +178,27 @@ export class SessionDock {
       if (this.dock.kind !== 'panel' || this.dock.rev !== rev || this.rev !== rev) {
         throw new InputRefused('STALE');
       }
-      await perform(terminal, this.dock.panel, action);
+      const { panel } = this.dock;
+      await perform(terminal, panel, action);
+      if (!isAnswer(action)) return;
       // Answered: the next is another, even one that reads the same.
-      if (action.do === 'pick' || action.do === 'enter') this.rev++;
+      if (panel.isPrompt) this.rev++;
+      else {
+        await this.passed();
+        this.answered = { panel, keys: action.do === 'pick' ? action.keys : [] };
+      }
     });
+  }
+
+  /** Waits while a panel says it saves or loads something. */
+  private async passed(): Promise<void> {
+    const until = Date.now() + HELD_MAX_MS;
+    for (;;) {
+      await this.quiet();
+      // One whose session goes away with the answer has nothing more to say.
+      const frame = await this.frame();
+      if (frame?.kind !== 'panel' || !isPassing(frame.panel) || Date.now() > until) return;
+    }
   }
 
   interrupt(): Promise<void> {
@@ -195,11 +229,15 @@ export class SessionDock {
     return done;
   }
 
-  /** The screen once it has stopped changing. */
-  private async settled(): Promise<Frame> {
+  private async quiet(): Promise<void> {
     const until = Date.now() + READ_LIMIT_MS;
     await pause(READ_PAUSE_MS);
     while (Date.now() - this.changedAt < QUIET_MS && Date.now() < until) await pause(20);
+  }
+
+  /** The screen once it has stopped changing. */
+  private async settled(): Promise<Frame> {
+    await this.quiet();
     const frame = await this.frame();
     if (!frame) throw new InputRefused('GONE');
     return frame;
@@ -237,13 +275,10 @@ export class SessionDock {
     });
     // Input that began meanwhile types on the screen this was read from.
     if (!frame || this.inputs > 0 || this.closed) return;
-    const quiet = Date.now() - this.changedAt;
-    const isUnread = frame.kind === 'panel' && frame.panel.fidelity === 'plain';
-    if (isUnread && quiet < UNREAD_QUIET_MS) {
-      this.unreadSince = null;
-      return this.readIn(UNREAD_QUIET_MS - quiet);
-    }
     this.unreadSince = null;
+    const held = this.holdFor(frame);
+    if (held > 0) return this.readIn(held);
+    this.heldSince = null;
     const isHalfDrawn = frame.kind === 'panel' && isLeftByEditor(frame.panel);
     if (isHalfDrawn && !this.hasRedrawn) {
       this.hasRedrawn = true;
@@ -253,7 +288,21 @@ export class SessionDock {
     this.show(this.dockOf(frame));
   }
 
+  /** How long yet to wait before `frame` shows: it may be a passing state of the panel to come. */
+  private holdFor(frame: Frame): number {
+    if (frame.kind !== 'panel') return 0;
+    const { panel } = frame;
+    const now = Date.now();
+    const unread = panel.fidelity === 'plain' ? this.changedAt + UNREAD_QUIET_MS - now : 0;
+    const wait = isPassing(panel) ? HELD_MAX_MS : unread;
+    if (wait <= 0) return 0;
+    this.heldSince ??= now;
+    return Math.min(wait, this.heldSince + HELD_MAX_MS - now);
+  }
+
   private dockOf(frame: Frame): Dock {
+    const { answered } = this;
+    this.answered = null;
     if (frame.kind === 'compose') {
       const { busy, mode, promptComing, draft } = frame;
       const given = this.mayGiveBack && draft ? this.givenBack(draft) : typedMessage('');
@@ -268,16 +317,17 @@ export class SessionDock {
     }
     const { panel } = frame;
     const { dock } = this;
-    const isSame =
-      dock.kind === 'panel' &&
-      dock.rev === this.rev &&
-      isSamePrompt(dock.panel, panel) &&
-      isKeyed(dock.panel) === isKeyed(panel);
-    if (!isSame) {
-      this.rev++;
-      if (panel.fidelity === 'plain') this.onUnread(panel);
+    if (dock.kind === 'panel' && dock.rev === this.rev) {
+      if (isStillOpen(dock.panel, panel)) {
+        const outcome = answered && outcomeOf(answered.panel, answered.keys, panel);
+        return { ...dock, panel, outcome };
+      }
+      if (isSamePrompt(dock.panel, panel) && isKeyed(dock.panel) === isKeyed(panel)) {
+        return { ...dock, panel };
+      }
     }
-    return { kind: 'panel', rev: this.rev, panel };
+    if (panel.fidelity === 'plain') this.onUnread(panel);
+    return { kind: 'panel', rev: ++this.rev, panel, outcome: null };
   }
 
   /** The box's text in the person's own words: the message it shows, or several that were queued. */
@@ -300,6 +350,12 @@ export class SessionDock {
     this.publish(dock);
   }
 }
+
+/** Whether an action is meant to settle the panel, not to move about in it. */
+const isAnswer = (action: PanelAction): boolean =>
+  action.do === 'pick' ||
+  action.do === 'enter' ||
+  (action.do === 'press' && action.chord === ENTER);
 
 /** Text for a panel's own line, which takes no line break. */
 const onOneLine = (text: string) =>

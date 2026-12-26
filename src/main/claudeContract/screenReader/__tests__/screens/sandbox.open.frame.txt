@@ -18,6 +18,8 @@
         "selected": false
       }
     ],
+    "onTabs": true,
+    "isPrompt": false,
     "input": {
       "kind": "number",
       "min": 1,

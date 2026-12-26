@@ -1,0 +1,16 @@
+cursor 69,13
+Claude Code v0.0.0
+Opus 5.6 · Claude Max
+/fixture/project
+you: say hi
+claude: Hello from the mock.
+Worked for 0s · done 1:00 AM
+you: /privacy-settings
+ parity session
+Data privacy
+Review and manage your privacy settings at https://claude.ai/settings/data-privacy-controls
+Allow the use of your chats and coding sessions to train and improve Anthropic AI models.
+1. (selected) Help improve our AI models: ON
+2. Help improve our AI models: OFF
+Select with numbers [1-2]. Then Enter to submit or Escape to cancel:
+enter to confirm · esc to cancel

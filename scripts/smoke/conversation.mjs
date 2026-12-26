@@ -144,13 +144,41 @@ const boxState = () => {
   };
 };
 
+/** A command's panel that loads shows once it has, its options are worked with the arrow keys, and it says what an answer did. */
+async function settingChecks(ctx) {
+  const { inPage, within, press, check } = ctx;
+  await inPage(() => {
+    window.__rawShown = 0;
+    const seen = new MutationObserver(() => {
+      if (document.querySelector('[aria-label="What Claude Code shows"]')) window.__rawShown++;
+    });
+    seen.observe(document.body, { childList: true, subtree: true });
+    setTimeout(() => seen.disconnect(), 5000);
+  });
+  await say(ctx, '/sharing');
+  const isReady = await within(ATTACH_MS, () => {
+    const [first, second] = document.querySelectorAll('[data-takes-keys] button');
+    return !!first && first.ariaDisabled !== 'true' && document.activeElement === second;
+  });
+  const raw = await inPage(() => window.__rawShown);
+  check(isReady && raw === 0, `a panel shows once it has loaded, on its choice (${raw} before)`);
+  const says = (words) =>
+    within(
+      ATTACH_MS,
+      (want) => document.querySelector('[aria-label="Claude Code asks"]')?.innerText.includes(want),
+      words,
+    );
+  await press('Enter', 13, '\r');
+  check(await says('the choice already'), 'it says that an answer changed nothing');
+  await within(ATTACH_MS, () => document.activeElement?.ariaDisabled !== 'true');
+  await press('ArrowUp', 38);
+  await press('Enter', 13, '\r');
+  check(await says('took that'), 'an arrow and Enter pick another, and it says so');
+  await pressInDock(ctx, 'Close');
+}
+
 /** `/` and `@` list what they can name, keys complete it, and the conversation stays where it is meanwhile. */
-async function completionChecks({ send, within, inPage, check }) {
-  const press = async (key, windowsVirtualKeyCode) => {
-    const stroke = { key, code: key, windowsVirtualKeyCode };
-    await send('Input.dispatchKeyEvent', { type: 'rawKeyDown', ...stroke });
-    await send('Input.dispatchKeyEvent', { type: 'keyUp', ...stroke });
-  };
+async function completionChecks({ send, within, inPage, press, check }) {
   const listed = (name) =>
     within(
       ATTACH_MS,
@@ -181,7 +209,21 @@ async function completionChecks({ send, within, inPage, check }) {
   for (let i = 0; i < kept.length; i++) await press('Backspace', 8);
 }
 
-async function dockChecks(ctx) {
+/** Presses a key; `text` is what it types, which a button needs of Enter to be pressed by it. */
+const presser =
+  ({ send }) =>
+  async (key, windowsVirtualKeyCode, text) => {
+    const stroke = { key, code: key, windowsVirtualKeyCode };
+    await send('Input.dispatchKeyEvent', {
+      type: text ? 'keyDown' : 'rawKeyDown',
+      ...(text && { text }),
+      ...stroke,
+    });
+    await send('Input.dispatchKeyEvent', { type: 'keyUp', ...stroke });
+  };
+
+async function dockChecks(given) {
+  const ctx = { ...given, press: presser(given) };
   const { inPage, within, check } = ctx;
   if (!check(await say(ctx, 'hello there'), 'the message box stands under the conversation')) {
     return;
@@ -214,6 +256,9 @@ async function dockChecks(ctx) {
   check(first === 'on: first' && moved, `a list is worked by its keys (from ${first})`);
   await pressInDock(ctx, 'close');
   check(await boxIsEmpty(ctx), 'closed, the box is back');
+
+  await settingChecks(ctx);
+  check(await boxIsEmpty(ctx), 'the setting closed, the box is back');
 }
 
 export async function conversationChecks(ctx, plan) {

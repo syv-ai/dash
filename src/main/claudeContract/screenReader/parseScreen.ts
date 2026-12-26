@@ -171,10 +171,12 @@ function readPanel({ region, sure }: Region, cursorRow: number): Panel {
   const { body, hints, announced } = splitHints(region);
   const { title, from, tabs, rest } = readHead(body);
   const isForm = body.some(({ text }) => g.FORM_HEAD.test(text));
-  const input = readInput(rest, cursorRow);
+  const onTabs = tabs.length > 0 && body[0]?.row === cursorRow;
+  const entry = readInput(rest, cursorRow, hints);
+  const input = entry?.input ?? (onTabs ? inputBelowTabs(rest, hints) : null);
   const options = optionRows(rest, input);
   const items = rest
-    .filter(({ text }) => !isPromptLine(text))
+    .filter(({ row }) => row !== entry?.row)
     .map((line) => readItem(line, { cursorRow, isForm, isOption: options.has(line.row), input }));
   const settled = input ?? inputOf(items);
   const cursor = region.findIndex(({ row }) => row === cursorRow);
@@ -183,6 +185,8 @@ function readPanel({ region, sure }: Region, cursorRow: number): Panel {
     title,
     from,
     tabs,
+    onTabs,
+    isPrompt: region.some(({ text }) => matches(g.PROMPT_HEAD, text)),
     input: settled,
     items,
     hints,
@@ -192,8 +196,12 @@ function readPanel({ region, sure }: Region, cursorRow: number): Panel {
   };
 }
 
-const isPromptLine = (text: string) =>
-  g.NUMBER_PROMPT.test(text) || g.CONFIRM_PROMPT.test(text) || g.TEXT_PROMPT.test(text);
+/** Whether a panel is about to be another: it says that it loads or saves something, or its tab has nothing in it yet. */
+export const isPassing = ({ isPrompt, items, tabs }: Panel): boolean =>
+  !isPrompt &&
+  (items.length === 0
+    ? tabs.length > 0
+    : items.some((item) => item.kind === 'text' && g.PASSING.test(item.text)));
 
 /**
  * The hints are the panel's last block of lines; a line that reads like one
@@ -249,25 +257,44 @@ function readHead(body: Line[]): Pick<Panel, 'title' | 'from' | 'tabs'> & { rest
   return { title, from, tabs: [], rest: body.slice(1) };
 }
 
-/** The line that takes an answer, when the panel has one. */
-function readInput(rest: Line[], cursorRow: number): PanelInput | null {
+/** The line that takes an answer, when the panel has one, and its row. */
+function readInput(
+  rest: Line[],
+  cursorRow: number,
+  hints: Hint[],
+): { input: PanelInput; row: number } | null {
   for (const { text, row } of [...rest].reverse()) {
     const number = g.NUMBER_PROMPT.exec(text);
     if (number) {
+      const [, min, max, several, typed = ''] = number;
       return {
-        kind: 'number',
-        min: Number(number[1]),
-        max: Number(number[2]),
-        several: number[3] !== undefined,
-        typed: number[4]!.trim(),
+        input: {
+          kind: 'number',
+          min: Number(min),
+          max: Number(max),
+          several: several !== undefined,
+          typed: typed.trim(),
+        },
+        row,
       };
     }
     const confirm = g.CONFIRM_PROMPT.exec(text);
-    if (confirm) return { kind: 'confirm', typed: confirm[1]!.trim() };
+    if (confirm) return { input: { kind: 'confirm', typed: confirm[1]!.trim() }, row };
     const entry = g.TEXT_PROMPT.exec(text) ?? (row === cursorRow ? g.TEXT_ENTRY.exec(text) : null);
-    if (entry) return { kind: 'text', value: entry[1] ?? '' };
+    if (entry) return { input: { kind: 'text', value: entry[1] ?? '' }, row };
   }
-  return null;
+  const empty = rest.filter(({ text }) => g.EMPTY_ENTRY.test(text));
+  return empty.length === 1 && hints.some(({ chord }) => chord === 'enter')
+    ? { input: { kind: 'text', value: '' }, row: empty[0]!.row }
+    : null;
+}
+
+/** Options under tabs that have the keyboard: some panels ask for a number only once ↓ is on the options. */
+function inputBelowTabs(rest: Line[], hints: Hint[]): PanelInput | null {
+  const max = listedKeys(rest).length;
+  const input: PanelInput = { kind: 'number', min: 1, max, several: false, typed: '' };
+  const canEnter = hints.some(({ chord }) => chord === '↓');
+  return canEnter && optionRows(rest, input).size > 0 ? input : null;
 }
 
 /**
