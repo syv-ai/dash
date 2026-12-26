@@ -1,6 +1,7 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi, onTestFinished } from 'vitest';
 import type { Teardown } from '@renderer/platform';
 import { commands, type Command } from '@renderer/state/keyboard';
+import { useSettings } from '@renderer/state/settings';
 import { inspectorCommands, viewHandlers, type ViewShell } from '@renderer/features/inspector';
 import { notesOnScreen, useCommentsStore } from '@renderer/features/comments';
 import type { DiffComment } from '@shared/diffComments';
@@ -114,6 +115,19 @@ describe('Go to…’s places', () => {
   it('never share a letter', () => {
     const letters = goToRows(null).map((r) => r.letter);
     expect(new Set(letters).size).toBe(letters.length);
+  });
+
+  it('list Agent as Context, on a letter of its own, once the setting is on', () => {
+    useSettings.setState({ contextTab: true });
+    onTestFinished(() => {
+      useSettings.setState({ contextTab: false });
+    });
+    const rows = goToRows(null);
+    expect(rows.find((r) => r.command === 'view.agent')).toMatchObject({
+      label: 'Context',
+      letter: 'x',
+    });
+    expect(rows.filter((r) => r.letter === 'x')).toHaveLength(1);
   });
 
   it('each have a name that starts with a capital', () => {

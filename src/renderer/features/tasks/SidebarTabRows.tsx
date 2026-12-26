@@ -1,12 +1,13 @@
 import {
-  HIDEABLE_TAB_LABELS,
   HIDEABLE_TABS,
   tabChoice,
+  tabLabel,
   type HideableTab,
   type TabChoice,
   type TabChoices,
   type TabLevels,
 } from '@shared/sidebarTabs';
+import { useSettings } from '@renderer/state/settings';
 import { Select, type SelectOption } from '@renderer/ui/primitives';
 
 const CHOICES: SelectOption<TabChoice>[] = [
@@ -40,11 +41,12 @@ export function SidebarTabRows({
   /** A tab's new choice; undefined leaves it to the wider levels. */
   onPick: (tab: HideableTab, choice: TabChoice | undefined) => void;
 }) {
+  const contextTab = useSettings((s) => s.contextTab);
   return (
     <div className="@container/tabs">
       <div className="grid grid-cols-names items-center gap-x-4 gap-y-2 py-1 @max-[15rem]/tabs:grid-cols-1">
         {HIDEABLE_TABS.map((tab) => {
-          const label = HIDEABLE_TAB_LABELS[tab];
+          const label = tabLabel(tab, contextTab);
           return (
             <div
               key={tab}

@@ -20,3 +20,5 @@ Lengths count the text as shown, without inline code's backticks. `releaseNotes.
 - **dashctl:** `tasks create --under <task-id>` puts a task under a main task (orchestrator only).
 - **Tasks:** a new task under a main task can start from that task's branch: switch it on in New task.
 - **Tasks:** a new task under a main task can start with a copy of that task's conversation.
+- **Task sidebar:** it goes down to 240 px, its tabs turning to icons where their names don't fit.
+- **Task sidebar:** Settings → Appearance can call Agent Context and add the session's context window to it.

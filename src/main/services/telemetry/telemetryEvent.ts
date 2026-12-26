@@ -281,6 +281,7 @@ const DAILY: { readonly [E in TelemetryEventName]?: readonly (keyof z.output<Eve
   dashctl_failed: ['command', 'status'],
   sidebar_tab_shown: ['tab'],
   memory_opened: ['surface'],
+  context_window_shown: [],
 };
 
 /** What a day's sending of the event is known by, of `sent` as `checkedProperties`

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { viewRowEndFits, viewRowMinPx } from '../viewRowFit';
+import { listLeastPx, viewRowEndFits } from '../viewRowFit';
 
 describe('viewRowEndFits', () => {
   // The row: the tabs and the end (Details). Its end needs the empty
@@ -23,13 +23,21 @@ describe('viewRowEndFits', () => {
   });
 
   it('always fits the end at the least width the sidebar is kept at', () => {
-    expect(viewRowEndFits(viewRowMinPx(tabs) - 8, tabs)).toBe(true);
+    for (const reviewing of [false, true]) {
+      expect(viewRowEndFits(listLeastPx(tabs, reviewing) - 8, tabs)).toBe(true);
+    }
   });
 });
 
-describe('viewRowMinPx', () => {
-  it('is the tabs at their least, the empty middle, the row end and the gutter', () => {
-    // Normal mode's labels measure 207 px, plus the fixed 12 px inset.
-    expect(viewRowMinPx(219)).toBe(267);
+describe('listLeastPx', () => {
+  it('is what the views need where the tabs need less, review mode the wider', () => {
+    // Five views' icons, with the fixed 12 px inset.
+    expect(listLeastPx(180, false)).toBe(240);
+    expect(listLeastPx(180, true)).toBe(320);
+  });
+
+  it('is the tabs at their least, the empty middle, the row end and the gutter, where that is more', () => {
+    expect(listLeastPx(219, false)).toBe(267);
+    expect(listLeastPx(300, true)).toBe(348);
   });
 });
