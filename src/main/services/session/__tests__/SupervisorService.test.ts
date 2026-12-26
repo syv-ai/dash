@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { pinPlatform } from '@shared/__tests__/helpers/platform';
+import { emptyHomeFolder } from './helpers/emptyHomeFolder';
 
 // The service runs the CLI through execCli; each test queues responses per
 // invocation.
@@ -62,6 +63,8 @@ pinPlatform('linux');
 
 const job = (id: string) => ({ home: DEFAULT_HOME, id });
 const listing = (rows: unknown[]) => ({ stdout: JSON.stringify(rows) });
+
+emptyHomeFolder();
 
 beforeEach(() => {
   calls.length = 0;
