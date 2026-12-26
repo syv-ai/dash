@@ -68,6 +68,7 @@ describe('healthSummary', () => {
     pressure: 'normal',
     level: 'ok',
     tasks: [],
+    unlistedHomes: 0,
     machine: null,
     sampledAt: 0,
   };
@@ -89,6 +90,7 @@ describe('machineShare', () => {
     pressure: null,
     level: 'ok',
     tasks: [],
+    unlistedHomes: 0,
     machine: { totalBytes: 32 * GB, availableBytes: 10 * GB },
     sampledAt: 0,
   };

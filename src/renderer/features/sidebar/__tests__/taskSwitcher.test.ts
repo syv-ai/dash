@@ -108,6 +108,14 @@ describe('taskSwitcher: the walk', () => {
     expect(active()).toBe('c');
   });
 
+  it("lists tasks never viewed in the sidebar's order: a main task, then the tasks under it", () => {
+    useProjects.setState({
+      tasksByProject: { p1: [{ ...task('c'), parentTaskId: 'b' }, task('a'), task('b')] },
+    });
+    tab();
+    expect(useTaskSwitcher.getState().ids).toEqual(['a', 'b', 'c']);
+  });
+
   it('no task switches while Ctrl is held', () => {
     view('b', 'c');
     tab();

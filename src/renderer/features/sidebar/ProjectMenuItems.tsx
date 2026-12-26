@@ -1,12 +1,11 @@
 import { Archive, Brain, FolderOpen, GitGraph, Link2, Plus, Settings, Trash2 } from 'lucide-react';
 import type { Project } from '@shared/types';
 import { IdeIcon } from '@renderer/features/ide/views';
-import type { MenuParts } from '@renderer/features/tasks/views';
 import { copyText, revealInFolder, revealLabel } from '@renderer/platform';
 import { usePreferredIde, openInIde } from '@renderer/features/ide';
 import { showProjectMemory } from '@renderer/features/memory';
 import { askDeleteProject, openProjectSettings } from '@renderer/features/projects';
-import { openNewTask, showCommitGraph } from '@renderer/features/tasks';
+import { openNewTask, showCommitGraph, type MenuParts } from '@renderer/features/tasks';
 import { useProjects } from '@renderer/state/projects';
 
 /** A project row's menu items, for its "…" dropdown and its right-click menu alike. */

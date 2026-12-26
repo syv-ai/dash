@@ -1,4 +1,15 @@
-import { HIDEABLE_TAB_LABELS } from '@shared/sidebarTabs';
+import {
+  Bot,
+  CircleDot,
+  FileDiff,
+  GitCommitHorizontal,
+  GitPullRequestArrow,
+  Layers,
+  MessageSquare,
+  PanelsTopLeft,
+  type LucideIcon,
+} from 'lucide-react';
+import { CONTEXT_TAB_LABEL, HIDEABLE_TAB_LABELS } from '@shared/sidebarTabs';
 
 /** What the task has views for: git (a plain folder has none: no History,
  *  no Issues, no PRs, Files on all files alone), its project's issues (a
@@ -24,6 +35,8 @@ export interface ViewDescriptor {
   id: string;
   /** Its one name: its tab's, its Go to… row's and app menu item's, and "Show <label>" in the palette. */
   label: string;
+  /** Its tab where the row has no room for names. */
+  icon: LucideIcon;
   mode: 'normal' | 'review' | 'both';
   /** What the task must have for normal mode to offer it; all of them. */
   needs: readonly (keyof ViewsAvailable)[];
@@ -33,6 +46,15 @@ export interface ViewDescriptor {
   firstFile?: (facts: FirstFileFacts) => boolean;
   /** Its command, and the letter that picks it in Go to…. */
   place: { command: string; letter: string };
+  /** How it shows with the Context tab setting on; its id and command stay. */
+  asContext?: ViewLook;
+}
+
+/** What a view shows as: its name, its icon and the letter that picks it in Go to…. */
+export interface ViewLook {
+  label: string;
+  icon: LucideIcon;
+  letter: string;
 }
 
 const always = () => true;
@@ -55,6 +77,7 @@ const TABLE = [
   {
     id: 'overview',
     label: 'Overview',
+    icon: PanelsTopLeft,
     mode: 'review',
     needs: [],
     search: [],
@@ -64,6 +87,7 @@ const TABLE = [
   {
     id: 'files',
     label: 'Files',
+    icon: FileDiff,
     mode: 'both',
     needs: [],
     search: ['files'],
@@ -73,6 +97,7 @@ const TABLE = [
   {
     id: 'threads',
     label: 'Threads',
+    icon: MessageSquare,
     mode: 'review',
     needs: [],
     search: [],
@@ -82,6 +107,7 @@ const TABLE = [
   {
     id: 'history',
     label: HIDEABLE_TAB_LABELS.history,
+    icon: GitCommitHorizontal,
     mode: 'both',
     needs: ['git'],
     search: ['history'],
@@ -91,15 +117,18 @@ const TABLE = [
   {
     id: 'agent',
     label: HIDEABLE_TAB_LABELS.agent,
+    icon: Bot,
     // Not in review mode: the PR is the subject there, not the session.
     mode: 'normal',
     needs: [],
     search: ['scratchpad', 'memory'],
     place: { command: 'view.agent', letter: 'a' },
+    asContext: { label: CONTEXT_TAB_LABEL, icon: Layers, letter: 'x' },
   },
   {
     id: 'issues',
     label: HIDEABLE_TAB_LABELS.issues,
+    icon: CircleDot,
     mode: 'normal',
     needs: ['git', 'issues'],
     search: ['issues'],
@@ -108,6 +137,7 @@ const TABLE = [
   {
     id: 'prs',
     label: HIDEABLE_TAB_LABELS.prs,
+    icon: GitPullRequestArrow,
     mode: 'normal',
     needs: ['git', 'prs'],
     search: ['prs'],
@@ -145,6 +175,12 @@ const BY_ID = Object.fromEntries(SIDEBAR_VIEWS.map((v) => [v.id, v])) as Record<
 /** A tab view's descriptor. */
 export function viewOf(id: TabView): SidebarViewEntry {
   return BY_ID[id];
+}
+
+/** What the view shows as, by the Context tab setting. */
+export function lookOf(id: TabView, contextTab: boolean): ViewLook {
+  const { label, icon, place, asContext } = viewOf(id);
+  return (contextTab && asContext) || { label, icon, letter: place.letter };
 }
 
 /** Normal mode's views, in its tab row's order, before their needs are met. */

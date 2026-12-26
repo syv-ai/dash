@@ -228,7 +228,7 @@ export function TreeRow({
         role="treeitem"
         aria-level={node.depth + 1}
         aria-expanded={node.open}
-        aria-selected={branch ? undefined : ctx.selected}
+        aria-selected={branch && !node.showable ? undefined : ctx.selected}
         tabIndex={ctx.tabStop ? 0 : -1}
         data-key={node.key}
         {...props}

@@ -109,7 +109,7 @@ class TokenStatsServiceImpl {
       const read = await aggregateTokenStats(
         taskTranscriptDirs(task, sessions),
         sessions.map((s) => s.sessionId),
-        this.quit.signal,
+        { signal: this.quit.signal, isCopy: databaseService.getForkedFrom(taskId) !== null },
       );
       // Asked for again: the next run's read stands in for this one, whose stamp
       // would vouch for a session recorded since.

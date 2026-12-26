@@ -1,4 +1,5 @@
 import type { BypassAvailability } from '@shared/types';
+import type { ClaudeHome } from './claudePaths';
 import { readSettingsSources, record, type SettingsSource } from './claudeSettingsSources';
 
 /**
@@ -41,6 +42,9 @@ export function bypassAvailability(sources: readonly SettingsSource[]): BypassAv
 }
 
 /** Read every source for a session in `cwd` and decide. */
-export async function readBypassAvailability(cwd: string): Promise<BypassAvailability> {
-  return bypassAvailability(await readSettingsSources(cwd));
+export async function readBypassAvailability(
+  home: ClaudeHome,
+  cwd: string,
+): Promise<BypassAvailability> {
+  return bypassAvailability(await readSettingsSources(home, cwd));
 }

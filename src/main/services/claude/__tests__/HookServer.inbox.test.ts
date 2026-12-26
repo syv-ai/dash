@@ -12,10 +12,10 @@ vi.mock('electron', () => ({
 
 import { hookServer } from '../HookServer';
 import { noopHookPorts, type HookPorts } from '../hookPorts';
-import { claudeConfigDir } from '../claudePaths';
+import { DEFAULT_HOME } from '../claudePaths';
 
 let port = 0;
-const transcript = path.join(claudeConfigDir(), 'projects', '-p', 's.jsonl');
+const transcript = path.join(DEFAULT_HOME.projectsDir(), '-p', 's.jsonl');
 const post = (endpoint: string, headers: Record<string, string>, body: unknown = {}) =>
   fetch(`http://127.0.0.1:${port}/hook/${endpoint}?ptyId=t1`, {
     method: 'POST',

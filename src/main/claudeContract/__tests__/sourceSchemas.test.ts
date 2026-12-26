@@ -7,6 +7,7 @@ import {
   checkVersionOutput,
   exitCodeDrift,
   readAuthStatus,
+  readSignIn,
 } from '../cliSchemas';
 import {
   checkClaudeState,
@@ -96,6 +97,19 @@ describe('claude auth status', () => {
     });
   });
 
+  it('reads who is signed in for Settings, and nothing of one who is not', () => {
+    const signedIn = { ...authStatus.outputs['claude.ai'], loggedIn: true, email: 'a@example.com' };
+    expect(readSignIn(JSON.stringify(signedIn))).toEqual({
+      signIn: { signedIn: true, email: 'a@example.com' },
+      findings: [],
+    });
+    expect(readSignIn(JSON.stringify({ ...signedIn, loggedIn: false })).signIn).toEqual({
+      signedIn: false,
+      email: null,
+    });
+    expect(readSignIn('Not logged in')).toMatchObject({ signIn: null, findings: [{}] });
+  });
+
   it('reports output that is not JSON', () => {
     expect(readAuthStatus('Not logged in')).toEqual({
       authMethod: null,
@@ -149,6 +163,13 @@ describe('internal files (loose)', () => {
     expect(checkJobState({ respawnFlags: ['--settings', '/u/t.json'] })).toEqual([]);
     expect(checkJobState({ respawnFlags: '--settings /u/t.json' })).toEqual([
       { kind: 'wrong-type', path: 'respawnFlags' },
+    ]);
+  });
+
+  it("checks a job state's resumeSessionId, which says what session a sleeping job is in", () => {
+    expect(checkJobState({ resumeSessionId: 's1' })).toEqual([]);
+    expect(checkJobState({ resumeSessionId: 7 })).toEqual([
+      { kind: 'wrong-type', path: 'resumeSessionId' },
     ]);
   });
 

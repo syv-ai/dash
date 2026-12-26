@@ -12,14 +12,20 @@ const m = vi.hoisted(() => ({
   sent: [] as unknown[][],
   /** What the page's lifecycle did, in order: `<what>:<web contents id>`. */
   lifecycle: [] as string[],
+  followed: [] as unknown[],
 }));
 vi.mock('electron', async () => {
   const { EventEmitter } = await import('node:events');
   let nextId = 1;
   class FakeWindow extends EventEmitter {
+    constructor(readonly options: Electron.BrowserWindowConstructorOptions) {
+      super();
+    }
     webContents = Object.assign(new EventEmitter(), {
       id: nextId++,
       setWindowOpenHandler: vi.fn(),
+      setWebRTCIPHandlingPolicy: vi.fn(),
+      getURL: () => 'file:///app/index.html',
       send: (...args: unknown[]) => void m.sent.push(args),
     });
     isDestroyed = () => false;
@@ -47,6 +53,10 @@ vi.mock('@main/services/session', () => ({
     killByOwner: (page: { id: number }) => void m.lifecycle.push(`kill:${page.id}`),
     releasePage: (page: { id: number }) => void m.lifecycle.push(`release:${page.id}`),
   },
+}));
+vi.mock('@main/services/editor', async (original) => ({
+  ...(await original<typeof import('@main/services/editor')>()),
+  pageGuard: { follow: (page: unknown) => void m.followed.push(page) },
 }));
 vi.mock('../zoom', () => ({ applyZoom: () => {} }));
 
@@ -97,5 +107,50 @@ describe("the page's lifecycle", () => {
         `kill:${page.id}`,
       ]);
     }
+  });
+});
+
+describe('a frame about to navigate', () => {
+  /** Whether the window lets `initiator` move a frame that shows page `one` to `url`. */
+  const allowed = (url: string, initiator: { parent: unknown } | null) => {
+    const win = createWindow(
+      createLinkOpener(linkOpenerDeps({ getTask: () => undefined })),
+    ) as unknown as { webContents: EventEmitter };
+    const preventDefault = vi.fn();
+    const frame = { url: 'dash-page://one/', parent: {} };
+    win.webContents.emit('will-frame-navigate', {
+      url,
+      isMainFrame: false,
+      frame,
+      initiator,
+      preventDefault,
+    });
+    return preventDefault.mock.calls.length === 0;
+  };
+
+  it('goes to another page only when the window moves it, not the page or nobody known', () => {
+    expect(allowed('dash-page://two/', { parent: null })).toBe(true);
+    expect(allowed('dash-page://two/', { parent: {} })).toBe(false);
+    expect(allowed('dash-page://two/', null)).toBe(false);
+    expect(allowed('dash-page://one/', { parent: {} })).toBe(true);
+  });
+});
+
+describe('what a preview’s page could do to the window', () => {
+  const win = () =>
+    createWindow(
+      createLinkOpener(linkOpenerDeps({ getTask: () => undefined })),
+    ) as unknown as BrowserWindow & { options: Electron.BrowserWindowConstructorOptions };
+
+  it('is closed: WebRTC past the proxy, and taking the focus unasked', () => {
+    const { webContents, options } = win();
+    expect(webContents.setWebRTCIPHandlingPolicy).toHaveBeenCalledWith('disable_non_proxied_udp');
+    expect(options.webPreferences!.enableBlinkFeatures).toBe('BlockingFocusWithoutUserActivation');
+  });
+
+  it('is watched for a flood, on every window', () => {
+    m.followed.length = 0;
+    const pages = [win(), win()].map(({ webContents }) => webContents);
+    expect(m.followed).toEqual(pages);
   });
 });

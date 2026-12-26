@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, expect, it } from 'vitest';
 import type { Project } from '@shared/types';
-import type { MenuParts } from '@renderer/features/tasks/views';
+import type { MenuParts } from '@renderer/features/tasks';
 import { ProjectMenuItems } from '../ProjectMenuItems';
 
 const parts = {

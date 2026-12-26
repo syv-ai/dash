@@ -7,8 +7,11 @@ import {
   type LivePost,
   type LiveUpdate,
 } from '@shared/live';
+import type { StoredTask } from '@shared/types';
 import { databaseService } from '@main/db';
+import { jobOf, keyOf } from '@main/services/claude';
 import { isJobRunning, supervisorService } from '@main/services/session';
+import { listedRow } from './listedRow';
 
 /**
  * Claude Code writes a line to the transcript 100 ms after it recorded it. A
@@ -16,6 +19,11 @@ import { isJobRunning, supervisorService } from '@main/services/session';
  */
 const WRITTEN_MS = 150;
 const SURELY_WRITTEN_MS = 600;
+
+const jobKeyOf = (task: StoredTask | undefined): string | null => {
+  const job = jobOf(task);
+  return job && keyOf(job);
+};
 
 type Follower = (update: LiveUpdate) => void;
 
@@ -26,6 +34,8 @@ type Follower = (update: LiveUpdate) => void;
  */
 export class LiveConversations {
   private readonly held = new Map<string, Live>();
+  /** The job each held one is of, by task: its next may be without the mod, and never say the last one's ended. */
+  private readonly heldOf = new Map<string, string | null>();
   private readonly followers = new Map<string, Set<Follower>>();
   private readonly recorded = new Map<string, number>();
   private readonly readers = new EventEmitter<Record<string, []>>().setMaxListeners(0);
@@ -39,13 +49,14 @@ export class LiveConversations {
 
   private hasStopped(taskId: string): boolean {
     const task = databaseService.getTask(taskId);
-    if (!task) return true;
-    const row = supervisorService.getSessions().find(({ id }) => id === task.jobId);
+    if (!task || jobKeyOf(task) !== this.heldOf.get(taskId)) return true;
+    const row = listedRow(task);
     return !!row && !isJobRunning(row);
   }
 
   private end(taskId: string): void {
     this.held.delete(taskId);
+    this.heldOf.delete(taskId);
     this.recorded.delete(taskId);
     this.tell(taskId, wholeOf(NOTHING_LIVE));
   }
@@ -66,8 +77,11 @@ export class LiveConversations {
     }
     const live = takeUpdate(this.held.get(taskId) ?? NOTHING_LIVE, update);
     if (!live) return { isTaken: false, isWatched };
-    if (live.blocks.length || live.agents.length) this.held.set(taskId, live);
-    else this.held.delete(taskId);
+    if (live.blocks.length || live.agents.length) {
+      if (!this.held.has(taskId))
+        this.heldOf.set(taskId, jobKeyOf(databaseService.getTask(taskId)));
+      this.held.set(taskId, live);
+    } else this.held.delete(taskId);
     this.tell(taskId, update);
     return { isTaken: true, isWatched };
   }

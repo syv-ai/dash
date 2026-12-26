@@ -1,14 +1,17 @@
 import { claudeContract } from '@shared/ipc/contracts';
 import { implement } from './implement';
-import { knownProject } from './known';
+import { knownHome, knownProject, knownTask } from './known';
 import {
+  appHome,
   detectClaudeCli,
+  homeOfProject,
   listAgents,
   listSlashCommands,
   readBypassAvailability,
   readCommitAttribution,
   redetectClaudeCli,
 } from '@main/services/claude';
+import { startHomeOf } from '@main/services/session';
 import { pluginDirsOf } from '@shared/pluginDirs';
 
 export function registerClaudeIpc(): void {
@@ -27,12 +30,27 @@ export function registerClaudeIpc(): void {
         unsupportedReason,
       };
     },
-    'claude:getAttribution': (_event, projectPath) => readCommitAttribution(projectPath),
-    // Keyed by folder, so a task not made yet (the New task dialog) asks for its project's.
-    'claude:bypassAvailability': (_event, cwd) => readBypassAvailability(cwd),
-    'claude:listSlashCommands': (_event, { projectPath }) =>
-      listSlashCommands(knownProject({ path: projectPath }).path),
-    'claude:listAgents': (_event, { projectPath, extraArgs }) =>
-      listAgents(knownProject({ path: projectPath }).path, pluginDirsOf(extraArgs)),
+    'claude:getAttribution': (_event, projectPath) =>
+      readCommitAttribution(
+        projectPath ? homeOfProject(knownProject({ path: projectPath }).id) : appHome(),
+        projectPath,
+      ),
+    'claude:bypassAvailability': (_event, ask) => {
+      if ('taskId' in ask) {
+        const task = knownTask(ask.taskId);
+        return readBypassAvailability(startHomeOf(task), task.path);
+      }
+      const project = knownProject({ path: ask.projectPath });
+      const home = ask.account ? knownHome(ask.account) : homeOfProject(project.id);
+      return readBypassAvailability(home, project.path);
+    },
+    'claude:listSlashCommands': (_event, { projectPath }) => {
+      const project = knownProject({ path: projectPath });
+      return listSlashCommands(homeOfProject(project.id), project.path);
+    },
+    'claude:listAgents': (_event, { projectPath, extraArgs }) => {
+      const project = knownProject({ path: projectPath });
+      return listAgents(homeOfProject(project.id), project.path, pluginDirsOf(extraArgs));
+    },
   });
 }

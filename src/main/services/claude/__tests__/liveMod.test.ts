@@ -7,6 +7,7 @@ const h = vi.hoisted(() => ({ userData: '', isNewEnough: true }));
 vi.mock('electron', () => ({ app: { getPath: () => h.userData } }));
 vi.mock('../claudeCli', () => ({ isClaudeVersionAtLeast: () => h.isNewEnough }));
 
+import { ClaudeHome, DEFAULT_HOME } from '../claudePaths';
 import { liveModEnv, prepareLiveMod } from '../liveMod';
 import { isLiveModToken } from '../liveModToken';
 
@@ -38,8 +39,8 @@ afterEach(() => {
 
 describe('a session that can load the mod', () => {
   it('gets a folder with all of it, and a token of its own', async () => {
-    await prepareLiveMod(SHIPPED);
-    const env = liveModEnv('t1', {});
+    await prepareLiveMod(DEFAULT_HOME, SHIPPED);
+    const env = liveModEnv(DEFAULT_HOME, 't1', {});
     expect(env[DIRS]).toBe(mod());
     const manifest = JSON.parse(fs.readFileSync(path.join(mod(), 'hooks/hooks.json'), 'utf8'));
     expect(fs.existsSync(path.join(mod(), 'hooks', manifest.modules[0]))).toBe(true);
@@ -49,14 +50,14 @@ describe('a session that can load the mod', () => {
   });
 
   it('keeps a file that is the same, as a session that runs loads one that changed', async () => {
-    await prepareLiveMod(SHIPPED);
+    await prepareLiveMod(DEFAULT_HOME, SHIPPED);
     const file = path.join(mod(), 'hooks/register.mjs');
     const before = new Date('2020-01-01');
     fs.utimesSync(file, before, before);
-    await prepareLiveMod(SHIPPED);
+    await prepareLiveMod(DEFAULT_HOME, SHIPPED);
     expect(fs.statSync(file).mtime).toEqual(before);
     fs.writeFileSync(file, 'an older one');
-    await prepareLiveMod(SHIPPED);
+    await prepareLiveMod(DEFAULT_HOME, SHIPPED);
     expect(fs.readFileSync(file, 'utf8')).toBe(
       fs.readFileSync(path.join(SHIPPED, 'hooks/register.mjs'), 'utf8'),
     );
@@ -64,16 +65,18 @@ describe('a session that can load the mod', () => {
 
   it('still loads the folders the person loads', async () => {
     settings('settings.json', { env: { [DIRS]: '/theirs' } });
-    await prepareLiveMod(SHIPPED);
-    expect(liveModEnv('t1', {})[DIRS]).toBe([mod(), '/theirs'].join(path.delimiter));
-    expect(liveModEnv('t1', { [DIRS]: '/dash' })[DIRS]).toBe([mod(), '/dash'].join(path.delimiter));
+    await prepareLiveMod(DEFAULT_HOME, SHIPPED);
+    expect(liveModEnv(DEFAULT_HOME, 't1', {})[DIRS]).toBe([mod(), '/theirs'].join(path.delimiter));
+    expect(liveModEnv(DEFAULT_HOME, 't1', { [DIRS]: '/dash' })[DIRS]).toBe(
+      [mod(), '/dash'].join(path.delimiter),
+    );
   });
 });
 
 describe('a session that can not', () => {
   const given = async () => {
-    await prepareLiveMod(SHIPPED);
-    return liveModEnv('t1', {});
+    await prepareLiveMod(DEFAULT_HOME, SHIPPED);
+    return liveModEnv(DEFAULT_HOME, 't1', {});
   };
 
   it.each([
@@ -91,11 +94,40 @@ describe('a session that can not', () => {
     expect(await given()).toEqual({});
   });
 
+  it.each([
+    [
+      'can not be parsed',
+      () => fs.writeFileSync(path.join(DEFAULT_HOME.configDir(), 'remote-settings.json'), '{'),
+    ],
+    ['is in a folder that is away', () => fs.rmSync(DEFAULT_HOME.configDir(), { recursive: true })],
+  ])('starts without it where a policy %s, even one that had it before', async (_, breaks) => {
+    expect(await given()).not.toEqual({});
+    breaks();
+    expect(await given()).toEqual({});
+  });
+
   it('starts without it on an older Claude Code, and where it is not in the app', async () => {
     h.isNewEnough = false;
     expect(await given()).toEqual({});
     h.isNewEnough = true;
-    await prepareLiveMod(path.join(h.userData, 'nowhere'));
-    expect(liveModEnv('t1', {})).toEqual({});
+    await prepareLiveMod(DEFAULT_HOME, path.join(h.userData, 'nowhere'));
+    expect(liveModEnv(DEFAULT_HOME, 't1', {})).toEqual({});
   });
+});
+
+it('goes by the policy and the folders of its own account alone', async () => {
+  const work = new ClaudeHome('work', path.join(h.userData, 'work'));
+  fs.mkdirSync(work.configDir());
+  fs.writeFileSync(work.userSettingsFile(), JSON.stringify({ env: { [DIRS]: '/work' } }));
+  settings('remote-settings.json', { disableSideloadFlags: true });
+  const both = async () => {
+    await Promise.all([DEFAULT_HOME, work].map((home) => prepareLiveMod(home, SHIPPED)));
+    return [DEFAULT_HOME, work].map((home) => liveModEnv(home, 't1', {})[DIRS]);
+  };
+  expect(await both()).toEqual([undefined, [mod(), '/work'].join(path.delimiter)]);
+  fs.renameSync(
+    path.join(DEFAULT_HOME.configDir(), 'remote-settings.json'),
+    path.join(work.configDir(), 'remote-settings.json'),
+  );
+  expect(await both()).toEqual([mod(), undefined]);
 });

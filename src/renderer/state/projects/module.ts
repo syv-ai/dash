@@ -135,6 +135,14 @@ export const projectsModule: StoreModule = {
         else if (projects.some((p) => p.id === projectId)) void loadTasks(projectId);
       }),
     );
+    // With one account main names none of a task's: a second one makes what was listed out of date.
+    add(
+      bus.on('accounts:changed', () => {
+        const { projects, loadTasks, loadOrchestrator } = useProjects.getState();
+        for (const { id } of projects) void loadTasks(id);
+        void loadOrchestrator();
+      }),
+    );
     // Its setting decides whether the orchestrator is there at all.
     add(
       onSelect(

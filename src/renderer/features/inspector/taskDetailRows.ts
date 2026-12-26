@@ -32,8 +32,10 @@ export interface TaskDetailsInput {
   /** Its project is a git checkout (`selectProjectHasGit`): else no Kind, as a
    *  plain folder's tasks all run in it. */
   hasGit: boolean;
-  /** The task that created this one through the control API, by name. */
-  parentTaskName: string | null;
+  /** The main task it is under, by name. */
+  mainTaskName: string | null;
+  /** The task that created it through the control API, by name; null when that is its main task. */
+  createdByName: string | null;
   /** The live model from the session's status line, if it has reported. */
   liveModel: string | null;
   /** Context window used, 0–100; null until the session has replied. */
@@ -165,7 +167,8 @@ export function taskDetailSections(input: TaskDetailsInput): TaskDetailSections 
         title: task.path,
         copy: task.path,
       },
-      !!input.parentTaskName && { label: 'Created by', value: input.parentTaskName },
+      !!input.mainTaskName && { label: 'Main task', value: input.mainTaskName },
+      !!input.createdByName && { label: 'Created by', value: input.createdByName },
       task.protected && {
         label: 'Protected',
         value: "Agents can't archive or delete it",

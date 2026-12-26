@@ -19,6 +19,8 @@
     "src/main/services/git/gitHostProcess.ts!",
     // Read only by its tests until Dash shows a session in its own interface.
     "src/main/claudeContract/screenReader/index.ts!",
+    // The page guard's thread, which PageGuard.ts starts by path.
+    "src/main/services/editor/pageGuardThread.ts!",
     // Run by hand (`node scripts/generate-sounds.mjs`).
     "scripts/generate-sounds.mjs",
     // Run by claude-hook.sh, the PostToolUse hook in .claude/settings.json.

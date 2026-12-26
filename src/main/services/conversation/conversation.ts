@@ -3,7 +3,7 @@ import * as path from 'path';
 import type { ConversationEntry, ConversationPage, ConversationRange } from '@shared/conversation';
 import type { StoredTask } from '@shared/types';
 import { isMissing, sessionTranscriptPath, taskTranscriptFolders } from '@main/services/claude';
-import { onTaskSessionNoted } from '@main/services/session';
+import { hasConversation, onTaskSessionNoted } from '@main/services/session';
 import { watchFolder } from '@main/utils/watchFolder';
 import { transcriptEntry } from './transcriptEntry';
 
@@ -19,7 +19,8 @@ const sessionOf = (file: string) => path.basename(file, '.jsonl');
  * A stretch of the conversation in a task's session, from the session's own
  * transcript file; null when it has none yet. A range in another session than
  * the task's current one (`/clear` starts a new file), or past the file's end,
- * answers the newest stretch.
+ * answers the newest stretch. Throws where its account's folder can't be read:
+ * that a file isn't seen there says nothing.
  */
 export async function readConversation(
   task: StoredTask,
@@ -31,6 +32,8 @@ export async function readConversation(
   try {
     handle = await fs.promises.open(file);
   } catch (err) {
+    // Throws in words for the person where the folder can't be read.
+    hasConversation(task);
     if (isMissing(err)) return null;
     throw err;
   }

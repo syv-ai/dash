@@ -1,3 +1,4 @@
+export { chooseAccount, placedAccount, removeAccount } from './accountChoice';
 export { focusTaskInWindow, openPrInWindow, showInWindow } from './focusTask';
 export { ensureOrchestratorTask } from './orchestratorTask';
 export { taskEvents } from './taskEvents';

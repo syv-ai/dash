@@ -3,7 +3,7 @@ import * as path from 'path';
 import { app } from 'electron';
 import { caught, caughtAs } from '@shared/caught';
 import { isClaudeVersionAtLeast } from './claudeCli';
-import { claudeUserSettingsFile } from './claudePaths';
+import type { ClaudeHome } from './claudePaths';
 import { readOrganizationPolicies, record } from './claudeSettingsSources';
 import { getHookPortFilePath } from './HookServer';
 import { liveModToken } from './liveModToken';
@@ -20,8 +20,11 @@ const FILES = ['.claude-plugin/plugin.json', 'hooks/hooks.json', 'hooks/register
 const SHIPPED = path.join(__dirname, '..', '..', '..', '..', '..', 'claude-mod');
 const DIRS_VARIABLE = 'CLAUDE_CODE_PLUGIN_DIRS';
 
-/** The mod's folder and the folders the person loads themselves; null while the mod can't load. */
-let loadable: { mod: string; others: string | undefined } | null = null;
+/**
+ * By account, the mod's folder and the folders the person loads there
+ * themselves; none while the mod can't load in it.
+ */
+const loadable = new Map<ClaudeHome['id'], { mod: string; others: string | undefined }>();
 
 /**
  * Copy the mod out of the app: Claude Code can't read inside an asar archive,
@@ -53,10 +56,10 @@ function barsMods(policy: unknown): boolean {
   );
 }
 
-/** The folders the person's own settings load: a task's settings file outranks theirs. */
-async function ownPluginDirs(): Promise<string | undefined> {
+/** The folders the person's own settings in `home` load: a task's settings file outranks theirs. */
+async function ownPluginDirs(home: ClaudeHome): Promise<string | undefined> {
   try {
-    const settings = JSON.parse(await fs.promises.readFile(claudeUserSettingsFile(), 'utf8'));
+    const settings = JSON.parse(await fs.promises.readFile(home.userSettingsFile(), 'utf8'));
     const dirs = record(record(settings)?.env)?.[DIRS_VARIABLE];
     if (typeof dirs === 'string') return dirs;
   } catch (err) {
@@ -65,32 +68,41 @@ async function ownPluginDirs(): Promise<string | undefined> {
   return process.env[DIRS_VARIABLE];
 }
 
-/** Put the mod in place and find out whether a session may load it, before a session's settings are written. */
-export async function prepareLiveMod(shipped = SHIPPED): Promise<void> {
+/**
+ * Put the mod in place and find out whether a session of `home` may load it,
+ * before a session's settings are written. Not where that can't be told: a
+ * session that won't start is worse than one that doesn't stream.
+ */
+export async function prepareLiveMod(home: ClaudeHome, shipped = SHIPPED): Promise<void> {
   try {
     // The first version with mods on for everyone.
-    if (!isClaudeVersionAtLeast(2, 1, 286) || (await readOrganizationPolicies()).some(barsMods)) {
-      loadable = null;
+    if (
+      !isClaudeVersionAtLeast(2, 1, 286) ||
+      (await readOrganizationPolicies(home)).some(barsMods)
+    ) {
+      loadable.delete(home.id);
       return;
     }
     const mod = path.join(app.getPath('userData'), 'claude-mod');
     await install(shipped, mod);
-    loadable = { mod, others: await ownPluginDirs() };
+    loadable.set(home.id, { mod, others: await ownPluginDirs(home) });
   } catch (err) {
-    loadable = null;
+    loadable.delete(home.id);
     caught('liveMod.prepare', err, 'conversations show each message once it is whole');
   }
 }
 
-/** What a session's env needs to load the mod and reach Dash, over the env it has; none where it can't load. */
+/** What the env of a session of `home` needs to load the mod and reach Dash, over the env it has; none where it can't load. */
 export function liveModEnv(
+  home: ClaudeHome,
   taskId: string,
   sessionEnv: Readonly<Record<string, string>>,
 ): Record<string, string> {
-  if (!loadable) return {};
-  const others = sessionEnv[DIRS_VARIABLE] ?? loadable.others;
+  const loads = loadable.get(home.id);
+  if (!loads) return {};
+  const others = sessionEnv[DIRS_VARIABLE] ?? loads.others;
   return {
-    [DIRS_VARIABLE]: [loadable.mod, others].filter(Boolean).join(path.delimiter),
+    [DIRS_VARIABLE]: [loads.mod, others].filter(Boolean).join(path.delimiter),
     // Read when it posts, as the hooks do: the port is another after each launch.
     DASH_LIVE_PORT_FILE: getHookPortFilePath(),
     DASH_LIVE_TASK: taskId,

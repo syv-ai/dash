@@ -98,8 +98,10 @@ describe('runtimeModule — snapshots', () => {
   afterEach(() => resetWindow());
 
   it('fills each whole-state event from its snapshot on boot', async () => {
-    const limit = { kind: 'session', resetsAt: 0 };
-    const rateLimits = { sevenDay: { usedPercentage: 40, resetsAt: 9 } };
+    const limit = { default: { limit: null, resetsAt: 0, hitAt: 1 } };
+    const rateLimits = {
+      default: { limits: { sevenDay: { usedPercentage: 40, resetsAt: 9 } }, heardAt: 1, login: 0 },
+    };
     api = makeElectronApiMock({
       'events:snapshot': mockSnapshots({
         'pty:activity': { a: { state: 'busy' } },
@@ -112,14 +114,14 @@ describe('runtimeModule — snapshots', () => {
     installWindow(api);
     const { useRuntime, init } = await freshStores();
     const cleanup = runInit(init);
-    await vi.waitFor(() => expect(useRuntime.getState().usageLimit).toEqual(limit));
+    await vi.waitFor(() => expect(useRuntime.getState().limitHits).toEqual(limit));
 
     const s = useRuntime.getState();
     expect(s.taskActivity).toEqual({ a: { state: 'busy' } });
     expect(s.statusLine.a?.model).toBe('Opus');
     expect(s.billing).toEqual({ a: 'api' });
-    expect(s.usageLimit).toEqual(limit);
-    expect(s.rateLimits).toEqual(rateLimits);
+    expect(s.limitHits).toEqual(limit);
+    expect(s.limitReadings).toEqual(rateLimits);
     expect(api['events:snapshot'].mock.calls.map(([channel]) => channel).sort()).toEqual([
       'claude:billing',
       'pty:activity',
@@ -145,7 +147,7 @@ describe('runtimeModule — snapshots', () => {
     expect(s.taskActivity).toBe(before.taskActivity);
     expect(s.statusLine).toBe(before.statusLine);
     expect(s.billing).toBe(before.billing);
-    expect(s.usageLimit).toBeNull();
+    expect(s.limitHits).toEqual({});
     expect(fault.mock.calls.map(([message]) => message).sort()).toEqual([
       '[fault] [runtime.snapshot] claude:billing: the first read failed',
       '[fault] [runtime.snapshot] pty:activity: the first read failed',
@@ -202,9 +204,18 @@ describe('runtimeModule — structural sharing', () => {
     const second = useRuntime.getState();
     expect(second.statusLine).not.toBe(first.statusLine);
     expect(second.contextUsage).toBe(first.contextUsage);
-    expect(second.rateLimits).toBeUndefined();
+    expect(second.limitReadings).toEqual({});
     cleanup();
   });
+});
+
+const weekly = (usedPercentage: number) => ({
+  sevenDay: { usedPercentage, resetsAt: 1_800_000_000 + 90 * 3600 },
+});
+const reading = (usedPercentage: number, login = 0) => ({
+  limits: weekly(usedPercentage),
+  heardAt: 1_800_000_000_000,
+  login,
 });
 
 describe('runtimeModule — limits', () => {
@@ -217,36 +228,59 @@ describe('runtimeModule — limits', () => {
     resetWindow();
   });
 
-  const weekly = (usedPercentage: number) => ({
-    sevenDay: { usedPercentage, resetsAt: 1_800_000_000 + 90 * 3600 },
-  });
   const line = (usedPercentage: number) =>
     ({ a: { rateLimits: weekly(usedPercentage), updatedAt: 1 } }) as never;
 
   it("shows main's reading, whatever a session's own line says", async () => {
     const { bus, useRuntime, init } = await freshStores();
     const cleanup = runInit(init);
-    bus.emit('usage:rateLimits', weekly(2));
+    const usage = () => useRuntime.getState().limitUsage.default;
+    bus.emit('usage:rateLimits', { default: reading(2) });
     bus.emit('pty:statusLine', line(81));
-    expect(useRuntime.getState().rateLimits).toEqual(weekly(2));
-    expect(useRuntime.getState().shownLimits).toEqual(weekly(2));
-    bus.emit('usage:rateLimits', null);
-    expect(useRuntime.getState().shownLimits).toBeUndefined();
+    expect(usage()?.shown).toEqual(weekly(2));
+    bus.emit('usage:rateLimits', {});
+    expect(usage()).toBeUndefined();
+    cleanup();
+  });
+
+  it('shows the limit one account is at as full, and no other', async () => {
+    const { bus, useRuntime, init } = await freshStores();
+    const cleanup = runInit(init);
+    bus.emit('usage:rateLimits', { default: reading(97), work: reading(40, 1) });
+    bus.emit('usage:limit', { work: { limit: 'sevenDay', resetsAt: 0, hitAt: 1 } });
+    const { limitUsage, limitReadings } = useRuntime.getState();
+    expect(limitUsage.default?.shown).toEqual(weekly(97));
+    expect(limitUsage.work?.shown?.sevenDay).toMatchObject({ usedPercentage: 100, reached: true });
+    expect(limitReadings.work?.limits).toEqual(weekly(40));
     cleanup();
   });
 
   it('slows the pace while status lines come and the reading stays the same', async () => {
     const { bus, useRuntime, init } = await freshStores();
     const cleanup = runInit(init);
-    const perHour = () => useRuntime.getState().paces.sevenDay?.perHour;
-    bus.emit('usage:rateLimits', weekly(9));
-    bus.emit('usage:rateLimits', weekly(10));
+    const perHour = (id = 'default') =>
+      useRuntime.getState().limitUsage[id]?.paces.sevenDay?.perHour;
+    bus.emit('usage:rateLimits', { default: reading(9), work: reading(50, 1) });
+    bus.emit('usage:rateLimits', { default: reading(10), work: reading(50, 1) });
     vi.advanceTimersByTime(10 * 60_000);
-    bus.emit('usage:rateLimits', weekly(12));
+    bus.emit('usage:rateLimits', { default: reading(12), work: reading(50, 1) });
     expect(perHour()).toBeCloseTo(12);
+    expect(perHour('work')).toBeNull();
     vi.advanceTimersByTime(10 * 60_000);
     bus.emit('pty:statusLine', line(12));
     expect(perHour()).toBeCloseTo(6);
+    cleanup();
+  });
+
+  it("runs no pace from one login's figures to another's", async () => {
+    const { bus, useRuntime, init } = await freshStores();
+    const cleanup = runInit(init);
+    for (const next of [reading(9), reading(10), reading(60, 1)]) {
+      bus.emit('usage:rateLimits', { default: next });
+      vi.advanceTimersByTime(10 * 60_000);
+    }
+    bus.emit('usage:rateLimits', { default: reading(61, 1) });
+    expect(useRuntime.getState().limitUsage.default?.paces.sevenDay?.perHour).toBeNull();
     cleanup();
   });
 });
@@ -259,26 +293,24 @@ describe("runtimeModule — the reading of Dash's last run", () => {
 
   it('is no start for a pace, though status lines come while it stands', async () => {
     vi.useFakeTimers({ now: 1_800_000_000_000 });
-    const weekly = (usedPercentage: number) => ({
-      sevenDay: { usedPercentage, resetsAt: 1_800_000_000 + 90 * 3600 },
-    });
     installWindow(
       makeElectronApiMock({
-        'events:snapshot': mockSnapshots({ 'usage:rateLimits': weekly(30) }),
+        'events:snapshot': mockSnapshots({ 'usage:rateLimits': { default: reading(30) } }),
       }),
     );
     const { bus, useRuntime, init } = await freshStores();
     const cleanup = runInit(init);
+    const perHour = () => useRuntime.getState().limitUsage.default?.paces.sevenDay?.perHour;
     await vi.advanceTimersByTimeAsync(0);
-    expect(useRuntime.getState().rateLimits).toEqual(weekly(30));
+    expect(useRuntime.getState().limitReadings.default).toEqual(reading(30));
 
     bus.emit('pty:statusLine', { a: { updatedAt: 1 } } as never);
     vi.advanceTimersByTime(6 * 60_000);
-    bus.emit('usage:rateLimits', weekly(60));
-    expect(useRuntime.getState().paces.sevenDay?.perHour).toBeNull();
+    bus.emit('usage:rateLimits', { default: reading(60) });
+    expect(perHour()).toBeNull();
     vi.advanceTimersByTime(6 * 60_000);
-    bus.emit('usage:rateLimits', weekly(61));
-    expect(useRuntime.getState().paces.sevenDay?.perHour).toBeCloseTo(10);
+    bus.emit('usage:rateLimits', { default: reading(61) });
+    expect(perHour()).toBeCloseTo(10);
     cleanup();
   });
 });

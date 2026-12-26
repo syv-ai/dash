@@ -1,9 +1,11 @@
 import { beforeEach, expect, it, vi } from 'vitest';
+import { jobKey } from '@shared/supervisor';
 import type { LiveBlockUpdate, LivePost, LiveUpdate } from '@shared/live';
 
 const h = vi.hoisted(() => ({
   onSessions: () => {},
-  rows: [] as { id: string; pid?: number }[],
+  rows: [] as { home: string; id: string; pid?: number }[],
+  jobId: 'job-1',
 }));
 vi.mock('@main/services/session', () => ({
   isJobRunning: (row: { pid?: number }) => row.pid !== undefined,
@@ -12,7 +14,17 @@ vi.mock('@main/services/session', () => ({
     on: (_event: string, heard: () => void) => (h.onSessions = heard),
   },
 }));
-vi.mock('@main/db', () => ({ databaseService: { getTask: () => ({ id: 't1', jobId: 'job-1' }) } }));
+vi.mock('@main/services/claude', () => ({
+  jobOf: (task: { jobId: string; sessionHome: string }) => ({
+    home: { id: task.sessionHome },
+    id: task.jobId,
+  }),
+  keyOf: (job: { home: { id: string }; id: string }) =>
+    jobKey({ home: job.home.id, jobId: job.id }),
+}));
+vi.mock('@main/db', () => ({
+  databaseService: { getTask: () => ({ id: 't1', jobId: h.jobId, sessionHome: 'work' }) },
+}));
 
 import { LiveConversations } from '../LiveConversations';
 
@@ -23,9 +35,12 @@ const block = (from: number, text: string): LiveBlockUpdate => ({
 const update = (...blocks: LiveBlockUpdate[]): LiveUpdate => ({ blocks, agents: [] });
 const post = (...blocks: LiveBlockUpdate[]): LivePost => ({ ...update(...blocks), recorded: 1 });
 
+const RUNNING = { home: 'work', id: 'job-1', pid: 7 };
+
 let live: LiveConversations;
 beforeEach(() => {
-  h.rows = [{ id: 'job-1', pid: 7 }];
+  h.jobId = 'job-1';
+  h.rows = [{ home: 'default', id: 'job-1' }, RUNNING];
   live = new LiveConversations();
 });
 
@@ -55,9 +70,24 @@ it('ends the reply of a session that was killed, not of one that runs', () => {
   heard.mockClear();
   h.onSessions();
   expect(heard).not.toHaveBeenCalled();
-  h.rows = [{ id: 'job-1' }];
+  h.rows = [{ home: 'work', id: 'job-1' }];
   h.onSessions();
   expect(heard).toHaveBeenCalledWith(update());
+});
+
+it('ends the reply of a session another took the place of, which may never say so', () => {
+  const heard = vi.fn();
+  live.follow('t1', heard);
+  live.take('t1', post(block(0, 'Hel')));
+  heard.mockClear();
+  h.jobId = 'job-2';
+  h.rows = [{ ...RUNNING, id: 'job-2' }];
+  h.onSessions();
+  expect(heard).toHaveBeenCalledWith(update());
+  live.take('t1', post(block(0, 'New')));
+  heard.mockClear();
+  h.onSessions();
+  expect(heard).not.toHaveBeenCalled();
 });
 
 it('has the transcript read once what was recorded is written, each time the mod says so', () => {
