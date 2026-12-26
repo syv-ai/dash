@@ -2,6 +2,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import {
   sessionTranscriptPath,
+  transcriptExists,
   claudeBillingService,
   contextUsageService,
   findClaudePath,
@@ -53,10 +54,11 @@ import { databaseService } from '@main/db';
 import { TASK_SETTINGS_GENERATION, taskSettingsPath, writeTaskSettings } from './taskSettings';
 import { giveScratchBack, scratchSetAside, setScratchAside } from './keptScratch';
 import { tellRestartFailures, type RestartFailure } from './restartToast';
+import { tellCopyLost } from './copyToast';
 import { syncTaskSkills } from './taskSkills';
 import { DEFAULT_ORCHESTRATOR_PROMPT, isOrchestratorTask } from '@shared/orchestrator';
 import { dropTaskInbox } from './taskInbox';
-import { setTaskSession } from './taskSessions';
+import { owedCopy, setTaskSession } from './taskSessions';
 import {
   isPermissionMode,
   type PermissionMode,
@@ -286,15 +288,13 @@ async function retireJob(taskId: string, jobId: string, call: CliCall = {}): Pro
 }
 
 /**
- * The session the task's next dispatch copies the conversation of; null once
- * one of its own has a transcript. A copy has none until its first message
- * (verified live, 2.1.358), and `--resume` of it fails the job, so a copy
- * nobody wrote to yet is made again.
+ * The conversation the task is still to start as a copy of, if any. `lost`:
+ * Claude Code has deleted it since. A dispatch that asks for it then is
+ * accepted, prompt and all, and its job fails (verified live, 2.1.358).
  */
-function conversationToCopy(task: Pick<StoredTask, 'id' | 'path' | 'previousPath'>): string | null {
-  const from = databaseService.getForkedFrom(task.id);
-  if (!from) return null;
-  return latestTaskSession(task, databaseService.getTaskSessions(task.id)) ? null : from;
+function copyToMake(taskId: string): { of: string; lost: boolean } | null {
+  const of = owedCopy(taskId);
+  return of === null ? null : { of, lost: !transcriptExists(homeOf(taskId), of) };
 }
 
 const TRUST_POLL_MS = 500;
@@ -649,7 +649,9 @@ export class TaskSessionService {
         databaseService.setTaskSettingsGeneration(opts.id, 0);
         return opts.jobId;
       }
-      if (row && !leftBehind && !otherLaunch) {
+      // A copy nobody wrote to wakes by copying again.
+      const cannotWake = asleep && copyToMake(opts.id)?.lost;
+      if (row && !leftBehind && !otherLaunch && !cannotWake) {
         // A reload only between turns: a respawn drops the turn in flight
         // (verified live, 2.1.337).
         const respawn = asleep ? opts.wakeStopped : opts.reload && idle;
@@ -690,13 +692,16 @@ export class TaskSessionService {
       }
     }
     refuseUnwrittenSettings();
+    // A task still owed a copy has no conversation of its own to resume: it
+    // starts with the copy, or fresh when there is nothing left to copy.
+    const copy = copyToMake(opts.id);
+    const copied = copy && !copy.lost ? copy.of : null;
     // After a restart that found no transcript to resume, start fresh. If not,
     // the task goes on in the last of its own sessions. Only a task with none
     // recorded takes the folder's newest transcript, and never in a folder
     // other tasks share: that one may be theirs.
     const task = { id: opts.id, path: opts.cwd, previousPath: opts.previousPath ?? null };
-    const copied = conversationToCopy(task);
-    if (copied) resumeSessionId = copied;
+    if (copy) resumeSessionId = copied;
     else if (!resumeSessionId && !this.freshStarts.has(opts.id)) {
       const own = databaseService.getTaskSessions(opts.id);
       if (own.length > 0) resumeSessionId = latestTaskSession(task, own);
@@ -734,6 +739,10 @@ export class TaskSessionService {
         sessionId: copied ? null : resumeSessionId,
         promptSent: prompt !== undefined,
       });
+      if (copy?.lost) {
+        databaseService.setForkedFrom(opts.id, null);
+        tellCopyLost(opts);
+      }
       if (keptMode && keptMode !== opts.permissionMode) {
         // So the task shows the mode it runs in, and its next restart keeps it.
         databaseService.updateTask(opts.id, { permissionMode: keptMode });
@@ -1338,7 +1347,7 @@ export class TaskSessionService {
       // the folder's newest) conversation.
       if (opts.fresh) {
         this.freshStarts.add(taskId);
-        if (conversationToCopy(task)) databaseService.setForkedFrom(taskId, null);
+        if (owedCopy(taskId)) databaseService.setForkedFrom(taskId, null);
         setTaskSession(taskId, { jobId: null, sessionId: null });
       }
       return;
@@ -1355,7 +1364,7 @@ export class TaskSessionService {
       opts.fresh ||
       (sessionId && !fs.existsSync(sessionTranscriptPath({ ...task, jobId: null, sessionId })!));
     if (startsFresh) sessionId = null;
-    const forgetsCopy = opts.fresh && conversationToCopy(task) !== null;
+    const forgetsCopy = opts.fresh && owedCopy(taskId) !== null;
     // Before the job goes, and its state with it.
     await supervisorService.noteRemoteControl(taskId, task.jobId);
     await retireJob(taskId, task.jobId, call);

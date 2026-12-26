@@ -371,6 +371,8 @@ export async function createTask(
 
   let task: StoredTask | undefined;
   try {
+    // Again: while git built the worktree, the main task may have moved or closed.
+    if (input.parentTaskId) assertGoesUnder(project.id, input.parentTaskId, null);
     task = databaseService.saveTask({
       id: opts.id,
       projectId: project.id,

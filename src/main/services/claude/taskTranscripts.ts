@@ -92,6 +92,23 @@ export function sessionTranscriptPath(task: TranscriptTask): string | null {
   return files.find((f) => fs.existsSync(f)) ?? files[0] ?? null;
 }
 
+/**
+ * Whether `home` still has `sessionId`'s transcript, whichever folder it
+ * ran in: `--resume` finds it by its id, that folder there or not (verified
+ * live, 2.1.358). Throws when the transcripts can't be listed.
+ */
+export function transcriptExists(home: ClaudeHome, sessionId: string): boolean {
+  const projects = home.projectsDir();
+  try {
+    return fs
+      .readdirSync(projects)
+      .some((dir) => fs.existsSync(path.join(projects, dir, `${sessionId}.jsonl`)));
+  } catch (err) {
+    if (isMissing(err)) return false;
+    throw err;
+  }
+}
+
 /** The first of `files` that exists, as its mtime (epoch ms); null when none does. */
 async function firstMtimeMs(files: readonly string[]): Promise<number | null> {
   const stats = await Promise.all(

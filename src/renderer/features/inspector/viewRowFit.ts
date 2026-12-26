@@ -11,18 +11,27 @@ const VIEW_ROW_MIDDLE_PAD_PX = 8;
 const LIST_GUTTER_PX = 8;
 
 /** The row's least width with its end: the view tabs at their least (the
- *  corner inset and labels, no counts), the empty middle, and the end. */
+ *  corner inset and icons, no counts), the empty middle, and the end. */
 const withEndPx = (tabsMinPx: number) => tabsMinPx + VIEW_ROW_MIDDLE_PAD_PX + VIEW_ROW_END_PX;
 
-/** The list column's least width: the row with its end, and the gutter. So
- *  the end (Details) always fits. */
-export function viewRowMinPx(tabsMinPx: number): number {
-  return withEndPx(tabsMinPx) + LIST_GUTTER_PX;
+/** The width the view row needs: the row with its end, and the gutter. So the
+ *  end (Details) always fits. */
+const viewRowMinPx = (tabsMinPx: number) => withEndPx(tabsMinPx) + LIST_GUTTER_PX;
+
+/** The narrowest the views themselves read at, per mode: normal mode's commit
+ *  bar, search boxes and cards; review mode's rows, whose counts and actions
+ *  sit beside their text. */
+const VIEWS_MIN_PX = { normal: 240, review: 320 };
+
+/** The list column's least width (narrow, the task sidebar's): room for the
+ *  view row, the tabs at their least, and for the mode's views. */
+export function listLeastPx(tabsMinPx: number, reviewing: boolean): number {
+  return Math.max(viewRowMinPx(tabsMinPx), VIEWS_MIN_PX[reviewing ? 'review' : 'normal']);
 }
 
 /**
  * Whether the view row's end (Details) fits in `rowPx` beside the tabs at
- * their least (they drop their counts first, flex-shrinking ahead of it).
+ * their least (they give way first, flex-shrinking ahead of it).
  */
 export function viewRowEndFits(rowPx: number, tabsMinPx: number): boolean {
   // Half a pixel of slack: layout widths are fractional, client widths not.
