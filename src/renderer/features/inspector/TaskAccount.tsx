@@ -4,6 +4,8 @@ import { AccountField, useAccountLevel } from '@renderer/features/tasks/views';
 import { useAccounts } from '@renderer/state/accounts';
 import { DetailSection } from '@renderer/ui/blocks';
 
+const UNDER_LABEL = 'Tasks under it start on';
+
 /**
  * The Claude account the task is on: said, with why it stays there, once it
  * has a conversation, and its own to choose until then. A main task goes on
@@ -28,12 +30,10 @@ export function TaskAccount({ task }: { task: Task }) {
             says now.
           </p>
           {held.setsUnder && (
-            <>
-              <AccountField bare label="Tasks under it start on" level={level} onPick={pick} />
-              <p className="type-caption">
-                This choice is for the tasks under it, not for this one.
-              </p>
-            </>
+            <div className="grid gap-2 pt-3">
+              <p className="type-label">{UNDER_LABEL}</p>
+              <AccountField bare label={UNDER_LABEL} level={level} onPick={pick} />
+            </div>
           )}
         </>
       ) : (

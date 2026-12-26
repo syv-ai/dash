@@ -85,7 +85,7 @@ it('goes on choosing for the tasks under a main task whose conversation stays', 
   render(<TaskAccount task={TASK} />);
   const under = await screen.findByRole('combobox', { name: 'Tasks under it start on' });
   expect(screen.getByText('Default')).toBeTruthy();
-  expect(screen.getByText(/for the tasks under it, not for this one/)).toBeTruthy();
+  expect(screen.getByText(/conversation is on this account and stays there/)).toBeTruthy();
   fireEvent.keyDown(under, { key: 'Enter' });
   fireEvent.click(await screen.findByRole('option', { name: 'Work' }));
   const scope = { scope: 'task', id: 't1' };

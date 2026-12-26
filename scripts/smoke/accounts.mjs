@@ -3,7 +3,9 @@
 // Code's own `auth login` in the dialog's terminal, and renamed. Then two
 // tasks run side by side, one on each: New task offers the choice, the second
 // account's asks for trust in its own folder, each job is in its account's
-// folder alone, and a conversation stays. The tasks are deleted, and the
+// folder alone, and a conversation stays. The one nobody wrote to follows a
+// change of its project's account, and of the main task's it is put under,
+// whose own conversation stays. The tasks are deleted, and the
 // account, refused while a task was on it, is removed. cdp.mjs calls this with
 // --fresh, which knows the fixture's plan.
 
@@ -181,7 +183,7 @@ async function sideBySideChecks(ctx, plan, account) {
     JSON.stringify(where) === '[[true,false],[false,true]]',
     `accounts: two tasks run side by side, each job in its own account's folder alone (${JSON.stringify(where)})`,
   );
-  if (!work) return;
+  if (!own || !work) return;
 
   // Claude Code writes the transcript with the first message, which the stub doesn't take.
   const { sessionId, path } = await inPage(
@@ -211,6 +213,126 @@ async function sideBySideChecks(ctx, plan, account) {
       refused[1]?.includes('still in use'),
     `accounts: a conversation stays on its account, which stays in Dash (${JSON.stringify(refused)})`,
   );
+}
+
+/** The account task `id`'s session is on by the task list once its job is another than `before` and up, and whose folder has that job. */
+async function movedJob(ctx, plan, account, id, before) {
+  const task = await ctx.until(
+    (taskId, old) => {
+      const { useProjects, useRuntime } = window.__dashSmoke;
+      const found = Object.values(useProjects.getState().tasksByProject)
+        .flat()
+        .find((t) => t.id === taskId);
+      const isUp = useRuntime.getState().taskActivity[taskId]?.state === 'idle';
+      return found?.jobId && found.jobId !== old && isUp
+        ? { jobId: found.jobId, home: found.sessionHome }
+        : null;
+    },
+    id,
+    before,
+  );
+  const holds = (dir, job) => !!job && existsSync(join(dir, `${job}.json`));
+  const dirs = [join(dirname(plan.claudeBin), STUB_JOBS_DIR), join(account.configDir, 'stub-jobs')];
+  return {
+    jobId: task?.jobId,
+    on: task && (task.home === account.id ? 'Work' : 'Default'),
+    // The job it left is gone from both, the new one in its account's folder alone.
+    jobs: dirs.map((dir) => [before, task?.jobId].map((job) => holds(dir, job))),
+  };
+}
+
+const IN_WORK = '[[false,false],[false,true]]';
+const IN_DEFAULT = '[[false,true],[false,false]]';
+
+/** A session nobody wrote to goes where a change above its task says: its project's, then its main task's. */
+async function changesAboveChecks(ctx, plan, account) {
+  const { check, inPage, until } = ctx;
+  const own = await taskRow(ctx, OWN_TASK);
+  const main = await taskRow(ctx, WORK_TASK);
+  if (!own || !main) return;
+  const setProject = (value) =>
+    inPage(
+      async (accountId) =>
+        (
+          await window.electronAPI.invoke('levels:set', {
+            key: 'account',
+            scope: { scope: 'project', id: 'p1' },
+            value: accountId,
+          })
+        ).success,
+      value,
+    );
+  const jobOf = (id) =>
+    inPage(
+      (taskId) =>
+        Object.values(window.__dashSmoke.useProjects.getState().tasksByProject)
+          .flat()
+          .find((t) => t.id === taskId)?.jobId,
+      id,
+    );
+  const mainJob = await jobOf(main.id);
+  const first = await jobOf(own.id);
+  await setProject(account.id);
+  const second = await movedJob(ctx, plan, account, own.id, first);
+  check(
+    second.on === 'Work' && JSON.stringify(second.jobs) === IN_WORK,
+    `accounts: a change of the project's takes an unwritten session along (${JSON.stringify(second)})`,
+  );
+  await setProject(null);
+  const third = await movedJob(ctx, plan, account, own.id, second.jobId);
+  check(
+    third.on === 'Default' && JSON.stringify(third.jobs) === IN_DEFAULT,
+    `accounts: and back once the project has none (${JSON.stringify(third)})`,
+  );
+
+  await inPage(
+    (id, mainId) => {
+      const s = window.__dashSmoke.useProjects.getState();
+      const task = Object.values(s.tasksByProject)
+        .flat()
+        .find((t) => t.id === id);
+      return s.moveTask(task, mainId);
+    },
+    own.id,
+    main.id,
+  );
+  const fourth = await movedJob(ctx, plan, account, own.id, third.jobId);
+  check(
+    fourth.on === 'Work' && JSON.stringify(fourth.jobs) === IN_WORK,
+    `accounts: one put under a main task goes to that one's (${JSON.stringify(fourth)})`,
+  );
+
+  await select(ctx, `t:${main.id}`);
+  await inPage(() => {
+    if (!document.querySelector('[aria-label="Hide details"]')) {
+      document.querySelector('[aria-label="Details"]')?.click();
+    }
+  });
+  const picker = await until(() => {
+    const found = document.querySelector('[role=combobox][aria-label="Tasks under it start on"]');
+    if (!found) return null;
+    const text = found.textContent;
+    found.scrollIntoView({ block: 'center' });
+    found.focus();
+    found.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    return text;
+  });
+  await until(() => {
+    const option = [...document.querySelectorAll('[role=option]')].find(
+      (o) => o.textContent.trim() === 'Default',
+    );
+    option?.click();
+    return !!option;
+  });
+  const fifth = await movedJob(ctx, plan, account, own.id, fourth.jobId);
+  check(
+    picker === 'Work' &&
+      fifth.on === 'Default' &&
+      JSON.stringify(fifth.jobs) === IN_DEFAULT &&
+      (await jobOf(main.id)) === mainJob,
+    `accounts: a main task with a conversation sets the account of those under it, and stays (${JSON.stringify([picker, fifth])})`,
+  );
+  await inPage(() => document.querySelector('[aria-label="Hide details"]')?.click());
 }
 
 async function deleteTasks(ctx) {
@@ -245,6 +367,7 @@ export async function accountChecks(ctx, plan) {
   );
   try {
     await sideBySideChecks(ctx, plan, account);
+    await changesAboveChecks(ctx, plan, account);
   } finally {
     await deleteTasks(ctx);
     if (selectedBefore) await select(ctx, `t:${selectedBefore}`);

@@ -121,7 +121,9 @@ const SECOND_HOME_FN = String.raw`second_home() {
       if ! grep -qxF "$root" "$home/stub-trusted" 2>/dev/null; then
         echo "Workspace not trusted. Run \`claude\` in $root once and accept the trust prompt." >&2
         exit 1
-      fi ;;
+      fi
+      # As Claude Code does for the project's memory, before any message.
+      mkdir -p "$home/projects" ;;
     '')
       printf 'Do you trust the files in this folder?
 %s
