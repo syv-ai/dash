@@ -141,7 +141,7 @@ What they are to answer:
 - `sidebar_tab_shown`: which tabs earn a place by default, Issues first. Files is where a task's sidebar opens, so its number is near the days with a task open; the others are picked, or shown by an ask such as "Memories". A tab still on show on a new UTC day counts again, once the window is in front. A tab gone past in less than a second isn't counted, nor one while the sidebar rests on its rail.
 - `sidebar_tab_hidden`: whether a tab should start hidden.
 - `task_created.from_issue`: whether to polish the way from an issue to a task, or New task alone.
-- `task_created.unattended`: whether agents that create tasks (`source` `api`) say that nobody watches them, now that Dash no longer assumes it.
+- `task_created.unattended`: whether agents that create tasks (`source` `api`) say that nobody watches them, now that Dash no longer assumes it. The event has it from 0.44.0 on: an older event without it says nothing either way, so don't count it as false.
 - `memory_opened`: whether the project page's Memory view and the "new memories" count are used at all. A click on the count also opens one of the two views, which counts too.
 - `context_window_shown`: whether the Context tab, a setting that is off by default, is used, and so whether to make it the default. The tab itself still counts as `agent` in `sidebar_tab_shown` and `sidebar_tab_hidden`.
 - `auto_compact_window_set`: whether to keep the setting per project, and what its default should be. Claude Code takes no window under 100k tokens.
@@ -158,7 +158,7 @@ Not added: onboarding steps (Dash has no onboarding flow; the new-project wizard
 | `left_processes_found` | the first sample of a day that shows a process a task left running on its own (`SystemHealthService`)                                                                          | `count` (processes) and `tasks` (count buckets), `oldest` (`lt_1h`, `1h_4h`, `4h_1d`, `1d_7d`, `gt_7d`)                                                                                                                                    |
 | `left_process_stopped` | Stop beside a process in the health popover (`SystemHealthService`)                                                                                                            | `found` (`under_session`, `by_tag`: it ran on its own), `task_state` (`running`, `asleep`, `archived`, `deleted`), `outcome` (`stopped`, `already_ended`, `failed`: refused, or something went on)                                         |
 
-`left_processes_found` counts what a person is shown of the processes that run on their own: ten minutes old, with no session above them, whatever the task (running, asleep, archived or deleted). A day without one sends nothing.
+`left_processes_found` counts what a person is shown of the processes that run on their own: started ten minutes ago or more (not: on their own for that long), with no session above them now, whatever the task (running, asleep, archived or deleted). A running task's session may still be using one: a session restarted in place goes on waiting for its background commands. A day without one sends nothing.
 
 Before 0.29.0, `memory_warning_acted` has no `source` (treat a missing one as `warning`) and its `task_count` is a raw number, not a bucket.
 
