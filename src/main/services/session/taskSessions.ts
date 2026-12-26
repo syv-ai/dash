@@ -65,6 +65,21 @@ export function setFreshStart(taskId: string, isFresh: boolean): void {
 
 export const isFreshStart = (taskId: string): boolean => freshStarts.has(taskId);
 
+/**
+ * A task that never spent a token has no conversation to lose, so one that
+ * can't be told of is none: a folder Dash can't read holds up nobody who has
+ * written nothing.
+ */
+const settled = <T extends 'yes' | 'no' | 'unknown'>(task: StoredTask, exists: T): T | 'no' =>
+  exists === 'unknown' && task.totalTokens === 0 ? 'no' : exists;
+
+/** Whether a restart of the task has `sessionId`'s conversation to resume. Refuses when that can't be told. */
+export function hasConversation(task: StoredTask, sessionId?: string): boolean {
+  const exists = settled(task, sessionConversation(task, sessionId));
+  if (exists === 'unknown') throw new ConversationUnreadableError(homeOf(task));
+  return exists === 'yes';
+}
+
 /** Whether a task has a conversation, and the account it is in; `unknown` while that one's folder can't be read. */
 export type TaskConversation = { exists: 'yes' | 'unknown'; home: ClaudeHome } | { exists: 'no' };
 
@@ -80,11 +95,12 @@ export function taskConversation(task: StoredTask): TaskConversation {
     return { exists: 'yes', home };
   }
   if (task.jobId || task.sessionId) {
-    const exists = sessionConversation(task);
+    const exists = settled(task, sessionConversation(task));
     return exists === 'no' ? { exists } : { exists, home };
   }
   if (isFreshStart(task.id)) return { exists: 'no' };
-  return latestConversation(databaseService.getTaskSessions(task.id));
+  const latest = latestConversation(databaseService.getTaskSessions(task.id));
+  return settled(task, latest.exists) === 'no' ? { exists: 'no' } : latest;
 }
 
 /**
@@ -131,6 +147,13 @@ export function setTaskSession(
 ): void {
   if (databaseService.setTaskSession(taskId, session)) {
     void tokenStatsService.recomputeForTask(taskId);
+  }
+}
+
+/** Keep the task's session the one its job is in: /clear and /resume take it on to another. */
+export function followSession(task: StoredTask, sessionId: string): void {
+  if (task.sessionId !== sessionId && databaseService.setTaskSessionId(task.id, sessionId)) {
+    void tokenStatsService.recomputeForTask(task.id);
   }
 }
 

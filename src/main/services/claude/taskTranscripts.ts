@@ -6,7 +6,7 @@ import type { Task } from '@shared/types';
 import { databaseService, type TaskSession } from '@main/db';
 import { DEFAULT_HOME, type ClaudeHome } from './claudePaths';
 import { claudeHomes, homeOf } from './homes';
-import { liveSessions, type LiveSessionOf } from './claudeSessionRegistry';
+import { currentSessionId, liveSessions, type LiveSessionOf } from './claudeSessionRegistry';
 
 /**
  * Where a task's transcripts are. A task's sessions are the ones recorded for
@@ -72,7 +72,7 @@ type TranscriptTask = TaskFolders & Pick<Task, 'jobId' | 'sessionId' | 'sessionH
 /** Where `task`'s transcript may be, the likeliest first; none without a
  *  session. */
 function transcriptCandidates(task: TranscriptTask, liveOf: LiveSessionOf): string[] {
-  const sessionId = liveOf(task)?.sessionId ?? task.sessionId;
+  const sessionId = currentSessionId(task, liveOf);
   if (!sessionId) return [];
   const sessions = databaseService.getTaskSessions(task.id);
   const own = sessions.filter((s) => s.sessionId === sessionId);
@@ -143,9 +143,9 @@ function conversationsIn(home: ClaudeHome, jobId: string | null): (sessionId: st
 export const conversationExists = (home: ClaudeHome, sessionId: string): Found['exists'] =>
   conversationsIn(home, null)(sessionId).exists;
 
-/** Whether the task's live or recorded session, or `sessionId` where the caller knows it, has a conversation. */
+/** Whether the session the task's job is in, or `sessionId` where the caller knows it, has a conversation. */
 export function sessionConversation(task: TranscriptTask, sessionId?: string): Found['exists'] {
-  const id = sessionId ?? liveSessions()(task)?.sessionId ?? task.sessionId;
+  const id = sessionId ?? currentSessionId(task);
   return id ? conversationsIn(homeOf(task), task.jobId)(id).exists : 'no';
 }
 
@@ -179,26 +179,35 @@ export type LatestConversation =
 /**
  * The recorded session whose transcript changed last, in whichever account:
  * newest mtime follows /clear and /compact, which each write a fresh file.
- * `unknown` when none is found and the account of one can't be read now.
+ * `unknown` when none is found and the account of one can't be read now, or
+ * when that one's hooks named its transcript there: it may be the newer.
  */
 export function latestConversation(sessions: readonly TaskSession[]): LatestConversation {
   if (sessions.length === 0) return { exists: 'no' };
   const lookups = claudeHomes().map((home) => ({ home, find: conversationsIn(home, null) }));
   let latest: { sessionId: string; home: ClaudeHome; mtimeMs: number } | null = null;
   let unread: ClaudeHome | null = null;
+  /** As `unread`, of a session whose hooks named its transcript there. */
+  let hidden: ClaudeHome | null = null;
   for (const { sessionId, transcriptPath } of sessions) {
     // Its hooks name its path; one without is from before there were accounts.
     const recordedIn = transcriptPath ? homeHolding(transcriptPath) : DEFAULT_HOME;
     for (const { home, find } of lookups) {
       const found = find(sessionId);
-      if (found.exists === 'unknown' && home.id === recordedIn.id) unread ??= home;
+      if (found.exists === 'unknown' && home.id === recordedIn.id) {
+        unread ??= home;
+        if (transcriptPath) hidden ??= home;
+      }
       if (found.exists !== 'yes') continue;
       const mtimeMs = fs.statSync(found.file, { throwIfNoEntry: false })?.mtimeMs ?? 0;
       if (!latest || mtimeMs > latest.mtimeMs) latest = { sessionId, home, mtimeMs };
     }
   }
-  if (latest) return { exists: 'yes', home: latest.home, sessionId: latest.sessionId };
-  return unread ? { exists: 'unknown', home: unread } : { exists: 'no' };
+  const away = latest ? hidden : unread;
+  if (away) return { exists: 'unknown', home: away };
+  return latest
+    ? { exists: 'yes', home: latest.home, sessionId: latest.sessionId }
+    : { exists: 'no' };
 }
 
 /**

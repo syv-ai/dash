@@ -4,6 +4,7 @@ import * as path from 'path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ClaudeHome } from '../claudePaths';
 import {
+  currentSessionId,
   liveSessions,
   messageAddresses,
   readLiveSessions,
@@ -135,4 +136,22 @@ describe('messageAddresses', () => {
       messageAddresses(readLiveSessions(new ClaudeHome('second', dir)).get('job-1')),
     ).toBeNull();
   });
+});
+
+it('names the session a job is in: the live one, else the one its next wake resumes, else the recorded', () => {
+  vi.stubEnv('CLAUDE_CONFIG_DIR', dir);
+  try {
+    const task = { id: 't', jobId: 'job-1', sessionId: 'recorded', sessionHome: null };
+    expect(currentSessionId(task)).toBe('recorded');
+    fs.mkdirSync(path.join(dir, 'jobs', 'job-1'), { recursive: true });
+    const state = path.join(dir, 'jobs', 'job-1', 'state.json');
+    fs.writeFileSync(state, JSON.stringify({ sessionId: 'first', resumeSessionId: 'resumed' }));
+    expect(currentSessionId(task)).toBe('resumed');
+    // A conversation only just resumed is in the state file from its first message on.
+    write(`${process.pid}.json`, entry({ sessionId: 'live' }));
+    expect(currentSessionId(task)).toBe('live');
+    expect(currentSessionId({ ...task, jobId: null })).toBe('recorded');
+  } finally {
+    vi.unstubAllEnvs();
+  }
 });
