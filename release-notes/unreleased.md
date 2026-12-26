@@ -22,7 +22,7 @@ Lengths count the text as shown, without inline code's backticks. `releaseNotes.
 - **Conversation:** Claude's reply shows as it is written, and the subagents that run show under the message box.
 - **Conversation:** Arrow keys work in every dialog Claude Code opens, and one that stays open says what your answer did.
 - **Conversation:** The `/` list has what the session really has, MCP prompts and mods' commands among them.
-- **Conversation:** Turning on Remote Control shows the link to the session, as the terminal does.
+- **Conversation:** Turning on Remote Control shows the session's link, with a button under it for its QR code.
 - **Conversation:** A path to a file opens it in the editor, and each file a command changed shows its line counts.
 - **Conversation:** The message box, what Claude Code asks and what a command printed are as wide as the text above.
 - **Conversation:** Commands and `@` files stand out in the message box and in sent messages, where a file opens.

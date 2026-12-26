@@ -10,12 +10,14 @@ import { CHOSEN, focusDock, TAKES_KEYS } from './dockFocus';
 import { KeyArea } from './KeyArea';
 import { KeyedPanel } from './KeyedPanel';
 import { LinkedText } from './LinkedText';
+import { RemoteControlCode } from './RemoteControlCode';
 import { optionsOf, passagesOf, type OptionItem } from './panelBody';
 
 /** As many options as show in full beside any text, a permission prompt's among them. */
 const FEW_OPTIONS = 5;
 
 interface PanelProps {
+  taskId: string;
   panel: Panel;
   /** An answer is on its way, or it would come too soon after the panel did. */
   disabled: boolean;
@@ -53,7 +55,7 @@ export function PanelView({
   };
   // In a list any key may change a row, which shows; only one without effect needs saying.
   const showsOutcome = outcome && !acting && (!isKeyed(panel) || outcome === 'nothing');
-  const props = { panel, act, outcome, disabled: acting || !settled };
+  const props = { taskId, panel, act, outcome, disabled: acting || !settled };
   return (
     <section
       ref={section}
@@ -81,7 +83,7 @@ export function PanelView({
         />
       ) : (
         <>
-          <PanelText panel={panel} />
+          <PanelText taskId={taskId} panel={panel} />
           <Answers {...props} />
         </>
       )}
@@ -105,7 +107,7 @@ const isReading = ({ fidelity, input, tabs }: Panel) =>
 const SCROLLED: Readonly<Record<string, number>> = { ArrowDown: 40, ArrowUp: -40 };
 
 /** What a command has to say (the answer to `/btw`), closed by Enter or Escape; its other keys are buttons. */
-function Reading({ panel, disabled, act }: PanelProps) {
+function Reading({ taskId, panel, disabled, act }: PanelProps) {
   const text = useRef<HTMLDivElement>(null);
   // `browse` goes to the answers of earlier questions, and the screen doesn't say to which.
   const hints = hintedChords(panel).filter(({ action }) => !['close', 'browse'].includes(action));
@@ -125,7 +127,7 @@ function Reading({ panel, disabled, act }: PanelProps) {
   };
   return (
     <>
-      <PanelText panel={panel} ref={text} />
+      <PanelText taskId={taskId} panel={panel} ref={text} />
       <div className="flex shrink-0 items-end gap-2" onKeyDown={onKeyDown}>
         <HintButtons hints={hints} disabled={disabled} press={press} />
         <Button {...TAKES_KEYS} variant="ghost" size="sm" className="ml-auto" onClick={close}>
@@ -136,7 +138,15 @@ function Reading({ panel, disabled, act }: PanelProps) {
   );
 }
 
-function PanelText({ panel, ref }: { panel: Panel; ref?: Ref<HTMLDivElement> }) {
+function PanelText({
+  taskId,
+  panel,
+  ref,
+}: {
+  taskId: string;
+  panel: Panel;
+  ref?: Ref<HTMLDivElement>;
+}) {
   const passages = passagesOf(panel);
   if (!passages.length) return null;
   return (
@@ -153,9 +163,12 @@ function PanelText({ panel, ref }: { panel: Panel; ref?: Ref<HTMLDivElement> }) 
             {text}
           </pre>
         ) : (
-          <p key={i} className="type-body whitespace-pre-wrap wrap-anywhere">
-            <LinkedText text={text} />
-          </p>
+          <div key={i} className="flex flex-col items-start gap-2">
+            <p className="type-body whitespace-pre-wrap wrap-anywhere">
+              <LinkedText text={text} />
+            </p>
+            <RemoteControlCode taskId={taskId} text={text} />
+          </div>
         ),
       )}
     </div>

@@ -41,7 +41,7 @@ const rowsOf = (entries: ConversationEntry[], life = { isLive: true, isAwake: tr
   </MessageScroller>
 );
 const said = () =>
-  [...document.querySelectorAll('[data-row=claude] .type-prose, [data-row=notice] > p')].map(
+  [...document.querySelectorAll('[data-row=claude] .type-prose, [data-row=notice] p')].map(
     (words) => words.textContent,
   );
 

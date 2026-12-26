@@ -16,6 +16,8 @@ vi.mock('../dockStore', () => ({
 
 const { PanelView } = await import('../PanelView');
 const { focusDock } = await import('../dockFocus');
+const { useRuntime } = await import('@renderer/state/runtime');
+const { useUi } = await import('@renderer/state/ui');
 
 const option = (key: string, label: string): PanelItem => ({
   kind: 'option',
@@ -247,4 +249,24 @@ it('one with only something to read shows that, closes with its button or Escape
   expect(actOn).toHaveBeenLastCalledWith('t1', 4, { do: 'press', chord: 'c' });
   await press(/^Close$/);
   expect(actOn).toHaveBeenLastCalledWith('t1', 4, { do: 'cancel' });
+});
+
+it("the Remote Control panel shows its link's QR code, which answers nothing", async () => {
+  const url = 'https://claude.ai/code/session_now';
+  useRuntime.setState({ remoteControlStates: { t1: { url } } });
+  show({
+    ...permission,
+    title: 'Remote Control',
+    isPrompt: false,
+    items: [
+      { kind: 'text', text: `This session is available in the Claude mobile app and at ${url}.` },
+      option('1', 'Disconnect this session'),
+      option('2', 'Copy session link'),
+    ],
+    hints: [{ chord: 'esc', action: 'close' }],
+  });
+  await settle();
+  await press(/^Show QR code$/);
+  expect(useUi.getState().remoteControlModalPtyId).toBe('t1');
+  expect(actOn).not.toHaveBeenCalled();
 });

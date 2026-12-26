@@ -32,6 +32,7 @@ import { cn } from '@renderer/lib';
 import { FileLink } from './FileLink';
 import { MessageMenu } from './MessageMenu';
 import { MessageText } from './MessageText';
+import { RemoteControlCode } from './RemoteControlCode';
 import { breakCommands } from './shellBreaks';
 import { callState, lineCounts, shownPath, toolName, type CallState } from './toolLook';
 import { LINKED, LinkedText } from './LinkedText';
@@ -76,7 +77,7 @@ export const ConversationRowView = memo(
           />
         );
       case 'notice':
-        return <Notice row={row} />;
+        return <Notice row={row} taskId={taskId} />;
       case 'output':
         return <Printed text={row.text} />;
     }
@@ -287,12 +288,15 @@ function Command({ text, tool }: { text: CutText; tool: string }) {
   );
 }
 
-function Notice({ row: { text, detail } }: { row: RowOf<'notice'> }) {
+function Notice({ row: { text, detail }, taskId }: { row: RowOf<'notice'>; taskId: string }) {
   if (!detail) {
     return (
-      <p className="type-caption text-center">
-        <LinkedText text={text} />
-      </p>
+      <div className="flex flex-col items-center gap-2">
+        <p className="type-caption text-center wrap-anywhere">
+          <LinkedText text={text} />
+        </p>
+        <RemoteControlCode taskId={taskId} text={text} />
+      </div>
     );
   }
   return (

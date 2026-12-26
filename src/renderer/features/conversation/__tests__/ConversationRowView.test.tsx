@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ConversationRow } from '@shared/conversation';
 import { ClipboardWriteProvider } from '@renderer/ui/blocks';
@@ -15,6 +15,8 @@ vi.mock('@renderer/platform', async (original) => ({
 
 const { ConversationRowView } = await import('../ConversationRowView');
 const { draftOf, useDocks } = await import('../dockStore');
+const { useRuntime } = await import('@renderer/state/runtime');
+const { useUi } = await import('@renderer/state/ui');
 
 const whole = (text: string) => ({ text, cut: 0 });
 const show = (row: ConversationRow, isLive = false) =>
@@ -81,5 +83,36 @@ describe('a shell command', () => {
     unmount();
     show(bash('sleep 9'));
     screen.getByRole('button', { name: 'Bash sleep 9 Stopped' });
+  });
+});
+
+describe('word that Remote Control is on', () => {
+  const link = 'https://claude.ai/code/session_now';
+  const notice = (url: string): ConversationRow => ({
+    id: '1:0',
+    at: null,
+    kind: 'notice',
+    text: `/remote-control is active · Continue here, on your phone, or at ${url}`,
+    detail: null,
+  });
+  const code = () => screen.queryByRole('button', { name: 'Show QR code' });
+
+  beforeEach(() => {
+    useRuntime.setState({ remoteControlStates: {} });
+    useUi.setState({ remoteControlModalPtyId: null });
+  });
+
+  it("offers the link's QR code once the link is known to work", () => {
+    show(notice(link));
+    expect(code()).toBeNull();
+    act(() => useRuntime.setState({ remoteControlStates: { t1: { url: link } } }));
+    fireEvent.click(code()!);
+    expect(useUi.getState().remoteControlModalPtyId).toBe('t1');
+  });
+
+  it('offers none by an earlier link, whose code would be of another', () => {
+    useRuntime.setState({ remoteControlStates: { t1: { url: link } } });
+    show(notice('https://claude.ai/code/session_before'));
+    expect(code()).toBeNull();
   });
 });
