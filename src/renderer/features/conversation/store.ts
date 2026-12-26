@@ -20,6 +20,7 @@ import {
   type StoreModule,
 } from '@renderer/platform';
 import { takeDock } from './dockStore';
+import { dropLive, takeLive } from './liveStore';
 
 /** How long a conversation left is kept attached. */
 const LINGER_MS = 60_000;
@@ -76,10 +77,12 @@ const conversationWatch = createWatch<string>({
     await request('watch:hold', { kind: 'conversation', taskId });
     // What was written before main was watching.
     conversation.invalidate(taskId);
-    return () =>
+    return () => {
+      dropLive(taskId);
       void ipc()
         .invoke('watch:release', { kind: 'conversation', taskId })
         .catch((err: unknown) => caught('conversation.release', err));
+    };
   },
 });
 
@@ -102,5 +105,6 @@ export const conversationModule: StoreModule = {
   init({ add }) {
     add(bus.on('conversation:changed', ({ taskId }) => conversation.invalidate(taskId)));
     add(bus.on('conversation:dock', ({ taskId, dock }) => takeDock(taskId, dock)));
+    add(bus.on('conversation:live', ({ taskId, update }) => takeLive(taskId, update)));
   },
 };

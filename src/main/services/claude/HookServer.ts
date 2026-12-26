@@ -35,10 +35,12 @@ import {
 } from './hookPorts';
 import { answersReported, interruptsReported, type DashHookEndpoint } from './hookEndpoints';
 import { claudeConfigDir } from './claudePaths';
+import { isLiveModToken } from './liveModToken';
 import { checkShape } from '@main/claudeContract/check';
 import { claudeVersionFor, noteTaskClaudeVersion } from '@main/claudeContract/claudeVersions';
 import { reportFindings } from '@main/claudeContract/driftReporter';
 import { checkHookPayload, type NotificationType } from '@main/claudeContract/hookSchemas';
+import { livePostSchema } from '@main/claudeContract/modSchemas';
 import { statusLineSchema } from '@main/claudeContract/statusLineSchema';
 import { databaseService } from '@main/db';
 import type { UsageLimitHit } from '@shared/rateLimits';
@@ -198,6 +200,7 @@ interface HookCall {
 }
 
 const HOOK_PATH = '/hook/';
+const LIVE_PATH = '/mod/live';
 
 class HookServerImpl {
   private server: http.Server | null = null;
@@ -473,14 +476,30 @@ class HookServerImpl {
   }
 
   /**
-   * Read and parse a hook's JSON body of at most `maxBytes`, and record the
-   * session it names as `ptyId`'s: every hook and statusLine passes here, so
-   * no endpoint can miss one.
+   * Read a hook's body and record the session it names as `ptyId`'s: every hook
+   * and statusLine passes here, so no endpoint can miss one.
    */
-  private readJsonBody(
+  private readHookBody(
     req: http.IncomingMessage,
     res: http.ServerResponse,
     ptyId: string,
+    maxBytes: number,
+    callback: (data: Record<string, unknown>) => void,
+  ): void {
+    this.readJsonBody(req, res, maxBytes, (payload) => {
+      observeContract(req.url, payload);
+      // Every payload names the session's permission mode: keep the task's current one.
+      const mode = sessionPermissionMode(payload);
+      if (mode) this.ports.activity.notePermissionMode(ptyId, mode);
+      this.ports.noteHookSession(ptyId, payload);
+      callback(payload);
+    });
+  }
+
+  /** Read and parse a JSON body of at most `maxBytes`. */
+  private readJsonBody(
+    req: http.IncomingMessage,
+    res: http.ServerResponse,
     maxBytes: number,
     callback: (data: Record<string, unknown>) => void,
   ): void {
@@ -524,11 +543,6 @@ class HookServerImpl {
         res.end('expected JSON object');
         return;
       }
-      observeContract(req.url, parsed);
-      // Every payload names the session's permission mode: keep the task's current one.
-      const mode = sessionPermissionMode(parsed);
-      if (mode) this.ports.activity.notePermissionMode(ptyId, mode);
-      this.ports.noteHookSession(ptyId, parsed);
       try {
         callback(parsed);
       } catch (err) {
@@ -590,6 +604,7 @@ class HookServerImpl {
       res.end('missing ptyId');
       return;
     }
+    if (url.pathname === LIVE_PATH) return this.handleLive(req, res, ptyId);
     const name = url.pathname.startsWith(HOOK_PATH) ? url.pathname.slice(HOOK_PATH.length) : '';
     if (
       !this.ports.isHookTarget(ptyId) ||
@@ -600,12 +615,36 @@ class HookServerImpl {
       return;
     }
     const endpoint = name as DashHookEndpoint;
-    this.readJsonBody(req, res, ptyId, maxBodyBytes(endpoint), (payload) => {
+    this.readHookBody(req, res, ptyId, maxBodyBytes(endpoint), (payload) => {
       this.routes[endpoint]({ ptyId, payload, headers: req.headers, query: url.searchParams });
       // An empty body (not 'ok'): text would be injected into Claude's
       // conversation context.
       res.writeHead(200);
       res.end();
+    });
+  }
+
+  /**
+   * A post of Dash's mod. Unlike a hook's it needs the task's token: what it
+   * carries is drawn as Claude's words, and any program here can reach the port.
+   */
+  private handleLive(req: http.IncomingMessage, res: http.ServerResponse, ptyId: string): void {
+    const token = /^Bearer (.+)$/.exec(req.headers.authorization ?? '')?.[1] ?? '';
+    if (!this.ports.isHookTarget(ptyId) || !isLiveModToken(ptyId, token)) {
+      res.writeHead(401, { Connection: 'close' });
+      res.end(() => req.destroy());
+      return;
+    }
+    this.readJsonBody(req, res, MAX_HOOK_BODY_BYTES, (payload) => {
+      const post = livePostSchema.safeParse(payload);
+      if (!post.success) {
+        reportFindings('mod', checkShape(livePostSchema, payload), claudeVersionFor(ptyId));
+        res.writeHead(400);
+        res.end();
+        return;
+      }
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify(this.ports.takeLive(ptyId, post.data)));
     });
   }
 

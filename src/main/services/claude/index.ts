@@ -45,6 +45,7 @@ export type { WaitKind } from './hookPayload';
 export { hookEvents, hookServer } from './HookServer';
 export type { HookEventMap } from './HookServer';
 export type { HookElicitation, HookToolCall } from './hookPorts';
+export { liveModEnv, prepareLiveMod } from './liveMod';
 export { removeLegacyFolderHooks } from './legacyFolderHooks';
 export { readRemoteControlDefault } from './remoteControlDefault';
 export { preGrantsProjectMcp } from './projectMcpGrant';

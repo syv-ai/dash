@@ -14,6 +14,7 @@ import {
   folderTranscripts,
   hookEvents,
   hookServer,
+  prepareLiveMod,
   tokenStatsService,
 } from '@main/services/claude';
 import {
@@ -31,7 +32,7 @@ import {
   trackActivity,
 } from '@main/services/session';
 import type { TaskSessionPorts } from '@main/services/session';
-import { conversationService } from '@main/services/conversation';
+import { conversationService, liveConversations } from '@main/services/conversation';
 import {
   limitNotice,
   limitReadingsService,
@@ -122,6 +123,7 @@ const booted = app.whenReady().then(async () => {
     setTaskInbox,
     noteHookSession,
     noteToolEnd: appLinkCreatedPrs,
+    takeLive: (taskId, post) => liveConversations.take(taskId, post),
     isHookTarget: (id) => taskSessionService.isHookTarget(id),
     usage: {
       noteLimits: (taskId, sessionId, limits) =>
@@ -248,8 +250,10 @@ const booted = app.whenReady().then(async () => {
   // Cached for the settings UI. Probed again, after the first probe so its
   // answer can't land last, when the login shell's background read changed
   // the PATH boot started on.
-  void Promise.all([detectClaudeCli(), launchPathSettled]).then(([, changed]) => {
-    if (changed) void redetectClaudeCli();
+  void Promise.all([detectClaudeCli(), launchPathSettled]).then(async ([, changed]) => {
+    if (changed) await redetectClaudeCli();
+    // For a task's settings file that is written again before its session starts.
+    await prepareLiveMod();
   });
 });
 

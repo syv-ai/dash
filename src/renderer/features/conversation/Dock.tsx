@@ -4,6 +4,7 @@ import { Button, ErrorText } from '@renderer/ui/primitives';
 import { StatusDot } from '@renderer/ui/components';
 import { Composer } from './Composer';
 import { reopen, switchNow, useDocks } from './dockStore';
+import { isThinking, liveOf, useLive } from './liveStore';
 import { PanelView } from './PanelView';
 
 /**
@@ -93,13 +94,17 @@ function Now({
   promptComing: boolean;
 }) {
   const activity = useRuntime((s) => s.taskActivity[taskId]);
+  const thinks = useLive((s) => isThinking(liveOf(s, taskId)));
   if (!busy) return null;
   const doing = activity?.state === 'busy' ? activity.tool?.label : undefined;
   return (
     <div className="flex items-center gap-2 px-6 pb-2">
       <StatusDot state={promptComing ? 'needs' : 'work'} />
       <span className="type-caption truncate">
-        {promptComing ? 'Claude is about to ask you something' : (doing ?? 'Working')}…
+        {promptComing
+          ? 'Claude is about to ask you something'
+          : (doing ?? (thinks ? 'Thinking' : 'Working'))}
+        …
       </span>
     </div>
   );

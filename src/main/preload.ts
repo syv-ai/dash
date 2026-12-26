@@ -27,6 +27,7 @@ const STATIC_EVENTS = [
   'agent:scratchpadChanged',
   'conversation:changed',
   'conversation:dock',
+  'conversation:live',
   'app:focusTask',
   'app:openPr',
   'app:orchestratorAccessRequest',

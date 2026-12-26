@@ -4,10 +4,11 @@
 // above the lines being read without moving them. Then its dock, on the stub's
 // conversationSession.mjs: a message goes out and leaves the box, what Claude Code
 // asks shows in its place and is answered there, and a list is worked by its keys.
+// Last the reply as it is written, which gives way to its line in the file.
 // Leaves the setting off, as it was.
 
 import { execFileSync } from 'node:child_process';
-import { appendFileSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { appendFileSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { CONVERSATION_FLAG } from '../instance/fixture.mjs';
 import { select } from './nav.mjs';
@@ -92,6 +93,47 @@ const boxIsEmpty = ({ within }) =>
 
 const dockWords = () =>
   JSON.stringify(document.querySelector('[data-pane=agent]')?.innerText.slice(-400));
+
+/**
+ * The reply as it is written and the subagents that run, posted as the mod in a
+ * session posts them, with what the task's settings gave its session.
+ */
+async function liveChecks(ctx, { plan, task, record }) {
+  const { until, check } = ctx;
+  const { env } = JSON.parse(
+    readFileSync(join(plan.userData, 'task-settings', `${task.id}.json`), 'utf8'),
+  );
+  const isGiven = !!env.DASH_LIVE_TOKEN && !!env.CLAUDE_CODE_PLUGIN_DIRS;
+  if (!check(isGiven, "a conversation's session is given Dash's mod")) return;
+  const port = readFileSync(env.DASH_LIVE_PORT_FILE, 'utf8').trim();
+  const block = { id: 1, kind: 'text', name: null, callId: null, row: null, from: 0, text: '' };
+  const agent = {
+    ...{ id: 'a1', name: null, type: 'Explore', description: 'Look around' },
+    ...{ status: 'running', startedAt: Date.now(), tokens: 1500 },
+  };
+  let recorded = 0;
+  const post = (part, agents = []) =>
+    fetch(`http://127.0.0.1:${port}/mod/live?ptyId=${env.DASH_LIVE_TASK}`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${env.DASH_LIVE_TOKEN}` },
+      body: JSON.stringify({ blocks: [{ ...block, ...part }], agents, recorded: ++recorded }),
+    });
+  /** How often the pane says `words`, once it does. */
+  const times = (words) =>
+    until(
+      (want) => document.querySelector('[data-pane=agent]').innerText.split(want).length - 1,
+      words,
+    );
+  await post({ text: 'Half a rep' }, [agent]);
+  check((await times('Half a rep')) === 1, 'the reply shows as it is written');
+  check((await times('1.5k tokens')) === 1, 'a subagent that runs shows under the box');
+  await post({ from: 10, text: 'ly.', row: 'live' });
+  check((await times('Half a reply.')) === 1, 'the reply grows, and its subagent has left');
+  record('live', 'Half a reply. Recorded.');
+  await post({ from: 13, row: 'live' });
+  await times('Recorded.');
+  check((await times('Half a reply.')) === 1, 'once recorded it is there once');
+}
 
 async function dockChecks(ctx) {
   const { inPage, within, check } = ctx;
@@ -185,6 +227,15 @@ export async function conversationChecks(ctx, plan) {
       `an earlier stretch leaves the lines being read in place (${JSON.stringify(kept)})`,
     );
     await dockChecks(ctx);
+    const record = (uuid, text) =>
+      appendFileSync(
+        file,
+        line({
+          ...{ uuid, parentUuid: 'result', type: 'assistant' },
+          message: { id: `m${uuid}`, content: [{ type: 'text', text }] },
+        }),
+      );
+    await liveChecks(ctx, { plan, task, record });
   } finally {
     await show(false);
     rmSync(file);

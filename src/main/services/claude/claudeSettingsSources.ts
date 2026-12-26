@@ -3,15 +3,14 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { promisify } from 'util';
 import { caught, caughtAs } from '@shared/caught';
-import { claudeUserSettingsFile, mainRepoRoot } from './claudePaths';
+import { claudeConfigDir, claudeUserSettingsFile, mainRepoRoot } from './claudePaths';
 
 const execFileAsync = promisify(execFile);
 
 /**
  * The settings files that decide what a session in a folder may do, for the
  * policies Dash reads from them. They are the user's and the admin's, not Claude
- * Code's output, so there is no drift to report. Server-managed settings have no
- * documented location on disk and aren't read.
+ * Code's output, so there is no drift to report.
  */
 
 export type SettingsScope = 'managed' | 'user' | 'project';
@@ -77,7 +76,48 @@ async function managedPlist(): Promise<unknown> {
   }
 }
 
-/** Every source for a session in `cwd`, managed ones first. */
+const POLICY_KEY = 'SOFTWARE\\Policies\\ClaudeCode';
+
+/** The Windows policy: JSON text in one registry value, of the machine and of the person. */
+async function managedRegistry(): Promise<unknown[]> {
+  if (process.platform !== 'win32') return [];
+  const read = async (hive: string): Promise<unknown> => {
+    let printed: string;
+    try {
+      printed = (await execFileAsync('reg', ['query', `${hive}\\${POLICY_KEY}`, '/v', 'Settings']))
+        .stdout;
+    } catch {
+      // `reg` fails for a key that isn't there: no policy.
+      return undefined;
+    }
+    const value = /\sREG_(?:EXPAND_)?SZ\s+(.+)/.exec(printed)?.[1];
+    try {
+      return value && (JSON.parse(value) as unknown);
+    } catch (err) {
+      caught('claudeSettings.managedRegistry', err);
+      return undefined;
+    }
+  };
+  return Promise.all(['HKLM', 'HKCU'].map(read));
+}
+
+/**
+ * Every policy an organization may have on this machine, wherever it comes from:
+ * for a question whose wrong answer keeps a session from starting. The last one
+ * claude.ai served is in the config folder (server-managed-settings docs).
+ */
+export async function readOrganizationPolicies(): Promise<unknown[]> {
+  return [
+    ...(await Promise.all([
+      ...(await managedFiles()).map(readJson),
+      managedPlist(),
+      readJson(path.join(claudeConfigDir(), 'remote-settings.json')),
+    ])),
+    ...(await managedRegistry()),
+  ];
+}
+
+/** Every source for a session in `cwd`, managed ones first. Not what claude.ai serves, nor the Windows registry. */
 export async function readSettingsSources(cwd: string): Promise<SettingsSource[]> {
   const managed = await Promise.all([...(await managedFiles()).map(readJson), managedPlist()]);
   // The local file sits at the main checkout's root for a worktree session

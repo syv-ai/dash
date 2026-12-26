@@ -13,6 +13,8 @@ import {
   buildSessionEnv,
   getDefaultEffort,
   isWorkspaceTrusted,
+  liveModEnv,
+  prepareLiveMod,
   removeLegacyFolderHooks,
   preGrantsProjectMcp,
   setCommitAttributionValue,
@@ -522,13 +524,15 @@ export class TaskSessionService {
   private writeSettingsFor(task: TaskSettingsSource): { path: string; generation: number } {
     const asConversation = this.isConversation(task.id);
     const dash = this.ports.sessionAccess({ id: task.id, dashAccess: task.dashAccess });
+    const sessionEnv = buildSessionEnv(task.cwd, task.taskEnv);
     const file = writeTaskSettings(
       task.id,
       buildSessionSettings({
         allowTools: dash?.allow,
         // Dash's own last: a task's env never replaces its dashctl access or its tag.
         env: {
-          ...buildSessionEnv(task.cwd, task.taskEnv),
+          ...sessionEnv,
+          ...(asConversation ? liveModEnv(task.id, sessionEnv) : {}),
           ...dash?.env,
           [TASK_TAG]: taskTag(app.getPath('userData'), task.id),
         },
@@ -646,6 +650,7 @@ export class TaskSessionService {
     // Before any respawn or dispatch: the job reads it on each. Not without
     // every env value: a live job keeps the file it has, which holds them.
     let settings: { path: string; generation: number } | { error: unknown } | null = null;
+    if (this.isConversation(opts.id)) await prepareLiveMod();
     if (opts.unreadableEnv.length === 0) {
       try {
         settings = this.writeSettingsFor(opts);

@@ -1,6 +1,6 @@
 import { Fragment, useMemo, useRef } from 'react';
 import { MessagesSquare } from 'lucide-react';
-import { toRows, type ConversationRow } from '@shared/conversation';
+import { toRows, type ConversationEntry, type ConversationRow } from '@shared/conversation';
 import { fullDay } from '@shared/time';
 import { Button, EmptyState, ErrorText } from '@renderer/ui/primitives';
 import { useFollowEnd } from '@renderer/ui/hooks';
@@ -13,6 +13,12 @@ import { showEarlier, useConversation } from './store';
 import { Dock } from './Dock';
 import { focusDock } from './dockFocus';
 import { ConversationRowView } from './ConversationRowView';
+import { LiveReply } from './LiveReply';
+import { liveOf, useLive } from './liveStore';
+import { SubagentStrip } from './SubagentStrip';
+
+/** Before the session has written its transcript. */
+const NONE: readonly ConversationEntry[] = [];
 
 /** The rows that are the first of their day, by id, and the day. One with no time of its own opens none. */
 function dayStarts(rows: readonly ConversationRow[]): Map<string, string> {
@@ -50,6 +56,7 @@ export function ConversationPane({ taskId, cwd }: { taskId: string; cwd: string 
 
   const days = useMemo(() => dayStarts(rows), [rows]);
   const isLive = useIsLive(taskId);
+  const isWriting = useLive((s) => liveOf(s, taskId).blocks.length > 0);
 
   const { scroller, content, onScroll } = useFollowEnd(start);
 
@@ -94,7 +101,10 @@ export function ConversationPane({ taskId, cwd }: { taskId: string; cwd: string 
               <ConversationRowView row={row} taskId={taskId} cwd={cwd} isLive={isLive} />
             </Fragment>
           ))}
-          {page !== undefined && rows.length === 0 && (
+          {page !== undefined && (
+            <LiveReply taskId={taskId} entries={entries ?? NONE} cwd={cwd} isLive={isLive} />
+          )}
+          {page !== undefined && rows.length === 0 && !isWriting && (
             <EmptyState
               icon={<MessagesSquare size={14} strokeWidth={1.8} />}
               title="Nothing said yet"
@@ -105,6 +115,7 @@ export function ConversationPane({ taskId, cwd }: { taskId: string; cwd: string 
       </div>
       <div ref={dock} className="flex max-h-2/3 shrink-0 flex-col">
         <Dock taskId={taskId} />
+        <SubagentStrip taskId={taskId} />
       </div>
     </div>
   );

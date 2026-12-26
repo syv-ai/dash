@@ -43,6 +43,7 @@
     },
     "files": [
       "dist/**/*",
+      "claude-mod/**/*",
       "!dist/renderer/**/*.map"
     ],
     "afterPack": "scripts/afterPack.cjs",

@@ -2,6 +2,7 @@ import type { ActivityInfo } from '../activity';
 import type { AutoUpdateStatus } from '../autoUpdate';
 import type { ClaudeBilling } from '../claudeBilling';
 import type { Dock } from '../dock';
+import type { LiveUpdate } from '../live';
 import type { ClaudeUpdateState } from '../claudeUpdate';
 import type { HeldTaskNotice } from '../types';
 import type { PortLivenessUpdate } from '../ports';
@@ -65,6 +66,8 @@ export interface MainEvents {
   'conversation:changed': { taskId: string };
   /** The foot of a watched task's conversation: the message box, or what its session asks. */
   'conversation:dock': { taskId: string; dock: Dock };
+  /** What a watched task's session does that its transcript doesn't hold yet; the first has all of it. */
+  'conversation:live': { taskId: string; update: LiveUpdate };
 
   // Sessions and terminals
   'pty:activity': Record<string, ActivityInfo>;

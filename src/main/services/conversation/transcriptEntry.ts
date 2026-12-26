@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { callTitle, shellCommand } from '@shared/callTitle';
 import type {
   CallOutcome,
   ConversationBlock,
@@ -136,23 +137,12 @@ function assistantBlocks(content: Content): ConversationBlock[] {
   });
 }
 
-/** The arguments that say what a call is about, the most telling first. */
-const TITLE_KEYS = ['command', 'file_path', 'notebook_path', 'pattern', 'query', 'url', 'skill'];
-
-const SHELLS = new Set(['Bash', 'PowerShell']);
-
 function toolInput(tool: string, input: Record<string, unknown>): ToolInput {
-  const command =
-    SHELLS.has(tool) && typeof input.command === 'string' ? cutText(input.command) : null;
   const strings = Object.entries(input).filter(
     (entry): entry is [string, string] => typeof entry[1] === 'string',
   );
-  const byKey = new Map(strings);
-  const title =
-    TITLE_KEYS.map((key) => byKey.get(key)).find(Boolean) ??
-    byKey.get('description') ??
-    strings[0]?.[1] ??
-    '';
+  const shell = shellCommand(tool, strings);
+  const command = shell === undefined ? null : cutText(shell);
   const args = Object.entries(input).filter(([key]) => !command || key !== 'command');
   const only = !command && args.length === 1 && strings.length === 1;
   const text = only
@@ -163,7 +153,7 @@ function toolInput(tool: string, input: Record<string, unknown>): ToolInput {
           return shown.includes('\n') ? `${key}:\n${shown}` : `${key}: ${shown}`;
         })
         .join('\n');
-  return { title: title.trim().split('\n')[0]!.slice(0, 300), command, text: cutText(text) };
+  return { title: callTitle(strings), command, text: cutText(text) };
 }
 
 function userBlocks(line: Line): ConversationBlock[] {

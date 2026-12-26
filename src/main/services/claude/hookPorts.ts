@@ -1,4 +1,5 @@
 import type { ActivityError } from '@shared/activity';
+import type { LivePost } from '@shared/live';
 import type { RateLimits, UsageLimitHit } from '@shared/rateLimits';
 import type { SessionPermissionMode } from '@shared/types';
 import { unwiredPort } from '@main/utils/unwiredPort';
@@ -107,6 +108,12 @@ export interface HookPorts {
     taskId: string,
     call: { name: string; input: unknown; response: unknown },
   ): void | Promise<void>;
+  /**
+   * What Dash's mod posts of a session shown as a conversation. `isTaken` is
+   * false when text before the update was missed, so all of it is to be sent;
+   * `isWatched` says whether a window shows it.
+   */
+  takeLive(taskId: string, post: LivePost): { isTaken: boolean; isWatched: boolean };
   /** Whether a hook posted for `id` is one of Dash's task sessions; a post for none is refused. */
   isHookTarget(id: string): boolean;
 }
@@ -139,6 +146,7 @@ export const noopHookPorts = (): HookPorts => ({
   setTaskInbox: none,
   noteHookSession: none,
   noteToolEnd: none,
+  takeLive: () => ({ isTaken: true, isWatched: false }),
   isHookTarget: () => true,
   usage: {
     noteLimits: none,
