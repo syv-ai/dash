@@ -19,6 +19,8 @@ export class FakeSession implements SessionTerminal {
   deaf = false;
   /** What the next Enter in the message box completes the draft to, in place of sending it. */
   completes: string | null = null;
+  /** What it suggests past the cursor, whatever is in the box; Enter doesn't send it. */
+  suggests = '';
   /** Prompts that follow at once, each like the one answered. */
   following = 0;
   /** Gone with the next Enter it takes: nothing is there to read after. */
@@ -37,7 +39,11 @@ export class FakeSession implements SessionTerminal {
 
   screen(): Screen {
     const lines = this.lines();
-    return { lines, cursor: { x: 0, y: this.list === null ? lines.length - 1 : this.list + 3 } };
+    if (this.list !== null) return { lines, cursor: { x: 0, y: this.list + 3 } };
+    const last = lines.length - 1;
+    const x = lines[last]!.length;
+    if (!this.prompt && this.suggests) lines[last] = `${lines[last]!.padEnd(3)}${this.suggests}`;
+    return { lines, cursor: { x, y: last } };
   }
 
   private lines(): string[] {

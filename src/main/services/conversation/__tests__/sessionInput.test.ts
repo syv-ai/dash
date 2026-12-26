@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   answerPrompt,
   enterText,
@@ -20,6 +20,35 @@ describe('a message', () => {
     session.draft = 'left\nbehind';
     await sendMessage(session, 'fix this:\nesc to cancel\n\n$ npm test');
     expect(session.sent).toEqual(['fix this:\nesc to cancel\n\n$ npm test']);
+  });
+
+  it.each(['look at /mod', '/add-dir ', 'one\n/mod'])(
+    'goes out as typed though Claude Code suggests the rest of it: %j',
+    async (text) => {
+      const session = new FakeSession();
+      session.suggests = 'el';
+      session.draft = 'left behind';
+      await sendMessage(session, text);
+      expect(session.sent).toEqual([text]);
+    },
+  );
+
+  it('is typed in pieces Claude Code takes for the person’s own words, a very long one pasted', async () => {
+    const pastes = async (text: string) => {
+      const session = new FakeSession();
+      const write = vi.spyOn(session, 'write');
+      await sendMessage(session, text);
+      expect(session.sent).toEqual([text]);
+      const keys = write.mock.calls.map(([k]) => k).find((k) => k.startsWith('\x1b[200~')) ?? '';
+      return keys.split('\x1b[200~').slice(1);
+    };
+    const said = `${'line\n'.repeat(12)}\n\n\n${'word '.repeat(400)}see @src/app.ts`;
+    for (const piece of await pastes(said)) {
+      expect(piece.length).toBeLessThan(800);
+      expect(piece.split('\n').length - 1).toBeLessThanOrEqual(2);
+      expect(piece.endsWith('\x1b[201~')).toBe(true);
+    }
+    expect(await pastes('line\n'.repeat(200))).toHaveLength(1);
   });
 
   it('is not sent over an open prompt', async () => {

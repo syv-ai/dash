@@ -34,7 +34,7 @@ export function parseScreen(screen: Screen, sessionName: string | null): Frame {
   const found = named < 0 ? byShape(below.filter(isWritten)) : byName(above, below);
   return 'region' in found
     ? { kind: 'panel', panel: readPanel(found, screen.cursor.y) }
-    : readCompose(found);
+    : readCompose(found, screen.cursor);
 }
 
 const nameLine = (sessionName: string | null) => ` ${sessionName}`;
@@ -54,7 +54,7 @@ const isWritten = ({ text }: Line) => text.trim() !== '';
 /** The message box: the lines over it since the transcript's last, and what is in it. */
 interface Box {
   above: string[];
-  drafted: string[];
+  drafted: Line[];
   shell: boolean;
 }
 /** A prompt or panel; not `sure` when its first line could be another. */
@@ -67,14 +67,14 @@ interface Region {
 function byName(above: Line[], below: Line[]): Box | Region {
   const notes = above.slice(lastTranscript(above) + 1).map(({ text }) => text);
   if (g.SHELL_MODE.test(notes.filter((text) => !g.EFFORT.test(text)).at(-1) ?? '')) {
-    return { above: notes, drafted: below.map(({ text }) => text), shell: true };
+    return { above: notes, drafted: below, shell: true };
   }
   const written = below.filter(isWritten);
   if (!written.length) return promptAbove(above);
   const first = below.findIndex(isWritten);
   const drawnOver = written.some(({ text }) => matches(g.PROMPT_HEAD, text));
   if (g.COMPOSER.test(written[0]!.text) && !drawnOver) {
-    return { above: notes, drafted: below.slice(first).map(({ text }) => text), shell: false };
+    return { above: notes, drafted: below.slice(first), shell: false };
   }
   return g.COMPOSER.test(written[0]!.text) ? byShape(written) : { region: written, sure: true };
 }
@@ -101,8 +101,8 @@ function byShape(lines: Line[]): Box | Region {
   );
   const found = lines[at]?.text ?? '';
   const shell = g.SHELL_MODE.test(found);
-  const below = lines.slice(at + 1).map(({ text }) => text);
-  const isOld = below.some((text) => matches([...g.ANSWERABLE, ...g.TRANSCRIPT], text));
+  const below = lines.slice(at + 1);
+  const isOld = below.some(({ text }) => matches([...g.ANSWERABLE, ...g.TRANSCRIPT], text));
   if (isOld || (!shell && !g.COMPOSER.test(found))) {
     const head = lastIndex(lines, (text) => matches(g.PROMPT_HEAD, text));
     return { region: lines.slice(Math.max(head, lastTranscript(lines) + 1)), sure: true };
@@ -110,7 +110,7 @@ function byShape(lines: Line[]): Box | Region {
   const above = lines.slice(lastTranscript(lines, at) + 1, at + (shell ? 1 : 0));
   return {
     above: above.map(({ text }) => text),
-    drafted: shell ? below : [found, ...below],
+    drafted: shell ? below : lines.slice(at),
     shell,
   };
 }
@@ -120,20 +120,17 @@ const lastTranscript = (lines: Line[], before = lines.length) =>
 
 // ── The message box ─────────────────────────────────────────
 
-function readCompose({ above, drafted, shell }: Box): Compose {
-  const announced = drafted.slice(-1).filter((text) => g.ANNOUNCED.test(text));
-  const [first = '', ...rest] = announced.length ? drafted.slice(0, -1) : drafted;
+function readCompose({ above, drafted, shell }: Box, cursor: Screen['cursor']): Compose {
+  const announced = drafted.slice(-1).filter(({ text }) => g.ANNOUNCED.test(text));
+  const box = announced.length ? drafted.slice(0, -1) : drafted;
   // In shell mode the box has no mark: the effort line under its heading is a note.
-  const isNote = shell && g.EFFORT.test(first);
-  const draft = shell
-    ? isNote
-      ? rest
-      : [first, ...rest]
-    : [g.COMPOSER.exec(first)?.[1] ?? '', ...rest];
+  const note = shell ? box.slice(0, 1).filter(({ text }) => g.EFFORT.test(text)) : [];
+  const { draft, ahead } = splitAtCursor(box.slice(note.length), cursor, shell);
   const known = [g.MODE, g.QUEUED, g.PROMPT_COMING, g.SHELL_MODE];
   return {
     kind: 'compose',
-    draft: draft.join('\n'),
+    draft,
+    ahead,
     shell,
     mode:
       above
@@ -145,10 +142,27 @@ function readCompose({ above, drafted, shell }: Box): Compose {
     promptComing: above.some((text) => g.PROMPT_COMING.test(text)),
     notes: [
       ...above.filter((text) => !matches(known, text)),
-      ...(isNote ? [first] : []),
-      ...announced,
+      ...[...note, ...announced].map(({ text }) => text),
     ],
   };
+}
+
+/** The box's text up to the cursor and past it; all of it is the draft while the cursor is elsewhere (in a list of suggestions). */
+function splitAtCursor(box: Line[], cursor: Screen['cursor'], shell: boolean) {
+  const lines = box.map(({ text, row }, i) => {
+    const typed = shell || i > 0 ? text : (g.COMPOSER.exec(text)?.[1] ?? '');
+    const at = row === cursor.y ? Math.max(0, cursor.x - (text.length - typed.length)) : null;
+    return { typed, at };
+  });
+  const on = lines.findIndex(({ at }) => at !== null);
+  const all = lines.map(({ typed }) => typed).join('\n');
+  if (on < 0) return { draft: all, ahead: '' };
+  const before = [
+    ...lines.slice(0, on).map(({ typed }) => typed),
+    lines[on]!.typed.slice(0, lines[on]!.at!),
+  ];
+  const draft = before.join('\n');
+  return { draft, ahead: all.slice(draft.length) };
 }
 
 // ── A prompt or panel ───────────────────────────────────────

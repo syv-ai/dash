@@ -1,7 +1,7 @@
 // What the `claude` stub's `attach` draws while a fixture shows sessions as
 // conversations (`CONVERSATION_FLAG`): Claude Code's screen-reader mode, as far
 // as Dash reads it. It takes a message and answers it, asks before a tool on one
-// that says "run", and opens a list on `/list`.
+// that says "run", and opens a list on `/things`.
 //
 //   node conversationSession.mjs <job id> <the stub's listing>
 
@@ -30,9 +30,11 @@ function draw() {
       ? [...said, ...PANELS.permission(), ` ${name}`]
       : [...said, ` ${name}`, ...PANELS.list()]
     : [...said, 'manual mode on', ` ${name}`, draft ? `$\u00a0 ${draft}` : '$'];
-  // The list's cursor is on its row, everything else's on its last line.
-  const row = panel?.kind === 'list' ? said.length + 3 + panel.at : lines.length;
-  process.stdout.write(`\x1b[2J\x1b[H${lines.join('\r\n')}\x1b[${row};1H`);
+  // The list's cursor is on its row, everything else's at the end of its last line.
+  const isList = panel?.kind === 'list';
+  const row = isList ? said.length + 3 + panel.at : lines.length;
+  const column = isList ? 1 : lines.at(-1).length + 1;
+  process.stdout.write(`\x1b[2J\x1b[H${lines.join('\r\n')}\x1b[${row};${column}H`);
 }
 
 function submit() {
@@ -41,7 +43,7 @@ function submit() {
     panel = null;
   } else if (!panel && draft) {
     said.push(`you: ${draft}`);
-    if (draft === '/list') panel = { kind: 'list', at: 0 };
+    if (draft === '/things') panel = { kind: 'list', at: 0 };
     else if (/\brun\b/.test(draft)) panel = { kind: 'permission', typed: '' };
     else said.push(`claude: You said ${draft}.`);
     draft = '';

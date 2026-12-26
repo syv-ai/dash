@@ -1,6 +1,7 @@
 {
   "kind": "compose",
   "draft": "echo hi",
+  "ahead": "",
   "shell": true,
   "mode": null,
   "busy": false,

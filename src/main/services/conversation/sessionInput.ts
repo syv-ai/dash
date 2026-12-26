@@ -46,12 +46,18 @@ const ENTER = '\r';
 const ESCAPE = '\x1b';
 const TAB = '\t';
 const CLEAR_LINE = '\x15';
+const CLEAR_REST = '\x0b';
 const BACKSPACE = '\x7f';
 const SHIFT_TAB = '\x1b[Z';
 /** Reads to wait through for a change; each one waits for the screen to settle. */
 const TRIES = 40;
 /** One press clears a line, or a line break. */
-const MAX_CLEARS = 60;
+const MAX_CLEARS = 120;
+
+/** A paste over 800 characters or two line breaks goes to Claude as something pasted, not as said by the person. */
+const PIECE = /(?:[^\n]{0,80}\n){0,2}[^\n]{1,200}|\n{1,2}/gu;
+/** What still fits the screen, which has to show it before it is sent; more goes in as one paste. */
+const TYPED_MAX = { lines: 50, characters: 6_000 };
 
 const PASTED = /\[(?:Pasted text|Image) #\d+/;
 
@@ -92,30 +98,50 @@ async function submit(
 
 /** Empties the message box. Escape would do it too, but on an empty box it rewinds, and mid-turn it interrupts. */
 async function clearBox(terminal: SessionTerminal): Promise<void> {
+  let kept = '';
   for (let i = 0; i < MAX_CLEARS; i++) {
     const frame = await terminal.read();
     if (frame.kind !== 'compose') throw new InputRefused('PROMPT_OPEN');
-    if (frame.draft === '' && !frame.shell) return;
+    if (frame.draft === '' && !frame.shell) {
+      // What stays past the cursor when cleared is a suggestion, not text.
+      if (frame.ahead === kept) return;
+      kept = frame.ahead;
+      terminal.write(CLEAR_REST);
+      continue;
+    }
     // An empty box in shell mode leaves the mode with a backspace.
     terminal.write(frame.draft === '' ? BACKSPACE : CLEAR_LINE);
   }
   throw new InputRefused('NOT_TAKEN');
 }
 
-const inked = (text: string) => text.replace(/\s+/g, '');
+/** A text without what a screen's wrapping changes in it. */
+export const inked = (text: string) => text.replace(/\s+/g, '');
+
+const paste = (text: string) => `\x1b[200~${text}\x1b[201~`;
+
+/** The keys for `text` as the person's own words. Only ever pasted: a bare line break could answer a prompt that opens meanwhile. */
+function typing(text: string): string {
+  const isLong = text.length > TYPED_MAX.characters || text.split('\n').length > TYPED_MAX.lines;
+  return isLong ? paste(text) : (text.match(PIECE) ?? []).map(paste).join('');
+}
 
 /** Whether the message box holds `text`: as typed but for how its lines wrap, or as a long paste's placeholder. */
 const holds = (text: string) => {
   const wanted = inked(text);
-  return (frame: Frame): frame is Compose =>
-    frame.kind === 'compose' &&
-    (inked(`${frame.shell ? '!' : ''}${frame.draft}`) === wanted || PASTED.test(frame.draft));
+  return (frame: Frame): frame is Compose => {
+    if (frame.kind !== 'compose') return false;
+    const typed = `${frame.shell ? '!' : ''}${frame.draft}`;
+    // With what is past the cursor too: which column that is on depends on how wide an emoji is taken to be.
+    const isWhole = [typed, typed + frame.ahead].some((text) => inked(text) === wanted);
+    return isWhole || PASTED.test(frame.draft);
+  };
 };
 
 /** Sends `text` as the person's message; mid-turn Claude Code queues it. */
 export async function sendMessage(terminal: SessionTerminal, text: string): Promise<void> {
   await clearBox(terminal);
-  terminal.write(`\x1b[200~${text}\x1b[201~`);
+  terminal.write(typing(text));
   const typed = await shown(terminal, holds(text));
   if (!typed) {
     await leaveNothingTyped(terminal);

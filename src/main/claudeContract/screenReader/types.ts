@@ -4,6 +4,7 @@ import type { Panel } from '@shared/panel';
 export interface Screen {
   /** Every row, top to bottom, trailing blanks cut. */
   lines: readonly string[];
+  /** The row it is on, and how many characters of it stand before it. */
   cursor: { x: number; y: number };
 }
 
@@ -14,6 +15,8 @@ export interface Compose {
   kind: 'compose';
   /** The text in Claude Code's own message box. */
   draft: string;
+  /** What stands past the cursor there: the rest of a name or an argument's hint, which Claude Code suggests and Enter doesn't send. */
+  ahead: string;
   shell: boolean;
   /** The permission mode as Claude Code words it ("plan mode"). */
   mode: string | null;

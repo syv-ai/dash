@@ -1,6 +1,7 @@
 {
   "kind": "compose",
   "draft": "[Pasted text #1 +11 lines]",
+  "ahead": "",
   "shell": false,
   "mode": null,
   "busy": false,

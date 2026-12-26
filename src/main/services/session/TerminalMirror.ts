@@ -1,4 +1,4 @@
-import { Terminal } from '@xterm/headless';
+import { Terminal, type IBufferLine } from '@xterm/headless';
 import { SerializeAddon } from '@xterm/addon-serialize';
 
 const SCROLLBACK = 1000;
@@ -6,8 +6,33 @@ const SCROLLBACK = 1000;
 /** The rows on screen as plain text, a wrapped line as one, trailing blank ones cut. */
 export interface TerminalScreen {
   lines: string[];
-  /** `y` is an index into `lines`, or past them. */
+  /** `y` is an index into `lines`, or past them; `x` one into that line's characters. */
   cursor: { x: number; y: number };
+}
+
+const graphemes = new Intl.Segmenter();
+/** Two columns to what draws it; xterm's own widths are older than most emoji. */
+const EMOJI = /\p{Emoji_Presentation}|\ufe0f/u;
+
+/**
+ * How many characters of `line` stand before the column `x`, as what draws it
+ * counts columns: a joined emoji (a family) is two there, where xterm gives
+ * each of its parts a cell.
+ */
+function charactersBefore(line: IBufferLine, x: number): number {
+  let cell = 0;
+  let column = 0;
+  const text = line.translateToString(false);
+  for (const { segment, index } of graphemes.segment(text)) {
+    if (column >= x) return index;
+    column += EMOJI.test(segment) ? 2 : line.getCell(cell)?.getWidth() || 1;
+    for (let drawn = 0; drawn < segment.length; ) {
+      const at = line.getCell(cell);
+      drawn += at?.getChars().length || 1;
+      cell += at?.getWidth() || 1;
+    }
+  }
+  return text.length;
 }
 
 /**
@@ -82,14 +107,15 @@ export class TerminalMirror {
       this.term.write('', () => {
         const buf = this.term.buffer.active;
         const lines: string[] = [];
-        const cursor = { x: buf.cursorX, y: 0 };
+        const cursor = { x: 0, y: 0 };
         for (let row = 0; row < this.term.rows; row++) {
           const line = buf.getLine(buf.baseY + row);
           const isWrapped = line?.isWrapped === true && lines.length > 0;
           const text = line?.translateToString(!buf.getLine(buf.baseY + row + 1)?.isWrapped) ?? '';
           if (row === buf.cursorY) {
             cursor.y = isWrapped ? lines.length - 1 : lines.length;
-            if (isWrapped) cursor.x += lines[lines.length - 1]!.length;
+            const before = line ? charactersBefore(line, buf.cursorX) : 0;
+            cursor.x = before + (isWrapped ? lines[lines.length - 1]!.length : 0);
           }
           if (isWrapped) lines[lines.length - 1] += text;
           else lines.push(text);

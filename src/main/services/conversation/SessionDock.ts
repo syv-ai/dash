@@ -8,6 +8,7 @@ import {
   cancelPanel,
   cycleMode,
   enterText,
+  inked,
   InputRefused,
   interruptTurn,
   isSamePrompt,
@@ -282,6 +283,9 @@ export class SessionDock {
 
   /** The box's text in the person's own words. A placeholder says how many line breaks its paste had. */
   private givenBack(draft: string): string {
+    // The box wraps long lines, so a message that is all of it comes back as it was sent.
+    const whole = this.sent.filter((text) => inked(text) === inked(draft)).at(-1);
+    if (draft && whole) return whole;
     const left = [...this.sent];
     const words = draft.replace(PASTED_TEXT, (placeholder, breaks = '0') => {
       const at = left.map(lineBreaks).lastIndexOf(Number(breaks));

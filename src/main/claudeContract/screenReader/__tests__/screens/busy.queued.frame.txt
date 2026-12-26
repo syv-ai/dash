@@ -1,6 +1,7 @@
 {
   "kind": "compose",
   "draft": "",
+  "ahead": "",
   "shell": false,
   "mode": "manual mode",
   "busy": true,

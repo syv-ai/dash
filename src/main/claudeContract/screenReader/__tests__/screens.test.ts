@@ -124,8 +124,18 @@ describe('what an answer goes to', () => {
 describe('the message box', () => {
   const box = (...draft: string[]) => {
     const lines = ['claude: hi', 'manual mode on', ` ${SESSION}`, ...draft];
-    return parseScreen({ lines, cursor: { x: 0, y: lines.length - 1 } }, SESSION);
+    const y = lines.length - 1;
+    return parseScreen({ lines, cursor: { x: lines[y]!.length, y } }, SESSION);
   };
+
+  it.each([
+    ['$\u00a0 look at /model', '$\u00a0 look at /mod'.length, 'look at /mod', 'el'],
+    ['$\u00a0 /add-dir <path>', '$\u00a0 /add-dir '.length, '/add-dir ', '<path>'],
+    ['$\u00a0 Try a test', 1, '', 'Try a test'],
+  ])('tells the draft from what is suggested past the cursor: %s', (line, x, draft, ahead) => {
+    const lines = ['claude: hi', ` ${SESSION}`, line];
+    expect(parseScreen({ lines, cursor: { x, y: 2 } }, SESSION)).toMatchObject({ draft, ahead });
+  });
 
   it.each([
     ['fix this:\nwarning: unused variable x'],
@@ -147,7 +157,7 @@ describe('the message box', () => {
 
 describe('screens a run rarely leaves behind', () => {
   const read = (lines: string[], row = lines.length - 1) =>
-    parseScreen({ lines, cursor: { x: 0, y: row } }, SESSION);
+    parseScreen({ lines, cursor: { x: lines[row]!.length, y: row } }, SESSION);
   const PROMPT = [
     'Permission Required: Bash command',
     'Do you want to proceed?',

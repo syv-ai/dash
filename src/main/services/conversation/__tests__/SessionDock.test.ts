@@ -198,6 +198,14 @@ describe('what it shows', () => {
     expect(dock.state).toMatchObject({ kind: 'compose', draft: 'line\n'.repeat(30) });
   });
 
+  it('gives back a message as it was sent, not as the box wraps it', async () => {
+    const message = `see ${'word '.repeat(80)}\n  - and this`;
+    expect(await done(dock.send(message))).toBe('done');
+    expect(await done(dock.interrupt())).toBe('done');
+    await draws(() => (session.draft = message.replace('word word ', 'word\nword ')));
+    expect(dock.state).toMatchObject({ draft: message });
+  });
+
   it('gives back a queued message and a long paste, each in its own words', async () => {
     const paste = 'line\n'.repeat(30);
     expect(await done(dock.send(paste))).toBe('done');

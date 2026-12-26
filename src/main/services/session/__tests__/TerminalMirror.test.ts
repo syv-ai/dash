@@ -81,6 +81,17 @@ describe('TerminalMirror', () => {
     m.dispose();
   });
 
+  it.each([
+    ['日本 ok', 5, 3],
+    // Drawn as one by what counts the columns, whatever a terminal makes of it.
+    ['a 👨\u200d👩\u200d👧 ok', 5, 11],
+  ])('screen counts the cursor in characters: %s', async (line, column, x) => {
+    const m = new TerminalMirror(20, 3, { scrolls: false });
+    m.write(`${line}\x1b[1;${column + 1}H`);
+    expect((await m.screen()).cursor).toEqual({ x, y: 0 });
+    m.dispose();
+  });
+
   it('screen holds only what is on it, after more lines than it has rows', async () => {
     const m = new TerminalMirror(20, 3, { scrolls: false });
     m.write('one\r\ntwo\r\nthree\r\nfour');
