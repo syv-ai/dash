@@ -3,7 +3,7 @@ import * as path from 'path';
 import { caught, caughtAs } from '@shared/caught';
 import type { Task } from '@shared/types';
 import { databaseService, type TaskSession } from '@main/db';
-import { claudeProjectDir } from './claudePaths';
+import { claudeConfigDir, claudeProjectDir } from './claudePaths';
 import { readLiveSessions, type LiveSession } from './claudeSessionRegistry';
 
 /**
@@ -95,6 +95,23 @@ function transcriptCandidates(
 export function sessionTranscriptPath(task: TranscriptTask): string | null {
   const files = transcriptCandidates(task, () => readLiveSessions());
   return files.find((f) => fs.existsSync(f)) ?? files[0] ?? null;
+}
+
+/**
+ * Whether Claude Code still has `sessionId`'s transcript, whichever folder it
+ * ran in: `--resume` finds it by its id, that folder there or not (verified
+ * live, 2.1.358). Throws when the transcripts can't be listed.
+ */
+export function transcriptExists(sessionId: string): boolean {
+  const projects = path.join(claudeConfigDir(), 'projects');
+  try {
+    return fs
+      .readdirSync(projects)
+      .some((dir) => fs.existsSync(path.join(projects, dir, `${sessionId}.jsonl`)));
+  } catch (err) {
+    if (isMissing(err)) return false;
+    throw err;
+  }
 }
 
 /** The first of `files` that exists, as its mtime (epoch ms); null when none does. */

@@ -40,6 +40,7 @@ vi.mock('@main/db/DatabaseService', () => ({
   databaseService: {
     getTasksWithSessions: () => taskRows,
     getTask: () => undefined,
+    getOwedCopy: () => null,
     getTaskRemoteControl: () => null,
     getRemoteControlChoices: () => new Map(),
     setTaskRemoteControl: () => {},

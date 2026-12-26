@@ -27,6 +27,7 @@ export {
   latestTaskSession,
   sessionsLastActiveMs,
   sessionTranscriptPath,
+  transcriptExists,
 } from './taskTranscripts';
 export type { LiveSession } from './claudeSessionRegistry';
 export { CLI_PROBE_TIMEOUT_MS, detectClaudeCli, redetectClaudeCli } from './cliDetection';

@@ -433,8 +433,13 @@ describe('DatabaseService tasks: remote control', () => {
 it('keeps which session a task began as a copy of out of its row, over a restart of its session', () => {
   const t = database.saveTask({ ...base, name: 'copy' });
   expect(database.getForkedFrom(t.id)).toBeNull();
+  expect(database.getOwedCopy(t.id)).toBeNull();
   database.setForkedFrom(t.id, 'main-session');
   database.setTaskSession(t.id, { jobId: 'j', sessionId: 's' });
+  expect(database.getOwedCopy(t.id)).toBe('main-session');
+  database.settleCopy(t.id);
+  expect(database.getOwedCopy(t.id)).toBeNull();
   expect(database.getForkedFrom(t.id)).toBe('main-session');
   expect(database.getTask(t.id)).not.toHaveProperty('forkedFrom');
+  expect(database.getTask(t.id)).not.toHaveProperty('copyOwed');
 });
