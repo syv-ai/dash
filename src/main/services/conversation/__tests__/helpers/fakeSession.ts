@@ -16,6 +16,8 @@ export class FakeSession implements SessionTerminal {
   /** What an answer in it comes to. */
   settles: (picked: number) => void = (picked) => (this.setting!.chosen = picked);
   sent: string[] = [];
+  /** Messages that wait for the turn: Up takes them back. */
+  queued: string[] = [];
   answered: { typed: string; note: string | null }[] = [];
   /** Runs before the nth write (from 1) lands: what happens in the session meanwhile. */
   before: Record<number, () => void> = {};
@@ -90,7 +92,8 @@ export class FakeSession implements SessionTerminal {
     if (!prompt) {
       const mode = `manual mode on${this.busy ? '  ·  esc to interrupt' : ''}`;
       const [first = '', ...rest] = this.draft.split('\n');
-      return ['claude: hi', mode, ` ${NAME}`, first ? `$\u00a0 ${first}` : '$', ...rest];
+      const queued = this.queued.length ? ['Queued  ·  ctrl+x ctrl+s to send now'] : [];
+      return ['claude: hi', ...queued, mode, ` ${NAME}`, first ? `$\u00a0 ${first}` : '$', ...rest];
     }
     const answer =
       prompt.note === null
@@ -149,6 +152,10 @@ export class FakeSession implements SessionTerminal {
         this.sent.push(this.draft);
         this.draft = '';
       }
+    } else if (keys === '\x1b[A') {
+      // With nothing queued it recalls a prompt.
+      this.draft = this.queued.join('\n') || 'an old prompt';
+      this.queued = [];
     } else if (keys === '\x1b') {
       this.busy = false;
       this.prompt = null;

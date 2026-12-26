@@ -23,6 +23,7 @@ import {
   pressKeys,
   sendMessage,
   showsMessage,
+  takeBackQueued,
   type SessionTerminal,
 } from './sessionInput';
 
@@ -88,7 +89,7 @@ export class SessionDock {
   /** The input queued last; the screen shows Dash's own keys while any runs, so none of it is published. */
   private last: Promise<unknown> = Promise.resolve();
   private inputs = 0;
-  /** An interrupt may give the message back, in Claude Code's box; whatever else is in there isn't the person's. */
+  /** An interrupt may give the message back, and what is queued can be taken back, in Claude Code's box; whatever else is in there isn't the person's. */
   private mayGiveBack = false;
   /** Attached again for a prompt its editor left half drawn; once, or one that stays so would loop. */
   private hasRedrawn = false;
@@ -208,6 +209,13 @@ export class SessionDock {
     });
   }
 
+  takeBack(): Promise<void> {
+    return this.input(async (terminal) => {
+      this.mayGiveBack = true;
+      await takeBackQueued(terminal);
+    });
+  }
+
   cycleMode(): Promise<void> {
     return this.input(cycleMode);
   }
@@ -304,11 +312,13 @@ export class SessionDock {
     const { answered } = this;
     this.answered = null;
     if (frame.kind === 'compose') {
-      const { busy, mode, promptComing, draft } = frame;
+      const { busy, queued, mode, promptComing } = frame;
+      const draft = `${frame.shell && frame.draft ? '!' : ''}${frame.draft}`;
       const given = this.mayGiveBack && draft ? this.givenBack(draft) : typedMessage('');
       return {
         kind: 'compose',
         busy,
+        queued,
         mode,
         promptComing,
         draft: given.text,

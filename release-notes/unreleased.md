@@ -29,3 +29,4 @@ Lengths count the text as shown, without inline code's backticks. `releaseNotes.
 - **Conversation:** Scrolled up, a button jumps back to the end, where the conversation follows Claude again.
 - **Conversation:** Messages, Claude's words as they are written, panels and lists fade in and out calmly.
 - **Conversation:** `/btw` opens a side chat, also while Claude works, where you read the answer and ask more.
+- **Conversation:** Arrow up and down in the message box go through your earlier messages, or take back a queued one.

@@ -10,7 +10,12 @@ vi.mock('@renderer/platform', async (actual) => ({
 }));
 
 const { Composer } = await import('../Composer');
-const { draftOf, setDraft } = await import('../dockStore');
+const { draftOf, setDraft, useDocks } = await import('../dockStore');
+
+const composer = (queued = false) => (
+  <Composer taskId="t" cwd="/w" busy={queued} queued={queued} mode={null} />
+);
+let view: ReturnType<typeof render>;
 
 const box = () => screen.getByRole<HTMLTextAreaElement>('textbox');
 /** The box's text becomes `text`, as the browser says of an edit of this kind. */
@@ -38,10 +43,14 @@ beforeEach(() => {
       }
       if (channel === 'editor:listRepoFiles')
         return { files: ['src/app.ts', 'lib/one.ts'], dirs: [] };
+      if (channel === 'conversation:history') {
+        return ['/model', 'top\nend'].map((text) => ({ text, pasted: [] }));
+      }
       return undefined;
     });
+  useDocks.setState({ recalls: {} });
   setDraft('t', '');
-  render(<Composer taskId="t" cwd="/w" busy={false} mode={null} />);
+  view = render(composer());
 });
 
 it('runs the highlighted command with one Enter, and only fills it in with Tab', async () => {
@@ -146,4 +155,39 @@ it("gives a command the session has and a file that exists their ink, over the f
   expect(inked()).toEqual([]);
   fireEvent.compositionEnd(box());
   expect(inked()).toEqual(['/model', '@src/app.ts']);
+});
+
+it('goes back through what was sent from its first line, and forward from its last', async () => {
+  const at = () => box().selectionStart;
+  type('mine');
+  press('ArrowUp');
+  await waitFor(() => expect(box().value).toBe('/model'));
+  screen.getByText('History 2 of 2');
+  // The recalled command opens no list, which would take the next arrow.
+  fireEvent.select(box());
+  press('ArrowUp');
+  await waitFor(() => expect(box().value).toBe('top\nend'));
+  expect(at()).toBe(7);
+  // On its last line there is a row above: the caret's to go to.
+  expect(fireEvent.keyDown(box(), { key: 'ArrowUp' })).toBe(true);
+  press('ArrowDown');
+  await waitFor(() => expect(box().value).toBe('/model'));
+  expect(at()).toBe(0);
+  press('ArrowDown');
+  await waitFor(() => expect(box().value).toBe('mine'));
+  expect(screen.queryByText(/^History/)).toBeNull();
+});
+
+it('leaves an arrow with a selection, or a key held, to the field', () => {
+  type('mine');
+  expect(fireEvent.keyDown(box(), { key: 'ArrowUp', shiftKey: true })).toBe(true);
+  box().setSelectionRange(0, 4);
+  expect(fireEvent.keyDown(box(), { key: 'ArrowUp' })).toBe(true);
+  expect(request).not.toHaveBeenCalledWith('conversation:history', expect.anything());
+});
+
+it('takes back what is queued rather than going through what was sent', () => {
+  view.rerender(composer(true));
+  press('ArrowUp');
+  expect(request.mock.calls).toEqual([['conversation:takeBack', { taskId: 't' }]]);
 });

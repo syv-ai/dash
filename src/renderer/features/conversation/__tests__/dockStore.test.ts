@@ -12,14 +12,16 @@ vi.mock('@renderer/platform', () => ({
   request: h.request,
   confirm: h.confirm,
   toast: { failure: h.failure },
+  track: vi.fn(),
 }));
 
-const { draftOf, quoteInDraft, sendDraft, setDraft, switchNow, takeDock, useDocks } =
+const { draftOf, quoteInDraft, recall, sendDraft, setDraft, switchNow, takeDock, useDocks } =
   await import('../dockStore');
 
 const compose = (draft = ''): Dock => ({
   kind: 'compose',
   busy: false,
+  queued: false,
   mode: null,
   promptComing: false,
   draft,
@@ -28,7 +30,7 @@ const compose = (draft = ''): Dock => ({
 
 beforeEach(() => {
   vi.clearAllMocks();
-  useDocks.setState({ docks: {}, drafts: {}, pasted: {}, givenBack: {} });
+  useDocks.setState({ docks: {}, drafts: {}, pasted: {}, givenBack: {}, recalls: {} });
 });
 
 describe('a quote', () => {
@@ -132,6 +134,54 @@ describe('sending', () => {
     setDraft('t1', ' \n');
     await sendDraft('t1');
     expect(h.request).not.toHaveBeenCalled();
+  });
+});
+
+describe('going back through what was sent', () => {
+  const log = { text: 'see a log', pasted: [{ start: 4, end: 9 }] };
+  beforeEach(() => {
+    h.request.mockImplementation(async (channel) =>
+      channel === 'conversation:history' ? [log, { text: 'older', pasted: [] }] : undefined,
+    );
+  });
+  /** Each step, by whether it went anywhere, and what the box then holds. */
+  const go = async (...steps: (1 | -1)[]) => {
+    const went: unknown[] = [];
+    for (const by of steps) went.push((await recall('t1', by)) && draftOf('t1'));
+    return went;
+  };
+
+  it('goes from the newest to the oldest, and back to the unsent message', async () => {
+    setDraft('t1', 'unsent');
+    expect(await go(-1, 1, 1, 1, -1, -1, -1)).toEqual([
+      false,
+      'see a log',
+      'older',
+      false,
+      'see a log',
+      'unsent',
+      false,
+    ]);
+  });
+
+  it('keeps what was changed on the way, and sends it as the next message', async () => {
+    await go(1);
+    setDraft('t1', 'see a log again');
+    expect(await go(1, -1)).toEqual(['older', 'see a log again']);
+    await sendDraft('t1');
+    expect(h.request).toHaveBeenLastCalledWith('conversation:send', {
+      taskId: 't1',
+      text: 'see a log again',
+      pasted: log.pasted,
+    });
+    expect(draftOf('t1')).toBe('');
+    // Sent, it begins at the newest again.
+    expect(await go(1)).toEqual(['see a log']);
+  });
+
+  it('takes a press while the list is still read as one more step', async () => {
+    await Promise.all([recall('t1', 1), recall('t1', 1)]);
+    expect(draftOf('t1')).toBe('older');
   });
 });
 

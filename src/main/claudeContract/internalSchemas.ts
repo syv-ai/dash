@@ -103,6 +103,26 @@ export function checkTranscriptEntryType(type: unknown): DriftFinding[] {
   return [{ kind: 'unknown-enum-value', path: 'type', ...(value ? { value } : {}) }];
 }
 
+/** A line of `history.jsonl`, the prompts the person sent (seen live, 2.1.358): a long paste is a placeholder in `display`, kept beside it or by its hash. */
+const promptHistoryLineSchema = z.looseObject({
+  display: z.string(),
+  project: z.string(),
+  sessionId: opt(z.string()),
+  pastedContents: opt(
+    z.record(z.string(), z.looseObject({ content: opt(z.string()), contentHash: opt(z.string()) })),
+  ),
+});
+export type PromptHistoryLine = z.infer<typeof promptHistoryLineSchema>;
+
+/** The line, or null with what is unlike it. */
+export function checkPromptHistoryLine(raw: unknown): {
+  line: PromptHistoryLine | null;
+  findings: DriftFinding[];
+} {
+  const line = promptHistoryLineSchema.safeParse(raw).data ?? null;
+  return { line, findings: line ? [] : checkShape(promptHistoryLineSchema, raw) };
+}
+
 /** An assistant line's `message.usage`, which token and cost totals add up. */
 const usageSchema = z.looseObject({
   input_tokens: z.number(),

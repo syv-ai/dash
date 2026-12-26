@@ -231,6 +231,21 @@ describe('what it shows', () => {
     expect(dock.state).toMatchObject({ kind: 'compose', draft: '' });
   });
 
+  it('takes back what is queued, and nothing once the turn has taken it', async () => {
+    const queue = async (...texts: string[]) => {
+      for (const text of texts) expect(await done(dock.send(typedMessage(text)))).toBe('done');
+      await draws(() => (session.queued = texts));
+    };
+    await queue('one', 'two');
+    expect(dock.state).toMatchObject({ queued: true, draft: '' });
+    expect(await done(dock.takeBack())).toBe('done');
+    expect(dock.state).toMatchObject({ queued: false, draft: 'one\ntwo', pasted: [] });
+    await queue('three');
+    session.queued = [];
+    expect(await done(dock.takeBack())).toBe('done');
+    expect(dock.state).toMatchObject({ queued: false, draft: '' });
+  });
+
   it('names a prompt anew that reads as the one just answered', async () => {
     await draws(() => session.open());
     const { rev } = openPanel();

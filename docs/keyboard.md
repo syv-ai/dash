@@ -80,7 +80,9 @@ from `LIST_KEYS` beside `treeKey`, whose test checks each listed key acts.
 - A session shown as a conversation keeps the agent terminal's place and chord.
   In its message box Enter sends, Shift+Enter starts a line, Escape stops the
   turn while one runs, and Shift+Tab goes to the next permission mode, as in
-  Claude Code. An open `/` or `@` list has ↑↓, Tab, Enter and Escape first
+  Claude Code. ↑ on its first row, wrapped rows counted, goes back through what was sent in
+  the task's folder (this session's first, `recall`) and ↓ on its last comes forward, down to
+  the unsent message; while messages are queued ↑ takes those back instead. An open `/` or `@` list has ↑↓, Tab, Enter and Escape first
   (`useSuggestionField`), as in Claude Code: Tab fills in the highlighted row, or the
   first; Enter runs the command highlighted for the `/` that opens the message, arguments
   or not. Any other list (`@`, a `/` further on, a `/` that finds nothing by name)

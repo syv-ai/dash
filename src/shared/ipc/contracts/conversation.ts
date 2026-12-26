@@ -54,6 +54,10 @@ export const conversationContract = {
   'conversation:reopen': invoke([z.object({ taskId })]),
   /** Send a message; mid-turn Claude Code queues it. */
   'conversation:send': invoke([messageSchema.extend({ taskId })]),
+  /** What the person sent in its folder before, newest first, this session's ahead of any other's. */
+  'conversation:history': invoke([z.object({ taskId })], returns<Message[]>()),
+  /** Take back what is queued: it comes as the dock's `draft`; nothing when nothing is. */
+  'conversation:takeBack': invoke([z.object({ taskId })]),
   /** Act on the panel the dock had as `rev`. */
   'conversation:act': invoke([
     z.object({ taskId, rev: z.number().int(), action: panelActionSchema }),

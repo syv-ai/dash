@@ -86,6 +86,16 @@ export class ClaudeHome {
     return path.join(this.projectsDir(), this.pinnedProjectDirName() ?? encodeProjectPath(cwd));
   }
 
+  /** Every prompt the person sent, in every folder, a line each. */
+  promptHistoryFile(): string {
+    return path.join(this.configDir(), 'history.jsonl');
+  }
+
+  /** A paste too long for that file's own line, by its hash there. */
+  keptPasteFile(hash: string): string {
+    return path.join(this.configDir(), 'paste-cache', `${hash}.txt`);
+  }
+
   /** One folder per background session, by job id. */
   jobsDir(): string {
     return path.join(this.configDir(), 'jobs');

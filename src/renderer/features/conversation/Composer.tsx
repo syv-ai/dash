@@ -1,9 +1,11 @@
 import { useCallback, useRef, type ChangeEvent } from 'react';
+import { flushSync } from 'react-dom';
 import type { Stretch } from '@shared/message';
 import { ArrowUp, Square } from 'lucide-react';
 import { Button, SuggestionMenu, Textarea } from '@renderer/ui/primitives';
 import { IconButton } from '@renderer/ui/components';
-import { cycleMode, interrupt, sendDraft, setDraft, useDocks } from './dockStore';
+import { caretRow } from '@renderer/ui/hooks';
+import { cycleMode, interrupt, recall, sendDraft, setDraft, takeBack, useDocks } from './dockStore';
 import { TAKES_KEYS } from './dockFocus';
 import { useCompletion } from './useCompletion';
 import { useNamed } from './useNamed';
@@ -13,6 +15,8 @@ interface ComposerProps {
   /** The task's folder, whose files `@` lists. */
   cwd: string;
   busy: boolean;
+  /** Messages sent mid-turn still wait for it. */
+  queued: boolean;
   /** The permission mode, as Claude Code words it. */
   mode: string | null;
 }
@@ -33,9 +37,18 @@ function insertedBy(
   return { start: pasteStart ?? target.selectionStart, end: target.selectionEnd };
 }
 
-/** The message box. Enter sends, Shift+Enter starts a line, Escape stops the turn; an open `/` or `@` list has them first. */
-export function Composer({ taskId, cwd, busy, mode }: ComposerProps) {
+/** An arrow that would only move the caret: nothing held, nothing selected. */
+const isPlain = (e: React.KeyboardEvent<HTMLTextAreaElement>) =>
+  !(e.shiftKey || e.altKey || e.metaKey || e.ctrlKey) &&
+  e.currentTarget.selectionStart === e.currentTarget.selectionEnd;
+
+/** The message box. Enter sends, Shift+Enter starts a line, Escape stops the turn, ↑ and ↓ at its edges go through what was sent before; an open `/` or `@` list has them first. */
+export function Composer({ taskId, cwd, busy, queued, mode }: ComposerProps) {
   const draft = useDocks((s) => s.drafts[taskId] ?? '');
+
+  const recalled = useDocks((s) => s.recalls[taskId]);
+  /** As it was sent: once changed it is a message like any other. */
+  const isRecalled = !!recalled && recalled.messages[recalled.at]?.text === draft;
 
   const field = useRef<HTMLTextAreaElement>(null);
   /** Where the caret stood as a paste began. */
@@ -51,6 +64,17 @@ export function Composer({ taskId, cwd, busy, mode }: ComposerProps) {
   const send = useCallback(() => void sendDraft(taskId), [taskId]);
   const completion = useCompletion({ field, taskId, cwd, text: draft, setText, send });
 
+  /** ↑ (`by` 1) or ↓ (-1), where the caret has no row to go to. The next press goes on from the edge it came to. */
+  const goThroughSent = async (by: 1 | -1) => {
+    if (by === 1 && queued) return void takeBack(taskId);
+    if (!(await recall(taskId, by))) return;
+    // The caret can only be put in the text once that is in the field.
+    flushSync(() => {});
+    const el = field.current;
+    const caret = by === 1 ? el?.value.length : 0;
+    el?.setSelectionRange(caret ?? 0, caret ?? 0);
+  };
+
   const onKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
     // An Enter that ends a composition is the input method's.
     if (e.nativeEvent.isComposing) return;
@@ -64,6 +88,12 @@ export function Composer({ taskId, cwd, busy, mode }: ComposerProps) {
     } else if (e.key === 'Tab' && e.shiftKey && mode) {
       e.preventDefault();
       void cycleMode(taskId);
+    } else if ((e.key === 'ArrowUp' || e.key === 'ArrowDown') && isPlain(e)) {
+      const { isFirst, isLast } = caretRow(e.currentTarget);
+      const isUp = e.key === 'ArrowUp';
+      if (!(isUp ? isFirst : isLast && recalled)) return;
+      e.preventDefault();
+      void goThroughSent(isUp ? 1 : -1);
     }
   };
 
@@ -78,12 +108,17 @@ export function Composer({ taskId, cwd, busy, mode }: ComposerProps) {
           named={named}
           aria-label="Message to Claude"
           placeholder={
-            busy ? 'Message Claude; it is queued until the turn takes it' : 'Message Claude'
+            queued
+              ? 'Press ↑ to edit what is queued'
+              : busy
+                ? 'Message Claude; it is queued until the turn takes it'
+                : 'Message Claude'
           }
           value={draft}
           onChange={completion.onChange}
           onPaste={(e) => (pasteStart.current = e.currentTarget.selectionStart)}
-          onSelect={completion.onSelect}
+          // No list opens on a recalled `/` or `@`: it would take the arrows that go on from it.
+          onSelect={() => !isRecalled && completion.onSelect()}
           onKeyDown={onKeyDown}
           data-owns-escape={completion.menu.open}
         />
@@ -95,6 +130,11 @@ export function Composer({ taskId, cwd, busy, mode }: ComposerProps) {
           </Button>
         )}
         <span className="flex-1" />
+        {isRecalled && (
+          <span role="status" className="type-caption tabular-nums">
+            History {recalled.messages.length - recalled.at} of {recalled.messages.length - 1}
+          </span>
+        )}
         {busy && (
           <IconButton title="Stop" size="sm" onClick={() => void interrupt(taskId)}>
             <Square size={14} strokeWidth={1.8} />

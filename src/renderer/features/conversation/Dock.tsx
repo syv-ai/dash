@@ -64,7 +64,15 @@ function Foot({ taskId, cwd, dock }: { taskId: string; cwd: string; dock: DockSt
       }
       return <PanelView taskId={taskId} rev={dock.rev} panel={dock.panel} outcome={dock.outcome} />;
     case 'compose':
-      return <Composer taskId={taskId} cwd={cwd} busy={dock.busy} mode={dock.mode} />;
+      return (
+        <Composer
+          taskId={taskId}
+          cwd={cwd}
+          busy={dock.busy}
+          queued={dock.queued}
+          mode={dock.mode}
+        />
+      );
   }
 }
 

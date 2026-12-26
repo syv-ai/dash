@@ -1,4 +1,5 @@
 // The React and DOM hooks something outside ui/hooks imports.
+export { caretRow } from './caretRow';
 export { observeSize } from './observeSize';
 export { useDomEvent } from './useDomEvent';
 export { type DragHandlers, useDragReorder } from './useDragReorder';

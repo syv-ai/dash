@@ -102,6 +102,10 @@ class ConversationService {
     telemetryService.capture('conversation_message_sent');
   }
 
+  async takeBack(taskId: string): Promise<void> {
+    await this.dockOf(taskId).takeBack();
+  }
+
   /** Run one of Claude Code's own commands (`/rc`) for the person. */
   async runCommand(taskId: string, command: string): Promise<void> {
     await this.dockOf(taskId).send(typedMessage(command));

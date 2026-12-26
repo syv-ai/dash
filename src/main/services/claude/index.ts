@@ -62,6 +62,7 @@ export type { HookEventMap } from './HookServer';
 export type { HookElicitation, HookToolCall } from './hookPorts';
 export { liveModEnv, prepareLiveMod } from './liveMod';
 export { removeLegacyFolderHooks } from './legacyFolderHooks';
+export { readPromptHistory } from './promptHistory';
 export { readRemoteControlDefault } from './remoteControlDefault';
 export { preGrantsProjectMcp } from './projectMcpGrant';
 export { buildTaskHooks, taskContextHook } from './taskHooks';

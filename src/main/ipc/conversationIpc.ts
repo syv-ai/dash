@@ -5,7 +5,7 @@ import {
   readConversation,
   watchConversation,
 } from '@main/services/conversation';
-import { homeOf, listSessionNames } from '@main/services/claude';
+import { homeOf, listSessionNames, readPromptHistory } from '@main/services/claude';
 import { pluginDirsOf } from '@shared/pluginDirs';
 import { sendTo } from '@main/utils/broadcast';
 import { implement } from './implement';
@@ -49,6 +49,8 @@ export function registerConversationIpc(): void {
     'conversation:reopen': (_event, { taskId }) => conversationService.reopen(taskId),
     'conversation:send': (_event, { taskId, ...message }) =>
       conversationService.send(taskId, message),
+    'conversation:history': (_event, { taskId }) => readPromptHistory(knownTask(taskId)),
+    'conversation:takeBack': (_event, { taskId }) => conversationService.takeBack(taskId),
     'conversation:act': (_event, { taskId, rev, action }) =>
       conversationService.act(taskId, rev, action),
     'conversation:interrupt': (_event, { taskId }) => conversationService.interrupt(taskId),

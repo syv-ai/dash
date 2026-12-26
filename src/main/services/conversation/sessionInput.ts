@@ -52,6 +52,7 @@ const CLEAR_LINE = '\x15';
 const CLEAR_REST = '\x0b';
 const BACKSPACE = '\x7f';
 const SHIFT_TAB = '\x1b[Z';
+const UP = '\x1b[A';
 /** Reads to wait through for a change; each one waits for the screen to settle. */
 const TRIES = 40;
 /** One press clears a line, or a line break. */
@@ -202,6 +203,18 @@ export async function sendMessage(terminal: SessionTerminal, message: Message): 
   // A box with other text in it was not sent: Enter also completes a name that is suggested.
   const isTaken = (frame: Frame) => frame.kind === 'panel' || frame.draft === '';
   if (!(await submit(terminal, typed.proof, isTaken))) await giveUp(terminal);
+}
+
+/** Brings what is queued back into Claude Code's own box; nothing when nothing is, as the key would then recall a prompt. */
+export async function takeBackQueued(terminal: SessionTerminal): Promise<void> {
+  await clearBox(terminal);
+  const frame = await terminal.read();
+  if (frame.kind !== 'compose') throw new InputRefused('PROMPT_OPEN');
+  if (!frame.queued) return;
+  terminal.write(UP);
+  const isBack = (now: Frame): now is Compose =>
+    now.kind === 'compose' && (now.draft !== '' || !now.queued);
+  if (!(await shown(terminal, isBack))) throw new InputRefused('NOT_TAKEN');
 }
 
 /** After a refusal: what was typed must not wait in the box for the next Enter. */

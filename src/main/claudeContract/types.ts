@@ -29,6 +29,7 @@ export const DRIFT_SOURCES = [
   'job-state',
   'session-registry',
   'transcript',
+  'prompt-history',
   'remote-control',
   'scratchpad',
   'memory-file',
