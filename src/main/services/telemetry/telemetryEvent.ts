@@ -146,6 +146,9 @@ const EVENTS = {
   }),
   session_restarted: nothing,
   terminal_started: nothing,
+  conversation_opened: nothing,
+  conversation_message_sent: nothing,
+  conversation_prompt_answered: z.strictObject({ how: z.enum(['pick', 'enter', 'cancel']) }),
   scratchpad_carried: z.strictObject({ outcome: z.enum(['kept', 'waited', 'lost']) }),
   remote_control_restored: z.strictObject({
     outcome: z.enum(['reconnected', 'off_by_person', 'lost']),

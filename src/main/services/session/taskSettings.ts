@@ -14,6 +14,18 @@ import type { SessionSettings } from './supervisorSession';
  */
 export const TASK_SETTINGS_GENERATION = process.platform === 'win32' ? 5 : 6;
 
+/**
+ * The generation as recorded for a task whose job started on it: negative for a
+ * session shown as a conversation, which starts in another mode, so changing
+ * between the two brings a job over as a newer generation does.
+ */
+export const settingsGeneration = (asConversation: boolean): number =>
+  asConversation ? -TASK_SETTINGS_GENERATION : TASK_SETTINGS_GENERATION;
+
+/** Whether a job recorded at `generation` runs on what its settings file now holds. */
+export const isCurrentGeneration = (generation: number, asConversation: boolean): boolean =>
+  (asConversation ? -generation : generation) >= TASK_SETTINGS_GENERATION;
+
 /** `<userData>/task-settings/<taskId>.json`: each task's `--settings` file. */
 export function taskSettingsPath(taskId: string): string {
   return path.join(app.getPath('userData'), 'task-settings', `${taskId}.json`);

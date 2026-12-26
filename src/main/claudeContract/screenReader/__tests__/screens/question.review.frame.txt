@@ -52,6 +52,7 @@
       "n. Cancel",
       "Enter y/n:",
       "esc to cancel"
-    ]
+    ],
+    "cursor": 5
   }
 }

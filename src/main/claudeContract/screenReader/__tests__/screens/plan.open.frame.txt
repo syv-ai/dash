@@ -88,6 +88,7 @@
       "3. No, keep planning — shift+tab to approve with this feedback",
       "Select with numbers [1-3]. Then Enter to submit or Escape to cancel:",
       "ctrl+g to edit in Editor · /fixture/config/plans/a-plan.md · esc to cancel"
-    ]
+    ],
+    "cursor": 9
   }
 }

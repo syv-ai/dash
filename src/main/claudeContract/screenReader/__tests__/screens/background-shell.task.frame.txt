@@ -62,6 +62,7 @@
       "Output",
       "No output yet",
       "← to go back · x to stop · enter/space to close · esc to close"
-    ]
+    ],
+    "cursor": 7
   }
 }

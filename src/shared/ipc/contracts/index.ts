@@ -4,6 +4,7 @@ import { appContract } from './app';
 import { autoUpdateContract } from './autoUpdate';
 import { claudeContract } from './claude';
 import { claudeUpdateContract } from './claudeUpdate';
+import { conversationContract } from './conversation';
 import type { InvokeDef, SendDef } from './define';
 import { devMemoryContract } from './devMemory';
 import { diffCommentsContract } from './diffComments';
@@ -44,6 +45,7 @@ export const contract = {
   ...autoUpdateContract,
   ...claudeContract,
   ...claudeUpdateContract,
+  ...conversationContract,
   ...devMemoryContract,
   ...diffCommentsContract,
   ...drawerTabsContract,
@@ -90,6 +92,7 @@ export {
   autoUpdateContract,
   claudeContract,
   claudeUpdateContract,
+  conversationContract,
   devMemoryContract,
   diffCommentsContract,
   drawerTabsContract,

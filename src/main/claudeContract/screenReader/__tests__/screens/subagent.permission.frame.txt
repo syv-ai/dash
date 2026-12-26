@@ -88,6 +88,7 @@
       "4. No",
       "Select with numbers [1-4]. Then Enter to submit or Escape to cancel:",
       "tab to amend · ctrl+x ctrl+k twice to stop background agents · esc to cancel"
-    ]
+    ],
+    "cursor": 8
   }
 }

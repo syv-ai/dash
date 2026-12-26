@@ -23,7 +23,7 @@ const h = vi.hoisted(() => ({
   typeIntoTask: vi.fn((_taskId: string, _text: string) => Promise.resolve(true)),
   failure: vi.fn(),
 }));
-vi.mock('@renderer/features/terminal/browser', () => ({ typeIntoTask: h.typeIntoTask }));
+vi.mock('@renderer/features/conversation/browser', () => ({ typeIntoTask: h.typeIntoTask }));
 vi.mock('@renderer/features/terminal/engine/SessionRegistry', () => ({
   sessionRegistry: { dispose: vi.fn(), disposeTaskServices: vi.fn(), restartAllForTask: vi.fn() },
 }));

@@ -1,0 +1,129 @@
+/**
+ * A prompt or panel Claude Code has open, as its screen says it: main reads it
+ * (`claudeContract/screenReader`), and the conversation's dock draws it.
+ */
+
+export type PanelInput =
+  | { kind: 'number'; min: number; max: number; several: boolean; typed: string }
+  | { kind: 'confirm'; typed: string }
+  | { kind: 'text'; value: string }
+  | { kind: 'form' }
+  | { kind: 'slider' }
+  | { kind: 'choice' }
+  | { kind: 'rows' }
+  | { kind: 'read' };
+
+export interface Panel {
+  /** `plain`: how to answer it, or where it begins, wasn't recognised, so only its lines can be trusted. */
+  fidelity: 'parsed' | 'plain';
+  title: string;
+  /** Who asks, when it isn't the main conversation ("the general-purpose agent"). */
+  from: string | null;
+  tabs: { name: string; selected: boolean }[];
+  input: PanelInput;
+  items: PanelItem[];
+  hints: Hint[];
+  /** What the screen reader is told after the panel: it repeats the focused item. */
+  announced: string[];
+  /** The panel's lines, word for word. */
+  raw: string[];
+  /** Which of them the cursor is on: the row an arrow key moves; null for none. */
+  cursor: number | null;
+}
+
+export interface Hint {
+  chord: string;
+  action: string;
+}
+
+export type PanelItem =
+  | { kind: 'text'; text: string }
+  | { kind: 'quote'; text: string }
+  | {
+      kind: 'option';
+      /** What to type for it. */
+      key: string;
+      label: string;
+      description: string | null;
+      selected: boolean;
+      disabled: boolean;
+      opens: boolean;
+    }
+  | { kind: 'row'; state: string; label: string; focused: boolean }
+  | { kind: 'search'; value: string; focused: boolean }
+  | { kind: 'more'; count: number; where: 'above' | 'below' }
+  | { kind: 'slider'; label: string | null; value: string; at: number | null; of: number | null }
+  | { kind: 'choice'; options: { label: string; selected: boolean }[] }
+  | {
+      kind: 'field';
+      label: string;
+      required: boolean;
+      value: string;
+      focused: boolean;
+      /** Whether its list of values is open; null for a field without one. */
+      expanded: boolean | null;
+    }
+  | { kind: 'fieldOption'; label: string; checked: boolean; focused: boolean };
+
+/**
+ * Whether the panel is worked with keys rather than answered: a list, a form or
+ * a slider, or one Dash can't read well enough to say what its keys do.
+ */
+export const isKeyed = ({ fidelity, input }: Panel): boolean =>
+  fidelity === 'plain' || !(['number', 'confirm', 'text'] as const).some((k) => k === input.kind);
+
+/** Whether an answer to the panel can carry a note, as its hints say. */
+export const takesNote = ({ hints }: Panel): boolean =>
+  hints.some(({ chord, action }) => chord === 'tab' && action === 'amend');
+
+const NAMED_KEYS: Readonly<Record<string, string>> = {
+  esc: '\x1b',
+  enter: '\r',
+  space: ' ',
+  tab: '\t',
+  backspace: '\x7f',
+  '↑': '\x1b[A',
+  '↓': '\x1b[B',
+  '→': '\x1b[C',
+  '←': '\x1b[D',
+  'shift+tab': '\x1b[Z',
+};
+
+function keyBytes(key: string): string | null {
+  if (key in NAMED_KEYS) return NAMED_KEYS[key]!;
+  const ctrl = /^ctrl\+([a-z])$/.exec(key)?.[1];
+  if (ctrl) return String.fromCharCode(ctrl.charCodeAt(0) - 96);
+  const alt = /^(?:opt|alt)\+(\S)$/.exec(key)?.[1];
+  if (alt) return `\x1b${alt}`;
+  return key.length === 1 ? key : null;
+}
+
+/**
+ * What is left of a prompt whose editor closed: Claude Code draws only its
+ * hints again (2.1.358), so its options are open but not on screen.
+ */
+export const isLeftByEditor = ({ hints, items }: Panel): boolean =>
+  hints.some(({ action }) => action.startsWith('edit in ')) &&
+  !items.some(({ kind }) => kind === 'option');
+
+/** The key presses a hint's chord names, `twice` counted; null for a key a terminal has no bytes for. */
+export function chordBytes(chord: string): string[] | null {
+  const twice = chord.endsWith(' twice');
+  const keys = chord.replace(/ twice$/, '').split(' ');
+  const bytes = keys.map(keyBytes);
+  if (bytes.includes(null)) return null;
+  const pressed = bytes as string[];
+  return twice ? [...pressed, pressed.at(-1)!] : pressed;
+}
+
+/** The chords a hint offers for one action: `↑/↓` is two. */
+const chordsIn = ({ chord }: Hint): string[] =>
+  chord === '/' ? [chord] : chord.split('/').filter((key) => chordBytes(key) !== null);
+
+/** Each hint as one button's worth: a chord and what it does. */
+export const hintedChords = ({ hints }: Panel): Hint[] =>
+  hints.flatMap((hint) => chordsIn(hint).map((chord) => ({ chord, action: hint.action })));
+
+/** Whether the person may press `chord` on the panel: any on one worked with keys, elsewhere only what it hints at. */
+export const takesChord = (panel: Panel, chord: string): boolean =>
+  isKeyed(panel) || hintedChords(panel).some((hint) => hint.chord === chord);

@@ -85,6 +85,7 @@
       "6. Ultracode: off (select to turn it on; dynamic workflows on every task)",
       "Select with numbers [1-6]. Then Enter to submit or Escape to cancel:",
       "esc to cancel"
-    ]
+    ],
+    "cursor": 7
   }
 }

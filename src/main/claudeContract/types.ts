@@ -35,6 +35,7 @@ export const DRIFT_SOURCES = [
   'installed-plugins',
   'claude-state',
   'process-tree',
+  'screen',
 ] as const;
 
 /**

@@ -30,6 +30,8 @@ const SYNCED: { [K in SyncedKey]: (s: Settings) => MainSettings[K] } = {
   defaultEffort: (s) => defaultEffortFrom(s.effortLevel),
   // Read in main's before-quit handler.
   stopSessionsOnQuit: (s) => s.stopSessionsOnQuit,
+  // How a session starts and what its pane is differ by it.
+  showConversation: (s) => s.showConversation,
   // Native chrome (menus, dialogs, scrollbars) follows the theme; under
   // System, Chromium's prefers-color-scheme then follows the OS.
   themeSource: (s) => s.theme,

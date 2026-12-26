@@ -5,10 +5,11 @@ import { sendTo } from '@main/utils/broadcast';
 import { gracefulKillProc, type EndSignal } from './ptyKill';
 import { createOutputBatcher, type OutputBatcher } from './ptyOutputBatcher';
 import { createStartIntents } from './sessionOps';
-import { TerminalMirror } from './TerminalMirror';
+import { TerminalMirror, type TerminalScreen } from './TerminalMirror';
 import { terminalSnapshotService } from './TerminalSnapshotService';
 
-export type PtyKind = 'agent' | 'shell' | 'service' | 'scaffold';
+/** `bridge`: the attach client behind a conversation, which main reads and no pane shows. */
+export type PtyKind = 'agent' | 'bridge' | 'shell' | 'service' | 'scaffold';
 export type PtyExit = { exitCode: number; signal?: number };
 
 interface KindRules {
@@ -29,11 +30,12 @@ interface KindRules {
    */
   outlivesPage: boolean;
   /**
-   * A headless xterm fed every chunk, serialized on reattach so a fresh pane
-   * sees output from while none was attached. An attach client repaints its
-   * screen on every attach, and a generator's pane is never re-adopted.
+   * A headless xterm fed every chunk. `kept`: serialized on reattach so a fresh
+   * pane sees output from while none was attached, and saved as it goes.
+   * `screen`: only what is on screen, for main to read. An attach client repaints
+   * its screen on every attach, and a generator's pane is never re-adopted.
    */
-  mirror: boolean;
+  mirror: 'kept' | 'screen' | null;
   /**
    * Whether what it prints after its removal still reaches its owner while it
    * ends: a service's shutdown messages ("Stopping… done"). Never an attach
@@ -43,10 +45,11 @@ interface KindRules {
 }
 
 const KINDS: Record<PtyKind, KindRules> = {
-  agent: { end: 'SIGTERM', outlivesPage: false, mirror: false, tail: false },
-  shell: { end: 'SIGHUP', outlivesPage: true, mirror: true, tail: true },
-  service: { end: 'SIGTERM', outlivesPage: true, mirror: true, tail: true },
-  scaffold: { end: 'SIGTERM', outlivesPage: false, mirror: false, tail: true },
+  agent: { end: 'SIGTERM', outlivesPage: false, mirror: null, tail: false },
+  bridge: { end: 'SIGTERM', outlivesPage: true, mirror: 'screen', tail: false },
+  shell: { end: 'SIGHUP', outlivesPage: true, mirror: 'kept', tail: true },
+  service: { end: 'SIGTERM', outlivesPage: true, mirror: 'kept', tail: true },
+  scaffold: { end: 'SIGTERM', outlivesPage: false, mirror: null, tail: true },
 };
 
 export interface PtySpawn {
@@ -96,6 +99,14 @@ export interface PtyStart {
   /** Throws when the page reloaded, or else when the start was superseded. */
   assertWanted(): void;
   end(): void;
+}
+
+/** A live record taken out. */
+export interface PtyRemoval {
+  id: string;
+  kind: PtyKind;
+  /** Dash starts its session again right after. */
+  reattach: boolean;
 }
 
 interface PtyRecord {
@@ -159,7 +170,7 @@ export class PtyRegistry {
    * WebContents, so the owner alone can't tell the old page from the new one.
    */
   private readonly droppedPages = new WeakMap<WebContents, number>();
-  private readonly removedListeners: ((id: string, kind: PtyKind) => void)[] = [];
+  private readonly removedListeners: ((removed: PtyRemoval) => void)[] = [];
   private readonly loadPty: LoadPty;
 
   constructor(deps: { loadPty?: LoadPty } = {}) {
@@ -187,7 +198,9 @@ export class PtyRegistry {
       taskId: options.taskId ?? null,
       featureId: options.featureId ?? null,
       jobId: options.jobId ?? null,
-      mirror: rules.mirror ? new TerminalMirror(options.cols, options.rows) : null,
+      mirror: rules.mirror
+        ? new TerminalMirror(options.cols, options.rows, { scrolls: rules.mirror === 'kept' })
+        : null,
       // Read at send time, so a batch goes to the owner of the moment; every
       // path that replaces or removes a record flushes it first. Once another
       // record holds the id, the stream is that one's.
@@ -257,9 +270,15 @@ export class PtyRegistry {
     record.proc.write(data);
   }
 
+  /** What a pane types. One that a conversation took over from may still send: its focus, its size. */
+  paneInput(id: string, data: string): void {
+    if (!this.isKind(id, 'bridge')) this.write(id, data);
+  }
+
+  /** A pane's new size. A conversation's client keeps its own. */
   resize(id: string, cols: number, rows: number): void {
     const record = this.ptys.get(id);
-    if (!record) return;
+    if (!record || record.kind === 'bridge') return;
     record.mirror?.resize(cols, rows);
     try {
       record.proc.resize(cols, rows);
@@ -270,10 +289,13 @@ export class PtyRegistry {
 
   /**
    * The pane's kill: a start in flight for the id spawns nothing. Resolves
-   * once the process is gone, so a respawn into the id never races it.
+   * once the process is gone, so a respawn into the id never races it. A
+   * conversation's client at the id is not the pane's: it may have taken the
+   * pane's place before this came.
    */
-  kill(id: string): Promise<void> {
+  async kill(id: string): Promise<void> {
     this.starts.supersede(id);
+    if (this.isKind(id, 'bridge')) return;
     return this.remove(id);
   }
 
@@ -294,7 +316,7 @@ export class PtyRegistry {
         opts.notify === 'reattach' ? { exitCode: 0, reattach: true } : { exitCode: 0 },
       );
     }
-    this.detach(id, record);
+    this.detach(id, record, opts.notify === 'reattach');
     return this.end(record);
   }
 
@@ -352,6 +374,10 @@ export class PtyRegistry {
     return this.ptys.has(id);
   }
 
+  isKind(id: string, kind: PtyKind): boolean {
+    return this.ptys.get(id)?.kind === kind;
+  }
+
   /** The PTY ids attached to `taskId`, optionally by kind / featureId (never by id prefix). */
   listForTask(taskId: string, opts?: { kinds?: PtyKind[]; featureId?: string }): string[] {
     const result: string[] = [];
@@ -366,7 +392,13 @@ export class PtyRegistry {
 
   /** Live PTYs by kind (the dev memory log). */
   counts(): Record<PtyKind, number> {
-    const counts: Record<PtyKind, number> = { agent: 0, shell: 0, service: 0, scaffold: 0 };
+    const counts: Record<PtyKind, number> = {
+      agent: 0,
+      bridge: 0,
+      shell: 0,
+      service: 0,
+      scaffold: 0,
+    };
     for (const record of this.ptys.values()) counts[record.kind] += 1;
     return counts;
   }
@@ -377,15 +409,23 @@ export class PtyRegistry {
     return mirror ? mirror.toPlainText(lines) : null;
   }
 
-  /** Serialize every live mirror to disk (before quit, and on the crash-resilience interval). */
+  /** What a mirrored PTY's screen shows now, its output so far drawn; null for none at `id`. */
+  async readScreen(id: string): Promise<TerminalScreen | null> {
+    const mirror = this.ptys.get(id)?.mirror;
+    return mirror ? mirror.screen() : null;
+  }
+
+  /** Serialize every kept mirror to disk (before quit, and on the crash-resilience interval). */
   persistMirrors(): void {
     for (const [id, record] of this.ptys) {
-      if (record.mirror) persistMirrorSync(id, record.mirror);
+      if (record.mirror && KINDS[record.kind].mirror === 'kept') {
+        persistMirrorSync(id, record.mirror);
+      }
     }
   }
 
   /** A live record was removed (killed, replaced, its window or page gone); not on its own exit, nor at quit. */
-  onRemoved(listener: (id: string, kind: PtyKind) => void): void {
+  onRemoved(listener: (removed: PtyRemoval) => void): void {
     this.removedListeners.push(listener);
   }
 
@@ -408,10 +448,10 @@ export class PtyRegistry {
    * is dropped. The mirror is persisted before the kill: a restart into the
    * same id shows the snapshot.
    */
-  private detach(id: string, record: PtyRecord): void {
+  private detach(id: string, record: PtyRecord, reattach = false): void {
     record.output.flush();
     this.ptys.delete(id);
-    for (const listener of this.removedListeners) listener(id, record.kind);
+    for (const listener of this.removedListeners) listener({ id, kind: record.kind, reattach });
     this.disposeMirror(id, record);
   }
 
@@ -419,7 +459,7 @@ export class PtyRegistry {
     const mirror = record.mirror;
     record.mirror = null;
     if (!mirror) return;
-    persistMirrorSync(id, mirror);
+    if (KINDS[record.kind].mirror === 'kept') persistMirrorSync(id, mirror);
     mirror.dispose();
   }
 

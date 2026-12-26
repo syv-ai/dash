@@ -54,6 +54,7 @@
       "2. Large — L",
       "3. Other",
       "Select with numbers [1-3] (comma- or space-separated for several). Then Enter to Next or Escape to cancel: "
-    ]
+    ],
+    "cursor": 5
   }
 }

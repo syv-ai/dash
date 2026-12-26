@@ -15,6 +15,7 @@ export const mainSettingSchemas = {
   syncShellEnv: z.boolean(),
   defaultEffort: taskEffortSchema.nullable(),
   stopSessionsOnQuit: z.boolean(),
+  showConversation: z.boolean(),
   isDark: z.boolean(),
   themeSource: z.enum(['system', 'light', 'dark']),
   orchestratorAccess: z.boolean(),

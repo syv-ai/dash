@@ -814,6 +814,16 @@ export class DatabaseService {
     this.db().update(tasks).set({ settingsGeneration: generation }).where(eq(tasks.id, id)).run();
   }
 
+  /** The generation its job started on, as last recorded; 0 for none. */
+  getTaskSettingsGeneration(id: string): number {
+    const row = this.db()
+      .select({ generation: tasks.settingsGeneration })
+      .from(tasks)
+      .where(eq(tasks.id, id))
+      .get();
+    return row?.generation ?? 0;
+  }
+
   /** Whether the person wants Remote Control on for the task (schema.tasks); null for never. */
   getTaskRemoteControl(id: string): TaskRemoteControl | null {
     const row = this.db()

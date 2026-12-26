@@ -65,4 +65,26 @@ describe('TerminalMirror', () => {
     expect(await m.toPlainText(5)).toBe('run the   build it\nnext');
     m.dispose();
   });
+
+  it('screen gives a wrapped line whole, with the cursor on it, and no blank rows below', async () => {
+    const m = new TerminalMirror(10, 6, { scrolls: false });
+    m.write('one\r\nabcdefghij klm');
+    expect(await m.screen()).toEqual({
+      lines: ['one', 'abcdefghij klm'],
+      cursor: { x: 14, y: 1 },
+    });
+    // On an earlier line than the wrapped one, and past the last that is written.
+    m.write('\x1b[1;3H');
+    expect((await m.screen()).cursor).toEqual({ x: 2, y: 0 });
+    m.write('\x1b[5;1H');
+    expect((await m.screen()).cursor).toEqual({ x: 0, y: 3 });
+    m.dispose();
+  });
+
+  it('screen holds only what is on it, after more lines than it has rows', async () => {
+    const m = new TerminalMirror(20, 3, { scrolls: false });
+    m.write('one\r\ntwo\r\nthree\r\nfour');
+    expect((await m.screen()).lines).toEqual(['two', 'three', 'four']);
+    m.dispose();
+  });
 });

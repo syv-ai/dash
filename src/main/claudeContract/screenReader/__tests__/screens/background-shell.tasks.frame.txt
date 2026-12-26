@@ -60,6 +60,7 @@
       "3. Earlier in this session",
       "Select with numbers [1-3]. Then Enter to submit:",
       "esc to close"
-    ]
+    ],
+    "cursor": 5
   }
 }

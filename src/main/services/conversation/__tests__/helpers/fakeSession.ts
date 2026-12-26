@@ -1,0 +1,119 @@
+import { parseScreen, type Screen } from '@main/claudeContract/screenReader';
+import type { Panel } from '@shared/panel';
+import { InputRefused, type SessionTerminal } from '../../sessionInput';
+
+export const NAME = 'a task';
+
+/** A stand-in for Claude Code that draws its screens as it does, and takes keys where its focus is. */
+export class FakeSession implements SessionTerminal {
+  draft = '';
+  busy = false;
+  prompt: { typed: string; note: string | null } | null = null;
+  /** An open list, by the row its cursor is on. */
+  list: number | null = null;
+  sent: string[] = [];
+  answered: { typed: string; note: string | null }[] = [];
+  /** Runs before the nth write (from 1) lands: what happens in the session meanwhile. */
+  before: Record<number, () => void> = {};
+  /** Keys that never arrive. */
+  deaf = false;
+  /** What the next Enter in the message box completes the draft to, in place of sending it. */
+  completes: string | null = null;
+  /** Prompts that follow at once, each like the one answered. */
+  following = 0;
+  /** Gone with the next Enter it takes: nothing is there to read after. */
+  leaves = false;
+  isGone = false;
+  private writes = 0;
+
+  open() {
+    this.prompt = { typed: '', note: null };
+  }
+
+  private listed(): string[] {
+    const rows = ['first', 'second'].map((row, at) => `${at === this.list ? 'on' : 'off'}: ${row}`);
+    return ['claude: hi', ` ${NAME}`, 'Things', ...rows, '↑/↓ to navigate · esc to close'];
+  }
+
+  screen(): Screen {
+    const lines = this.lines();
+    return { lines, cursor: { x: 0, y: this.list === null ? lines.length - 1 : this.list + 3 } };
+  }
+
+  private lines(): string[] {
+    if (this.list !== null) return this.listed();
+    const { prompt } = this;
+    if (!prompt) {
+      const mode = `manual mode on${this.busy ? '  ·  esc to interrupt' : ''}`;
+      const [first = '', ...rest] = this.draft.split('\n');
+      return ['claude: hi', mode, ` ${NAME}`, first ? `$\u00a0 ${first}` : '$', ...rest];
+    }
+    const answer =
+      prompt.note === null
+        ? [
+            `Select with numbers [1-2]. Then Enter to submit or Escape to cancel: ${prompt.typed}`,
+            'tab to amend · esc to cancel',
+          ]
+        : [
+            'Enter text for option 1 (Yes), or Escape for the list.',
+            `Text: ${prompt.note}`,
+            'esc to go back',
+          ];
+    return [
+      'claude: hi',
+      'Permission Required: Bash command',
+      '1. Yes',
+      '2. No',
+      ...answer,
+      ` ${NAME}`,
+    ];
+  }
+
+  frame() {
+    return parseScreen(this.screen(), NAME);
+  }
+
+  read() {
+    if (this.isGone) return Promise.reject(new InputRefused('GONE'));
+    return Promise.resolve(this.frame());
+  }
+
+  panel(): Panel {
+    const frame = this.frame();
+    if (frame.kind !== 'panel') throw new Error('No prompt is open');
+    return frame.panel;
+  }
+
+  write(keys: string) {
+    this.before[++this.writes]?.();
+    if (this.deaf) return;
+    const { prompt } = this;
+    if (this.list !== null) {
+      if (keys === '\x1b') this.list = null;
+      if (keys === '\x1b[B') this.list = 1;
+      if (keys === '\x1b[A') this.list = 0;
+    } else if (keys === '\r') {
+      this.isGone = this.leaves;
+      if (prompt) {
+        this.answered.push(prompt);
+        this.prompt = null;
+        if (this.following-- > 0) this.open();
+      } else if (this.completes !== null) {
+        this.draft = this.completes;
+      } else {
+        this.sent.push(this.draft);
+        this.draft = '';
+      }
+    } else if (keys === '\x1b') {
+      this.busy = false;
+      this.prompt = null;
+    } else if (keys === '\x15' && prompt) prompt.note = '';
+    else if (keys === '\x7f' && prompt) prompt.typed = prompt.typed.slice(0, -1);
+    else if (keys === '\x15') this.draft = this.draft.replace(/(^|\n)[^\n]+$|\n$/, '$1');
+    else if (keys === '\t' && prompt) prompt.note = '';
+    else if (prompt?.note !== null && prompt) prompt.note += keys;
+    else if (prompt) prompt.typed += keys;
+    // eslint-disable-next-line no-control-regex -- the paste's own markers
+    else this.draft += keys.replace(/\x1b\[20[01]~/g, '');
+  }
+}

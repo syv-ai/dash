@@ -1,5 +1,6 @@
+import type { Hint, Panel, PanelInput, PanelItem } from '@shared/panel';
 import * as g from './grammar';
-import type { Compose, Frame, Hint, Panel, PanelInput, PanelItem, Screen } from './types';
+import type { Compose, Frame, Screen } from './types';
 
 /** A line of the live region and the row it is on. */
 interface Line {
@@ -22,14 +23,30 @@ const matches = (rules: readonly RegExp[], text: string) => rules.some((rule) =>
  * prompt.
  */
 export function parseScreen(screen: Screen, sessionName: string | null): Frame {
-  const all = screen.lines.map((text, row) => ({ text, row }));
-  const named = lastIndex(all, (text) => text === ` ${sessionName}`);
+  const lines = screen.lines.map((text, row) => ({ text, row }));
+  const ended = lastIndex(lines, (text) => g.ENDED.test(text));
+  const all = lines
+    .slice(0, ended < 0 ? undefined : ended)
+    .filter(({ text }) => !matches(g.ATTACHING, text));
+  const named = lastIndex(all, (text) => text === nameLine(sessionName));
   const above = all.slice(0, named < 0 ? 0 : named).filter(isWritten);
   const below = all.slice(named + 1);
   const found = named < 0 ? byShape(below.filter(isWritten)) : byName(above, below);
   return 'region' in found
     ? { kind: 'panel', panel: readPanel(found, screen.cursor.y) }
     : readCompose(found);
+}
+
+const nameLine = (sessionName: string | null) => ` ${sessionName}`;
+
+/** Whether the session has drawn anything yet in this mode. */
+export function isDrawn({ lines }: Screen, sessionName: string | null): boolean {
+  if (!lines.some((text) => text.trim() !== '' && !matches(g.ATTACHING, text))) return false;
+  // With its name on a line it is this mode's screen, whatever a tool printed there.
+  if (lines.includes(nameLine(sessionName))) return true;
+  return !lines.some(
+    (text, i) => g.OLD_LOOK.rule.test(text) && g.OLD_LOOK.box.test(lines[i + 1] ?? ''),
+  );
 }
 
 const isWritten = ({ text }: Line) => text.trim() !== '';
@@ -146,6 +163,7 @@ function readPanel({ region, sure }: Region, cursorRow: number): Panel {
     .filter(({ text }) => !isPromptLine(text))
     .map((line) => readItem(line, { cursorRow, isForm, isOption: options.has(line.row), input }));
   const settled = input ?? inputOf(items);
+  const cursor = region.findIndex(({ row }) => row === cursorRow);
   return {
     fidelity: sure && isAnswerable(settled, options.size, hints) ? 'parsed' : 'plain',
     title,
@@ -156,6 +174,7 @@ function readPanel({ region, sure }: Region, cursorRow: number): Panel {
     hints,
     announced,
     raw: region.map(({ text }) => text),
+    cursor: cursor < 0 ? null : cursor,
   };
 }
 

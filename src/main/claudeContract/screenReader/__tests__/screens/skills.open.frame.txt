@@ -61,6 +61,7 @@
       "on: alpha, user · < 20 tokens",
       "on: beta, user · < 20 tokens",
       "↑/↓ to navigate · space to change · / to search · t to sort · esc to close"
-    ]
+    ],
+    "cursor": 3
   }
 }

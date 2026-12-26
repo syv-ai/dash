@@ -15,6 +15,7 @@ const KEYS = [
   'syncShellEnv',
   'defaultEffort',
   'stopSessionsOnQuit',
+  'showConversation',
   'themeSource',
   'orchestratorAccess',
   'orchestratorEnabled',

@@ -90,6 +90,7 @@
       "Enter text for option 3 (No, keep planning), or Escape for the list.",
       "Text: needs tests",
       "ctrl+g to edit in Editor · /fixture/config/plans/a-plan.md · esc to cancel"
-    ]
+    ],
+    "cursor": 10
   }
 }

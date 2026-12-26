@@ -48,6 +48,7 @@
       "Sandbox is not enabled",
       "Turn the sandbox on in the Mode tab to set overrides",
       "←/→ to switch · esc to close"
-    ]
+    ],
+    "cursor": 0
   }
 }

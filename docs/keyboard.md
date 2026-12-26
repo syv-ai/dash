@@ -75,6 +75,15 @@ from `LIST_KEYS` beside `treeKey`, whose test checks each listed key acts.
 - A thread on a line is somewhere to go and a card that folds: Space shows
   its place, Enter keeps its file open there and goes in, → and ← fold its
   card. A thread with no line only folds.
+- A session shown as a conversation keeps the agent terminal's place and chord.
+  In its message box Enter sends, Shift+Enter starts a line, Escape stops the
+  turn while one runs, and Shift+Tab goes to the next permission mode, as in
+  Claude Code. What Claude Code asks takes the box's place and the keyboard
+  with it (`KeyArea`): an option's key picks it, Escape cancels (in the note it
+  goes back to the options first), and a list or an unknown panel has a field
+  that passes on the arrows, Enter, Space, ⌫ and Escape while it is empty and
+  sends what is written in it on Enter. No key answers until none was pressed for 600 ms
+  (`useSettledKeys`), so what was being typed can't.
 - Focus never rests on <body>: when what held it leaves the page (a PR's row
   as review mode takes the list), it goes to the task's last pane once that
   can take it, else the agent terminal.

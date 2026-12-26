@@ -22,7 +22,7 @@ Outside `services/`:
 
 Every folder here but `utils/`, and each service package, is imported through its `index.ts`.
 
-The 17 service packages (`services/<pkg>/`):
+The 18 service packages (`services/<pkg>/`):
 
 - `telemetry`: PostHog events, the global error handlers, the usage ledger.
 - `appUpdate`: Dash's own auto-update.
@@ -35,9 +35,10 @@ The 17 service packages (`services/<pkg>/`):
 - `claude`: the Claude CLI and its detection, the hook server and hook settings, token stats, context usage, scratchpad, slash commands.
 - `memory`: Claude's memory files, their watches and badges.
 - `editor`: resolving editor paths inside a task's folder, the editor's file reads and saves, preview images.
-- `session`: every PTY Dash runs (`ptyRegistry`: agent attach clients, shells, services, New Project generators), task sessions under the supervisor (`taskSessionService`), activity, terminal snapshots, drawer tabs, task settings.
+- `session`: every PTY Dash runs (`ptyRegistry`: agent attach clients, a conversation's `bridge` client, shells, services, New Project generators), task sessions under the supervisor (`taskSessionService`), activity, terminal snapshots, drawer tabs, task settings. A session shown as a conversation runs in Claude Code's screen-reader mode, set in its settings file; its `settingsGeneration` is negative, so changing the setting brings it over as a new generation does, between turns. The bridge has the task's own PTY id, so it and a pane's client replace each other.
 - `worktree`: a task's git worktree.
 - `usage`: what the account has used of its limits (`LimitReadingsService`, the one owner: the sessions only report to it), the limit it is at, and the limit event log.
+- `conversation`: a task's session shown as a conversation in place of its terminal (the `showConversation` setting). What was said is read from its transcript file (`conversation.ts`). Its dock, the message box or what Claude Code asks, is read from its screen: `SessionDock` holds one per task and `sessionInput.ts` types into it, remembering nothing and pressing Enter only on a screen that shows the text where it was meant to go.
 - `health`: system health (process tree, what of it counts as a task's in `taskOwnership.ts`, which task started what runs on its own in `processTags.ts`, machine memory).
 - `claude/update`: updating Claude Code.
 - `tasks`: `taskLifecycle` (create, archive, restore, delete, adopt), task events, notices and focus.

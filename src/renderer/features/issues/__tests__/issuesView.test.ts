@@ -19,7 +19,7 @@ vi.mock('@renderer/platform', async (actual) => ({
       : { status: 'ready', data: { unreachable: listing.unreachable } },
   useSearch: () => ({ busy: false, data: undefined, error: undefined, placeholder: false }),
 }));
-vi.mock('@renderer/features/terminal/browser', () => ({ typeIntoTask: vi.fn() }));
+vi.mock('@renderer/features/conversation/browser', () => ({ typeIntoTask: vi.fn() }));
 // The offer reads stores server rendering can't, and its words are its own
 // (connectForge.test.ts): here it shows what it was given to name.
 vi.mock('@renderer/features/review/views', () => ({

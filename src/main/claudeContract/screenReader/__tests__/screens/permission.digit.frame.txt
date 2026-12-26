@@ -84,6 +84,7 @@
       "4. No",
       "Select with numbers [1-4]. Then Enter to submit or Escape to cancel: 1",
       "tab to amend · esc to cancel"
-    ]
+    ],
+    "cursor": 8
   }
 }

@@ -31,6 +31,7 @@ import {
   trackActivity,
 } from '@main/services/session';
 import type { TaskSessionPorts } from '@main/services/session';
+import { conversationService } from '@main/services/conversation';
 import {
   limitNotice,
   limitReadingsService,
@@ -147,6 +148,7 @@ const booted = app.whenReady().then(async () => {
   taskSessionService.connect({
     sessionAccess: (task) => controlAccess?.sessionAccess(task) ?? null,
     taskListChanged: (projectId) => taskEvents.emitChanged(projectId),
+    runInConversation: (taskId, command) => conversationService.runCommand(taskId, command),
   });
 
   // Before any session starts: its commands read the files these write.

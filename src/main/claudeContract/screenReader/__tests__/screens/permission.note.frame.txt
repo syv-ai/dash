@@ -82,6 +82,7 @@
       "Enter text for option 1 (Yes), or Escape for the list.",
       "Text: use a better name",
       "esc to go back"
-    ]
+    ],
+    "cursor": 9
   }
 }

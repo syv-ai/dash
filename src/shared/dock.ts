@@ -1,0 +1,31 @@
+import type { Panel } from './panel';
+
+/** What the foot of a conversation is: the message box, or what Claude Code asks. */
+export type Dock =
+  /** Its session is being started or attached to. */
+  | { kind: 'starting' }
+  /** Its session still runs as the terminal shows it, until its turn ends. */
+  | { kind: 'switching' }
+  /** No session to talk to; `problem` is why, where something failed. */
+  | { kind: 'detached'; problem: string | null }
+  | {
+      kind: 'compose';
+      busy: boolean;
+      /** The permission mode as Claude Code words it ("plan mode"). */
+      mode: string | null;
+      /** A permission prompt is on its way and can't be answered yet. */
+      promptComing: boolean;
+      /** What stands in Claude Code's own message box: a message an interrupt gave back. */
+      draft: string;
+    }
+  /** `rev` names the panel to an action, so one meant for another is refused. */
+  | { kind: 'panel'; rev: number; panel: Panel };
+
+/** What the person does with an open panel. */
+export type PanelAction =
+  | { do: 'pick'; keys: string[]; note?: string }
+  | { do: 'enter'; text: string }
+  | { do: 'cancel' }
+  /** A key of theirs, on a panel worked with keys. */
+  | { do: 'press'; chord: string }
+  | { do: 'type'; text: string };

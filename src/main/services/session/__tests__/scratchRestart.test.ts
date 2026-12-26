@@ -100,7 +100,11 @@ async function startDash() {
   close = () => db.close();
   const { taskSessionService: sessions, forgetSessionTask } = await import('../index');
   const { START_DEADLINE_MS } = await import('../TaskSessionService');
-  sessions.connect({ sessionAccess: () => null, taskListChanged: () => {} });
+  sessions.connect({
+    sessionAccess: () => null,
+    taskListChanged: () => {},
+    runInConversation: async () => {},
+  });
   const { telemetryService } = await import('@main/services/telemetry');
   const capture = vi.spyOn(telemetryService, 'capture').mockReturnValue(true);
   /** How each carry-over this run counted ended. */

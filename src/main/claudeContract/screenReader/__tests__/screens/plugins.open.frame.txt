@@ -126,6 +126,7 @@
       "not checked: plugin-6, parity-market. About plugin-6",
       "3 more below",
       "↑/↓ to navigate · ←/→ to switch · space to toggle · / to search · enter to select · esc to close"
-    ]
+    ],
+    "cursor": 5
   }
 }

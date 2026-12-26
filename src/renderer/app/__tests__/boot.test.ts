@@ -232,6 +232,7 @@ describe('boot', () => {
       'ports',
       'memory',
       'agent',
+      'conversation',
       'appUpdate',
       'claudeUpdate',
       'tokenStats',

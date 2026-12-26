@@ -2,6 +2,7 @@ import { TerminalSessionManager } from './TerminalSessionManager';
 import type { TerminalActivity } from './resizeVeil';
 import { clampKeptReady, KEPT_READY_DEFAULT } from '@renderer/state/settings';
 import { markViewed, pickEvictions } from './keptTerminals';
+import { isOrchestratorTask } from '@shared/orchestrator';
 import { parsePtyId, type PtyId } from '@shared/ptyIds';
 import { clock, devMemoryEvent, ipc } from '@renderer/platform';
 
@@ -183,6 +184,11 @@ class SessionRegistryImpl {
     this.disposeWhere((pty) => pty.kind === 'service' && pty.taskId === taskId);
   }
 
+  /** Dispose every task's agent terminal: their sessions show as conversations now. */
+  disposeTaskAgents(): void {
+    this.disposeWhere((pty) => pty.kind === 'agent' && !isOrchestratorTask(pty.taskId));
+  }
+
   private disposeWhere(matches: (pty: PtyId) => boolean): void {
     for (const [id, session] of this.sessions) {
       if (matches(parsePtyId(id))) this.drop(id, session);
@@ -196,7 +202,7 @@ class SessionRegistryImpl {
    */
   async restartAllForTask(taskId: string): Promise<void> {
     const resp = await ipc().invoke('pty:listForTask', taskId, {
-      kinds: ['agent', 'shell'],
+      kinds: ['agent', 'bridge', 'shell'],
     });
     if (!resp.success || !resp.data) return;
     const targets: TerminalSessionManager[] = [];
@@ -204,7 +210,12 @@ class SessionRegistryImpl {
       const session = this.sessions.get(id);
       if (session) targets.push(session);
     }
-    await Promise.all(targets.map((s) => s.restart()));
+    // One shown as a conversation has no terminal here: main restarts it.
+    const asConversation = !this.sessions.has(taskId) && resp.data.includes(taskId);
+    await Promise.all([
+      ...targets.map((s) => s.restart()),
+      ...(asConversation ? [this.restartAgent(taskId)] : []),
+    ]);
   }
 
   /**

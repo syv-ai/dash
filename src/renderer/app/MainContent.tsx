@@ -1,6 +1,8 @@
 import type { CSSProperties, ReactNode } from 'react';
 import { FolderOpen } from 'lucide-react';
 import { TerminalPane, ClaudeCliGate } from '@renderer/features/terminal/views';
+import { showsConversation } from '@renderer/features/conversation';
+import { ConversationPane } from '@renderer/features/conversation/views';
 import { ProjectOverview } from '@renderer/features/projects/views';
 import { SidebarToggle, TaskHeader } from '@renderer/features/tasks/views';
 import { EmptyState } from '@renderer/ui/primitives';
@@ -22,6 +24,7 @@ import {
   selectActiveTask,
   useProjects,
 } from '@renderer/state/projects';
+import { useSettings } from '@renderer/state/settings';
 import { useUi } from '@renderer/state/ui';
 import { cn } from '@renderer/lib';
 import { layout, useLayout } from './layout/layoutStore';
@@ -29,7 +32,7 @@ import { useListFold } from '@renderer/features/editor';
 
 /**
  * The centre of the shell: a rounded sheet on the chrome, 8px clear of it,
- * holding the task's header and Claude terminal — or the project overview,
+ * holding the task's header and Claude's terminal, or its conversation — or the project overview,
  * or the empty state.
  */
 export function MainContent() {
@@ -48,6 +51,7 @@ export function MainContent() {
   // terminal sits flush (the default palette's is the well).
   const terminalTheme = useResolvedTerminalTheme();
   const terminalBg = terminalTheme.background || undefined;
+  const showConversation = useSettings((s) => !!activeTask && showsConversation(activeTask.id, s));
   const claudeCliInfo = useResource(claudeCli, 'cli').data;
 
   // Without a task header the strip still drags the window and holds the
@@ -103,6 +107,10 @@ export function MainContent() {
             // missing or too-old CLI. No info yet means the probe hasn't
             // answered yet; the terminal mounts and pty:startDirect awaits it.
             <ClaudeCliGate info={claudeCliInfo} />
+          ) : showConversation ? (
+            <div className="h-full bg-well">
+              <ConversationPane key={activeTask.id} taskId={activeTask.id} cwd={activeTask.path} />
+            </div>
           ) : (
             <TerminalPane
               key={activeTask.id}

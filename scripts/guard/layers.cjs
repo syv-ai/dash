@@ -33,7 +33,7 @@ const SERVICE_TIERS = [
   ['review', 'claude'],
   ['memory'],
   ['editor', 'session'],
-  ['worktree', 'usage', 'health', 'claude/update'],
+  ['worktree', 'usage', 'health', 'conversation', 'claude/update'],
   ['tasks'],
 ];
 
@@ -45,6 +45,8 @@ const FEATURE_TIERS = [
   // "Open in IDE": what any feature that names a folder or a file offers.
   ['ide'],
   ['terminal', 'files', 'memory', 'usage', 'claudeUpdate', 'appUpdate', 'control', 'ports'],
+  // A task's session in place of its terminal, which it falls to where that shows instead.
+  ['conversation'],
   // Each shows what a leaf holds: the agent's files and memory, health beside usage.
   ['agent', 'systemHealth'],
   ['editor'],

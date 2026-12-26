@@ -51,6 +51,7 @@
       "The auto setting picks a window tuned for your model and is strongly recommended for the best cost and performance. You can override it below.",
       "Window: auto (400k tokens), 1 of 11",
       "←/→ to adjust · enter to apply · esc to cancel"
-    ]
+    ],
+    "cursor": 4
   }
 }

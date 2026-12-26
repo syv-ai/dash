@@ -4,14 +4,14 @@ import { databaseService } from '@main/db';
 import { taskSessionService } from './TaskSessionService';
 import { supervisorService } from './SupervisorService';
 import { activityFromSupervisor } from './supervisorSession';
-import { TASK_SETTINGS_GENERATION } from './taskSettings';
 
 /**
  * Brings a job that started on an older settings file onto the current one.
  * Claude Code reads a task's settings file only as its job starts, so a job
  * from before the file changed (an upgrade of Dash) lacks what was added: its
  * hooks, for one from before they moved there, which leaves Dash with the
- * supervisor's listing alone for it. Such a job is restarted in place the
+ * supervisor's listing alone for it. So does one from before
+ * the person chose to see sessions as conversations, or not to. Such a job is restarted in place the
  * first time a listing shows it between turns, never during one: a respawn
  * drops the turn in flight.
  */
@@ -23,12 +23,17 @@ class SessionRolloverImpl {
 
   start(): void {
     supervisorService.on('sessions', this.onSessions);
-    this.onSessions(supervisorService.getSessions());
+    this.check();
   }
 
   stop(): void {
     supervisorService.removeListener('sessions', this.onSessions);
     this.tried.clear();
+  }
+
+  /** What a session is to run on changed: bring over those that can be now. */
+  check(): void {
+    this.onSessions(supervisorService.getSessions());
   }
 
   private onSessions = (rows: SupervisorSession[]): void => {
@@ -41,14 +46,14 @@ class SessionRolloverImpl {
     }
     const byId = new Map(rows.filter((r) => r.id).map((r) => [r.id!, r] as const));
     for (const task of tasks) {
-      if (task.shelved || task.settingsGeneration >= TASK_SETTINGS_GENERATION) continue;
+      if (task.shelved || taskSessionService.isOnCurrentSettings(task.id)) continue;
       const row = byId.get(task.jobId!);
       // Not listed: its next start dispatches a new job, on the current file.
       if (!row) continue;
       if (row.state === 'stopped') {
         // Asleep: it reads the file as it wakes, so the file only has to be current.
         if (taskSessionService.refreshSettings(task.id)) {
-          databaseService.setTaskSettingsGeneration(task.id, TASK_SETTINGS_GENERATION);
+          taskSessionService.noteCurrentSettings(task.id);
         }
         continue;
       }
@@ -56,7 +61,12 @@ class SessionRolloverImpl {
       if (activityFromSupervisor(row).state !== 'idle' || this.tried.has(task.id)) continue;
       this.tried.add(task.id);
       this.queue = this.queue
-        .then(() => taskSessionService.reload(task.id))
+        .then(() =>
+          // Its conversation, opened meanwhile, brings it over as well.
+          taskSessionService.isOnCurrentSettings(task.id)
+            ? undefined
+            : taskSessionService.reload(task.id),
+        )
         // Not reloaded after all (a turn began meanwhile): a later listing tries again.
         .then(() => void this.tried.delete(task.id))
         .catch((err) => caught('sessionRollover.reload', err, `task ${task.id} was not reloaded`));

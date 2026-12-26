@@ -7,7 +7,7 @@ import { makeElectronApiMock } from '@renderer/platform/__tests__/helpers/electr
 
 /* The view over 60 open issues, #60 the newest, as main pages them. */
 
-vi.mock('@renderer/features/terminal/browser', () => ({ typeIntoTask: vi.fn() }));
+vi.mock('@renderer/features/conversation/browser', () => ({ typeIntoTask: vi.fn() }));
 
 const { IssuesView } = await import('../IssuesView');
 const { issueDetail, issueList, useIssueRows } = await import('../issueStore');

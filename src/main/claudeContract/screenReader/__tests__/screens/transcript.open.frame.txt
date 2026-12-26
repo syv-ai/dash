@@ -22,6 +22,7 @@
     "announced": [],
     "raw": [
       "Showing detailed transcript · ctrl+o to toggle · ctrl+e to show all verbose"
-    ]
+    ],
+    "cursor": 0
   }
 }

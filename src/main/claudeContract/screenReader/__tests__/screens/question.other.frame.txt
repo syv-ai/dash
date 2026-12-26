@@ -56,6 +56,7 @@
       "3. Other",
       "Enter text for option 3 (Other), or Escape for the list.",
       "Text: teal"
-    ]
+    ],
+    "cursor": 6
   }
 }

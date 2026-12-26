@@ -16,18 +16,19 @@ const db = vi.hoisted(() => ({ tasks: [] as Row[] }));
 vi.mock('@main/db', () => ({
   databaseService: {
     getTasksWithSessions: () => db.tasks,
-    setTaskSettingsGeneration: (id: string, generation: number) => {
-      db.tasks.find((t) => t.id === id)!.settingsGeneration = generation;
-    },
   },
 }));
 
 const sessions = vi.hoisted(() => ({
   reload: vi.fn(async (_taskId: string) => {}),
   refreshSettings: vi.fn((_taskId: string) => true),
+  isOnCurrentSettings: (taskId: string) =>
+    db.tasks.find((t) => t.id === taskId)!.settingsGeneration >= 1,
+  noteCurrentSettings: (taskId: string) => {
+    db.tasks.find((t) => t.id === taskId)!.settingsGeneration = 1;
+  },
 }));
 vi.mock('../TaskSessionService', () => ({ taskSessionService: sessions }));
-vi.mock('../taskSettings', () => ({ TASK_SETTINGS_GENERATION: 1 }));
 
 import { sessionRollover } from '../SessionRollover';
 

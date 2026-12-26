@@ -87,6 +87,7 @@
       "Auto-allow mode: Commands will try to run in the sandbox automatically, and attempts to run outside of the sandbox fallback to regular permissions. Explicit ask/deny rules are always respected.",
       "Learn more: https://code.claude.com/docs/en/sandboxing",
       "↓ to navigate · ←/→ to switch · esc to close"
-    ]
+    ],
+    "cursor": 0
   }
 }

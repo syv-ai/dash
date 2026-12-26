@@ -1,0 +1,120 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { Dock } from '@shared/dock';
+
+/* What a task's dock keeps of the person's own: the message being written, while main sends and Claude Code gives back. */
+
+const h = vi.hoisted(() => ({
+  request: vi.fn((_channel: string, _arg?: unknown): Promise<unknown> => Promise.resolve()),
+  confirm: vi.fn(() => Promise.resolve(true)),
+  failure: vi.fn(),
+}));
+vi.mock('@renderer/platform', () => ({
+  request: h.request,
+  confirm: h.confirm,
+  toast: { failure: h.failure },
+}));
+
+const { draftOf, sendDraft, setDraft, switchNow, takeDock, useDocks } =
+  await import('../dockStore');
+
+const compose = (draft = ''): Dock => ({
+  kind: 'compose',
+  busy: false,
+  mode: null,
+  promptComing: false,
+  draft,
+});
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  useDocks.setState({ docks: {}, drafts: {}, givenBack: {} });
+});
+
+describe('a message an interrupt gave back', () => {
+  it('goes on in the box, once', () => {
+    takeDock('t1', compose('fix it'));
+    expect(draftOf('t1')).toBe('fix it');
+    setDraft('t1', '');
+    takeDock('t1', { ...compose('fix it'), mode: 'plan mode' } as Dock);
+    expect(draftOf('t1')).toBe('');
+  });
+
+  it('goes before what is being written, once, though a prompt shows in between', () => {
+    setDraft('t1', 'the next one');
+    takeDock('t1', compose('fix it'));
+    expect(draftOf('t1')).toBe('fix it\nthe next one');
+    takeDock('t1', { kind: 'starting' });
+    takeDock('t1', compose('fix it'));
+    expect(draftOf('t1')).toBe('fix it\nthe next one');
+  });
+
+  it('is news again once the box was empty', () => {
+    takeDock('t1', compose('fix it'));
+    setDraft('t1', '');
+    takeDock('t1', compose());
+    takeDock('t1', compose('fix it'));
+    expect(draftOf('t1')).toBe('fix it');
+  });
+});
+
+describe('sending', () => {
+  it('frees the box at once: what is written meanwhile is the next message', async () => {
+    setDraft('t1', 'hello');
+    const sent = sendDraft('t1');
+    expect(draftOf('t1')).toBe('');
+    setDraft('t1', 'and then');
+    await sent;
+    expect(draftOf('t1')).toBe('and then');
+    await sendDraft('t1');
+    expect(h.request.mock.calls).toEqual([
+      ['conversation:send', { taskId: 't1', text: 'hello' }],
+      ['conversation:send', { taskId: 't1', text: 'and then' }],
+    ]);
+  });
+
+  it('gives a refused message back, before what was written since', async () => {
+    h.request.mockRejectedValueOnce(new Error('no'));
+    setDraft('t1', 'hello');
+    const sent = sendDraft('t1');
+    setDraft('t1', 'and then');
+    await sent;
+    expect(draftOf('t1')).toBe('hello\nand then');
+  });
+
+  it('keeps a refused message, says why, and can send it again', async () => {
+    const refusal = new Error('Answer what Claude asks first.');
+    h.request.mockRejectedValueOnce(refusal);
+    setDraft('t1', 'hello');
+    await sendDraft('t1');
+    expect(draftOf('t1')).toBe('hello');
+    expect(h.failure).toHaveBeenCalledWith('The message was not sent', refusal);
+    await sendDraft('t1');
+    expect(draftOf('t1')).toBe('');
+  });
+
+  it('sends no blank message', async () => {
+    setDraft('t1', ' \n');
+    await sendDraft('t1');
+    expect(h.request).not.toHaveBeenCalled();
+  });
+});
+
+describe('restarting to switch now', () => {
+  it('asks first, as it cuts the turn off', async () => {
+    h.confirm.mockResolvedValueOnce(false);
+    await switchNow('t1');
+    expect(h.request).not.toHaveBeenCalled();
+  });
+
+  it('attaches again after the restart, and not after one that failed', async () => {
+    await switchNow('t1');
+    expect(h.request.mock.calls.map(([channel]) => channel)).toEqual([
+      'pty:restartSession',
+      'conversation:reopen',
+    ]);
+    h.request.mockClear();
+    h.request.mockRejectedValueOnce(new Error('no'));
+    await switchNow('t1');
+    expect(h.request).toHaveBeenCalledTimes(1);
+  });
+});

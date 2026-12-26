@@ -7,7 +7,7 @@ import {
   unresolvedThreads,
 } from '@renderer/features/review';
 import { selectTaskById, useProjects } from '@renderer/state/projects';
-import { typeIntoTask } from '@renderer/features/terminal/browser';
+import { typeIntoTask } from '@renderer/features/conversation/browser';
 import { clock, storage, toast, track, type Unsubscribe } from '@renderer/platform';
 import { newReviewComments, type SeenReview } from './prReviewNotices';
 import { seenKey } from './seenStore';

@@ -48,6 +48,7 @@
       "> https://example.com/visit",
       "Accept (selected)  Decline",
       "←/→ to switch · esc to cancel"
-    ]
+    ],
+    "cursor": 4
   }
 }

@@ -24,9 +24,11 @@ export { claudeConfigDir, claudeProjectDir, isWorkspaceTrusted, mainRepoRoot } f
 export { messageAddress, messageAddresses, readLiveSessions } from './claudeSessionRegistry';
 export {
   folderTranscripts,
+  isMissing,
   latestTaskSession,
   sessionsLastActiveMs,
   sessionTranscriptPath,
+  taskTranscriptFolders,
 } from './taskTranscripts';
 export type { LiveSession } from './claudeSessionRegistry';
 export { CLI_PROBE_TIMEOUT_MS, detectClaudeCli, redetectClaudeCli } from './cliDetection';
