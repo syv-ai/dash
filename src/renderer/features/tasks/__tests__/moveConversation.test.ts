@@ -67,6 +67,8 @@ it('says whose admins may read the conversation and what stays, and moves on yes
   expect(no.said).toMatchObject({
     title: 'Move this conversation from Personal to Work?',
     confirmLabel: 'Move',
+    // Enter, pressed by habit, sends nothing.
+    focusCancel: true,
   });
   expect(no.said!.message).toMatch(/whole conversation will be sent on Work, whose .* admins/);
   expect(no.said!.message).toMatch(/Claude Code may ask you once more in the terminal/);

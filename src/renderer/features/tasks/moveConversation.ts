@@ -30,6 +30,7 @@ function moveQuestion(
       ...(isInherited ? [`Tasks under it that follow its account start on ${to.name} next.`] : []),
     ].join(' '),
     confirmLabel: 'Move',
+    focusCancel: true,
   };
 }
 
