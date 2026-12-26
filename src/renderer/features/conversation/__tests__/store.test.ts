@@ -20,6 +20,7 @@ const page = (start: number, end: number): ConversationPage => ({
     id: `${start + i}`,
     parent: null,
     message: null,
+    at: null,
     blocks: [],
   })),
 });

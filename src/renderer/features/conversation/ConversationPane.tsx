@@ -1,14 +1,44 @@
-import { useMemo, useRef } from 'react';
+import { Fragment, useMemo, useRef } from 'react';
 import { MessagesSquare } from 'lucide-react';
-import { toRows } from '@shared/conversation';
+import { toRows, type ConversationRow } from '@shared/conversation';
+import { fullDay } from '@shared/time';
 import { Button, EmptyState, ErrorText } from '@renderer/ui/primitives';
 import { useFollowEnd } from '@renderer/ui/hooks';
 import { usePane } from '@renderer/state/keyboard';
+import { useRuntime } from '@renderer/state/runtime';
 import { cn } from '@renderer/lib';
+import { isActive } from '@shared/activity';
+import { useDocks } from './dockStore';
 import { showEarlier, useConversation } from './store';
 import { Dock } from './Dock';
 import { focusDock } from './dockFocus';
 import { ConversationRowView } from './ConversationRowView';
+
+/** The rows that are the first of their day, by id, and the day. One with no time of its own opens none. */
+function dayStarts(rows: readonly ConversationRow[]): Map<string, string> {
+  const starts = new Map<string, string>();
+  let last = '';
+  for (const { id, at } of rows) {
+    if (at === null) continue;
+    const day = new Date(at).toDateString();
+    if (day !== last) starts.set(id, fullDay(at));
+    last = day;
+  }
+  return starts;
+}
+
+/** Whether Claude is in a turn: its dock knows of an interrupt at once; elsewhere, what the session last said. */
+function useIsLive(taskId: string): boolean {
+  const busy = useDocks((s) => {
+    const dock = s.docks[taskId];
+    return dock?.kind === 'compose' ? dock.busy : null;
+  });
+  const active = useRuntime((s) => {
+    const activity = s.taskActivity[taskId];
+    return activity !== undefined && isActive(activity.state);
+  });
+  return busy ?? active;
+}
 
 /** The conversation in a task's session, in place of its terminal. `cwd` is the task's folder, which paths are shown from. */
 export function ConversationPane({ taskId, cwd }: { taskId: string; cwd: string }) {
@@ -17,6 +47,9 @@ export function ConversationPane({ taskId, cwd }: { taskId: string; cwd: string 
   const start = page?.start;
   const hasEarlier = start !== undefined && start > 0;
   const rows = useMemo(() => toRows(entries ?? [], hasEarlier), [entries, hasEarlier]);
+
+  const days = useMemo(() => dayStarts(rows), [rows]);
+  const isLive = useIsLive(taskId);
 
   const { scroller, content, onScroll } = useFollowEnd(start);
 
@@ -38,21 +71,28 @@ export function ConversationPane({ taskId, cwd }: { taskId: string; cwd: string 
       >
         <div
           ref={content}
-          className="mx-auto flex max-w-3xl flex-col gap-3 px-6 pt-3 pb-7 select-text"
+          className="conversation-flow mx-auto max-w-3xl px-6 pt-4 pb-7 select-text"
         >
           {error && <ErrorText>The conversation can&apos;t be read: {error}</ErrorText>}
           {hasEarlier && (
             <Button
               variant="ghost"
               size="sm"
-              className="self-center"
+              className="mx-auto"
               onClick={() => void showEarlier(taskId)}
             >
               Show earlier messages
             </Button>
           )}
           {rows.map((row) => (
-            <ConversationRowView key={row.id} row={row} cwd={cwd} />
+            <Fragment key={row.id}>
+              {days.has(row.id) && (
+                <p data-row="day" className="type-caption text-center">
+                  {days.get(row.id)}
+                </p>
+              )}
+              <ConversationRowView row={row} taskId={taskId} cwd={cwd} isLive={isLive} />
+            </Fragment>
           ))}
           {page !== undefined && rows.length === 0 && (
             <EmptyState

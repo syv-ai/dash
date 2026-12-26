@@ -15,6 +15,7 @@ describe('transcriptEntry', () => {
   it("reads Claude's words and calls, and the message they share", () => {
     const line = (content: object) => ({
       type: 'assistant',
+      timestamp: '2026-12-26T10:20:44.690Z',
       parentUuid: 'u1',
       message: { id: 'msg_1', role: 'assistant', content: [content] },
     });
@@ -22,6 +23,7 @@ describe('transcriptEntry', () => {
       id: 'u2',
       parent: 'u1',
       message: 'msg_1',
+      at: Date.UTC(2026, 11, 26, 10, 20, 44, 690),
       blocks: [{ kind: 'claude', text: whole('Done.') }],
     });
     expect(
@@ -40,11 +42,18 @@ describe('transcriptEntry', () => {
         name: 'Bash',
         input: {
           title: 'git ls-files',
-          text: whole('description: List files\ncommand:\ngit ls-files\necho ok'),
+          command: whole('git ls-files\necho ok'),
+          text: whole('description: List files'),
         },
       },
     ]);
     expect(blocks(line({ type: 'thinking', thinking: '' }))).toEqual([]);
+  });
+
+  it('keeps a line whose time it cannot read', () => {
+    const said = { type: 'user', message: { content: 'hi' } };
+    expect(read(said)).toMatchObject({ at: null, blocks: [{ kind: 'you' }] });
+    expect(read({ ...said, timestamp: 5 })).toMatchObject({ at: null, blocks: [{ kind: 'you' }] });
   });
 
   it('tells a call that failed from one the person declined', () => {

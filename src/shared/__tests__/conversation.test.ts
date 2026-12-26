@@ -13,7 +13,7 @@ const call = (callId: string): ConversationBlock => ({
   kind: 'tool',
   callId,
   name: 'Bash',
-  input: { title: callId, text: whole(callId) },
+  input: { title: callId, command: null, text: whole(callId) },
 });
 const result = (callId: string): ConversationBlock => ({
   kind: 'result',
@@ -27,7 +27,7 @@ const entry = (
   parent: string | null,
   block?: ConversationBlock,
   message: string | null = null,
-): ConversationEntry => ({ id, parent, message, blocks: block ? [block] : [] });
+): ConversationEntry => ({ id, parent, message, at: null, blocks: block ? [block] : [] });
 
 const says = (row: ConversationRow) =>
   row.kind === 'tool'
@@ -48,6 +48,19 @@ describe('toRows', () => {
       false,
     );
     expect(rows.map(says)).toEqual(['go', 'a: a ran', 'b: running']);
+  });
+
+  it('knows a call the conversation went on without is over, and one it waits for is not', () => {
+    const over = (...after: ConversationEntry[]) =>
+      toRows([entry('1', null, call('a'), 'm1'), ...after], false).map(
+        (row) => row.kind === 'tool' && row.isOver,
+      )[0];
+    expect(over()).toBe(false);
+    expect(over(entry('2', '1', call('b'), 'm1'))).toBe(false);
+    expect(over(entry('2', '1', you('/status')))).toBe(false);
+    expect(over(entry('2', '1', claude('on'), 'm2'))).toBe(true);
+    expect(over(entry('2', '1', you('never mind')))).toBe(true);
+    expect(over(entry('2', '1', result('a')))).toBe(true);
   });
 
   it('drops what a rewind took back', () => {

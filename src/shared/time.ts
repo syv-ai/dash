@@ -124,6 +124,16 @@ export function span(ms: number): string {
   return h % 24 > 0 ? `${d}d ${h % 24}h` : `${d}d`;
 }
 
+/** A moment's time of day, in the user's locale: `09:05`, `9:05 AM` (a message's time). */
+export function timeOfDay(at: Moment, { locale, timeZone }: ClockOptions = {}): string {
+  return toDate(at).toLocaleTimeString(locale, { timeZone, timeStyle: 'short' });
+}
+
+/** The day a moment falls on, in the user's locale: `Thursday, November 26, 2026`. */
+export function fullDay(at: Moment, { locale, timeZone }: ClockOptions = {}): string {
+  return toDate(at).toLocaleDateString(locale, { timeZone, dateStyle: 'full' });
+}
+
 function toDate(at: Moment): Date {
   if (at instanceof Date) return at;
   return typeof at === 'string' ? parseString(at) : new Date(at);

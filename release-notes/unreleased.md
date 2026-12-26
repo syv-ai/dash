@@ -14,3 +14,7 @@ A `release-notes/<version>.md` is what the What's-new dialog shows, and the GitH
 Lengths count the text as shown, without inline code's backticks. `releaseNotes.test.ts` fails on a file that breaks any of these.
 
 - **Conversation:** Settings → Claude can show sessions in Dash's own interface instead of the terminal, as an early look.
+- **Conversation:** Messages show their time, in larger text with more room between them, and code is highlighted.
+- **Conversation:** A tool call shows whether it runs, completed or failed, and a Bash command unfolds a line per step.
+- **Conversation:** Right-click a message to copy it, or to quote the text you selected in your next message.
+- **Markdown:** Code blocks in PRs, issues and comments are highlighted, with a copy button on hover.

@@ -1,5 +1,5 @@
-import { expect, it } from 'vitest';
-import { lineCounts, shownPath, toolName } from '../toolLook';
+import { describe, expect, it } from 'vitest';
+import { callState, lineCounts, shownPath, toolName } from '../toolLook';
 
 it("names an MCP server's tool by its server", () => {
   expect(toolName('mcp__github__create_issue')).toBe('github: create issue');
@@ -19,4 +19,13 @@ it('counts the lines of every patch', () => {
     { file: 'x', lines: ['+d'] },
   ];
   expect(lineCounts(patches)).toEqual({ add: 2, del: 1 });
+});
+
+describe('callState', () => {
+  it('runs only while the turn it is in does', () => {
+    const waiting = { result: null, isOver: false };
+    expect(callState(waiting, true)).toBe('running');
+    expect(callState(waiting, false)).toBe('stopped');
+    expect(callState({ result: null, isOver: true }, true)).toBe('stopped');
+  });
 });

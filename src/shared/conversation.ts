@@ -35,6 +35,8 @@ export type ConversationBlock =
 /** A tool call's arguments: the one that names it, and all of them as text. */
 export interface ToolInput {
   title: string;
+  /** The shell command it runs, as it was given; `text` then holds the other arguments. */
+  command: CutText | null;
   text: CutText;
 }
 
@@ -45,6 +47,8 @@ export interface ConversationEntry {
   parent: string | null;
   /** The API message it is part of: Claude's parallel tool calls share one. */
   message: string | null;
+  /** When it was written, in epoch milliseconds. */
+  at: number | null;
   blocks: ConversationBlock[];
 }
 
@@ -67,10 +71,14 @@ type Drawn = Exclude<ConversationBlock, { kind: 'result' | 'tool' }>;
 type ToolBlock = Extract<ConversationBlock, { kind: 'tool' }>;
 type ToolResult = Extract<ConversationBlock, { kind: 'result' }>;
 
-export type ConversationRow = { id: string } & (
+export type ConversationRow = { id: string; at: number | null } & (
   | Drawn
-  /** `result` is null while the tool runs. */
-  | (ToolBlock & { result: ToolResult | null })
+  /**
+   * `result` is null while the tool runs, and stays null where an interrupt or
+   * the session's end cut it off: `isOver` once the conversation has gone on
+   * without it. The last calls of a session that ended are not known here.
+   */
+  | (ToolBlock & { result: ToolResult | null; isOver: boolean })
 );
 
 /**
@@ -105,6 +113,19 @@ function current(entries: readonly ConversationEntry[], hasEarlier: boolean): Co
   );
 }
 
+/**
+ * Whether an entry says the calls before it have ended: Claude writes its next
+ * message only with their results in. A command the person ran (`/status`)
+ * works beside a running call, so it says nothing.
+ */
+const goesOn = ({ blocks }: ConversationEntry): boolean =>
+  blocks.some(
+    (b) =>
+      b.kind === 'claude' ||
+      b.kind === 'tool' ||
+      (b.kind === 'you' && !b.text.text.startsWith('/')),
+  );
+
 /** The conversation's rows, a tool's result with its call; `hasEarlier` when it began before `entries`. */
 export function toRows(
   entries: readonly ConversationEntry[],
@@ -115,12 +136,16 @@ export function toRows(
   for (const { blocks } of shown) {
     for (const block of blocks) if (block.kind === 'result') results.set(block.callId, block);
   }
-  return shown.flatMap(({ id, blocks }) =>
-    blocks.flatMap((block, i): ConversationRow[] => {
-      const row = { id: `${id}:${i}` };
+  const last = shown.filter(goesOn).at(-1);
+  const isOver = ({ id, message }: ConversationEntry) =>
+    last !== undefined && last.id !== id && (message === null || last.message !== message);
+  return shown.flatMap((entry) =>
+    entry.blocks.flatMap((block, i): ConversationRow[] => {
+      const row = { id: `${entry.id}:${i}`, at: entry.at };
       if (block.kind === 'result') return [];
       if (block.kind !== 'tool') return [{ ...row, ...block }];
-      return [{ ...row, ...block, result: results.get(block.callId) ?? null }];
+      const result = results.get(block.callId) ?? null;
+      return [{ ...row, ...block, result, isOver: result !== null || isOver(entry) }];
     }),
   );
 }

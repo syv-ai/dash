@@ -4,8 +4,9 @@ import type { DiffCommentKind } from '@shared/diffComments';
 import type { Shade } from './types';
 import { cn } from '@renderer/lib';
 import { BubbleShell } from './BubbleShell';
-import { Markdown, IconButton } from '@renderer/ui/components';
+import { IconButton } from '@renderer/ui/components';
 import { Button } from '@renderer/ui/primitives';
+import { Markdown } from '@renderer/ui/blocks';
 import { zoneStop } from '@renderer/features/editor';
 import { BubbleHeader } from './BubbleHeader';
 

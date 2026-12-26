@@ -92,6 +92,13 @@
   /* Lines added / deleted (diffstats, diff gutters, history): one pair app-wide. */
   --color-loc-add: hsl(var(--loc-add));
   --color-loc-del: hsl(var(--loc-del));
+  /* Code's syntax where Dash draws it itself (`ui/blocks/CodeBlock`), a logged
+     exception (docs/styling.md). */
+  --color-syntax-keyword: hsl(var(--syntax-keyword));
+  --color-syntax-string: hsl(var(--syntax-string));
+  --color-syntax-literal: hsl(var(--syntax-literal));
+  --color-syntax-name: hsl(var(--syntax-name));
+  --color-syntax-type: hsl(var(--syntax-type));
   /* A merged PR (GitHub's purple): PR state colours, prStatusColors.ts. */
   --color-pr-merged: hsl(var(--pr-merged));
   /* Service ("port") terminals' tab tint. */
@@ -201,7 +208,7 @@
     }
   }
 
-  /* ── Type scale: five sizes, nothing else, under Tailwind's own names ── */
+  /* ── Type scale: six sizes, nothing else, under Tailwind's own names ── */
   --text-*: initial;
   --text-xs: 11px;
   --text-xs--line-height: 16px;
@@ -209,6 +216,8 @@
   --text-sm--line-height: 18px;
   --text-base: 13px;
   --text-base--line-height: 20px;
+  --text-md: 14px;
+  --text-md--line-height: 22px;
   --text-lg: 16px;
   --text-lg--line-height: 24px;
   --text-xl: 20px;
@@ -419,6 +428,8 @@
      type-subheading  11 semibold ink-2        group labels inside a section (Staged)
      type-label       12 ink-3                 key columns, field labels
      type-body        12 ink                   running text: messages, descriptions
+     type-prose       14 ink                   a conversation, read at length
+     type-prose-heading  14 semibold ink       a heading inside such prose
      type-caption     11 ink-3                 hints, meta lines, timestamps */
 @utility type-title {
   @apply text-lg font-semibold tracking-tight text-ink;
@@ -435,8 +446,66 @@
 @utility type-body {
   @apply text-sm font-normal text-ink;
 }
+@utility type-prose {
+  @apply text-md font-normal text-ink;
+}
+@utility type-prose-heading {
+  @apply text-md font-semibold text-ink;
+}
 @utility type-caption {
   @apply text-xs font-normal text-ink-3;
+}
+
+/* ── Rendered Markdown's vertical rhythm (ui/blocks/Markdown) ──
+   In `em`, so a comment's 12px text and a conversation's 14px keep one
+   rhythm. A heading stands off what is above it and close to what it heads;
+   a list's items sit closer than paragraphs, a loose list's halfway. */
+@utility markdown-flow {
+  & > * + * {
+    margin-top: 0.75em;
+  }
+  & > * + [role='heading'] {
+    margin-top: 1.4em;
+  }
+  & > [role='heading'] + * {
+    margin-top: 0.45em;
+  }
+}
+@utility markdown-list {
+  padding-left: 1.7em;
+  & > li + li {
+    margin-top: 0.3em;
+  }
+  /* A list right under its item's own line. */
+  & > li > :is(ul, ol) {
+    margin-top: 0.3em;
+  }
+}
+@utility markdown-list-loose {
+  & > li + li {
+    margin-top: 0.6em;
+  }
+}
+/* A task's checkbox stands where the list's marker would. */
+@utility markdown-task {
+  list-style: none;
+  margin-left: -1.6em;
+}
+/* A conversation's rows: Claude's words and yours set apart, a run of tool
+   calls held together, and each message of yours opening a turn. */
+@utility conversation-flow {
+  & > * + * {
+    margin-top: 20px;
+  }
+  & > [data-row='tool'] + [data-row='tool'] {
+    margin-top: 4px;
+  }
+  & > * + :is([data-row='you'], [data-row='day']) {
+    margin-top: 32px;
+  }
+  & > [data-row='day'] + * {
+    margin-top: 20px;
+  }
 }
 
 /* ── Motion durations: the only lengths a transition or animation
@@ -572,6 +641,14 @@
     --lane-4: 180 85% 21%;
     --lane-5: 315 50% 38%;
 
+    /* Code's syntax: quiet, near the ink in lightness, so code reads as text
+       first. */
+    --syntax-keyword: 265 45% 45%;
+    --syntax-string: 158 60% 25%;
+    --syntax-literal: 24 75% 36%;
+    --syntax-name: 214 70% 40%;
+    --syntax-type: 190 75% 27%;
+
     --font-sans:
       'SF Pro Text', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
     --font-mono:
@@ -658,6 +735,12 @@
     --lane-3: 110 50% 66%;
     --lane-4: 180 65% 42%;
     --lane-5: 315 50% 70%;
+
+    --syntax-keyword: 265 65% 80%;
+    --syntax-string: 145 35% 70%;
+    --syntax-literal: 26 70% 73%;
+    --syntax-name: 212 80% 78%;
+    --syntax-type: 188 45% 68%;
   }
 }
 

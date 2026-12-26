@@ -12,8 +12,8 @@ import {
 import { ciOfRead, type PrCheck, type PrIssue, type PrReview } from '@shared/pr';
 import type { PrReviewer } from '@shared/prVerdict';
 import { githubProfileUrl } from '@shared/urls';
-import { DetailSection, LineStats } from '@renderer/ui/blocks';
-import { ListRow, Markdown, PersonLink } from '@renderer/ui/components';
+import { DetailSection, LineStats, Markdown } from '@renderer/ui/blocks';
+import { ListRow, PersonLink } from '@renderer/ui/components';
 import { focusRing, TextLink, Tooltip } from '@renderer/ui/primitives';
 import { CheckStateIcon } from './CheckStateIcon';
 import {

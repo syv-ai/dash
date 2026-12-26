@@ -27,6 +27,17 @@ function putBack(taskId: string, text: string): void {
   setDraft(taskId, since ? `${text}\n${since}` : text);
 }
 
+/** Quotes text in the message being written, after what stands there, its answer to go under it. */
+export function quoteInDraft(taskId: string, text: string): void {
+  const quote = text
+    .trim()
+    .split(/\r?\n/)
+    .map((line) => `> ${line}`.trimEnd())
+    .join('\n');
+  const since = draftOf(taskId).trimEnd();
+  setDraft(taskId, `${since && `${since}\n\n`}${quote}\n\n`);
+}
+
 /** Main's word on a dock. A message an interrupt gave back goes on in Dash's own box. */
 export function takeDock(taskId: string, dock: Dock): void {
   useDocks.setState(({ docks }) => ({ docks: { ...docks, [taskId]: dock } }));

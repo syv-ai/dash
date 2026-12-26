@@ -3,6 +3,7 @@ export { Banner } from './Banner';
 export { ConfirmModal } from './ConfirmModal';
 export { DeleteDialog } from './DeleteDialog';
 export type { DeleteOption } from './DeleteDialog';
+export { CodeBlock } from './CodeBlock';
 export { ClipboardWriteProvider, CopyButton } from './CopyButton';
 export { DetailItem, DetailList, DetailSection } from './DetailList';
 export {
@@ -24,6 +25,7 @@ export {
   sheetSurface,
 } from './FolderTab';
 export { LineStats, lineStatsWidth } from './LineStats';
+export { Markdown } from './Markdown';
 export { OptionPicker } from './OptionPicker';
 export type { PickerWidth } from './OptionPicker';
 export { PathInput } from './PathInput';

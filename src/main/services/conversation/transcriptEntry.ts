@@ -39,6 +39,8 @@ const lineSchema = z.looseObject({
   /** Set where a compaction starts a new chain: what it follows. */
   logicalParentUuid: z.string().nullish(),
   type: z.string(),
+  /** ISO, in UTC. */
+  timestamp: z.string().optional().catch(undefined),
   subtype: z.string().optional(),
   isMeta: z.boolean().optional(),
   isSidechain: z.boolean().optional(),
@@ -98,6 +100,7 @@ export function transcriptEntry(line: string): ConversationEntry | null {
     id: data.uuid,
     parent: data.parentUuid ?? data.logicalParentUuid ?? null,
     message: (data.type === 'assistant' && data.message?.id) || null,
+    at: Date.parse(data.timestamp ?? '') || null,
     blocks: blocksOf(data),
   };
 }
@@ -127,14 +130,20 @@ function assistantBlocks(content: Content): ConversationBlock[] {
     if (text) return text.text.trim() ? [{ kind: 'claude', text: cutText(text.text) }] : [];
     const tool = toolUseBlock.safeParse(block).data;
     if (!tool) return [];
-    return [{ kind: 'tool', callId: tool.id, name: tool.name, input: toolInput(tool.input) }];
+    return [
+      { kind: 'tool', callId: tool.id, name: tool.name, input: toolInput(tool.name, tool.input) },
+    ];
   });
 }
 
 /** The arguments that say what a call is about, the most telling first. */
 const TITLE_KEYS = ['command', 'file_path', 'notebook_path', 'pattern', 'query', 'url', 'skill'];
 
-function toolInput(input: Record<string, unknown>): ToolInput {
+const SHELLS = new Set(['Bash', 'PowerShell']);
+
+function toolInput(tool: string, input: Record<string, unknown>): ToolInput {
+  const command =
+    SHELLS.has(tool) && typeof input.command === 'string' ? cutText(input.command) : null;
   const strings = Object.entries(input).filter(
     (entry): entry is [string, string] => typeof entry[1] === 'string',
   );
@@ -144,16 +153,17 @@ function toolInput(input: Record<string, unknown>): ToolInput {
     byKey.get('description') ??
     strings[0]?.[1] ??
     '';
-  const only = Object.keys(input).length === 1 && strings.length === 1;
+  const args = Object.entries(input).filter(([key]) => !command || key !== 'command');
+  const only = !command && args.length === 1 && strings.length === 1;
   const text = only
     ? strings[0]![1]
-    : Object.entries(input)
+    : args
         .map(([key, value]) => {
           const shown = typeof value === 'string' ? value : JSON.stringify(value, null, 2);
           return shown.includes('\n') ? `${key}:\n${shown}` : `${key}: ${shown}`;
         })
         .join('\n');
-  return { title: title.trim().split('\n')[0]!.slice(0, 300), text: cutText(text) };
+  return { title: title.trim().split('\n')[0]!.slice(0, 300), command, text: cutText(text) };
 }
 
 function userBlocks(line: Line): ConversationBlock[] {

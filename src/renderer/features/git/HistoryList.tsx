@@ -8,7 +8,7 @@ import { commentScope } from '@renderer/features/comments';
 import { useMinuteClock, useSearch } from '@renderer/platform';
 import { useListSearch } from '@renderer/state/keyboard';
 import { Badge, EmptyState, HoverCard } from '@renderer/ui/primitives';
-import { Highlight, LIST_ROW_PX, Markdown } from '@renderer/ui/components';
+import { Highlight, LIST_ROW_PX } from '@renderer/ui/components';
 import {
   LineStats,
   lineStatsWidth,
@@ -19,6 +19,7 @@ import {
   Tree,
   TreeRow,
   type TreeRowContext,
+  Markdown,
 } from '@renderer/ui/blocks';
 import type { Reveal } from '@renderer/ui/hooks';
 import { historyNode, historyRows, pickCommit, type HistoryRow } from './historyRows';

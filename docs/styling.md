@@ -26,6 +26,7 @@ The state colours also say a process's outcome, read the way an agent's is, and 
 - A live remote-control link (`features/tasks/header/RemoteControlMark`, the task row's `RowMark` in `features/sidebar/TaskCard`): the Globe in `state-idle` green while the session can be reached from claude.ai, a live connection at rest as a running service's dot is. The row's mark matches the header's, so one link reads the same in both places. Wanted but not connected, or connecting, the header's Globe is a plain icon and the row has none.
 - A commit hook's result (`features/git/CommitRunView`) shows in its mark alone, beside a hook's name and beside a count: Passed in `state-idle`, Failed in `state-fail`, Skipped neutral. The names and counts keep their ink.
 - A PR's checks (`ciText`, `checkLook` in `features/review/prStatus`) are the remote's hooks: failing `state-fail`, running `state-work`, passing `state-idle`; skipped and unread stay neutral.
+- A tool call in a conversation (`CallMark` in `features/conversation/ConversationRowView`) shows how it stands in its mark alone: running a spinner in `state-work`, completed a check in `state-idle`, failed the failure's mark; declined and stopped (cut off with no result) are neutral. The tool's icon, name and words keep their ink.
 - A failure's mark (Errors, below).
 
 ### Errors
@@ -34,7 +35,7 @@ An error is said in words, in the ink its place has; its only colour is one `sta
 
 ### Exceptions
 
-Eleven logged exceptions; everything else is neutral:
+Twelve logged exceptions; everything else is neutral:
 
 1. PR state, in the colours the forge shows it in; in a menu, a PR's state icon keeps it by colouring itself (a menu row's icons default to `icon` at zero specificity, `menuItem`).
 2. Links, all in one look (`link`, via `TextLink`, which `Markdown` uses too), but for three named ones that keep their text's ink and underline on hover (`TextLink`'s `inkAt`: the review header's PR title, Files' "n commits ahead, m behind" and the task header's branch, each the user's call by name); no others.
@@ -53,14 +54,17 @@ Eleven logged exceptions; everything else is neutral:
 9. The commit graph's branch lanes, graph data: one colour per lane, so a line can be followed through merges and crossings and a branch's badge matched to it; position alone loses a lane past the first crossing (`--lane-1`…`--lane-5`, via `features/git/commitGraph/graphColors.ts` and `Badge`'s `tint` tone). One is neutral and four are hued, and the hues keep clear of every other colour that means something: the five agent states (red, amber, state green, done blue, needs purple), the link blue and PR merged purple; where one comes within 35°, its lightness sets it apart, and only branches, lines and dots take them: a task's badge on the graph stays neutral, as anything coloured near a task reads as its state.
 10. A diff's added and removed lines, the universal convention: `loc-add` green and `loc-del` red on line counts (`ui/blocks/LineStats`), the editor's diff backgrounds and the scroll rail's marks. Lines only: a count of commits (ahead, behind, unpushed), a saved or copied mark and any other "more" or "done" stay neutral.
 11. An issue's or work item's forge colours, in the Issues view only (`features/issues`): a label's dot in the colour GitHub gives it (`Dot`'s `color`, on a neutral badge, via `LabelBadge`, and beside its name in the label filter's list; Azure DevOps tags have none and stay neutral), and the state icon (`issueMarks.ts`), a GitHub issue's in the PR state's tokens (open `state-idle`, completed `pr-merged`), a work item's in its process's colour for that state; one closed without being done (not planned, Removed) is neutral on both. Only the dot and the icon take them, never the name or the badge: text keeps its ink, so contrast never depends on a forge's choice, and each mark says its state in its shape and in words.
+12. Code's syntax where Dash draws it itself (`ui/blocks/CodeBlock`: Markdown's code blocks, a conversation's shell commands), as every editor colours it: `syntax-keyword`, `syntax-string`, `syntax-literal`, `syntax-name` and `syntax-type`, comments in `ink-3` and a diff's lines in the `loc` pair (`ui/blocks/highlight.ts` says which is which). Inside code only, never on text around it. The hues stay near the ink in lightness, so code reads as text first. The editor keeps Monaco's own.
 
 ## Type
 
 One font family: system sans for all UI text, branch names, paths, shas, versions and counts included (`tabular-nums` where numbers align); `font-mono` only where the text is code (editor, terminals, code blocks and inline code, scripts, command output).
 
-Five text sizes: `text-xs` 11 · `sm` 12 · `base` 13 · `lg` 16 · `xl` 20.
+Six text sizes: `text-xs` 11 · `sm` 12 · `base` 13 · `md` 14 · `lg` 16 · `xl` 20. `md` is for a conversation's words alone (`type-prose`), which are read at length; everything beside them stays at 13 and under.
 
-Text that names something takes a type role (`index.css`): `type-title` (dialog/page titles), `type-heading` (section headings), `type-subheading` (group labels), `type-label` (key columns, field labels), `type-body`, `type-caption`. Each fixes size, weight and ink, so don't hand-assemble `text-sm font-medium text-ink-2` or add a colour beside one. A figure (a number read as a value) isn't a name: it takes a named figure style from `ui/components/LevelText` (`LEVEL_FIGURE` for a level, `LEAD_FIGURE` for a popover's lead number).
+Text that names something takes a type role (`index.css`): `type-title` (dialog/page titles), `type-heading` (section headings), `type-subheading` (group labels), `type-label` (key columns, field labels), `type-body`, `type-prose` (a conversation's words) and `type-prose-heading` (a heading inside them), `type-caption`. Each fixes size, weight and ink, so don't hand-assemble `text-sm font-medium text-ink-2` or add a colour beside one. A figure (a number read as a value) isn't a name: it takes a named figure style from `ui/components/LevelText` (`LEVEL_FIGURE` for a level, `LEAD_FIGURE` for a popover's lead number).
+
+Rendered Markdown (`ui/blocks/Markdown`) has one vertical rhythm, `markdown-flow` in `index.css`, in `em` so it goes by the text's size; its caller gives the type (`type-body`, or `type-prose` with `size="prose"`) and no spacing.
 
 ## Shape and icons
 

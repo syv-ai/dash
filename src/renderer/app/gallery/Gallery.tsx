@@ -27,6 +27,7 @@ import { Skeletons } from './sections/Skeletons';
 import { StretchedControls } from './sections/StretchedControls';
 import { Switches } from './sections/Switches';
 import { Toasts } from './sections/Toasts';
+import { MarkdownTexts } from './sections/MarkdownTexts';
 import { TypeRoles } from './sections/TypeRoles';
 
 type Theme = 'dark' | 'light';
@@ -94,6 +95,7 @@ export function Gallery({ initialTheme }: { initialTheme: Theme }) {
           <Switches />
           <Menus pinned={pinned} />
           <TypeRoles />
+          <MarkdownTexts />
           <Toasts />
           <Banners />
           <Dialogs />

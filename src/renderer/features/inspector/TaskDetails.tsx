@@ -17,8 +17,8 @@ import {
 import { useSettings } from '@renderer/state/settings';
 import { ipc, useNow, useResource } from '@renderer/platform';
 import { Badge, Tooltip, TextLink } from '@renderer/ui/primitives';
-import { DetailItem, DetailList, DetailSection } from '@renderer/ui/blocks';
-import { Markdown, TruncatedText } from '@renderer/ui/components';
+import { DetailItem, DetailList, DetailSection, Markdown } from '@renderer/ui/blocks';
+import { TruncatedText } from '@renderer/ui/components';
 import { unlinkPr, useBranchPrs } from '@renderer/features/review';
 import { trackHiddenTabs, useTaskModelName } from '@renderer/features/tasks';
 import { SidebarTabRows } from '@renderer/features/tasks/views';

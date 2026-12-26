@@ -2,6 +2,7 @@ import { memo, useMemo, type ReactNode } from 'react';
 import { marked, type Token, type Tokens } from 'marked';
 import { cn } from '@renderer/lib';
 import { CheckboxMark, Code, TextLink } from '@renderer/ui/primitives';
+import { CodeBlock } from './CodeBlock';
 
 /** Past this length the text shows as written, unparsed: marked's lexer is
  *  quadratic on some input (a long run of `[](`), so text that long, from
@@ -20,25 +21,35 @@ function tokensOf(text: string): Token[] | null {
   }
 }
 
+/** `compact` beside other things (a comment, a description); `prose` where the text is what is read. */
+type Size = 'compact' | 'prose';
+
+const HEADINGS: Record<Size, readonly [title: string, rest: string]> = {
+  compact: ['type-heading', 'type-subheading'],
+  prose: ['type-title', 'type-prose-heading'],
+};
+
 /**
  * Markdown (GitHub-flavoured) rendered as React elements from marked's tokens,
  * never as an HTML string: text written by anyone (a PR's other reviewers, an
  * agent) can't inject markup. Raw HTML in the source is dropped, keeping its
  * text. Long lines and code wrap rather than scroll sideways: at spaces, and
  * inside a word only when it can't fit a line on its own. Links open in the
- * browser. Text it can't parse, or too long to, shows as written.
+ * browser. Text it can't parse, or too long to, shows as written. The type is
+ * the caller's (`type-body`, or `type-prose` with `size="prose"`); the space
+ * between blocks (`markdown-flow`) goes by it.
  */
 export const Markdown = memo(function Markdown({
   text,
-  className,
+  size = 'compact',
 }: {
   text: string;
-  className?: string;
+  size?: Size;
 }) {
   const tokens = useMemo(() => tokensOf(text), [text]);
   return (
-    <div className={cn('min-w-0 wrap-break-word [&>*+*]:mt-1.5', className)}>
-      {tokens ? blocks(tokens) : <p className="whitespace-pre-wrap">{text}</p>}
+    <div className="markdown-flow min-w-0 wrap-break-word">
+      {tokens ? blocks(tokens, size) : <p className="whitespace-pre-wrap">{text}</p>}
     </div>
   );
 });
@@ -83,11 +94,11 @@ function stripTags(html: string): string {
   return decode(text + html.slice(from));
 }
 
-function blocks(tokens: Token[]): ReactNode[] {
-  return tokens.map((t, i) => block(t, i));
+function blocks(tokens: Token[], size: Size): ReactNode[] {
+  return tokens.map((t, i) => block(t, i, size));
 }
 
-function block(t: Token, key: number): ReactNode {
+function block(t: Token, key: number, size: Size): ReactNode {
   switch (t.type) {
     case 'space':
     case 'def':
@@ -97,7 +108,12 @@ function block(t: Token, key: number): ReactNode {
     case 'heading': {
       const h = t as Tokens.Heading;
       return (
-        <p key={key} className={h.depth <= 2 ? 'type-heading' : 'type-subheading'}>
+        <p
+          key={key}
+          role="heading"
+          aria-level={h.depth}
+          className={HEADINGS[size][h.depth <= 2 ? 0 : 1]}
+        >
           {inline(h.tokens)}
         </p>
       );
@@ -107,40 +123,42 @@ function block(t: Token, key: number): ReactNode {
       return (
         <div key={key}>
           {c.lang === 'suggestion' && <div className="type-caption">Suggested change</div>}
-          <pre className="whitespace-pre-wrap wrap-anywhere rounded-md bg-hover px-2 py-1.5 font-mono text-xs leading-snug">
-            {c.text}
-          </pre>
+          <CodeBlock code={c.text} lang={c.lang} size={size} />
         </div>
       );
     }
     case 'blockquote':
       return (
-        <blockquote key={key} className="border-l-2 border-edge/25 pl-2 text-ink-2 [&>*+*]:mt-1.5">
-          {blocks((t as Tokens.Blockquote).tokens)}
+        <blockquote key={key} className="markdown-flow border-l-2 border-edge/25 pl-3 text-ink-2">
+          {blocks((t as Tokens.Blockquote).tokens, size)}
         </blockquote>
       );
     case 'list': {
       const l = t as Tokens.List;
       const items = l.items.map((item, i) => (
-        <li key={i} className={item.task ? 'list-none -ml-4' : ''}>
-          {item.task && (
-            <CheckboxMark checked={!!item.checked} className="relative top-0.5 mr-1.5" />
-          )}
+        <li key={i} className={cn('markdown-flow', item.task && 'markdown-task')}>
           {item.tokens.map((c, j) =>
-            c.type === 'checkbox' ? null : c.type === 'text' ? (
+            c.type === 'checkbox' ? (
+              checkbox(c as Tokens.Checkbox, j)
+            ) : c.type === 'text' ? (
               <span key={j}>{inline((c as Tokens.Text).tokens ?? [c])}</span>
             ) : (
-              block(c, j)
+              block(c, j, size)
             ),
           )}
         </li>
       ));
+      const look = cn('markdown-list', l.loose && 'markdown-list-loose');
       return l.ordered ? (
-        <ol key={key} start={l.start === '' ? undefined : l.start} className="list-decimal pl-4">
+        <ol
+          key={key}
+          start={l.start === '' ? undefined : l.start}
+          className={cn(look, 'list-decimal')}
+        >
           {items}
         </ol>
       ) : (
-        <ul key={key} className="list-disc pl-4">
+        <ul key={key} className={cn(look, 'list-disc')}>
           {items}
         </ul>
       );
@@ -153,7 +171,7 @@ function block(t: Token, key: number): ReactNode {
           <Tag
             key={i}
             className={cn(
-              'border border-edge/15 px-1.5 py-0.5 text-left align-top',
+              'border border-edge/15 px-2 py-1 text-left align-top',
               head && 'font-semibold',
             )}
           >
@@ -189,6 +207,11 @@ function block(t: Token, key: number): ReactNode {
   }
 }
 
+/** A task's checkbox: first in its item, or in the item's first paragraph where the list is loose. */
+function checkbox({ checked }: Tokens.Checkbox, key: number): ReactNode {
+  return <CheckboxMark key={key} checked={checked} className="relative top-0.5 mr-1.5" />;
+}
+
 function inline(tokens: Token[]): ReactNode[] {
   return tokens.map((t, i) => {
     switch (t.type) {
@@ -196,6 +219,8 @@ function inline(tokens: Token[]): ReactNode[] {
         const tx = t as Tokens.Text;
         return tx.tokens ? <span key={i}>{inline(tx.tokens)}</span> : decode(tx.text);
       }
+      case 'checkbox':
+        return checkbox(t as Tokens.Checkbox, i);
       case 'escape':
         return (t as Tokens.Escape).text;
       case 'strong':

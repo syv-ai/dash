@@ -14,7 +14,7 @@ vi.mock('@renderer/platform', () => ({
   toast: { failure: h.failure },
 }));
 
-const { draftOf, sendDraft, setDraft, switchNow, takeDock, useDocks } =
+const { draftOf, quoteInDraft, sendDraft, setDraft, switchNow, takeDock, useDocks } =
   await import('../dockStore');
 
 const compose = (draft = ''): Dock => ({
@@ -28,6 +28,19 @@ const compose = (draft = ''): Dock => ({
 beforeEach(() => {
   vi.clearAllMocks();
   useDocks.setState({ docks: {}, drafts: {}, givenBack: {} });
+});
+
+describe('a quote', () => {
+  it('goes in the box line by line, with room for the answer', () => {
+    quoteInDraft('t1', '\none\n\ntwo\n');
+    expect(draftOf('t1')).toBe('> one\n>\n> two\n\n');
+  });
+
+  it('goes after what is being written', () => {
+    setDraft('t1', 'first this\n');
+    quoteInDraft('t1', 'one');
+    expect(draftOf('t1')).toBe('first this\n\n> one\n\n');
+  });
 });
 
 describe('a message an interrupt gave back', () => {

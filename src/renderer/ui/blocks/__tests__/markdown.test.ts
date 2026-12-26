@@ -19,6 +19,13 @@ describe('Markdown', () => {
     expect(html('**bold**')).toContain('>bold</strong>');
   });
 
+  it('draws the checkbox of a task, in a list with blank lines too', () => {
+    for (const text of ['- [x] a\n- [ ] b', '- [x] a\n\n- [ ] b']) {
+      expect(names(text).filter((name) => name === 'li')).toHaveLength(2);
+      expect(html(text)).not.toContain('[');
+    }
+  });
+
   it('shows text the lexer throws on as written, in one paragraph', () => {
     const quotes = '>'.repeat(3000);
     expect(names(quotes)).toEqual(['div', 'p']);

@@ -17,7 +17,6 @@ export { LEAD_FIGURE, LEVEL_FIGURE, LevelText } from './LevelText';
 export type { LevelSize } from './LevelText';
 export { LIST_ROW_PX, ListRow, listRowParts } from './ListRow';
 export type { ListRowLookProps } from './ListRow';
-export { Markdown } from './Markdown';
 export { MovableSlot, useMovable } from './Movable';
 export { OptionButton } from './OptionButton';
 export { Overlay } from './Overlay';

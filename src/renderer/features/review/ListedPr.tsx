@@ -17,7 +17,8 @@ import { PrStateIcon } from './PrStateIcon';
 import { providerName } from '@shared/types';
 import { prHead, yourStanding } from './prList';
 import { PrMergeLine } from './ReviewHeader';
-import { Highlight, Markdown } from '@renderer/ui/components';
+import { Highlight } from '@renderer/ui/components';
+import { Markdown } from '@renderer/ui/blocks';
 import type { PrSearchMatch } from './prSearch';
 import type { RovingRow } from '@renderer/ui/hooks';
 

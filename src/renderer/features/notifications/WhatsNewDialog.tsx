@@ -8,8 +8,14 @@ import {
   TextLink,
   useModalClose,
 } from '@renderer/ui/primitives';
-import { Dialog, DialogBody, DialogClose, DialogFooter, DialogHeader } from '@renderer/ui/blocks';
-import { Markdown } from '@renderer/ui/components';
+import {
+  Dialog,
+  DialogBody,
+  DialogClose,
+  DialogFooter,
+  DialogHeader,
+  Markdown,
+} from '@renderer/ui/blocks';
 import { releaseUrl, type ReleaseNote, type ReleaseStep } from './releaseNotes';
 import { closeWhatsNew, useWhatsNew } from './whatsNew';
 import { WhatsNewScene } from './whatsNewScenes/WhatsNewScene';

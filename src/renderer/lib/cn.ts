@@ -2,7 +2,7 @@ import { clsx, type ClassValue } from 'clsx';
 import { extendTailwindMerge } from 'tailwind-merge';
 
 /**
- * tailwind-merge taught Dash's theme (index.css `@theme`): the five text sizes
+ * tailwind-merge taught Dash's theme (index.css `@theme`): the six text sizes
  * and five radii, so `text-sm` vs `text-ink-2` and `rounded-md` vs `rounded-xl`
  * resolve as size/colour and radius/radius; and the motion durations
  * (`duration-quick|calm|slow`).
@@ -10,7 +10,7 @@ import { extendTailwindMerge } from 'tailwind-merge';
 const twMerge = extendTailwindMerge({
   override: {
     theme: {
-      text: ['xs', 'sm', 'base', 'lg', 'xl'],
+      text: ['xs', 'sm', 'base', 'md', 'lg', 'xl'],
       radius: ['sm', 'md', 'lg', 'xl', '2xl'],
     },
   },
