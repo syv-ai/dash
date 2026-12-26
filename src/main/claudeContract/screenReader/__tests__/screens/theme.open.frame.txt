@@ -1,0 +1,149 @@
+{
+  "kind": "panel",
+  "panel": {
+    "fidelity": "parsed",
+    "title": "Theme",
+    "from": null,
+    "tabs": [],
+    "input": {
+      "kind": "number",
+      "min": 1,
+      "max": 8,
+      "several": false,
+      "typed": ""
+    },
+    "items": [
+      {
+        "kind": "text",
+        "text": "Choose the text style that looks best with your terminal"
+      },
+      {
+        "kind": "option",
+        "key": "1",
+        "label": "Auto (match terminal)",
+        "description": null,
+        "selected": false,
+        "disabled": false,
+        "opens": false
+      },
+      {
+        "kind": "option",
+        "key": "2",
+        "label": "Dark mode",
+        "description": null,
+        "selected": true,
+        "disabled": false,
+        "opens": false
+      },
+      {
+        "kind": "option",
+        "key": "3",
+        "label": "Light mode",
+        "description": null,
+        "selected": false,
+        "disabled": false,
+        "opens": false
+      },
+      {
+        "kind": "option",
+        "key": "4",
+        "label": "Dark mode (colorblind-friendly)",
+        "description": null,
+        "selected": false,
+        "disabled": false,
+        "opens": false
+      },
+      {
+        "kind": "option",
+        "key": "5",
+        "label": "Light mode (colorblind-friendly)",
+        "description": null,
+        "selected": false,
+        "disabled": false,
+        "opens": false
+      },
+      {
+        "kind": "option",
+        "key": "6",
+        "label": "Dark mode (ANSI colors only)",
+        "description": null,
+        "selected": false,
+        "disabled": false,
+        "opens": false
+      },
+      {
+        "kind": "option",
+        "key": "7",
+        "label": "Light mode (ANSI colors only)",
+        "description": null,
+        "selected": false,
+        "disabled": false,
+        "opens": false
+      },
+      {
+        "kind": "option",
+        "key": "8",
+        "label": "New custom theme…",
+        "description": null,
+        "selected": false,
+        "disabled": false,
+        "opens": false
+      },
+      {
+        "kind": "text",
+        "text": " 1   function greet() {"
+      },
+      {
+        "kind": "text",
+        "text": " 2 -   console.log(\"Hello, World!\");"
+      },
+      {
+        "kind": "text",
+        "text": " 2 +   console.log(\"Hello, Claude!\");"
+      },
+      {
+        "kind": "choice",
+        "options": [
+          {
+            "label": "3",
+            "selected": false
+          },
+          {
+            "label": "}",
+            "selected": false
+          }
+        ]
+      },
+      {
+        "kind": "text",
+        "text": " Syntax theme: Monokai Extended (ctrl+t to disable)"
+      }
+    ],
+    "hints": [
+      {
+        "chord": "esc",
+        "action": "cancel"
+      }
+    ],
+    "announced": [],
+    "raw": [
+      "Theme",
+      "Choose the text style that looks best with your terminal",
+      "1. Auto (match terminal)",
+      "2. current: Dark mode",
+      "3. Light mode",
+      "4. Dark mode (colorblind-friendly)",
+      "5. Light mode (colorblind-friendly)",
+      "6. Dark mode (ANSI colors only)",
+      "7. Light mode (ANSI colors only)",
+      "8. New custom theme…",
+      "Select with numbers [1-8]. Then Enter to submit:",
+      " 1   function greet() {",
+      " 2 -   console.log(\"Hello, World!\");",
+      " 2 +   console.log(\"Hello, Claude!\");",
+      " 3   }",
+      " Syntax theme: Monokai Extended (ctrl+t to disable)",
+      "esc to cancel"
+    ]
+  }
+}

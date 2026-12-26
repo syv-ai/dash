@@ -1,0 +1,12 @@
+{
+  "kind": "compose",
+  "draft": "one\ntwo\nthree",
+  "shell": false,
+  "mode": "manual mode",
+  "busy": false,
+  "queued": false,
+  "promptComing": false,
+  "notes": [
+    "ctrl+g to edit in Editor"
+  ]
+}

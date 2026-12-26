@@ -1,0 +1,12 @@
+{
+  "kind": "compose",
+  "draft": "[Pasted text #1 +11 lines]",
+  "shell": false,
+  "mode": null,
+  "busy": false,
+  "queued": false,
+  "promptComing": false,
+  "notes": [
+    "paste again to expand"
+  ]
+}

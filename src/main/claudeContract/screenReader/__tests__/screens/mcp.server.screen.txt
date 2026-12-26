@@ -1,0 +1,21 @@
+cursor 69,18
+Claude Code v0.0.0
+Opus 5.6 · API Usage Billing
+/fixture/project
+you: say hi
+claude: Hello from the mock.
+Worked for 0s · done 1:00 AM
+you: /mcp
+ parity session
+parity
+MCP server
+Status: done: connected
+Command: node /dash/scripts/parity/mcpServer.mjs
+Config location: /fixture/config/.claude.json
+Capabilities: 2 tools
+1. View tools
+2. Reconnect
+3. Disable in this project
+4. Back
+Select with numbers [1-4]. Then Enter to submit or Escape to cancel:
+esc to go back

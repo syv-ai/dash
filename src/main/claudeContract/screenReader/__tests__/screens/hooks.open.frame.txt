@@ -1,0 +1,50 @@
+{
+  "kind": "panel",
+  "panel": {
+    "fidelity": "parsed",
+    "title": "Hooks",
+    "from": null,
+    "tabs": [],
+    "input": {
+      "kind": "number",
+      "min": 1,
+      "max": 1,
+      "several": false,
+      "typed": ""
+    },
+    "items": [
+      {
+        "kind": "text",
+        "text": "no hooks yet"
+      },
+      {
+        "kind": "text",
+        "text": "This menu is read-only. To add or change a hook, edit settings.json or ask Claude. Learn more"
+      },
+      {
+        "kind": "option",
+        "key": "1",
+        "label": "All events",
+        "description": null,
+        "selected": false,
+        "disabled": false,
+        "opens": false
+      }
+    ],
+    "hints": [
+      {
+        "chord": "esc",
+        "action": "close"
+      }
+    ],
+    "announced": [],
+    "raw": [
+      "Hooks",
+      "no hooks yet",
+      "This menu is read-only. To add or change a hook, edit settings.json or ask Claude. Learn more",
+      "1. All events",
+      "Select with numbers [1-1]. Then Enter to submit:",
+      "esc to close"
+    ]
+  }
+}

@@ -1,0 +1,463 @@
+{
+  "kind": "panel",
+  "panel": {
+    "fidelity": "parsed",
+    "title": "Settings",
+    "from": null,
+    "tabs": [
+      {
+        "name": "Status",
+        "selected": false
+      },
+      {
+        "name": "Config",
+        "selected": true
+      },
+      {
+        "name": "Usage",
+        "selected": false
+      },
+      {
+        "name": "Stats",
+        "selected": false
+      }
+    ],
+    "input": {
+      "kind": "number",
+      "min": 1,
+      "max": 41,
+      "several": false,
+      "typed": ""
+    },
+    "items": [
+      {
+        "kind": "option",
+        "key": "1",
+        "label": "Auto-compact, on",
+        "description": null,
+        "selected": false,
+        "disabled": false,
+        "opens": false
+      },
+      {
+        "kind": "option",
+        "key": "2",
+        "label": "Auto-compact window, auto (400k tokens)",
+        "description": null,
+        "selected": false,
+        "disabled": false,
+        "opens": true
+      },
+      {
+        "kind": "option",
+        "key": "3",
+        "label": "Idle compaction, on",
+        "description": null,
+        "selected": false,
+        "disabled": false,
+        "opens": false
+      },
+      {
+        "kind": "option",
+        "key": "4",
+        "label": "Continue automatically at usage limit, on",
+        "description": null,
+        "selected": false,
+        "disabled": false,
+        "opens": false
+      },
+      {
+        "kind": "option",
+        "key": "5",
+        "label": "Unattended commands from cloud sessions on this computer, Allowed",
+        "description": null,
+        "selected": false,
+        "disabled": false,
+        "opens": true
+      },
+      {
+        "kind": "option",
+        "key": "6",
+        "label": "Switch models when a message is flagged, Switch automatically",
+        "description": null,
+        "selected": false,
+        "disabled": false,
+        "opens": true
+      },
+      {
+        "kind": "option",
+        "key": "7",
+        "label": "Show tips, on",
+        "description": null,
+        "selected": false,
+        "disabled": false,
+        "opens": false
+      },
+      {
+        "kind": "option",
+        "key": "8",
+        "label": "Reduce motion, off",
+        "description": null,
+        "selected": false,
+        "disabled": false,
+        "opens": false
+      },
+      {
+        "kind": "option",
+        "key": "9",
+        "label": "Thinking mode, on",
+        "description": null,
+        "selected": false,
+        "disabled": true,
+        "opens": false
+      },
+      {
+        "kind": "text",
+        "text": "Thinking can't be turned off for Opus 5.6"
+      },
+      {
+        "kind": "option",
+        "key": "10",
+        "label": "Session recap, on",
+        "description": null,
+        "selected": false,
+        "disabled": false,
+        "opens": false
+      },
+      {
+        "kind": "option",
+        "key": "11",
+        "label": "Rewind code (checkpoints), on",
+        "description": null,
+        "selected": false,
+        "disabled": false,
+        "opens": false
+      },
+      {
+        "kind": "option",
+        "key": "12",
+        "label": "Dynamic workflows, on",
+        "description": null,
+        "selected": false,
+        "disabled": false,
+        "opens": false
+      },
+      {
+        "kind": "option",
+        "key": "13",
+        "label": "Ultracode keyword trigger, on",
+        "description": null,
+        "selected": false,
+        "disabled": false,
+        "opens": false
+      },
+      {
+        "kind": "option",
+        "key": "14",
+        "label": "Dynamic workflow size, medium (default)",
+        "description": null,
+        "selected": false,
+        "disabled": false,
+        "opens": false
+      },
+      {
+        "kind": "option",
+        "key": "15",
+        "label": "Verbose output, off",
+        "description": null,
+        "selected": false,
+        "disabled": false,
+        "opens": false
+      },
+      {
+        "kind": "option",
+        "key": "16",
+        "label": "Terminal progress bar, on",
+        "description": null,
+        "selected": false,
+        "disabled": false,
+        "opens": false
+      },
+      {
+        "kind": "option",
+        "key": "17",
+        "label": "Show turn duration, on",
+        "description": null,
+        "selected": false,
+        "disabled": false,
+        "opens": false
+      },
+      {
+        "kind": "option",
+        "key": "18",
+        "label": "Time format, auto",
+        "description": null,
+        "selected": false,
+        "disabled": false,
+        "opens": true
+      },
+      {
+        "kind": "option",
+        "key": "19",
+        "label": "Default permission mode, Auto (default)",
+        "description": null,
+        "selected": false,
+        "disabled": false,
+        "opens": false
+      },
+      {
+        "kind": "option",
+        "key": "20",
+        "label": "Worktree base ref, fresh",
+        "description": null,
+        "selected": false,
+        "disabled": false,
+        "opens": false
+      },
+      {
+        "kind": "option",
+        "key": "21",
+        "label": "Use auto mode during plan, on",
+        "description": null,
+        "selected": false,
+        "disabled": false,
+        "opens": false
+      },
+      {
+        "kind": "option",
+        "key": "22",
+        "label": "Respect .gitignore in file picker, on",
+        "description": null,
+        "selected": false,
+        "disabled": false,
+        "opens": false
+      },
+      {
+        "kind": "option",
+        "key": "23",
+        "label": "Skip the /copy picker, off",
+        "description": null,
+        "selected": false,
+        "disabled": false,
+        "opens": false
+      },
+      {
+        "kind": "option",
+        "key": "24",
+        "label": "Open agents view by default, off",
+        "description": null,
+        "selected": false,
+        "disabled": false,
+        "opens": false
+      },
+      {
+        "kind": "option",
+        "key": "25",
+        "label": "← opens agents, on",
+        "description": null,
+        "selected": false,
+        "disabled": false,
+        "opens": false
+      },
+      {
+        "kind": "option",
+        "key": "26",
+        "label": "Auto-update channel, disabled (set by env: DISABLE_AUTOUPDATER)",
+        "description": null,
+        "selected": false,
+        "disabled": false,
+        "opens": true
+      },
+      {
+        "kind": "option",
+        "key": "27",
+        "label": "Theme, Dark mode",
+        "description": null,
+        "selected": false,
+        "disabled": false,
+        "opens": true
+      },
+      {
+        "kind": "option",
+        "key": "28",
+        "label": "Local notifications, Auto",
+        "description": null,
+        "selected": false,
+        "disabled": false,
+        "opens": false
+      },
+      {
+        "kind": "option",
+        "key": "29",
+        "label": "Output style, default",
+        "description": null,
+        "selected": false,
+        "disabled": false,
+        "opens": true
+      },
+      {
+        "kind": "option",
+        "key": "30",
+        "label": "Language, Default (English)",
+        "description": null,
+        "selected": false,
+        "disabled": false,
+        "opens": true
+      },
+      {
+        "kind": "option",
+        "key": "31",
+        "label": "Editor mode, normal",
+        "description": null,
+        "selected": false,
+        "disabled": false,
+        "opens": false
+      },
+      {
+        "kind": "option",
+        "key": "32",
+        "label": "Question auto-continue timeout, never",
+        "description": null,
+        "selected": false,
+        "disabled": false,
+        "opens": false
+      },
+      {
+        "kind": "option",
+        "key": "33",
+        "label": "Show last response in external editor, off",
+        "description": null,
+        "selected": false,
+        "disabled": false,
+        "opens": false
+      },
+      {
+        "kind": "option",
+        "key": "34",
+        "label": "Show PR status footer, on",
+        "description": null,
+        "selected": false,
+        "disabled": false,
+        "opens": false
+      },
+      {
+        "kind": "option",
+        "key": "35",
+        "label": "Model, Default (recommended)",
+        "description": null,
+        "selected": false,
+        "disabled": false,
+        "opens": true
+      },
+      {
+        "kind": "option",
+        "key": "36",
+        "label": "Auto-connect to IDE (external terminal), off",
+        "description": null,
+        "selected": false,
+        "disabled": false,
+        "opens": false
+      },
+      {
+        "kind": "option",
+        "key": "37",
+        "label": "Claude in Chrome enabled by default, off",
+        "description": null,
+        "selected": false,
+        "disabled": false,
+        "opens": false
+      },
+      {
+        "kind": "option",
+        "key": "38",
+        "label": "Dialog expiry, default",
+        "description": null,
+        "selected": false,
+        "disabled": false,
+        "opens": false
+      },
+      {
+        "kind": "option",
+        "key": "39",
+        "label": "Messaging, 2 settings",
+        "description": null,
+        "selected": false,
+        "disabled": false,
+        "opens": true
+      },
+      {
+        "kind": "option",
+        "key": "40",
+        "label": "Use custom API key: arity-fake-key-00000, on",
+        "description": null,
+        "selected": false,
+        "disabled": false,
+        "opens": false
+      },
+      {
+        "kind": "option",
+        "key": "41",
+        "label": "Project instructions · cc-plugin-agents-md, claude-md-or-agents-md",
+        "description": null,
+        "selected": false,
+        "disabled": false,
+        "opens": true
+      }
+    ],
+    "hints": [
+      {
+        "chord": "esc",
+        "action": "save and close"
+      }
+    ],
+    "announced": [],
+    "raw": [
+      "Settings  Status  Config (selected)  Usage   Stats",
+      "Config tab",
+      "1. Auto-compact, on",
+      "2. Auto-compact window, auto (400k tokens), opens",
+      "3. Idle compaction, on",
+      "4. Continue automatically at usage limit, on",
+      "5. Unattended commands from cloud sessions on this computer, Allowed, opens",
+      "6. Switch models when a message is flagged, Switch automatically, opens",
+      "7. Show tips, on",
+      "8. Reduce motion, off",
+      "9. Thinking mode, on, unavailable",
+      "Thinking can't be turned off for Opus 5.6",
+      "10. Session recap, on",
+      "11. Rewind code (checkpoints), on",
+      "12. Dynamic workflows, on",
+      "13. Ultracode keyword trigger, on",
+      "14. Dynamic workflow size, medium (default)",
+      "15. Verbose output, off",
+      "16. Terminal progress bar, on",
+      "17. Show turn duration, on",
+      "18. Time format, auto, opens",
+      "19. Default permission mode, Auto (default)",
+      "20. Worktree base ref, fresh",
+      "21. Use auto mode during plan, on",
+      "22. Respect .gitignore in file picker, on",
+      "23. Skip the /copy picker, off",
+      "24. Open agents view by default, off",
+      "25. ← opens agents, on",
+      "26. Auto-update channel, disabled (set by env: DISABLE_AUTOUPDATER), opens",
+      "27. Theme, Dark mode, opens",
+      "28. Local notifications, Auto",
+      "29. Output style, default, opens",
+      "30. Language, Default (English), opens",
+      "31. Editor mode, normal",
+      "32. Question auto-continue timeout, never",
+      "33. Show last response in external editor, off",
+      "34. Show PR status footer, on",
+      "35. Model, Default (recommended), opens",
+      "36. Auto-connect to IDE (external terminal), off",
+      "37. Claude in Chrome enabled by default, off",
+      "38. Dialog expiry, default",
+      "39. Messaging, 2 settings, opens",
+      "40. Use custom API key: arity-fake-key-00000, on",
+      "41. Project instructions · cc-plugin-agents-md, claude-md-or-agents-md, opens",
+      "Select with numbers [1-41]. Then Enter to submit:",
+      "esc to save and close"
+    ]
+  }
+}

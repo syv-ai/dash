@@ -1,0 +1,19 @@
+cursor 69,15
+Claude Code v0.0.0
+Opus 5.6 · API Usage Billing
+/fixture/project
+you: say hi
+claude: Hello from the mock.
+Worked for 0s · done 1:00 AM
+you: /model
+ parity session
+Select model
+Your pick is the default for new sessions. For other models, use --model.
+1. (selected) Default (recommended) — Use the default model (currently Opus 5.6) · $4/$20 per Mtok
+2. Opus — Opus 5.6 · For complex work and everyday tasks · $4/$20 per Mtok
+3. Fable — Fable 5.2 · For your toughest challenges · $8/$40 per Mtok
+4. Sonnet — Sonnet 5.6 · Most efficient for simpler tasks · $2/$10 per Mtok
+5. Haiku — Haiku 5.5 · Fastest for quick answers · $0.10/$0.50 per Mtok ($0.50/$2.50 for prompts over 100k)
+Select with numbers [1-5]. Then Enter to submit or Escape to cancel:
+◐ Medium effort (default) ←/→ to adjust
+s to use this session only · esc to cancel

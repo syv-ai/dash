@@ -1,0 +1,87 @@
+{
+  "kind": "panel",
+  "panel": {
+    "fidelity": "parsed",
+    "title": "Permission Required: Bash command",
+    "from": null,
+    "tabs": [],
+    "input": {
+      "kind": "text",
+      "value": "use a better name"
+    },
+    "items": [
+      {
+        "kind": "quote",
+        "text": "Create a file"
+      },
+      {
+        "kind": "quote",
+        "text": "touch made-by-tool.txt"
+      },
+      {
+        "kind": "text",
+        "text": "Do you want to proceed?"
+      },
+      {
+        "kind": "option",
+        "key": "1",
+        "label": "Yes",
+        "description": null,
+        "selected": false,
+        "disabled": false,
+        "opens": false
+      },
+      {
+        "kind": "option",
+        "key": "2",
+        "label": "Yes, and always allow access to /fixture/project from this project",
+        "description": null,
+        "selected": false,
+        "disabled": false,
+        "opens": false
+      },
+      {
+        "kind": "option",
+        "key": "3",
+        "label": "Yes, and switch to auto mode",
+        "description": "auto mode handles these prompts for you",
+        "selected": false,
+        "disabled": false,
+        "opens": false
+      },
+      {
+        "kind": "option",
+        "key": "4",
+        "label": "No",
+        "description": null,
+        "selected": false,
+        "disabled": false,
+        "opens": false
+      },
+      {
+        "kind": "text",
+        "text": "Enter text for option 1 (Yes), or Escape for the list."
+      }
+    ],
+    "hints": [
+      {
+        "chord": "esc",
+        "action": "go back"
+      }
+    ],
+    "announced": [],
+    "raw": [
+      "Permission Required: Bash command",
+      "> Create a file",
+      "> touch made-by-tool.txt",
+      "Do you want to proceed?",
+      "1. Yes",
+      "2. Yes, and always allow access to /fixture/project from this project",
+      "3. Yes, and switch to auto mode — · auto mode handles these prompts for you",
+      "4. No",
+      "Enter text for option 1 (Yes), or Escape for the list.",
+      "Text: use a better name",
+      "esc to go back"
+    ]
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "kind": "compose",
+  "draft": "/mo",
+  "shell": false,
+  "mode": null,
+  "busy": false,
+  "queued": false,
+  "promptComing": false,
+  "notes": [
+    "[15 suggestions]"
+  ]
+}

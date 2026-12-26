@@ -1,0 +1,49 @@
+{
+  "kind": "panel",
+  "panel": {
+    "fidelity": "parsed",
+    "title": "Add allow permission rule",
+    "from": null,
+    "tabs": [],
+    "input": {
+      "kind": "read"
+    },
+    "items": [
+      {
+        "kind": "text",
+        "text": "Permission rules are a tool name, optionally followed by a specifier in parentheses."
+      },
+      {
+        "kind": "text",
+        "text": "Rule"
+      },
+      {
+        "kind": "text",
+        "text": ">"
+      },
+      {
+        "kind": "text",
+        "text": "e.g., WebFetch or Bash(ls *)"
+      }
+    ],
+    "hints": [
+      {
+        "chord": "enter",
+        "action": "continue"
+      },
+      {
+        "chord": "esc",
+        "action": "cancel"
+      }
+    ],
+    "announced": [],
+    "raw": [
+      "Add allow permission rule",
+      "Permission rules are a tool name, optionally followed by a specifier in parentheses.",
+      "Rule",
+      ">",
+      "e.g., WebFetch or Bash(ls *)",
+      "enter to continue · esc to cancel"
+    ]
+  }
+}

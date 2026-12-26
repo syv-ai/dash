@@ -1,0 +1,10 @@
+{
+  "kind": "compose",
+  "draft": "a draft",
+  "shell": false,
+  "mode": "manual mode",
+  "busy": false,
+  "queued": false,
+  "promptComing": false,
+  "notes": []
+}

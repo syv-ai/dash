@@ -1,0 +1,55 @@
+{
+  "kind": "panel",
+  "panel": {
+    "fidelity": "parsed",
+    "title": "Tools for parity",
+    "from": null,
+    "tabs": [],
+    "input": {
+      "kind": "number",
+      "min": 1,
+      "max": 2,
+      "several": false,
+      "typed": ""
+    },
+    "items": [
+      {
+        "kind": "text",
+        "text": "2 tools"
+      },
+      {
+        "kind": "option",
+        "key": "1",
+        "label": "form",
+        "description": null,
+        "selected": false,
+        "disabled": false,
+        "opens": false
+      },
+      {
+        "kind": "option",
+        "key": "2",
+        "label": "url",
+        "description": null,
+        "selected": false,
+        "disabled": false,
+        "opens": false
+      }
+    ],
+    "hints": [
+      {
+        "chord": "esc",
+        "action": "go back"
+      }
+    ],
+    "announced": [],
+    "raw": [
+      "Tools for parity",
+      "2 tools",
+      "1. form",
+      "2. url",
+      "Select with numbers [1-2]. Then Enter to submit:",
+      "esc to go back"
+    ]
+  }
+}

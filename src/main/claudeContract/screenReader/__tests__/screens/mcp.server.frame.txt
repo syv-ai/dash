@@ -1,0 +1,95 @@
+{
+  "kind": "panel",
+  "panel": {
+    "fidelity": "parsed",
+    "title": "parity",
+    "from": null,
+    "tabs": [],
+    "input": {
+      "kind": "number",
+      "min": 1,
+      "max": 4,
+      "several": false,
+      "typed": ""
+    },
+    "items": [
+      {
+        "kind": "text",
+        "text": "MCP server"
+      },
+      {
+        "kind": "text",
+        "text": "Status: done: connected"
+      },
+      {
+        "kind": "text",
+        "text": "Command: node /dash/scripts/parity/mcpServer.mjs"
+      },
+      {
+        "kind": "text",
+        "text": "Config location: /fixture/config/.claude.json"
+      },
+      {
+        "kind": "text",
+        "text": "Capabilities: 2 tools"
+      },
+      {
+        "kind": "option",
+        "key": "1",
+        "label": "View tools",
+        "description": null,
+        "selected": false,
+        "disabled": false,
+        "opens": false
+      },
+      {
+        "kind": "option",
+        "key": "2",
+        "label": "Reconnect",
+        "description": null,
+        "selected": false,
+        "disabled": false,
+        "opens": false
+      },
+      {
+        "kind": "option",
+        "key": "3",
+        "label": "Disable in this project",
+        "description": null,
+        "selected": false,
+        "disabled": false,
+        "opens": false
+      },
+      {
+        "kind": "option",
+        "key": "4",
+        "label": "Back",
+        "description": null,
+        "selected": false,
+        "disabled": false,
+        "opens": false
+      }
+    ],
+    "hints": [
+      {
+        "chord": "esc",
+        "action": "go back"
+      }
+    ],
+    "announced": [],
+    "raw": [
+      "parity",
+      "MCP server",
+      "Status: done: connected",
+      "Command: node /dash/scripts/parity/mcpServer.mjs",
+      "Config location: /fixture/config/.claude.json",
+      "Capabilities: 2 tools",
+      "1. View tools",
+      "2. Reconnect",
+      "3. Disable in this project",
+      "4. Back",
+      "Select with numbers [1-4]. Then Enter to submit or Escape to cancel:",
+      "esc to go back"
+    ]
+  }
+}

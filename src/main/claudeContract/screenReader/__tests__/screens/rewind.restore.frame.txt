@@ -1,0 +1,99 @@
+{
+  "kind": "panel",
+  "panel": {
+    "fidelity": "parsed",
+    "title": "Rewind",
+    "from": null,
+    "tabs": [],
+    "input": {
+      "kind": "number",
+      "min": 1,
+      "max": 4,
+      "several": false,
+      "typed": ""
+    },
+    "items": [
+      {
+        "kind": "text",
+        "text": "Restore to the point before you sent this message:"
+      },
+      {
+        "kind": "text",
+        "text": "second message"
+      },
+      {
+        "kind": "text",
+        "text": "(0s ago)"
+      },
+      {
+        "kind": "text",
+        "text": "The conversation goes back to before this message."
+      },
+      {
+        "kind": "text",
+        "text": "The code will be unchanged."
+      },
+      {
+        "kind": "option",
+        "key": "1",
+        "label": "Restore conversation",
+        "description": null,
+        "selected": false,
+        "disabled": false,
+        "opens": false
+      },
+      {
+        "kind": "option",
+        "key": "2",
+        "label": "Summarize from here",
+        "description": null,
+        "selected": false,
+        "disabled": false,
+        "opens": false
+      },
+      {
+        "kind": "option",
+        "key": "3",
+        "label": "Summarize up to here",
+        "description": null,
+        "selected": false,
+        "disabled": false,
+        "opens": false
+      },
+      {
+        "kind": "option",
+        "key": "4",
+        "label": "Never mind",
+        "description": null,
+        "selected": false,
+        "disabled": false,
+        "opens": false
+      }
+    ],
+    "hints": [
+      {
+        "chord": "enter",
+        "action": "confirm"
+      },
+      {
+        "chord": "esc",
+        "action": "go back"
+      }
+    ],
+    "announced": [],
+    "raw": [
+      "Rewind",
+      "Restore to the point before you sent this message:",
+      "second message",
+      "(0s ago)",
+      "The conversation goes back to before this message.",
+      "The code will be unchanged.",
+      "1. Restore conversation",
+      "2. Summarize from here",
+      "3. Summarize up to here",
+      "4. Never mind",
+      "Select with numbers [1-4]. Then Enter to submit or Escape to cancel:",
+      "enter to confirm · esc to go back"
+    ]
+  }
+}

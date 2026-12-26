@@ -1,0 +1,53 @@
+{
+  "kind": "panel",
+  "panel": {
+    "fidelity": "parsed",
+    "title": "Sandbox",
+    "from": null,
+    "tabs": [
+      {
+        "name": "Mode",
+        "selected": false
+      },
+      {
+        "name": "Overrides",
+        "selected": true
+      },
+      {
+        "name": "Config",
+        "selected": false
+      }
+    ],
+    "input": {
+      "kind": "read"
+    },
+    "items": [
+      {
+        "kind": "text",
+        "text": "Sandbox is not enabled"
+      },
+      {
+        "kind": "text",
+        "text": "Turn the sandbox on in the Mode tab to set overrides"
+      }
+    ],
+    "hints": [
+      {
+        "chord": "←/→",
+        "action": "switch"
+      },
+      {
+        "chord": "esc",
+        "action": "close"
+      }
+    ],
+    "announced": [],
+    "raw": [
+      "Sandbox  Mode  Overrides (selected)  Config",
+      "Overrides tab",
+      "Sandbox is not enabled",
+      "Turn the sandbox on in the Mode tab to set overrides",
+      "←/→ to switch · esc to close"
+    ]
+  }
+}

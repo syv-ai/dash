@@ -1,0 +1,131 @@
+{
+  "kind": "panel",
+  "panel": {
+    "fidelity": "parsed",
+    "title": "Plugins",
+    "from": null,
+    "tabs": [
+      {
+        "name": "Discover",
+        "selected": true
+      },
+      {
+        "name": "Installed",
+        "selected": false
+      },
+      {
+        "name": "Built-in",
+        "selected": false
+      },
+      {
+        "name": "Marketplaces",
+        "selected": false
+      },
+      {
+        "name": "Errors",
+        "selected": false
+      }
+    ],
+    "input": {
+      "kind": "rows"
+    },
+    "items": [
+      {
+        "kind": "text",
+        "text": "1 mod active · parity"
+      },
+      {
+        "kind": "search",
+        "value": "",
+        "focused": false
+      },
+      {
+        "kind": "text",
+        "text": "warning: Couldn't load marketplace 'anthropic-plugin-directory': Anthropic Directory is unavailable: it could not be reached; check your network connection. Showing available plugins."
+      },
+      {
+        "kind": "row",
+        "state": "not checked",
+        "label": "plugin-1, parity-market. About plugin-1",
+        "focused": false
+      },
+      {
+        "kind": "row",
+        "state": "not checked",
+        "label": "plugin-2, parity-market. About plugin-2",
+        "focused": false
+      },
+      {
+        "kind": "row",
+        "state": "not checked",
+        "label": "plugin-3, parity-market. About plugin-3",
+        "focused": true
+      },
+      {
+        "kind": "row",
+        "state": "not checked",
+        "label": "plugin-4, parity-market. About plugin-4",
+        "focused": false
+      },
+      {
+        "kind": "row",
+        "state": "not checked",
+        "label": "plugin-5, parity-market. About plugin-5",
+        "focused": false
+      },
+      {
+        "kind": "row",
+        "state": "not checked",
+        "label": "plugin-6, parity-market. About plugin-6",
+        "focused": false
+      },
+      {
+        "kind": "more",
+        "count": 3,
+        "where": "below"
+      }
+    ],
+    "hints": [
+      {
+        "chord": "↑/↓",
+        "action": "navigate"
+      },
+      {
+        "chord": "←/→",
+        "action": "switch"
+      },
+      {
+        "chord": "space",
+        "action": "toggle"
+      },
+      {
+        "chord": "/",
+        "action": "search"
+      },
+      {
+        "chord": "enter",
+        "action": "select"
+      },
+      {
+        "chord": "esc",
+        "action": "close"
+      }
+    ],
+    "announced": [],
+    "raw": [
+      "Plugins Discover (selected)  Installed   Built-in   Marketplaces   Errors",
+      "Discover tab",
+      "1 mod active · parity",
+      "Search plugins…",
+      "warning: Couldn't load marketplace 'anthropic-plugin-directory': Anthropic Directory is unavailable: it could not be reached; check your network connection. Showing available plugins.",
+      "not checked: plugin-1, parity-market. About plugin-1",
+      "not checked: plugin-2, parity-market. About plugin-2",
+      "not checked: plugin-3, parity-market. About plugin-3",
+      "not checked: plugin-4, parity-market. About plugin-4",
+      "not checked: plugin-5, parity-market. About plugin-5",
+      "not checked: plugin-6, parity-market. About plugin-6",
+      "3 more below",
+      "↑/↓ to navigate · ←/→ to switch · space to toggle · / to search · enter to select · esc to close"
+    ]
+  }
+}

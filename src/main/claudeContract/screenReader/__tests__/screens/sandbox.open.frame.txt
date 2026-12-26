@@ -1,0 +1,92 @@
+{
+  "kind": "panel",
+  "panel": {
+    "fidelity": "parsed",
+    "title": "Sandbox",
+    "from": null,
+    "tabs": [
+      {
+        "name": "Mode",
+        "selected": true
+      },
+      {
+        "name": "Overrides",
+        "selected": false
+      },
+      {
+        "name": "Config",
+        "selected": false
+      }
+    ],
+    "input": {
+      "kind": "number",
+      "min": 1,
+      "max": 3,
+      "several": false,
+      "typed": ""
+    },
+    "items": [
+      {
+        "kind": "option",
+        "key": "1",
+        "label": "Sandbox commands, with auto-allow",
+        "description": null,
+        "selected": false,
+        "disabled": false,
+        "opens": false
+      },
+      {
+        "kind": "option",
+        "key": "2",
+        "label": "Sandbox commands, with regular permissions",
+        "description": null,
+        "selected": false,
+        "disabled": false,
+        "opens": false
+      },
+      {
+        "kind": "option",
+        "key": "3",
+        "label": "No sandbox",
+        "description": null,
+        "selected": true,
+        "disabled": false,
+        "opens": false
+      },
+      {
+        "kind": "text",
+        "text": "Auto-allow mode: Commands will try to run in the sandbox automatically, and attempts to run outside of the sandbox fallback to regular permissions. Explicit ask/deny rules are always respected."
+      },
+      {
+        "kind": "text",
+        "text": "Learn more: https://code.claude.com/docs/en/sandboxing"
+      }
+    ],
+    "hints": [
+      {
+        "chord": "↓",
+        "action": "navigate"
+      },
+      {
+        "chord": "←/→",
+        "action": "switch"
+      },
+      {
+        "chord": "esc",
+        "action": "close"
+      }
+    ],
+    "announced": [],
+    "raw": [
+      "Sandbox Mode (selected)  Overrides   Config",
+      "Mode tab",
+      "1. Sandbox commands, with auto-allow",
+      "2. Sandbox commands, with regular permissions",
+      "3. (selected) No sandbox",
+      "Select with numbers [1-3]. Then Enter to submit or Escape to cancel:",
+      "Auto-allow mode: Commands will try to run in the sandbox automatically, and attempts to run outside of the sandbox fallback to regular permissions. Explicit ask/deny rules are always respected.",
+      "Learn more: https://code.claude.com/docs/en/sandboxing",
+      "↓ to navigate · ←/→ to switch · esc to close"
+    ]
+  }
+}
