@@ -58,7 +58,7 @@ vi.mock('@main/services/worktree/WorktreeService', () => ({
 }));
 
 import { databaseService as db } from '@main/db';
-import { accountsService, homeAt, homeOf } from '@main/services/claude';
+import { DEFAULT_HOME, accountsService, homeAt, homeOf } from '@main/services/claude';
 import { readLevel } from '@main/services/levels';
 import { memoryWatcher } from '@main/services/memory';
 import { startHomeOf, supervisorService, taskSessionService } from '@main/services/session';
@@ -432,6 +432,34 @@ describe("a conversation in an account's folder that can't be read", () => {
     fs.renameSync(work.dir, `${work.dir}-away`);
     await expect(taskSessionService.start(task.id)).rejects.toThrow(/account Work/);
     fs.renameSync(`${work.dir}-away`, work.dir);
+  });
+
+  it('is held up by no other folder than its own', async () => {
+    const main = await running('main');
+    say(main.id);
+    const task = await create('a');
+    const copy = await create('b', { parentTaskId: main.id, copyConversation: true });
+    const other = path.join(own(), 'projects', 'another');
+    fs.mkdirSync(other, { recursive: true });
+    fs.chmodSync(other, 0o000);
+    try {
+      for (const [{ id, path: cwd }, written] of [
+        [task, 'aaaa1111-s'],
+        [copy, 'bbbb1111-s'],
+      ] as const) {
+        const dir = DEFAULT_HOME.projectDir(cwd);
+        fs.mkdirSync(dir, { recursive: true });
+        fs.writeFileSync(path.join(dir, `${written}.jsonl`), '{}\n');
+        spend(id, written);
+        for (const session of [written, `${id}-unwritten`]) {
+          db.noteTaskSession(id, session, path.join(dir, `${session}.jsonl`));
+        }
+        await taskSessionService.start(id);
+        expect(lastStart()?.resumed).toBe(written);
+      }
+    } finally {
+      fs.chmodSync(other, 0o700);
+    }
   });
 
   it('is told from one that is simply gone, and from an account no session has written in', async () => {
