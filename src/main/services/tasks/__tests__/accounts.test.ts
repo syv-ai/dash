@@ -2,8 +2,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { pinPlatform } from '@shared/__tests__/helpers/platform';
+import { pinPlatform, windowsLacks } from '@shared/__tests__/helpers/platform';
 import { removeDir } from '@shared/__tests__/helpers/removeDir';
+import { retryWhileHeld } from '@shared/whileHeld';
 
 /* Tasks on two accounts, by Dash's own database and sessions: only `claude` is a stand-in, which
    answers by the config folder in its environment, as Claude Code does. */
@@ -12,7 +13,7 @@ const m = vi.hoisted(() => ({
   userData: '',
   /** Holds every `claude --bg` while set. */
   gate: null as Promise<void> | null,
-  claude: (_dir: string, _args: string[], _cwd?: string): string => '',
+  claude: (_dir: string, _args: string[], _cwd?: string): string | Promise<string> => '',
 }));
 vi.mock('electron', () => ({
   app: {
@@ -38,7 +39,7 @@ vi.mock('@main/utils/cliExec', () => ({
     opts: { cwd?: string; env: Record<string, string> },
   ) => {
     if (args[0] === '--bg') await m.gate;
-    return { stdout: m.claude(opts.env.CLAUDE_CONFIG_DIR ?? '', args, opts.cwd), stderr: '' };
+    return { stdout: await m.claude(opts.env.CLAUDE_CONFIG_DIR ?? '', args, opts.cwd), stderr: '' };
   },
 }));
 vi.mock('@main/services/claude/claudeCli', async (importOriginal) => ({
@@ -89,7 +90,7 @@ function writeState(dir: string, jobId: string): void {
   fs.writeFileSync(path.join(dir, 'jobs', jobId, 'state.json'), JSON.stringify(state));
 }
 
-function claude(dir: string, args: string[], cwd = ''): string {
+function claude(dir: string, args: string[], cwd = ''): string | Promise<string> {
   const [verb = '', id = ''] = args;
   if (verb === '--bg') {
     const resumed = args.includes('--resume') ? args[args.indexOf('--resume') + 1]! : null;
@@ -114,7 +115,7 @@ function claude(dir: string, args: string[], cwd = ''): string {
   if (verb === 'stop') delete jobsIn(dir).get(id)?.pid;
   if (verb === 'rm') {
     jobsIn(dir).delete(id);
-    fs.rmSync(path.join(dir, 'jobs', id), { recursive: true, force: true });
+    return removeDir(path.join(dir, 'jobs', id)).then(() => '');
   }
   return '';
 }
@@ -295,42 +296,51 @@ describe('a task with a conversation', () => {
   });
 });
 
+/**
+ * Take the account's folder away, as with its disk, or bring it back. Windows
+ * moves no folder with a file open in it, and Dash may be reading one still.
+ */
+const takeAway = (dir: string) => retryWhileHeld(() => fs.promises.rename(dir, `${dir}-away`));
+const bringBack = (dir: string) => retryWhileHeld(() => fs.promises.rename(`${dir}-away`, dir));
+
+const noModes = windowsLacks('a folder its owner may not read');
+
 describe("a conversation in an account's folder that can't be read", () => {
   const away = {
-    'its transcripts unreadable': [
-      (projects: string) => fs.chmodSync(projects, 0o000),
-      (projects: string) => fs.chmodSync(projects, 0o700),
-    ],
-    'the folder gone, as with its disk': [
-      (projects: string) => fs.renameSync(path.dirname(projects), `${path.dirname(projects)}-away`),
-      (projects: string) => fs.renameSync(`${path.dirname(projects)}-away`, path.dirname(projects)),
-    ],
-  } as const;
+    'its transcripts unreadable': {
+      skip: noModes,
+      hide: async () => fs.chmodSync(path.join(work.dir, 'projects'), 0o000),
+      show: async () => fs.chmodSync(path.join(work.dir, 'projects'), 0o700),
+    },
+    'the folder gone, as with its disk': {
+      skip: false,
+      hide: () => takeAway(work.dir),
+      show: () => bringBack(work.dir),
+    },
+  };
 
-  it.each(Object.entries(away))(
-    'is neither moved off nor restarted: %s',
-    async (_, [hide, show]) => {
+  for (const [name, { skip, hide, show }] of Object.entries(away)) {
+    it.skipIf(skip)(`is neither moved off nor restarted: ${name}`, async () => {
       const task = await running('a', { account: work.id });
       say(task.id);
       const { sessionId, jobId } = db.getTask(task.id)!;
       spend(task.id, sessionId!);
-      const projects = path.join(work.dir, 'projects');
-      hide(projects);
+      await hide();
       try {
         const words = /can't read the folder of the account Work .*conversation is safe there/;
         await expect(chooseAccount(at(task.id), 'default')).rejects.toThrow(words);
         await expect(taskSessionService.restartAndStart(task.id)).rejects.toThrow(words);
         expect(startHomeOf(task.id).id).toBe(work.id);
       } finally {
-        show(projects);
+        await show();
       }
       expect(ownAccount(task.id)).toBe(work.id);
       expect(db.getTask(task.id)).toMatchObject({ sessionId, jobId });
       expect(jobsIn(work.dir).get(jobId!)?.pid).toBe(1);
       await taskSessionService.restartAndStart(task.id);
       expect(lastStart()).toEqual({ dir: work.dir, resumed: sessionId });
-    },
-  );
+    });
+  }
 
   it('is refused where `projects` is a link to a disk that is away', async () => {
     const task = await running('a', { account: work.id });
@@ -340,7 +350,7 @@ describe("a conversation in an account's folder that can't be read", () => {
     fs.symlinkSync(disk, projects, 'junction');
     say(task.id);
     spend(task.id, db.getTask(task.id)!.sessionId!);
-    fs.renameSync(disk, `${disk}-away`);
+    await takeAway(disk);
     await expect(chooseAccount(at(task.id), 'default')).rejects.toThrow(/can't read/);
     expect(isIn(task.id)).toBe(work.id);
   });
@@ -355,7 +365,7 @@ describe("a conversation in an account's folder that can't be read", () => {
       spend(task.id, sessionId!, tokens);
       if (which === 'one recorded') db.setTaskSession(task.id, { jobId: null, sessionId: null });
       jobsIn(work.dir).clear();
-      fs.renameSync(work.dir, `${work.dir}-away`);
+      await takeAway(work.dir);
       return { id: task.id, sessionId };
     };
 
@@ -363,7 +373,7 @@ describe("a conversation in an account's folder that can't be read", () => {
       const { id, sessionId } = await awayTask(100);
       await expect(taskSessionService.start(id)).rejects.toThrow(/conversation is safe there/);
       expect(started).toHaveLength(1);
-      fs.renameSync(`${work.dir}-away`, work.dir);
+      await bringBack(work.dir);
       await taskSessionService.start(id);
       expect(lastStart()).toEqual({ dir: work.dir, resumed: sessionId });
     });
@@ -381,7 +391,7 @@ describe("a conversation in an account's folder that can't be read", () => {
     });
   });
 
-  it.each([
+  it.skipIf(noModes).each([
     ['restarted', (id: string) => taskSessionService.restartAndStart(id), own],
     ['moved', (id: string) => chooseAccount(at(id), work.id), () => work.dir],
   ])('holds up no task that has none: it is %s', async (_, act, to) => {
@@ -425,12 +435,12 @@ describe("a conversation in an account's folder that can't be read", () => {
       spend(task.id, id);
     }
     db.setTaskSession(task.id, { jobId: null, sessionId: null });
-    fs.renameSync(work.dir, `${work.dir}-away`);
+    await takeAway(work.dir);
     await expect(taskSessionService.start(task.id)).rejects.toThrow(/account Work/);
-    fs.renameSync(`${work.dir}-away`, work.dir);
+    await bringBack(work.dir);
   });
 
-  it('is held up by no other folder than its own', async () => {
+  it.skipIf(noModes)('is held up by no other folder than its own', async () => {
     const main = await running('main');
     say(main.id);
     const task = await create('a');
@@ -584,6 +594,18 @@ describe('a session that /clear or /resume took on to another conversation', () 
     await taskSessionService.start(task.id);
     expect(isIn(task.id)).toBe('default');
   });
+});
+
+it('starts, restarts and wakes a first task where Claude Code has never run', async () => {
+  const task = await create('a');
+  expect(fs.existsSync(own())).toBe(false);
+  await taskSessionService.start(task.id);
+  await taskSessionService.restartAndStart(task.id);
+  const { jobId } = db.getTask(task.id)!;
+  await taskSessionService.stop(task.id, 'manual');
+  await taskSessionService.start(task.id);
+  expect(started).toEqual(Array(2).fill({ dir: own(), resumed: null }));
+  expect(db.getTask(task.id)!.jobId).toBe(jobId);
 });
 
 describe('a session nobody wrote to', () => {
