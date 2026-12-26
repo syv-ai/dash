@@ -2,6 +2,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { tags } from '@renderer/ui/__tests__/helpers/markup';
+import { ClipboardWriteProvider } from '../CopyButton';
 import { Markdown } from '../Markdown';
 
 // Text written by anyone (an issue's comment) reaches the lexer: what it
@@ -49,5 +50,21 @@ describe('Markdown', () => {
     const text = `<div>${open}<!--${open}`;
     expect(tags(element(text)).map((t) => t.name)).toEqual(['div', 'p']);
     expect(html(text)).toContain(`>${escaped(`${open}<!--${open}`.trim())}</p>`);
+  });
+
+  it('shows the same code while it grows as once it is whole, blank lines too', () => {
+    const code = Array.from({ length: 90 }, (_, i) => (i % 40 === 39 ? '' : `line ${i}`)).join(
+      '\n',
+    );
+    const shown = (isGrowing: boolean) =>
+      renderToStaticMarkup(
+        createElement(
+          ClipboardWriteProvider,
+          { value: () => Promise.resolve() },
+          createElement(Markdown, { text: `Here:\n\n\`\`\`\n${code}`, isGrowing }),
+        ),
+      );
+    expect(shown(true)).toContain(code);
+    expect(shown(true)).toBe(shown(false));
   });
 });

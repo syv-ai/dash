@@ -1,12 +1,12 @@
 import { z } from 'zod';
 import { callTitle, shellCommand } from '@shared/callTitle';
-import type {
-  CallOutcome,
-  ConversationBlock,
-  ConversationEntry,
-  CutText,
-  FilePatch,
-  ToolInput,
+import {
+  cutText,
+  type CallOutcome,
+  type ConversationBlock,
+  type ConversationEntry,
+  type FilePatch,
+  type ToolInput,
 } from '@shared/conversation';
 
 /*
@@ -15,14 +15,7 @@ import type {
  * type is reported where the token totals read the same file (`jsonlParser`).
  */
 
-/** The most of one text the window gets: a tool can print megabytes. */
-const TEXT_LIMIT = 20_000;
 const PATCH_LINES = 400;
-
-const cutText = (text: string): CutText => ({
-  text: text.slice(0, TEXT_LIMIT),
-  cut: Math.max(0, text.length - TEXT_LIMIT),
-});
 
 const blockSchema = z.looseObject({ type: z.string() });
 const contentSchema = z.union([z.string(), z.array(blockSchema)]);

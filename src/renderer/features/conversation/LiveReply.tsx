@@ -41,5 +41,13 @@ const LiveRow = memo(function LiveRow({ block, taskId, cwd, isLive }: LiveRowPro
   const row = rowOf(block);
   if (!row) return null;
   // A call that is still being written runs, whatever the session's screen says yet.
-  return <ConversationRowView row={row} taskId={taskId} cwd={cwd} isLive={isLive || !block.row} />;
+  return (
+    <ConversationRowView
+      row={row}
+      taskId={taskId}
+      cwd={cwd}
+      isLive={isLive || !block.row}
+      isGrowing
+    />
+  );
 });

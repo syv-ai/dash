@@ -4,7 +4,7 @@
  */
 import { create } from 'zustand';
 import { callTitle, shellCommand, textArgumentsSoFar } from '@shared/callTitle';
-import type { ConversationRow } from '@shared/conversation';
+import { cutText, type ConversationRow } from '@shared/conversation';
 import { NOTHING_LIVE, takeUpdate, type Live, type LiveBlock, type LiveUpdate } from '@shared/live';
 
 export const useLive = create<Readonly<Record<string, Live>>>(() => ({}));
@@ -32,7 +32,7 @@ export const isThinking = ({ blocks }: Live): boolean => blocks.at(-1)?.kind ===
 export function rowOf({ id, kind, name, callId, text }: LiveBlock): ConversationRow | null {
   const row = { id: `live:${id}:${text.length}`, at: Date.now() };
   if (kind === 'text') {
-    return text.trim() ? { ...row, kind: 'claude', text: { text, cut: 0 } } : null;
+    return text.trim() ? { ...row, kind: 'claude', text: cutText(text) } : null;
   }
   if (kind !== 'tool') return null;
   const given = textArgumentsSoFar(text);
@@ -44,8 +44,8 @@ export function rowOf({ id, kind, name, callId, text }: LiveBlock): Conversation
     name: name ?? '',
     input: {
       title: callTitle(given),
-      command: command === undefined ? null : { text: command, cut: 0 },
-      text: { text: '', cut: 0 },
+      command: command === undefined ? null : cutText(command),
+      text: cutText(''),
     },
     result: null,
     isOver: false,

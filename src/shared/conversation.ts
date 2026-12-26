@@ -10,6 +10,14 @@ export interface CutText {
   cut: number;
 }
 
+/** The most of one text the window gets: a tool can print megabytes. */
+const TEXT_LIMIT = 20_000;
+
+export const cutText = (text: string): CutText => ({
+  text: text.slice(0, TEXT_LIMIT),
+  cut: Math.max(0, text.length - TEXT_LIMIT),
+});
+
 /** What a call changed in one file. */
 export interface FilePatch {
   /** Null where the call is the edit itself, so its title names the file. */

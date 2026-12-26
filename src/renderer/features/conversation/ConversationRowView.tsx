@@ -40,11 +40,13 @@ interface RowProps {
   cwd: string;
   /** Claude is in a turn, so a call with no result yet may still run. */
   isLive: boolean;
+  /** Claude is still writing it. */
+  isGrowing?: boolean;
 }
 
 /** One row. An entry never changes once written; a tool's row only gains its result, or ends without one. */
 export const ConversationRowView = memo(
-  function ConversationRowView({ row, taskId, cwd, isLive }: RowProps) {
+  function ConversationRowView({ row, taskId, cwd, isLive, isGrowing }: RowProps) {
     switch (row.kind) {
       case 'you':
         return <You row={row} taskId={taskId} />;
@@ -52,7 +54,7 @@ export const ConversationRowView = memo(
         return (
           <Message row={row} taskId={taskId}>
             <div className="type-prose">
-              <Markdown text={row.text.text} size="prose" />
+              <Markdown text={row.text.text} size="prose" isGrowing={isGrowing} />
               <Cut text={row.text} />
             </div>
           </Message>
