@@ -156,7 +156,7 @@ Not added: onboarding steps (Dash has no onboarding flow; the new-project wizard
 | `left_processes_found` | the first sample of a day that shows a process a task left running on its own (`SystemHealthService`)                                                                          | `count` (processes) and `tasks` (count buckets), `oldest` (`lt_1h`, `1h_4h`, `4h_1d`, `1d_7d`, `gt_7d`)                                                                                                                                    |
 | `left_process_stopped` | Stop beside a process in the health popover (`SystemHealthService`)                                                                                                            | `found` (`under_session`, `by_tag`: it ran on its own), `task_state` (`running`, `asleep`, `archived`, `deleted`), `outcome` (`stopped`, `already_ended`, `failed`: refused, or something went on)                                         |
 
-`left_processes_found` counts what a person is shown of the processes that run on their own: ten minutes old, with no session above them, whatever the task (running, asleep, archived or deleted). A day without one sends nothing.
+`left_processes_found` counts what a person is shown of the processes that run on their own: started ten minutes ago or more (not: on their own for that long), with no session above them now, whatever the task (running, asleep, archived or deleted). A running task's session may still be using one: a session restarted in place goes on waiting for its background commands. A day without one sends nothing.
 
 Before 0.29.0, `memory_warning_acted` has no `source` (treat a missing one as `warning`) and its `task_count` is a raw number, not a bucket.
 

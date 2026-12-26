@@ -16,10 +16,9 @@ Lengths count the text as shown, without inline code's backticks. `releaseNotes.
 - **Settings:** the orchestrator and outside agents have their own page; Stop sessions on quit moved to Performance.
 - **dashctl:** Tasks you create may now ask questions; pass `--deny-instead-of-prompting` if nobody watches.
 - **Tasks:** A task's first prompt is no longer lost when its session fails to start or Dash quits first.
-- **System health:** its popover also shows what a task left running on its own, ten minutes on. Not on Windows.
+- **System health:** its popover also shows what a task left running, once ten minutes old (not on Windows).
 - **Sessions:** each idle session restarts once after this update, its conversation kept. Nothing to do.
 - **System health:** Stop ends what a task left running on its own, once you confirm it.
 - **Tasks:** archiving or deleting a task also names what it had left running on its own.
 - **System health:** a process left running shows the ports it listens on, in the popover and in `dashctl`.
-- **Usage:** the Session circle's tooltip says in two sentences how full the context is, and of what.
 - **Usage:** the Session circle's tooltip says how full the context is, and of what.

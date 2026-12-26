@@ -2,6 +2,7 @@
  *  it didn't start itself, so every doubt here means it signals nothing. */
 import { caught } from '@shared/caught';
 import { listProcessesToSignal } from './processListing';
+import { programOf } from './program';
 import {
   childrenFirst,
   inSameSession,
@@ -11,6 +12,7 @@ import {
   type ProcRow,
 } from './processTree';
 import { isClaudesOwn, type ProcessOwnership } from './taskOwnership';
+import { childIndex, descend } from './treeWalk';
 
 /** What a process asked to end gets before it is killed, as a terminal's does (`gracefulKillProc`). */
 const TERM_GRACE_MS = 3_000;
@@ -49,6 +51,13 @@ async function outlasting(
   }
 }
 
+/** The installed apps among `pids`, with what is under them. */
+function inApps(rows: readonly ProcRow[], pids: ReadonlySet<number>): ReadonlySet<number> {
+  const held = rows.filter((r) => pids.has(r.pid));
+  const apps = held.filter((r) => programOf(r.command).isApp).map((r) => r.pid);
+  return descend(childIndex(held), apps);
+}
+
 /** What to end, and what tells whose a process is, in any listing. */
 export interface Ending {
   /** The listing the rest was read from, just made. */
@@ -69,33 +78,44 @@ export interface Ending {
 }
 
 /** SIGTERM, then SIGKILL to those still there after the grace and to what is under them by then.
- *  Returns what runs even so, what was signalled, what the second listing shows running apart from
- *  it, and the last listing. */
+ *  An app that ran on its own is only asked: it may be waiting for the person to save their work.
+ *  Returns what runs even so, of those the apps apart (`open`), what was signalled, what the
+ *  second listing shows running apart from it, and the last listing. */
 async function endTargets({ rows, targets, sessionPid, ownershipOf }: Ending): Promise<{
   stuck: ProcRow[];
+  open: ProcRow[];
   signalled: ProcRow[];
   apart: ProcRow[];
   now: readonly ProcRow[];
 }> {
-  if (targets.size === 0) return { stuck: [], signalled: [], apart: [], now: rows };
+  if (targets.size === 0) return { stuck: [], open: [], signalled: [], apart: [], now: rows };
   const asked = childrenFirst(rows, targets);
   signalAll(asked, 'SIGTERM');
   const grace = await outlasting(asked, TERM_GRACE_MS);
   if (grace.left.length === 0) {
-    return { stuck: [], signalled: asked, apart: [], now: grace.rows };
+    return { stuck: [], open: [], signalled: asked, apart: [], now: grace.rows };
   }
   const ownership = ownershipOf(grace.rows);
   const stubborn = ownership.endable(
     inSameSession(asked, grace.left).map((r) => r.pid),
     sessionPid,
   );
-  const killed = childrenFirst(grace.rows, stubborn);
+  // By both listings: one an app had started stands alone once the app has quit.
+  const spared =
+    sessionPid === null
+      ? new Set([...inApps(rows, targets), ...inApps(grace.rows, stubborn)])
+      : new Set<number>();
+  const killed = childrenFirst(grace.rows, stubborn).filter((r) => !spared.has(r.pid));
   signalAll(killed, 'SIGKILL');
-  const watched = [...killed, ...grace.left.filter((r) => !stubborn.has(r.pid))];
+  const watched = [
+    ...killed,
+    ...grace.left.filter((r) => !stubborn.has(r.pid) || spared.has(r.pid)),
+  ];
   const end = await outlasting(watched, KILL_GRACE_MS);
   const apart = ownership.leftApart(stubborn);
   return {
-    stuck: end.left,
+    stuck: end.left.filter((r) => !spared.has(r.pid)),
+    open: end.left.filter((r) => spared.has(r.pid)),
     signalled: [...asked, ...killed],
     apart: grace.rows.filter((r) => apart.has(r.pid)),
     now: end.rows,
@@ -103,14 +123,14 @@ async function endTargets({ rows, targets, sessionPid, ownershipOf }: Ending): P
 }
 
 /** Ends `targets`, each process before its parent. Returns those that run even then, with what
- *  the task's processes started since and left to pid 1, where Dash can't reach it; and, of what
- *  the task started and Dash doesn't end, the topmost of each branch that goes on. Throws when it
- *  can't list them. */
+ *  the task's processes started since and left to pid 1, where Dash can't reach it; the topmost of
+ *  the apps that were asked to quit and haven't (`open`); and, of what the task started and Dash
+ *  doesn't end, the topmost of each branch that goes on. Throws when it can't list them. */
 export async function endProcesses(
   ending: Ending,
-): Promise<{ failed: ProcRow[]; apart: ProcRow[] }> {
+): Promise<{ failed: ProcRow[]; open: ProcRow[]; apart: ProcRow[] }> {
   const { rows, targets, ownershipOf, earlier } = ending;
-  const { stuck, signalled, apart, now } = await endTargets(ending);
+  const { stuck, open, signalled, apart, now } = await endTargets(ending);
   /** Without what is, or runs, one of Claude Code's sessions, by `listing`. */
   const tellable = (listing: readonly ProcRow[], some: readonly ProcRow[]): ProcRow[] => {
     const told = ownershipOf(listing).leftApart(
@@ -131,12 +151,12 @@ export async function endProcesses(
   const candidates = new Map(
     [...rows.filter((r) => before.has(r.pid)), ...apart, ...orphans(now)].map((r) => [r.pid, r]),
   );
-  if (candidates.size === 0) return { failed: stuck, apart: [] };
+  if (candidates.size === 0) return { failed: stuck, open: topmost(open), apart: [] };
   // Many end by themselves, as a clean-up does.
   const outlived = await outlasting([...candidates.values()], APART_GRACE_MS);
   const failed = [...stuck, ...orphans(outlived.rows)];
   const said = new Set(failed.map((r) => r.pid));
   // Asked again: a session may have started under one since.
   const left = tellable(outlived.rows, outlived.left).filter((r) => !said.has(r.pid));
-  return { failed, apart: topmost(left) };
+  return { failed, open: topmost(stillRunning(open, outlived.rows)), apart: topmost(left) };
 }

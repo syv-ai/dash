@@ -1,9 +1,12 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import type { Task } from '@shared/types';
 import type { DispatchCall } from '../SupervisorService';
+import { taskTag } from '@main/utils/taskTag';
+import { app } from './helpers/electronApp';
 
 // No windows under test (utils/__mocks__/broadcast.ts).
 vi.mock('@main/utils/broadcast');
+vi.mock('electron', () => import('./helpers/electronApp'));
 
 const sup = vi.hoisted(() => {
   class DispatchError extends Error {
@@ -589,6 +592,7 @@ describe('startTaskSession', () => {
             WEB_PORT: '3001',
             DASH_CALLER: 'task:t1',
             DASH_TOKEN: 'tok',
+            DASH_TASK: taskTag(app.getPath(), 't1'),
           },
           // The hooks that report the session, beside dashctl's own.
           hooks: {
