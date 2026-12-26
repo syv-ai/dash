@@ -4,6 +4,8 @@ import {
   readConversation,
   watchConversation,
 } from '@main/services/conversation';
+import { listSessionNames } from '@main/services/claude';
+import { pluginDirsOf } from '@shared/pluginDirs';
 import { sendTo } from '@main/utils/broadcast';
 import { implement } from './implement';
 import { knownTask } from './known';
@@ -29,6 +31,10 @@ export const conversationWatch: WatchTopicDef<'conversation'> = {
 export function registerConversationIpc(): void {
   implement(conversationContract, {
     'conversation:read': (_event, { taskId, range }) => readConversation(knownTask(taskId), range),
+    'conversation:names': (_event, { taskId }) => {
+      const task = knownTask(taskId);
+      return listSessionNames(task.path, pluginDirsOf(task.extraArgs));
+    },
     'conversation:reopen': (_event, { taskId }) => conversationService.reopen(taskId),
     'conversation:send': (_event, { taskId, text }) => conversationService.send(taskId, text),
     'conversation:act': (_event, { taskId, rev, action }) =>

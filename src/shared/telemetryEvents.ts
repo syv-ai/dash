@@ -24,6 +24,7 @@ export const RENDERER_EVENTS = {
     level: z.enum(['task', 'project', 'app']),
   }),
   memory_opened: z.strictObject({ surface: z.enum(['task', 'project', 'new_button']) }),
+  conversation_name_picked: z.strictObject({ kind: z.enum(['command', 'file', 'agent']) }),
   pr_opened: z.strictObject({ provider }),
   branch_merged: z.strictObject({ provider }),
   memory_warning_acted: z.strictObject({

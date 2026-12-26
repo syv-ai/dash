@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import type { SlashCommand } from '@shared/slashCommands';
-import { SLASH, slashCommandAt } from '../slashCommandQuery';
+import { SLASH, slashCommandAt } from '../slashCommands';
 
 const cmd = (name: string): SlashCommand => ({ name, description: '', source: 'project' });
 
@@ -29,6 +29,24 @@ describe('SLASH', () => {
   it('lists the commands matching the query by name, prefix matches first', () => {
     const all = ['tools:deploy', 'deploy', 'review'].map(cmd);
     expect(SLASH.filter(all, 'dep').map(SLASH.value)).toEqual(['deploy', 'tools:deploy']);
+  });
+
+  it('finds one by a word within its name, or another name, whatever parts the words', () => {
+    const all = [
+      cmd('add-dir'),
+      cmd('padding'),
+      { ...cmd('usage'), aliases: ['cost'] },
+      cmd('code-review'),
+    ];
+    const found = (query: string) => SLASH.filter(all, query).map(SLASH.value);
+    expect(found('dir')).toEqual(['add-dir']);
+    expect(found('adddir')).toEqual(['add-dir']);
+    expect(found('co')).toEqual(['code-review', 'usage']);
+    expect(found('nosuch')).toEqual([]);
+    expect(SLASH.filter([cmd('ship'), cmd('ship-it')], 'ship-').map(SLASH.value)).toEqual([
+      'ship-it',
+      'ship',
+    ]);
   });
 
   it('replaces the whole name the caret is in, plugin colon included, with /name and a space', () => {

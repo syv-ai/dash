@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import type { ConversationPage } from '../../conversation';
 import type { PanelAction } from '../../dock';
+import type { SessionNames } from '../../slashCommands';
 import { invoke, returns, type DomainContract } from './define';
 
 const besideSchema = { sessionId: z.string(), offset: z.number().int().nonnegative() };
@@ -40,6 +41,8 @@ export const conversationContract = {
     ],
     returns<ConversationPage | null>(),
   ),
+  /** What `/` and `@` can name in the message box, but for files (`editor:listRepoFiles`). */
+  'conversation:names': invoke([z.object({ taskId })], returns<SessionNames>()),
   /** Attach again, after its session stopped or its client went. */
   'conversation:reopen': invoke([z.object({ taskId })]),
   /** Send a message; mid-turn Claude Code queues it. */

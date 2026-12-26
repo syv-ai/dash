@@ -92,6 +92,9 @@ describe('transcriptEntry', () => {
     expect(
       user('<command-name>/model</command-name>\n<command-args>opus</command-args>'),
     ).toMatchObject([{ text: whole('/model opus') }]);
+    expect(
+      user('look:\n\n<pasted_content id="7f97">\nrow 1\nrow 2\n</pasted_content id="7f97">\n'),
+    ).toMatchObject([{ text: whole('look:\nrow 1\nrow 2') }]);
     expect(user('<bash-input>ls</bash-input>')).toMatchObject([{ text: whole('! ls') }]);
     expect(user('<bash-stdout>a.js</bash-stdout><bash-stderr></bash-stderr>')).toEqual([
       { kind: 'output', text: whole('a.js') },

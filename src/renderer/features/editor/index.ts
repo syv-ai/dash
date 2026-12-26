@@ -12,7 +12,7 @@ export { editorModule } from './module';
 export { onBuffer } from './buffers';
 export { openFileAt, openTabAt, showEditor } from './openFileAt';
 export { selectionLines } from './selectionLines';
-export { repoListing, repoListingKey } from './data/viewResources';
+export { repoListingKey } from './data/viewResources';
 export { openFileLink } from './openFileLink';
 export { pendingShow, putShownOnScreen } from './showFile';
 export { activePath, showsPreview } from './tabs/editorLayout';

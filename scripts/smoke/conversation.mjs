@@ -93,12 +93,59 @@ const boxIsEmpty = ({ within }) =>
 const dockWords = () =>
   JSON.stringify(document.querySelector('[data-pane=agent]')?.innerText.slice(-400));
 
+/** The box's text, and how far the conversation is from its end. */
+const boxState = () => {
+  const pane = document.querySelector('[aria-label=Conversation]');
+  return {
+    text: document.querySelector('textarea[aria-label="Message to Claude"]')?.value,
+    fromEnd: Math.round(pane.scrollHeight - pane.scrollTop - pane.clientHeight),
+  };
+};
+
+/** `/` and `@` list what they can name, keys complete it, and the conversation stays where it is meanwhile. */
+async function completionChecks({ send, within, inPage, check }) {
+  const press = async (key, windowsVirtualKeyCode) => {
+    const stroke = { key, code: key, windowsVirtualKeyCode };
+    await send('Input.dispatchKeyEvent', { type: 'rawKeyDown', ...stroke });
+    await send('Input.dispatchKeyEvent', { type: 'keyUp', ...stroke });
+  };
+  const listed = (name) =>
+    within(
+      ATTACH_MS,
+      (want) =>
+        !!document.querySelector('[role=option][aria-selected=true]')?.innerText.startsWith(want),
+      name,
+    );
+  // An earlier check left it scrolled up.
+  await inPage(async () => {
+    const pane = document.querySelector('[aria-label=Conversation]');
+    pane.scrollTop = pane.scrollHeight;
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  });
+  await send('Input.insertText', { text: '/permis' });
+  check(await listed('/permissions'), 'a / lists the commands it starts');
+  const { fromEnd } = await inPage(boxState);
+  check(fromEnd < 2, `typing leaves the conversation at its end (${fromEnd} px off)`);
+  await press('Tab', 9);
+  const { text } = await inPage(boxState);
+  check(text === '/permissions ', `Tab completes it (${JSON.stringify(text)})`);
+  for (let i = 0; i < text.length; i++) await press('Backspace', 8);
+  await send('Input.insertText', { text: 'see @READM' });
+  check(await listed('README.md'), "an @ lists the folder's files");
+  await press('Escape', 27);
+  const closed = await within(ATTACH_MS, () => !document.querySelector('[role=option]'));
+  const kept = (await inPage(boxState)).text;
+  check(closed && kept === 'see @READM', 'Escape closes the list and keeps the text');
+  for (let i = 0; i < kept.length; i++) await press('Backspace', 8);
+}
+
 async function dockChecks(ctx) {
   const { inPage, within, check } = ctx;
   if (!check(await say(ctx, 'hello there'), 'the message box stands under the conversation')) {
     return;
   }
   check(await boxIsEmpty(ctx), 'a message sent leaves the box');
+  await completionChecks(ctx);
 
   await say(ctx, 'please run the tests');
   const asked = await within(ATTACH_MS, () => {
@@ -111,7 +158,7 @@ async function dockChecks(ctx) {
   const left = back ? '' : await inPage(dockWords);
   check(back, `once answered the box is back${left && ` (it shows ${left})`}`);
 
-  await say(ctx, '/list');
+  await say(ctx, '/things');
   const marked = () =>
     document.querySelector('[aria-label="What Claude Code shows"] .bg-select')?.innerText.trim();
   await within(ATTACH_MS, () => !!document.querySelector('[aria-label="What Claude Code shows"]'));

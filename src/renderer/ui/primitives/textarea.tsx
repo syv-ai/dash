@@ -9,13 +9,18 @@ export interface AutoGrow {
   maxRows?: number;
 }
 
+const bare =
+  'w-full min-w-0 bg-transparent leading-relaxed text-ink outline-none placeholder:text-ink-3';
+
 const variants = {
   /** A filled field, styled as `Input`. */
   field: cn(fieldBase, 'py-1.5'),
   /** A field for code (a script, command arguments): mono. */
   code: cn(fieldBase, 'py-1.5 font-mono'),
   /** Bare text on its surface (a popover's comment draft): no fill, no ring. */
-  bare: 'w-full min-w-0 bg-transparent text-base leading-relaxed text-ink outline-none placeholder:text-ink-3',
+  bare: cn(bare, 'text-base'),
+  /** `bare`, at the size of the conversation it is written into (`type-prose`). */
+  prose: cn(bare, 'text-md'),
 };
 
 interface TextareaProps extends React.ComponentProps<'textarea'> {
@@ -29,6 +34,7 @@ const paddingY: Record<keyof typeof variants, string> = {
   field: PADDED,
   code: PADDED,
   bare: '0px',
+  prose: '0px',
 };
 
 /**

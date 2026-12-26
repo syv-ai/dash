@@ -8,8 +8,9 @@ import {
   suggestionState,
 } from '../useSuggestionField';
 
-const key = (name: string, mod: Partial<{ metaKey: boolean }> = {}) => ({
+const key = (name: string, mod: Partial<{ metaKey: boolean; shiftKey: boolean }> = {}) => ({
   key: name,
+  shiftKey: false,
   metaKey: false,
   ctrlKey: false,
   altKey: false,
@@ -38,6 +39,8 @@ describe('suggestionState', () => {
   it('a highlight from another query is not this one’s', () => {
     const memory = pointTo(FRESH_SUGGESTIONS, at(0), 2);
     expect(suggestionState({ query: at(7), count: 3, memory }).active).toBe(0);
+    const typedOn = { start: 0, query: 'm' };
+    expect(suggestionState({ query: typedOn, count: 3, memory }).active).toBe(0);
   });
 
   it('once no query is typed, the next starts at the top, where the last one sat', () => {
@@ -89,6 +92,7 @@ describe('suggestionKey', () => {
   it('closed, or with a modifier, the key is the field’s', () => {
     expect(suggestionKey(key('Escape'), { ...open, open: false })).toBeNull();
     expect(suggestionKey(key('Enter', { metaKey: true }), open)).toBeNull();
+    expect(suggestionKey(key('Tab', { shiftKey: true }), open)).toBeNull();
     expect(suggestionKey(key('a'), open)).toBeNull();
   });
 });

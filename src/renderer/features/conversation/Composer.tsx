@@ -1,23 +1,32 @@
+import { useCallback, useRef } from 'react';
 import { ArrowUp, Square } from 'lucide-react';
-import { Button, Textarea } from '@renderer/ui/primitives';
+import { Button, SuggestionMenu, Textarea } from '@renderer/ui/primitives';
 import { IconButton } from '@renderer/ui/components';
 import { cycleMode, interrupt, sendDraft, setDraft, useDocks } from './dockStore';
 import { TAKES_KEYS } from './dockFocus';
+import { useCompletion } from './useCompletion';
 
 interface ComposerProps {
   taskId: string;
+  /** The task's folder, whose files `@` lists. */
+  cwd: string;
   busy: boolean;
   /** The permission mode, as Claude Code words it. */
   mode: string | null;
 }
 
-/** The message box. Enter sends, Shift+Enter starts a line, Escape stops the turn. */
-export function Composer({ taskId, busy, mode }: ComposerProps) {
+/** The message box. Enter sends, Shift+Enter starts a line, Escape stops the turn; an open `/` or `@` list has them first. */
+export function Composer({ taskId, cwd, busy, mode }: ComposerProps) {
   const draft = useDocks((s) => s.drafts[taskId] ?? '');
 
-  const onKeyDown = (e: React.KeyboardEvent) => {
+  const field = useRef<HTMLTextAreaElement>(null);
+  const setText = useCallback((text: string) => setDraft(taskId, text), [taskId]);
+  const completion = useCompletion({ field, taskId, cwd, text: draft, setText });
+
+  const onKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
     // An Enter that ends a composition is the input method's.
     if (e.nativeEvent.isComposing) return;
+    if (completion.onKeyDown(e)) return;
     if (e.key === 'Enter' && !e.shiftKey && !e.altKey) {
       e.preventDefault();
       void sendDraft(taskId);
@@ -32,18 +41,23 @@ export function Composer({ taskId, busy, mode }: ComposerProps) {
 
   return (
     <div className="mx-4 mb-4 flex flex-col gap-2 rounded-xl border border-line bg-raised px-3 py-2.5">
-      <Textarea
-        {...TAKES_KEYS}
-        variant="bare"
-        autoGrow={{ minRows: 1, maxRows: 12 }}
-        aria-label="Message to Claude"
-        placeholder={
-          busy ? 'Message Claude; it is queued until the turn takes it' : 'Message Claude'
-        }
-        value={draft}
-        onChange={(e) => setDraft(taskId, e.target.value)}
-        onKeyDown={onKeyDown}
-      />
+      <SuggestionMenu {...completion.menu} side="top" size="field">
+        <Textarea
+          {...TAKES_KEYS}
+          ref={field}
+          variant="prose"
+          autoGrow={{ minRows: 1, maxRows: 12 }}
+          aria-label="Message to Claude"
+          placeholder={
+            busy ? 'Message Claude; it is queued until the turn takes it' : 'Message Claude'
+          }
+          value={draft}
+          onChange={completion.onChange}
+          onSelect={completion.onSelect}
+          onKeyDown={onKeyDown}
+          data-owns-escape={completion.menu.open}
+        />
+      </SuggestionMenu>
       <div className="flex items-center gap-1">
         {mode && (
           <Button variant="ghost" size="xs" onClick={() => void cycleMode(taskId)}>

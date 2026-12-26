@@ -78,7 +78,9 @@ from `LIST_KEYS` beside `treeKey`, whose test checks each listed key acts.
 - A session shown as a conversation keeps the agent terminal's place and chord.
   In its message box Enter sends, Shift+Enter starts a line, Escape stops the
   turn while one runs, and Shift+Tab goes to the next permission mode, as in
-  Claude Code. What Claude Code asks takes the box's place and the keyboard
+  Claude Code. An open `/` or `@` list has ↑↓, Tab, Enter and Escape first
+  (`useSuggestionField`): Tab or Enter completes the name, and Enter on one typed
+  out in full sends. What Claude Code asks takes the box's place and the keyboard
   with it (`KeyArea`): an option's key picks it, Escape cancels (in the note it
   goes back to the options first), and a list or an unknown panel has a field
   that passes on the arrows, Enter, Space, ⌫ and Escape while it is empty and

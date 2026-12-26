@@ -6,7 +6,7 @@ import type { DiffComment } from '@shared/diffComments';
 import type { FileChange, GitStatus } from '@shared/git';
 import type { PrRef, PrReview } from '@shared/pr';
 import type { RepoListing } from '@shared/editor';
-import { absolutePath, isOutsideWorktree, onTreeChanged } from '@renderer/features/files';
+import { absolutePath, isOutsideWorktree, repoListing } from '@renderer/features/files';
 import {
   confirm,
   onSelect,
@@ -20,7 +20,7 @@ import { selectActiveTask, selectTaskByPath, useProjects } from '@renderer/state
 import { createSignal } from './binding/signal';
 import { addCloseGuard } from './closeGuard';
 import { readStoredView, writeStoredView } from './data/viewPersistence';
-import { commitFiles, commitFilesKey, repoListing, repoListingKey } from './data/viewResources';
+import { commitFiles, commitFilesKey, repoListingKey } from './data/viewResources';
 import { useEditors, type EditorTarget } from './editorsStore';
 import { selectLayout, useEditorTabs } from './editorTabsStore';
 import {
@@ -522,10 +522,6 @@ export const editorWorkspaceModule: StoreModule = {
       }),
     );
     add(subscribeDirty(reconcile));
-    // The working tree's listing follows the disk (while someone watches it).
-    add(
-      onTreeChanged((cwd) => repoListing.invalidate((key) => key.cwd === cwd && key.hash === null)),
-    );
     add(close);
   },
 };

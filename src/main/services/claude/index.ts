@@ -54,7 +54,7 @@ export { stripHostTerminalEnv } from './hostTerminalEnv';
 export { JobsWatcher, JOB_STATE_FILE } from './jobsWatcher';
 export { jobScratchDir } from './scratchpad';
 export { scratchpadWatcher } from './ScratchpadWatcher';
-export { listAgents, listSlashCommands } from './slashCommands';
+export { listAgents, listSessionNames, listSlashCommands } from './slashCommands';
 export { tokenStatsService } from './TokenStatsService';
 
 /** Stop the hook server, the watches and the token-stats recomputes (quit). */

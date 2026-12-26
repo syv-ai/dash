@@ -104,7 +104,7 @@ export function ConversationPane({ taskId, cwd }: { taskId: string; cwd: string 
         </div>
       </div>
       <div ref={dock} className="flex max-h-2/3 shrink-0 flex-col">
-        <Dock taskId={taskId} />
+        <Dock taskId={taskId} cwd={cwd} />
       </div>
     </div>
   );

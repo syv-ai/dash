@@ -215,6 +215,12 @@ function patchesOf(result: unknown): FilePatch[] {
 const tagged = (text: string, tag: string) =>
   new RegExp(`<${tag}>([\\s\\S]*?)</${tag}>`).exec(text)?.[1]?.trim();
 
+/** `text` without the tags Claude Code puts round a long paste, each on lines of its own. */
+const withoutPasteTags = (text: string) =>
+  text.includes('<pasted_content ')
+    ? text.replace(/\n{0,2}<\/?pasted_content id="\w+">\n?/g, '\n').replace(/^\n|\n$/g, '')
+    : text;
+
 /** A message to Claude: the person's, or one Dash, an agent or a background task sent. */
 function saidBlocks(
   content: Content,
@@ -241,7 +247,8 @@ function saidBlocks(
   if (printed !== null) return printed ? [{ kind: 'output', text: cutText(printed) }] : [];
   const images =
     typeof content === 'string' ? 0 : content.filter(({ type }) => type === 'image').length;
-  return text.trim() || images ? you(text, images) : [];
+  const said = withoutPasteTags(text);
+  return said.trim() || images ? you(said, images) : [];
 }
 
 const you = (text: string, images = 0): ConversationBlock[] => [

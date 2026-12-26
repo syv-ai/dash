@@ -7,6 +7,7 @@ import {
   commandFromFile,
   enabledPluginRoots,
   listAgents,
+  listSessionNames,
   parseFrontmatter,
 } from '../slashCommands';
 import { expectLinear } from '@main/utils/__tests__/helpers/linearTime';
@@ -96,11 +97,10 @@ describe('enabledPluginRoots', () => {
 
   it('takes enabled plugins with a user install or one for this project', () => {
     expect(
-      enabledPluginRoots(
-        installed,
-        { 'a@m': true, 'b@m': true, 'c@m': true, 'd@m': false },
+      enabledPluginRoots(installed, { 'a@m': true, 'b@m': true, 'c@m': true, 'd@m': false }, [
+        '/worktree',
         '/repo',
-      ),
+      ]),
     ).toEqual([
       ['a', '/c/a'],
       ['b', '/c/b'],
@@ -134,7 +134,7 @@ describe('agentFromFile', () => {
   });
 });
 
-describe('listAgents', () => {
+describe('what is on disk', () => {
   const env = {
     config: process.env.CLAUDE_CONFIG_DIR,
     plugins: process.env.CLAUDE_CODE_PLUGIN_CACHE_DIR,
@@ -202,5 +202,25 @@ describe('listAgents', () => {
     expect(await listAgents(repo, ['../teamwork', path.join(root, 'nameless')])).toEqual([
       { name: 'tw:lead', description: 'Leads', source: 'plugin' },
     ]);
+  });
+
+  it('names what a session can run and mention, Claude Code’s own too, a skill of the project’s replacing one', async () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'dash-names-'));
+    dirs.push(root);
+    process.env.CLAUDE_CONFIG_DIR = path.join(root, 'user');
+    process.env.CLAUDE_CODE_PLUGIN_CACHE_DIR = path.join(root, 'plugins');
+    const repo = path.join(root, 'repo');
+    write(path.join(repo, '.claude/skills/verify/SKILL.md'), agent('verify', 'Our own check'));
+    write(path.join(root, 'tw/.claude-plugin/plugin.json'), JSON.stringify({ name: 'tw' }));
+    write(path.join(root, 'tw/commands/ship.md'), '---\nargument-hint: <env>\n---\nShip it.');
+
+    const { commands, agents } = await listSessionNames(repo, ['../tw']);
+    const named = (name: string) => commands.filter((c) => c.name === name);
+    expect(named('verify')).toEqual([
+      { name: 'verify', description: 'Our own check', source: 'project' },
+    ]);
+    expect(named('tw:ship')).toMatchObject([{ argumentHint: '<env>', source: 'plugin' }]);
+    expect(named('model')).toMatchObject([{ argumentHint: '[model]', source: 'builtin' }]);
+    expect(agents).toContainEqual(expect.objectContaining({ name: 'Explore' }));
   });
 });

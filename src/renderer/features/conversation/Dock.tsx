@@ -10,7 +10,7 @@ import { PanelView } from './PanelView';
  * The foot of a conversation, the one place to talk to its session: the message
  * box, or what Claude Code asks in its place.
  */
-export function Dock({ taskId }: { taskId: string }) {
+export function Dock({ taskId, cwd }: { taskId: string; cwd: string }) {
   const dock = useDocks((s) => s.docks[taskId]);
   switch (dock?.kind) {
     case undefined:
@@ -41,7 +41,7 @@ export function Dock({ taskId }: { taskId: string }) {
       return (
         <>
           <Now taskId={taskId} busy={dock.busy} promptComing={dock.promptComing} />
-          <Composer taskId={taskId} busy={dock.busy} mode={dock.mode} />
+          <Composer taskId={taskId} cwd={cwd} busy={dock.busy} mode={dock.mode} />
         </>
       );
   }
