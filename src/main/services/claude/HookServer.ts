@@ -35,6 +35,7 @@ import {
 } from './hookPorts';
 import { answersReported, interruptsReported, type DashHookEndpoint } from './hookEndpoints';
 import type { ClaudeHome } from './claudePaths';
+import { accountsService } from './AccountsService';
 import { homeOf } from './homes';
 import { checkShape } from '@main/claudeContract/check';
 import { claudeVersionFor, noteTaskClaudeVersion } from '@main/claudeContract/claudeVersions';
@@ -256,8 +257,8 @@ class HookServerImpl {
         runningSubagentIds(payload),
         hookTurnId(payload),
       );
-      // A turn got through: the account isn't at its limit.
-      this.ports.usage.noteLimitOver();
+      // A turn got through: its account isn't at its limit.
+      this.ports.usage.noteLimitOver(ptyId);
       if (over) this.showDesktopNotification(ptyId);
       // A turn just ended, so the transcript has new usage to total.
       void tokenStatsService.recomputeForTask(ptyId);
@@ -279,7 +280,7 @@ class HookServerImpl {
       if (notificationType.startsWith('quota_')) this.logLimitEvent(ptyId, payload);
       // Before the task's own effect: clearing puts the limit's red tasks back.
       if (LIMIT_OVER_NOTIFICATIONS.has(notificationType as NotificationType)) {
-        this.ports.usage.noteLimitOver();
+        this.ports.usage.noteLimitOver(ptyId);
       }
       // These notifications come ~6 s into a wait, and only when the user
       // seems away: the state may already be set by the instant
@@ -327,7 +328,12 @@ class HookServerImpl {
     context: ({ ptyId, payload }) => {
       const line = contextUsageService.updateFromStatusLine(ptyId, payload);
       if (line && typeof payload.session_id === 'string') {
-        void this.ports.usage.noteLimits(ptyId, payload.session_id, line.rateLimits ?? {});
+        void this.ports.usage.noteLimits(
+          ptyId,
+          payload.session_id,
+          line.rateLimits ?? {},
+          line.cost?.totalApiDurationMs ?? 0,
+        );
       }
       scratchpadWatcher.note(ptyId, payload);
       // The one payload that names the session's Claude Code version.
@@ -451,14 +457,16 @@ class HookServerImpl {
     return this.findTask(ptyId)?.name || 'A task';
   }
 
-  /** The account hit a usage limit: a toast when Dash has focus, else a desktop notification. */
+  /** The task's account hit a usage limit: a toast when Dash has focus, else a desktop notification. */
   private notifyLimit(ptyId: string, hit: UsageLimitHit): void {
+    const { id } = homeOf(ptyId);
     // The renderer's locale, so the toast's clock reads as the usage ring's.
     const { title, body } = this.ports.usage.limitNotice(hit, Date.now(), {
       locale: app.getLocale(),
+      account: accountsService.isOnlyDefault() ? undefined : accountsService.nameOf(id),
     });
     if (isAppFocused()) {
-      toastRenderer({ kind: 'warning', title, description: body, key: 'usage-limit' });
+      toastRenderer({ kind: 'warning', title, description: body, key: `usage-limit:${id}` });
     } else {
       this.showDesktopNotification(ptyId, `${title}. ${body}`);
     }

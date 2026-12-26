@@ -1,8 +1,10 @@
 import { z } from 'zod';
+import { DEFAULT_ACCOUNT_ID } from '@shared/accounts';
 import {
   LIMIT_KEYS,
   sameReading,
   sameWindow,
+  type AccountReading,
   type AccountLimits,
   type RateLimitInfo,
   type RateLimits,
@@ -10,12 +12,16 @@ import {
 import type { ClaudeAccount } from '@main/services/claude';
 
 /*
- * The usage limits of each account: one reading per limit, which every session
- * on the account updates. Claude Code reports the limits its process last heard
- * from the API: none before the process's first reply (a resumed or woken
- * session included), then the same figures again and again while it is idle. It
- * keeps them as `/clear`, `/branch` or `/resume` gives it another session id. So
- * a report counts for what it says of its age:
+ * The usage limits of each login: one reading per limit, which every session
+ * signed in as it updates. An account of Dash is a folder, and who is signed in
+ * there can change: it shows the readings of the login it has now, so two
+ * accounts on one login show the same.
+ *
+ * Claude Code reports the limits its process last heard from the API: none before
+ * the process's first reply (a resumed or woken session included), then the same
+ * figures again and again while it is idle. It keeps them as `/clear`, `/branch`
+ * or `/resume` gives it another session id. So a report counts for what it says of
+ * its age:
  *
  * - The session's last figures, or its task's under another session id, say
  *   nothing new.
@@ -26,7 +32,7 @@ import type { ClaudeAccount } from '@main/services/claude';
  *   only when higher, or of a later window.
  *
  * A status line leaves out a limit the account doesn't have and one whose
- * window has ended alike. So an account keeps every limit it ever reported, each
+ * window has ended alike. So a login keeps every limit it ever reported, each
  * with the plan it was last reported under: another plan may not have it, so
  * once its window ends it shows only on that one.
  *
@@ -38,18 +44,18 @@ const limitsSchema = z.object({
   fiveHour: infoSchema.optional(),
   sevenDay: infoSchema.optional(),
 });
-/** An account's reading of a limit, and the plan it was last reported under; null where Claude Code named none. */
+/** A login's reading of a limit, and the plan it was last reported under; null where Claude Code named none. */
 const heldSchema = infoSchema.extend({ plan: z.string().nullable().default(null) });
 const accountSchema = z.object({
   fiveHour: heldSchema.optional(),
   sevenDay: heldSchema.optional(),
+  /** When a reply last brought them, epoch ms; null where it wasn't kept. */
+  heardAt: z.number().nullable().default(null),
 });
 const readingsSchema = z.object({
-  /** The account last heard from (`claudeAccount`), the one on show; null before the first. */
-  account: z.string().nullable(),
-  /** The plan that account is on; null where Claude Code names none. */
-  plan: z.string().nullable().default(null),
-  /** Each account's reading of each limit it has reported. */
+  /** Who is signed in to each account of Dash, by its id, as last read (`claudeAccount`). */
+  logins: z.record(z.string(), z.object({ key: z.string(), plan: z.string().nullable() })),
+  /** Each login's reading of each limit it has reported, by its key. */
   accounts: z.record(z.string(), accountSchema),
   /** The last figures each session reported, by Claude session id. */
   sessions: z.record(z.string(), limitsSchema),
@@ -57,7 +63,27 @@ const readingsSchema = z.object({
 
 export type LimitReadings = z.infer<typeof readingsSchema>;
 
-export const NO_READINGS: LimitReadings = { account: null, plan: null, accounts: {}, sessions: {} };
+/** The file of a Dash with one account: it names the login last heard from alone. */
+const oneAccountSchema = z
+  .object({
+    account: z.string().nullable(),
+    plan: z.string().nullable().default(null),
+    accounts: readingsSchema.shape.accounts,
+    sessions: readingsSchema.shape.sessions,
+  })
+  .transform(({ account, plan, accounts, sessions }): LimitReadings => {
+    const logins: LimitReadings['logins'] = account
+      ? { [DEFAULT_ACCOUNT_ID]: { key: account, plan } }
+      : {};
+    return { logins, accounts, sessions };
+  });
+
+export const NO_READINGS: LimitReadings = { logins: {}, accounts: {}, sessions: {} };
+
+/** The login an account's readings are filed under; one never read stands for itself. */
+export function loginOf(state: LimitReadings, accountId: string): ClaudeAccount {
+  return state.logins[accountId] ?? { key: `unread:${accountId}`, plan: null };
+}
 
 /** True while the window `info` describes is still running at `nowMs`. An
  *  unknown reset time (0) counts as running. */
@@ -84,7 +110,7 @@ export function hasNews(limits: RateLimits, last: RateLimits | undefined): boole
 }
 
 /**
- * The readings with a session's last figures noted, and no account's changed.
+ * The readings with a session's last figures noted, and no login's changed.
  * Only sessions with a window still running are kept, the last week's; one with
  * no reset time would never end, so it doesn't count.
  */
@@ -99,49 +125,75 @@ export function noteSession(
   return { ...state, sessions: Object.fromEntries(sessions) };
 }
 
-/** The readings after a report with news, for its session and its account. */
+/** The readings after a report with news, for its session and its login. */
 export function noteReport(
   state: LimitReadings,
-  report: { account: ClaudeAccount; sessionId: string; limits: RateLimits; fresh: boolean },
+  report: { login: ClaudeAccount; sessionId: string; limits: RateLimits; fresh: boolean },
   nowMs: number,
 ): LimitReadings {
-  const { key: account, plan } = report.account;
-  const limits = { ...state.accounts[account] };
+  const { key: login, plan } = report.login;
+  const reading = { heardAt: null, ...state.accounts[login] };
+  if (report.fresh) reading.heardAt = nowMs;
   for (const key of LIMIT_KEYS) {
     const info = report.limits[key];
     if (!info) continue;
-    const held = limits[key];
+    const held = reading[key];
     const taken =
       !held ||
       (isRunning(info, nowMs) && (!isRunning(held, nowMs) || replaces(info, held, report.fresh)));
-    limits[key] = { ...(taken ? info : held), plan };
+    reading[key] = { ...(taken ? info : held), plan };
+    if (taken) reading.heardAt = nowMs;
   }
   return {
     ...noteSession(state, report, nowMs),
-    account,
-    plan,
-    accounts: { ...state.accounts, [account]: limits },
+    accounts: { ...state.accounts, [login]: reading },
   };
 }
 
-/** The limits of the account on show, null for one with no window running; null when there is none. */
-export function shownReadings(state: LimitReadings, nowMs: number): AccountLimits | null {
-  const limits = state.accounts[state.account ?? ''];
-  const shown: AccountLimits = {};
+/** The readings after a reply whose figures are those the login has. */
+export function noteReply(state: LimitReadings, login: string, nowMs: number): LimitReadings {
+  const reading = state.accounts[login];
+  if (!reading) return state;
+  return { ...state, accounts: { ...state.accounts, [login]: { ...reading, heardAt: nowMs } } };
+}
+
+/** The readings without the accounts Dash no longer has, nor those of a login only they had. */
+export function keepAccounts(state: LimitReadings, ids: ReadonlySet<string>): LimitReadings {
+  const kept = Object.entries(state.logins).filter(([id]) => ids.has(id));
+  const keys = new Set(kept.map(([, login]) => login.key));
+  const gone = new Set(
+    Object.values(state.logins).flatMap(({ key }) => (keys.has(key) ? [] : [key])),
+  );
+  return {
+    ...state,
+    logins: Object.fromEntries(kept),
+    accounts: Object.fromEntries(Object.entries(state.accounts).filter(([key]) => !gone.has(key))),
+  };
+}
+
+/** A login's reading, a limit null with no window running; null when it has reported none. */
+export function shownReading(
+  state: LimitReadings,
+  login: ClaudeAccount,
+  nowMs: number,
+): Omit<AccountReading, 'login'> | null {
+  const reading = state.accounts[login.key];
+  const limits: AccountLimits = {};
   for (const key of LIMIT_KEYS) {
-    const held = limits?.[key];
+    const held = reading?.[key];
     if (!held) continue;
     const { plan, ...info } = held;
-    if (isRunning(info, nowMs)) shown[key] = info;
-    else if (!plan || !state.plan || plan === state.plan) shown[key] = null;
+    if (isRunning(info, nowMs)) limits[key] = info;
+    else if (!plan || !login.plan || plan === login.plan) limits[key] = null;
   }
-  return Object.keys(shown).length > 0 ? shown : null;
+  if (!reading || Object.keys(limits).length === 0) return null;
+  return { limits, heardAt: reading.heardAt };
 }
 
 /** The readings an earlier run saved. Throws on a file of another shape. */
 export function savedReadings(json: string): LimitReadings {
-  const saved = readingsSchema.safeParse(JSON.parse(json));
-  // Not zod's error: it names the field, and a key here is a session id or stands for an account.
+  const saved = z.union([readingsSchema, oneAccountSchema]).safeParse(JSON.parse(json));
+  // Not zod's error: it names the field, and a key here is a session id or stands for a login.
   if (!saved.success) throw new Error('the saved limit readings have another shape');
   return saved.data;
 }

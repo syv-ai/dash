@@ -25,4 +25,6 @@ Lengths count the text as shown, without inline code's backticks. `releaseNotes.
 - **Accounts:** Settings → Claude adds Claude accounts, each with a folder and a sign-in of its own.
 - **Accounts:** choose one for the app, a project, a main task with those under it, or a task.
 - **Accounts:** a task with a conversation stays on its account; pick a new task's in New task.
+- **Usage:** Settings → Usage lists every account's limits; click a limit's circle to open it.
+- **Usage:** the limits' circles are those of the open task's account, and an alert names its account.
 - **System health:** what a search left running is listed by its name, no longer as `_`. Nothing to do.

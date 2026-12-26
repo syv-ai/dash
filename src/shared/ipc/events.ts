@@ -7,7 +7,7 @@ import type { HeldTaskNotice } from '../types';
 import type { PortLivenessUpdate } from '../ports';
 import type { PrRef } from '../pr';
 import type { RemoteControlNotice, RemoteControlState } from '../pty';
-import type { AccountLimits, UsageLimitHit } from '../rateLimits';
+import type { AccountReading, UsageLimitHit } from '../rateLimits';
 import type { StatusLineData } from '../statusLine';
 import type { SupervisorSession } from '../supervisor';
 import type { TokenStatsUpdate } from '../tokenStats';
@@ -73,10 +73,10 @@ export interface MainEvents {
   'pty:statusLine': Record<string, StatusLineData>;
   /** How each task's session is billed, by task id, where its sign-in says (ClaudeBillingService). */
   'claude:billing': Record<string, ClaudeBilling>;
-  /** The account's usage limit hit, or null; sent on every change. */
-  'usage:limit': UsageLimitHit | null;
-  /** What the account has used of its limits, null until it has reported any; sent on every change (LimitReadingsService). */
-  'usage:rateLimits': AccountLimits | null;
+  /** The usage limit each account is at, by account id, one at none left out; sent on every change. */
+  'usage:limit': Record<string, UsageLimitHit>;
+  /** What each account has used of its limits, by account id, one that reported none left out; sent on every change (LimitReadingsService). */
+  'usage:rateLimits': Record<string, AccountReading>;
   /** News of a task's remote control the person should see. */
   'pty:remoteControlNotice': RemoteControlNotice;
   /** A PTY's remote control state, or null once it has none. */

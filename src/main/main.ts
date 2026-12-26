@@ -128,9 +128,9 @@ const booted = app.whenReady().then(async () => {
     noteToolEnd: appLinkCreatedPrs,
     isHookTarget: (id) => taskSessionService.isHookTarget(id),
     usage: {
-      noteLimits: (taskId, sessionId, limits) =>
-        limitReadingsService.noteLimits(taskId, sessionId, limits),
-      noteLimitOver: () => usageLimitService.noteLimitOver(),
+      noteLimits: (taskId, sessionId, limits, apiMs) =>
+        limitReadingsService.noteLimits(taskId, sessionId, limits, apiMs),
+      noteLimitOver: (taskId) => usageLimitService.noteLimitOver(taskId),
       noteRateLimited: (ptyId, text) => usageLimitService.noteRateLimited(ptyId, text),
       limitNotice,
       logLimitEvent,

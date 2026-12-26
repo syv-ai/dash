@@ -13,6 +13,8 @@ command id, and only the ones they changed.
   registers the list in its own store module's `init`
   (`add(commands.register(list))`, with `'keyboard'` in its `after`). The
   shell's own commands (panels, Escape, the terminal) are `app/commands.ts`'.
+- `keywords` are words the palette finds it by that its label and category
+  don't say (Settings: Usage, by "limits").
 - `run` does the action; `enabled` says when there is nothing to act on (no
   git, no such task). An inert command leaves the key alone, so it still
   reaches the focused element.

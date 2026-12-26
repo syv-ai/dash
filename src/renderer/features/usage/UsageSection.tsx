@@ -21,10 +21,11 @@ import { quietUsageColor, usageColor } from './usageColor';
 import { useMinuteClock } from '@renderer/platform';
 import { useSettings } from '@renderer/state/settings';
 import { LEVEL_FIGURE, LevelText, type LevelSize, ProgressRing } from '@renderer/ui/components';
-import { Tooltip, type TooltipLine } from '@renderer/ui/primitives';
+import { Button, Tooltip, type TooltipLine } from '@renderer/ui/primitives';
 import { useFittedDensity } from '@renderer/ui/hooks';
 import { fitUsage, USAGE_MEASURED, type UsageDensity } from './usageDensity';
-import { LIMIT_LABELS, levelCells, type LevelCell, type UsageColumn } from './levels';
+import { LIMIT_LABELS, levelCells, showLimits, type LevelCell, type UsageColumn } from './levels';
+import { useTaskLimits } from './taskLimits';
 
 /*
  * Fixed-width columns (`auto-cols-usage`), centred as a group with a fixed
@@ -46,11 +47,11 @@ const OUTLOOK_TEXT: Record<PaceOutlook, string> = {
   over: 'text-state-fail',
 };
 
-/** One column: the figure on top, its label below, then any caption. Its
- *  tooltip, unless it is a measuring copy (`bare`). */
+/** One column: the figure on top, its label below, then any caption. With its
+ *  tooltip, and a limit's press, unless it is a measuring copy (`bare`). */
 function Column({ cell, density, bare }: { cell: Cell; density: UsageDensity; bare?: boolean }) {
   const column = (
-    <div className="flex min-w-0 flex-col items-center gap-2">
+    <div className="flex min-w-0 flex-col items-center gap-2 py-1">
       <Figure cell={cell} density={density} />
       <span className="flex w-full flex-col items-center">
         <span className="max-w-full truncate type-label">{cell.label}</span>
@@ -63,7 +64,23 @@ function Column({ cell, density, bare }: { cell: Cell; density: UsageDensity; ba
       </span>
     </div>
   );
-  return bare ? column : <Tooltip content={cell.tooltip}>{column}</Tooltip>;
+  if (bare) return column;
+  return (
+    <Tooltip content={cell.tooltip}>
+      {cell.kind === 'level' && cell.pressName ? (
+        <Button
+          variant="figure"
+          aria-label={cell.pressName}
+          onClick={showLimits}
+          className="min-w-0"
+        >
+          {column}
+        </Button>
+      ) : (
+        column
+      )}
+    </Tooltip>
+  );
 }
 
 /** A level as a ring with its percent inside, or (compact) the percent alone,
@@ -177,22 +194,28 @@ function paceCell(paces: LimitPaces, pressing: PressingPace): Cell {
 }
 
 /**
- * The top of the task sidebar: the session's context use, the account's
+ * The top of the task sidebar: the session's context use, its account's
  * 5-hour and weekly limits as rings, and how fast the limits are being used
  * (a setting, off by default, and only once there is a rate to show).
  */
 export function UsageSection({ taskId }: { taskId: string }) {
   const contextUsage = useRuntime((s) => s.contextUsage[taskId]);
-  const rateLimits = useRuntime((s) => s.shownLimits);
-  const paces = useRuntime((s) => s.paces);
+  const { rateLimits, paces, account } = useTaskLimits(taskId);
   const showSession = useSettings((s) => s.showUsageInline);
-  const showLimits = useSettings((s) => s.showRateLimits);
+  const hasLimits = useSettings((s) => s.showRateLimits);
   const showPace = useSettings((s) => s.showPace);
   const now = useMinuteClock();
 
-  const pressing = showPace && showLimits && rateLimits ? pressingPace(paces) : null;
+  const pressing = showPace && hasLimits && rateLimits ? pressingPace(paces) : null;
 
-  const cells: Cell[] = levelCells({ contextUsage, rateLimits, showSession, showLimits, now });
+  const cells: Cell[] = levelCells({
+    contextUsage,
+    rateLimits,
+    account,
+    showSession,
+    showLimits: hasLimits,
+    now,
+  });
   if (pressing) cells.push(paceCell(paces, pressing));
 
   const { rootRef, sizerRef, density } = useFittedDensity<UsageDensity>(
@@ -207,7 +230,7 @@ export function UsageSection({ taskId }: { taskId: string }) {
     <div className="shrink-0 px-1">
       <div
         ref={rootRef}
-        className="relative grid grid-flow-col auto-cols-usage items-start justify-center gap-x-2 pt-6 pb-4"
+        className="relative grid grid-flow-col auto-cols-usage items-start justify-center gap-x-2 pt-5 pb-3"
       >
         {live.map((cell) => (
           <Column key={cell.key} cell={cell} density={density} />

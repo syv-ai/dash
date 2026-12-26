@@ -3,11 +3,12 @@ import { LogIn, Pencil, Plus, Trash2 } from 'lucide-react';
 import { DEFAULT_ACCOUNT_ID, type Account } from '@shared/accounts';
 import { useResource } from '@renderer/platform';
 import { useAccounts } from '@renderer/state/accounts';
+import { showLimits } from '@renderer/features/usage';
 import { setAccount } from '@renderer/features/tasks';
 import { AccountField, useAccountLevel } from '@renderer/features/tasks/views';
 import { FormSection, SettingRow } from '@renderer/ui/blocks';
 import { IconButton } from '@renderer/ui/components';
-import { Button } from '@renderer/ui/primitives';
+import { Button, TextLink } from '@renderer/ui/primitives';
 import { accountSignIn, folderOf, removeAccount } from './accountActions';
 import { AddAccountDialog, RenameAccountDialog, SignInDialog } from './AccountDialogs';
 
@@ -29,10 +30,13 @@ export function AccountsSection() {
         body: 'Each account is a Claude Code folder with a sign-in of its own, so tasks run side by side on several. Once there are two, choose one here for the app, in Project settings, in New task or in a task’s Details.',
       }}
       action={
-        <Button size="sm" variant="ghost" onClick={() => setOpen({ dialog: 'add' })}>
-          <Plus size={14} strokeWidth={1.8} />
-          Add account
-        </Button>
+        <>
+          {accounts.length > 1 && <TextLink onClick={showLimits}>Limits</TextLink>}
+          <Button size="sm" variant="ghost" onClick={() => setOpen({ dialog: 'add' })}>
+            <Plus size={14} strokeWidth={1.8} />
+            Add account
+          </Button>
+        </>
       }
     >
       {accounts.map((account) => (

@@ -141,6 +141,23 @@ describe("a limit's cell", () => {
     expect(cell.tooltip.lines).toEqual([{ label: 'Used', value: '0%' }]);
   });
 
+  it('says where a press leads, and whose it is where there are several accounts', () => {
+    const [session, five] = levelCells({
+      contextUsage,
+      rateLimits,
+      account: 'Work',
+      showSession: true,
+      showLimits: true,
+      now: 0,
+    });
+    expect(session!.pressName).toBeUndefined();
+    expect(five!.pressName).toBe('5-hour limit used, 35%: show Settings › Usage');
+    expect(five!.tooltip.lines?.[0]).toEqual({ label: 'Account', value: 'Work' });
+    expect(five!.tooltip.body).toBe('Click for every account’s limits.');
+    const alone = limitCell('fiveHour', rateLimits).tooltip;
+    expect([alone.body, alone.lines?.[0]?.label]).toEqual(['Click for Settings › Usage.', 'Used']);
+  });
+
   it('reads a reached limit full, its caption the clock time it resets at', () => {
     const cell = limitCell('fiveHour', {
       fiveHour: { usedPercentage: 100, resetsAt: 3600, reached: true },

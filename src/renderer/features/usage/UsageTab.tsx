@@ -1,13 +1,17 @@
 import React from 'react';
+import { DEFAULT_ACCOUNT_ID } from '@shared/accounts';
 import type { RateLimitInfo } from '@shared/rateLimits';
 import { LIMIT_KEYS, resetClock } from '@shared/rateLimits';
 import { quietUsageColor } from './usageColor';
+import { useAccounts } from '@renderer/state/accounts';
 import { useRuntime } from '@renderer/state/runtime';
+import { useUi } from '@renderer/state/ui';
 import { useMinuteClock } from '@renderer/platform';
 import { useSettings } from '@renderer/state/settings';
 import { formatCost, formatResetTime, formatTokens, plural } from '@renderer/lib';
 import { FormSection, SettingRow, SwitchField } from '@renderer/ui/blocks';
-import { Input, Meter } from '@renderer/ui/primitives';
+import { Input, Meter, TextLink } from '@renderer/ui/primitives';
+import { AccountLimitsTable } from './AccountLimitsTable';
 import { LIMIT_LABELS } from './levels';
 import { useTokenStats } from './tokenStats';
 
@@ -33,8 +37,41 @@ function LimitMeter({
   return <Meter label={label} value={pct} color={quietUsageColor(pct)} detail={detail} />;
 }
 
+/** The only account's limits as meters; from two up, the table of every account's. */
+function RateLimits({ now }: { now: number }) {
+  const hasSeveral = useAccounts((s) => s.accounts.length > 1);
+  const limits = useRuntime((s) => s.limitUsage[DEFAULT_ACCOUNT_ID]?.shown);
+  return (
+    <FormSection
+      title="Rate limits"
+      hint="The figures come with a reply from Claude, and nothing refreshes them in between."
+      action={
+        hasSeveral && (
+          <TextLink onClick={() => useUi.getState().openSettings('claude-code')}>Accounts</TextLink>
+        )
+      }
+    >
+      {hasSeveral ? (
+        <AccountLimitsTable now={now} />
+      ) : limits ? (
+        <div className="grid gap-3">
+          {LIMIT_KEYS.map((key) => {
+            const info = limits[key];
+            return (
+              info !== undefined && (
+                <LimitMeter key={key} label={LIMIT_LABELS[key]} info={info} now={now} />
+              )
+            );
+          })}
+        </div>
+      ) : (
+        <p className="type-caption py-1">Shown after the first reply from the API.</p>
+      )}
+    </FormSection>
+  );
+}
+
 export function UsageTab() {
-  const latestRateLimits = useRuntime((s) => s.shownLimits);
   const globalTokenStats = useTokenStats((s) => s.global);
   const thresholds = useSettings((s) => s.usageThresholds);
   const setThresholds = useSettings((s) => s.setUsageThresholds);
@@ -67,22 +104,7 @@ export function UsageTab() {
         />
       </FormSection>
 
-      <FormSection title="Rate limits">
-        {latestRateLimits ? (
-          <div className="grid gap-3">
-            {LIMIT_KEYS.map((key) => {
-              const info = latestRateLimits[key];
-              return (
-                info !== undefined && (
-                  <LimitMeter key={key} label={LIMIT_LABELS[key]} info={info} now={now} />
-                )
-              );
-            })}
-          </div>
-        ) : (
-          <p className="type-caption py-1">Shown after the first reply from the API.</p>
-        )}
-      </FormSection>
+      <RateLimits now={now} />
 
       <FormSection title="Display">
         <SwitchField

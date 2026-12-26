@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { AccountReading } from '@shared/rateLimits';
 import type { useSettings } from '@renderer/state/settings';
 
 type UsageThresholds = ReturnType<typeof useSettings.getState>['usageThresholds'];
@@ -15,12 +16,10 @@ const s = await vi.hoisted(async () => {
     warning: vi.fn(),
     useRuntime: createStore(() => ({
       contextUsage: {} as Record<string, { percentage: number }>,
-      rateLimits: null as null | {
-        fiveHour?: { usedPercentage: number };
-        sevenDay?: { usedPercentage: number };
-      },
+      limitReadings: {} as Record<string, AccountReading>,
       statusLine: {} as Record<string, unknown>,
     })),
+    useAccounts: createStore(() => ({ accounts: [] as { id: string; name: string }[] })),
     useSettings: createStore(() => ({ usageThresholds: {} as UsageThresholds })),
     useProjects: createStore(() => ({
       tasksByProject: {} as Record<string, Array<{ id: string; name: string }>>,
@@ -30,6 +29,7 @@ const s = await vi.hoisted(async () => {
 });
 
 vi.mock('@renderer/state/runtime', () => ({ useRuntime: s.useRuntime }));
+vi.mock('@renderer/state/accounts', () => ({ useAccounts: s.useAccounts }));
 vi.mock('@renderer/state/settings', () => ({ useSettings: s.useSettings }));
 vi.mock('@renderer/state/projects', async (actual) => ({
   ...(await actual<typeof import('@renderer/state/projects')>()),
@@ -47,6 +47,8 @@ const thresholds = (over: Partial<UsageThresholds> = {}): UsageThresholds =>
     ...over,
   }) as UsageThresholds;
 
+const DEFAULT = { id: 'default', name: 'Default' };
+const WORK = { id: 'work', name: 'Work' };
 const names = { t1: 'Alpha', t2: 'Beta' };
 const ctx = (pcts: Record<string, number>) =>
   s.useRuntime.setState({
@@ -76,7 +78,8 @@ function mount(t = thresholds(), n: Record<string, string> = names) {
 
 beforeEach(() => {
   s.warning.mockClear();
-  s.useRuntime.setState({ contextUsage: {}, rateLimits: null, statusLine: {} });
+  s.useRuntime.setState({ contextUsage: {}, limitReadings: {}, statusLine: {} });
+  s.useAccounts.setState({ accounts: [DEFAULT] });
 });
 afterEach(() => unmountAll());
 
@@ -161,23 +164,38 @@ describe('alertThresholds: context window', () => {
 });
 
 describe('alertThresholds: account limits', () => {
-  it('the 5-hour and 7-day limits toast once each, account-wide', () => {
+  const held: Record<string, AccountReading> = {};
+  beforeEach(() => {
+    for (const id of Object.keys(held)) delete held[id];
+  });
+  /** One account's reading comes in, the others' as they were. */
+  const read = (pcts: { five?: number; week?: number }, id = 'default', login = 0) => {
+    const at = (usedPercentage: number) => ({ usedPercentage, resetsAt: 0 });
+    held[id] = {
+      limits: {
+        ...(pcts.five === undefined ? {} : { fiveHour: at(pcts.five) }),
+        ...(pcts.week === undefined ? {} : { sevenDay: at(pcts.week) }),
+      },
+      heardAt: 1,
+      login,
+    };
+    s.useRuntime.setState({ limitReadings: { ...held } });
+  };
+  const labels = () => toasts().map(([label]) => label);
+
+  it('the 5-hour and 7-day limits toast once each, and name no account with one', () => {
     mount();
-    s.useRuntime.setState({
-      rateLimits: { fiveHour: { usedPercentage: 91.6 }, sevenDay: { usedPercentage: 96 } },
-    });
-    s.useRuntime.setState({
-      rateLimits: { fiveHour: { usedPercentage: 93 }, sevenDay: { usedPercentage: 97 } },
-    });
+    read({ five: 91.6, week: 96 });
+    read({ five: 93, week: 97 });
     expect(toasts()).toEqual([
-      ['5-hour rate limit at 92%', 'threshold:global:fiveHour'],
-      ['7-day rate limit at 96%', 'threshold:global:sevenDay'],
+      ['5-hour rate limit at 92%', 'threshold:default:0:fiveHour'],
+      ['7-day rate limit at 96%', 'threshold:default:0:sevenDay'],
     ]);
   });
 
   it('a limit that fired is kept through session churn', () => {
     mount();
-    s.useRuntime.setState({ rateLimits: { fiveHour: { usedPercentage: 95 } } });
+    read({ five: 95 });
     ctx({ t1: 10 });
     ctx({});
     expect(s.warning).toHaveBeenCalledTimes(1);
@@ -185,8 +203,40 @@ describe('alertThresholds: account limits', () => {
 
   it('a threshold change keeps what already fired', () => {
     const h = mount();
-    s.useRuntime.setState({ rateLimits: { fiveHour: { usedPercentage: 95 } } });
+    read({ five: 95 });
     h.rerender({ t: thresholds({ fiveHourPercentage: 92 }), n: names });
     expect(s.warning).toHaveBeenCalledTimes(1);
+  });
+
+  it("each account's are its own, and name it: one's reset or report repeats none of another's", () => {
+    s.useAccounts.setState({ accounts: [DEFAULT, WORK] });
+    mount();
+    read({ week: 96 });
+    read({ week: 97 }, 'work', 1);
+    expect(labels()).toEqual(['Default: 7-day rate limit at 96%', 'Work: 7-day rate limit at 97%']);
+    read({ week: 2 }, 'work', 1);
+    read({ week: 98 });
+    expect(s.warning).toHaveBeenCalledTimes(2);
+    read({ week: 99 }, 'work', 1);
+    expect(labels()[2]).toBe('Work: 7-day rate limit at 99%');
+    expect(s.warning).toHaveBeenCalledTimes(3);
+  });
+
+  it("another login's figures fire on their own, and going back repeats nothing", () => {
+    mount();
+    read({ week: 96 });
+    read({ week: 97 }, 'default', 1);
+    expect(s.warning).toHaveBeenCalledTimes(2);
+    read({ week: 96 });
+    expect(s.warning).toHaveBeenCalledTimes(2);
+  });
+
+  it('wait until the accounts are read, as they may have to be named', () => {
+    s.useAccounts.setState({ accounts: [] });
+    mount();
+    read({ week: 96 }, 'work');
+    expect(s.warning).not.toHaveBeenCalled();
+    s.useAccounts.setState({ accounts: [DEFAULT, WORK] });
+    expect(labels()).toEqual(['Work: 7-day rate limit at 96%']);
   });
 });

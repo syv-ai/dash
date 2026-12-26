@@ -1,4 +1,5 @@
 import { randomUUID } from 'crypto';
+import { EventEmitter } from 'events';
 import * as fs from 'fs';
 import * as os from 'os';
 import { ACCOUNT_NAME_MAX, DEFAULT_ACCOUNT_ID, type Account } from '@shared/accounts';
@@ -41,6 +42,8 @@ function accountDir(input: string, taken: readonly { name: string; home: ClaudeH
  * for a home costs no read, and changed only here.
  */
 class AccountsServiceImpl {
+  /** `changed`: an account was added, renamed or removed. For main; the renderer hears `accounts:changed`. */
+  readonly events = new EventEmitter<{ changed: [] }>();
   private accounts: Account[] = [];
   private homes = new Map<string, ClaudeHome>();
 
@@ -137,6 +140,7 @@ class AccountsServiceImpl {
 
   private changed(): void {
     this.reload();
+    this.events.emit('changed');
     broadcast('accounts:changed', { count: this.accounts.length });
   }
 }

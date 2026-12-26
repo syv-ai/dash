@@ -14,6 +14,15 @@ export interface RateLimits {
 /** An account's limits: null for one it has with no window running, absent for one it never reported. */
 export type AccountLimits = { [K in keyof RateLimits]?: RateLimitInfo | null };
 
+/** What main holds of one of Dash's accounts (shared/accounts). */
+export interface AccountReading {
+  limits: AccountLimits;
+  /** When a reply last brought its figures, epoch ms; null for those an older Dash saved. */
+  heardAt: number | null;
+  /** Stands for who is signed in, while Dash runs: another number is another login. */
+  login: number;
+}
+
 /**
  * A usage limit the account has hit (a StopFailure `rate_limit`), held in
  * main until the window resets, auto-resume fires or a turn succeeds.

@@ -3,7 +3,9 @@
 // Code's own `auth login` in the dialog's terminal, and renamed. Then two
 // tasks run side by side, one on each: New task offers the choice, the second
 // account's asks for trust in its own folder, each job is in its account's
-// folder alone, and a conversation stays. The tasks are deleted, and the
+// folder alone, and a conversation stays. Each reports limits, made up here:
+// Settings › Usage lists both accounts', the circles are those of the task in
+// view, and a press on one opens that list. The tasks are deleted, and the
 // account, refused while a task was on it, is removed. cdp.mjs calls this with
 // --fresh, which knows the fixture's plan.
 
@@ -213,6 +215,106 @@ async function sideBySideChecks(ctx, plan, account) {
   );
 }
 
+/** A task's status line with these limits (used %), as its session's hook posts it. */
+async function reportLimits(plan, taskId, { five, week }) {
+  const port = readFileSync(join(plan.userData, 'hook-port'), 'utf8').trim();
+  const window = (used_percentage, hours) => ({
+    used_percentage,
+    resets_at: Math.floor(Date.now() / 1000) + hours * 3600,
+  });
+  const { ok } = await fetch(`http://127.0.0.1:${port}/hook/context?ptyId=${taskId}`, {
+    method: 'POST',
+    body: JSON.stringify({
+      session_id: `limits-${taskId}`,
+      context_window: { context_window_size: 200_000, current_usage: null },
+      rate_limits: {
+        ...(five === undefined ? {} : { five_hour: window(five, 3) }),
+        seven_day: window(week, 80),
+      },
+    }),
+  });
+  return ok;
+}
+
+/** The task sidebar's or its rail's limit buttons, once they are `wanted`; else what they are. */
+const circles = async ({ inPage, until }, wanted) => {
+  const names = () =>
+    [...document.querySelectorAll('button[aria-label$="show Settings › Usage"]')]
+      .filter(
+        (b) => b.getBoundingClientRect().width > 0 && !b.closest('[inert], [aria-hidden=true]'),
+      )
+      .map((b) => b.getAttribute('aria-label').split(':')[0]);
+  const read = `(${names})()`;
+  await until((source, text) => JSON.stringify((0, eval)(source)) === text, read, wanted);
+  return JSON.stringify(await inPage((source) => (0, eval)(source), read));
+};
+
+/** The limits table of the dialog on top, a row's cells each; null without one. */
+const limitsTable = ({ inPage }) =>
+  inPage(() => {
+    const table = [...document.querySelectorAll('[role=dialog]')].at(-1)?.querySelector('table');
+    return table && [...table.rows].map((row) => [...row.cells].map((cell) => cell.innerText));
+  });
+
+/** Two accounts' limits: the circles by the task in view, the press, the table. */
+async function limitChecks(ctx, plan) {
+  const { check, inPage, until } = ctx;
+  const own = await taskRow(ctx, OWN_TASK);
+  const work = await taskRow(ctx, WORK_TASK);
+  if (!own || !work) return;
+  const reported = [
+    await reportLimits(plan, work.id, { five: 34, week: 71 }),
+    await reportLimits(plan, own.id, { week: 21 }),
+  ];
+  check(!reported.includes(false), 'accounts: a task of each reports its limits');
+
+  const OWN = JSON.stringify(['Weekly limit used, 21%']);
+  const WORK = JSON.stringify(['5-hour limit used, 34%', 'Weekly limit used, 71%']);
+  await select(ctx, `t:${own.id}`);
+  const onOwn = await circles(ctx, OWN);
+  await select(ctx, `t:${work.id}`);
+  const onWork = await circles(ctx, WORK);
+  check(
+    onOwn === OWN && onWork === WORK,
+    `accounts: the limits' circles are those of the task in view's account (${onOwn}, ${onWork})`,
+  );
+
+  const pressCircle = () =>
+    inPage(() =>
+      [...document.querySelectorAll('button[aria-label$="show Settings › Usage"]')]
+        .find(
+          (b) => b.getBoundingClientRect().width > 0 && !b.closest('[inert], [aria-hidden=true]'),
+        )
+        ?.click(),
+    );
+  await pressCircle();
+  await until(() => !!document.querySelector('[role=dialog] table'));
+  const rows = (await limitsTable(ctx))?.map((cells) => cells.join(' ').replace(/\s+/g, ' '));
+  check(
+    rows?.length === 3 &&
+      rows[0] === 'Account 5-hour Weekly Read' &&
+      /^Default — 21% resets in 3d \S+ just now$/.test(rows[1]) &&
+      /^Work Current task 34% resets in \S+( \S+)? 71% resets in 3d \S+ just now$/.test(rows[2]),
+    `accounts: a press on one opens every account's limits, a row each (${JSON.stringify(rows)})`,
+  );
+  await closeDialogs(ctx);
+
+  await inPage(() => window.__dashSmoke.runCommand('task.toggleSidebar'));
+  const railed = await until(
+    () => document.getElementById('changes')?.getBoundingClientRect().width < 60,
+  );
+  const onRail = await circles(ctx, WORK);
+  await pressCircle();
+  const opened = await until(() => !!document.querySelector('[role=dialog] table'));
+  check(
+    railed && onRail === WORK && opened,
+    `accounts: the task rail's are the same, and open it too (${onRail})`,
+  );
+  await closeDialogs(ctx);
+  await inPage(() => window.__dashSmoke.runCommand('task.toggleSidebar'));
+  await until(() => document.getElementById('changes')?.getBoundingClientRect().width > 100);
+}
+
 async function deleteTasks(ctx) {
   for (const name of [OWN_TASK, WORK_TASK]) {
     const row = await taskRow(ctx, name);
@@ -245,6 +347,7 @@ export async function accountChecks(ctx, plan) {
   );
   try {
     await sideBySideChecks(ctx, plan, account);
+    await limitChecks(ctx, plan);
   } finally {
     await deleteTasks(ctx);
     if (selectedBefore) await select(ctx, `t:${selectedBefore}`);

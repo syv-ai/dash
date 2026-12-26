@@ -40,7 +40,7 @@ The 18 service packages (`services/<pkg>/`):
 - `editor`: resolving editor paths inside a task's folder, the editor's file reads and saves, preview images.
 - `session`: every PTY Dash runs (`ptyRegistry`: agent attach clients, shells, services, New Project generators), task sessions under the supervisor (`taskSessionService`), activity, terminal snapshots, drawer tabs, task settings.
 - `worktree`: a task's git worktree.
-- `usage`: what the account has used of its limits (`LimitReadingsService`, the one owner: the sessions only report to it), the limit it is at, and the limit event log.
+- `usage`: what each account has used of its limits (`LimitReadingsService`, the one owner: the sessions only report to it, and it alone knows whose login an account's figures are), the limit it is at, and the limit event log.
 - `health`: system health (process tree, what of it counts as a task's in `taskOwnership.ts`, which task started what runs on its own in `processTags.ts`, machine memory).
 - `claude/update`: updating Claude Code.
 - `tasks`: `taskLifecycle` (create, archive, restore, delete, adopt), task events, notices and focus.

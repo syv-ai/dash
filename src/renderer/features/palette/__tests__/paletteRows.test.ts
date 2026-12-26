@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Teardown } from '@renderer/platform';
 import { commands, focus, paneCommands, type Command } from '@renderer/state/keyboard';
 import { useSettings } from '@renderer/state/settings';
+import { settingsCommands } from '@renderer/features/settings';
 import { commandRows, matchKeywords, paletteMode, runChosen } from '../paletteRows';
 
 /*
@@ -37,6 +38,16 @@ describe('the mode', () => {
 });
 
 describe('the match', () => {
+  it('finds a Settings page by what is on it', () => {
+    register(...settingsCommands);
+    const found = (text: string) =>
+      commandRows(commands.all(), null)
+        .filter((row) => matchKeywords(row.id, text, row.keywords))
+        .map((row) => row.label);
+    expect(found('>limits')).toEqual(['Settings: Usage']);
+    expect(found('>accounts')).toEqual(['Settings: Claude', 'Settings: Usage']);
+  });
+
   it('plain text still finds a task by its project name', () => {
     expect(matchKeywords('task-id', 'dash', ['fix login', 'Dash'])).toBe(1);
     expect(matchKeywords('task-id', 'task-id', ['fix login', 'Dash'])).toBe(0);
@@ -55,8 +66,8 @@ describe('the command rows', () => {
       command('task.settings'),
     );
     expect(commandRows(commands.all(), null)).toEqual([
-      { id: 'view.history', label: 'view.history', category: 'Test', keys: ['⌘', '⇧', 'H'] },
-      { id: 'task.settings', label: 'task.settings', category: 'Test', keys: null },
+      expect.objectContaining({ id: 'view.history', category: 'Test', keys: ['⌘', '⇧', 'H'] }),
+      expect.objectContaining({ id: 'task.settings', category: 'Test', keys: null }),
     ]);
   });
 

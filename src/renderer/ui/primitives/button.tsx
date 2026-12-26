@@ -16,7 +16,8 @@ const CHROME =
  * round toggle on a hairline: a comment's reactions), link (an action inside
  * text, in `TextLink`'s look: `TextLink` without an `href`), bare (the focus
  * ring and nothing else, for a component that draws its own control: a row, a
- * rail's space). Icon-only actions use `IconButton`, which adds the required
+ * rail's space), figure (a reading that leads somewhere: the hover tint, its
+ * size and layout its content's). Icon-only actions use `IconButton`, which adds the required
  * tooltip on top of `size="icon"`. shadcn Button API, including `asChild`.
  */
 const buttonVariants = cva(focusRing, {
@@ -42,6 +43,7 @@ const buttonVariants = cva(focusRing, {
       // (`TextLink`'s `truncate` ellipsizes it instead).
       link: cn(linkClass, 'max-w-full text-left'),
       bare: '',
+      figure: 'rounded-md transition-colors hover:bg-hover',
     },
     size: {
       // A count with its icon inside a dense row (a file tree's notes).
@@ -56,7 +58,7 @@ const buttonVariants = cva(focusRing, {
 });
 
 /** Variants that own their size: `size` doesn't apply to them. */
-const UNSIZED = new Set<ButtonProps['variant']>(['pill', 'chip', 'link', 'bare']);
+const UNSIZED = new Set<ButtonProps['variant']>(['pill', 'chip', 'link', 'bare', 'figure']);
 
 /** No `title`: a tooltip is `Tooltip`'s, never the browser's. */
 export type ButtonProps = Omit<React.ComponentProps<'button'>, 'title'> &

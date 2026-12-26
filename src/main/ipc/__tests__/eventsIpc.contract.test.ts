@@ -57,8 +57,12 @@ describe('events:snapshot', () => {
   const cases = [
     ['pty:activity', svc.activity, { t1: { state: 'busy' } }],
     ['pty:statusLine', svc.statusLine, { t1: { model: 'Opus' } }],
-    ['usage:limit', svc.usageLimit, null],
-    ['usage:rateLimits', svc.rateLimits, { sevenDay: { usedPercentage: 4, resetsAt: 9 } }],
+    ['usage:limit', svc.usageLimit, { default: { limit: 'sevenDay', resetsAt: 9, hitAt: 1 } }],
+    [
+      'usage:rateLimits',
+      svc.rateLimits,
+      { default: { limits: { sevenDay: null }, heardAt: 1, login: 0 } },
+    ],
     ['session:list', svc.sessions, [{ id: 'abcd1234', cwd: '/p/a' }]],
     ['autoUpdate:status', svc.autoUpdate, { state: 'ready', availableVersion: '0.27.0' }],
     ['claudeUpdate:state', svc.claudeUpdate, { outdated: [] }],
