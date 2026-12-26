@@ -32,6 +32,7 @@ import { registerLinksIpc } from './linksIpc';
 import { registerLspIpc } from './lspIpc';
 import { registerClaudeIpc } from './claudeIpc';
 import { healthWatch, registerSystemHealthIpc } from './systemHealthIpc';
+import { conversationWatch, registerConversationIpc } from './conversationIpc';
 import { registerWatchIpc } from './watchIpc';
 import { registerEventsIpc } from './eventsIpc';
 import { registerWizardIpc } from './wizardIpc';
@@ -77,6 +78,7 @@ export function registerAllIpc(ports: {
   registerLspIpc();
   registerClaudeIpc();
   registerSystemHealthIpc();
+  registerConversationIpc();
   registerEventsIpc();
   registerWatchIpc({
     scratchpad: scratchpadWatch,
@@ -84,6 +86,7 @@ export function registerAllIpc(ports: {
     tree: treeWatch,
     ports: portsWatch,
     drawerTabs: drawerTabsWatch,
+    conversation: conversationWatch,
     health: healthWatch,
   });
   registerWizardIpc();

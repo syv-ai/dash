@@ -33,7 +33,7 @@ const SERVICE_TIERS = [
   ['review', 'claude'],
   ['memory'],
   ['editor', 'session'],
-  ['worktree', 'usage', 'health', 'claude/update'],
+  ['worktree', 'usage', 'health', 'conversation', 'claude/update'],
   ['tasks'],
 ];
 
@@ -44,7 +44,17 @@ const files = (dir, names) => names.map((n) => dir + n);
 const FEATURE_TIERS = [
   // "Open in IDE": what any feature that names a folder or a file offers.
   ['ide'],
-  ['terminal', 'files', 'memory', 'usage', 'claudeUpdate', 'appUpdate', 'control', 'ports'],
+  [
+    'terminal',
+    'conversation',
+    'files',
+    'memory',
+    'usage',
+    'claudeUpdate',
+    'appUpdate',
+    'control',
+    'ports',
+  ],
   // Each shows what a leaf holds: the agent's files and memory, health beside usage.
   ['agent', 'systemHealth'],
   ['editor'],

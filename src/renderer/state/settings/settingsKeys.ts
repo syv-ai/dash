@@ -42,6 +42,8 @@ export interface SettingsState {
   showUsageInline: boolean;
   /** Pace beside the limits in the task sidebar's usage row; opt-in. */
   showPace: boolean;
+  /** The session's conversation beside its terminal; opt-in while it is read-only. */
+  showConversation: boolean;
   /** The left sidebar's view: the project tree (the default) or the
    *  state-ordered task list. */
   sidebarView: 'tasks' | 'projects';
@@ -149,6 +151,7 @@ export const SETTINGS_REGISTRY: RegistryEntry[] = [
   // Renamed from showBurnRate; the stored key stays, so the opt-in
   // carries over.
   entry('showPace', 'showBurnRate', boolDefaultFalse()),
+  entry('showConversation', 'showConversation', boolDefaultFalse()),
   // Removed keys (showActiveTasksSection, showContextUsageOnTaskCards,
   // showContextBarOnTaskCards, shellDrawerPosition) are no longer read; their
   // stored values linger, so don't reuse those names.

@@ -73,6 +73,7 @@ const WATCH: ReportKeyRow<WatchTopic> = {
   op: (topic) => topic.kind,
   ops: allOps<WatchKind>({
     scratchpad: true,
+    conversation: true,
     git: true,
     tree: true,
     ports: true,

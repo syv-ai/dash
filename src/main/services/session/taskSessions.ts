@@ -5,6 +5,14 @@ import { tokenStatsService } from '@main/services/claude';
 /** Each pair recorded this run and the transcript path it has, so a hook per turn costs no write. */
 const noted = new Map<string, string | undefined>();
 
+const listeners = new Set<(taskId: string) => void>();
+
+/** Calls `listener` with a task that got a session, or whose session's transcript moved; returns its stop. */
+export function onTaskSessionNoted(listener: (taskId: string) => void): () => void {
+  listeners.add(listener);
+  return () => void listeners.delete(listener);
+}
+
 /**
  * Record a session as one of the task's (schema.taskSessions), and where its
  * transcript is when the caller knows; a session or path new to the task has
@@ -17,7 +25,9 @@ export function noteTaskSession(taskId: string, sessionId: string, transcriptPat
   try {
     const isNew = databaseService.noteTaskSession(taskId, sessionId, transcriptPath);
     noted.set(key, transcriptPath ?? noted.get(key));
-    if (isNew) void tokenStatsService.recomputeForTask(taskId);
+    if (!isNew) return;
+    void tokenStatsService.recomputeForTask(taskId);
+    for (const listener of listeners) listener(taskId);
   } catch (err) {
     caught('taskSessions.record', err, 'a session was not recorded');
   }

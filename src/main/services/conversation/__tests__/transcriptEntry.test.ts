@@ -1,0 +1,131 @@
+import { describe, expect, it } from 'vitest';
+import { transcriptEntry } from '../transcriptEntry';
+
+/* Lines as Claude Code 2.1.358 writes them, less the fields not read here. */
+
+const read = (line: object) => transcriptEntry(JSON.stringify({ uuid: 'u2', ...line }));
+const blocks = (line: object) => read(line)?.blocks;
+const user = (content: unknown, rest: object = {}) =>
+  blocks({ type: 'user', parentUuid: 'u1', message: { role: 'user', content }, ...rest });
+const toolResult = (content: string, rest: object = {}, isError = false) =>
+  user([{ type: 'tool_result', tool_use_id: 'toolu_1', content, is_error: isError }], rest);
+const whole = (text: string) => ({ text, cut: 0 });
+
+describe('transcriptEntry', () => {
+  it("reads Claude's words and calls, and the message they share", () => {
+    const line = (content: object) => ({
+      type: 'assistant',
+      parentUuid: 'u1',
+      message: { id: 'msg_1', role: 'assistant', content: [content] },
+    });
+    expect(read(line({ type: 'text', text: 'Done.' }))).toEqual({
+      id: 'u2',
+      parent: 'u1',
+      message: 'msg_1',
+      blocks: [{ kind: 'claude', text: whole('Done.') }],
+    });
+    expect(
+      blocks(
+        line({
+          type: 'tool_use',
+          id: 'toolu_1',
+          name: 'Bash',
+          input: { description: 'List files', command: 'git ls-files\necho ok' },
+        }),
+      ),
+    ).toEqual([
+      {
+        kind: 'tool',
+        callId: 'toolu_1',
+        name: 'Bash',
+        input: {
+          title: 'git ls-files',
+          text: whole('description: List files\ncommand:\ngit ls-files\necho ok'),
+        },
+      },
+    ]);
+    expect(blocks(line({ type: 'thinking', thinking: '' }))).toEqual([]);
+  });
+
+  it('tells a call that failed from one the person declined', () => {
+    expect(toolResult('README.md')).toMatchObject([{ callId: 'toolu_1', outcome: 'done' }]);
+    expect(toolResult('Exit code 1', {}, true)).toMatchObject([{ outcome: 'failed' }]);
+    const denied = { toolUseResult: 'User rejected tool use', toolDenialKind: 'user-rejected' };
+    expect(toolResult("The user doesn't want to proceed", denied, true)).toMatchObject([
+      { outcome: 'declined' },
+    ]);
+  });
+
+  it('reads what an edit changed, and what a shell command changed by file', () => {
+    const hunks = [{ oldStart: 1, lines: ['-a', '+b'] }];
+    expect(toolResult('ok', { toolUseResult: { structuredPatch: hunks } })).toMatchObject([
+      { patches: [{ file: null, lines: ['-a', '+b'] }] },
+    ]);
+    const shell = { stdout: '', bashEditDiff: { files: [{ filePath: '/r/a.js', hunks }] } };
+    expect(toolResult('ok', { toolUseResult: shell })).toMatchObject([
+      { patches: [{ file: '/r/a.js', lines: ['-a', '+b'] }] },
+    ]);
+  });
+
+  it('cuts a long output and says by how much, its colours dropped', () => {
+    expect(toolResult('\u001b[32mok\u001b[0m')).toMatchObject([{ output: whole('ok') }]);
+    const [cut] = toolResult('x'.repeat(20_005)) ?? [];
+    expect(cut).toMatchObject({ output: { text: 'x'.repeat(20_000), cut: 5 } });
+  });
+
+  it('reads what the person typed: a message, a command, a shell line', () => {
+    expect(user('Make it retry')).toEqual([
+      { kind: 'you', text: whole('Make it retry'), images: 0 },
+    ]);
+    expect(user([{ type: 'image', source: {} }])).toEqual([
+      { kind: 'you', text: whole(''), images: 1 },
+    ]);
+    expect(
+      user('<command-name>/model</command-name>\n<command-args>opus</command-args>'),
+    ).toMatchObject([{ text: whole('/model opus') }]);
+    expect(user('<bash-input>ls</bash-input>')).toMatchObject([{ text: whole('! ls') }]);
+    expect(user('<bash-stdout>a.js</bash-stdout><bash-stderr></bash-stderr>')).toEqual([
+      { kind: 'output', text: whole('a.js') },
+    ]);
+  });
+
+  it("shows another session's message, and nothing Claude Code tells Claude on its own", () => {
+    expect(user('Caveat: …', { isMeta: true })).toEqual([]);
+    const origin = { kind: 'peer', name: 'lead', body: 'Rebase first' };
+    expect(user('<message>Rebase first</message>', { isMeta: true, origin })).toEqual([
+      { kind: 'notice', text: 'Message from lead', detail: whole('Rebase first') },
+    ]);
+  });
+
+  it('shows a message sent while Claude worked', () => {
+    const attachment = { type: 'queued_command', prompt: 'And the docs' };
+    expect(blocks({ type: 'attachment', attachment })).toMatchObject([
+      { kind: 'you', text: whole('And the docs') },
+    ]);
+  });
+
+  it('links a compaction to what it follows, and folds its summary', () => {
+    expect(
+      read({
+        type: 'system',
+        subtype: 'compact_boundary',
+        parentUuid: null,
+        logicalParentUuid: 'u1',
+        content: 'Conversation compacted',
+      }),
+    ).toMatchObject({
+      parent: 'u1',
+      blocks: [{ kind: 'notice', text: 'Conversation compacted', detail: null }],
+    });
+    expect(user('This session is being continued…', { isCompactSummary: true })).toMatchObject([
+      { kind: 'notice', detail: whole('This session is being continued…') },
+    ]);
+  });
+
+  it('keeps an unknown line for its link, and drops what is no part of the chain', () => {
+    expect(read({ type: 'news', parentUuid: 'u1' })).toMatchObject({ parent: 'u1', blocks: [] });
+    expect(read({ type: 'user', isSidechain: true })).toBeNull();
+    expect(transcriptEntry('{"type":"mode","mode":"plan"}')).toBeNull();
+    expect(transcriptEntry('{"uuid":"u2","ty')).toBeNull();
+  });
+});

@@ -1,0 +1,99 @@
+/**
+ * Each task's conversation as read so far, a resource keyed by task: the newest
+ * stretch first, then what the session writes after it (main watches the file
+ * while a view shows it: `conversation:changed`) and what a person asks for
+ * before it.
+ */
+import { caught } from '@shared/caught';
+import type { ConversationPage } from '@shared/conversation';
+import {
+  bus,
+  createResource,
+  createWatch,
+  ipc,
+  isAbortError,
+  problemOf,
+  request,
+  useResource,
+  useWatch,
+  type Resource,
+  type StoreModule,
+} from '@renderer/platform';
+
+/** @internal Test seam: the store's tests run without React; components read it through `useConversation`. */
+export const conversation: Resource<string, ConversationPage | null> = createResource({
+  name: 'conversation.read',
+  key: (taskId: string) => taskId,
+  fetch: async (taskId: string) => {
+    const held = conversation.get(taskId).data;
+    if (!held) return request('conversation:read', { taskId, range: { at: 'newest' } });
+    const { sessionId, end } = held;
+    const page = await request('conversation:read', {
+      taskId,
+      range: { at: 'after', sessionId, offset: end },
+    });
+    // Another session, or a file written anew: what was read is no longer it.
+    if (!page || page.sessionId !== sessionId || page.start !== end) return page;
+    if (page.end === end) return held;
+    return { ...held, entries: [...held.entries, ...page.entries], end: page.end };
+  },
+  equal: Object.is,
+  keep: 4,
+});
+
+/** Read the stretch before what is held; a change that lands meanwhile only makes it start over. */
+export async function showEarlier(taskId: string): Promise<void> {
+  try {
+    // A read on its way is let land: this one would take its place.
+    await conversation.ensure(taskId);
+    await conversation.refresh(taskId, async () => {
+      const held = conversation.get(taskId).data;
+      if (!held) return null;
+      const { sessionId, start } = held;
+      const page = await request('conversation:read', {
+        taskId,
+        range: { at: 'before', sessionId, offset: start },
+      });
+      if (!page || page.sessionId !== sessionId || page.end !== start) return page;
+      return { ...held, entries: [...page.entries, ...held.entries], start: page.start };
+    });
+  } catch (err) {
+    if (isAbortError(err)) return showEarlier(taskId);
+    // The resource holds the failure, which the view shows.
+    caught('conversation.showEarlier', err);
+  }
+}
+
+const conversationWatch = createWatch<string>({
+  key: (taskId) => taskId,
+  start: async (taskId) => {
+    await request('watch:hold', { kind: 'conversation', taskId });
+    // What was written before main was watching.
+    conversation.invalidate(taskId);
+    return () =>
+      void ipc()
+        .invoke('watch:release', { kind: 'conversation', taskId })
+        .catch((err: unknown) => caught('conversation.release', err));
+  },
+});
+
+/** The task's conversation while mounted, kept up with its session: undefined until read, null before there is any. */
+export function useConversation(taskId: string): {
+  page: ConversationPage | null | undefined;
+  error: string | null;
+} {
+  useWatch(conversationWatch, taskId);
+  const state = useResource(conversation, taskId);
+  return {
+    page: state.data,
+    error: state.status === 'error' ? problemOf(state.error).message : null,
+  };
+}
+
+export const conversationModule: StoreModule = {
+  name: 'conversation',
+  after: ['projects'],
+  init({ add }) {
+    add(bus.on('conversation:changed', ({ taskId }) => conversation.invalidate(taskId)));
+  },
+};

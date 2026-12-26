@@ -25,6 +25,7 @@ const send = ((channel: string, ...args: unknown[]) =>
 /** Every static channel main sends; `on` refuses any other. */
 const STATIC_EVENTS = [
   'agent:scratchpadChanged',
+  'conversation:changed',
   'app:focusTask',
   'app:openPr',
   'app:orchestratorAccessRequest',

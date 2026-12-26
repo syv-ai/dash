@@ -36,6 +36,10 @@ export function taskTranscriptDirs(
   return [...new Set(dirs)];
 }
 
+/** The dirs any of `task`'s recorded sessions may keep its transcript in. */
+export const taskTranscriptFolders = (task: TaskFolders): string[] =>
+  taskTranscriptDirs(task, databaseService.getTaskSessions(task.id));
+
 /**
  * Every transcript `sessionId` may have in `dir` (one of taskTranscriptDirs):
  * its `main` one, there or not, and its subagents' and workflows' (`nested`),

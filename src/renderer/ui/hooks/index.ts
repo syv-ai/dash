@@ -5,6 +5,7 @@ export { type DragHandlers, useDragReorder } from './useDragReorder';
 export { useDraft } from './useDraft';
 export { firstFitting, useFittedDensity } from './useFittedDensity';
 export { useFlash } from './useFlash';
+export { useFollowEnd } from './useFollowEnd';
 export { useLatest } from './useLatest';
 export { type RovingRow, useRovingList } from './useRovingList';
 export { useMeasure, useOnResize } from './useMeasure';

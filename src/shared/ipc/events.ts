@@ -60,6 +60,8 @@ export interface MainEvents {
   /** Something in a project's memory folder changed. */
   'memory:changed': { projectId: string; dir: string };
   'agent:scratchpadChanged': { taskId: string };
+  /** A transcript of a watched task's sessions was written. */
+  'conversation:changed': { taskId: string };
 
   // Sessions and terminals
   'pty:activity': Record<string, ActivityInfo>;

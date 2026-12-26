@@ -1,0 +1,126 @@
+/**
+ * A session's conversation as its transcript file records it: what main reads
+ * from the file (`ConversationEntry`) and the rows it draws as (`toRows`).
+ */
+
+/** A text that may have been cut for its length. */
+export interface CutText {
+  text: string;
+  /** How many characters were left out. */
+  cut: number;
+}
+
+/** What a call changed in one file. */
+export interface FilePatch {
+  /** Null where the call is the edit itself, so its title names the file. */
+  file: string | null;
+  /** `+`, `-` or a space, then the line. */
+  lines: string[];
+}
+
+/** How a call ended; `declined` is the person's no to its prompt. */
+export type CallOutcome = 'done' | 'failed' | 'declined';
+
+/** What one line of the transcript says, in order. */
+export type ConversationBlock =
+  | { kind: 'you'; text: CutText; images: number }
+  | { kind: 'claude'; text: CutText }
+  | { kind: 'tool'; callId: string; name: string; input: ToolInput }
+  | { kind: 'result'; callId: string; outcome: CallOutcome; output: CutText; patches: FilePatch[] }
+  /** Something that happened beside the talk; `detail` is what it holds in full. */
+  | { kind: 'notice'; text: string; detail: CutText | null }
+  /** What a command the person ran printed. */
+  | { kind: 'output'; text: CutText };
+
+/** A tool call's arguments: the one that names it, and all of them as text. */
+export interface ToolInput {
+  title: string;
+  text: CutText;
+}
+
+/** One line of the transcript. One with nothing to draw is kept for its link. */
+export interface ConversationEntry {
+  id: string;
+  /** The entry it follows. */
+  parent: string | null;
+  /** The API message it is part of: Claude's parallel tool calls share one. */
+  message: string | null;
+  blocks: ConversationBlock[];
+}
+
+/** A stretch of one session's transcript, by byte offsets in its file. */
+export interface ConversationPage {
+  sessionId: string;
+  entries: ConversationEntry[];
+  /** Where the first entry's line starts; 0 when nothing is before it. */
+  start: number;
+  /** Where the last whole line ends. */
+  end: number;
+}
+
+/** Which stretch to read: the newest, or what lies beside one already read. */
+export type ConversationRange =
+  | { at: 'newest' }
+  | { at: 'before' | 'after'; sessionId: string; offset: number };
+
+type Drawn = Exclude<ConversationBlock, { kind: 'result' | 'tool' }>;
+type ToolBlock = Extract<ConversationBlock, { kind: 'tool' }>;
+type ToolResult = Extract<ConversationBlock, { kind: 'result' }>;
+
+export type ConversationRow = { id: string } & (
+  | Drawn
+  /** `result` is null while the tool runs. */
+  | (ToolBlock & { result: ToolResult | null })
+);
+
+/**
+ * The entries that are still part of the conversation. A rewind leaves what it
+ * took back in the file and goes on from an earlier entry, so the conversation
+ * is the chain of parents up from the last one. Two things sit beside that
+ * chain and still count: the other calls of one message, and their results.
+ * Where the chain leaves the entries given, it goes on in the stretch before
+ * them, and what lies between is what a rewind took back.
+ */
+function current(entries: readonly ConversationEntry[], hasEarlier: boolean): ConversationEntry[] {
+  const at = new Map(entries.map((entry, i) => [entry.id, i]));
+  const chain = new Set<number>();
+  for (let i = entries.length - 1; i >= 0 && !chain.has(i); ) {
+    chain.add(i);
+    const parent = entries[i]!.parent;
+    const next = parent === null ? undefined : at.get(parent);
+    if (parent !== null && next === undefined && hasEarlier) break;
+    // A new root goes on from the line above it.
+    i = next !== undefined && next < i ? next : i - 1;
+  }
+  const messages = new Set([...chain].map((i) => entries[i]!.message));
+  messages.delete(null);
+  const kept = entries.filter((entry, i) => chain.has(i) || messages.has(entry.message));
+  const calls = new Set(
+    kept.flatMap(({ blocks }) => blocks.flatMap((b) => (b.kind === 'tool' ? [b.callId] : []))),
+  );
+  const ids = new Set(kept.map(({ id }) => id));
+  return entries.filter(
+    ({ id, blocks }) =>
+      ids.has(id) || blocks.some((b) => b.kind === 'result' && calls.has(b.callId)),
+  );
+}
+
+/** The conversation's rows, a tool's result with its call; `hasEarlier` when it began before `entries`. */
+export function toRows(
+  entries: readonly ConversationEntry[],
+  hasEarlier: boolean,
+): ConversationRow[] {
+  const shown = current(entries, hasEarlier);
+  const results = new Map<string, ToolResult>();
+  for (const { blocks } of shown) {
+    for (const block of blocks) if (block.kind === 'result') results.set(block.callId, block);
+  }
+  return shown.flatMap(({ id, blocks }) =>
+    blocks.flatMap((block, i): ConversationRow[] => {
+      const row = { id: `${id}:${i}` };
+      if (block.kind === 'result') return [];
+      if (block.kind !== 'tool') return [{ ...row, ...block }];
+      return [{ ...row, ...block, result: results.get(block.callId) ?? null }];
+    }),
+  );
+}

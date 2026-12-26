@@ -22,7 +22,7 @@ Outside `services/`:
 
 Every folder here but `utils/`, and each service package, is imported through its `index.ts`.
 
-The 17 service packages (`services/<pkg>/`):
+The 18 service packages (`services/<pkg>/`):
 
 - `telemetry`: PostHog events, the global error handlers, the usage ledger.
 - `appUpdate`: Dash's own auto-update.
@@ -38,6 +38,7 @@ The 17 service packages (`services/<pkg>/`):
 - `session`: every PTY Dash runs (`ptyRegistry`: agent attach clients, shells, services, New Project generators), task sessions under the supervisor (`taskSessionService`), activity, terminal snapshots, drawer tabs, task settings.
 - `worktree`: a task's git worktree.
 - `usage`: what the account has used of its limits (`LimitReadingsService`, the one owner: the sessions only report to it), the limit it is at, and the limit event log.
+- `conversation`: a task session's conversation, read from its transcript file, and the watch on it.
 - `health`: system health (process tree, what of it counts as a task's in `taskOwnership.ts`, which task started what runs on its own in `processTags.ts`, machine memory).
 - `claude/update`: updating Claude Code.
 - `tasks`: `taskLifecycle` (create, archive, restore, delete, adopt), task events, notices and focus.
