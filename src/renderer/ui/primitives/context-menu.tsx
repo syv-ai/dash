@@ -1,6 +1,6 @@
 import * as React from 'react';
 import { ContextMenu as ContextMenuPrimitive } from 'radix-ui';
-import type { LucideIcon } from 'lucide-react';
+import { Check, ChevronRight, type LucideIcon } from 'lucide-react';
 import { cn } from '@renderer/lib';
 import { useDomEvent } from '@renderer/ui/hooks';
 import { Kbd } from './kbd';
@@ -8,7 +8,10 @@ import {
   menuItem,
   menuItemDestructive,
   radixMenuItemStates,
+  menuRadioDetail,
+  menuRadioGroup,
   menuSeparator,
+  menuSubTrigger,
   menuSurface,
 } from './styles';
 import { LayerRoot, useLayerContent } from './layer';
@@ -111,6 +114,75 @@ export function ContextMenuItem({
       )}
       {...props}
     />
+  );
+}
+
+/** Rows of which one holds, a tick at its end: DropdownMenu's. */
+export function ContextMenuRadioGroup({
+  className,
+  ...props
+}: React.ComponentProps<typeof ContextMenuPrimitive.RadioGroup>) {
+  return <ContextMenuPrimitive.RadioGroup className={cn(menuRadioGroup, className)} {...props} />;
+}
+
+export function ContextMenuRadioItem({
+  detail,
+  className,
+  children,
+  ...props
+}: React.ComponentProps<typeof ContextMenuPrimitive.RadioItem> & {
+  /** At the row's end, before the tick's room. */
+  detail?: React.ReactNode;
+}) {
+  return (
+    <ContextMenuPrimitive.RadioItem
+      className={cn(menuItem, radixMenuItemStates, 'justify-between', className)}
+      {...props}
+    >
+      <span className="flex min-w-0 items-center gap-2">{children}</span>
+      {detail !== undefined && <span className={menuRadioDetail}>{detail}</span>}
+      <span className={cn('shrink-0', detail !== undefined && 'w-3.5')}>
+        <ContextMenuPrimitive.ItemIndicator>
+          <Check size={14} strokeWidth={1.8} />
+        </ContextMenuPrimitive.ItemIndicator>
+      </span>
+    </ContextMenuPrimitive.RadioItem>
+  );
+}
+
+/** A menu that opens from a row of another: its trigger and content go inside. */
+export const ContextMenuSub = ContextMenuPrimitive.Sub;
+
+export function ContextMenuSubTrigger({
+  className,
+  children,
+  ...props
+}: React.ComponentProps<typeof ContextMenuPrimitive.SubTrigger>) {
+  return (
+    <ContextMenuPrimitive.SubTrigger
+      className={cn(menuItem, radixMenuItemStates, menuSubTrigger, className)}
+      {...props}
+    >
+      {children}
+      <ChevronRight size={14} strokeWidth={1.8} />
+    </ContextMenuPrimitive.SubTrigger>
+  );
+}
+
+export function ContextMenuSubContent({
+  className,
+  ref,
+  ...props
+}: React.ComponentProps<typeof ContextMenuPrimitive.SubContent>) {
+  const layer = useLayerContent(ref);
+  return (
+    <ContextMenuPrimitive.Portal>
+      <ContextMenuPrimitive.SubContent
+        className={cn(menuSurface, 'z-[70] min-w-40', className)}
+        {...props}
+        {...layer}
+      />
+    </ContextMenuPrimitive.Portal>
   );
 }
 

@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { Check } from 'lucide-react';
+import { Check, ChevronRight } from 'lucide-react';
 import { DropdownMenu as DropdownMenuPrimitive } from 'radix-ui';
 import { cn } from '@renderer/lib';
 import {
@@ -7,7 +7,10 @@ import {
   menuItemDestructive,
   radixMenuItemStates,
   menuLabel,
+  menuRadioDetail,
+  menuRadioGroup,
   menuSeparator,
+  menuSubTrigger,
   menuSurface,
 } from './styles';
 import { LayerRoot, useLayerContent, useLayerTrigger } from './layer';
@@ -96,7 +99,7 @@ export function DropdownMenuRadioGroup({
   return (
     <DropdownMenuPrimitive.RadioGroup
       ref={showChecked}
-      className={cn('scrollbar-thin-hover relative max-h-65 overflow-y-auto', className)}
+      className={cn(menuRadioGroup, className)}
       {...props}
     />
   );
@@ -110,20 +113,63 @@ function showChecked(group: HTMLDivElement | null) {
 }
 
 export function DropdownMenuRadioItem({
+  detail,
   className,
   children,
   ...props
-}: React.ComponentProps<typeof DropdownMenuPrimitive.RadioItem>) {
+}: React.ComponentProps<typeof DropdownMenuPrimitive.RadioItem> & {
+  /** At the row's end, before the tick (a figure): every row keeps the tick's room, so they line up. */
+  detail?: React.ReactNode;
+}) {
   return (
     <DropdownMenuPrimitive.RadioItem
       className={cn(menuItem, radixMenuItemStates, 'justify-between', className)}
       {...props}
     >
       <span className="flex min-w-0 items-center gap-2">{children}</span>
-      <DropdownMenuPrimitive.ItemIndicator>
-        <Check size={14} strokeWidth={1.8} />
-      </DropdownMenuPrimitive.ItemIndicator>
+      {detail !== undefined && <span className={menuRadioDetail}>{detail}</span>}
+      <span className={cn('shrink-0', detail !== undefined && 'w-3.5')}>
+        <DropdownMenuPrimitive.ItemIndicator>
+          <Check size={14} strokeWidth={1.8} />
+        </DropdownMenuPrimitive.ItemIndicator>
+      </span>
     </DropdownMenuPrimitive.RadioItem>
+  );
+}
+
+/** A menu that opens from a row of another: its trigger and content go inside. */
+export const DropdownMenuSub = DropdownMenuPrimitive.Sub;
+
+export function DropdownMenuSubTrigger({
+  className,
+  children,
+  ...props
+}: React.ComponentProps<typeof DropdownMenuPrimitive.SubTrigger>) {
+  return (
+    <DropdownMenuPrimitive.SubTrigger
+      className={cn(menuItem, radixMenuItemStates, menuSubTrigger, className)}
+      {...props}
+    >
+      {children}
+      <ChevronRight size={14} strokeWidth={1.8} />
+    </DropdownMenuPrimitive.SubTrigger>
+  );
+}
+
+export function DropdownMenuSubContent({
+  className,
+  ref,
+  ...props
+}: React.ComponentProps<typeof DropdownMenuPrimitive.SubContent>) {
+  const layer = useLayerContent(ref);
+  return (
+    <DropdownMenuPrimitive.Portal>
+      <DropdownMenuPrimitive.SubContent
+        className={cn(menuSurface, 'min-w-40', className)}
+        {...props}
+        {...layer}
+      />
+    </DropdownMenuPrimitive.Portal>
   );
 }
 

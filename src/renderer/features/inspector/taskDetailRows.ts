@@ -22,6 +22,8 @@ export interface DetailRow {
   mono?: boolean;
   /** A caution chip after the value, with this as its tooltip. */
   caution?: string;
+  /** The value is on its way: the row keeps its place with a skeleton. */
+  pending?: boolean;
 }
 
 export interface TaskDetailsInput {
@@ -45,8 +47,8 @@ export interface TaskDetailsInput {
   activity: ActivityState | null;
   /** The mode the session's hooks last reported, if it has. */
   livePermissionMode: SessionPermissionMode | null;
-  /** When the conversation last changed (its transcript's mtime, epoch ms). */
-  lastActiveMs: number | null;
+  /** When the conversation last changed (its transcript's mtime, epoch ms); undefined until read. */
+  lastActiveMs: number | null | undefined;
   homeDir: string;
   /** Epoch ms: "4 minutes ago" is measured from it. */
   now: number;
@@ -96,6 +98,9 @@ export function lastActiveRow(
   input: Pick<TaskDetailsInput, 'task' | 'activity' | 'lastActiveMs' | 'now'>,
 ): DetailRow | null {
   if (input.activity === 'busy') return { label: 'Last active', value: 'Active now' };
+  if (input.lastActiveMs === undefined && input.task.sessionId) {
+    return { label: 'Last active', value: '', pending: true };
+  }
   const ms = input.lastActiveMs ?? parseDbTime(input.task.sessionStoppedAt)?.getTime() ?? null;
   if (ms === null) return null;
   return {
@@ -140,7 +145,7 @@ export function envRow(task: Pick<Task, 'env'>): DetailRow | null {
 
 /** Rows with a value; the rest are left out rather than shown as "—". */
 function present(rows: Array<DetailRow | null | false>): DetailRow[] {
-  return rows.filter((r): r is DetailRow => !!r && r.value !== '');
+  return rows.filter((r): r is DetailRow => !!r && (r.value !== '' || !!r.pending));
 }
 
 /** The Details tab's task, session and usage rows: only what is set. */

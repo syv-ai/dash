@@ -46,6 +46,11 @@ const read = () => {
 };
 
 describe('control info', () => {
+  it('is read as Dash starts, so the first dialog to show it has it', async () => {
+    await settle();
+    expect(store.controlInfo.get('info').data).toEqual(info);
+  });
+
   it('fetches once for every reader', async () => {
     const a = read();
     const b = read();
@@ -57,6 +62,7 @@ describe('control info', () => {
 
   it('a refused load reads as nothing and is tried again by the next reader', async () => {
     api['app:getControlInfo'].mockResolvedValueOnce({ success: false, error: 'x' });
+    store.controlInfo.clear();
     stops.push(store.controlInfo.subscribe('info', () => {}));
     await settle();
     expect(store.controlInfo.get('info').data).toBeUndefined();
@@ -68,6 +74,7 @@ describe('control info', () => {
 
   it('a thrown load is tried again by the next reader', async () => {
     api['app:getControlInfo'].mockRejectedValueOnce(new Error('x'));
+    store.controlInfo.clear();
     stops.push(store.controlInfo.subscribe('info', () => {}));
     await settle();
     stops.splice(0).forEach((stop) => stop());

@@ -142,6 +142,7 @@ describe("the palette's view commands", () => {
       'view.prs',
       'view.filesScope',
       'view.details',
+      'task.switchAccount',
     ]);
   });
 

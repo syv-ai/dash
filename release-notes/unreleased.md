@@ -12,3 +12,8 @@ A `release-notes/<version>.md` is what the What's-new dialog shows, and the GitH
 - `## What changed`: free Markdown, for the GitHub release only; the app doesn't show it.
 
 Lengths count the text as shown, without inline code's backticks. `releaseNotes.test.ts` fails on a file that breaks any of these.
+
+- **New task:** the Claude account comes first, a card each with its limits; the button names the one picked.
+- **Tasks:** a task's "…" menu, and "Switch account" in the palette, change its account until it has a conversation.
+- **Details:** sections fold and their headings stay in reach; account and sidebar tabs come before pull requests.
+- **Accounts:** the first account shows as "Main account" until you name it. Nothing to do.

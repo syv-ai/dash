@@ -13,7 +13,18 @@ export interface Account {
 
 export const DEFAULT_ACCOUNT_ID = 'default';
 
+/** The first account's name until the person gives it one. */
+const DEFAULT_ACCOUNT_NAME = 'Default';
+
 export const ACCOUNT_NAME_MAX = 40;
+
+/**
+ * An account's name as the interface shows it. The first one, not yet named, is
+ * the "Main account": "default" is Dash's word for a rule, so it names none.
+ */
+export function accountName({ id, name }: Pick<Account, 'id' | 'name'>): string {
+  return id === DEFAULT_ACCOUNT_ID && name === DEFAULT_ACCOUNT_NAME ? 'Main account' : name;
+}
 
 /** Several accounts in one line: "Personal, Work and Lab". */
 export function joinNames(names: readonly string[]): string {

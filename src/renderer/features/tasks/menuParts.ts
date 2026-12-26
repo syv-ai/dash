@@ -11,3 +11,21 @@ export interface MenuParts {
   }>;
   Separator: ComponentType;
 }
+
+/** A task menu's: it has a submenu too, of rows of which one holds. */
+export interface TaskMenuParts extends MenuParts {
+  Sub: ComponentType<{ children?: ReactNode }>;
+  SubTrigger: ComponentType<{ children?: ReactNode }>;
+  SubContent: ComponentType<{ className?: string; children?: ReactNode }>;
+  RadioGroup: ComponentType<{
+    value?: string;
+    onValueChange?: (value: string) => void;
+    children?: ReactNode;
+  }>;
+  RadioItem: ComponentType<{
+    value: string;
+    disabled?: boolean;
+    detail?: ReactNode;
+    children?: ReactNode;
+  }>;
+}

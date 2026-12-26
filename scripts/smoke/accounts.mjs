@@ -1,11 +1,13 @@
 // Claude accounts in Settings, on the stub's stand-in for a second config
 // folder: one is added on a folder of the fixture's, signed in to by Claude
 // Code's own `auth login` in the dialog's terminal, and renamed. Then two
-// tasks run side by side, one on each: New task offers the choice, the second
+// tasks run side by side, one on each: New task lists each account once and
+// keeps its height, the second
 // account's asks for trust in its own folder, each job is in its account's
 // folder alone, and a conversation stays. Each reports limits, made up here:
 // Settings › Usage lists both accounts', the circles are those of the task in
-// view, and a press on one opens that list. The one nobody wrote to runs on as
+// view, and a press on one opens that list. A task's menu moves the one nobody
+// wrote to and says why the other stays. The one nobody wrote to runs on as
 // its project's account changes, and that of the main task it is put under,
 // whose own conversation stays: Details and the circles say so, and its restart
 // is on the new account. The tasks are deleted, and the
@@ -107,20 +109,40 @@ async function addAccount(ctx, folder) {
   return account;
 }
 
-/** What the dialog's picker named `label` shows, once it is there: Details behind it has one too. */
-const picked = ({ until }, label) =>
-  until(
-    (name) =>
-      [
-        ...(document.querySelector('[role=dialog]')?.querySelectorAll('[role=combobox]') ?? []),
-      ].find((c) => {
-        const by =
-          c.getAttribute('aria-label') ??
-          document.querySelector(`label[for="${c.id}"]`)?.textContent;
-        return by?.trim() === name && c.getBoundingClientRect().width > 0;
-      })?.textContent,
-    label,
-  );
+/** New task's account cards, once they are there: what each says, the chosen one, the button, the dialog's heights since it opened. */
+const accountCards = ({ until }) =>
+  until(() => {
+    const dialog = document.querySelector('[role=dialog]');
+    const cards = [...(dialog?.querySelectorAll('[role=radio]') ?? [])];
+    if (cards.length === 0) return null;
+    return {
+      names: cards.map((c) => c.innerText.split('\n')[0]),
+      chosen: cards.find((c) => c.getAttribute('aria-checked') === 'true')?.innerText.split('\n'),
+      submit: dialog.querySelector('button[type=submit]').innerText.trim(),
+    };
+  });
+
+/** Note each height New task has from the frame it opens in. */
+const watchHeight = ({ inPage }) =>
+  inPage(() => {
+    const heights = (window.__newTaskHeights = []);
+    const look = () => {
+      const height = document.querySelector('[role=dialog]')?.offsetHeight;
+      if (height && heights.at(-1) !== height) heights.push(height);
+      if (window.__newTaskHeights === heights) requestAnimationFrame(look);
+    };
+    look();
+  });
+
+/** The heights noted; the watch ends. */
+const heightsSeen = ({ inPage }) =>
+  inPage(async () => {
+    // What is read late (branches, agents, the permission modes) is in by then.
+    await new Promise((resolve) => setTimeout(resolve, 1500));
+    const heights = window.__newTaskHeights;
+    window.__newTaskHeights = null;
+    return heights;
+  });
 
 /** Create a task in p1, on `account` or on what it inherits, and open it. */
 const createTask = ({ inPage }, name, account) =>
@@ -159,12 +181,28 @@ const answerTrust = ({ until }, id) =>
 /** Two tasks of one project side by side, one on each account. */
 async function sideBySideChecks(ctx, plan, account) {
   const { check, inPage } = ctx;
+  await watchHeight(ctx);
   await openNewTask(ctx);
-  const offered = await picked(ctx, 'Account');
+  const offered = await accountCards(ctx);
+  const heights = await heightsSeen(ctx);
   check(
-    offered === 'Default, from the app',
-    `accounts: New task offers the choice, on what it inherits (${JSON.stringify(offered)})`,
+    JSON.stringify(offered?.names) === '["Main account","Work"]' &&
+      offered.chosen?.[0] === 'Main account' &&
+      offered.chosen[1] === 'Where new tasks start' &&
+      offered.submit === 'Create task on Main account',
+    `accounts: New task lists each account once, on what it inherits (${JSON.stringify(offered)})`,
   );
+  check(heights.length === 1, `accounts: New task opens at its height and keeps it (${heights})`);
+  await inPage(() =>
+    [...document.querySelectorAll('[role=dialog] [role=radio]')]
+      .find((c) => c.innerText.startsWith('Work'))
+      ?.click(),
+  );
+  const chosen = await ctx.until(() => {
+    const submit = document.querySelector('[role=dialog] button[type=submit]')?.innerText.trim();
+    return submit === 'Create task on Work' && submit;
+  });
+  check(chosen, 'accounts: a card pressed is the account New task creates on');
   await cancelDialog(ctx);
 
   await createTask(ctx, OWN_TASK, null);
@@ -352,6 +390,133 @@ async function movedJob(ctx, plan, account, id, before) {
 const IN_WORK = '[[false,false],[false,true]]';
 const IN_DEFAULT = '[[false,true],[false,false]]';
 
+/** Open the Account row of task `id`'s right-click menu: its row, each account's, and any line under them. */
+const openAccountMenu = ({ inPage }, id) =>
+  inPage(async (taskId) => {
+    const until = async (find) => {
+      for (let i = 0; i < 50; i++) {
+        const found = find();
+        if (found) return found;
+        await new Promise((resolve) => setTimeout(resolve, 100));
+      }
+      return null;
+    };
+    const row = document.querySelector(`[role=treeitem][data-key="t:${taskId}"]`);
+    const box = row.getBoundingClientRect();
+    row.dispatchEvent(
+      new MouseEvent('contextmenu', {
+        bubbles: true,
+        cancelable: true,
+        button: 2,
+        clientX: box.left + 4,
+        clientY: box.top + 4,
+      }),
+    );
+    const trigger = await until(() =>
+      [...document.querySelectorAll('[role=menuitem]')].find((i) =>
+        i.innerText.trim().startsWith('Account'),
+      ),
+    );
+    if (!trigger) return null;
+    trigger.focus();
+    trigger.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+    const rows = await until(() => {
+      const found = [...document.querySelectorAll('[role=menuitemradio]')];
+      return found.length > 0 && found;
+    });
+    // Until its reading is in, no account can be picked.
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    return {
+      on: trigger.innerText.replace(/\s+/g, ' ').trim(),
+      rows: rows?.map((r) => ({
+        name: r.querySelector('span').innerText.trim(),
+        chosen: r.getAttribute('aria-checked') === 'true',
+        off: r.getAttribute('aria-disabled') === 'true',
+      })),
+      why: document.querySelector('[role=menu] [role=menu] p, [role=menu] p')?.innerText ?? null,
+    };
+  }, id);
+
+const pickAccount = ({ inPage }, name) =>
+  inPage(
+    (wanted) =>
+      [...document.querySelectorAll('[role=menuitemradio]')]
+        .find((r) => r.innerText.trim().startsWith(wanted))
+        ?.click(),
+    name,
+  );
+
+const closeMenus = async ({ send, until }) => {
+  for (const type of ['keyDown', 'keyUp', 'keyDown', 'keyUp']) {
+    await send('Input.dispatchKeyEvent', {
+      type,
+      key: 'Escape',
+      code: 'Escape',
+      windowsVirtualKeyCode: 27,
+    });
+  }
+  return until(() => !document.querySelector('[role=menu]'));
+};
+
+/** A task's menu moves one nobody wrote to, and says why one with a conversation stays. */
+async function menuChecks(ctx, plan, account) {
+  const { check, inPage } = ctx;
+  const own = await taskRow(ctx, OWN_TASK);
+  const work = await taskRow(ctx, WORK_TASK);
+  if (!own || !work) return;
+  const held = await openAccountMenu(ctx, work.id);
+  check(
+    held?.on === 'Account Work' &&
+      JSON.stringify(held.rows) ===
+        JSON.stringify([
+          { name: 'Main account', chosen: false, off: true },
+          { name: 'Work', chosen: true, off: false },
+        ]) &&
+      held.why?.includes('has a conversation'),
+    `accounts: the menu of a task with a conversation says why it stays (${JSON.stringify(held)})`,
+  );
+  await closeMenus(ctx);
+
+  const jobId = await inPage(
+    (id) =>
+      Object.values(window.__dashSmoke.useProjects.getState().tasksByProject)
+        .flat()
+        .find((t) => t.id === id)?.jobId,
+    own.id,
+  );
+  const free = await openAccountMenu(ctx, own.id);
+  await pickAccount(ctx, 'Work');
+  const moved = await movedJob(ctx, plan, account, own.id, jobId);
+  // Main's words, where it refused.
+  const said = await inPage(() =>
+    [...document.querySelectorAll('[data-sonner-toast]')].map((t) => t.innerText),
+  );
+  check(
+    free?.on === 'Account Main account' &&
+      free.why === null &&
+      moved.on === 'Work' &&
+      JSON.stringify(moved.jobs) === IN_WORK,
+    `accounts: the menu moves one nobody wrote to (${JSON.stringify([free, moved, said])})`,
+  );
+  await openAccountMenu(ctx, own.id);
+  await pickAccount(ctx, 'Main account');
+  const back = await movedJob(ctx, plan, account, own.id, moved.jobId);
+  check(
+    !!moved.jobId && back.on === 'Default' && JSON.stringify(back.jobs) === IN_DEFAULT,
+    `accounts: and back (${JSON.stringify(back)})`,
+  );
+  // What follows changes its project's, which one of its own would hide.
+  await inPage(
+    (id) =>
+      window.electronAPI.invoke('levels:set', {
+        key: 'account',
+        scope: { scope: 'task', id },
+        value: null,
+      }),
+    own.id,
+  );
+}
+
 /** A change above a task ends no session of it: its project's, then its main task's; the next start is where they say. */
 async function changesAboveChecks(ctx, plan, account) {
   const { check, inPage, until } = ctx;
@@ -397,7 +562,7 @@ async function changesAboveChecks(ctx, plan, account) {
     );
   const restart = () => inPage(() => window.__dashSmoke.runCommand('task.restartSession'));
   await openDetails(own.id);
-  const saidDefault = await saysRunsOn('Default');
+  const saidDefault = await saysRunsOn('Main account');
   check(
     saidDefault && (await jobOf(own.id)) === first,
     `accounts: a change of the project's leaves a running session, and Details says where it is (${saidDefault})`,
@@ -500,6 +665,7 @@ export async function accountChecks(ctx, plan) {
   try {
     await sideBySideChecks(ctx, plan, account);
     await limitChecks(ctx, plan);
+    await menuChecks(ctx, plan, account);
     await changesAboveChecks(ctx, plan, account);
   } finally {
     await deleteTasks(ctx);
