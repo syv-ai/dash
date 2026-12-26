@@ -63,7 +63,7 @@ export function AppearanceTab() {
         />
         <SwitchField
           label="Agent as Context"
-          hint="Calls the Agent tab Context and adds a Window part beside Scratchpad and Memory: how full the session's context window is, and what fills it."
+          hint="Calls the Agent tab Context and adds a Window part beside Scratchpad and Memory: how full the session's context window is, and the last request's tokens."
           checked={contextTab}
           onCheckedChange={setContextTab}
         />

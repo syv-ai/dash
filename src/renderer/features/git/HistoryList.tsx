@@ -388,6 +388,13 @@ function PrRow({
       onOpen={pr.onPeek}
       open={shown}
       onOpenChange={onShownChange}
+      footer={
+        pr.additions !== null && (
+          <div className="flex justify-end">
+            <LineStats add={pr.additions} del={pr.deletions ?? 0} />
+          </div>
+        )
+      }
       content={
         <>
           <div className="type-heading wrap-break-word">
