@@ -43,6 +43,8 @@ export const CHANNELS = {
   'diffComments:changed': 2,
   // Review's linked-PR refresh.
   'pr:linkedChanged': 1,
+  // The HTML previews' pages main had to stop.
+  'editor:pagesStopped': 1,
   // The files' tree version, which the editor workspace's listing and the git
   // status watch follow (onTreeChanged), so it is one handler however many follow.
   'editor:treeChanged': 1,
