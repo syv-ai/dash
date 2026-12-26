@@ -21,5 +21,8 @@ describe('archiveConfirm', () => {
     expect(c.message).toMatch(/^2 open tasks are under it, 1 of them protected\./);
     expect(c.message).toContain('or they move out');
     expect(c.checkbox).toBe('Archive the 2 tasks under it too');
+    expect(archiveConfirm(task('release'), [task('b', true)])!.message).toMatch(
+      /^1 open task is under it, protected\./,
+    );
   });
 });

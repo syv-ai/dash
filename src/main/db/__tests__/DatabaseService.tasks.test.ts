@@ -85,6 +85,30 @@ describe('DatabaseService tasks: Dash access and parent task', () => {
     expect(database.getTask(under.id)?.parentTaskId).toBe(t.id);
   });
 
+  it("ends a task's link to its archived main task when another moves under it", () => {
+    const main = database.saveTask({ ...base, name: 'main', path: '/repo/m' });
+    const t = database.saveTask({ ...base, name: 't', path: '/repo/t', parentTaskId: main.id });
+    const other = database.saveTask({ ...base, name: 'o', path: '/repo/o' });
+    database.archiveTask(main.id);
+    database.updateTask(other.id, { parentTaskId: t.id });
+    database.restoreTask(main.id);
+    expect(database.getTask(t.id)?.parentTaskId).toBeNull();
+    expect(database.getTask(other.id)?.parentTaskId).toBe(t.id);
+  });
+
+  it('frees the archived tasks under one that goes under another, but not those of one that moves out', () => {
+    const main = database.saveTask({ ...base, name: 'main', path: '/repo/m' });
+    const other = database.saveTask({ ...base, name: 'other', path: '/repo/o' });
+    const t = database.saveTask({ ...base, name: 't', path: '/repo/t', parentTaskId: main.id });
+    database.archiveTask(t.id);
+    database.updateTask(main.id, { parentTaskId: null });
+    expect(database.getTask(t.id)?.parentTaskId).toBe(main.id);
+    database.updateTask(main.id, { parentTaskId: other.id });
+    database.restoreTask(t.id);
+    expect(database.getTask(t.id)?.parentTaskId).toBeNull();
+    expect(database.getTask(main.id)?.parentTaskId).toBe(other.id);
+  });
+
   it('leaves the tasks under a deleted one at the top level, and who created them as it was', () => {
     const main = database.saveTask({ ...base, name: 'main', path: '/repo/m' });
     const t = database.saveTask({

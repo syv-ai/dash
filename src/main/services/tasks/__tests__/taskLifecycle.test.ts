@@ -378,6 +378,21 @@ describe('createTask', () => {
         createdByTaskId: ORCHESTRATOR_TASK_ID,
       });
     });
+
+    it('is refused, its worktree undone, when the main task goes under another while git builds that', async () => {
+      had('main');
+      had('other');
+      worktree.removeWorktree.mockClear();
+      worktree.createWorktree.mockImplementationOnce(async (_path: string, name: string) => {
+        updateTask('main', { parentTaskId: 'other' });
+        return { path: `/wt/${name}`, branch: `${name}-abc` };
+      });
+      await expect(createTask(newBranchInput({ parentTaskId: 'main' }), UI)).rejects.toThrow(
+        /itself under "other"/,
+      );
+      expect(db.tasks.map((t) => t.id)).toEqual(['main', 'other']);
+      expect(worktree.removeWorktree).toHaveBeenCalledOnce();
+    });
   });
 
   it('joins the context prompt and linked items into the first prompt', async () => {
