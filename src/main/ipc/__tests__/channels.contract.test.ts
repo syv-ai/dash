@@ -376,6 +376,12 @@ describe('IPC channel set', () => {
     }).toMatchInlineSnapshot(`
       {
         "invoke": [
+          "accounts:add",
+          "accounts:list",
+          "accounts:readSignIn",
+          "accounts:remove",
+          "accounts:rename",
+          "accounts:startSignIn",
           "ado:azTenant",
           "ado:checkConfigured",
           "ado:connectionsWritable",

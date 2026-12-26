@@ -22,4 +22,5 @@ Lengths count the text as shown, without inline code's backticks. `releaseNotes.
 - **Tasks:** a new task under a main task can start with a copy of that task's conversation.
 - **Task sidebar:** it goes down to 240 px, its tabs turning to icons where their names don't fit.
 - **Task sidebar:** Settings → Appearance can call Agent Context and add the session's context window to it.
+- **Accounts:** Settings → Claude adds Claude accounts, each with a folder and a sign-in of its own.
 - **System health:** what a search left running is listed by its name, no longer as `_`. Nothing to do.

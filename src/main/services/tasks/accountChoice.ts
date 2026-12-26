@@ -57,3 +57,27 @@ async function chooseForTask(taskId: string, accountId: string | null): Promise<
     ? taskSessionService.restartAndStart(taskId, { fresh: true })
     : taskSessionService.restart(taskId, { fresh: true }));
 }
+
+const NAMED_USERS = 3;
+
+/** Remove an account from Dash; its folder stays on disk. Refused, with who, while anything is on it. */
+export function removeAccount(id: string): void {
+  assertAccount(id);
+  const names = new Set<string>();
+  for (const level of databaseService.getLevelsSetTo('account', id)) {
+    if (level.scope === 'app') names.add('all of Dash');
+    else if (level.scope === 'project') names.add(databaseService.getProject(level.id)?.name ?? '');
+    else names.add(databaseService.getTask(level.id)?.name ?? '');
+  }
+  for (const task of databaseService.getTasksInAccount(id)) names.add(task.name);
+  if (names.size > 0) {
+    const users = [...names];
+    const rest = users.length - NAMED_USERS;
+    const said = users.slice(0, NAMED_USERS).join(', ') + (rest > 0 ? ` and ${rest} more` : '');
+    throw new IpcError(
+      `${accountsService.nameOf(id)} is still in use, by ${said}. Give those another account, or delete the tasks that ran on it, archived ones too.`,
+      'CONFLICT',
+    );
+  }
+  accountsService.remove(id);
+}

@@ -6,6 +6,7 @@ import { caught } from '@shared/caught';
 import { pathIn } from '@shared/paths';
 import { databaseService } from '@main/db';
 import { expandUserPath } from '@main/services/projects';
+import { telemetryService } from '@main/services/telemetry';
 import { broadcast } from '@main/utils/broadcast';
 import { IpcError } from '@main/utils/errors';
 import { realPathOf } from '@main/utils/samePath';
@@ -115,6 +116,7 @@ class AccountsServiceImpl {
     }
     const account = { id: randomUUID(), name, configDir };
     databaseService.addAccount(account);
+    telemetryService.capture('account_added');
     this.changed();
     return account;
   }

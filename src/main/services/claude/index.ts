@@ -20,6 +20,7 @@ export {
   setDefaultEffort,
   setSyncShellEnv,
 } from './claudeEnv';
+export { readAccountSignIn } from './accountSignIn';
 export { accountsService } from './AccountsService';
 export { DEFAULT_HOME, isWorkspaceTrusted, mainRepoRoot } from './claudePaths';
 export type { ClaudeHome } from './claudePaths';

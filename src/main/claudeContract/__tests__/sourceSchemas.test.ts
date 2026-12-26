@@ -7,6 +7,7 @@ import {
   checkVersionOutput,
   exitCodeDrift,
   readAuthStatus,
+  readSignIn,
 } from '../cliSchemas';
 import {
   checkClaudeState,
@@ -94,6 +95,19 @@ describe('claude auth status', () => {
         { kind: 'unexpected-field', path: 'region' },
       ],
     });
+  });
+
+  it('reads who is signed in for Settings, and nothing of one who is not', () => {
+    const signedIn = { ...authStatus.outputs['claude.ai'], loggedIn: true, email: 'a@example.com' };
+    expect(readSignIn(JSON.stringify(signedIn))).toEqual({
+      signIn: { signedIn: true, email: 'a@example.com' },
+      findings: [],
+    });
+    expect(readSignIn(JSON.stringify({ ...signedIn, loggedIn: false })).signIn).toEqual({
+      signedIn: false,
+      email: null,
+    });
+    expect(readSignIn('Not logged in')).toMatchObject({ signIn: null, findings: [{}] });
   });
 
   it('reports output that is not JSON', () => {

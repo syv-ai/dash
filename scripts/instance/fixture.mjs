@@ -83,7 +83,13 @@ const attachLoop = (busyFile) =>
 const authStatusCase = (tasks) => {
   const answer = (authMethod) =>
     shellQuote(
-      JSON.stringify({ loggedIn: true, authMethod, loginExpiresAt: null, configDirectory: '' }),
+      JSON.stringify({
+        loggedIn: true,
+        authMethod,
+        loginExpiresAt: null,
+        configDirectory: '',
+        email: 'smoke@example.com',
+      }),
     );
   const named = tasks
     .filter((task) => task.authMethod)
@@ -96,6 +102,61 @@ ${[...named, `      *) echo ${answer('claude.ai')} ;;`].join('\n')}
 /** The folder beside the `claude` stub where it keeps the jobs it was dispatched, one `<id>.json` row each. */
 export const STUB_JOBS_DIR = 'claude-jobs';
 
+/** Who the stub's `auth login` signs a second account in as, whatever is typed as its code. */
+export const STUB_SECOND_LOGIN = 'smoke-work@example.com';
+
+/**
+ * What the stub does in a config folder that isn't the fixture's own, as Claude
+ * Code does in each: its jobs are kept in it, a project it hasn't been trusted
+ * in is refused a `--bg` until its trust prompt (`claude` alone) is answered
+ * with Enter, and nobody is signed in until `auth login` has run there. Its
+ * own files are `stub-*`, but for `.claude.json`, which Dash reads trust from.
+ */
+const SECOND_HOME_FN = String.raw`second_home() {
+  jobs="$home/stub-jobs"
+  mkdir -p "$home"
+  root=$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null) && root=$(dirname "$root") || root=$(pwd -P)
+  case "$1" in
+    --bg)
+      if ! grep -qxF "$root" "$home/stub-trusted" 2>/dev/null; then
+        echo "Workspace not trusted. Run \`claude\` in $root once and accept the trust prompt." >&2
+        exit 1
+      fi ;;
+    '')
+      printf 'Do you trust the files in this folder?
+%s
+
+Press Enter to trust it.
+' "$root"
+      read -r _
+      echo "$root" >> "$home/stub-trusted"
+      trusted=''
+      while read -r folder; do
+        trusted="$trusted${'$'}{trusted:+,}$(json_string "$folder"):{\"hasTrustDialogAccepted\":true}"
+      done < "$home/stub-trusted"
+      printf '{"projects":{%s}}' "$trusted" > "$home/.claude.json"
+      sleep 60
+      exit 0 ;;
+    auth)
+      if [ "$2" = login ]; then
+        printf 'Opening your browser to sign in…
+Paste the code here if asked for one > '
+        read -r _
+        echo '${STUB_SECOND_LOGIN}' > "$home/stub-login"
+        printf '
+Login successful.
+'
+        exit 0
+      fi
+      if [ -f "$home/stub-login" ]; then
+        printf '{"loggedIn":true,"authMethod":"claude.ai","loginExpiresAt":null,"configDirectory":"","email":"%s"}' "$(cat "$home/stub-login")"
+        exit 0
+      fi
+      echo '{"loggedIn":false,"authMethod":"none","loginExpiresAt":null,"configDirectory":""}'
+      exit 1 ;;
+  esac
+}`;
+
 /** `$1` as a JSON string: control characters dropped, `\` and `"` escaped. */
 const JSON_STRING_FN = String.raw`json_string() { printf '"%s"' "$(printf '%s' "$1" | tr -d '\000-\037' | sed 's/[\\"]/\\&/g')"; }`;
 
@@ -106,7 +167,8 @@ const JSON_STRING_FN = String.raw`json_string() { printf '"%s"' "$(printf '%s' "
  * the dispatched ones, idle and running), `auth status` (each task's sign-in,
  * `authStatusCase`), `attach <job>` (a prompt that waits, or streams while
  * `plan.busyFile` exists), `rm <job>` (forgets a dispatched one), and exit 0
- * for the rest (stop, respawn).
+ * for the rest (stop, respawn). In another config folder it is another account
+ * (`SECOND_HOME_FN`).
  */
 export function claudeStub(plan) {
   const seeded = [...plan.tasks, ...(plan.orchestrator ? [plan.orchestrator] : [])].map((task) => ({
@@ -123,7 +185,15 @@ export function claudeStub(plan) {
   return `#!/bin/bash
 # Claude Code stub for a Dash fixture (scripts/instance/fixture.mjs).
 jobs="$(dirname "$0")/${STUB_JOBS_DIR}"
+seeded=${shellQuote(seededRows)}
 ${JSON_STRING_FN}
+${SECOND_HOME_FN}
+own=${shellQuote(plan.claudeConfig)}
+home="\${CLAUDE_CONFIG_DIR:-$own}"
+if [ "$home" != "$own" ]; then
+  seeded=''
+  second_home "$@"
+fi
 case "$1" in
   --version) echo '${STUB_CLAUDE_VERSION} (Claude Code)' ;;
   --bg)
@@ -140,7 +210,7 @@ case "$1" in
     mv "$jobs/$id.tmp" "$jobs/$id.json"
     echo "backgrounded · $id · $(printf '%s' "$3" | tr -d '\\000-\\037')" ;;
   agents)
-    rows=${shellQuote(seededRows)}
+    rows=$seeded
     for job in "$jobs"/*.json; do
       # A job removed between the glob and the read is left out, not a hole in the array.
       row=$(cat "$job" 2>/dev/null) && [ -n "$row" ] || continue

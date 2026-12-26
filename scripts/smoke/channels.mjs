@@ -36,6 +36,8 @@ export const CHANNELS = {
   'tokenStats:totals': 2,
   // The projects store's task reload and usage's global sum.
   'task:changed': 2,
+  // The accounts store.
+  'accounts:changed': 1,
   // The comments store's reload and review's summaries.
   'diffComments:changed': 2,
   // Review's linked-PR refresh.

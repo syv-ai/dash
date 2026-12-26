@@ -5,6 +5,7 @@ import {
   scaffoldPtyId,
   servicePtyId,
   sessionPtyId,
+  signInPtyId,
   shellPtyId,
 } from '../ptyIds';
 
@@ -23,6 +24,7 @@ describe('PTY ids', () => {
       { kind: 'session', jobId: '5ebbd6cc', home: 'acct-2' },
     ],
     [scaffoldPtyId('s-1'), { kind: 'scaffold', sessionId: 's-1' }],
+    [signInPtyId('acct-2'), { kind: 'signIn', accountId: 'acct-2' }],
     ['t1', { kind: 'agent', taskId: 't1' }],
   ])('reads %s back as what built it', (id, parts) => {
     expect(parsePtyId(id)).toEqual(parts);
@@ -42,6 +44,7 @@ describe('PTY ids', () => {
     ]);
     expect(ptyTaskId(sessionPtyId({ home: 'default', jobId: 'j1' }))).toBeNull();
     expect(ptyTaskId(scaffoldPtyId('s-1'))).toBeNull();
+    expect(ptyTaskId(signInPtyId('acct-2'))).toBeNull();
   });
 
   it('reads a kind only from a prefix with its colon', () => {

@@ -14,3 +14,9 @@ export interface Account {
 export const DEFAULT_ACCOUNT_ID = 'default';
 
 export const ACCOUNT_NAME_MAX = 40;
+
+/** Whether Claude Code is signed in to an account, and as whom where it says. */
+export interface AccountSignIn {
+  signedIn: boolean;
+  email: string | null;
+}

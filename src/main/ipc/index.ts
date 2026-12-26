@@ -15,6 +15,7 @@ import { registerGithubIpc } from './githubIpc';
 import { registerIssueIpc } from './issueIpc';
 import { registerAutoUpdateIpc } from './autoUpdateIpc';
 import { registerClaudeUpdateIpc } from './claudeUpdateIpc';
+import { registerAccountsIpc } from './accountsIpc';
 import { registerAdoIpc } from './adoIpc';
 import { registerTelemetryIpc } from './telemetryIpc';
 import { registerSessionIpc } from './sessionIpc';
@@ -60,6 +61,7 @@ export function registerAllIpc(ports: {
   registerIssueIpc();
   registerAutoUpdateIpc();
   registerClaudeUpdateIpc();
+  registerAccountsIpc();
   registerAdoIpc();
   registerTelemetryIpc();
   registerSessionIpc();

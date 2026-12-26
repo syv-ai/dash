@@ -31,6 +31,7 @@ export {
   setTaskInbox,
   taskMessageLog,
 } from './taskInbox';
+export { startSignIn } from './signInPty';
 export { hasConversation, noteHookSession, setTaskSession } from './taskSessions';
 export type { TaskInbox, TaskMessageLog } from './taskInbox';
 /** @internal Test seam: the control tests' fixtures build a message log. */

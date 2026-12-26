@@ -1,3 +1,4 @@
+import { accountsContract } from './accounts';
 import { adoContract } from './ado';
 import { agentContract } from './agent';
 import { appContract } from './app';
@@ -38,6 +39,7 @@ import { workspaceConfigContract } from './workspaceConfig';
 
 /** Every channel the renderer invokes or sends, one domain's object each. */
 export const contract = {
+  ...accountsContract,
   ...adoContract,
   ...agentContract,
   ...appContract,
@@ -84,6 +86,7 @@ export type SendChannel = {
 }[keyof Contract];
 
 export {
+  accountsContract,
   adoContract,
   agentContract,
   appContract,

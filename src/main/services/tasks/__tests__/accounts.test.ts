@@ -57,7 +57,7 @@ import { accountsService, homeAt, homeOf, startHomeOf } from '@main/services/cla
 import { memoryWatcher } from '@main/services/memory';
 import { supervisorService, taskSessionService } from '@main/services/session';
 import { telemetryService } from '@main/services/telemetry';
-import { chooseAccount } from '../accountChoice';
+import { chooseAccount, removeAccount } from '../accountChoice';
 import { adoptSession, createTask, deleteTask } from '../taskLifecycle';
 
 pinPlatform('linux');
@@ -258,6 +258,27 @@ describe("a copy of the main task's conversation", () => {
     await expect(chooseAccount({ scope: 'task', id: task.id }, work.id)).rejects.toThrow(
       /has a conversation/,
     );
+  });
+});
+
+describe('removing an account', () => {
+  it('is refused with the name of all that use it: a level, or a conversation, archived too', async () => {
+    const task = await create('fix login', { account: work.id });
+    await taskSessionService.start(task.id);
+    await chooseAccount({ scope: 'project', id: projectId }, work.id);
+    await chooseAccount({ scope: 'app' }, work.id);
+    expect(() => removeAccount(work.id)).toThrow(/Work is still in use, by .*all of Dash/);
+    await chooseAccount({ scope: 'app' }, null);
+    expect(() => removeAccount(work.id)).toThrow(/in use, by .*\bp\b/);
+    await chooseAccount({ scope: 'project', id: projectId }, null);
+    db.setLevelValue('account', { scope: 'task', id: task.id }, null);
+    db.archiveTask(task.id);
+    expect(() => removeAccount(work.id)).toThrow(/in use, by fix login\./);
+
+    await deleteTask(task.id, {});
+    removeAccount(work.id);
+    expect(accountsService.list().map((a) => a.id)).toEqual(['default']);
+    expect(fs.existsSync(work.dir)).toBe(true);
   });
 });
 
