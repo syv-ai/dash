@@ -7,7 +7,7 @@ import {
 } from '../../schemas/task';
 import { MAX_DIFF_COMMENT_MOVES, type DiffCommentInput } from '../../diffComments';
 import { SEARCH_MAX_CHARS, SEARCH_MIN_CHARS } from '../../search';
-import type { CreateTaskInput, ProjectInput } from '../../types';
+import { TASKS_UNDER_CHOICES, type CreateTaskInput, type ProjectInput } from '../../types';
 
 /**
  * Entity inputs that reach the database use `z.looseObject`: known fields are
@@ -76,6 +76,7 @@ const createTaskCommon = {
   env: z.record(z.string(), z.string()).optional(),
   denyInsteadOfPrompting: z.boolean().optional(),
   protected: z.boolean().optional(),
+  parentTaskId: z.string().nullable().optional(),
 };
 
 /** `task:create`: one variant per task kind. */
@@ -102,11 +103,12 @@ export const createTaskInputSchema: z.ZodType<CreateTaskInput, CreateTaskInput> 
     z.looseObject({ ...createTaskCommon, kind: z.literal('in-place-no-git') }),
   ]);
 
-/** `task:delete` options: the delete dialog's three checkboxes. */
+/** `task:delete` options: the delete dialog's checkboxes. */
 export const deleteTaskOptionsSchema = z.object({
   deleteWorktreeDir: z.boolean().optional(),
   deleteLocalBranch: z.boolean().optional(),
   deleteRemoteBranch: z.boolean().optional(),
+  tasksUnder: z.enum(TASKS_UNDER_CHOICES).optional(),
 });
 
 /** Never opened (matched against diff entries and pruned), so `resolveInsideCwd`

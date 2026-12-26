@@ -95,7 +95,7 @@ export function ProjectOverview({ project, tasks, archivedTasks }: ProjectOvervi
   const counts = useRuntime(useShallow((s) => stateCounts(tasks, s.taskActivity)));
   const prActions: ProjectPrActions = {
     goToTask: (taskId) => selectTask(project.id, taskId),
-    startTask: (pr, review) => void openNewTask(project.id, { pr, review }),
+    startTask: (pr, review) => void openNewTask(project.id, { fromPr: { pr, review } }),
     reviewInTask: (taskId, pr) => {
       useReviewModes.getState().setMode(taskId, { provider: pr.provider, number: pr.number });
       selectTask(project.id, taskId);

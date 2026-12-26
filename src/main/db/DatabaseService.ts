@@ -572,6 +572,12 @@ export class DatabaseService {
     return row ? mapTask(row, this.unreadableEnv) : undefined;
   }
 
+  /** Where it sits in the sidebar is no change to the task, so `updatedAt` stays. */
+  private setTaskParent(id: string, parentTaskId: string | null): void {
+    this.db().update(tasks).set({ parentTaskId }).where(eq(tasks.id, id)).run();
+    if (parentTaskId) this.putAtTopLevel(parentTaskId);
+  }
+
   /** Take `id` out from under a main task. A task that becomes one loses the link
    *  it kept to an archived task this way, which else, restored, would put one
    *  main task under another. */
@@ -620,6 +626,7 @@ export class DatabaseService {
       if (patch.favorite !== undefined) this.setTaskFavorite(id, patch.favorite);
       if (patch.protected !== undefined) this.setTaskProtected(id, patch.protected);
       if (patch.dashAccess !== undefined) this.setTaskDashAccess(id, patch.dashAccess);
+      if (patch.parentTaskId !== undefined) this.setTaskParent(id, patch.parentTaskId);
       if (patch.sidebarTabs !== undefined) this.setTaskSidebarTabs(id, patch.sidebarTabs);
       if (patch.launchOptions) this.setTaskLaunchOptions(id, patch.launchOptions);
     });

@@ -193,8 +193,12 @@ describe('registerTaskIpc', () => {
 
   it('task:archive delegates to archiveTask', async () => {
     mocks.archive.mockResolvedValue(undefined);
-    expect(await invoke('task:archive', 't1')).toEqual({ success: true });
-    expect(mocks.archive).toHaveBeenCalledWith('t1');
+    const options = { tasksUnder: 'moveOut' };
+    expect(await invoke('task:archive', 't1', options)).toEqual({ success: true });
+    expect(mocks.archive).toHaveBeenCalledWith('t1', options);
+    mocks.archive.mockClear();
+    expect(await invoke('task:archive', 't1', { tasksUnder: 'delete' })).toMatchObject(validation);
+    expectNoServiceCall();
   });
 
   it('task:restore rejects a malformed argument', async () => {

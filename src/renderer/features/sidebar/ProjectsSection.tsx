@@ -24,7 +24,6 @@ import {
   StatusDot,
 } from '@renderer/ui/components';
 import { BranchChevron, Tree, TreeRow, ownNode, type TreeRowContext } from '@renderer/ui/blocks';
-import type { MenuParts } from '@renderer/features/tasks/views';
 import { ProjectMenuItems } from './ProjectMenuItems';
 import { groupTasks, tasksUnder } from '@shared/mainTask';
 import type { Project, Task } from '@shared/types';
@@ -41,6 +40,7 @@ import {
   openNewTask,
   restoreTask,
   STATE_LABELS,
+  type MenuParts,
 } from '@renderer/features/tasks';
 import { askDeleteProject, openAddProject } from '@renderer/features/projects';
 import { listedActivity } from './taskStates';

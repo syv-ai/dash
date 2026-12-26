@@ -24,12 +24,14 @@ export interface UiState {
   // Modal open-flags + targets
   showTaskModal: boolean;
   taskModalProjectId: string | null;
-  /** The PR the new task starts from, and the project's task defaults:
+  /** The PR the new task starts from, the main task it goes under, and the project's task defaults:
    *  set as the dialog opens, by `openNewTask` alone (features/tasks/newTask.ts). */
   taskModalFromPr: TaskFromPr | null;
+  taskModalMainTaskId: string | null;
   taskModalDefaults: TaskModalDefaults | null;
   showAddProjectModal: boolean;
   deleteTaskTarget: Task | null;
+  moveTaskTarget: Task | null;
   deleteProjectTarget: Project | null;
   projectSettingsTarget: Project | null;
   taskSettingsTarget: Task | null;
@@ -56,6 +58,7 @@ export interface UiActions {
   setShowTaskModal: (v: boolean) => void;
   setShowAddProjectModal: (v: boolean) => void;
   setDeleteTaskTarget: (v: Task | null) => void;
+  setMoveTaskTarget: (v: Task | null) => void;
   setDeleteProjectTarget: (v: Project | null) => void;
   setProjectSettingsTarget: (v: Updater<Project | null>) => void;
   setTaskSettingsTarget: (v: Updater<Task | null>) => void;
@@ -84,9 +87,11 @@ const initialState: UiState = {
   showTaskModal: false,
   taskModalProjectId: null,
   taskModalFromPr: null,
+  taskModalMainTaskId: null,
   taskModalDefaults: null,
   showAddProjectModal: false,
   deleteTaskTarget: null,
+  moveTaskTarget: null,
   deleteProjectTarget: null,
   projectSettingsTarget: null,
   taskSettingsTarget: null,
@@ -107,6 +112,7 @@ export const useUi = create<UiStore>((set) => ({
   setShowTaskModal: (v) => set({ showTaskModal: v }),
   setShowAddProjectModal: (v) => set({ showAddProjectModal: v }),
   setDeleteTaskTarget: (v) => set({ deleteTaskTarget: v }),
+  setMoveTaskTarget: (v) => set({ moveTaskTarget: v }),
   setDeleteProjectTarget: (v) => set({ deleteProjectTarget: v }),
   setProjectSettingsTarget: (v) =>
     set((s) => ({ projectSettingsTarget: apply(v, s.projectSettingsTarget) })),

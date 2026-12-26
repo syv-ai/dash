@@ -354,6 +354,22 @@ describe('createTask', () => {
       expect((await byTask('under')).parentTaskId).toBe('under');
     });
 
+    it('puts it under the main task it is asked to, over the creator; a refused one leaves no worktree', async () => {
+      had('main');
+      had('under', { parentTaskId: 'main' });
+      const asked = await createTask(newBranchInput({ parentTaskId: 'main' }), {
+        startSession: false,
+        source: 'api',
+        createdByTaskId: ORCHESTRATOR_TASK_ID,
+      });
+      expect(asked.task.parentTaskId).toBe('main');
+      worktree.createWorktree.mockClear();
+      await expect(createTask(newBranchInput({ parentTaskId: 'under' }), UI)).rejects.toMatchObject(
+        { code: 'VALIDATION' },
+      );
+      expect(worktree.createWorktree).not.toHaveBeenCalled();
+    });
+
     it("puts the orchestrator's at the top level: its task is in no project a task can be in", async () => {
       had(ORCHESTRATOR_TASK_ID, { projectId: ORCHESTRATOR_PROJECT_ID });
       expect(await byTask(ORCHESTRATOR_TASK_ID)).toMatchObject({
@@ -1329,5 +1345,81 @@ describe('the task lifecycle and the modules above it', () => {
     await deleteTask('del', {});
     expect(lifecycle.disposeLanguageServers).toHaveBeenCalledWith('/wt/x');
     expect(lifecycle.cancelWizards).toHaveBeenCalledWith('del');
+  });
+});
+
+describe('a main task', () => {
+  const parentOf = (id: string) => db.tasks.find((t) => t.id === id)?.parentTaskId;
+  const open = () => db.tasks.filter((t) => !t.archivedAt).map((t) => t.id);
+  beforeEach(() => {
+    const had = (id: string, parentTaskId: string | null = null) =>
+      ({
+        id,
+        projectId: 'p1',
+        name: id,
+        parentTaskId,
+        archivedAt: null,
+        path: `/wt/${id}`,
+      }) as Task;
+    db.tasks = [had('main'), had('a', 'main'), had('b', 'main'), had('solo')];
+  });
+
+  it('takes a task under it and lets one out, each counted, and refuses what would nest deeper', () => {
+    updateTask('solo', { parentTaskId: 'main' });
+    expect(parentOf('solo')).toBe('main');
+    updateTask('a', { parentTaskId: null });
+    expect(parentOf('a')).toBeNull();
+    expect(captured).toEqual([
+      ['task_moved', { to: 'under' }],
+      ['task_moved', { to: 'out' }],
+    ]);
+    expect(() => updateTask('a', { parentTaskId: 'b' })).toThrow(/itself under "main"/);
+    expect(() => updateTask('main', { parentTaskId: 'a' })).toThrow(/has tasks under it/);
+    expect(parentOf('a')).toBeNull();
+    expect(captured).toHaveLength(2);
+  });
+
+  it('is neither archived nor deleted, nor any session stopped, without a choice for the tasks under it', async () => {
+    const refusal = { code: 'CONFLICT', message: expect.stringMatching(/^2 open tasks are under/) };
+    await expect(archiveTask('main')).rejects.toMatchObject(refusal);
+    await expect(deleteTask('main', {})).rejects.toMatchObject(refusal);
+    expect(open()).toEqual(['main', 'a', 'b', 'solo']);
+    expect(stopTaskSession).not.toHaveBeenCalled();
+    expect(removeTaskSession).not.toHaveBeenCalled();
+  });
+
+  it('is archived with the tasks under it, which keep the link and come back under it', async () => {
+    await archiveTask('main', { tasksUnder: 'archive' });
+    expect(open()).toEqual(['solo']);
+    expect(stopTaskSession.mock.calls.map(([id]) => id).sort()).toEqual(['a', 'b', 'main']);
+    expect([parentOf('a'), parentOf('b')]).toEqual(['main', 'main']);
+  });
+
+  it('is archived or deleted with the tasks under it moved out, their sessions left alone', async () => {
+    await archiveTask('main', { tasksUnder: 'moveOut' });
+    expect(open()).toEqual(['a', 'b', 'solo']);
+    expect(stopTaskSession.mock.calls.map(([id]) => id)).toEqual(['main']);
+    expect([parentOf('a'), parentOf('b')]).toEqual([null, null]);
+
+    updateTask('b', { parentTaskId: 'a' });
+    await deleteTask('a', { tasksUnder: 'moveOut' });
+    expect(open()).toEqual(['b', 'solo']);
+    expect(parentOf('b')).toBeNull();
+  });
+
+  it('is deleted with the tasks under it archived, never deleted', async () => {
+    await deleteTask('main', { tasksUnder: 'archive' });
+    expect(db.tasks.map((t) => [t.id, !!t.archivedAt])).toEqual([
+      ['a', true],
+      ['b', true],
+      ['solo', false],
+    ]);
+  });
+
+  it('with only archived tasks under it goes without a question, as does a task with none', async () => {
+    for (const t of db.tasks) if (t.parentTaskId) t.archivedAt = '2026-01-01';
+    await archiveTask('main');
+    await archiveTask('solo');
+    expect(open()).toEqual([]);
   });
 });

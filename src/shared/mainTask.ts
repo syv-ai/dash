@@ -51,3 +51,24 @@ export const mainTaskOf = <T extends Linked>(tasks: readonly T[], taskId: string
 /** The open tasks under `taskId` among its project's tasks. */
 export const tasksUnder = <T extends Linked>(tasks: readonly T[], taskId: string): T[] =>
   groupTasks(tasks).find(({ task }) => task.id === taskId)?.under ?? [];
+
+/**
+ * Why `task` (a new one: null) can't go under `mainId` among its project's
+ * tasks; null when it can. One level: a main task is under none, and a task
+ * with tasks under it goes under none.
+ */
+export function underRefusal<T extends Linked & Pick<Task, 'name'>>(
+  tasks: readonly T[],
+  mainId: string,
+  task: T | null,
+): string | null {
+  const main = tasks.find((t) => t.id === mainId && !t.archivedAt);
+  if (!main) return 'The main task must be an open task of the same project';
+  if (task?.id === mainId) return "A task can't go under itself";
+  const above = mainTaskOf(tasks, mainId);
+  if (above) return `"${main.name}" is itself under "${above.name}", so no task goes under it`;
+  if (task && tasksUnder(tasks, task.id).length > 0) {
+    return `"${task.name}" has tasks under it: move them out first`;
+  }
+  return null;
+}

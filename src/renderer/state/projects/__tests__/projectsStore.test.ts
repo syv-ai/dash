@@ -547,7 +547,7 @@ describe('projectsStore archive/restore/close/update', () => {
     const useProjects = await freshStore();
     useProjects.setState({ tasksByProject: { p1: [task('t1', 'p1')] } });
     await useProjects.getState().archiveTask('t1');
-    expect(api['task:archive']).toHaveBeenCalledWith('t1');
+    expect(api['task:archive']).toHaveBeenCalledWith('t1', undefined);
     expect(api['task:list']).not.toHaveBeenCalled();
   });
 
@@ -565,6 +565,25 @@ describe('projectsStore archive/restore/close/update', () => {
     await first;
     expect(useProjects.getState().archivingTaskIds).toEqual({});
   });
+
+  it.each([
+    [true, 'archive'],
+    [false, 'moveOut'],
+  ] as const)(
+    'asks once what becomes of the tasks under a main task: box ticked %s, %s',
+    async (checked, tasksUnder) => {
+      const useProjects = await freshStore();
+      const { confirmQueue } = await import('@renderer/platform');
+      useProjects.setState({
+        tasksByProject: { p1: [task('main', 'p1'), task('a', 'p1', { parentTaskId: 'main' })] },
+      });
+      const archiving = useProjects.getState().archiveTask('main');
+      expect(api['task:archive']).not.toHaveBeenCalled();
+      confirmQueue.pending()!.settle({ confirmed: true, checked });
+      await archiving;
+      expect(api['task:archive']).toHaveBeenCalledWith('main', { tasksUnder });
+    },
+  );
 
   it("a protected task's second archive while its confirm is open asks nothing more, and a declined one archives nothing", async () => {
     const useProjects = await freshStore();

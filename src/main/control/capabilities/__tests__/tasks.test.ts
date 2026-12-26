@@ -617,6 +617,21 @@ describe('tasks.create', () => {
     expect(deps.createTask.mock.calls[0]![0]).toMatchObject({ permissionMode: 'acceptEdits' });
   });
 
+  it("only an orchestrator names the main task with --under: a task's own goes under its own", async () => {
+    await registry.call(orch, 'tasks.create', { projectId: 'pA', name: 'x', under: 'me' });
+    expect(deps.createTask.mock.calls[0]![0]).toMatchObject({ parentTaskId: 'me' });
+    expect(
+      await status(
+        registry.call(asTask('me'), 'tasks.create', {
+          projectId: 'pA',
+          name: 'x',
+          under: 'sibling',
+        }),
+      ),
+    ).toBe(403);
+    expect(deps.createTask).toHaveBeenCalledTimes(1);
+  });
+
   it('an outside orchestrator names no creating task', async () => {
     await registry.call(orch, 'tasks.create', { projectId: 'pB', name: 'x' });
     expect(deps.createTask.mock.calls[0]![1]).toMatchObject({ createdByTaskId: null });

@@ -127,6 +127,7 @@ const EVENTS = {
   task_deleted: nothing,
   task_archived: nothing,
   task_restored: nothing,
+  task_moved: z.strictObject({ to: z.enum(['under', 'out']) }),
   worktree_created: nothing,
   worktree_created_existing_branch: nothing,
   worktree_removed: nothing,

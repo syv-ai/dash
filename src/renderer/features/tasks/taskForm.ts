@@ -21,6 +21,8 @@ export interface TaskForm {
   model: TaskModel;
   effort: TaskEffort | null;
   agent: string | null;
+  /** The main task it goes under; null for the top level. */
+  mainTaskId: string | null;
   contextPrompt: string;
   dashAccess: boolean;
   extraArgs: string;
@@ -55,12 +57,14 @@ export function initialTaskForm({
   worktree,
   permissionMode,
   model,
+  mainTaskId = null,
 }: {
   defaults: TaskModalDefaults | null | undefined;
   /** A worktree unless the defaults say otherwise. */
   worktree: boolean;
   permissionMode: PermissionMode;
   model: TaskModel;
+  mainTaskId?: string | null;
 }): TaskForm {
   return {
     name: '',
@@ -74,6 +78,7 @@ export function initialTaskForm({
     model,
     effort: null,
     agent: null,
+    mainTaskId,
     contextPrompt: defaults?.contextPrompt ?? '',
     dashAccess: defaults?.dashAccess ?? false,
     extraArgs: defaults?.extraArgs ?? '',

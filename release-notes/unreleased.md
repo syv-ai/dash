@@ -23,3 +23,6 @@ Lengths count the text as shown, without inline code's backticks. `releaseNotes.
 - **System health:** a process left running shows the ports it listens on, in the popover and in `dashctl`.
 - **Sidebar:** Tasks a task created sit under it, and fold; folded, it shows the group's state and cost.
 - **dashctl:** a task under a main task creates tasks beside it, which the main task's agent sees too.
+- **Tasks:** Put a task under a main task from its menu or New task, and move it out again.
+- **Tasks:** archiving or deleting a main task asks whether to archive the tasks under it too or move them out.
+- **dashctl:** `tasks create --under <task-id>` puts a task under a main task (orchestrator only).

@@ -2,7 +2,10 @@
 // a task the fixture's third (Dash access) creates sits under it in the
 // sidebar, a level in, and one that task creates sits beside it, not deeper;
 // both see the last, which can't see up; its chevron folds them away and says
-// how many there are, and a click on the row still opens the task. All are deleted again.
+// how many there are, and a click on the row still opens the task. Then the two
+// are moved, one under the other: no agent archives that one, and a person's
+// archive asks first and leaves the task under it open, at the top level. All
+// are deleted again.
 // cdp.mjs calls this with --fresh, which knows the fixture's plan.
 
 import { createRequire } from 'node:module';
@@ -104,6 +107,52 @@ export async function mainTaskChecks(ctx, plan) {
     );
     await pressChevron(ctx, main.id, 'Expand');
     check(await groupRows(ctx, main.id, 3), 'main task: its chevron shows them again');
+
+    const moved = await inPage(
+      async (id, mainId) => {
+        const s = window.__dashSmoke.useProjects.getState();
+        const task = (of) =>
+          Object.values(s.tasksByProject)
+            .flat()
+            .find((t) => t.id === of);
+        return (await s.moveTask(task(mainId), null)) && (await s.moveTask(task(id), mainId));
+      },
+      first.id,
+      second.id,
+    );
+    check(
+      moved && (await groupRows(ctx, second.id, 2)),
+      'main task: one moved out takes the other under it',
+    );
+    const { status } = await call(ORCHESTRATOR_TASK_ID, 'tasks.archive', { taskId: second.id });
+    check(status === 409, `main task: no agent archives it with a task under it open (${status})`);
+    await inPage((id) => {
+      void window.__dashSmoke.useProjects.getState().archiveTask(id);
+    }, second.id);
+    const asked = await until(() => {
+      const dialog = document.querySelector('[role=alertdialog]');
+      const box = dialog?.querySelector('[role=checkbox]');
+      const archive = [...(dialog?.querySelectorAll('button') ?? [])].find(
+        (b) => b.textContent.trim() === 'Archive',
+      );
+      if (!box || !archive) return null;
+      const ticked = box.getAttribute('aria-checked');
+      archive.click();
+      return { ticked };
+    });
+    const after = await until(
+      (id, archivedId) => {
+        const all = Object.values(window.__dashSmoke.useProjects.getState().tasksByProject).flat();
+        const task = (of) => all.find((t) => t.id === of);
+        return task(archivedId)?.archivedAt && !task(id)?.archivedAt && !task(id)?.parentTaskId;
+      },
+      first.id,
+      second.id,
+    );
+    check(
+      asked?.ticked === 'false' && after && (await groupRows(ctx, first.id, 1)),
+      'main task: its archive asks, and with the box left alone the task under it moves out, open',
+    );
   } finally {
     const deleted = [];
     for (const taskId of made)

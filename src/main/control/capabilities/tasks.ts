@@ -710,6 +710,12 @@ export function registerTaskCapabilities(registry: Registry, deps: TaskCapabilit
           ),
         ...launchInputs,
         protected: protectedInput,
+        under: z
+          .string()
+          .optional()
+          .describe(
+            "The id of the main task it goes under: an open task of the project that is under none itself. Only for an orchestrator: a task's own goes under its main task by itself",
+          ),
         ...linkInputs,
       }),
       callers: ['orchestrator', 'task'],
@@ -724,6 +730,12 @@ export function registerTaskCapabilities(registry: Registry, deps: TaskCapabilit
         const env = envOf(input.env)?.env;
         assertLaunchOptions(ctx.caller, { extraArgs: input.extraArgs, env }, 'Task settings');
         assertCanSetProtected(input.protected);
+        if (input.under !== undefined && !ctx.scope.roles.has('orchestrator')) {
+          throw new ControlError(
+            403,
+            "only an orchestrator names --under: a task's own goes under its main task by itself",
+          );
+        }
         if (input.agent) {
           // The task's own --plugin-dir plugins count: its extra arguments, or
           // the project's default when it gives none (as createTask resolves them).
@@ -757,6 +769,7 @@ export function registerTaskCapabilities(registry: Registry, deps: TaskCapabilit
           env,
           denyInsteadOfPrompting: input.denyInsteadOfPrompting,
           protected: input.protected,
+          parentTaskId: input.under,
         } as const;
 
         let createInput: CreateTaskInput;
@@ -1315,7 +1328,7 @@ export function registerTaskCapabilities(registry: Registry, deps: TaskCapabilit
     defineCapability({
       name: 'tasks.archive',
       summary:
-        'Archive a task: its session is put to sleep and it leaves the active list; the worktree stays. Returns the task, with `mayStillRun` ({message, processes: [{pid, command}]}) when something its session started may still run. A task cannot archive itself, and no agent can archive a protected task.',
+        'Archive a task: its session is put to sleep and it leaves the active list; the worktree stays. Returns the task, with `mayStillRun` ({message, processes: [{pid, command}]}) when something its session started may still run. A task cannot archive itself, and no agent can archive a protected task, or a main task with open tasks under it (409): archive those first.',
       input: taskIdInput,
       callers: ['orchestrator', 'task'],
       cli: { args: ['taskId'] },
@@ -1350,7 +1363,7 @@ export function registerTaskCapabilities(registry: Registry, deps: TaskCapabilit
     defineCapability({
       name: 'tasks.delete',
       summary:
-        "Delete a task: its session, its worktree folder and, with deleteBranch, the branch Dash created for it (locally and on the remote). Branches Dash didn't create are kept. Cannot be undone. Returns `mayStillRun` ({message, processes: [{pid, command}]}) when something its session started may still run, and `folderKept` ({path, reason, branch}) when the worktree folder could not be deleted and is still on disk; `branch` is the one that was to go and stays too, or null. Refused for a protected task.",
+        "Delete a task: its session, its worktree folder and, with deleteBranch, the branch Dash created for it (locally and on the remote). Branches Dash didn't create are kept. Cannot be undone. Returns `mayStillRun` ({message, processes: [{pid, command}]}) when something its session started may still run, and `folderKept` ({path, reason, branch}) when the worktree folder could not be deleted and is still on disk; `branch` is the one that was to go and stays too, or null. Refused for a protected task, and for a main task with open tasks under it (409): archive those first.",
       input: z.object({ taskId: z.string(), deleteBranch: z.boolean().optional() }),
       callers: ['orchestrator'],
       cli: { args: ['taskId'] },

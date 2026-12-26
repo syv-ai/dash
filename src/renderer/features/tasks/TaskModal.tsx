@@ -1,4 +1,5 @@
 import React, { useState, useCallback, useMemo, useReducer, useRef } from 'react';
+import { useShallow } from 'zustand/react/shallow';
 import { ArrowDown, FolderGit2, GitBranch, Loader2, Users } from 'lucide-react';
 import { Combobox, Expandable, Segmented } from '@renderer/ui/components';
 import {
@@ -22,7 +23,7 @@ import {
 } from '@renderer/ui/blocks';
 import { caught, caughtAs } from '@shared/caught';
 import type { BranchInfo } from '@shared/git';
-import type { CreateTaskOptions, LinkedItem } from '@shared/types';
+import type { CreateTaskOptions, LinkedItem, Task } from '@shared/types';
 import type { GithubIssue } from '@shared/github';
 import type { AzureDevOpsWorkItem } from '@shared/ado';
 import { forgeCapabilitiesFor } from '@shared/forgeCapabilities';
@@ -48,6 +49,8 @@ import { addDirProblem, normalizeAddDirs } from '@shared/addDirs';
 import { AddDirsField } from './AddDirsField';
 import { EffortPicker } from './EffortPicker';
 import { AgentPicker } from './AgentPicker';
+import { MainTaskPicker } from './MainTaskPicker';
+import { selectMainTaskChoices } from './mainTaskChoices';
 import { toast, useResource } from '@renderer/platform';
 import { branchList, useBypassAvailability } from './resources';
 import { readPick, shownDefault, withPrBranches } from './branchChoice';
@@ -76,6 +79,8 @@ interface TaskModalProps {
   /** The project's default branch (main's `projectDefaultBranch`), preselected. */
   defaultRef?: string;
   taskDefaults?: TaskModalDefaults | null;
+  /** The main task it opens under, if any. */
+  mainTaskId?: string | null;
   onClose: () => void;
   onCreate: (options: CreateTaskOptions) => Promise<boolean>;
 }
@@ -117,6 +122,7 @@ function LinkedItemRow({ id, title, tags }: { id: number; title: string; tags: s
 
 const NO_TASKS: readonly { id: string; name: string }[] = [];
 const NO_BRANCHES: BranchInfo[] = [];
+const NO_MAIN_TASKS: Task[] = [];
 
 function TaskModalBody({
   projectPath,
@@ -129,6 +135,7 @@ function TaskModalBody({
   initialBranches,
   defaultRef,
   taskDefaults,
+  mainTaskId: openedUnder,
   onCreate,
 }: TaskModalBodyProps) {
   const close = useModalClose();
@@ -143,6 +150,7 @@ function TaskModalBody({
       worktree: isGitRepo || worktreeForced,
       permissionMode: useSettings.getState().newTaskPermissionMode,
       model: useSettings.getState().newTaskModel,
+      mainTaskId: openedUnder,
     }),
   );
   const {
@@ -178,6 +186,11 @@ function TaskModalBody({
     text: contextPrompt,
     setText: setContextPrompt,
   });
+  const mainTasks = useProjects(
+    useShallow((s) => (projectId ? selectMainTaskChoices(s, projectId) : NO_MAIN_TASKS)),
+  );
+  // One archived, or put under a task itself, while the dialog is open is no choice any more.
+  const mainTask = mainTasks.find((t) => t.id === form.mainTaskId);
   const extraArgsOk = validateExtraArgs(extraArgs).ok;
   const addDirsOk = addDirs.every((d) => !addDirProblem(d));
   // The project's folder decides it for a task not made yet: a worktree reads
@@ -314,6 +327,7 @@ function TaskModalBody({
       extraArgs: extraArgs.trim(),
       // [] (not undefined) when cleared, as above.
       addDirs: normalizeAddDirs(addDirs),
+      parentTaskId: mainTask?.id ?? null,
     };
 
     // Only for a direct checkout of a branch behind its upstream, as the banner shows.
@@ -521,6 +535,15 @@ function TaskModalBody({
             )}
 
             <div className="grid gap-1">
+              {mainTasks.length > 0 && (
+                <MainTaskPicker
+                  topLevel
+                  width="sm"
+                  mainTasks={mainTasks}
+                  value={mainTask?.id ?? null}
+                  onChange={setter('mainTaskId')}
+                />
+              )}
               <PermissionModePicker
                 width="sm"
                 value={permissionMode}

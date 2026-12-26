@@ -213,6 +213,9 @@ export type CreateTaskOptions = {
   denyInsteadOfPrompting?: boolean;
   /** Task.protected; undefined → not protected. */
   protected?: boolean;
+  /** The main task it goes under, null for the top level; undefined → beside or
+   *  under the task that creates it, if one does (createTask). */
+  parentTaskId?: string | null;
 } & (
   | { kind: 'worktree-new-branch'; baseRef: string; pushRemote: boolean }
   | { kind: 'worktree-existing'; branch: string; updateFromRemote?: boolean }
@@ -245,6 +248,8 @@ export type TaskPatch = {
   protected?: boolean;
   /** Its session may reach Dash over dashctl; applies at its next session start. */
   dashAccess?: boolean;
+  /** Move it under a main task, or out to the top level (null). */
+  parentTaskId?: string | null;
   /** Merged into the task's own, per tab. */
   sidebarTabs?: TabChoicesChange;
   launchOptions?: Partial<TaskLaunchOptions>;
@@ -282,12 +287,18 @@ export interface LinkedItemsShortfall {
   refused: number[];
 }
 
+/** What becomes of the open tasks under a main task that is archived or deleted. */
+export const TASKS_UNDER_CHOICES = ['archive', 'moveOut'] as const;
+export type TasksUnderChoice = (typeof TASKS_UNDER_CHOICES)[number];
+
 /** What a task delete removes besides the task row. Branch deletes only apply
  *  to branches Dash created; a missing flag means "keep". */
 export interface DeleteTaskOptions {
   deleteWorktreeDir?: boolean;
   deleteLocalBranch?: boolean;
   deleteRemoteBranch?: boolean;
+  /** For a main task with open tasks under it, which is refused without it. */
+  tasksUnder?: TasksUnderChoice;
 }
 
 /** A task as its row holds it: the task and its token totals. */

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { groupTasks, inGroupOrder, mainTaskOf, tasksUnder } from '../mainTask';
+import { groupTasks, inGroupOrder, mainTaskOf, tasksUnder, underRefusal } from '../mainTask';
 
 const task = (
   id: string,
@@ -53,4 +53,31 @@ it('reads the order, the main task and the tasks under one from the same groupin
   expect(mainTaskOf(tasks, 'm')).toBeUndefined();
   expect(tasksUnder(tasks, 'm').map((t) => t.id)).toEqual(['t']);
   expect(tasksUnder(tasks, 'solo')).toEqual([]);
+});
+
+describe('underRefusal', () => {
+  const named = (...of: Parameters<typeof task>) => ({ ...task(...of), name: of[0] });
+  const tasks = [
+    named('main'),
+    named('sub', 'main'),
+    named('solo'),
+    named('gone', null, '2026-01-01'),
+  ];
+  const [main, sub, solo] = tasks;
+
+  it('lets a task go under a top-level one, a new one and one that is under another too', () => {
+    expect(underRefusal(tasks, 'main', null)).toBeNull();
+    expect(underRefusal(tasks, 'main', solo!)).toBeNull();
+    expect(underRefusal(tasks, 'solo', sub!)).toBeNull();
+  });
+
+  it.each([
+    ['an archived task', 'gone', solo, /must be an open task of the same project/],
+    ["a task of another project's or none", 'elsewhere', solo, /must be an open task/],
+    ['itself', 'solo', solo, /under itself/],
+    ['a task that is under one', 'sub', solo, /"sub" is itself under "main"/],
+    ['any, with tasks under it', 'solo', main, /"main" has tasks under it/],
+  ] as const)('refuses to put a task under %s', (_what, mainId, moved, why) => {
+    expect(underRefusal(tasks, mainId, moved!)).toMatch(why);
+  });
 });

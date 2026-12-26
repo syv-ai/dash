@@ -32,8 +32,8 @@ export function registerTaskIpc(): void {
     'task:delete': async (_event, id, options) => {
       await deleteTask(id, options ?? {});
     },
-    'task:archive': async (_event, id) => {
-      await archiveTask(id);
+    'task:archive': async (_event, id, options) => {
+      await archiveTask(id, options);
     },
     'task:restore': (_event, id) => restoreTask(id),
     'task:update': (_event, { taskId, patch }) => updateTask(taskId, patch),

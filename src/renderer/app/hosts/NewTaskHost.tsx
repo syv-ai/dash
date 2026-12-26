@@ -23,6 +23,7 @@ function NewTask({ projectId }: { projectId: string }) {
   const adoReady = useResource(adoConfigured, projectId).data ?? false;
   const known = useResource(knownBranches, project?.isGitRepo ? project.path : null).data;
   const fromPr = useUi((s) => s.taskModalFromPr);
+  const mainTaskId = useUi((s) => s.taskModalMainTaskId);
   const defaults = useUi((s) => s.taskModalDefaults);
   const setOpen = useUi((s) => s.setShowTaskModal);
 
@@ -54,6 +55,7 @@ function NewTask({ projectId }: { projectId: string }) {
       initialBranches={known?.branches}
       defaultRef={known?.defaultBranch?.ref}
       taskDefaults={defaults}
+      mainTaskId={mainTaskId}
       onClose={() => setOpen(false)}
       onCreate={create}
     />

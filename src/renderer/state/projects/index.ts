@@ -11,6 +11,7 @@ export {
   selectTaskById,
   selectTaskByPath,
   selectTasksLoaded,
+  selectTasksUnder,
   selectTokenTotals,
   useProjects,
 } from './projectsStore';
@@ -19,6 +20,7 @@ export { allTasksLoaded, cycledTaskId, rotationTasksOf } from './taskRules';
 export { activeTaskFolders, holdersOf, sameTaskFolders } from './taskFolders';
 export { onTaskCreated, onTaskFolderReleased, onTaskTerminalsReleased } from './projectsStore';
 export { PROTECTED_HINT } from './protectedTask';
+export { underLabel } from './archiveConfirm';
 export { selectProjectTokenRollup, tokenRollup } from './tokenRollup';
 export { adoConfigured, ghLogin, knownBranches, warmNewTask } from './resources';
 export {

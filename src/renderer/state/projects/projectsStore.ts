@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { protectedArchiveConfirm } from './protectedTask';
+import { archiveConfirm } from './archiveConfirm';
 import { withoutTask } from './taskRules';
 import type {
   Project,
@@ -17,10 +17,10 @@ import type { RendererSleepReason } from '@shared/pty';
 import type { TokenStatsUpdate, TaskTokenTotals } from '@shared/tokenStats';
 import type { DeleteProjectOptions } from '@shared/taskOptions';
 import { withTabChoice, type HideableTab, type TabChoice } from '@shared/sidebarTabs';
-import { inGroupOrder, mainTaskOf } from '@shared/mainTask';
+import { inGroupOrder, mainTaskOf, tasksUnder } from '@shared/mainTask';
 import { isOrchestratorProject, isOrchestratorTask, type Orchestrator } from '@shared/orchestrator';
 import {
-  confirm,
+  confirmWith,
   createGeneration,
   ipc,
   request,
@@ -171,6 +171,9 @@ export interface ProjectsActions {
   /** Change how a task's session launches (extra arguments, …); returns the
    *  updated task. A session picks it up when it restarts. */
   setLaunchOptions: (taskItem: Task, patch: Partial<TaskLaunchOptions>) => Promise<Task | null>;
+  /** Move a task under a main task, or out to the top level (null); whether it
+   *  was moved (a failure shows its toast). */
+  moveTask: (taskItem: Task, mainTaskId: string | null) => Promise<boolean>;
   /** Pin or unpin a task; shown at once, put back (with a toast) if main refuses. */
   setFavorite: (taskItem: Task, favorite: boolean) => Promise<void>;
   /** Protect the task from agents archiving or deleting it; resolves with the saved task. */
@@ -552,15 +555,25 @@ export const useProjects = create<ProjectsStore>((set, get) => ({
     }),
   // Archive, restore, delete and the Dash-access flag reload the task list
   // through main's `task:changed` push (projectsModule), not here.
-  // A protected task is archived by a person only after a confirm that says so.
+  // A protected task, or one with tasks under it, is archived by a person only
+  // after a confirm that says so and asks what becomes of those (`archiveConfirm`).
   archiveTask: async (id) => {
     // In flight from the confirm on, so a second archive meanwhile asks nothing.
     if (get().archivingTaskIds[id]) return;
     set((s) => ({ archivingTaskIds: { ...s.archivingTaskIds, [id]: true } }));
     try {
       const task = selectTaskById(get(), id);
-      if (task?.protected && !(await confirm(protectedArchiveConfirm(task.name)))) return;
-      await request('task:archive', id);
+      const under = task ? selectTasksUnder(get(), task) : [];
+      const ask = task && archiveConfirm(task, under);
+      const answer = ask ? await confirmWith(ask) : null;
+      if (answer && !answer.confirmed) return;
+      await request(
+        'task:archive',
+        id,
+        under.length > 0
+          ? { tasksUnder: answer?.checked ? ('archive' as const) : ('moveOut' as const) }
+          : undefined,
+      );
     } catch (e) {
       toast.failure('Failed to archive task', e);
     } finally {
@@ -699,6 +712,8 @@ export const useProjects = create<ProjectsStore>((set, get) => ({
       'Failed to change the sidebar’s tabs',
     );
   },
+  moveTask: async (taskItem, mainTaskId) =>
+    (await updateTask(taskItem, { parentTaskId: mainTaskId }, 'Failed to move task')) !== null,
   setFavorite: (taskItem, favorite) => {
     showTaskPatch(taskItem, { favorite });
     return saveShown(taskItem, { favorite }, 'Failed to change the favourite');
@@ -790,6 +805,10 @@ export const selectLiveTasks = (s: TaskListState, projectId: string | null | und
 /** The main task `task` is under; the stored object: no useShallow. */
 export const selectMainTask = (s: TaskListState, task: Task): Task | undefined =>
   mainTaskOf(s.tasksByProject[task.projectId] ?? [], task.id);
+
+/** The open tasks under `task`; a fresh array: read it with useShallow. */
+export const selectTasksUnder = (s: TaskListState, task: Task): Task[] =>
+  tasksUnder(s.tasksByProject[task.projectId] ?? [], task.id);
 
 /** The project's tasks have loaded: till then an empty list doesn't mean it has none. */
 export const selectTasksLoaded = (s: TaskListState, projectId: string): boolean =>
