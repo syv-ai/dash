@@ -9,6 +9,7 @@ import { HintButtons } from './HintButtons';
 import { CHOSEN, focusDock, TAKES_KEYS } from './dockFocus';
 import { KeyArea } from './KeyArea';
 import { KeyedPanel } from './KeyedPanel';
+import { LinkedText } from './LinkedText';
 import { optionsOf, passagesOf, type OptionItem } from './panelBody';
 
 /** As many options as show in full beside any text, a permission prompt's among them. */
@@ -107,7 +108,7 @@ function PanelText({ panel }: { panel: Panel }) {
           </pre>
         ) : (
           <p key={i} className="type-body whitespace-pre-wrap wrap-anywhere">
-            {text}
+            <LinkedText text={text} />
           </p>
         ),
       )}

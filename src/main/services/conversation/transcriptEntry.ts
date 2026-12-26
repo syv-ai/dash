@@ -303,10 +303,13 @@ function printedText(text: string): string | null {
   );
 }
 
+/** `bridge_status`: Remote Control is on, and where; all that `/remote-control` prints. */
+const NOTICES = new Set(['compact_boundary', 'informational', 'bridge_status']);
+
 function systemBlocks({ subtype, content }: Line): ConversationBlock[] {
   if (typeof content !== 'string') return [];
   if (subtype === 'local_command') return saidBlocks(content, undefined);
-  return subtype === 'compact_boundary' || subtype === 'informational'
+  return subtype !== undefined && NOTICES.has(subtype)
     ? [{ kind: 'notice', text: content, detail: null }]
     : [];
 }

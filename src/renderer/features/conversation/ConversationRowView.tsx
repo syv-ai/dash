@@ -30,6 +30,7 @@ import { cn } from '@renderer/lib';
 import { MessageMenu } from './MessageMenu';
 import { breakCommands } from './shellBreaks';
 import { callState, lineCounts, shownPath, toolName, type CallState } from './toolLook';
+import { LinkedText } from './LinkedText';
 
 type RowOf<K extends ConversationRow['kind']> = Extract<ConversationRow, { kind: K }>;
 
@@ -231,7 +232,13 @@ function Command({ text, tool }: { text: CutText; tool: string }) {
 }
 
 function Notice({ row: { text, detail } }: { row: RowOf<'notice'> }) {
-  if (!detail) return <p className="type-caption text-center">{text}</p>;
+  if (!detail) {
+    return (
+      <p className="type-caption text-center">
+        <LinkedText text={text} />
+      </p>
+    );
+  }
   return (
     <Fold row="notice" head={<span className="min-w-0 truncate text-ink-3">{text}</span>}>
       <div className="type-prose py-1">

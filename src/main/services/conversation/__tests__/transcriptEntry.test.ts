@@ -134,6 +134,12 @@ describe('transcriptEntry', () => {
     ]);
   });
 
+  it('says where the session is once Remote Control is on, which its command prints nothing of', () => {
+    const text = '/remote-control is active · Continue here or at https://claude.ai/code/x';
+    const entry = { type: 'system', subtype: 'bridge_status', content: text };
+    expect(blocks(entry)).toEqual([{ kind: 'notice', text, detail: null }]);
+  });
+
   it('keeps an unknown line for its link, and drops what is no part of the chain', () => {
     expect(read({ type: 'news', parentUuid: 'u1' })).toMatchObject({ parent: 'u1', blocks: [] });
     expect(read({ type: 'user', isSidechain: true })).toBeNull();

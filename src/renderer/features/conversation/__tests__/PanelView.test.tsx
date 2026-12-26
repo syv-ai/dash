@@ -167,6 +167,14 @@ describe('a prompt with options', () => {
   });
 });
 
+it('links an address in its words, without the full stop after it', () => {
+  const text = 'This session is available at https://claude.ai/code/x.';
+  show({ ...permission, items: [{ kind: 'text', text }, option('1', 'Continue')] });
+  const link = screen.getByRole<HTMLAnchorElement>('link');
+  expect(link.textContent).toBe('https://claude.ai/code/x');
+  expect(link.closest('p')?.textContent).toBe(text);
+});
+
 it('several options go in their own order, not the order ticked', async () => {
   show({ ...permission, input: { kind: 'number', min: 1, max: 2, several: true, typed: '' } });
   await settle();
