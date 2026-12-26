@@ -1,0 +1,75 @@
+{
+  "kind": "panel",
+  "panel": {
+    "fidelity": "parsed",
+    "title": "Memory",
+    "from": null,
+    "tabs": [],
+    "input": {
+      "kind": "number",
+      "min": 1,
+      "max": 4,
+      "several": false,
+      "typed": ""
+    },
+    "items": [
+      {
+        "kind": "option",
+        "key": "1",
+        "label": "Auto-memory, on",
+        "description": null,
+        "selected": false,
+        "disabled": false,
+        "opens": false
+      },
+      {
+        "kind": "option",
+        "key": "2",
+        "label": "User instructions. Saved in /fixture/config/CLAUDE.md",
+        "description": null,
+        "selected": false,
+        "disabled": false,
+        "opens": false
+      },
+      {
+        "kind": "option",
+        "key": "3",
+        "label": "Project instructions, Checked in at ./CLAUDE.md",
+        "description": null,
+        "selected": false,
+        "disabled": false,
+        "opens": false
+      },
+      {
+        "kind": "option",
+        "key": "4",
+        "label": "Open auto-memory folder",
+        "description": null,
+        "selected": false,
+        "disabled": false,
+        "opens": false
+      },
+      {
+        "kind": "text",
+        "text": "Learn more: https://code.claude.com/docs/en/memory"
+      }
+    ],
+    "hints": [
+      {
+        "chord": "esc",
+        "action": "close"
+      }
+    ],
+    "announced": [],
+    "raw": [
+      "Memory",
+      "1. Auto-memory, on",
+      "2. User instructions. Saved in /fixture/config/CLAUDE.md",
+      "3. Project instructions, Checked in at ./CLAUDE.md",
+      "4. Open auto-memory folder",
+      "Select with numbers [1-4]. Then Enter to submit:",
+      "Learn more: https://code.claude.com/docs/en/memory",
+      "esc to close"
+    ]
+  }
+}

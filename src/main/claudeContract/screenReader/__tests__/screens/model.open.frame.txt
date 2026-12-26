@@ -1,0 +1,97 @@
+{
+  "kind": "panel",
+  "panel": {
+    "fidelity": "parsed",
+    "title": "Select model",
+    "from": null,
+    "tabs": [],
+    "input": {
+      "kind": "number",
+      "min": 1,
+      "max": 5,
+      "several": false,
+      "typed": ""
+    },
+    "items": [
+      {
+        "kind": "text",
+        "text": "Your pick is the default for new sessions. For other models, use --model."
+      },
+      {
+        "kind": "option",
+        "key": "1",
+        "label": "Default (recommended)",
+        "description": "Use the default model (currently Opus 5.6) · $4/$20 per Mtok",
+        "selected": true,
+        "disabled": false,
+        "opens": false
+      },
+      {
+        "kind": "option",
+        "key": "2",
+        "label": "Opus",
+        "description": "Opus 5.6 · For complex work and everyday tasks · $4/$20 per Mtok",
+        "selected": false,
+        "disabled": false,
+        "opens": false
+      },
+      {
+        "kind": "option",
+        "key": "3",
+        "label": "Fable",
+        "description": "Fable 5.2 · For your toughest challenges · $8/$40 per Mtok",
+        "selected": false,
+        "disabled": false,
+        "opens": false
+      },
+      {
+        "kind": "option",
+        "key": "4",
+        "label": "Sonnet",
+        "description": "Sonnet 5.6 · Most efficient for simpler tasks · $2/$10 per Mtok",
+        "selected": false,
+        "disabled": false,
+        "opens": false
+      },
+      {
+        "kind": "option",
+        "key": "5",
+        "label": "Haiku",
+        "description": "Haiku 5.5 · Fastest for quick answers · $0.10/$0.50 per Mtok ($0.50/$2.50 for prompts over 100k)",
+        "selected": false,
+        "disabled": false,
+        "opens": false
+      },
+      {
+        "kind": "slider",
+        "label": null,
+        "value": "◐ Medium effort (default)",
+        "at": null,
+        "of": null
+      }
+    ],
+    "hints": [
+      {
+        "chord": "s",
+        "action": "use this session only"
+      },
+      {
+        "chord": "esc",
+        "action": "cancel"
+      }
+    ],
+    "announced": [],
+    "raw": [
+      "Select model",
+      "Your pick is the default for new sessions. For other models, use --model.",
+      "1. (selected) Default (recommended) — Use the default model (currently Opus 5.6) · $4/$20 per Mtok",
+      "2. Opus — Opus 5.6 · For complex work and everyday tasks · $4/$20 per Mtok",
+      "3. Fable — Fable 5.2 · For your toughest challenges · $8/$40 per Mtok",
+      "4. Sonnet — Sonnet 5.6 · Most efficient for simpler tasks · $2/$10 per Mtok",
+      "5. Haiku — Haiku 5.5 · Fastest for quick answers · $0.10/$0.50 per Mtok ($0.50/$2.50 for prompts over 100k)",
+      "Select with numbers [1-5]. Then Enter to submit or Escape to cancel:",
+      "◐ Medium effort (default) ←/→ to adjust",
+      "s to use this session only · esc to cancel"
+    ]
+  }
+}

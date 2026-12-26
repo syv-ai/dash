@@ -1,0 +1,128 @@
+{
+  "kind": "panel",
+  "panel": {
+    "fidelity": "parsed",
+    "title": "Help",
+    "from": null,
+    "tabs": [
+      {
+        "name": "General",
+        "selected": true
+      },
+      {
+        "name": "Commands",
+        "selected": false
+      },
+      {
+        "name": "Custom commands",
+        "selected": false
+      }
+    ],
+    "input": {
+      "kind": "read"
+    },
+    "items": [
+      {
+        "kind": "text",
+        "text": "Claude understands your codebase, makes edits with your permission, and runs commands — right from your terminal."
+      },
+      {
+        "kind": "text",
+        "text": "New here? Run /powerup to learn the features most people miss."
+      },
+      {
+        "kind": "text",
+        "text": "Shortcuts"
+      },
+      {
+        "kind": "text",
+        "text": "! for shell mode"
+      },
+      {
+        "kind": "text",
+        "text": "/ for commands"
+      },
+      {
+        "kind": "text",
+        "text": "@ for file paths"
+      },
+      {
+        "kind": "text",
+        "text": "/btw for side question esc twice to clear input"
+      },
+      {
+        "kind": "text",
+        "text": "shift+tab to cycle modes"
+      },
+      {
+        "kind": "text",
+        "text": "ctrl+o to see full transcript"
+      },
+      {
+        "kind": "text",
+        "text": "ctrl+t to toggle tasks"
+      },
+      {
+        "kind": "text",
+        "text": "backslash (\\) then enter to add a line ctrl+shift+_ to undo"
+      },
+      {
+        "kind": "text",
+        "text": "ctrl+v to paste images"
+      },
+      {
+        "kind": "text",
+        "text": "opt+p to switch model"
+      },
+      {
+        "kind": "text",
+        "text": "ctrl+s to stash prompt"
+      },
+      {
+        "kind": "text",
+        "text": "ctrl+g to edit in $EDITOR"
+      },
+      {
+        "kind": "text",
+        "text": "/keybindings to customize"
+      },
+      {
+        "kind": "text",
+        "text": "For more help: https://code.claude.com/docs/en/overview"
+      }
+    ],
+    "hints": [
+      {
+        "chord": "←/→",
+        "action": "switch"
+      },
+      {
+        "chord": "esc",
+        "action": "close"
+      }
+    ],
+    "announced": [],
+    "raw": [
+      "Help General (selected)  Commands   Custom commands",
+      "General tab",
+      "Claude understands your codebase, makes edits with your permission, and runs commands — right from your terminal.",
+      "New here? Run /powerup to learn the features most people miss.",
+      "Shortcuts",
+      "! for shell mode",
+      "/ for commands",
+      "@ for file paths",
+      "/btw for side question esc twice to clear input",
+      "shift+tab to cycle modes",
+      "ctrl+o to see full transcript",
+      "ctrl+t to toggle tasks",
+      "backslash (\\) then enter to add a line ctrl+shift+_ to undo",
+      "ctrl+v to paste images",
+      "opt+p to switch model",
+      "ctrl+s to stash prompt",
+      "ctrl+g to edit in $EDITOR",
+      "/keybindings to customize",
+      "For more help: https://code.claude.com/docs/en/overview",
+      "←/→ to switch · esc to close"
+    ]
+  }
+}

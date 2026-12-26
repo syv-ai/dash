@@ -1,0 +1,14 @@
+{
+  "kind": "compose",
+  "draft": "",
+  "shell": false,
+  "mode": null,
+  "busy": false,
+  "queued": false,
+  "promptComing": false,
+  "notes": [
+    "enter to view · x to stop",
+    "⏺ main",
+    "◯  general-purpose Look around running"
+  ]
+}

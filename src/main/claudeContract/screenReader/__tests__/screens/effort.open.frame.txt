@@ -1,0 +1,90 @@
+{
+  "kind": "panel",
+  "panel": {
+    "fidelity": "parsed",
+    "title": "Effort",
+    "from": null,
+    "tabs": [],
+    "input": {
+      "kind": "number",
+      "min": 1,
+      "max": 6,
+      "several": false,
+      "typed": ""
+    },
+    "items": [
+      {
+        "kind": "option",
+        "key": "1",
+        "label": "low",
+        "description": null,
+        "selected": false,
+        "disabled": false,
+        "opens": false
+      },
+      {
+        "kind": "option",
+        "key": "2",
+        "label": "medium",
+        "description": null,
+        "selected": true,
+        "disabled": false,
+        "opens": false
+      },
+      {
+        "kind": "option",
+        "key": "3",
+        "label": "high",
+        "description": null,
+        "selected": false,
+        "disabled": false,
+        "opens": false
+      },
+      {
+        "kind": "option",
+        "key": "4",
+        "label": "xhigh",
+        "description": null,
+        "selected": false,
+        "disabled": false,
+        "opens": false
+      },
+      {
+        "kind": "option",
+        "key": "5",
+        "label": "max (May use excessive tokens resulting in long response times or overthinking. Use sparingly for the hardest tasks.)",
+        "description": null,
+        "selected": false,
+        "disabled": false,
+        "opens": false
+      },
+      {
+        "kind": "option",
+        "key": "6",
+        "label": "Ultracode: off (select to turn it on; dynamic workflows on every task)",
+        "description": null,
+        "selected": false,
+        "disabled": false,
+        "opens": false
+      }
+    ],
+    "hints": [
+      {
+        "chord": "esc",
+        "action": "cancel"
+      }
+    ],
+    "announced": [],
+    "raw": [
+      "Effort",
+      "1. low",
+      "2. (selected) medium",
+      "3. high",
+      "4. xhigh",
+      "5. max (May use excessive tokens resulting in long response times or overthinking. Use sparingly for the hardest tasks.)",
+      "6. Ultracode: off (select to turn it on; dynamic workflows on every task)",
+      "Select with numbers [1-6]. Then Enter to submit or Escape to cancel:",
+      "esc to cancel"
+    ]
+  }
+}

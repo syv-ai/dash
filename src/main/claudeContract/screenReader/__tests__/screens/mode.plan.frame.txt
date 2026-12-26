@@ -1,0 +1,12 @@
+{
+  "kind": "compose",
+  "draft": "",
+  "shell": false,
+  "mode": "plan mode",
+  "busy": false,
+  "queued": false,
+  "promptComing": false,
+  "notes": [
+    "[plan mode on]"
+  ]
+}

@@ -1,0 +1,31 @@
+{
+  "kind": "panel",
+  "panel": {
+    "fidelity": "parsed",
+    "title": "manual mode on",
+    "from": null,
+    "tabs": [],
+    "input": {
+      "kind": "read"
+    },
+    "items": [],
+    "hints": [
+      {
+        "chord": "ctrl+g",
+        "action": "edit in Editor"
+      }
+    ],
+    "announced": [
+      "$  one",
+      "two",
+      "three"
+    ],
+    "raw": [
+      "manual mode on",
+      "ctrl+g to edit in Editor",
+      "$  one",
+      "two",
+      "three"
+    ]
+  }
+}

@@ -1,0 +1,28 @@
+{
+  "kind": "panel",
+  "panel": {
+    "fidelity": "parsed",
+    "title": "not checked: plugin-7, parity-market. About plugin-7",
+    "from": null,
+    "tabs": [],
+    "input": {
+      "kind": "read"
+    },
+    "items": [],
+    "hints": [
+      {
+        "chord": "↓",
+        "action": "navigate"
+      },
+      {
+        "chord": "esc",
+        "action": "clear"
+      }
+    ],
+    "announced": [],
+    "raw": [
+      "not checked: plugin-7, parity-market. About plugin-7",
+      "↓ to navigate · esc to clear"
+    ]
+  }
+}

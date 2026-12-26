@@ -1,0 +1,61 @@
+{
+  "kind": "panel",
+  "panel": {
+    "fidelity": "parsed",
+    "title": "Questions: Colour, Sizes",
+    "from": null,
+    "tabs": [],
+    "input": {
+      "kind": "text",
+      "value": "teal"
+    },
+    "items": [
+      {
+        "kind": "quote",
+        "text": "Which colour?"
+      },
+      {
+        "kind": "option",
+        "key": "1",
+        "label": "Red",
+        "description": "Warm",
+        "selected": false,
+        "disabled": false,
+        "opens": false
+      },
+      {
+        "kind": "option",
+        "key": "2",
+        "label": "Blue",
+        "description": "Cool",
+        "selected": false,
+        "disabled": false,
+        "opens": false
+      },
+      {
+        "kind": "option",
+        "key": "3",
+        "label": "Other",
+        "description": null,
+        "selected": false,
+        "disabled": false,
+        "opens": false
+      },
+      {
+        "kind": "text",
+        "text": "Enter text for option 3 (Other), or Escape for the list."
+      }
+    ],
+    "hints": [],
+    "announced": [],
+    "raw": [
+      "Questions: Colour, Sizes",
+      "> Which colour?",
+      "1. Red — Warm",
+      "2. Blue — Cool",
+      "3. Other",
+      "Enter text for option 3 (Other), or Escape for the list.",
+      "Text: teal"
+    ]
+  }
+}

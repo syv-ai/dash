@@ -1,0 +1,41 @@
+apiKey · boolean
+askUserQuestionTimeout · choice · never · 60s · 5m · 10m
+autoCompact · boolean
+autoConnectIde · boolean
+autoContinueAtUsageLimit · boolean
+autoScroll · boolean
+autoUpdatesChannel · text
+cc-plugin-agents-md.instructionFiles · choice · claude-md · claude-md-or-agents-md · claude-md-and-agents-md · managed-only
+checkpoints · boolean
+chrome · boolean
+copyFullResponse · boolean
+copyOnSelect · boolean
+defaultToAgentsView · boolean
+dialogExpiry · choice · default · 60s · 5m · 10m · never
+editor · choice · normal · vim
+externalEditorContext · boolean
+gitignore · boolean
+idleCompaction · boolean
+language · text
+leftArrowOpensAgents · boolean
+model · choice · default · sonnet · opus · haiku · fable · best · sonnet[1m] · opus[1m] · fable[1m] · opusplan
+notifChannel · choice · auto · iterm2 · terminal_bell · iterm2_with_bell · kitty · ghostty · notifications_disabled
+outputStyle · choice · default · Proactive · Concise · Explanatory · Learning
+permissionMode · choice · default · plan · acceptEdits · auto · dontAsk
+prStatus · boolean
+progressBar · boolean
+recap · boolean
+reduceMotion · boolean
+switchModelsOnFlag · choice · Switch automatically · Ask each time
+theme · choice · auto · dark · light · light-daltonized · dark-daltonized · light-ansi · dark-ansi
+thinking · boolean
+timeFormat · choice · auto · 12-hour · 24-hour · 24-hour-utc
+tips · boolean
+turnDuration · boolean
+unattendedServing · choice · Not allowed · Allowed
+useAutoModeDuringPlan · boolean
+verbose · boolean
+workflowKeywordTriggerEnabled · boolean
+workflowSizeGuideline · choice · unrestricted · small · medium · large
+workflows · boolean
+worktreeBaseRef · choice · fresh · head

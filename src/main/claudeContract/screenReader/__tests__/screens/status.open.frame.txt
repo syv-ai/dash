@@ -1,0 +1,28 @@
+{
+  "kind": "panel",
+  "panel": {
+    "fidelity": "parsed",
+    "title": "Run `claude install` to update configuration",
+    "from": null,
+    "tabs": [],
+    "input": {
+      "kind": "read"
+    },
+    "items": [],
+    "hints": [
+      {
+        "chord": "←/→",
+        "action": "switch"
+      },
+      {
+        "chord": "esc",
+        "action": "close"
+      }
+    ],
+    "announced": [],
+    "raw": [
+      "Run `claude install` to update configuration",
+      "←/→ to switch · esc to close"
+    ]
+  }
+}

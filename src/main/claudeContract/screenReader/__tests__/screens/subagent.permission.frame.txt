@@ -1,0 +1,93 @@
+{
+  "kind": "panel",
+  "panel": {
+    "fidelity": "parsed",
+    "title": "Permission Required: Bash command",
+    "from": "the general-purpose agent",
+    "tabs": [],
+    "input": {
+      "kind": "number",
+      "min": 1,
+      "max": 4,
+      "several": false,
+      "typed": ""
+    },
+    "items": [
+      {
+        "kind": "quote",
+        "text": "Create a file"
+      },
+      {
+        "kind": "quote",
+        "text": "touch made-by-tool.txt"
+      },
+      {
+        "kind": "text",
+        "text": "Do you want to proceed?"
+      },
+      {
+        "kind": "option",
+        "key": "1",
+        "label": "Yes",
+        "description": null,
+        "selected": false,
+        "disabled": false,
+        "opens": false
+      },
+      {
+        "kind": "option",
+        "key": "2",
+        "label": "Yes, and always allow access to /fixture/project from this project",
+        "description": null,
+        "selected": false,
+        "disabled": false,
+        "opens": false
+      },
+      {
+        "kind": "option",
+        "key": "3",
+        "label": "Yes, and switch to auto mode",
+        "description": "auto mode handles these prompts for you",
+        "selected": false,
+        "disabled": false,
+        "opens": false
+      },
+      {
+        "kind": "option",
+        "key": "4",
+        "label": "No",
+        "description": null,
+        "selected": false,
+        "disabled": false,
+        "opens": false
+      }
+    ],
+    "hints": [
+      {
+        "chord": "tab",
+        "action": "amend"
+      },
+      {
+        "chord": "ctrl+x ctrl+k twice",
+        "action": "stop background agents"
+      },
+      {
+        "chord": "esc",
+        "action": "cancel"
+      }
+    ],
+    "announced": [],
+    "raw": [
+      "Permission Required: Bash command · from the general-purpose agent",
+      "> Create a file",
+      "> touch made-by-tool.txt",
+      "Do you want to proceed?",
+      "1. Yes",
+      "2. Yes, and always allow access to /fixture/project from this project",
+      "3. Yes, and switch to auto mode — · auto mode handles these prompts for you",
+      "4. No",
+      "Select with numbers [1-4]. Then Enter to submit or Escape to cancel:",
+      "tab to amend · ctrl+x ctrl+k twice to stop background agents · esc to cancel"
+    ]
+  }
+}

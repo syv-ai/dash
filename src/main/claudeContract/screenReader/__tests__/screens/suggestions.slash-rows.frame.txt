@@ -1,0 +1,94 @@
+{
+  "kind": "panel",
+  "panel": {
+    "fidelity": "plain",
+    "title": "/model                        Switch model (currently Opus 5.6)",
+    "from": null,
+    "tabs": [],
+    "input": {
+      "kind": "read"
+    },
+    "items": [
+      {
+        "kind": "text",
+        "text": "/mobile                       Show QR code to download the Claude mobile app"
+      },
+      {
+        "kind": "text",
+        "text": "/auto-mode-setup              Teach auto mode about your environment"
+      },
+      {
+        "kind": "text",
+        "text": "/memory                       Edit CLAUDE.md files and memory settings"
+      },
+      {
+        "kind": "text",
+        "text": "/update-config                Change settings: hooks, permissions, environment variables"
+      },
+      {
+        "kind": "text",
+        "text": "/code-review                  Review the current diff or a PR for bugs"
+      },
+      {
+        "kind": "text",
+        "text": "/plugin-authoring             Write a mod: a live pane, view or behaviour change in Claude Code"
+      },
+      {
+        "kind": "text",
+        "text": "/effort                       Set the model's effort level"
+      },
+      {
+        "kind": "text",
+        "text": "/doctor                       Health-check your setup and fix issues: installation, unused extensions, duplicated or bloated memory files, slow hooks, updates, permissions"
+      },
+      {
+        "kind": "text",
+        "text": "/loop                         Repeat a prompt or command on an interval (e.g. /loop 5m /foo)"
+      },
+      {
+        "kind": "text",
+        "text": "/claude-api                   Build and debug apps that use the Claude API"
+      },
+      {
+        "kind": "text",
+        "text": "/cd                           Move this session to a new working directory"
+      },
+      {
+        "kind": "text",
+        "text": "/fast                         Toggle fast mode (Opus 5.5)"
+      },
+      {
+        "kind": "text",
+        "text": "/status                       Show version, account, model, MCP servers, and setup warnings"
+      },
+      {
+        "kind": "text",
+        "text": "/plan                         Turn on plan mode or view the plan"
+      },
+      {
+        "kind": "text",
+        "text": "$  /mo"
+      }
+    ],
+    "hints": [],
+    "announced": [],
+    "raw": [
+      "/model                        Switch model (currently Opus 5.6)",
+      "/mobile                       Show QR code to download the Claude mobile app",
+      "/auto-mode-setup              Teach auto mode about your environment",
+      "/memory                       Edit CLAUDE.md files and memory settings",
+      "/update-config                Change settings: hooks, permissions, environment variables",
+      "/code-review                  Review the current diff or a PR for bugs",
+      "/plugin-authoring             Write a mod: a live pane, view or behaviour change in Claude Code",
+      "/effort                       Set the model's effort level",
+      "/doctor                       Health-check your setup and fix issues: installation, unused extensions, duplicated or bloated memory files, slow hooks, updates, permissions",
+      "/loop                         Repeat a prompt or command on an interval (e.g. /loop 5m /foo)",
+      "/claude-api                   Build and debug apps that use the Claude API",
+      "/cd                           Move this session to a new working directory",
+      "/fast                         Toggle fast mode (Opus 5.5)",
+      "/status                       Show version, account, model, MCP servers, and setup warnings",
+      "/plan                         Turn on plan mode or view the plan",
+      "$  /mo"
+    ]
+  }
+}

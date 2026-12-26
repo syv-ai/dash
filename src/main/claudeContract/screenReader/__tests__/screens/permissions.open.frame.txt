@@ -1,0 +1,84 @@
+{
+  "kind": "panel",
+  "panel": {
+    "fidelity": "parsed",
+    "title": "Permissions",
+    "from": null,
+    "tabs": [
+      {
+        "name": "Recently blocked",
+        "selected": false
+      },
+      {
+        "name": "Allow",
+        "selected": true
+      },
+      {
+        "name": "Ask",
+        "selected": false
+      },
+      {
+        "name": "Deny",
+        "selected": false
+      },
+      {
+        "name": "Auto mode",
+        "selected": false
+      },
+      {
+        "name": "Workspace",
+        "selected": false
+      }
+    ],
+    "input": {
+      "kind": "rows"
+    },
+    "items": [
+      {
+        "kind": "text",
+        "text": "Claude Code won't ask before using allowed tools."
+      },
+      {
+        "kind": "search",
+        "value": "",
+        "focused": false
+      },
+      {
+        "kind": "option",
+        "key": "1",
+        "label": "Add a new rule…",
+        "description": null,
+        "selected": false,
+        "disabled": false,
+        "opens": false
+      }
+    ],
+    "hints": [
+      {
+        "chord": "↓",
+        "action": "navigate"
+      },
+      {
+        "chord": "←/→",
+        "action": "switch"
+      },
+      {
+        "chord": "/",
+        "action": "search"
+      },
+      {
+        "chord": "esc",
+        "action": "close"
+      }
+    ],
+    "announced": [],
+    "raw": [
+      "Permissions  Recently blocked  Allow (selected)  Ask   Deny   Auto mode   Workspace",
+      "Allow tab",
+      "Claude Code won't ask before using allowed tools.",
+      "type to search",
+      "1. Add a new rule…",
+      "↓ to navigate · ←/→ to switch · / to search · esc to close"
+    ]
+  }
+}

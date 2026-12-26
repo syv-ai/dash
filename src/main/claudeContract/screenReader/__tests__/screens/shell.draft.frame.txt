@@ -1,0 +1,10 @@
+{
+  "kind": "compose",
+  "draft": "echo hi",
+  "shell": true,
+  "mode": null,
+  "busy": false,
+  "queued": false,
+  "promptComing": false,
+  "notes": []
+}

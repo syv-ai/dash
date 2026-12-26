@@ -1,0 +1,24 @@
+{
+  "kind": "panel",
+  "panel": {
+    "fidelity": "plain",
+    "title": "paste again to expand",
+    "from": null,
+    "tabs": [],
+    "input": {
+      "kind": "read"
+    },
+    "items": [
+      {
+        "kind": "text",
+        "text": "$  [Pasted text #1 +11 lines]"
+      }
+    ],
+    "hints": [],
+    "announced": [],
+    "raw": [
+      "paste again to expand",
+      "$  [Pasted text #1 +11 lines]"
+    ]
+  }
+}

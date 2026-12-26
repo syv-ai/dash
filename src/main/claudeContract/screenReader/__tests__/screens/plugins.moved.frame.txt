@@ -1,0 +1,86 @@
+{
+  "kind": "panel",
+  "panel": {
+    "fidelity": "parsed",
+    "title": "not checked: plugin-1, parity-market. About plugin-1",
+    "from": null,
+    "tabs": [],
+    "input": {
+      "kind": "rows"
+    },
+    "items": [
+      {
+        "kind": "row",
+        "state": "not checked",
+        "label": "plugin-2, parity-market. About plugin-2",
+        "focused": false
+      },
+      {
+        "kind": "row",
+        "state": "not checked",
+        "label": "plugin-3, parity-market. About plugin-3",
+        "focused": true
+      },
+      {
+        "kind": "row",
+        "state": "not checked",
+        "label": "plugin-4, parity-market. About plugin-4",
+        "focused": false
+      },
+      {
+        "kind": "row",
+        "state": "not checked",
+        "label": "plugin-5, parity-market. About plugin-5",
+        "focused": false
+      },
+      {
+        "kind": "row",
+        "state": "not checked",
+        "label": "plugin-6, parity-market. About plugin-6",
+        "focused": false
+      },
+      {
+        "kind": "more",
+        "count": 3,
+        "where": "below"
+      }
+    ],
+    "hints": [
+      {
+        "chord": "↑/↓",
+        "action": "navigate"
+      },
+      {
+        "chord": "←/→",
+        "action": "switch"
+      },
+      {
+        "chord": "space",
+        "action": "toggle"
+      },
+      {
+        "chord": "/",
+        "action": "search"
+      },
+      {
+        "chord": "enter",
+        "action": "select"
+      },
+      {
+        "chord": "esc",
+        "action": "close"
+      }
+    ],
+    "announced": [],
+    "raw": [
+      "not checked: plugin-1, parity-market. About plugin-1",
+      "not checked: plugin-2, parity-market. About plugin-2",
+      "not checked: plugin-3, parity-market. About plugin-3",
+      "not checked: plugin-4, parity-market. About plugin-4",
+      "not checked: plugin-5, parity-market. About plugin-5",
+      "not checked: plugin-6, parity-market. About plugin-6",
+      "3 more below",
+      "↑/↓ to navigate · ←/→ to switch · space to toggle · / to search · enter to select · esc to close"
+    ]
+  }
+}

@@ -1,0 +1,24 @@
+{
+  "kind": "panel",
+  "panel": {
+    "fidelity": "plain",
+    "title": "$  /mo",
+    "from": null,
+    "tabs": [],
+    "input": {
+      "kind": "read"
+    },
+    "items": [
+      {
+        "kind": "text",
+        "text": "[15 suggestions]"
+      }
+    ],
+    "hints": [],
+    "announced": [],
+    "raw": [
+      "$  /mo",
+      "[15 suggestions]"
+    ]
+  }
+}
