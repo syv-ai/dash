@@ -29,11 +29,11 @@ export type { ClaudeJob } from './homes';
 export { liveSessions, messageAddress, messageAddresses } from './claudeSessionRegistry';
 export {
   folderTranscripts,
+  conversationExists,
   latestConversation,
   sessionConversation,
   sessionsLastActiveMs,
   sessionTranscriptPath,
-  transcriptExists,
 } from './taskTranscripts';
 export type { LiveSessionOf } from './claudeSessionRegistry';
 /** @internal Test seam: other modules' tests make live sessions. */

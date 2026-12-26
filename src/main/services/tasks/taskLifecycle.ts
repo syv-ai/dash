@@ -1,4 +1,3 @@
-import * as fs from 'fs';
 import * as path from 'path';
 import type {
   CreateTaskInput,
@@ -41,6 +40,7 @@ import {
   jobOf,
   keyOf,
   scratchpadWatcher,
+  sessionConversation,
   sessionTranscriptPath,
   type ClaudeHome,
 } from '@main/services/claude';
@@ -55,6 +55,7 @@ import { IpcError } from '@main/utils/errors';
 import { samePath } from '@main/utils/samePath';
 import { toastRenderer } from '@main/utils/toast';
 import {
+  ConversationUnreadableError,
   taskSessionService,
   ptyRegistry,
   forgetSessionTask,
@@ -62,7 +63,7 @@ import {
   supervisorService,
   type SleepReason,
 } from '@main/services/session';
-import { assertAccount, chooseAccount, followAccounts } from './accountChoice';
+import { assertAccount, chooseAccount } from './accountChoice';
 import { taskEvents } from './taskEvents';
 import { taskLifecyclePort } from './taskLifecyclePort';
 import { forgetTaskNotices } from './taskNotices';
@@ -141,7 +142,9 @@ function assertGoesUnder(projectId: string, mainId: string, task: StoredTask | n
 function conversationOf(mainId: string, startsIn: ClaudeHome): { sessionId: string; home: string } {
   const main = databaseService.getTask(mainId);
   const transcript = main && sessionTranscriptPath(main);
-  if (!transcript || !fs.existsSync(transcript)) {
+  const exists = main ? sessionConversation(main) : 'no';
+  if (main && exists === 'unknown') throw new ConversationUnreadableError(homeOf(main));
+  if (!transcript || exists === 'no') {
     throw new IpcError(`"${main?.name}" has no conversation to copy yet`, 'VALIDATION');
   }
   const home = homeOf(main).id;
@@ -173,10 +176,7 @@ async function settleTasksUnder(
     );
   }
   if (choice === 'archive') await Promise.all(under.map((t) => archiveTask(t.id)));
-  else {
-    for (const t of under) databaseService.updateTask(t.id, { parentTaskId: null });
-    followAccounts(under);
-  }
+  else for (const t of under) databaseService.updateTask(t.id, { parentTaskId: null });
 }
 
 /** End a task's shell and service terminals and its language servers (not its agent pane). */
@@ -527,7 +527,6 @@ export function updateTask(id: string, patch: TaskPatch): StoredTask {
     telemetryService.capture('task_moved', { to: patch.parentTaskId ? 'under' : 'out' });
   }
   taskEvents.emitChanged(task.projectId);
-  if (patch.parentTaskId !== undefined) followAccounts([task]);
   return databaseService.getTask(id) ?? task;
 }
 
@@ -606,8 +605,6 @@ export async function restoreTask(id: string): Promise<void> {
   if (!task) return;
   portsConfigWatcher.followTask(task);
   taskEvents.emitChanged(task.projectId);
-  // The tasks still linked to it are under it again.
-  followAccounts(tasksUnder(databaseService.getTasks(task.projectId), id));
 }
 
 /** What a deleted task leaves on the machine, null for nothing. */

@@ -61,7 +61,7 @@ import { databaseService as db } from '@main/db';
 import { accountsService, homeAt, homeOf } from '@main/services/claude';
 import { readLevel } from '@main/services/levels';
 import { memoryWatcher } from '@main/services/memory';
-import { startHomeOf, supervisorService, taskSessionService } from '@main/services/session';
+import { startHomeOf, taskSessionService } from '@main/services/session';
 import { telemetryService } from '@main/services/telemetry';
 import { chooseAccount, removeAccount } from '../accountChoice';
 import { adoptSession, createTask, deleteTask, updateTask } from '../taskLifecycle';
@@ -293,6 +293,56 @@ describe("a conversation in an account's folder that can't be read", () => {
     },
   );
 
+  it('is refused where `projects` is a link to a disk that is away', async () => {
+    const task = await running('a', { account: work.id });
+    const [disk, projects] = [path.join(root, 'disk'), path.join(work.dir, 'projects')];
+    fs.rmSync(projects, { recursive: true });
+    fs.mkdirSync(disk);
+    fs.symlinkSync(disk, projects, 'junction');
+    say(task.id);
+    fs.renameSync(disk, `${disk}-away`);
+    await expect(chooseAccount(at(task.id), 'default')).rejects.toThrow(/can't read/);
+    expect(isIn(task.id)).toBe(work.id);
+  });
+
+  describe.each(['its current session', 'one recorded'])('at a start, in %s', (which) => {
+    const awayTask = async (tokens: number) => {
+      const task = await running('a', { account: work.id });
+      const { sessionId } = db.getTask(task.id)!;
+      const dir = say(task.id);
+      const file = path.join(dir, `${sessionId}.jsonl`);
+      db.noteTaskSession(task.id, sessionId!, file);
+      // As a read of its transcript counted them.
+      const read = { totalTokens: tokens, totalCostUsd: 0, whole: true };
+      db.recordTokenRead(task.id, new Map([[sessionId!, read]]), null);
+      if (which === 'one recorded') db.setTaskSession(task.id, { jobId: null, sessionId: null });
+      jobsIn(work.dir).clear();
+      fs.renameSync(work.dir, `${work.dir}-away`);
+      return { id: task.id, sessionId };
+    };
+
+    it('is refused, and goes on once the folder is back', async () => {
+      const { id, sessionId } = await awayTask(100);
+      await expect(taskSessionService.start(id)).rejects.toThrow(/conversation is safe there/);
+      expect(started).toHaveLength(1);
+      fs.renameSync(`${work.dir}-away`, work.dir);
+      await taskSessionService.start(id);
+      expect(lastStart()).toEqual({ dir: work.dir, resumed: sessionId });
+    });
+
+    it('starts where the task never spent a token, so has none', async () => {
+      const { id } = await awayTask(0);
+      await taskSessionService.start(id);
+      expect(started).toHaveLength(2);
+    });
+
+    it('starts afresh where the person asks for that', async () => {
+      const { id } = await awayTask(100);
+      await taskSessionService.restartAndStart(id, { fresh: true });
+      expect(lastStart()?.resumed).toBeNull();
+    });
+  });
+
   it('is told from one that is simply gone, and from an account no session has written in', async () => {
     const lost = await running('lost');
     fs.rmSync(path.join(say(lost.id), `${db.getTask(lost.id)!.sessionId}.jsonl`));
@@ -305,6 +355,35 @@ describe("a conversation in an account's folder that can't be read", () => {
   });
 });
 
+/** Its transcript, where the session went into another worktree while Dash was closed. */
+const sayElsewhere = (taskId: string) => {
+  const dir = homeOf(taskId).projectDir(path.join(root, 'wt', 'other'));
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, `${db.getTask(taskId)!.sessionId}.jsonl`), '{}\n');
+};
+
+it('finds a conversation by its id in a folder Dash has not heard of, at every level', async () => {
+  const main = await create('main');
+  const task = await running('a', { parentTaskId: main.id });
+  const { sessionId } = db.getTask(task.id)!;
+  sayElsewhere(task.id);
+  for (const change of [
+    () => chooseAccount({ scope: 'app' }, work.id),
+    () => chooseAccount({ scope: 'project', id: projectId }, work.id),
+    () => chooseAccount(at(main.id), work.id),
+  ]) {
+    await change();
+    await taskSessionService.start(task.id);
+    expect(db.getTask(task.id)).toMatchObject({ sessionId, sessionHome: 'default' });
+  }
+  expect(started).toHaveLength(1);
+  await expect(chooseAccount(at(task.id), work.id)).rejects.toThrow(/has a conversation/);
+  await taskSessionService.stop(task.id, 'manual');
+  await taskSessionService.start(task.id);
+  await taskSessionService.restartAndStart(task.id);
+  expect(lastStart()).toEqual({ dir: own(), resumed: sessionId });
+});
+
 describe('a session nobody wrote to', () => {
   const changesAbove = {
     'the app': () => chooseAccount({ scope: 'app' }, work.id),
@@ -313,41 +392,65 @@ describe('a session nobody wrote to', () => {
   };
 
   it.each(Object.entries(changesAbove))(
-    'starts again on the new account of %s',
+    'is left running by a change of %s, and starts on the new account next time',
     async (_, change) => {
       const main = await create('main');
       const task = await running('a', { parentTaskId: main.id });
-      const other = db.saveProject({ name: 'q', path: path.join(root, 'other') }).id;
-      const elsewhere = await running('b', { projectId: other, account: 'default' });
-      const job = db.getTask(elsewhere.id)!.jobId!;
+      const { jobId } = db.getTask(task.id)!;
       await change(main.id);
-      await vi.waitFor(() => expect(isIn(task.id)).toBe(work.id));
+      await taskSessionService.start(task.id);
+      await taskSessionService.reload(task.id);
+      expect(db.getTask(task.id)).toMatchObject({ jobId, sessionHome: 'default' });
+      expect(started).toHaveLength(1);
+
+      await taskSessionService.stop(task.id, 'manual');
+      await taskSessionService.start(task.id);
       expect(lastStart()).toEqual({ dir: work.dir, resumed: null });
-      expect([...jobsIn(own()).keys()]).toEqual([job]);
-      expect(started).toHaveLength(3);
+      expect([jobsIn(own()).size, isIn(task.id)]).toEqual([0, work.id]);
     },
   );
 
-  it('starts again as its task goes under a main task on another account, and out of it', async () => {
+  it('is left running as its task goes under a main task on another account', async () => {
     const main = await create('main', { account: work.id });
     const task = await running('a');
+    const { jobId } = db.getTask(task.id)!;
     updateTask(task.id, { parentTaskId: main.id });
-    await vi.waitFor(() => expect(isIn(task.id)).toBe(work.id));
-    await supervisorService.refresh('test');
-    updateTask(task.id, { parentTaskId: null });
-    await vi.waitFor(() => expect(isIn(task.id)).toBe('default'));
+    await taskSessionService.start(task.id);
+    expect(db.getTask(task.id)).toMatchObject({ jobId, sessionHome: 'default' });
+    // A restart the person asks for starts the next one.
+    await taskSessionService.restartAndStart(task.id);
+    expect(lastStart()).toEqual({ dir: work.dir, resumed: null });
   });
 
-  it('is left asleep by a change above, and starts on the new account next time', async () => {
+  it('is left alone by a choice of the account it is on', async () => {
     const task = await running('a');
-    await taskSessionService.stop(task.id, 'manual');
-    await chooseAccount({ scope: 'project', id: projectId }, work.id);
-    // Behind the change in the task's queue.
-    await taskSessionService.stop(task.id, 'manual');
+    await chooseAccount(at(task.id), 'default');
     expect(started).toHaveLength(1);
-    await taskSessionService.start(task.id);
-    expect(lastStart()).toEqual({ dir: work.dir, resumed: null });
-    expect(jobsIn(own()).size).toBe(0);
+  });
+
+  it('is kept when its first message comes in the last moment before a choice ends it', async () => {
+    const task = await running('a');
+    const { sessionId } = db.getTask(task.id)!;
+    let listings = 0;
+    m.claude = (dir, args, cwd) => {
+      // The restart's own listing: the choice's was the first.
+      if (args[0] === 'agents' && dir === own() && ++listings === 2) say(task.id);
+      return claude(dir, args, cwd);
+    };
+    await expect(chooseAccount(at(task.id), work.id)).rejects.toThrow(/has a conversation/);
+    expect(db.getTask(task.id)).toMatchObject({ sessionId, sessionHome: 'default' });
+    expect([started.length, ownAccount(task.id)]).toEqual([1, null]);
+  });
+
+  it('goes on in the conversation whose first message comes in the last moment before a restart', async () => {
+    const task = await running('a');
+    const { sessionId } = db.getTask(task.id)!;
+    m.claude = (dir, args, cwd) => {
+      if (args[0] === 'agents' && started.length === 1) say(task.id);
+      return claude(dir, args, cwd);
+    };
+    await taskSessionService.restartAndStart(task.id);
+    expect(lastStart()).toEqual({ dir: own(), resumed: sessionId });
   });
 
   it("moves with its task's own choice, asleep or not, and with no job on record", async () => {
@@ -378,23 +481,17 @@ describe('a session nobody wrote to', () => {
     expect(isIn(task.id)).toBe(work.id);
   });
 
-  it('stays when its first message comes while the change waits behind a start', async () => {
-    const [chosen, above] = [await create('a'), await create('b')];
+  it('stays when its first message comes while a choice waits behind a start', async () => {
+    const task = await create('a');
     const open = holdStarts();
-    const starts = [chosen, above].map((t) => taskSessionService.start(t.id));
-    await vi.waitFor(() => expect(taskSessionService.startsIn('default')).toHaveLength(2));
-    const choice = chooseAccount(at(chosen.id), work.id);
+    const start = taskSessionService.start(task.id);
+    await startUnderWayIn('default');
+    const choice = chooseAccount(at(task.id), work.id);
     const refused = expect(choice).rejects.toThrow(/has a conversation on the account Default/);
-    await chooseAccount({ scope: 'project', id: projectId }, work.id);
-    for (const [i, start] of starts.entries()) {
-      void start.then(() => say([chosen, above][i]!.id));
-    }
+    void start.then(() => say(task.id));
     open();
     await refused;
-    await taskSessionService.stop(above.id, 'manual');
-    expect([chosen, above].map((t) => isIn(t.id))).toEqual(['default', 'default']);
-    expect(ownAccount(chosen.id)).toBeNull();
-    expect(started).toHaveLength(2);
+    expect([isIn(task.id), ownAccount(task.id), started.length]).toEqual(['default', null, 1]);
   });
 
   it("keeps its task's account when it can't start on the new one, for the pane that waits too", async () => {
@@ -425,12 +522,12 @@ describe('a main task with a conversation', () => {
     const under = await running('under', { parentTaskId: main.id });
 
     await chooseAccount(at(main.id), work.id);
-    await vi.waitFor(() => expect(isIn(under.id)).toBe(work.id));
+    expect(startHomeOf(under.id).id).toBe(work.id);
     expect(startHomeOf(main.id).id).toBe('default');
     expect(db.getTask(main.id)!.jobId).toBe(jobId);
 
     await chooseAccount(at(main.id), null);
-    await vi.waitFor(() => expect(isIn(under.id)).toBe('default'));
+    expect(startHomeOf(under.id).id).toBe('default');
   });
 });
 

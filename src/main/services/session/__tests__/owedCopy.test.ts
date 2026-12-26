@@ -17,7 +17,7 @@ vi.mock('electron', () => ({
 }));
 
 import { databaseService } from '@main/db';
-import { DEFAULT_HOME, transcriptExists } from '@main/services/claude';
+import { DEFAULT_HOME, conversationExists } from '@main/services/claude';
 import { noteHookSession, owedCopy } from '../taskSessions';
 
 let root: string;
@@ -69,10 +69,10 @@ describe('a copy a task is owed', () => {
   });
 });
 
-it("finds a session's transcript by its id, whichever folder it ran in", () => {
-  expect(transcriptExists(DEFAULT_HOME, 'its-own')).toBe(false);
+it("finds a session's transcript by its id, whichever folder it ran in, and can't tell with no folder", () => {
+  expect(conversationExists(DEFAULT_HOME, 'its-own')).toBe('no');
   fs.writeFileSync(transcript, '{}\n');
-  expect(transcriptExists(DEFAULT_HOME, 'its-own')).toBe(true);
+  expect(conversationExists(DEFAULT_HOME, 'its-own')).toBe('yes');
   vi.stubEnv('CLAUDE_CONFIG_DIR', path.join(root, 'none'));
-  expect(transcriptExists(DEFAULT_HOME, 'its-own')).toBe(false);
+  expect(conversationExists(DEFAULT_HOME, 'its-own')).toBe('unknown');
 });
