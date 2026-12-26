@@ -1,10 +1,12 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import type { Project, Task } from '@shared/types';
 import type { PullRequest } from '@shared/pr';
 import { makeElectronApiMock } from '@renderer/platform/__tests__/helpers/electronApiMock';
 import { adoConfigured, knownBranches, useProjects } from '@renderer/state/projects';
+import { useAccounts } from '@renderer/state/accounts';
 import { useUi } from '@renderer/state/ui';
 import { openNewTask, usePrPick } from '@renderer/features/tasks';
+import { bypassAvailability } from '../resources';
 
 vi.mock('@renderer/platform/toast', () => ({
   toast: { info: vi.fn(), success: vi.fn(), warning: vi.fn(), error: vi.fn() },
@@ -23,6 +25,8 @@ beforeEach(() => {
     'workspaceConfig:read': vi.fn(() => Promise.resolve({ success: true, data: null })),
     'ado:checkConfigured': vi.fn(() => Promise.resolve({ success: true, data: true })),
     'git:listKnownBranches': vi.fn(() => Promise.resolve({ success: true, data: known })),
+    'levels:get': vi.fn(),
+    'claude:bypassAvailability': vi.fn(() => Promise.resolve({ success: true, data: null })),
     'pr:prepareBranch': vi.fn(() =>
       Promise.resolve({ success: true, data: { branch: 'pr/7', checkedOut: false } }),
     ),
@@ -46,6 +50,28 @@ describe('openNewTask', () => {
     usePrPick.setState({ pick: { projectId: 'p', pr, status: 'preparing' } });
     await openNewTask('p');
     expect(usePrPick.getState().pick).toBeNull();
+  });
+
+  it("shows once it is read whether Yolo works on the inherited account, as the dialog's note on it takes a line", async () => {
+    const accounts = ['default', 'two'].map((id) => ({ id, name: id, configDir: null }));
+    useAccounts.setState({ accounts });
+    onTestFinished(() => useAccounts.setState({ accounts: [] }));
+    api['levels:get']!.mockResolvedValue({
+      success: true,
+      data: { own: null, inherited: { value: 'two', from: 'app' }, held: null, runsOn: null },
+    });
+    const off = { available: false, reason: 'not-accepted' };
+    let answer = (_: unknown) => {};
+    api['claude:bypassAvailability']!.mockReturnValue(new Promise((r) => (answer = r)));
+
+    const opened = openNewTask('p');
+    const of = { projectPath: '/repo', account: 'two' };
+    await vi.waitFor(() => expect(api['claude:bypassAvailability']).toHaveBeenCalledWith(of));
+    expect(useUi.getState().showTaskModal).toBe(false);
+    answer({ success: true, data: off });
+    await opened;
+    expect(useUi.getState().showTaskModal).toBe(true);
+    expect(bypassAvailability.get(of).data).toEqual(off);
   });
 
   describe('for another project than the open task’s', () => {
