@@ -715,6 +715,24 @@ describe.each(['darwin', 'linux'] as const)('SystemHealthService on %s', (os) =>
           ]);
         });
 
+        it('asks an app under one that has quit, and not what that one holds', async () => {
+          list(
+            ...SESSION,
+            `300 1 2048 20:00 ${APP}`,
+            '301 300 2048 20:00 /Applications/Safari.app/Contents/MacOS/Safari',
+            '302 301 2048 20:00 window',
+          );
+          stubborn = new Set([301, 302]);
+          expect(await outcome(stopAlone())).toMatchObject({
+            kind: 'still-running',
+            left: { processes: [{ pid: 301 }] },
+          });
+          expect(sent).toEqual([
+            [300, 'SIGTERM'],
+            [301, 'SIGTERM'],
+          ]);
+        });
+
         it('kills what started it, and what it had started not even once it has quit', async () => {
           list(
             ...SESSION,
