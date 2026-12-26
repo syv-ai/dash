@@ -59,7 +59,13 @@ vi.mock('@main/services/worktree/WorktreeService', () => ({
 }));
 
 import { databaseService as db } from '@main/db';
-import { DEFAULT_HOME, accountsService, homeAt, homeOf } from '@main/services/claude';
+import {
+  DEFAULT_HOME,
+  accountsService,
+  homeAt,
+  homeOf,
+  tokenStatsService,
+} from '@main/services/claude';
 import { readLevel } from '@main/services/levels';
 import { memoryWatcher } from '@main/services/memory';
 import { startHomeOf, supervisorService, taskSessionService } from '@main/services/session';
@@ -195,6 +201,8 @@ beforeEach(() => {
   vi.stubEnv('CLAUDE_CONFIG_DIR', own());
   vi.stubEnv('HOME', path.join(root, 'home'));
   vi.spyOn(telemetryService, 'capture').mockReturnValue(true);
+  // `spend` says what a task spent: a count of these empty transcripts, whenever it lands, says nothing.
+  vi.spyOn(tokenStatsService, 'recomputeForTask').mockResolvedValue();
   db.initialize({
     hasGit: () => false,
     watches: { syncMemoryWatches: () => {}, syncGitPresenceWatches: () => {} },
