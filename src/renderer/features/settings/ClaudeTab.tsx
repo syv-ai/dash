@@ -2,7 +2,6 @@ import React from 'react';
 import { AlertCircle } from 'lucide-react';
 import type { ClaudeCliInfo } from '@shared/claude';
 import { useResource } from '@renderer/platform';
-import { AccountsSection } from './AccountsSection';
 import { claudeAttribution } from './resources';
 import { useSettings } from '@renderer/state/settings';
 import { claudeCli } from '@renderer/state/runtime';
@@ -40,8 +39,6 @@ export function ClaudeTab() {
       <FormSection>
         <CliStatus info={claudeInfo} />
       </FormSection>
-
-      <AccountsSection />
 
       <TaskDefaults />
 

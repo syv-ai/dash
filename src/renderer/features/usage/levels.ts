@@ -1,7 +1,14 @@
 import type { AccountLimits, RateLimitInfo } from '@shared/rateLimits';
 import type { ContextUsage } from '@shared/statusLine';
 import { LIMIT_KEYS, resetClock } from '@shared/rateLimits';
-import { formatResetAt, formatTokens, formatTtr, TTR_MEANING } from '@renderer/lib';
+import {
+  formatResetAt,
+  formatResetTime,
+  formatTimeLeft,
+  formatTokens,
+  formatTtr,
+  TTR_MEANING,
+} from '@renderer/lib';
 import type { LimitKey } from '@renderer/state/runtime';
 import { useUi } from '@renderer/state/ui';
 import type { RichTooltip, TooltipLine } from '@renderer/ui/primitives';
@@ -26,9 +33,13 @@ export type LevelCell = UsageColumn & {
   kind: 'level';
   pct: number | null;
   aria: string;
+  /** An account's own column, of the account in view: its name stands out. */
+  isCurrent?: boolean;
   /** A limit's: a press shows every account's (`showLimits`), and this names the button. */
   pressName?: string;
 };
+
+const CLICK_FOR_ALL = 'Click for every account’s limits.';
 
 /** Every account's limits: Settings › Usage. */
 export const showLimits = (): void => useUi.getState().openSettings('usage');
@@ -50,7 +61,7 @@ function limitCell(
     ...(account ? [{ label: 'Account', value: account }] : []),
     { label: 'Used', value: `${pct}%` },
   ];
-  const click = `Click for ${account ? 'every account’s limits' : 'Settings › Usage'}.`;
+  const click = account ? CLICK_FOR_ALL : 'Click for Settings › Usage.';
   // The account hit it (`withLimitHit`): full, and the caption says when it's back.
   const reached = info?.reached === true;
   const caption = reached && resetsAt ? `Resets ${resetClock(resetsAt, now)}` : ttr;
@@ -88,6 +99,73 @@ function limitCell(
     tooltip,
     label: long,
   };
+}
+
+/** One account's limits, for a column of its own. */
+export interface AccountUsage {
+  id: string;
+  name: string;
+  /** Undefined until a reply brought its figures. */
+  limits: AccountLimits | undefined;
+  /** Whether the task in view is on it. */
+  isCurrent: boolean;
+}
+
+/** An account's limits as they read, in their order; a window not running reads 0%. */
+export const limitFigures = (limits: AccountLimits | undefined) =>
+  LIMIT_KEYS.flatMap((key) => {
+    const info = limits?.[key];
+    if (info === undefined) return [];
+    return [{ key, label: LIMIT_LABELS[key], pct: Math.round(info?.usedPercentage ?? 0), info }];
+  });
+
+/**
+ * An account's column: the limit closest to full, named under its account
+ * with the time to its reset. Of two as full the weekly one, which holds longer.
+ */
+function accountCell({ id, name, limits, isCurrent }: AccountUsage, now: number): LevelCell {
+  const figures = limitFigures(limits);
+  const fuller = figures.reduce<(typeof figures)[number] | undefined>(
+    (most, f) => (most && most.pct > f.pct ? most : f),
+    undefined,
+  );
+  const cell = { key: `account:${id}`, kind: 'level', label: name, isCurrent } as const;
+  const title = isCurrent ? `${name}, this task’s account` : name;
+  if (!fuller) {
+    const aria = `${name}, no limits read yet`;
+    return {
+      ...cell,
+      pct: null,
+      aria,
+      pressName: `${aria}: show Settings › Usage`,
+      tooltip: { title, body: 'No figures yet. They show after its first reply.' },
+    };
+  }
+  const aria = `${name}, ${fuller.label.toLowerCase()} limit used`;
+  const resetsAt = fuller.info?.resetsAt;
+  return {
+    ...cell,
+    pct: fuller.pct,
+    aria,
+    pressName: `${aria}, ${fuller.pct}%: show Settings › Usage`,
+    caption: resetsAt ? `${fuller.label} · ${formatTimeLeft(resetsAt * 1000 - now)}` : fuller.label,
+    tooltip: {
+      title,
+      body: CLICK_FOR_ALL,
+      lines: figures.map(({ label, pct, info }) => ({
+        label,
+        value: limitText(pct, info, now),
+      })),
+    },
+  };
+}
+
+/** A limit in one line: "61%, resets in 3d 4h (Thu 09:00)". */
+function limitText(pct: number, info: RateLimitInfo | null, now: number): string {
+  if (!info) return `${pct}%, no window running`;
+  const used = info.reached ? 'reached' : `${pct}%`;
+  if (!info.resetsAt) return used;
+  return `${used}, resets ${formatResetTime(info.resetsAt, now)} (${resetClock(info.resetsAt, now)})`;
 }
 
 /** The auto-compact window's share of the model's, in 5% steps: the window is known within 10%. */
@@ -131,13 +209,14 @@ function sessionCell(ctx: ContextUsage | null): LevelCell {
 
 /**
  * The levels the usage row shows, in its order: the session's context, then
- * its account's limits, each where its setting shows it. The task rail shows
- * the same, so the two never disagree.
+ * its account's limits, or every account's, each where its setting shows it.
+ * The task rail shows the same, so the two never disagree.
  */
 export function levelCells({
   contextUsage,
   rateLimits,
   account,
+  everyAccount,
   showSession,
   showLimits,
   now,
@@ -146,6 +225,8 @@ export function levelCells({
   rateLimits?: AccountLimits;
   /** Whose limits they are, where there are several accounts. */
   account?: string;
+  /** Every account's limits, in place of the task's account's. */
+  everyAccount?: readonly AccountUsage[];
   showSession: boolean;
   showLimits: boolean;
   now: number;
@@ -154,12 +235,11 @@ export function levelCells({
   if (showSession) {
     cells.push(sessionCell(contextUsage ?? null));
   }
-  if (showLimits && rateLimits) {
-    for (const key of LIMIT_KEYS) {
-      const info = rateLimits[key];
-      // A limit the account never reported is one it may not have: no column.
-      if (info !== undefined) cells.push(limitCell(key, info, { account, now }));
-    }
+  if (!showLimits) return cells;
+  if (everyAccount) return [...cells, ...everyAccount.map((a) => accountCell(a, now))];
+  // A limit the account never reported is one it may not have: no column.
+  for (const { key, info } of limitFigures(rateLimits)) {
+    cells.push(limitCell(key, info, { account, now }));
   }
   return cells;
 }

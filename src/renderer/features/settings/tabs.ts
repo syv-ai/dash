@@ -4,6 +4,7 @@ export const SETTINGS_TABS = {
   notifications: 'Notifications',
   ide: 'Editor',
   links: 'Links',
+  accounts: 'Accounts',
   'claude-code': 'Claude',
   orchestrator: 'Orchestrator',
   keybindings: 'Keybindings',

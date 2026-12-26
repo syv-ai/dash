@@ -1,10 +1,17 @@
 import { useState } from 'react';
-import { ACCOUNT_NAME_MAX, type Account, type AccountSignIn } from '@shared/accounts';
+import { Plus } from 'lucide-react';
+import {
+  ACCOUNT_NAME_MAX,
+  accountName,
+  isUnnamed,
+  type Account,
+  type AccountSignIn,
+} from '@shared/accounts';
 import { caught } from '@shared/caught';
 import { signInPtyId } from '@shared/ptyIds';
-import { slugify } from '@shared/slug';
 import { errorText } from '@renderer/lib';
 import { bus, pickFolder, request, useResource } from '@renderer/platform';
+import { useAccounts } from '@renderer/state/accounts';
 import { CommandTerminal } from '@renderer/features/terminal/views';
 import {
   Dialog,
@@ -15,7 +22,15 @@ import {
   NoteLine,
   PathInput,
 } from '@renderer/ui/blocks';
-import { Button, Form, Input, useModalClose } from '@renderer/ui/primitives';
+import { DisclosureButton } from '@renderer/ui/components';
+import {
+  Button,
+  Collapsible,
+  CollapsibleContent,
+  Form,
+  Input,
+  useModalClose,
+} from '@renderer/ui/primitives';
 import { accountSignIn, folderOf, suggestedFolder } from './accountActions';
 
 /** What a form's request answered with: whether it runs, and why it was refused. */
@@ -38,34 +53,44 @@ function useSubmit() {
   return { isBusy, refusal, submit };
 }
 
-/** Name an account and its folder; signing in follows, once it is added. */
-export function AddAccountDialog({
-  onClose,
-  onAdded,
-}: {
-  onClose: () => void;
-  onAdded: (account: Account) => void;
-}) {
+/** The page's button that adds an account: named first, then signed in to. */
+export function AddAccount() {
+  const [open, setOpen] = useState<'form' | Account | null>(null);
+  const close = () => setOpen(null);
   return (
-    <Dialog size="md" onClose={onClose}>
-      <AddAccount onAdded={onAdded} />
-    </Dialog>
+    <>
+      <Button size="sm" variant="secondary" onClick={() => setOpen('form')}>
+        <Plus size={14} strokeWidth={1.8} />
+        Add account
+      </Button>
+      {open === 'form' && (
+        <Dialog size="md" onClose={close}>
+          <AddAccountForm onAdded={setOpen} />
+        </Dialog>
+      )}
+      {open !== null && open !== 'form' && <SignInDialog account={open} onClose={close} />}
+    </>
   );
 }
 
-function AddAccount({ onAdded }: { onAdded: (account: Account) => void }) {
+function AddAccountForm({ onAdded }: { onAdded: (account: Account) => void }) {
   const close = useModalClose();
   const [name, setName] = useState('');
   /** As typed or picked; null while it follows the name. */
   const [typed, setTyped] = useState<string | null>(null);
-  const folder = typed ?? suggestedFolder(slugify(name));
+  const [firstName, setFirstName] = useState('');
+  const accounts = useAccounts((s) => s.accounts);
+  const folder = typed ?? suggestedFolder(name, accounts.length + 1);
   const { isBusy, refusal, submit } = useSubmit();
   return (
     <Form
       className="flex min-h-0 flex-1 flex-col"
       onSubmit={(e) => {
         e.preventDefault();
-        void submit(async () => onAdded(await request('accounts:add', { name, folder })));
+        void submit(async () => {
+          const named = firstName.trim() ? { firstName } : {};
+          onAdded(await request('accounts:add', { name, folder, ...named }));
+        });
       }}
     >
       <DialogHeader title="Add a Claude account" />
@@ -83,18 +108,38 @@ function AddAccount({ onAdded }: { onAdded: (account: Account) => void }) {
             autoFocus
           />
         </Field>
-        <Field
-          label="Folder"
-          hint="Where Claude Code keeps this account's sign-in, settings and conversations. Dash makes it if it isn't there, and uses one that is as it stands."
-          note={refusal && <NoteLine tone="fail">{refusal}</NoteLine>}
-        >
-          <PathInput
-            value={folder}
-            onValueChange={setTyped}
-            pickFolder={pickFolder}
-            placeholder="~/.claude-work"
-          />
-        </Field>
+        {accounts.some(isUnnamed) && (
+          <Field label="Name the one you have now" trailing="optional">
+            <Input
+              value={firstName}
+              onChange={(e) => setFirstName(e.target.value)}
+              placeholder="Personal"
+              maxLength={ACCOUNT_NAME_MAX}
+            />
+          </Field>
+        )}
+        <Collapsible>
+          <DisclosureButton className="-ml-1.5 w-full">
+            <span className="flex h-7 min-w-0 items-center gap-2">
+              <span className="shrink-0 type-label">Folder</span>
+              <span className="truncate type-caption">{folder}</span>
+            </span>
+          </DisclosureButton>
+          <CollapsibleContent>
+            <Field
+              label="Folder path"
+              hint="Where Claude Code keeps this account's sign-in, settings and conversations. Dash makes it if it isn't there, and uses one that is as it stands."
+            >
+              <PathInput
+                value={folder}
+                onValueChange={setTyped}
+                pickFolder={pickFolder}
+                placeholder="~/.claude-work"
+              />
+            </Field>
+          </CollapsibleContent>
+        </Collapsible>
+        {refusal && <NoteLine tone="fail">{refusal}</NoteLine>}
       </DialogBody>
       <DialogFooter>
         <Button variant="ghost" onClick={close}>
@@ -124,7 +169,7 @@ export function RenameAccountDialog({
 
 function RenameAccount({ account }: { account: Account }) {
   const close = useModalClose();
-  const [name, setName] = useState(account.name);
+  const [name, setName] = useState(accountName(account));
   const { isBusy, refusal, submit } = useSubmit();
   return (
     <Form
@@ -185,7 +230,7 @@ function SignIn({ account }: { account: Account }) {
   return (
     <>
       <DialogHeader
-        title={`Sign in to ${account.name}`}
+        title={`Sign in to ${accountName(account)}`}
         hint="This is Claude Code's own sign-in, which keeps the credential in the account's folder or your keychain. Dash never reads it."
         description={folderOf(account)}
       />

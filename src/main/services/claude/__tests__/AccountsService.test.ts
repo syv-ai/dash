@@ -73,7 +73,7 @@ it('refuses a folder that is, holds or is in the one of another account, however
   for (const folder of ['work', 'link', 'work/deeper']) {
     expect(() => add(path.join(root, folder), 'Other')).toThrow(/Work's/);
   }
-  expect(() => add('~/.claude', 'Other')).toThrow(/Default's/);
+  expect(() => add('~/.claude', 'Other')).toThrow(/Main account's/);
   expect(() => add('~', 'Other')).toThrow(/home folder/);
   expect(accountsService.list()).toHaveLength(2);
 });
@@ -96,9 +96,23 @@ it('refuses what is no folder, and a name that is empty, too long or taken', () 
   fs.writeFileSync(path.join(root, 'file'), '');
   for (const folder of ['', 'relative/folder']) expect(() => add(folder)).toThrow(/full path/);
   expect(() => add(path.join(root, 'file'))).toThrow(/a file/);
-  for (const name of [' ', 'x'.repeat(41), 'default']) {
+  for (const name of [' ', 'x'.repeat(41), 'Default', 'main account']) {
     expect(() => add(path.join(root, 'work'), name)).toThrow();
   }
   expect(fs.existsSync(path.join(root, 'work'))).toBe(false);
   expect(() => accountsService.remove('default')).toThrow(/stays/);
+});
+
+it('names the default account as another is added, or does neither', () => {
+  const names = () => accountsService.list().map((a) => a.name);
+  const folder = path.join(root, 'work');
+  const both = (name: string, firstName: string) =>
+    accountsService.add({ name, folder, firstName });
+  for (const firstName of ['work', ' ', 'Default']) {
+    expect(() => both('Work', firstName)).toThrow();
+  }
+  expect(() => accountsService.add({ name: 'Work', folder: '~', firstName: 'Personal' })).toThrow();
+  expect(names()).toEqual(['Default']);
+  both('Work', ' Personal ');
+  expect(names()).toEqual(['Personal', 'Work']);
 });

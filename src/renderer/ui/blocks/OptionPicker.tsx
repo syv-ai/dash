@@ -5,8 +5,8 @@ import { SettingRow } from './Field';
 
 /** The select's width: `md` lines up with the settings dialogs' fields; `sm`
  *  leaves the name room in a narrow column (New task). */
-const WIDTHS = { sm: 'w-48', md: 'w-56' } as const;
-export type PickerWidth = keyof typeof WIDTHS;
+export const PICKER_WIDTHS = { sm: 'w-48', md: 'w-56' } as const;
+export type PickerWidth = keyof typeof PICKER_WIDTHS;
 
 /** One setting picked from a few options (a task's model, permission mode,
  *  effort, agent). The ⓘ describes the chosen option (`hintFor`), so it
@@ -15,9 +15,11 @@ export function OptionPicker<T extends string>({
   label,
   icon,
   value,
+  inherited,
   options,
   hintFor,
   note,
+  action,
   width = 'md',
   onChange,
   'aria-label': name = label,
@@ -27,9 +29,13 @@ export function OptionPicker<T extends string>({
   /** The icon of every option that brings none of its own. */
   icon?: LucideIcon;
   value: T;
+  /** The value is a wider level's (`Select`). */
+  inherited?: boolean;
   options: SelectOption<T>[];
   hintFor: (value: T) => TooltipContent;
   note?: React.ReactNode;
+  /** Before the select, which stays where it is as this comes and goes. */
+  action?: React.ReactNode;
   width?: PickerWidth;
   onChange: (value: T) => void;
   /** The select's name where another picker on the page shares the label: it
@@ -43,8 +49,17 @@ export function OptionPicker<T extends string>({
       hint={hintFor(value)}
       note={note}
       control={
-        <div className={WIDTHS[width]}>
-          <Select<T> aria-label={name} value={value} onValueChange={onChange} options={shown} />
+        <div className="flex items-center gap-1">
+          {action}
+          <div className={PICKER_WIDTHS[width]}>
+            <Select<T>
+              aria-label={name}
+              value={value}
+              inherited={inherited}
+              onValueChange={onChange}
+              options={shown}
+            />
+          </div>
         </div>
       }
     />

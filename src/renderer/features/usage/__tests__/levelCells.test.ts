@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { resetClock, type AccountLimits } from '@shared/rateLimits';
 import type { ContextUsage } from '@shared/statusLine';
 import { formatTtr } from '@renderer/lib';
-import { levelCells } from '../levels';
+import { levelCells, type AccountUsage } from '../levels';
 
 const rateLimits: AccountLimits = {
   fiveHour: { usedPercentage: 35, resetsAt: 0 },
@@ -164,5 +164,47 @@ describe("a limit's cell", () => {
     });
     expect([cell.pct, cell.caption]).toEqual([100, `Resets ${resetClock(3600, 0)}`]);
     expect(cell.tooltip.title).toBe('5-hour limit reached');
+  });
+});
+
+describe("every account's column", () => {
+  const cellsOf = (...everyAccount: Partial<AccountUsage>[]) =>
+    levelCells({
+      rateLimits,
+      everyAccount: everyAccount.map((a) => ({
+        id: 'a',
+        name: 'Personal',
+        limits: undefined,
+        isCurrent: false,
+        ...a,
+      })),
+      showSession: false,
+      showLimits: true,
+      now: 0,
+    });
+  const at = (usedPercentage: number, hours: number) => ({
+    usedPercentage,
+    resetsAt: hours * 3600,
+  });
+
+  it('shows the limit closest to full, names it, and has both in its tooltip', () => {
+    const [cell] = cellsOf({ limits: { fiveHour: at(34, 2), sevenDay: at(12, 76) } });
+    expect(cell).toMatchObject({ label: 'Personal', pct: 34, caption: '5-hour · 2h 0m' });
+    expect(cell!.pressName).toBe('Personal, 5-hour limit used, 34%: show Settings › Usage');
+    expect(cell!.tooltip.lines?.map((l) => l.label)).toEqual(['5-hour', 'Weekly']);
+  });
+
+  it('shows the weekly limit of two as full, as that one holds longer', () => {
+    const reached = (hours: number) => ({ ...at(100, hours), reached: true as const });
+    const [cell] = cellsOf({ limits: { fiveHour: reached(2), sevenDay: reached(76) } });
+    expect(cell).toMatchObject({ pct: 100, caption: 'Weekly · 3d 4h' });
+  });
+
+  it('keeps its place with no figure until there is one, and reads 0% with no window running', () => {
+    const cells = cellsOf({ id: 'a' }, { id: 'b', limits: { sevenDay: null } });
+    expect(cells.map((c) => [c.key, c.pct, c.caption])).toEqual([
+      ['account:a', null, undefined],
+      ['account:b', 0, 'Weekly'],
+    ]);
   });
 });

@@ -94,7 +94,7 @@ describe("the account a project's tasks start on", () => {
   it('is set by Save, not by the pick', async () => {
     const stop = await open([DEFAULT, { id: 'two', name: 'Work', configDir: '/w' }]);
     const field = await screen.findByRole('combobox', { name: 'Account' });
-    expect(field.textContent).toBe('Default, from the app');
+    expect(field.textContent).toBe('Main account');
     fireEvent.keyDown(field, { key: 'Enter' });
     fireEvent.click(await screen.findByRole('option', { name: 'Work' }));
     expect(levels).not.toHaveBeenCalled();
@@ -105,6 +105,27 @@ describe("the account a project's tasks start on", () => {
         scope: { scope: 'project', id: 'p1' },
         value: 'two',
       }),
+    );
+    stop();
+  });
+
+  it('is its own once picked, the inherited one too, and Reset gives it up again', async () => {
+    const stop = await open([DEFAULT, { id: 'two', name: 'Work', configDir: '/w' }]);
+    const field = await screen.findByRole('combobox', { name: 'Account' });
+    const pickInherited = async () => {
+      fireEvent.keyDown(field, { key: 'Enter' });
+      const offered = await screen.findAllByRole('option');
+      expect(offered.map((o) => o.textContent)).toEqual(['Main account', 'Work']);
+      fireEvent.click(offered[0]!);
+    };
+    expect(screen.queryByRole('button', { name: 'Reset Account' })).toBeNull();
+    await pickInherited();
+    fireEvent.click(await screen.findByRole('button', { name: 'Reset Account' }));
+    expect(screen.queryByRole('button', { name: 'Reset Account' })).toBeNull();
+    await pickInherited();
+    save();
+    await waitFor(() =>
+      expect(levels).toHaveBeenCalledWith(expect.objectContaining({ value: 'default' })),
     );
     stop();
   });

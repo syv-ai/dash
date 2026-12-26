@@ -1,34 +1,46 @@
 import type { LucideIcon } from 'lucide-react';
-import { Select, type SelectOption, type TooltipContent } from '@renderer/ui/primitives';
-import { OptionPicker, type PickerWidth } from './OptionPicker';
+import {
+  Button,
+  Select,
+  Skeleton,
+  Tooltip,
+  type SelectOption,
+  type TooltipContent,
+} from '@renderer/ui/primitives';
+import { SettingRow } from './Field';
+import { OptionPicker, PICKER_WIDTHS, type PickerWidth } from './OptionPicker';
 
-/** The first option's value: no value of this level's own. */
-const INHERIT = 'inherit';
+/** A level's reading: its own value, null while it inherits, and what it gets without one. */
+export interface LevelValue<T extends string> {
+  own: T | null;
+  /** `from`: the name of the level that says so ("project"). */
+  inherited: { value: T; from: string };
+}
 
 /**
- * A setting that several levels can set, as one of them sees it: the first
- * option is the value it inherits, with the level that says so ("Work, from
- * the project"), and picking that leaves it to the wider levels again. The
- * widest level inherits none and has only the values.
+ * A setting that several levels can set, as one of them sees it. Each option
+ * is there once: while the level sets none, the value it inherits shows as
+ * chosen, and any pick, that value too, becomes its own. Reset, there only
+ * beside a value of its own, leaves it to the wider levels again.
  */
 export function LevelField<T extends string>({
   label,
+  'aria-label': name = label,
   icon,
   options,
-  own,
-  inherited,
+  level,
   hint,
-  width,
+  width = 'md',
   bare = false,
   onPick,
 }: {
   label: string;
+  /** The picker's name where another on the page shares the label, or the label is no setting's. */
+  'aria-label'?: string;
   icon?: LucideIcon;
   options: readonly SelectOption<T>[];
-  /** This level's own value; null while it inherits. */
-  own: T | null;
-  /** What it gets without one, and the name of the level that says so; left out at the widest level. */
-  inherited?: { value: T; from: string };
+  /** Undefined while it is read: the picker's place is kept. */
+  level: LevelValue<T> | undefined;
   /** What the setting does, behind the ⓘ of its row. */
   hint?: TooltipContent;
   width?: PickerWidth;
@@ -37,26 +49,53 @@ export function LevelField<T extends string>({
   /** The new value of its own; null leaves it to the wider levels. */
   onPick: (value: T | null) => void;
 }) {
-  const nameOf = (value: T) => options.find((o) => o.value === value)?.label ?? value;
-  const shown: SelectOption<T | typeof INHERIT>[] = [...options];
-  if (inherited) {
-    const label = `${nameOf(inherited.value)}, from the ${inherited.from}`;
-    shown.unshift({ value: INHERIT, label });
+  if (!level) {
+    if (bare) return <Skeleton className="h-7.5 w-full" />;
+    const control = (
+      <div className={PICKER_WIDTHS[width]}>
+        <Skeleton className="h-7.5 w-full" />
+      </div>
+    );
+    return <SettingRow label={label} hint={hint} control={control} />;
   }
-  const value = own ?? INHERIT;
-  const pick = (picked: T | typeof INHERIT) => onPick(picked === INHERIT ? null : (picked as T));
+  const { own, inherited } = level;
+  const value = own ?? inherited.value;
+  const inheritedName = options.find((o) => o.value === inherited.value)?.label ?? inherited.value;
+  const reset = own !== null && (
+    <Tooltip content={`Back to ${inheritedName}, from the ${inherited.from}`}>
+      <Button variant="ghost" size="sm" aria-label={`Reset ${name}`} onClick={() => onPick(null)}>
+        Reset
+      </Button>
+    </Tooltip>
+  );
   if (bare) {
-    return <Select aria-label={label} value={value} options={shown} onValueChange={pick} />;
+    return (
+      <div className="flex items-center gap-1">
+        <div className="min-w-0 flex-1">
+          <Select
+            aria-label={name}
+            value={value}
+            inherited={own === null}
+            options={[...options]}
+            onValueChange={onPick}
+          />
+        </div>
+        {reset}
+      </div>
+    );
   }
   return (
     <OptionPicker
       label={label}
+      aria-label={name}
       icon={icon}
       width={width}
       value={value}
-      options={shown}
+      inherited={own === null}
+      options={[...options]}
       hintFor={() => hint ?? ''}
-      onChange={pick}
+      action={reset}
+      onChange={onPick}
     />
   );
 }

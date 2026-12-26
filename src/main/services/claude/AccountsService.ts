@@ -2,7 +2,13 @@ import { randomUUID } from 'crypto';
 import { EventEmitter } from 'events';
 import * as fs from 'fs';
 import * as os from 'os';
-import { ACCOUNT_NAME_MAX, DEFAULT_ACCOUNT_ID, type Account } from '@shared/accounts';
+import {
+  ACCOUNT_NAME_MAX,
+  DEFAULT_ACCOUNT_ID,
+  accountName,
+  isUnnamed,
+  type Account,
+} from '@shared/accounts';
 import { caught } from '@shared/caught';
 import { pathIn } from '@shared/paths';
 import { databaseService } from '@main/db';
@@ -81,30 +87,50 @@ class AccountsServiceImpl {
     return [DEFAULT_HOME, ...this.homes.values()];
   }
 
+  /** Its name as the interface has it, for what the person is told. */
   nameOf(id: string): string | undefined {
-    return this.accounts.find((a) => a.id === id)?.name;
+    const account = this.accounts.find((a) => a.id === id);
+    return account && accountName(account);
   }
 
-  /** A name the account can have, or why not; `except` is the account it is for. */
-  private checkedName(input: string, except?: string): string {
+  /** A name the account can have beside `others`, or why not. */
+  private checkedName(input: string, others: readonly Pick<Account, 'name'>[]): string {
     const name = input.trim();
     if (!name) throw new IpcError('Give the account a name.', 'VALIDATION');
     if (name.length > ACCOUNT_NAME_MAX) {
       throw new IpcError(`Keep the name to ${ACCOUNT_NAME_MAX} characters.`, 'VALIDATION');
     }
-    const same = (a: Account) => a.id !== except && a.name.toLowerCase() === name.toLowerCase();
-    if (this.accounts.some(same)) {
+    if (isUnnamed({ name })) {
+      throw new IpcError(
+        'Give it another name: Default says nothing of whose it is.',
+        'VALIDATION',
+      );
+    }
+    if (others.some((a) => accountName(a).toLowerCase() === name.toLowerCase())) {
       throw new IpcError(`There is an account named ${name} already.`, 'VALIDATION');
     }
     return name;
   }
 
-  /** Add an account on `folder`, made if it isn't there; one that is keeps what it holds. */
-  add(input: { name: string; folder: string }): Account {
-    const name = this.checkedName(input.name);
+  private othersThan(id: string): readonly Account[] {
+    return this.accounts.filter((a) => a.id !== id);
+  }
+
+  /**
+   * Add an account on `folder`, made if it isn't there; one that is keeps what
+   * it holds. `firstName` names the default account too, or neither is done.
+   */
+  add(input: { name: string; folder: string; firstName?: string }): Account {
+    const others = this.othersThan(DEFAULT_ACCOUNT_ID);
+    const firstName =
+      input.firstName === undefined ? undefined : this.checkedName(input.firstName, others);
+    const name = this.checkedName(
+      input.name,
+      firstName === undefined ? this.accounts : [{ name: firstName }, ...others],
+    );
     const configDir = accountDir(
       input.folder,
-      this.accounts.map((a) => ({ name: a.name, home: this.home(a.id)! })),
+      this.accounts.map((a) => ({ name: accountName(a), home: this.home(a.id)! })),
     );
     let isFile = false;
     try {
@@ -121,13 +147,14 @@ class AccountsServiceImpl {
     if (isFile) throw new IpcError('That is a file, not a folder.', 'VALIDATION');
     const account = { id: randomUUID(), name, configDir };
     databaseService.addAccount(account);
+    if (firstName !== undefined) databaseService.renameAccount(DEFAULT_ACCOUNT_ID, firstName);
     telemetryService.capture('account_added');
     this.changed();
     return account;
   }
 
   rename(id: string, name: string): void {
-    databaseService.renameAccount(id, this.checkedName(name, id));
+    databaseService.renameAccount(id, this.checkedName(name, this.othersThan(id)));
     this.changed();
   }
 

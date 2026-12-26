@@ -1,4 +1,4 @@
-import { joinNames } from '@shared/accounts';
+import { accountName, joinNames } from '@shared/accounts';
 import { LIMIT_KEYS, type AccountLimits } from '@shared/rateLimits';
 import { useAccounts } from '@renderer/state/accounts';
 import { useRuntime } from '@renderer/state/runtime';
@@ -60,9 +60,10 @@ export function alertThresholds(): Unsubscribe {
     // Rate limits are a login's: its reading, not any one session's status
     // line, which can be stale, and one toast for all the accounts on it.
     const logins = new Map<number, { limits: AccountLimits; names: string[] }>();
-    for (const { id, name } of accounts) {
-      const reading = limitReadings[id];
+    for (const account of accounts) {
+      const reading = limitReadings[account.id];
       if (!reading) continue;
+      const name = accountName(account);
       const known = logins.get(reading.login);
       if (known) known.names.push(name);
       else logins.set(reading.login, { limits: reading.limits, names: [name] });

@@ -12,7 +12,7 @@ import { followConversations } from '@renderer/features/tasks';
 import { TaskAccount } from '../TaskAccount';
 
 const TASK = { id: 't1' } as Task;
-const DEFAULT: Account = { id: 'default', name: 'Default', configDir: null };
+const DEFAULT: Account = { id: 'default', name: 'Personal', configDir: null };
 const WORK: Account = { id: 'two', name: 'Work', configDir: '/home/me/.claude-work' };
 
 let accounts: Account[];
@@ -42,13 +42,13 @@ beforeEach(() => {
 
 const picker = () => screen.findByRole('combobox', { name: 'Account' });
 
-it('names what the task inherits, and from where, and gives it one of its own', async () => {
+it('names what the task inherits, gives it one of its own, and resets it', async () => {
   const stop = runInit(accountsModule.init);
   render(<TaskAccount task={TASK} />);
-  expect((await picker()).textContent).toBe('Work, from the project');
+  expect((await picker()).textContent).toBe('Work');
 
   fireEvent.keyDown(await picker(), { key: 'Enter' });
-  fireEvent.click(await screen.findByRole('option', { name: 'Default' }));
+  fireEvent.click(await screen.findByRole('option', { name: 'Personal' }));
   const place = { scope: 'task', id: 't1' };
   expect(set).toHaveBeenCalledWith('levels:set', {
     key: 'account',
@@ -57,10 +57,9 @@ it('names what the task inherits, and from where, and gives it one of its own', 
   });
   reading = { ...reading, own: 'default' };
   tell('levels:changed', { key: 'account' });
-  await waitFor(async () => expect((await picker()).textContent).toBe('Default'));
+  await waitFor(async () => expect((await picker()).textContent).toBe('Personal'));
 
-  fireEvent.keyDown(await picker(), { key: 'Enter' });
-  fireEvent.click(await screen.findByRole('option', { name: 'Work, from the project' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Reset Account' }));
   expect(set).toHaveBeenLastCalledWith('levels:set', { key: 'account', scope: place, value: null });
   stop();
 });
@@ -73,7 +72,7 @@ it('says that a conversation stays on its account, from the moment there is one'
   reading = { ...reading, held: { value: 'default', setsUnder: false } };
   act(() => useRuntime.setState({ taskActivity: { t1: { state: 'busy' } as ActivityInfo } }));
   await screen.findByText(/conversation is on this account and stays there/);
-  expect(screen.getByText('Default')).toBeTruthy();
+  expect(screen.getByText('Personal')).toBeTruthy();
   expect(screen.queryByRole('combobox')).toBeNull();
   forget();
   stop();
@@ -86,8 +85,8 @@ it('says where a running session is until it next starts, only where the levels 
   expect(screen.queryByText(/until it next starts/)).toBeNull();
   reading = { ...reading, runsOn: 'default' };
   tell('levels:changed', { key: 'account' });
-  await screen.findByText('Its session runs on Default until it next starts.');
-  expect((await picker()).textContent).toBe('Work, from the project');
+  await screen.findByText('Its session runs on Personal until it next starts.');
+  expect((await picker()).textContent).toBe('Work');
   stop();
 });
 
@@ -96,7 +95,7 @@ it('goes on choosing for the tasks under a main task whose conversation stays', 
   reading = { ...reading, held: { value: 'default', setsUnder: true } };
   render(<TaskAccount task={TASK} />);
   const under = await screen.findByRole('combobox', { name: 'Tasks under it start on' });
-  expect(screen.getByText('Default')).toBeTruthy();
+  expect(screen.getByText('Personal')).toBeTruthy();
   expect(screen.getByText(/conversation is on this account and stays there/)).toBeTruthy();
   fireEvent.keyDown(under, { key: 'Enter' });
   fireEvent.click(await screen.findByRole('option', { name: 'Work' }));

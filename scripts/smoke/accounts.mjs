@@ -9,7 +9,9 @@
 // its project's account changes, and that of the main task it is put under,
 // whose own conversation stays: Details and the circles say so, and its restart
 // is on the new account. The tasks are deleted, and the
-// account, refused while a task was on it, is removed. cdp.mjs calls this with
+// account, refused while a task was on it, is removed. Settings lists each with
+// what is on it, gives a project one of its own and takes it back, and has the
+// circles show every account, four of them in the narrowest sidebar too. cdp.mjs calls this with
 // --fresh, which knows the fixture's plan.
 
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -67,8 +69,39 @@ const closeDialogs = async ({ inPage, until }) => {
   return until(() => !document.querySelector('[role=dialog]'));
 };
 
-const openClaudeSettings = ({ inPage }) =>
-  inPage(() => window.__dashSmoke.useUi.getState().openSettings('claude-code'));
+const openAccounts = ({ inPage }) =>
+  inPage(() => window.__dashSmoke.useUi.getState().openSettings('accounts'));
+
+/** Pick `item` in the menu of the account `name` on the Accounts page. */
+const fromMenu = ({ inPage }, name, item) =>
+  inPage(
+    async (account, wanted) => {
+      const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+      const trigger = document.querySelector(`[aria-label="More for ${account}"]`);
+      trigger?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+      for (let i = 0; trigger && i < 20; i++) {
+        await wait(100);
+        const row = [...document.querySelectorAll('[role=menuitem]')].find(
+          (r) => r.textContent.trim() === wanted,
+        );
+        if (!row) continue;
+        row.click();
+        return true;
+      }
+      return false;
+    },
+    name,
+    item,
+  );
+
+/** Whether the account's card on that page says `text`, once it does. */
+const cardSays = ({ until }, name, text) =>
+  until(
+    (account, wanted) =>
+      document.querySelector(`article[aria-label="${account}"]`)?.innerText.includes(wanted),
+    name,
+    text,
+  );
 
 const listed = ({ inPage }) =>
   inPage(async () => (await window.electronAPI.invoke('accounts:list')).data);
@@ -76,18 +109,26 @@ const listed = ({ inPage }) =>
 /** Add the account through Settings; returns it, or null when a step failed. */
 async function addAccount(ctx, folder) {
   const { check, inPage } = ctx;
-  await openClaudeSettings(ctx);
-  check(await dialogSays(ctx, 'smoke@example.com'), 'accounts: Settings says who is signed in');
+  await openAccounts(ctx);
+  check(
+    (await dialogSays(ctx, 'smoke@example.com')) && (await dialogSays(ctx, 'Main account')),
+    'accounts: Settings says who is signed in, the first account under no name of a rule',
+  );
   await press(ctx, 'Add account');
   await dialogSays(ctx, 'Add a Claude account');
   await fill(ctx, 'Name', 'Smoke');
-  await fill(ctx, 'Folder', folder);
+  await fill(ctx, 'Name the one you have now', 'Personal');
+  await fill(ctx, 'Folder path', folder);
   await press(ctx, 'Add and sign in');
   if (!check(await dialogSays(ctx, 'Sign in to Smoke'), 'accounts: one added goes on to sign in')) {
     return null;
   }
-  const account = (await listed(ctx)).find((a) => a.name === 'Smoke');
-  check(existsSync(folder), 'accounts: its folder is made');
+  const names = await listed(ctx);
+  const account = names.find((a) => a.name === 'Smoke');
+  check(
+    existsSync(folder) && names[0].name === 'Personal',
+    `accounts: its folder is made, and the first one is named with it (${names[0].name})`,
+  );
   // The code Claude Code asks for, typed in the dialog's terminal.
   await inPage(async (id) => {
     await new Promise((resolve) => setTimeout(resolve, 1500));
@@ -98,11 +139,15 @@ async function addAccount(ctx, folder) {
     'accounts: the sign-in runs in that folder, and Settings says as whom',
   );
   await press(ctx, 'Done');
-  await press(ctx, 'Rename Smoke');
+  await fromMenu(ctx, 'Smoke', 'Rename…');
   await dialogSays(ctx, 'Rename the account');
   await fill(ctx, 'Name', 'Work');
   await press(ctx, 'Rename');
-  check(await dialogSays(ctx, `Signed in as ${STUB_SECOND_LOGIN}`), 'accounts: it is renamed');
+  await ctx.until(() => document.querySelectorAll('[role=dialog]').length === 1);
+  check(
+    (await cardSays(ctx, 'Work', STUB_SECOND_LOGIN)) && (await cardSays(ctx, 'Work', '0 tasks')),
+    'accounts: it is renamed, with who is signed in and what is on it',
+  );
   await closeDialogs(ctx);
   return account;
 }
@@ -162,7 +207,7 @@ async function sideBySideChecks(ctx, plan, account) {
   await openNewTask(ctx);
   const offered = await picked(ctx, 'Account');
   check(
-    offered === 'Default, from the app',
+    offered === 'Personal',
     `accounts: New task offers the choice, on what it inherits (${JSON.stringify(offered)})`,
   );
   await cancelDialog(ctx);
@@ -301,7 +346,7 @@ async function limitChecks(ctx, plan) {
   check(
     rows?.length === 3 &&
       rows[0] === 'Account 5-hour Weekly Read' &&
-      /^Default — 21% resets in 3d \S+ just now$/.test(rows[1]) &&
+      /^Personal — 21% resets in 3d \S+ just now$/.test(rows[1]) &&
       /^Work Current task 34% resets in \S+( \S+)? 71% resets in 3d \S+ just now$/.test(rows[2]),
     `accounts: a press on one opens every account's limits, a row each (${JSON.stringify(rows)})`,
   );
@@ -321,6 +366,137 @@ async function limitChecks(ctx, plan) {
   await closeDialogs(ctx);
   await inPage(() => window.__dashSmoke.runCommand('task.toggleSidebar'));
   await until(() => document.getElementById('changes')?.getBoundingClientRect().width > 100);
+}
+
+const EVERY = JSON.stringify(['Personal, weekly limit used, 21%', 'Work, weekly limit used, 71%']);
+
+/** Every account's circles: the same in the same order whichever task is in view, on the rail too, and four fit. */
+async function everyAccountChecks(ctx, plan) {
+  const { check, inPage, until } = ctx;
+  const own = await taskRow(ctx, OWN_TASK);
+  const work = await taskRow(ctx, WORK_TASK);
+  if (!own || !work) return;
+  await openAccounts(ctx);
+  await until(() => {
+    const segment = [...document.querySelectorAll('[role=dialog] [role=radio]')].find(
+      (r) => r.textContent.trim() === 'Every account',
+    );
+    segment?.click();
+    return !!segment;
+  });
+  await closeDialogs(ctx);
+  /** The account whose circle stands out, once it is `name`. */
+  const standsOut = (name) =>
+    until(
+      (wanted) =>
+        [...document.querySelectorAll('button [aria-current=true]')].some(
+          (l) => l.textContent === wanted && l.getBoundingClientRect().width > 0,
+        ),
+      name,
+    );
+  const seen = [];
+  for (const [task, name] of [
+    [own, 'Personal'],
+    [work, 'Work'],
+  ]) {
+    await select(ctx, `t:${task.id}`);
+    seen.push(await circles(ctx, EVERY), !!(await standsOut(name)));
+  }
+  check(
+    JSON.stringify(seen) === JSON.stringify([EVERY, true, EVERY, true]),
+    `accounts: every account has a circle, in one order, the task's own standing out (${JSON.stringify(seen)})`,
+  );
+
+  // Four in all, one with a name as long as they get, and no figures yet.
+  const added = await inPage(
+    async (folders) => {
+      const made = [];
+      for (const [name, folder] of folders) {
+        const { data } = await window.electronAPI.invoke('accounts:add', { name, folder });
+        made.push(data?.id);
+      }
+      return made;
+    },
+    ['Northwind Traders International Ltd.', 'Lab'].map((name, i) => [
+      name,
+      join(dirname(plan.claudeConfig), `claude-extra-${i}`),
+    ]),
+  );
+  const isInside = () =>
+    until(() => {
+      const buttons = [
+        ...document.querySelectorAll('#changes button[aria-label$="show Settings › Usage"]'),
+      ].filter(
+        (b) => b.getBoundingClientRect().width > 0 && !b.closest('[inert], [aria-hidden=true]'),
+      );
+      if (buttons.length !== 4) return false;
+      const { left, right } = document.getElementById('changes').getBoundingClientRect();
+      const boxes = buttons.flatMap((b) => [b, ...b.querySelectorAll('span, [role=meter]')]);
+      return boxes.every((el) => {
+        const box = el.getBoundingClientRect();
+        return box.left >= left - 0.5 && box.right <= right + 0.5;
+      });
+    });
+  const inSidebar = await isInside();
+  await inPage(() => window.__dashSmoke.runCommand('task.toggleSidebar'));
+  await until(() => document.getElementById('changes')?.getBoundingClientRect().width < 60);
+  const onRail = await isInside();
+  await inPage(() => window.__dashSmoke.runCommand('task.toggleSidebar'));
+  await until(() => document.getElementById('changes')?.getBoundingClientRect().width > 100);
+  check(
+    !!inSidebar && !!onRail,
+    `accounts: four accounts' circles stay inside the sidebar and its rail (${JSON.stringify([!!inSidebar, !!onRail])})`,
+  );
+  await inPage(async (ids) => {
+    for (const id of ids) await window.electronAPI.invoke('accounts:remove', { id });
+    window.__dashSmoke.useSettings.getState().setLimitCircles('task');
+  }, added);
+}
+
+/** A project given an account of its own in Settings, and back to the app's. */
+async function projectChecks(ctx, account) {
+  const { check, inPage, until } = ctx;
+  await openAccounts(ctx);
+  const project = await inPage(
+    () => window.__dashSmoke.useProjects.getState().projects.find((p) => p.id === 'p1').name,
+  );
+  const label = `Account for ${project}`;
+  const own = () =>
+    inPage(
+      async () =>
+        (
+          await window.electronAPI.invoke('levels:get', {
+            key: 'account',
+            place: { scope: 'project', id: 'p1' },
+          })
+        ).data.own,
+    );
+  const inherited = await picked(ctx, label);
+  await inPage((name) => {
+    document
+      .querySelector(`[role=combobox][aria-label="${name}"]`)
+      ?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+  }, label);
+  await until(() => {
+    const option = [...document.querySelectorAll('[role=option]')].find(
+      (o) => o.textContent.trim() === 'Work',
+    );
+    option?.click();
+    return !!option;
+  });
+  const reset = await until(
+    (name) => !!document.querySelector(`[aria-label="Reset ${name}"]`),
+    label,
+  );
+  const chosen = await own();
+  await press(ctx, `Reset ${label}`);
+  await until((name) => !document.querySelector(`[aria-label="Reset ${name}"]`), label);
+  const after = await own();
+  check(
+    inherited === 'Personal' && reset && chosen === account.id && after === null,
+    `accounts: a project takes an account of its own, and Reset gives it back (${JSON.stringify([inherited, chosen, after])})`,
+  );
+  await closeDialogs(ctx);
 }
 
 /** The account task `id`'s session is on by the task list once its job is another than `before` and up, and whose folder has that job. */
@@ -343,7 +519,7 @@ async function movedJob(ctx, plan, account, id, before) {
   const dirs = [join(dirname(plan.claudeBin), STUB_JOBS_DIR), join(account.configDir, 'stub-jobs')];
   return {
     jobId: task?.jobId,
-    on: task && (task.home === account.id ? 'Work' : 'Default'),
+    on: task && (task.home === account.id ? 'Work' : 'Personal'),
     // The job it left is gone from both, the new one in its account's folder alone.
     jobs: dirs.map((dir) => [before, task?.jobId].map((job) => holds(dir, job))),
   };
@@ -397,7 +573,7 @@ async function changesAboveChecks(ctx, plan, account) {
     );
   const restart = () => inPage(() => window.__dashSmoke.runCommand('task.restartSession'));
   await openDetails(own.id);
-  const saidDefault = await saysRunsOn('Default');
+  const saidDefault = await saysRunsOn('Personal');
   check(
     saidDefault && (await jobOf(own.id)) === first,
     `accounts: a change of the project's leaves a running session, and Details says where it is (${saidDefault})`,
@@ -439,7 +615,7 @@ async function changesAboveChecks(ctx, plan, account) {
   });
   await until(() => {
     const option = [...document.querySelectorAll('[role=option]')].find(
-      (o) => o.textContent.trim() === 'Default',
+      (o) => o.textContent.trim() === 'Personal',
     );
     option?.click();
     return !!option;
@@ -453,7 +629,7 @@ async function changesAboveChecks(ctx, plan, account) {
   await restart();
   const third = await movedJob(ctx, plan, account, own.id, second.jobId);
   check(
-    third.on === 'Default' &&
+    third.on === 'Personal' &&
       JSON.stringify(third.jobs) === IN_DEFAULT &&
       (await jobOf(main.id)) === mainJob,
     `accounts: the restart of one under it starts there, and its own conversation stays (${JSON.stringify(third)})`,
@@ -500,14 +676,16 @@ export async function accountChecks(ctx, plan) {
   try {
     await sideBySideChecks(ctx, plan, account);
     await limitChecks(ctx, plan);
+    await everyAccountChecks(ctx, plan);
+    await projectChecks(ctx, account);
     await changesAboveChecks(ctx, plan, account);
   } finally {
     await deleteTasks(ctx);
     if (selectedBefore) await select(ctx, `t:${selectedBefore}`);
   }
 
-  await openClaudeSettings(ctx);
-  await press(ctx, 'Remove Work');
+  await openAccounts(ctx);
+  await fromMenu(ctx, 'Work', 'Remove…');
   await until(() => !!document.querySelector('[role=alertdialog]'));
   await press(ctx, 'Remove account');
   const isGone = await until(
