@@ -31,6 +31,7 @@ import { CodeBlock, LineStats, Markdown } from '@renderer/ui/blocks';
 import { cn } from '@renderer/lib';
 import { FileLink } from './FileLink';
 import { MessageMenu } from './MessageMenu';
+import { MessageText } from './MessageText';
 import { breakCommands } from './shellBreaks';
 import { callState, lineCounts, shownPath, toolName, type CallState } from './toolLook';
 import { LINKED, LinkedText } from './LinkedText';
@@ -132,7 +133,7 @@ function You({ row, taskId }: { row: RowOf<'you'>; taskId: string }) {
     <Message row={row} taskId={taskId}>
       <div className="type-prose max-w-5/6 self-end rounded-xl bg-hover px-3.5 py-2">
         <p className="whitespace-pre-wrap wrap-anywhere">
-          <LinkedText text={text.text} />
+          <MessageText taskId={taskId} text={text.text} />
         </p>
         <Cut text={text} />
         {images > 0 && (

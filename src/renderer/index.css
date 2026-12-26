@@ -65,6 +65,9 @@
      command or path reads apart from the prose around it, at the user's
      request. Not link blue, not a state's colour. */
   --color-code-ink: hsl(var(--code-ink));
+  /* What a message to Claude calls by name (a `/command`, an `@file`), in the
+     box and once sent: a quiet teal, at the user's request. */
+  --color-named: hsl(var(--named));
   --color-hover: hsl(var(--hover));
   --color-select: hsl(var(--select));
   /* What a search matched in a row's text (`Highlight`): a neutral wash of
@@ -607,6 +610,7 @@
     /* Rose: 5.8 / 7.0:1 on ground / well, 5.0 / 5.9:1 on Code's select
        tint over them. */
     --code-ink: 335 55% 40%;
+    --named: 186 55% 26%;
     --hover: 225 20% 20% / 0.05;
     --select: 225 20% 20% / 0.09;
     --mark: 225 20% 20% / 0.16;
@@ -718,6 +722,7 @@
     /* Soft rose: 10.2 / 9.4 / 8.4:1 on ground / well / raised, 8.4 / 7.4 /
        6.4:1 on Code's select tint over them; under ink (15.0 on well). */
     --code-ink: 335 55% 78%;
+    --named: 184 38% 70%;
     --hover: 0 0% 100% / 0.05;
     --select: 0 0% 100% / 0.09;
     --mark: 0 0% 100% / 0.2;

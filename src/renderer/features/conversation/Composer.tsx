@@ -6,6 +6,7 @@ import { IconButton } from '@renderer/ui/components';
 import { cycleMode, interrupt, sendDraft, setDraft, useDocks } from './dockStore';
 import { TAKES_KEYS } from './dockFocus';
 import { useCompletion } from './useCompletion';
+import { useNamed } from './useNamed';
 
 interface ComposerProps {
   taskId: string;
@@ -46,6 +47,7 @@ export function Composer({ taskId, cwd, busy, mode }: ComposerProps) {
     },
     [taskId],
   );
+  const named = useNamed(taskId, cwd, draft);
   const completion = useCompletion({ field, taskId, cwd, text: draft, setText });
 
   const onKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
@@ -72,6 +74,7 @@ export function Composer({ taskId, cwd, busy, mode }: ComposerProps) {
           ref={field}
           variant="prose"
           autoGrow={{ minRows: 1, maxRows: 12 }}
+          named={named}
           aria-label="Message to Claude"
           placeholder={
             busy ? 'Message Claude; it is queued until the turn takes it' : 'Message Claude'

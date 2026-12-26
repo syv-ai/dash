@@ -8,11 +8,11 @@ import { Tooltip, type TooltipContent } from './tooltip';
 /**
  * The places a link keeps the ink of the text around it, not link blue, and
  * still underlines on hover, each asked for by name: the review
- * header's PR title, Files' "n commits ahead, m behind" and the task header's
- * branch. A closed list, not a look: a new place is a deliberate decision and a
+ * header's PR title, Files' "n commits ahead, m behind", the task header's
+ * branch and a file mentioned in a message to Claude (its ink is `named`). A closed list, not a look: a new place is a deliberate decision and a
  * new member here.
  */
-export type InkLinkSite = 'review-title' | 'sync-text' | 'task-branch';
+export type InkLinkSite = 'review-title' | 'sync-text' | 'task-branch' | 'mention';
 
 /** RFC 3986's scheme: a letter, then letters, digits, `+`, `-` or `.`, then `:`. */
 const hasScheme = (href: string) => /^[a-z][a-z\d+.-]*:/i.test(href);

@@ -26,14 +26,19 @@ const options = () => screen.queryAllByRole('option').map((o) => o.textContent);
 const sent = () => request.mock.calls.filter(([channel]) => channel === 'conversation:send');
 
 beforeEach(() => {
-  request.mockReset().mockImplementation(async (channel: string) => {
-    if (channel === 'conversation:names') {
-      const model = { name: 'model', description: 'Switch model', source: 'builtin' };
-      return { commands: [model], agents: [] };
-    }
-    if (channel === 'editor:listRepoFiles') return { files: ['src/app.ts'], dirs: [] };
-    return undefined;
-  });
+  request
+    .mockReset()
+    .mockImplementation(async (channel: string, { filePath } = { filePath: '' }) => {
+      if (channel === 'conversation:names') {
+        const model = { name: 'model', description: 'Switch model', source: 'builtin' };
+        return { commands: [model], agents: [] };
+      }
+      if (channel === 'editor:locateFile') {
+        return { found: filePath === 'src/app.ts' ? 'file' : 'nothing' };
+      }
+      if (channel === 'editor:listRepoFiles') return { files: ['src/app.ts'], dirs: [] };
+      return undefined;
+    });
   setDraft('t', '');
   render(<Composer taskId="t" cwd="/w" busy={false} mode={null} />);
 });
@@ -94,4 +99,18 @@ it('takes what an undo brings back for pasted', () => {
   edit('historyUndo', 'a log');
   press('Enter');
   expect(sent()[0]![1]).toMatchObject({ pasted: [{ start: 2, end: 5 }] });
+});
+
+it("gives a command the session has and a file that exists their ink, over the field's text", async () => {
+  const inked = () => [...document.querySelectorAll('.text-named')].map((el) => el.textContent);
+  type('/mode @src/app.ts @src/no.ts');
+  await waitFor(() => expect(inked()).toEqual(['@src/app.ts']));
+  type('/model @src/app.ts @src/no.ts');
+  await waitFor(() => expect(inked()).toEqual(['/model', '@src/app.ts']));
+  expect(box().nextElementSibling?.textContent).toBe(box().value);
+  // An input method draws its own marks in the field.
+  fireEvent.compositionStart(box());
+  expect(inked()).toEqual([]);
+  fireEvent.compositionEnd(box());
+  expect(inked()).toEqual(['/model', '@src/app.ts']);
 });

@@ -1,22 +1,14 @@
 import { useMemo, type ChangeEvent, type KeyboardEvent, type RefObject } from 'react';
 import { Bot, File, Folder } from 'lucide-react';
-import type { SessionNames, SlashCommand } from '@shared/slashCommands';
-import { createResource, request, track, useResource } from '@renderer/platform';
+import type { SlashCommand } from '@shared/slashCommands';
+import { track, useResource } from '@renderer/platform';
 import type { Suggestion } from '@renderer/ui/primitives';
 import { Highlight } from '@renderer/ui/components';
 import { useSuggestionField } from '@renderer/ui/hooks';
 import { repoListing } from '@renderer/features/files';
 import { MENTION, mentionable, type Mention } from './mentions';
+import { sessionNames } from './sessionNames';
 import { SLASH } from './slashCommands';
-
-/** What `/` and `@` can name in a task's session, files aside. */
-const sessionNames = createResource<string, SessionNames>({
-  name: 'conversation.names',
-  key: (taskId) => taskId,
-  fetch: (taskId) => request('conversation:names', { taskId }),
-  // Read again for each draft that names something: a skill may be new.
-  staleMs: 0,
-});
 
 const pickedCommand = () => track('conversation_name_picked', { kind: 'command' });
 const pickedMention = ({ kind }: Mention) =>

@@ -94,7 +94,7 @@ export {
 export { SuggestionMenu, type Suggestion } from './suggestion-menu';
 export { Switch } from './switch';
 export { Tabs, TabsTrigger, useTabSelected } from './tabs';
-export { TextLink } from './text-link';
+export { TextLink, type InkLinkSite } from './text-link';
 export { Textarea } from './textarea';
 export { ToggleGroup, ToggleGroupItem } from './toggle-group';
 export { ShortcutHints } from './shortcut-hints';

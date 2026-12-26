@@ -50,9 +50,10 @@ const links = () => screen.queryAllByRole('link').map((link) => link.textContent
 beforeEach(() => {
   h.files = new Set(['src/a.ts', 'Makefile.in', '/repo/src/a.ts', '/repo/b.ts']);
   h.open.mockClear();
-  h.request.mockImplementation(async (_channel: string, { filePath }: { filePath: string }) =>
-    h.files.has(filePath) ? { found: 'file', path: filePath } : { found: 'nothing' },
-  );
+  h.request.mockImplementation(async (channel: string, { filePath }: { filePath: string }) => {
+    if (channel === 'conversation:names') return { commands: [{ name: 'ship-it' }], agents: [] };
+    return h.files.has(filePath) ? { found: 'file', path: filePath } : { found: 'nothing' };
+  });
   setFileLinkOpener(h.open);
   locatedFiles.clear();
 });
@@ -120,4 +121,15 @@ it("opens a call's file without unfolding the call, and each file its patches ch
   expect(links()).toEqual([]);
   await act(async () => fireEvent.click(screen.getByRole('button', { name: /Bash/ })));
   expect(screen.getByRole('link').parentElement?.parentElement?.textContent).toBe('b.ts+600−2');
+});
+
+it('shows the commands and files a message names, each file a link', async () => {
+  const text = '/ship-it @src/a.ts#L9, not @src/no.ts';
+  const { container } = await show({ id: '1:0', at: 0, kind: 'you', text: whole(text), images: 0 });
+  await act(async () => {});
+  const named = [...container.querySelectorAll('.text-named')].map((el) => el.textContent);
+  expect(named).toEqual(['/ship-it', '@src/a.ts#L9']);
+  expect(container.querySelector('p')!.textContent).toBe(text);
+  fireEvent.click(screen.getByRole('link', { name: '@src/a.ts#L9' }));
+  expect(h.open).toHaveBeenCalledWith({ cwd: '/repo' }, 'src/a.ts', 9, undefined);
 });

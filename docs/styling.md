@@ -35,10 +35,10 @@ An error is said in words, in the ink its place has; its only colour is one `sta
 
 ### Exceptions
 
-Twelve logged exceptions; everything else is neutral:
+Thirteen logged exceptions; everything else is neutral:
 
 1. PR state, in the colours the forge shows it in; in a menu, a PR's state icon keeps it by colouring itself (a menu row's icons default to `icon` at zero specificity, `menuItem`).
-2. Links, all in one look (`link`, via `TextLink`, which `Markdown` uses too), but for three named ones that keep their text's ink and underline on hover (`TextLink`'s `inkAt`: the review header's PR title, Files' "n commits ahead, m behind" and the task header's branch, each the user's call by name); no others.
+2. Links, all in one look (`link`, via `TextLink`, which `Markdown` uses too), but for four named ones that keep their text's ink and underline on hover (`TextLink`'s `inkAt`: the review header's PR title, Files' "n commits ahead, m behind", the task header's branch and a file mentioned in a message to Claude, each the user's call by name); no others. A path in a conversation is a link where its file exists, one written as code too.
 3. Inline code (`code-ink`, via `ui/primitives/code`/`Markdown`).
 4. A comment author's role badge (`Badge` tones `link`/`merged`).
 5. A changed file's name in the file trees (`changed`, via `ListRow`'s `changed`).
@@ -55,6 +55,7 @@ Twelve logged exceptions; everything else is neutral:
 10. A diff's added and removed lines, the universal convention: `loc-add` green and `loc-del` red on line counts (`ui/blocks/LineStats`), the editor's diff backgrounds and the scroll rail's marks. Lines only: a count of commits (ahead, behind, unpushed), a saved or copied mark and any other "more" or "done" stay neutral.
 11. An issue's or work item's forge colours, in the Issues view only (`features/issues`): a label's dot in the colour GitHub gives it (`Dot`'s `color`, on a neutral badge, via `LabelBadge`, and beside its name in the label filter's list; Azure DevOps tags have none and stay neutral), and the state icon (`issueMarks.ts`), a GitHub issue's in the PR state's tokens (open `state-idle`, completed `pr-merged`), a work item's in its process's colour for that state; one closed without being done (not planned, Removed) is neutral on both. Only the dot and the icon take them, never the name or the badge: text keeps its ink, so contrast never depends on a forge's choice, and each mark says its state in its shape and in words.
 12. Code's syntax where Dash draws it itself (`ui/blocks/CodeBlock`: Markdown's code blocks, a conversation's shell commands), as every editor colours it: `syntax-keyword`, `syntax-string`, `syntax-literal`, `syntax-name` and `syntax-type`, comments in `ink-3` and a diff's lines in the `loc` pair (`ui/blocks/highlight.ts` says which is which). Inside code only, never on text around it. The hues stay near the ink in lightness, so code reads as text first. The editor keeps Monaco's own.
+13. What a message to Claude calls by name: a `/command` the session has, and an `@` file, folder or agent that exists (`named`, a quiet teal, via `Textarea`'s `named` in the message box and `MessageText` once sent). One role for both, so a name reads apart from the words around it before the message goes; a name that is nothing keeps the text's ink. In your messages only, never in Claude's.
 
 ## Type
 
