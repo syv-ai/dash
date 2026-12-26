@@ -4,8 +4,8 @@
  * The screens in `__tests__/screens` are what the rules are held to.
  */
 
-/** The message box: `$`, then two spaces and the draft. */
-export const COMPOSER = /^\$(?: {1,2}(.*))?$/;
+/** The message box: `$`, then a no-break space, a space and the draft. */
+export const COMPOSER = /^\$(?:[\u00a0 ]{1,2}(.*))?$/;
 export const SHELL_MODE = /^! for shell mode$/;
 
 /** Lines the transcript and a turn's progress end in: a panel starts below the last one. */
@@ -16,6 +16,9 @@ export const TRANSCRIPT: readonly RegExp[] = [
   /^(Waiting|Running)…$/,
   /^Interrupted · /,
 ];
+
+/** A message to Claude, which starts a turn. */
+export const SAID = /^you: /;
 
 /** The first line of a prompt that opens over the conversation. */
 export const PROMPT_HEAD: readonly RegExp[] = [
@@ -34,6 +37,8 @@ export const ANSWERABLE: readonly RegExp[] = [
 
 export const MODE =
   /^(manual mode|plan mode|auto mode|accept edits|bypass permissions) on(?: \(shift\+tab to cycle\))?(?:$| +· )/;
+/** What the screen reader is told below the message box: a new mode, how many suggestions there are. */
+export const ANNOUNCED = /^\[(?:.+ on|\d+ suggestions?)\]$/;
 export const EFFORT = /^effort: /;
 export const BUSY = /\besc to interrupt\b/;
 export const QUEUED = /^Queued +· /;

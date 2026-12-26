@@ -14,7 +14,7 @@ import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
 import { ROOT } from '../instance/process.mjs';
-import { startFixture } from './fixture.mjs';
+import { closeAll, startFixture } from './fixture.mjs';
 import { lastDrawn, normalise } from './normalise.mjs';
 import { SCENARIOS } from './scenarios.mjs';
 import { attach } from './screen.mjs';
@@ -74,14 +74,24 @@ async function record(name) {
     }
   } finally {
     screen.close();
-    closing.push(fixture.close());
+    closing.push(
+      fixture.close().catch((error) => fail(name, `its session didn't end: ${error.message}`)),
+    );
   }
 }
 
+for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) {
+  process.once(signal, () => void closeAll().finally(() => process.exit(130)));
+}
 mkdirSync(SCREENS, { recursive: true });
 const queue = [...names];
-const failed = [];
+const failed = new Set();
 const closing = [];
+/** Printed as `report.mjs` reads it. */
+function fail(name, why) {
+  failed.add(name);
+  console.error(`failed ${name}: ${why}`);
+}
 await Promise.all(
   Array.from({ length: AT_ONCE }, async () => {
     for (let name = queue.shift(); name; name = queue.shift()) {
@@ -89,17 +99,16 @@ await Promise.all(
         await record(name);
         console.info(`recorded ${name}`);
       } catch (error) {
-        failed.push(name);
-        console.error(`failed ${name}: ${error.message}`);
+        fail(name, error.message);
       }
     }
   }),
 );
 await Promise.all(closing);
 // Written last, and only by a full run: the version every screen here is from.
-if (!failed.length && !values.only) {
+if (!failed.size && !values.only) {
   write('version.txt', [
     execFileSync(values.claude, ['--version'], { encoding: 'utf8' }).split(' ')[0],
   ]);
 }
-process.exit(failed.length ? 1 : 0);
+process.exit(failed.size ? 1 : 0);

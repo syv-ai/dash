@@ -12,7 +12,8 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { parseArgs } from 'node:util';
 import { ROOT } from '../instance/process.mjs';
-import { issueText } from './issueText.mjs';
+import { issueText, notRecorded } from './issueText.mjs';
+import { SCENARIOS } from './scenarios.mjs';
 
 const SCREENS = 'src/main/claudeContract/screenReader/__tests__/screens';
 
@@ -29,7 +30,7 @@ const frames = changed.filter((file) => file.endsWith('.frame.txt'));
 const { testResults } = JSON.parse(readFileSync(values.tests, 'utf8'));
 
 const text = issueText({
-  notRecorded: readFileSync(values.log, 'utf8').match(/^failed .+$/gm) ?? [],
+  notRecorded: notRecorded(readFileSync(values.log, 'utf8'), Object.keys(SCENARIOS)),
   failedTests: testResults.flatMap(({ message, assertionResults }) => {
     const failed = assertionResults.filter(({ status }) => status === 'failed');
     // A file that didn't load has no results, only a message.

@@ -15,48 +15,108 @@ function lastIndex(lines: Line[], test: (text: string) => boolean): number {
 const matches = (rules: readonly RegExp[], text: string) => rules.some((rule) => rule.test(text));
 
 /**
- * What the end of the screen shows. It is read from the bottom up, since the
- * transcript above scrolls, may be drawn twice after an attach, and holds text
- * a tool printed. `sessionName` is the name Claude Code writes on a line of its
- * own above or below whatever is open.
+ * What the end of the screen shows. The transcript above it scrolls, may be
+ * drawn twice after an attach, and holds text a tool printed, so nothing up
+ * there is trusted. `sessionName` is the name Claude Code writes on a line of
+ * its own: right above the message box or a command's panel, right below a
+ * prompt.
  */
 export function parseScreen(screen: Screen, sessionName: string | null): Frame {
-  const lines = screen.lines
-    .map((text, row) => ({ text, row }))
-    .filter(({ text }) => text.trim() && text !== ` ${sessionName}`);
-  return readCompose(lines) ?? { kind: 'panel', panel: readPanel(lines, screen.cursor.y) };
+  const all = screen.lines.map((text, row) => ({ text, row }));
+  const named = lastIndex(all, (text) => text === ` ${sessionName}`);
+  const above = all.slice(0, named < 0 ? 0 : named).filter(isWritten);
+  const below = all.slice(named + 1);
+  const found = named < 0 ? byShape(below.filter(isWritten)) : byName(above, below);
+  return 'region' in found
+    ? { kind: 'panel', panel: readPanel(found, screen.cursor.y) }
+    : readCompose(found);
 }
 
-// ── The message box ─────────────────────────────────────────
+const isWritten = ({ text }: Line) => text.trim() !== '';
 
-/** Null when a prompt or panel is open, whatever box is still drawn above it. */
-function readCompose(lines: Line[]): Compose | null {
+/** The message box: the lines over it since the transcript's last, and what is in it. */
+interface Box {
+  above: string[];
+  drafted: string[];
+  shell: boolean;
+}
+/** A prompt or panel; not `sure` when its first line could be another. */
+interface Region {
+  region: Line[];
+  sure: boolean;
+}
+
+/** What is open, by the line with the session's name. `below` has its blank lines, which a draft may hold. */
+function byName(above: Line[], below: Line[]): Box | Region {
+  const notes = above.slice(lastTranscript(above) + 1).map(({ text }) => text);
+  if (g.SHELL_MODE.test(notes.filter((text) => !g.EFFORT.test(text)).at(-1) ?? '')) {
+    return { above: notes, drafted: below.map(({ text }) => text), shell: true };
+  }
+  const written = below.filter(isWritten);
+  if (!written.length) return promptAbove(above);
+  const first = below.findIndex(isWritten);
+  const drawnOver = written.some(({ text }) => matches(g.PROMPT_HEAD, text));
+  if (g.COMPOSER.test(written[0]!.text) && !drawnOver) {
+    return { above: notes, drafted: below.slice(first).map(({ text }) => text), shell: false };
+  }
+  return g.COMPOSER.test(written[0]!.text) ? byShape(written) : { region: written, sure: true };
+}
+
+/**
+ * The prompt that ends the lines. What it asks about may hold lines like the
+ * transcript's or another prompt's first (a plan does), and so may what a tool
+ * printed above it. With both between two first lines, either could be the one.
+ */
+function promptAbove(lines: Line[]): Region {
+  const turn = lines.slice(lastIndex(lines, (text) => g.SAID.test(text)) + 1);
+  const heads = turn.flatMap(({ text }, i) => (matches(g.PROMPT_HEAD, text) ? [i] : []));
+  if (!heads.length) return { region: lines.slice(lastTranscript(lines) + 1), sure: true };
+  const between = turn.slice(heads[0], heads.at(-1));
+  const sure = !between.some(({ text }) => matches(g.TRANSCRIPT, text));
+  return { region: turn.slice(sure ? heads[0] : heads.at(-1)), sure };
+}
+
+/** What is open where no line has the session's name (a subagent's view, a session without one). */
+function byShape(lines: Line[]): Box | Region {
   const at = lastIndex(
     lines,
     (text) => g.COMPOSER.test(text) || g.SHELL_MODE.test(text) || g.MODE.test(text),
   );
-  const found = lines[at]?.text;
-  if (found === undefined) return null;
-  const below = lines.slice(at + 1).map(({ text }) => text);
-  if (below.some((text) => matches([...g.ANSWERABLE, ...g.TRANSCRIPT], text))) return null;
-
-  const box = g.COMPOSER.exec(found);
+  const found = lines[at]?.text ?? '';
   const shell = g.SHELL_MODE.test(found);
-  if (!box && !shell) return null;
-  // The box's own announcement ("[plan mode on]") follows it.
-  const announced = below.filter((text) => /^\[.+\]$/.test(text));
-  const drafted = below.filter((text) => !announced.includes(text));
-  const above = lines
-    .slice(lastTranscript(lines, at) + 1, at)
-    .map(({ text }) => text)
-    // In shell mode the box has no mark: the effort line under its heading is a note.
-    .concat(shell ? drafted.filter((text) => g.EFFORT.test(text)) : []);
-  const known = [g.MODE, g.QUEUED, g.PROMPT_COMING];
+  const below = lines.slice(at + 1).map(({ text }) => text);
+  const isOld = below.some((text) => matches([...g.ANSWERABLE, ...g.TRANSCRIPT], text));
+  if (isOld || (!shell && !g.COMPOSER.test(found))) {
+    const head = lastIndex(lines, (text) => matches(g.PROMPT_HEAD, text));
+    return { region: lines.slice(Math.max(head, lastTranscript(lines) + 1)), sure: true };
+  }
+  const above = lines.slice(lastTranscript(lines, at) + 1, at + (shell ? 1 : 0));
+  return {
+    above: above.map(({ text }) => text),
+    drafted: shell ? below : [found, ...below],
+    shell,
+  };
+}
+
+const lastTranscript = (lines: Line[], before = lines.length) =>
+  lastIndex(lines.slice(0, before), (text) => matches(g.TRANSCRIPT, text));
+
+// ── The message box ─────────────────────────────────────────
+
+function readCompose({ above, drafted, shell }: Box): Compose {
+  const announced = drafted.slice(-1).filter((text) => g.ANNOUNCED.test(text));
+  const [first = '', ...rest] = announced.length ? drafted.slice(0, -1) : drafted;
+  // In shell mode the box has no mark: the effort line under its heading is a note.
+  const isNote = shell && g.EFFORT.test(first);
+  const draft = shell
+    ? isNote
+      ? rest
+      : [first, ...rest]
+    : [g.COMPOSER.exec(first)?.[1] ?? '', ...rest];
+  const known = [g.MODE, g.QUEUED, g.PROMPT_COMING, g.SHELL_MODE];
   return {
     kind: 'compose',
-    draft: shell
-      ? drafted.filter((text) => !g.EFFORT.test(text)).join('\n')
-      : [box?.[1] ?? '', ...drafted].join('\n'),
+    draft: draft.join('\n'),
     shell,
     mode:
       above
@@ -66,18 +126,17 @@ function readCompose(lines: Line[]): Compose | null {
     busy: above.some((text) => g.BUSY.test(text)),
     queued: above.some((text) => g.QUEUED.test(text)),
     promptComing: above.some((text) => g.PROMPT_COMING.test(text)),
-    notes: [...above.filter((text) => !matches(known, text)), ...announced],
+    notes: [
+      ...above.filter((text) => !matches(known, text)),
+      ...(isNote ? [first] : []),
+      ...announced,
+    ],
   };
 }
 
-const lastTranscript = (lines: Line[], before = lines.length) =>
-  lastIndex(lines.slice(0, before), (text) => matches(g.TRANSCRIPT, text));
-
 // ── A prompt or panel ───────────────────────────────────────
 
-function readPanel(lines: Line[], cursorRow: number): Panel {
-  const head = lastIndex(lines, (text) => matches(g.PROMPT_HEAD, text));
-  const region = lines.slice(Math.max(head, lastTranscript(lines) + 1));
+function readPanel({ region, sure }: Region, cursorRow: number): Panel {
   const { body, hints, announced } = splitHints(region);
   const { title, from, tabs, rest } = readHead(body);
   const isForm = body.some(({ text }) => g.FORM_HEAD.test(text));
@@ -88,7 +147,7 @@ function readPanel(lines: Line[], cursorRow: number): Panel {
     .map((line) => readItem(line, { cursorRow, isForm, isOption: options.has(line.row), input }));
   const settled = input ?? inputOf(items);
   return {
-    fidelity: isAnswerable(settled, options.size, hints) ? 'parsed' : 'plain',
+    fidelity: sure && isAnswerable(settled, options.size, hints) ? 'parsed' : 'plain',
     title,
     from,
     tabs,

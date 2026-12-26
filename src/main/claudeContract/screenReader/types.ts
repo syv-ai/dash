@@ -34,7 +34,7 @@ export type PanelInput =
   | { kind: 'read' };
 
 export interface Panel {
-  /** `plain`: no way to answer it was recognised, so only its lines can be trusted. */
+  /** `plain`: how to answer it, or where it begins, wasn't recognised, so only its lines can be trusted. */
   fidelity: 'parsed' | 'plain';
   title: string;
   /** Who asks, when it isn't the main conversation ("the general-purpose agent"). */

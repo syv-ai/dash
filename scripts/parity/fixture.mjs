@@ -56,6 +56,8 @@ function writeWorld(root, apiUrl) {
     HTTPS_PROXY: NOWHERE,
     HTTP_PROXY: NOWHERE,
     NO_PROXY: '127.0.0.1',
+    // Its download gets past the proxy above.
+    CLAUDE_CODE_DISABLE_OFFICIAL_MARKETPLACE_AUTOINSTALL: '1',
   };
   writeJson(join(at.config, 'settings.json'), { env: network });
   // A copy, as Claude Code writes its type files into the mod's folder.
@@ -117,6 +119,12 @@ async function serviceGone(config) {
   throw new Error(`The background service of ${config} is still running; its folder is kept.`);
 }
 
+/** Fixtures not yet closed, for a run that is stopped. */
+const open = new Set();
+
+/** Stop every session still open and remove their folders. */
+export const closeAll = () => Promise.allSettled([...open].map((close) => close()));
+
 /** Start a session in a new world; `close` stops it and removes the folder. */
 export async function startFixture({ claude, mode = 'manual', extras = false, onLists }) {
   const root = realpathSync(mkdtempSync('/tmp/dash-parity-'));
@@ -124,21 +132,28 @@ export async function startFixture({ claude, mode = 'manual', extras = false, on
   const world = writeWorld(root, api.url);
   const run = (...args) =>
     execFileSync(claude, args, { cwd: world.project, env: world.env, encoding: 'utf8' });
-  if (extras) run('plugin', 'marketplace', 'add', writeExtras(world));
-  const printed = run(
-    ...['--bg', '--name', SESSION_NAME, '--settings', world.settings],
-    ...['--plugin-dir', world.mod, '--permission-mode', mode, 'say hi'],
-  );
-  const id = printed.match(/backgrounded · ([0-9a-f]{8})/)?.[1];
-  if (!id) throw new Error(`No session started: ${printed}`);
-  return {
-    ...world,
-    id,
-    close: async () => {
-      run('stop', id);
-      await serviceGone(world.config);
-      api.close();
-      rmSync(root, { recursive: true, force: true });
-    },
+  const end = async () => {
+    // Asked for by listing, as a start that failed may have left one unnamed.
+    const sessions = JSON.parse(run('agents', '--json'));
+    for (const { id } of sessions) run('stop', id);
+    if (sessions.length) await serviceGone(world.config);
+    api.close();
+    rmSync(root, { recursive: true, force: true, maxRetries: 3 });
   };
+  let ending = null;
+  const close = () => (ending ??= end().finally(() => open.delete(close)));
+  open.add(close);
+  try {
+    if (extras) run('plugin', 'marketplace', 'add', writeExtras(world));
+    const printed = run(
+      ...['--bg', '--name', SESSION_NAME, '--settings', world.settings],
+      ...['--plugin-dir', world.mod, '--permission-mode', mode, 'say hi'],
+    );
+    const id = printed.match(/backgrounded · ([0-9a-f]{8})/)?.[1];
+    if (!id) throw new Error(`No session started: ${printed}`);
+    return { ...world, id, close };
+  } catch (error) {
+    await close();
+    throw error;
+  }
 }

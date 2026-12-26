@@ -6,6 +6,7 @@ const RULES = [
   // The terminal's answer to a focus request, which a run may print or not.
   [/\^\[\[I/g, ''],
   [/Claude Code v\d+\.\d+\.\d+/g, 'Claude Code v0.0.0'],
+  [/^Version: \d+\.\d+\.\d+$/g, 'Version: 0.0.0'],
   [/^claude: word1 .*$/gm, 'claude: word1 '],
   [/\b[A-Z][\p{L}-]+ for (?:\d+[hms] ?)+· done \d+:\d\d [AP]M/gu, 'Worked for 0s · done 1:00 AM'],
   [/^[A-Z][\p{L}-]+…(?=$| )/gmu, 'Working…'],

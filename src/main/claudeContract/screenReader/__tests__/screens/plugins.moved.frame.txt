@@ -2,13 +2,53 @@
   "kind": "panel",
   "panel": {
     "fidelity": "parsed",
-    "title": "not checked: plugin-1, parity-market. About plugin-1",
+    "title": "Plugins",
     "from": null,
-    "tabs": [],
+    "tabs": [
+      {
+        "name": "Discover",
+        "selected": true
+      },
+      {
+        "name": "Installed",
+        "selected": false
+      },
+      {
+        "name": "Built-in",
+        "selected": false
+      },
+      {
+        "name": "Marketplaces",
+        "selected": false
+      },
+      {
+        "name": "Errors",
+        "selected": false
+      }
+    ],
     "input": {
       "kind": "rows"
     },
     "items": [
+      {
+        "kind": "text",
+        "text": "1 mod active · parity"
+      },
+      {
+        "kind": "search",
+        "value": "",
+        "focused": false
+      },
+      {
+        "kind": "text",
+        "text": "warning: Couldn't load marketplace 'anthropic-plugin-directory': Anthropic Directory is unavailable: it could not be reached; check your network connection. Showing available plugins."
+      },
+      {
+        "kind": "row",
+        "state": "not checked",
+        "label": "plugin-1, parity-market. About plugin-1",
+        "focused": false
+      },
       {
         "kind": "row",
         "state": "not checked",
@@ -73,6 +113,11 @@
     ],
     "announced": [],
     "raw": [
+      "Plugins Discover (selected)  Installed   Built-in   Marketplaces   Errors",
+      "Discover tab",
+      "1 mod active · parity",
+      "Search plugins…",
+      "warning: Couldn't load marketplace 'anthropic-plugin-directory': Anthropic Directory is unavailable: it could not be reached; check your network connection. Showing available plugins.",
       "not checked: plugin-1, parity-market. About plugin-1",
       "not checked: plugin-2, parity-market. About plugin-2",
       "not checked: plugin-3, parity-market. About plugin-3",

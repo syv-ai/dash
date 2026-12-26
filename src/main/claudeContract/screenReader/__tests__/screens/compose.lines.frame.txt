@@ -1,31 +1,12 @@
 {
-  "kind": "panel",
-  "panel": {
-    "fidelity": "parsed",
-    "title": "manual mode on",
-    "from": null,
-    "tabs": [],
-    "input": {
-      "kind": "read"
-    },
-    "items": [],
-    "hints": [
-      {
-        "chord": "ctrl+g",
-        "action": "edit in Editor"
-      }
-    ],
-    "announced": [
-      "$  one",
-      "two",
-      "three"
-    ],
-    "raw": [
-      "manual mode on",
-      "ctrl+g to edit in Editor",
-      "$  one",
-      "two",
-      "three"
-    ]
-  }
+  "kind": "compose",
+  "draft": "one\ntwo\nthree",
+  "shell": false,
+  "mode": "manual mode",
+  "busy": false,
+  "queued": false,
+  "promptComing": false,
+  "notes": [
+    "ctrl+g to edit in Editor"
+  ]
 }

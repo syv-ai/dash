@@ -1,10 +1,67 @@
 {
-  "kind": "compose",
-  "draft": "",
-  "shell": false,
-  "mode": "manual mode",
-  "busy": false,
-  "queued": false,
-  "promptComing": false,
-  "notes": []
+  "kind": "panel",
+  "panel": {
+    "fidelity": "parsed",
+    "title": "Wait a while",
+    "from": null,
+    "tabs": [],
+    "input": {
+      "kind": "read"
+    },
+    "items": [
+      {
+        "kind": "text",
+        "text": "shell"
+      },
+      {
+        "kind": "text",
+        "text": "Status: running"
+      },
+      {
+        "kind": "text",
+        "text": "Runtime: under a minute"
+      },
+      {
+        "kind": "text",
+        "text": "Command: sleep 45"
+      },
+      {
+        "kind": "text",
+        "text": "Output"
+      },
+      {
+        "kind": "text",
+        "text": "No output yet"
+      }
+    ],
+    "hints": [
+      {
+        "chord": "←",
+        "action": "go back"
+      },
+      {
+        "chord": "x",
+        "action": "stop"
+      },
+      {
+        "chord": "enter/space",
+        "action": "close"
+      },
+      {
+        "chord": "esc",
+        "action": "close"
+      }
+    ],
+    "announced": [],
+    "raw": [
+      "Wait a while",
+      "shell",
+      "Status: running",
+      "Runtime: under a minute",
+      "Command: sleep 45",
+      "Output",
+      "No output yet",
+      "← to go back · x to stop · enter/space to close · esc to close"
+    ]
+  }
 }

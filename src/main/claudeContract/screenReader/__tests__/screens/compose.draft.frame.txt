@@ -1,24 +1,10 @@
 {
-  "kind": "panel",
-  "panel": {
-    "fidelity": "plain",
-    "title": "manual mode on",
-    "from": null,
-    "tabs": [],
-    "input": {
-      "kind": "read"
-    },
-    "items": [
-      {
-        "kind": "text",
-        "text": "$  a draft"
-      }
-    ],
-    "hints": [],
-    "announced": [],
-    "raw": [
-      "manual mode on",
-      "$  a draft"
-    ]
-  }
+  "kind": "compose",
+  "draft": "a draft",
+  "shell": false,
+  "mode": "manual mode",
+  "busy": false,
+  "queued": false,
+  "promptComing": false,
+  "notes": []
 }

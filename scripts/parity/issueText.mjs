@@ -16,6 +16,15 @@ function diffSection(title, diff) {
 const listSection = (title, lines) =>
   lines.length ? [`### ${title}`, fenced('', lines.join('\n'))] : [];
 
+/** What the recorder's `log` says went wrong, and the scenarios of `names` it never got to. */
+export function notRecorded(log, names) {
+  const failed = log.match(/^failed .+$/gm) ?? [];
+  const missing = names.filter(
+    (name) => !new RegExp(`^(recorded|failed) ${name}(:|$)`, 'm').test(log),
+  );
+  return [...failed, ...missing.map((name) => `${name}: the recorder stopped before it was done`)];
+}
+
 /** What differs from the committed recording, worst first; null when nothing does. */
 export function issueText({ notRecorded, failedTests, unread, lists, screens, frames }) {
   const sections = [

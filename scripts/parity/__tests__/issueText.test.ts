@@ -1,7 +1,18 @@
 import { describe, expect, it } from 'vitest';
-import { issueText } from '../issueText.mjs';
+import { issueText, notRecorded } from '../issueText.mjs';
 
 const SAME = { notRecorded: [], failedTests: [], unread: [], lists: '', screens: '', frames: '' };
+
+describe('notRecorded', () => {
+  it('names what failed, and what a recorder that crashed never got to', () => {
+    const log = 'recorded plan\nfailed plan-two: Never saw it\n  a line of its screen\n';
+    expect(notRecorded(log, ['plan', 'plan-two', 'mode'])).toEqual([
+      'failed plan-two: Never saw it',
+      'mode: the recorder stopped before it was done',
+    ]);
+    expect(notRecorded('recorded plan\n', ['plan'])).toEqual([]);
+  });
+});
 
 describe('issueText', () => {
   it('has nothing to say about a recording that is the same', () => {

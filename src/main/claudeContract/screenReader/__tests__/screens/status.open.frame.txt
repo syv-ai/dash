@@ -2,13 +2,111 @@
   "kind": "panel",
   "panel": {
     "fidelity": "parsed",
-    "title": "Run `claude install` to update configuration",
+    "title": "Settings",
     "from": null,
-    "tabs": [],
+    "tabs": [
+      {
+        "name": "Status",
+        "selected": true
+      },
+      {
+        "name": "Config",
+        "selected": false
+      },
+      {
+        "name": "Usage",
+        "selected": false
+      },
+      {
+        "name": "Stats",
+        "selected": false
+      }
+    ],
     "input": {
       "kind": "read"
     },
-    "items": [],
+    "items": [
+      {
+        "kind": "text",
+        "text": "Version: 0.0.0"
+      },
+      {
+        "kind": "text",
+        "text": "Session name: parity session"
+      },
+      {
+        "kind": "text",
+        "text": "Session ID: a-session-id"
+      },
+      {
+        "kind": "text",
+        "text": "Session kind: background job · attached"
+      },
+      {
+        "kind": "text",
+        "text": "Peer address: uds:/tmp/cc-socks/1.sock"
+      },
+      {
+        "kind": "text",
+        "text": "cwd: /fixture/project"
+      },
+      {
+        "kind": "text",
+        "text": "Auth token: none"
+      },
+      {
+        "kind": "text",
+        "text": "API key: ANTHROPIC_API_KEY"
+      },
+      {
+        "kind": "text",
+        "text": "Anthropic base URL: http://127.0.0.1:1"
+      },
+      {
+        "kind": "text",
+        "text": "Proxy: http://127.0.0.1:1"
+      },
+      {
+        "kind": "text",
+        "text": "Model: Default (claude-opus-5-6)"
+      },
+      {
+        "kind": "text",
+        "text": "MCP servers: 1 connected · /mcp"
+      },
+      {
+        "kind": "text",
+        "text": "Setting sources: User settings, Command line arguments"
+      },
+      {
+        "kind": "text",
+        "text": "Managed settings (remote): not fetched — not available with a custom ANTHROPIC_BASE_URL"
+      },
+      {
+        "kind": "text",
+        "text": "Organization policy: not fetched with a custom ANTHROPIC_BASE_URL"
+      },
+      {
+        "kind": "text",
+        "text": "Auto mode server: Disabled"
+      },
+      {
+        "kind": "text",
+        "text": "Features: some aren't available while CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC is set, such as /advisor, /artifact-diagramming, /design, /design-sync, /import, /skill-doctor: https://code.claude.com/docs/en/env-vars"
+      },
+      {
+        "kind": "text",
+        "text": "System diagnostics"
+      },
+      {
+        "kind": "text",
+        "text": "warning: Running native installation but config install method is 'not set'"
+      },
+      {
+        "kind": "text",
+        "text": "Run `claude install` to update configuration"
+      }
+    ],
     "hints": [
       {
         "chord": "←/→",
@@ -21,6 +119,27 @@
     ],
     "announced": [],
     "raw": [
+      "Settings Status (selected)  Config   Usage   Stats",
+      "Status tab",
+      "Version: 0.0.0",
+      "Session name: parity session",
+      "Session ID: a-session-id",
+      "Session kind: background job · attached",
+      "Peer address: uds:/tmp/cc-socks/1.sock",
+      "cwd: /fixture/project",
+      "Auth token: none",
+      "API key: ANTHROPIC_API_KEY",
+      "Anthropic base URL: http://127.0.0.1:1",
+      "Proxy: http://127.0.0.1:1",
+      "Model: Default (claude-opus-5-6)",
+      "MCP servers: 1 connected · /mcp",
+      "Setting sources: User settings, Command line arguments",
+      "Managed settings (remote): not fetched — not available with a custom ANTHROPIC_BASE_URL",
+      "Organization policy: not fetched with a custom ANTHROPIC_BASE_URL",
+      "Auto mode server: Disabled",
+      "Features: some aren't available while CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC is set, such as /advisor, /artifact-diagramming, /design, /design-sync, /import, /skill-doctor: https://code.claude.com/docs/en/env-vars",
+      "System diagnostics",
+      "warning: Running native installation but config install method is 'not set'",
       "Run `claude install` to update configuration",
       "←/→ to switch · esc to close"
     ]

@@ -1,54 +1,18 @@
 {
-  "kind": "panel",
-  "panel": {
-    "fidelity": "plain",
-    "title": "+ a.txt",
-    "from": null,
-    "tabs": [],
-    "input": {
-      "kind": "read"
-    },
-    "items": [
-      {
-        "kind": "text",
-        "text": "* claude (agent) – Catch-all for any task that doesn't fit a more specific age…"
-      },
-      {
-        "kind": "text",
-        "text": "* Plan (agent) – Software architect agent for designing implementation plans…"
-      },
-      {
-        "kind": "text",
-        "text": "* claude-code-guide (agent) – Use this agent when the user asks questions (\"Can Claude...…"
-      },
-      {
-        "kind": "text",
-        "text": "* statusline-setup (agent) – Use this agent to configure the user's Claude Code status l…"
-      },
-      {
-        "kind": "text",
-        "text": "* general-purpose (agent) – General-purpose agent for researching complex questions, se…"
-      },
-      {
-        "kind": "text",
-        "text": "* Explore (agent) – Fast read-only search agent for locating code. Use it to fi…"
-      },
-      {
-        "kind": "text",
-        "text": "$  @a"
-      }
-    ],
-    "hints": [],
-    "announced": [],
-    "raw": [
-      "+ a.txt",
-      "* claude (agent) – Catch-all for any task that doesn't fit a more specific age…",
-      "* Plan (agent) – Software architect agent for designing implementation plans…",
-      "* claude-code-guide (agent) – Use this agent when the user asks questions (\"Can Claude...…",
-      "* statusline-setup (agent) – Use this agent to configure the user's Claude Code status l…",
-      "* general-purpose (agent) – General-purpose agent for researching complex questions, se…",
-      "* Explore (agent) – Fast read-only search agent for locating code. Use it to fi…",
-      "$  @a"
-    ]
-  }
+  "kind": "compose",
+  "draft": "@a",
+  "shell": false,
+  "mode": null,
+  "busy": false,
+  "queued": false,
+  "promptComing": false,
+  "notes": [
+    "+ a.txt",
+    "* claude (agent) – Catch-all for any task that doesn't fit a more specific age…",
+    "* Plan (agent) – Software architect agent for designing implementation plans…",
+    "* claude-code-guide (agent) – Use this agent when the user asks questions (\"Can Claude...…",
+    "* statusline-setup (agent) – Use this agent to configure the user's Claude Code status l…",
+    "* general-purpose (agent) – General-purpose agent for researching complex questions, se…",
+    "* Explore (agent) – Fast read-only search agent for locating code. Use it to fi…"
+  ]
 }

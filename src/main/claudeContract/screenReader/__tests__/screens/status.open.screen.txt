@@ -9,7 +9,7 @@ you: /status
  parity session
 Settings Status (selected)  Config   Usage   Stats
 Status tab
-Version: 2.1.358
+Version: 0.0.0
 Session name: parity session
 Session ID: a-session-id
 Session kind: background job · attached

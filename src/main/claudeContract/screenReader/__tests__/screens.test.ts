@@ -37,7 +37,7 @@ const words = (text: string) => text.match(/[\p{L}\d][\p{L}\d./+-]*/gu) ?? [];
 /** The words that are Claude Code's marks: the frame holds what they say, not them. */
 const MARKS = new Set(
   words(`selected current disabled unavailable opens checked not collapsed expanded y n
-    Search type to search more above below of tab from Text adjust Enter y/n`),
+    Search plugins type to search more above below of tab from Text adjust Enter y/n`),
 );
 
 /** Every word in the frame but in `raw`, which holds the lines as they are. */
@@ -67,6 +67,24 @@ describe('recorded screens', () => {
       .filter((w) => !held.has(w) && !MARKS.has(w));
     // An option's number is written with its full stop.
     expect(lost.filter((w) => !held.has(w.replace(/\.$/, '')))).toEqual([]);
+  });
+});
+
+/** What is on screen below the command that opened a panel; null when none did. */
+function belowCommand(name: string): string[] | null {
+  const { lines } = screenOf(name);
+  const at = lines.map((line) => line.startsWith('you: /')).lastIndexOf(true);
+  return at < 0
+    ? null
+    : lines.slice(at + 1).filter((line) => line.trim() && line !== ` ${SESSION}`);
+}
+
+describe('where a panel begins', () => {
+  const opened = names.filter((name) => belowCommand(name));
+
+  it.each(opened)('%s: right below its command', (name) => {
+    const frame = frameOf(name);
+    if (frame.kind === 'panel') expect(frame.panel.raw).toEqual(belowCommand(name));
   });
 });
 
@@ -102,6 +120,30 @@ describe('what an answer goes to', () => {
   });
 });
 
+describe('the message box', () => {
+  const box = (...draft: string[]) => {
+    const lines = ['claude: hi', 'manual mode on', ` ${SESSION}`, ...draft];
+    return parseScreen({ lines, cursor: { x: 0, y: lines.length - 1 } }, SESSION);
+  };
+
+  it.each([
+    ['fix this:\nwarning: unused variable x'],
+    ['why does it say\nclaude: hi'],
+    ['the hint\nesc to cancel'],
+    ['run these\n$ npm ci\n$ npm test'],
+    ['look at\n[Pasted text #1 +11 lines]'],
+    ['a\n\nb'],
+  ])('holds the whole draft: %j', (draft) => {
+    const [first = '', ...rest] = draft.split('\n');
+    const frame = box(`$\u00a0 ${first}`, ...rest);
+    expect(frame).toMatchObject({ kind: 'compose', mode: 'manual mode', draft, notes: [] });
+  });
+
+  it('leaves the mode it announces out of the draft', () => {
+    expect(box('$', '[plan mode on]')).toMatchObject({ draft: '', notes: ['[plan mode on]'] });
+  });
+});
+
 describe('screens a run rarely leaves behind', () => {
   const read = (lines: string[], row = lines.length - 1) =>
     parseScreen({ lines, cursor: { x: 0, y: row } }, SESSION);
@@ -121,6 +163,36 @@ describe('screens a run rarely leaves behind', () => {
   it('reads the message box, not a prompt that a tool printed above it', () => {
     const frame = read(['claude: this is how it looks', ...PROMPT, 'manual mode on', '$  2']);
     expect(frame).toMatchObject({ kind: 'compose', draft: '2' });
+  });
+
+  const plan = (...lines: string[]) =>
+    read([
+      'you: plan it',
+      ...lines,
+      '1. Yes',
+      '2. No',
+      'Select with numbers [1-2]. Then Enter to submit or Escape to cancel:',
+      'esc to cancel',
+      ` ${SESSION}`,
+    ]);
+
+  it("takes a plan's own lines for no other prompt and no end of the transcript", () => {
+    const lines = ['Permission Required: Ready to code?', 'warning: this drops the table'];
+    expect(plan(...lines)).toMatchObject({
+      panel: { fidelity: 'parsed', title: 'Permission Required: Ready to code?' },
+    });
+    expect(plan(lines[0]!, 'Questions: none')).toMatchObject({
+      panel: { fidelity: 'parsed', title: 'Permission Required: Ready to code?' },
+    });
+  });
+
+  it('calls a prompt plain when it could begin in two places', () => {
+    const frame = plan(
+      'Permission Required: Bash',
+      'claude: that was its text',
+      'Questions: which',
+    );
+    expect(frame).toMatchObject({ panel: { fidelity: 'plain' } });
   });
 
   it('keeps the effort line out of a draft in shell mode', () => {
