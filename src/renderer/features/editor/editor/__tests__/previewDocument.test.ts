@@ -59,6 +59,13 @@ describe('withSafeHead', () => {
     expect(doc.startsWith('<!-- generated -->\n<!DOCTYPE html>' + CSP_META)).toBe(true);
   });
 
+  it('reads many comments ahead of no doctype in linear time', () => {
+    const html = '<!-- a -->\n'.repeat(5_000) + '<p>hi</p>';
+    const started = performance.now();
+    expect(withSafeHead(html).startsWith(CSP_META)).toBe(true);
+    expect(performance.now() - started).toBeLessThan(500);
+  });
+
   it('comes ahead of a policy or base the author wrote', () => {
     const authored = '<!doctype html><head><base href="https://evil.example/" target="_self">';
     const doc = withSafeHead(authored);

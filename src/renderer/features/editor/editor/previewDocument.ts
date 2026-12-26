@@ -49,7 +49,8 @@ const SAFE_HEAD = `<meta http-equiv="Content-Security-Policy" content="${PREVIEW
  *  that (an element before the doctype puts the page in quirks mode). The
  *  parser lifts it into the document's head, ahead of what the author wrote. */
 export function withSafeHead(html: string, head = SAFE_HEAD): string {
-  const doctype = /^\uFEFF?(?:\s|<!--[\s\S]*?-->)*<!doctype[^>]*>/i.exec(html);
+  // A comment ends at its first `-->`: one free to run past it takes exponential time to fail.
+  const doctype = /^\uFEFF?(?:\s|<!--(?:(?!-->)[\s\S])*-->)*<!doctype[^>]*>/i.exec(html);
   if (!doctype) return head + html;
   return doctype[0] + head + html.slice(doctype[0].length);
 }
