@@ -89,6 +89,7 @@ const transcript = vi.hoisted(() => ({ path: '/nonexistent/main-session.jsonl' }
 vi.mock('@main/services/claude/taskTranscripts', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   sessionTranscriptPath: () => transcript.path,
+  sessionConversation: () => (fs.existsSync(transcript.path) ? 'yes' : 'no'),
 }));
 
 const initialPrompts: Record<string, string> = {};

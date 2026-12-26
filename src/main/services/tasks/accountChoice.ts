@@ -1,4 +1,3 @@
-import { caughtAs } from '@shared/caught';
 import type { LevelScope } from '@shared/leveledSettings';
 import { tasksUnder } from '@shared/mainTask';
 import type { StoredTask } from '@shared/types';
@@ -10,8 +9,6 @@ import {
   ConversationUnreadableError,
   taskConversation,
   taskSessionService,
-  tellRestartFailures,
-  type RestartFailure,
 } from '@main/services/session';
 import { telemetryService } from '@main/services/telemetry';
 import { IpcError } from '@main/utils/errors';
@@ -28,7 +25,11 @@ export function assertAccount(id: string): void {
   }
 }
 
-/** Set the account `scope` runs on; null leaves it to the wider levels. */
+/**
+ * Set the account `scope` runs on; null leaves it to the wider levels. A change
+ * above a task ends no session of it: Dash can't see a draft in one, or a message
+ * on its way, so what runs goes on where it is until its next start.
+ */
 export async function chooseAccount(scope: LevelScope, accountId: string | null): Promise<void> {
   if (accountId !== null) assertAccount(accountId);
   if (scope.scope === 'task') return chooseForTask(scope.id, accountId);
@@ -37,14 +38,9 @@ export async function chooseAccount(scope: LevelScope, accountId: string | null)
   }
   if (!write(scope, accountId)) return;
   counted(scope, accountId);
-  followAccounts(scope.scope === 'project' ? databaseService.getTasks(scope.id) : allTasks());
   // A project's memory is in its account's folder.
   await memoryWatcher.sync(databaseService.getAllProjects());
 }
-
-/** Every project's tasks, archived ones too. */
-const allTasks = (): StoredTask[] =>
-  databaseService.getAllProjects().flatMap(({ id }) => databaseService.getTasks(id));
 
 /** Whether that changed what `scope` sets itself. */
 function write(scope: LevelScope, accountId: string | null): boolean {
@@ -56,25 +52,6 @@ function write(scope: LevelScope, accountId: string | null): boolean {
 function counted(scope: LevelScope, accountId: string | null): void {
   if (accountId === null) return;
   telemetryService.capture('setting_level_set', { setting: 'account', level: scope.scope });
-}
-
-/**
- * After a change above `tasks`: what runs of them on another account than they
- * start on now, unwritten, starts again there (followAccount). In the
- * background, as the change itself is made; what fails is told together.
- */
-export function followAccounts(tasks: readonly StoredTask[]): void {
-  if (accountsService.isOnlyDefault()) return;
-  const failures: RestartFailure[] = [];
-  const tell = (failure: RestartFailure) => void failures.push(failure);
-  const following = tasks
-    .filter((task) => !task.archivedAt)
-    .map((task) =>
-      taskSessionService
-        .followAccount(task.id, { tell })
-        .catch(caughtAs('accounts.follow', undefined)),
-    );
-  void Promise.all(following).then(() => tellRestartFailures(failures));
 }
 
 const tasksUnderIt = (task: StoredTask): StoredTask[] =>
@@ -102,8 +79,7 @@ async function chooseForTask(taskId: string, accountId: string | null): Promise<
   const task = databaseService.getTask(taskId);
   if (!task) throw new IpcError(`No Dash task ${taskId}`, 'NOT_FOUND');
   const scope: LevelScope = { scope: 'task', id: taskId };
-  const under = tasksUnderIt(task);
-  const isForUnder = under.length > 0 && taskConversation(task).exists !== 'no';
+  const isForUnder = tasksUnderIt(task).length > 0 && taskConversation(task).exists !== 'no';
   if (!isForUnder) assertMayMove(task);
   const before = readLevel('account', scope).own;
   if (!write(scope, accountId)) return;
@@ -116,8 +92,7 @@ async function chooseForTask(taskId: string, accountId: string | null): Promise<
   };
   if (!isForUnder) {
     try {
-      // Its failure is this call's to tell.
-      await taskSessionService.followAccount(taskId, { retireAsleep: true, undo, tell: () => {} });
+      await taskSessionService.followAccount(taskId, undo);
       // A start under way as this was chosen can have taken a first prompt.
       const now = databaseService.getTask(taskId);
       if (now) assertMayMove(now, homeAt(scope).id);
@@ -127,5 +102,4 @@ async function chooseForTask(taskId: string, accountId: string | null): Promise<
     }
   }
   counted(scope, accountId);
-  followAccounts(under);
 }

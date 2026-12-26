@@ -49,8 +49,7 @@ export function owedCopy(taskId: string): string | null {
   const from = databaseService.getOwedCopy(taskId);
   const task = from ? databaseService.getTask(taskId) : undefined;
   if (!task) return null;
-  if (latestConversation(task, databaseService.getTaskSessions(taskId)).exists !== 'yes')
-    return from;
+  if (latestConversation(databaseService.getTaskSessions(taskId)).exists !== 'yes') return from;
   databaseService.settleCopy(taskId);
   return null;
 }
@@ -85,14 +84,15 @@ export function taskConversation(task: StoredTask): TaskConversation {
     return exists === 'no' ? { exists } : { exists, home };
   }
   if (isFreshStart(task.id)) return { exists: 'no' };
-  return latestConversation(task, databaseService.getTaskSessions(task.id));
+  return latestConversation(databaseService.getTaskSessions(task.id));
 }
 
 /**
- * Where the task's next start goes: to its conversation if it has one, as Dash
+ * Where the task's next job goes: to its conversation if it has one, as Dash
  * moves none between accounts, else where the levels say. Where its job is now
- * is `homeOf`'s to say; between them these two answer for every account a task
- * is shown on, held to or started in.
+ * is `homeOf`'s to say, and one that runs stays there: no change of a level
+ * ends a session. Between them these two answer for every account a task is
+ * shown on, held to or started in.
  */
 export function startHomeOf(taskOrId: string | StoredTask): ClaudeHome {
   if (accountsService.isOnlyDefault()) return DEFAULT_HOME;
@@ -103,7 +103,7 @@ export function startHomeOf(taskOrId: string | StoredTask): ClaudeHome {
   return homeAt({ scope: 'task', id: task.id });
 }
 
-/** Whether the task has a session its next start leaves behind: one nobody wrote to, in another account. */
+/** Whether the task's session, one nobody wrote to, is in another account than its next job goes to. */
 export const startsElsewhere = (task: StoredTask): boolean =>
   task.sessionHome !== null && startHomeOf(task).id !== homeOf(task).id;
 

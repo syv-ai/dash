@@ -120,9 +120,9 @@ vi.mock('../CommandPriorityService', () => ({
 const transcript = vi.hoisted(() => ({ path: '/nonexistent/transcript.jsonl' }));
 vi.mock('@main/services/claude/taskTranscripts', () => ({
   sessionTranscriptPath: () => transcript.path,
-  transcriptExists: () => copied.isThere,
+  conversationExists: () => (copied.isThere ? 'yes' : 'no'),
   sessionConversation: () => (fs.existsSync(transcript.path) ? 'yes' : 'no'),
-  latestConversation: (_task: unknown, sessions: { sessionId: string }[]) =>
+  latestConversation: (sessions: { sessionId: string }[]) =>
     sessions.length === 0
       ? { exists: 'no' }
       : { exists: 'yes', home: { id: 'default' }, sessionId: sessions.at(-1)!.sessionId },
