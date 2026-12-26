@@ -57,6 +57,21 @@ export const ANSWERABLE: readonly RegExp[] = [
   /\besc to (close|cancel|go back|save and close)\b/,
 ];
 
+/** A command as it was sent, which heads the view it opened. */
+export const COMMAND_HEAD = /^\/[\w.:-]+(?: |$)/;
+/** The chat `/btw` opens for an account that has side chats; for others its view has the command's head. */
+export const CHAT_HEAD = /^Side chat: /;
+/** The first line of a view that is drawn over the message box, which stays below it yet takes no key. */
+export const VIEW_HEAD: readonly RegExp[] = [COMMAND_HEAD, CHAT_HEAD];
+/** The chat's own line, where the next question is typed; a long one goes on over the next lines, up to its mark. */
+export const CHAT_ENTRY = /^Side question:(.*)⏎$/;
+export const CHAT_ENTRY_HEAD = /^Side question:/;
+export const CHAT_ENTRY_END = /⏎$/;
+/** A button for the mouse, the chat's last line. */
+export const CHAT_END = /^close panel$/;
+/** Such a view while its answer is still to come. */
+export const ASKED = /^\/[\w.:-]+ \S/;
+
 export const MODE =
   /^(manual mode|plan mode|auto mode|accept edits|bypass permissions) on(?: \(shift\+tab to cycle\))?(?:$| +· )/;
 /** What the screen reader is told below the message box: a new mode, how many suggestions there are. */
@@ -103,3 +118,5 @@ const KEY =
 /** `ctrl+x ctrl+k twice to stop background agents`, `↑/↓ to navigate`. */
 export const HINT = new RegExp(`^(${KEY}(?:[/ ]${KEY})*(?: twice)?) to (.+)$`);
 export const HINT_SEPARATOR = ' · ';
+/** Stands after a panel's hints, though the key is not the panel's. */
+export const ELSEWHERE = /^← for agents$/;

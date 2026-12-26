@@ -1,0 +1,41 @@
+{
+  "kind": "panel",
+  "panel": {
+    "fidelity": "parsed",
+    "title": "/btw what is this",
+    "from": null,
+    "tabs": [],
+    "onTabs": false,
+    "isPrompt": false,
+    "input": {
+      "kind": "read"
+    },
+    "items": [
+      {
+        "kind": "text",
+        "text": "Hello from the mock."
+      }
+    ],
+    "hints": [
+      {
+        "chord": "c",
+        "action": "copy"
+      },
+      {
+        "chord": "f",
+        "action": "fork"
+      },
+      {
+        "chord": "esc",
+        "action": "close"
+      }
+    ],
+    "announced": [],
+    "raw": [
+      "/btw what is this",
+      "Hello from the mock.",
+      "c to copy · f to fork · esc to close ·  ← for agents"
+    ],
+    "cursor": 2
+  }
+}

@@ -1,0 +1,16 @@
+cursor 15,9
+Claude Code v0.0.0
+Haiku 5.5 · Claude Max
+/fixture/project
+you: say hi
+claude: Hello from the mock.
+Worked for 0s · done 1:00 AM
+Side chat: many Rs in berry
+You: how many Rs in berry?
+Claude: "Berry" has 2 Rs.
+Side question:    ⏎
+esc to go back · ctrl+x c to copy · ctrl+x f to fork · ctrl+x s to send to the main prompt · ctrl+x x to close
+close panel
+manual mode on
+ parity session
+$

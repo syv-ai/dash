@@ -225,3 +225,72 @@ it("one Dash can't read shows word for word, its keys as buttons", async () => {
   fireEvent.keyDown(field, { key: 'Enter' });
   expect(actOn).toHaveBeenLastCalledWith('t1', 4, { do: 'type', text: 'plug' });
 });
+
+it('one with only something to read shows that, closes with its button or Escape, and takes its keys', async () => {
+  show({
+    ...permission,
+    title: '/btw what is this',
+    isPrompt: false,
+    input: { kind: 'read' },
+    items: [{ kind: 'text', text: 'A repository.' }],
+    hints: [
+      { chord: 'c', action: 'copy' },
+      { chord: 'esc', action: 'close' },
+    ],
+  });
+  fireEvent.click(button(/^Close$/));
+  expect(actOn).not.toHaveBeenCalled();
+  await settle();
+  screen.getByText('A repository.');
+  expect(screen.queryByLabelText('What Claude Code shows')).toBeNull();
+  await act(async () => void fireEvent.keyDown(button(/^Close$/), { key: 'c' }));
+  expect(actOn).toHaveBeenLastCalledWith('t1', 4, { do: 'press', chord: 'c' });
+  await press(/^Close$/);
+  expect(actOn).toHaveBeenLastCalledWith('t1', 4, { do: 'cancel' });
+});
+
+describe('a side chat', () => {
+  const chat: Panel = {
+    ...permission,
+    title: 'Side chat: rivers',
+    isPrompt: false,
+    input: { kind: 'text', value: '', goesOn: true },
+    items: [{ kind: 'text', text: 'Claude: Long ones.' }],
+    hints: [
+      { chord: 'esc', action: 'stop' },
+      { chord: 'ctrl+x c', action: 'copy' },
+      { chord: 'ctrl+x x', action: 'close' },
+    ],
+  };
+  const field = () => screen.getByLabelText<HTMLTextAreaElement>('Ask in the side chat');
+  const ask = async (text: string) => {
+    fireEvent.change(field(), { target: { value: text } });
+    await act(async () => void fireEvent.keyDown(field(), { key: 'Enter' }));
+  };
+
+  it('asks with Enter and has its field free for the next question', async () => {
+    show(chat);
+    await settle();
+    await ask('which is longest?');
+    expect(actOn).toHaveBeenLastCalledWith('t1', 4, { do: 'enter', text: 'which is longest?' });
+    expect(field().value).toBe('');
+  });
+
+  it('gives back a question that was not taken', async () => {
+    show(chat);
+    await settle();
+    actOn.mockResolvedValueOnce(false);
+    await ask('which is longest?');
+    expect(field().value).toBe('which is longest?');
+  });
+
+  it('closes with its button even while an answer is written, which Escape only stops', async () => {
+    show(chat);
+    await settle();
+    await act(async () => void fireEvent.keyDown(field(), { key: 'Escape' }));
+    expect(actOn).toHaveBeenLastCalledWith('t1', 4, { do: 'cancel' });
+    await settle();
+    await press(/^Close$/);
+    expect(actOn).toHaveBeenLastCalledWith('t1', 4, { do: 'press', chord: 'ctrl+x x' });
+  });
+});

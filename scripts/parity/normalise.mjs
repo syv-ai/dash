@@ -19,8 +19,8 @@ const RULES = [
   [/\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/g, 'a-session-id'],
 ];
 
-// A line that is only "Waiting…" is a tool call's state, not the spinner.
-const TOOL_STATES = /^(Waiting|Running)…$/;
+// A line that is only "Waiting…" is a tool call's state, "Answering…" a side question's, not the spinner.
+const TOOL_STATES = /^(Waiting|Running|Answering)…$/;
 
 // Shown for a while after a session starts, so a run may catch it or not.
 const PASSING = /^effort: /;

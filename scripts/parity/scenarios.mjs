@@ -60,6 +60,18 @@ export const SCENARIOS = {
       shot('interrupted'),
     ],
   },
+  'side-question': {
+    steps: [...say('/btw what is this'), until(/^c to copy · /), shot('answered')],
+  },
+  'side-question-in-turn': {
+    steps: [
+      ...say('please TALK_SLOWLY'),
+      until(/^claude: word1 /),
+      ...say('/btw what is this'),
+      until(/^Answering…$/),
+      shot('open'),
+    ],
+  },
   permission: {
     steps: [
       ...say('please RUN_TOOL'),

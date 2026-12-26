@@ -1,4 +1,4 @@
-import type { Hint, Panel, PanelInput, PanelItem } from '@shared/panel';
+import { isChat, type Hint, type Panel, type PanelInput, type PanelItem } from '@shared/panel';
 import * as g from './grammar';
 import type { Compose, Frame, Screen } from './types';
 
@@ -74,9 +74,34 @@ function byName(above: Line[], below: Line[]): Box | Region {
   const first = below.findIndex(isWritten);
   const drawnOver = written.some(({ text }) => matches(g.PROMPT_HEAD, text));
   if (g.COMPOSER.test(written[0]!.text) && !drawnOver) {
-    return { above: notes, drafted: below.slice(first), shell: false };
+    return viewAbove(above) ?? { above: notes, drafted: below.slice(first), shell: false };
   }
   return g.COMPOSER.test(written[0]!.text) ? byShape(written) : { region: written, sure: true };
+}
+
+/** The view a command opened over the turn that runs, though the message box still stands below. */
+function viewAbove(above: Line[]): Region | null {
+  const last = above.slice(lastTranscript(above) + 1);
+  const start = last.findIndex(({ text }) => matches(g.VIEW_HEAD, text));
+  const isChatHead = g.CHAT_HEAD.test(last[start]?.text ?? '');
+  // A chat's hints come and go (a notice takes their place), its last line doesn't.
+  const end = isChatHead
+    ? lastIndex(last, (text) => g.CHAT_END.test(text))
+    : lastIndex(last, (text) => matches(g.ANSWERABLE, text)) + 1;
+  if (start < 0 || start >= end) return null;
+  return { region: withWholeEntry(last.slice(start, end)), sure: true };
+}
+
+/** The lines with a chat's entry on one of them, however many it takes on screen. */
+function withWholeEntry(region: Line[]): Line[] {
+  const from = lastIndex(region, (text) => g.CHAT_ENTRY_HEAD.test(text));
+  const to = lastIndex(region, (text) => g.CHAT_ENTRY_END.test(text));
+  if (from < 0 || to <= from) return region;
+  const text = region
+    .slice(from, to + 1)
+    .map((line) => line.text)
+    .join('');
+  return [...region.slice(0, from), { text, row: region[from]!.row }, ...region.slice(to + 1)];
 }
 
 /**
@@ -197,11 +222,13 @@ function readPanel({ region, sure }: Region, cursorRow: number): Panel {
 }
 
 /** Whether a panel is about to be another: it says that it loads or saves something, or its tab has nothing in it yet. */
-export const isPassing = ({ isPrompt, items, tabs }: Panel): boolean =>
-  !isPrompt &&
-  (items.length === 0
-    ? tabs.length > 0
-    : items.some((item) => item.kind === 'text' && g.PASSING.test(item.text)));
+export const isPassing = (panel: Panel): boolean => {
+  const { isPrompt, title, items, tabs } = panel;
+  // What was asked for shows at once: its answer may take a while.
+  if (isPrompt || isChat(panel) || g.ASKED.test(title)) return false;
+  if (items.length === 0) return tabs.length > 0;
+  return items.some((item) => item.kind === 'text' && g.PASSING.test(item.text));
+};
 
 /**
  * The hints are the panel's last block of lines; a line that reads like one
@@ -233,7 +260,7 @@ function hintsOn(text: string): { hints: Hint[]; others: string[] } {
     const part = words.trim();
     const [, chord, action] = g.HINT.exec(part) ?? [];
     if (chord && action) hints.push({ chord, action });
-    else others.push(part);
+    else if (!g.ELSEWHERE.test(part)) others.push(part);
   }
   return { hints, others };
 }
@@ -253,8 +280,19 @@ function readHead(body: Line[]): Pick<Panel, 'title' | 'from' | 'tabs'> & { rest
     }));
     return { title, from: null, tabs, rest: body.slice(2) };
   }
+  const asked = askedBefore(body);
+  if (asked > 0)
+    return { title: body[asked]!.text, from: null, tabs: [], rest: body.slice(asked + 1) };
   const [title = '', from = null] = text.split(' · from ');
   return { title, from, tabs: [], rest: body.slice(1) };
+}
+
+/** How many questions asked earlier a command's view names above the one it answers. */
+function askedBefore(body: Line[]): number {
+  const command = g.COMMAND_HEAD.exec(body[0]?.text ?? '')?.[0];
+  if (!command) return 0;
+  const end = body.findIndex(({ text }) => !text.startsWith(command));
+  return (end < 0 ? body.length : end) - 1;
 }
 
 /** The line that takes an answer, when the panel has one, and its row. */
@@ -280,6 +318,8 @@ function readInput(
     }
     const confirm = g.CONFIRM_PROMPT.exec(text);
     if (confirm) return { input: { kind: 'confirm', typed: confirm[1]!.trim() }, row };
+    const asked = g.CHAT_ENTRY.exec(text);
+    if (asked) return { input: { kind: 'text', value: asked[1]!.trim(), goesOn: true }, row };
     const entry = g.TEXT_PROMPT.exec(text) ?? (row === cursorRow ? g.TEXT_ENTRY.exec(text) : null);
     if (entry) return { input: { kind: 'text', value: entry[1] ?? '' }, row };
   }

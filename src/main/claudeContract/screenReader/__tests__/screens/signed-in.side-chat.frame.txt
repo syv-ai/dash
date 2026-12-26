@@ -1,0 +1,57 @@
+{
+  "kind": "panel",
+  "panel": {
+    "fidelity": "parsed",
+    "title": "Side chat: many Rs in berry",
+    "from": null,
+    "tabs": [],
+    "onTabs": false,
+    "isPrompt": false,
+    "input": {
+      "kind": "text",
+      "value": "",
+      "goesOn": true
+    },
+    "items": [
+      {
+        "kind": "text",
+        "text": "You: how many Rs in berry?"
+      },
+      {
+        "kind": "text",
+        "text": "Claude: \"Berry\" has 2 Rs."
+      }
+    ],
+    "hints": [
+      {
+        "chord": "esc",
+        "action": "go back"
+      },
+      {
+        "chord": "ctrl+x c",
+        "action": "copy"
+      },
+      {
+        "chord": "ctrl+x f",
+        "action": "fork"
+      },
+      {
+        "chord": "ctrl+x s",
+        "action": "send to the main prompt"
+      },
+      {
+        "chord": "ctrl+x x",
+        "action": "close"
+      }
+    ],
+    "announced": [],
+    "raw": [
+      "Side chat: many Rs in berry",
+      "You: how many Rs in berry?",
+      "Claude: \"Berry\" has 2 Rs.",
+      "Side question:    ⏎",
+      "esc to go back · ctrl+x c to copy · ctrl+x f to fork · ctrl+x s to send to the main prompt · ctrl+x x to close"
+    ],
+    "cursor": 3
+  }
+}

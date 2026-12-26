@@ -39,7 +39,8 @@ const words = (text: string) => text.match(/[\p{L}\d][\p{L}\d./+-]*/gu) ?? [];
 /** The words that are Claude Code's marks: the frame holds what they say, not them. */
 const MARKS = new Set(
   words(`selected current disabled unavailable opens checked not collapsed expanded y n
-    Search plugins type to search more above below of tab from Text adjust Enter y/n`),
+    Search plugins type to search more above below of tab from Text adjust Enter y/n
+    for agents Side question`),
 );
 
 /** Every word in the frame but in `raw`, which holds the lines as they are. */
@@ -142,6 +143,52 @@ it('tells a panel on its way from one that is there', () => {
     return frame.kind === 'panel' && isPassing(frame.panel);
   });
   expect(passing).toEqual(['signed-in.privacy-loading']);
+});
+
+it("heads a side question's view with the question it answers, not one asked before", () => {
+  const lines = [
+    ` ${SESSION}`,
+    ...['/btw first one', '/btw second one', '/model picks the model.', 'esc to close'],
+  ];
+  expect(parseScreen({ lines, cursor: { x: 0, y: 4 } }, SESSION)).toMatchObject({
+    panel: {
+      title: '/btw second one',
+      items: [{ kind: 'text', text: '/model picks the model.' }],
+    },
+  });
+});
+
+describe('a side chat', () => {
+  const read = (...lines: string[]) =>
+    parseScreen(
+      {
+        lines: [
+          'Side chat: rivers',
+          'Claude: Long ones.',
+          ...lines,
+          'close panel',
+          ` ${SESSION}`,
+          '$',
+        ],
+        cursor: { x: 15, y: 2 },
+      },
+      SESSION,
+    );
+
+  it('is one while a notice stands where its hints do', () => {
+    expect(read('Side question:    ⏎', 'Copied to clipboard')).toMatchObject({
+      panel: { fidelity: 'parsed', input: { kind: 'text', value: '', goesOn: true } },
+    });
+  });
+
+  it('holds a question that takes more than a line', () => {
+    expect(read('Side question: which is', ' longest?  ⏎', 'esc to go back')).toMatchObject({
+      panel: {
+        input: { value: 'which is longest?' },
+        items: [{ kind: 'text', text: 'Claude: Long ones.' }],
+      },
+    });
+  });
 });
 
 describe('the message box', () => {

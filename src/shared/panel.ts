@@ -6,7 +6,8 @@
 export type PanelInput =
   | { kind: 'number'; min: number; max: number; several: boolean; typed: string }
   | { kind: 'confirm'; typed: string }
-  | { kind: 'text'; value: string }
+  /** `goesOn`: a chat, which an answer leaves open for the next. */
+  | { kind: 'text'; value: string; goesOn?: true }
   | { kind: 'form' }
   | { kind: 'slider' }
   | { kind: 'choice' }
@@ -75,6 +76,9 @@ export type PanelItem =
  */
 export const isKeyed = ({ fidelity, input }: Panel): boolean =>
   fidelity === 'plain' || !(['number', 'confirm', 'text'] as const).some((k) => k === input.kind);
+
+/** Whether the panel is a chat beside the conversation, which stays open however much is said in it. */
+export const isChat = ({ input }: Panel): boolean => input.kind === 'text' && !!input.goesOn;
 
 /** Whether an answer to the panel can carry a note, as its hints say. */
 export const takesNote = ({ hints }: Panel): boolean =>

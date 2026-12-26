@@ -1,0 +1,45 @@
+{
+  "kind": "panel",
+  "panel": {
+    "fidelity": "parsed",
+    "title": "Side chat: many Rs in berry",
+    "from": null,
+    "tabs": [],
+    "onTabs": false,
+    "isPrompt": false,
+    "input": {
+      "kind": "text",
+      "value": "",
+      "goesOn": true
+    },
+    "items": [
+      {
+        "kind": "text",
+        "text": "You: how many Rs in berry?"
+      },
+      {
+        "kind": "text",
+        "text": "Answering…"
+      }
+    ],
+    "hints": [
+      {
+        "chord": "esc",
+        "action": "stop"
+      },
+      {
+        "chord": "ctrl+x x",
+        "action": "close"
+      }
+    ],
+    "announced": [],
+    "raw": [
+      "Side chat: many Rs in berry",
+      "You: how many Rs in berry?",
+      "Answering…",
+      "Side question:    ⏎",
+      "esc to stop · ctrl+x x to close"
+    ],
+    "cursor": 3
+  }
+}

@@ -3,7 +3,7 @@ import type { AnswerOutcome } from '@shared/dock';
 import type { IpcErrorCode } from '@shared/ipcResponse';
 import { withoutControlChars } from '@shared/controlText';
 import { partsOf, type Message } from '@shared/message';
-import { chordBytes, isKeyed, type Panel } from '@shared/panel';
+import { chordBytes, isChat, isKeyed, type Panel } from '@shared/panel';
 import { IpcError } from '@main/utils/errors';
 
 /*
@@ -232,6 +232,8 @@ const sameLines = (a: Panel, b: Panel): boolean =>
  */
 export function isSamePrompt(panel: Panel, now: Panel): boolean {
   if (now.title !== panel.title || now.from !== panel.from) return false;
+  // What is said in a chat grows as it is answered.
+  if (isChat(panel) && isChat(now)) return true;
   if (panel.fidelity === 'plain' || now.fidelity === 'plain') {
     return panel.fidelity === now.fidelity && sameLines(panel, now);
   }
@@ -251,13 +253,14 @@ export function isStillOpen(panel: Panel, now: Panel): boolean {
     return false;
   }
   if (isKeyed(panel) !== isKeyed(now)) return false;
-  if (isKeyed(panel)) return isSamePrompt(panel, now);
+  if (isKeyed(panel) || isChat(panel)) return isSamePrompt(panel, now);
   const named = (from: Panel) => optionsOf(from).map(({ key, label }) => [key, nameOf(label)]);
   return optionsOf(now).length > 0 && JSON.stringify(named(now)) === JSON.stringify(named(panel));
 }
 
 /** What picking `keys` on `panel` came to, where `now` is it left open; null when the panel says so itself. */
 export function outcomeOf(panel: Panel, keys: readonly string[], now: Panel): AnswerOutcome | null {
+  if (isChat(panel)) return null;
   if (JSON.stringify(optionsOf(now)) !== JSON.stringify(optionsOf(panel))) return 'changed';
   if (JSON.stringify(now.items) !== JSON.stringify(panel.items)) return null;
   const picked = optionsOf(panel).filter(({ key }) => keys.includes(key));

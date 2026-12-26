@@ -28,3 +28,4 @@ Lengths count the text as shown, without inline code's backticks. `releaseNotes.
 - **Conversation:** Commands and `@` files stand out in the message box and in sent messages, where a file opens.
 - **Conversation:** Scrolled up, a button jumps back to the end, where the conversation follows Claude again.
 - **Conversation:** Messages, Claude's words as they are written, panels and lists fade in and out calmly.
+- **Conversation:** `/btw` opens a side chat, also while Claude works, where you read the answer and ask more.
