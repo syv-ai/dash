@@ -7,8 +7,9 @@ import { useRuntime, type LimitPaces } from '@renderer/state/runtime';
 
 /**
  * The account a task is on: its conversation's, whatever a main task sets for
- * those under it, else the one its next start goes to; for no task, or one Dash doesn't have, the app's. Undefined until it and the
- * accounts are read, as another account's figures would be wrong ones.
+ * those under it, else the one its session runs on, else where its next start
+ * goes; for no task, or one Dash doesn't have, the app's. Undefined until it and
+ * the accounts are read, as another account's figures would be wrong ones.
  */
 export function useTaskAccount(taskId: string | null): string | undefined {
   const accounts = useAccounts((s) => s.accounts);
@@ -22,9 +23,9 @@ export function useTaskAccount(taskId: string | null): string | undefined {
   if (accounts.length === 0) return undefined;
   // Where the list could not be read, only the default stands in it.
   if (!hasChoice) return task?.sessionHome ?? DEFAULT_ACCOUNT_ID;
-  // Until the reading is in, where its session is: one nobody wrote to can start elsewhere next.
+  // Until the reading is in, where its session is: one asleep that nobody wrote to starts elsewhere.
   const id = level
-    ? (level.held?.value ?? level.own ?? level.inherited.value)
+    ? (level.held?.value ?? level.runsOn ?? level.own ?? level.inherited.value)
     : (task?.sessionHome ?? undefined);
   // One that is gone runs on the default, as main has it.
   return id === undefined || accounts.some((a) => a.id === id) ? id : DEFAULT_ACCOUNT_ID;

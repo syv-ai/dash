@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { expect, it, vi } from 'vitest';
-import type { LevelPlace, PlacedReading } from '@shared/leveledSettings';
+import type { LevelPlace, PlacedReading, Placement } from '@shared/leveledSettings';
 import type { Task } from '@shared/types';
 import { bus, runInit } from '@renderer/platform';
 import {
@@ -34,6 +34,7 @@ it("shows the limits of the task's account: its session's, else where it would s
     own: null,
     inherited: { value: 'work', from: 'project' },
     held: null,
+    runsOn: null,
   };
   const conversation = { value: 'default', setsUnder: false };
   const levels = vi.fn(async ({ place }: { place: LevelPlace }) => ({
@@ -65,6 +66,7 @@ it("shows the limits of the task's account: its session's, else where it would s
   const circle = (pct: number) =>
     screen.findByRole('button', { name: `Weekly limit used, ${pct}%: show Settings › Usage` });
   await circle(11);
+  const t2 = { scope: 'task', id: 't2' } as const;
   rerender(<UsageSection taskId="t2" />);
   // Never the account of the task before, while this one's is read.
   expect(screen.queryByRole('button')).toBeNull();
@@ -74,6 +76,21 @@ it("shows the limits of the task's account: its session's, else where it would s
   reading = { ...reading, own: 'default' };
   act(() => bus.emit('levels:changed', { key: 'account' }));
   await circle(11);
+
+  // Running and not written to, it stays as the project's changes, until its next start.
+  act(() => useProjects.setState({ tasksByProject: { p: [taskOn('t2', 'default')] } }));
+  reading = { ...reading, own: null, runsOn: 'default' };
+  act(() => bus.emit('levels:changed', { key: 'account' }));
+  await waitFor(() =>
+    expect(levelReading.get({ key: 'account', place: t2 }).data).toEqual(reading),
+  );
+  await circle(11);
+  reading = { ...reading, runsOn: null };
+  act(() => useProjects.setState({ tasksByProject: { p: [taskOn('t2', 'work')] } }));
+  act(() => bus.emit('task:changed', { projectId: 'p' }));
+  await circle(71);
+  reading = { ...reading, own: 'default' };
+
   // Its conversation began on the other meanwhile, and that is where it stays.
   reading = { ...reading, held: { value: 'work', setsUnder: false } };
   act(() => bus.emit('task:changed', { projectId: 'p' }));
@@ -97,11 +114,11 @@ it("keeps a main task's circles with its own conversation, whatever it sets for 
     histories: {},
     paces: {},
   });
-  let held: PlacedReading['held'] = { value: 'default', setsUnder: true };
+  let placed: Placement = { held: { value: 'default', setsUnder: true }, runsOn: null };
   window.electronAPI = makeElectronApiMock({
     'levels:get': async () => ({
       success: true,
-      data: { own: 'work', inherited: { value: 'default', from: 'app' }, held },
+      data: { own: 'work', inherited: { value: 'default', from: 'app' }, ...placed },
     }),
   }) as never;
   useAccounts.setState({
@@ -117,7 +134,7 @@ it("keeps a main task's circles with its own conversation, whatever it sets for 
   await screen.findByRole('button', { name: /11%/ });
 
   // Asleep with nothing written, its next start leaves the session it has.
-  held = null;
+  placed = { held: null, runsOn: null };
   act(() => {
     useProjects.setState({ tasksByProject: { p: [{ id: 'm', sessionHome: 'default' } as Task] } });
     levelReading.invalidate();

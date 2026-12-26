@@ -94,56 +94,59 @@ const homeHolding = (file: string): ClaudeHome =>
     (home) => home.id !== DEFAULT_HOME.id && pathIn(home.projectsDir(), file) !== null,
   ) ?? DEFAULT_HOME;
 
-/** Whether a conversation is there; `unknown` while the folder it would be in can't be read. */
-type Presence = 'yes' | 'no' | 'unknown';
+/** A session's conversation: its transcript, which comes with the first message; `unknown` while the folder it would be in can't be read. */
+type Found = { exists: 'yes'; file: string } | { exists: 'no' | 'unknown' };
 
 /**
- * Whether `file`, a transcript in `home`, is there. A folder that is away (a
- * disk not mounted) shows no `projects`, and neither does an account's no
- * session has made one in: there the folder of `jobId` says it is that one.
+ * Looks sessions up by id in `home`, through every project folder there, as
+ * `--resume` does (verified live, 2.1.358): one that entered another worktree
+ * has its transcript in a folder Dash may not know. The one owner of whether a
+ * session has a conversation.
+ *
+ * No `projects` in `home` says nothing by itself: the folder can be away, as
+ * with its disk. It is one no session has made yet only where the folder of
+ * `jobId`, a job started there, is.
  */
-function presenceOf(file: string, home: ClaudeHome, jobId: string | null): Presence {
-  try {
-    fs.statSync(file);
-    return 'yes';
-  } catch (err) {
-    if (!isMissing(err)) return 'unknown';
-    const isHomeThere =
-      fs.existsSync(home.projectsDir()) ||
-      (jobId !== null && fs.existsSync(path.join(home.jobsDir(), jobId)));
-    return isHomeThere ? 'no' : 'unknown';
-  }
-}
-
-/**
- * Whether the session the task is in, or `sessionId` for the one it is known
- * to be in, has a conversation: its transcript, which comes with the first message.
- */
-export function sessionConversation(task: TranscriptTask, sessionId?: string): Presence {
-  const home = homeOf(task);
-  const liveOf: LiveSessionOf = sessionId === undefined ? liveSessions() : () => undefined;
-  const files = transcriptCandidates({ ...task, sessionId: sessionId ?? task.sessionId }, liveOf);
-  const found = files
-    .filter((file) => homeHolding(file).id === home.id)
-    .map((file) => presenceOf(file, home, task.jobId));
-  return found.find((p) => p === 'yes') ?? found.find((p) => p === 'unknown') ?? 'no';
-}
-
-/**
- * Whether `home` still has `sessionId`'s transcript, whichever folder it
- * ran in: `--resume` finds it by its id, that folder there or not (verified
- * live, 2.1.358). Throws when the transcripts can't be listed.
- */
-export function transcriptExists(home: ClaudeHome, sessionId: string): boolean {
+function conversationsIn(home: ClaudeHome, jobId: string | null): (sessionId: string) => Found {
   const projects = home.projectsDir();
+  let folders: string[];
   try {
-    return fs
-      .readdirSync(projects)
-      .some((dir) => fs.existsSync(path.join(projects, dir, `${sessionId}.jsonl`)));
+    folders = fs.readdirSync(projects);
   } catch (err) {
-    if (isMissing(err)) return false;
-    throw err;
+    // A link that leads to a disk that is away is there, unlike what it leads to.
+    const isUnmade =
+      isMissing(err) &&
+      jobId !== null &&
+      fs.lstatSync(projects, { throwIfNoEntry: false }) === undefined &&
+      fs.existsSync(path.join(home.jobsDir(), jobId));
+    return () => ({ exists: isUnmade ? 'no' : 'unknown' });
   }
+  return (sessionId) => {
+    let exists: 'no' | 'unknown' = 'no';
+    for (const folder of folders) {
+      const file = path.join(projects, folder, `${sessionId}.jsonl`);
+      try {
+        fs.statSync(file);
+        return { exists: 'yes', file };
+      } catch (err) {
+        // ENOTDIR: a file beside the folders.
+        if (!isMissing(err) && (err as NodeJS.ErrnoException).code !== 'ENOTDIR') {
+          exists = 'unknown';
+        }
+      }
+    }
+    return { exists };
+  };
+}
+
+/** Whether `home` has `sessionId`'s conversation, for a session that is not a task's current one. */
+export const conversationExists = (home: ClaudeHome, sessionId: string): Found['exists'] =>
+  conversationsIn(home, null)(sessionId).exists;
+
+/** Whether the task's live or recorded session, or `sessionId` where the caller knows it, has a conversation. */
+export function sessionConversation(task: TranscriptTask, sessionId?: string): Found['exists'] {
+  const id = sessionId ?? liveSessions()(task)?.sessionId ?? task.sessionId;
+  return id ? conversationsIn(homeOf(task), task.jobId)(id).exists : 'no';
 }
 
 /** The first of `files` that exists, as its mtime (epoch ms); null when none does. */
@@ -174,41 +177,28 @@ export type LatestConversation =
   | { exists: 'no' };
 
 /**
- * The task's session whose transcript changed last, in whichever account: newest mtime
- * follows /clear and /compact, which each write a fresh file. `unknown` when
- * none is found and one was recorded in a folder that can't be read now.
+ * The recorded session whose transcript changed last, in whichever account:
+ * newest mtime follows /clear and /compact, which each write a fresh file.
+ * `unknown` when none is found and the account of one can't be read now.
  */
-export function latestConversation(
-  task: TaskFolders,
-  sessions: readonly TaskSession[],
-): LatestConversation {
-  // One recorded without its path can be in any account's folder.
-  const folders = [task.path, task.previousPath].filter((folder) => folder !== null);
-  const dirs = new Set([
-    ...sessions.flatMap((s) => (s.transcriptPath ? [path.dirname(s.transcriptPath)] : [])),
-    ...claudeHomes().flatMap((home) => folders.map((folder) => home.projectDir(folder))),
-  ]);
-  let latest: { sessionId: string; file: string; mtimeMs: number } | null = null;
-  for (const { sessionId } of sessions) {
-    for (const file of transcriptFiles([...dirs], sessionId)) {
-      let mtimeMs: number;
-      try {
-        mtimeMs = fs.statSync(file).mtimeMs;
-      } catch {
-        continue;
-      }
-      if (!latest || mtimeMs > latest.mtimeMs) latest = { sessionId, file, mtimeMs };
+export function latestConversation(sessions: readonly TaskSession[]): LatestConversation {
+  if (sessions.length === 0) return { exists: 'no' };
+  const lookups = claudeHomes().map((home) => ({ home, find: conversationsIn(home, null) }));
+  let latest: { sessionId: string; home: ClaudeHome; mtimeMs: number } | null = null;
+  let unread: ClaudeHome | null = null;
+  for (const { sessionId, transcriptPath } of sessions) {
+    // Its hooks name its path; one without is from before there were accounts.
+    const recordedIn = transcriptPath ? homeHolding(transcriptPath) : DEFAULT_HOME;
+    for (const { home, find } of lookups) {
+      const found = find(sessionId);
+      if (found.exists === 'unknown' && home.id === recordedIn.id) unread ??= home;
+      if (found.exists !== 'yes') continue;
+      const mtimeMs = fs.statSync(found.file, { throwIfNoEntry: false })?.mtimeMs ?? 0;
+      if (!latest || mtimeMs > latest.mtimeMs) latest = { sessionId, home, mtimeMs };
     }
   }
-  if (latest) {
-    return { exists: 'yes', home: homeHolding(latest.file), sessionId: latest.sessionId };
-  }
-  for (const { transcriptPath } of sessions) {
-    if (!transcriptPath) continue;
-    const home = homeHolding(transcriptPath);
-    if (presenceOf(transcriptPath, home, null) === 'unknown') return { exists: 'unknown', home };
-  }
-  return { exists: 'no' };
+  if (latest) return { exists: 'yes', home: latest.home, sessionId: latest.sessionId };
+  return unread ? { exists: 'unknown', home: unread } : { exists: 'no' };
 }
 
 /**

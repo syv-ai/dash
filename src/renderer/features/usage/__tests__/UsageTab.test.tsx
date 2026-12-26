@@ -27,7 +27,7 @@ const read = (limits: AccountLimits, hoursAgo = 0): AccountReading => ({
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'], now: NOW });
-  const app = { own: null, inherited: { value: 'default', from: 'app' }, held: null };
+  const app = { own: null, inherited: { value: 'default', from: 'app' }, held: null, runsOn: null };
   const task = { ...app, held: { value: 'w', setsUnder: false } };
   window.electronAPI = makeElectronApiMock({
     'levels:get': async ({ place }: { place: LevelPlace }) => ({
