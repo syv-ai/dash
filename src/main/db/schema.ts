@@ -57,9 +57,12 @@ export const tasks = sqliteTable(
     // it. Left out of StoredTask: only the dispatch reads it (getPendingPrompt).
     pendingPrompt: text('pending_prompt'),
     // The session whose conversation the task's own began as a copy of; null for
-    // none. Left out of StoredTask: the dispatch that copies it and the token
-    // totals, which leave out what that session spent, read it (getForkedFrom).
+    // none. Left out of StoredTask: the dispatch that copies it (getOwedCopy) and
+    // the token totals, which leave out what that session spent, read it.
     forkedFrom: text('forked_from'),
+    // Whether that copy is still to be made: true until a session of the task's
+    // own is seen to have a transcript, and never again after that.
+    copyOwed: integer('copy_owed', { mode: 'boolean' }).notNull().default(false),
     branchCreatedByDash: integer('branch_created_by_dash', { mode: 'boolean' }).default(false),
     // The pre-0.16 worktree path of a moved task, or null. Resume and token totals
     // look in both transcript dirs.

@@ -341,8 +341,9 @@ export function runMigrations(
   addColumn('tasks', 'deny_instead_of_prompting', 'INTEGER NOT NULL DEFAULT 0');
   // A first prompt its task's session hasn't taken yet (schema.ts).
   addColumn('tasks', 'pending_prompt', 'TEXT');
-  // The session its conversation began as a copy of (schema.ts).
+  // The session its conversation began as a copy of, and whether that is still to be made (schema.ts).
   addColumn('tasks', 'forked_from', 'TEXT');
+  addColumn('tasks', 'copy_owed', 'INTEGER NOT NULL DEFAULT 0');
   // Whether the person has Remote Control on for the task (schema.ts).
   addColumn('tasks', 'remote_control', 'TEXT');
   // A protected task: agents (dashctl) can't archive or delete it.

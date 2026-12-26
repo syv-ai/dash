@@ -575,7 +575,11 @@ export class DatabaseService {
   /** Where it sits in the sidebar is no change to the task, so `updatedAt` stays. */
   private setTaskParent(id: string, parentTaskId: string | null): void {
     this.db().update(tasks).set({ parentTaskId }).where(eq(tasks.id, id)).run();
-    if (parentTaskId) this.putAtTopLevel(parentTaskId);
+    if (!parentTaskId) return;
+    this.putAtTopLevel(parentTaskId);
+    // Archived tasks keep their link to it: restored, they would answer to a main
+    // task they don't show under.
+    this.db().update(tasks).set({ parentTaskId: null }).where(eq(tasks.parentTaskId, id)).run();
   }
 
   /** Take `id` out from under a main task. A task that becomes one loses the link
@@ -767,8 +771,28 @@ export class DatabaseService {
     return row?.pendingPrompt ?? null;
   }
 
+  /** Have the task's conversation begin as a copy of `sessionId`'s; null for no copy after all. */
   setForkedFrom(id: string, sessionId: string | null): void {
-    this.db().update(tasks).set({ forkedFrom: sessionId }).where(eq(tasks.id, id)).run();
+    this.db()
+      .update(tasks)
+      .set({ forkedFrom: sessionId, copyOwed: sessionId !== null })
+      .where(eq(tasks.id, id))
+      .run();
+  }
+
+  /** The task has the copy: from here on its conversation is its own. */
+  settleCopy(id: string): void {
+    this.db().update(tasks).set({ copyOwed: false }).where(eq(tasks.id, id)).run();
+  }
+
+  /** The session the task is still to get a copy of; ask session's `owedCopy`, which settles it. */
+  getOwedCopy(id: string): string | null {
+    const row = this.db()
+      .select({ forkedFrom: tasks.forkedFrom })
+      .from(tasks)
+      .where(and(eq(tasks.id, id), eq(tasks.copyOwed, true)))
+      .get();
+    return row?.forkedFrom ?? null;
   }
 
   /** The session the task's conversation began, or is to begin, as a copy of. */

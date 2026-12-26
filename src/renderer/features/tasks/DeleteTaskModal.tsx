@@ -1,10 +1,16 @@
+import { useShallow } from 'zustand/react/shallow';
 import { Shield } from 'lucide-react';
 import type { DeleteTaskOptions, Task } from '@shared/types';
 import { Notice } from '@renderer/ui/primitives';
 import { DeleteDialog, type DeleteOption } from '@renderer/ui/blocks';
 import { useResource } from '@renderer/platform';
 import { remoteBranch } from './resources';
-import { selectTasksUnder, underLabel, useProjects } from '@renderer/state/projects';
+import {
+  protectedLabel,
+  selectTasksUnder,
+  underLabel,
+  useProjects,
+} from '@renderer/state/projects';
 import { deleteOptions, useDeleteChoices } from './deleteChoices';
 
 interface DeleteTaskModalProps {
@@ -16,7 +22,7 @@ interface DeleteTaskModalProps {
 
 export function DeleteTaskModal({ task, onClose, onConfirm }: DeleteTaskModalProps) {
   const { choices, set } = useDeleteChoices(task.id);
-  const under = useProjects((s) => selectTasksUnder(s, task).length);
+  const under = useProjects(useShallow((s) => selectTasksUnder(s, task)));
   // Only a branch Dash made is offered for deletion on the remote.
   const offersRemote = task.useWorktree && task.branchCreatedByDash && !!task.branch;
   const hasRemoteBranch =
@@ -48,10 +54,11 @@ export function DeleteTaskModal({ task, onClose, onConfirm }: DeleteTaskModalPro
       });
   }
 
-  if (under > 0)
+  const protectedUnder = protectedLabel(under);
+  if (under.length > 0)
     options.push({
-      label: `Archive ${underLabel(under)}`,
-      note: under === 1 ? 'or it moves out' : 'or they move out',
+      label: `Archive ${underLabel(under.length)}`,
+      note: `${protectedUnder && `(${protectedUnder}) `}${under.length === 1 ? 'or it moves out' : 'or they move out'}`,
       checked: choices.archiveUnder,
       onCheckedChange: set('archiveUnder'),
     });
@@ -74,7 +81,10 @@ export function DeleteTaskModal({ task, onClose, onConfirm }: DeleteTaskModalPro
       }
       options={options}
       onConfirm={() =>
-        onConfirm(task, deleteOptions(choices, { useWorktree: task.useWorktree, under }))
+        onConfirm(
+          task,
+          deleteOptions(choices, { useWorktree: task.useWorktree, under: under.length }),
+        )
       }
       onClose={onClose}
     />
