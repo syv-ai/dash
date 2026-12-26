@@ -58,7 +58,7 @@ export function PanelView({
     <section
       ref={section}
       aria-label="Claude Code asks"
-      className="scrollbar-thin-hover mx-4 mb-4 flex min-h-0 flex-col gap-3 overflow-y-auto rounded-xl border border-line bg-raised px-4 py-3"
+      className="scrollbar-thin-hover mb-4 flex min-h-0 flex-col gap-3 overflow-y-auto rounded-xl border border-line bg-raised px-4 py-3"
     >
       <header className="flex items-center gap-2">
         <StatusDot state="needs" />

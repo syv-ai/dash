@@ -239,6 +239,39 @@ const presser =
     await send('Input.dispatchKeyEvent', { type: 'keyUp', ...stroke });
   };
 
+/** How far each part of the pane stands out past the column of the messages' text, by its name. */
+const overhang = () => {
+  const text = document
+    .querySelector('[aria-label=Conversation] [data-row=claude] .type-prose')
+    .getBoundingClientRect();
+  const parts = {
+    box: 'textarea[aria-label="Message to Claude"]',
+    panel: '[aria-label="Claude Code asks"]',
+    printed: '[aria-label=Conversation] [data-row=output]',
+  };
+  return Object.fromEntries(
+    Object.entries(parts).flatMap(([name, selector]) => {
+      const found = document.querySelector(selector);
+      const el = name === 'box' ? found?.closest('.border') : found;
+      const { left, right } = el?.getBoundingClientRect() ?? {};
+      return el ? [[name, [Math.round(text.left - left), Math.round(right - text.right)]]] : [];
+    }),
+  );
+};
+
+/** What stands under the conversation lines up with its text, whatever the pane's width. */
+async function widthChecks({ send, inPage, check }, what) {
+  for (const width of [1800, 1280, 900]) {
+    const metrics = { width, height: 900, deviceScaleFactor: 1, mobile: false };
+    await send('Emulation.setDeviceMetricsOverride', metrics);
+    await inPage(() => new Promise((resolve) => setTimeout(resolve, 700)));
+    const out = await inPage(overhang);
+    const isInLine = what in out && Object.values(out).every((sides) => sides.every((px) => !px));
+    check(isInLine, `at ${width} px the ${what} is as wide as the text (${JSON.stringify(out)})`);
+  }
+  await send('Emulation.clearDeviceMetricsOverride');
+}
+
 async function dockChecks(given) {
   const ctx = { ...given, press: presser(given) };
   const { inPage, within, check } = ctx;
@@ -247,6 +280,7 @@ async function dockChecks(given) {
   }
   check(await boxIsEmpty(ctx), 'a message sent leaves the box');
   await completionChecks(ctx);
+  await widthChecks(ctx, 'box');
 
   await say(ctx, 'please run the tests');
   const asked = await within(ATTACH_MS, () => {
@@ -254,6 +288,7 @@ async function dockChecks(given) {
     return !!panel && panel.innerText.includes('npm test');
   });
   check(asked, 'what Claude Code asks shows in place of the box');
+  await widthChecks(ctx, 'panel');
   check(await pressInDock(ctx, 'Yes'), 'its answer can be pressed');
   const back = await boxIsEmpty(ctx);
   const left = back ? '' : await inPage(dockWords);

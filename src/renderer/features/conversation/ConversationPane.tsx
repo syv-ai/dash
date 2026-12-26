@@ -79,7 +79,10 @@ export function ConversationPane({ taskId, cwd }: { taskId: string; cwd: string 
   });
 
   return (
-    <div {...pane} className={cn(pane.className, 'relative flex h-full flex-col')}>
+    <div
+      {...pane}
+      className={cn(pane.className, '@container/conversation relative flex h-full flex-col')}
+    >
       <div
         ref={scroller}
         aria-label="Conversation"
@@ -89,7 +92,7 @@ export function ConversationPane({ taskId, cwd }: { taskId: string; cwd: string 
         <FolderContext value={cwd}>
           <div
             ref={content}
-            className="conversation-flow mx-auto max-w-3xl px-6 pt-4 pb-7 select-text"
+            className="conversation-column conversation-flow pt-4 pb-7 select-text"
           >
             {error && <ErrorText>The conversation can&apos;t be read: {error}</ErrorText>}
             {hasEarlier && (
@@ -131,9 +134,11 @@ export function ConversationPane({ taskId, cwd }: { taskId: string; cwd: string 
           </div>
         </FolderContext>
       </div>
-      <div ref={dock} className="flex max-h-2/3 shrink-0 flex-col">
-        <Dock taskId={taskId} cwd={cwd} />
-        <SubagentStrip taskId={taskId} />
+      <div ref={dock} className="scrollbar-thin-beside flex max-h-2/3 shrink-0 flex-col">
+        <div className="conversation-column flex min-h-0 flex-col">
+          <Dock taskId={taskId} cwd={cwd} />
+          <SubagentStrip taskId={taskId} />
+        </div>
       </div>
     </div>
   );

@@ -77,7 +77,11 @@ export const ConversationRowView = memo(
       case 'notice':
         return <Notice row={row} />;
       case 'output':
-        return <Printed text={row.text} />;
+        return (
+          <div data-row="output">
+            <Printed text={row.text} />
+          </div>
+        );
     }
   },
   (a, b) =>
@@ -89,7 +93,7 @@ export const ConversationRowView = memo(
       (a.row.result === b.row.result && callState(a.row, a) === callState(b.row, b))),
 );
 
-/** What someone said, its time in a column at the right that every message shares. */
+/** What someone said, its time beside it (`conversation-time`). */
 function Message({
   row,
   taskId,
@@ -101,22 +105,22 @@ function Message({
 }) {
   return (
     <MessageMenu taskId={taskId} text={row.text.text} data-row={row.kind}>
-      <div className="flex gap-2">
-        <div className="flex min-w-0 flex-1 flex-col">{children}</div>
+      <div className="relative flex flex-col">
         {row.at !== null && (
           <Tooltip content={dateTime(row.at)}>
             <time
               dateTime={new Date(row.at).toISOString()}
               className={cn(
-                'type-caption w-14 shrink-0 text-right tabular-nums',
+                'type-caption conversation-time tabular-nums',
                 // On its first line's baseline, inside the bubble for yours.
-                row.kind === 'you' ? 'pt-3' : 'pt-1',
+                row.kind === 'you' ? 'top-3' : 'top-1',
               )}
             >
               {timeOfDay(row.at)}
             </time>
           </Tooltip>
         )}
+        {children}
       </div>
     </MessageMenu>
   );

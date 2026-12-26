@@ -56,7 +56,7 @@ export function Dock({ taskId, cwd }: { taskId: string; cwd: string }) {
 
 function Standing({ children }: { children: ReactNode }) {
   return (
-    <div className="mx-4 mb-4 flex flex-col items-start gap-2 rounded-xl border border-line bg-raised px-4 py-3">
+    <div className="mb-4 flex flex-col items-start gap-2 rounded-xl border border-line bg-raised px-4 py-3">
       {children}
     </div>
   );
@@ -104,7 +104,7 @@ function Now({
   if (!busy) return null;
   const doing = activity?.state === 'busy' ? activity.tool?.label : undefined;
   return (
-    <div className="flex items-center gap-2 px-6 pb-2">
+    <div className="flex items-center gap-2 pb-2">
       <StatusDot state={promptComing ? 'needs' : 'work'} />
       <span className="type-caption truncate">
         {promptComing

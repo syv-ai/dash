@@ -14,7 +14,7 @@ export function SubagentStrip({ taskId }: { taskId: string }) {
   return (
     <ul
       aria-label="Subagents"
-      className="scrollbar-thin-hover mx-4 -mt-2 mb-3 max-h-40 shrink-0 overflow-y-auto px-3"
+      className="scrollbar-thin-hover -mt-2 mb-3 max-h-40 shrink-0 overflow-y-auto"
     >
       {agents.map((agent) => (
         <Subagent key={agent.id} agent={agent} />

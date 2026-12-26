@@ -66,6 +66,8 @@ Text that names something takes a type role (`index.css`): `type-title` (dialog/
 
 Rendered Markdown (`ui/blocks/Markdown`) has one vertical rhythm, `markdown-flow` in `index.css`, in `em` so it goes by the text's size; its caller gives the type (`type-body`, or `type-prose` with `size="prose"`) and no spacing.
 
+A conversation has one measure, `conversation-column` in `index.css`: its rows and all that stands under them (the message box, a panel, the working line, the subagents) take it from there, so no part is wider than the text. The messages' times hang in its margin (`conversation-time`), or stand over the message in a pane too narrow for one.
+
 ## Shape and icons
 
 Five radii: `rounded-sm` 4 badges · `md` 7 controls · `lg` 8 rows/menus · `xl` 12 sheets · `2xl` 14 dialogs.

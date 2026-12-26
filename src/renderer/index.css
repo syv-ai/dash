@@ -491,6 +491,31 @@
   list-style: none;
   margin-left: -1.6em;
 }
+/* A conversation's one measure, for its rows and for all that stands under them
+   (the message box, what Claude Code asks, the subagents): a column of text at
+   most 656px wide in the middle, and the messages' times hung in the margin at
+   its right, which takes from the left one where the pane has no room for both.
+   A pane narrower still (the editor open beside it) has no such margin, and a
+   time stands over its message. */
+@utility conversation-column {
+  width: 100%;
+  max-width: 816px;
+  margin-inline: auto;
+  padding-inline: clamp(24px, 100% - 736px, 80px) 80px;
+  @container conversation (width < 480px) {
+    padding-inline: 16px;
+  }
+}
+@utility conversation-time {
+  position: absolute;
+  left: 100%;
+  width: 64px;
+  text-align: right;
+  @container conversation (width < 480px) {
+    position: static;
+    width: auto;
+  }
+}
 /* A conversation's rows: Claude's words and yours set apart, a run of tool
    calls held together, and each message of yours opening a turn. */
 @utility conversation-flow {
@@ -848,6 +873,9 @@
 
 /* ── Scrollbar ────────────────────────────────────────────── */
 
+html {
+  --scrollbar-thin: 3px;
+}
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
@@ -868,13 +896,18 @@
 }
 
 /* Slim hover-only scrollbar: the thumb only shows while hovering the area.
-   Its gutter is always reserved, so content overflowing never narrows it. */
+   Its gutter is always reserved, so content overflowing never narrows it.
+   `scrollbar-thin-beside` is as wide as what scrolls in one, for what must line
+   up with it. */
 .scrollbar-thin-hover {
   scrollbar-gutter: stable;
 }
 .scrollbar-thin-hover::-webkit-scrollbar {
-  width: 3px;
-  height: 3px;
+  width: var(--scrollbar-thin);
+  height: var(--scrollbar-thin);
+}
+@utility scrollbar-thin-beside {
+  padding-right: var(--scrollbar-thin);
 }
 /* Radix Select's stylesheet hides its viewport's scrollbar; the list keeps the thin one. */
 .scrollbar-thin-hover[data-radix-select-viewport] {

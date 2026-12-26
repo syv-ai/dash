@@ -65,7 +65,7 @@ export function Composer({ taskId, cwd, busy, mode }: ComposerProps) {
   };
 
   return (
-    <div className="mx-4 mb-4 flex flex-col gap-2 rounded-xl border border-line bg-raised px-3 py-2.5">
+    <div className="mb-4 flex flex-col gap-2 rounded-xl border border-line bg-raised px-3 py-2.5">
       <SuggestionMenu {...completion.menu} side="top" size="field">
         <Textarea
           {...TAKES_KEYS}
