@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { pinPlatform } from '@shared/__tests__/helpers/platform';
 import type { Task } from '@shared/types';
 import type { DispatchCall } from '../SupervisorService';
+import { emptyHomeFolder } from './helpers/emptyHomeFolder';
 
 // What the PTY registry promises its callers: spawn env, owner, teardown and quit.
 
@@ -169,6 +170,8 @@ const batched = () => vi.advanceTimersByTimeAsync(20);
 
 pinPlatform('linux');
 
+emptyHomeFolder();
+
 beforeEach(() => {
   vi.useFakeTimers();
   fresh();
@@ -188,6 +191,7 @@ beforeEach(() => {
     path: '/wt/t1',
     jobId: 'job-1',
     sessionId: 's1',
+    totalTokens: 0,
     previousPath: null,
     addDirs: [],
     env: {},

@@ -3,6 +3,7 @@ import type { Task } from '@shared/types';
 import type { DispatchCall } from '../SupervisorService';
 import { taskTag } from '@main/utils/taskTag';
 import { app } from './helpers/electronApp';
+import { emptyHomeFolder } from './helpers/emptyHomeFolder';
 
 // No windows under test (utils/__mocks__/broadcast.ts).
 vi.mock('@main/utils/broadcast');
@@ -187,6 +188,7 @@ function seed(over: Partial<Task> = {}): Task {
     previousPath: null,
     jobId: null,
     sessionId: 'sess-old',
+    totalTokens: 0,
     extraArgs: null,
     addDirs: [],
     effort: null,
@@ -201,6 +203,8 @@ function seed(over: Partial<Task> = {}): Task {
 /** The job ids a supervisor verb was called with (its CLI-call options aside). */
 const jobsOf = (fn: { mock: { calls: unknown[][] } }) =>
   fn.mock.calls.map(([job]) => (job as { id: string }).id);
+
+emptyHomeFolder();
 
 beforeEach(() => {
   fresh();

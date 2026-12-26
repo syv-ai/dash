@@ -2,6 +2,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
+import { pinPlatform } from '@shared/__tests__/helpers/platform';
 import { removeDir } from '@shared/__tests__/helpers/removeDir';
 import type { SupervisorSession } from '@shared/supervisor';
 
@@ -80,6 +81,9 @@ vi.mock('../ActivityMonitor', () => ({
 
 import { DEFAULT_HOME, type ClaudeHome } from '@main/services/claude';
 import { POLL_FOCUSED_MS } from '../SupervisorService';
+
+// Windows runs `claude` through cmd.exe, which no test here is about.
+pinPlatform('linux');
 
 let root: string;
 let accounts: typeof import('@main/services/claude').accountsService;

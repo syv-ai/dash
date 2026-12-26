@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import * as os from 'os';
 import * as path from 'path';
+import { pinPlatform } from '@shared/__tests__/helpers/platform';
 import { removeDir } from '@shared/__tests__/helpers/removeDir';
 
 /* What following Claude Code's sessions costs with one config folder: the CLI calls and the watches. */
@@ -34,6 +35,9 @@ vi.mock('@main/db/DatabaseService', () => ({
 
 import * as fs from 'fs';
 import { POLL_FOCUSED_MS, supervisorService } from '../SupervisorService';
+
+// Windows runs `claude` through cmd.exe, which no test here is about.
+pinPlatform('linux');
 
 let configDir: string;
 beforeEach(() => {

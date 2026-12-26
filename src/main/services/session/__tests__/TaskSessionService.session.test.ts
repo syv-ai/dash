@@ -5,6 +5,7 @@ import * as os from 'os';
 import * as path from 'path';
 import type { Task } from '@shared/types';
 import type { DispatchCall } from '../SupervisorService';
+import { emptyHomeFolder } from './helpers/emptyHomeFolder';
 
 // No windows under test (utils/__mocks__/broadcast.ts).
 vi.mock('@main/utils/broadcast');
@@ -204,6 +205,8 @@ function procs(): FakeProc[] {
 /** The job ids a supervisor verb was called with (its CLI-call options aside). */
 const jobsOf = (fn: { mock: { calls: unknown[][] } }) =>
   fn.mock.calls.map(([job]) => (job as { id: string }).id);
+
+emptyHomeFolder();
 
 beforeEach(() => {
   vi.useFakeTimers();
