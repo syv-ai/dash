@@ -179,27 +179,32 @@ export type LatestConversation =
 /**
  * The recorded session whose transcript changed last, in whichever account:
  * newest mtime follows /clear and /compact, which each write a fresh file.
- * `unknown` when the account of one can't be read now: that one may be newer
- * than any that is found.
+ * `unknown` when none is found and the account of one can't be read now, or
+ * when that one's hooks named its transcript there: it may be the newer.
  */
 export function latestConversation(sessions: readonly TaskSession[]): LatestConversation {
   if (sessions.length === 0) return { exists: 'no' };
   const lookups = claudeHomes().map((home) => ({ home, find: conversationsIn(home, null) }));
   let latest: { sessionId: string; home: ClaudeHome; mtimeMs: number } | null = null;
   let unread: ClaudeHome | null = null;
+  /** As `unread`, of a session whose hooks named its transcript there. */
+  let hidden: ClaudeHome | null = null;
   for (const { sessionId, transcriptPath } of sessions) {
     // Its hooks name its path; one without is from before there were accounts.
     const recordedIn = transcriptPath ? homeHolding(transcriptPath) : DEFAULT_HOME;
-    const looked = lookups.map(({ home, find }) => ({ home, found: find(sessionId) }));
-    const isFound = looked.some(({ found }) => found.exists === 'yes');
-    for (const { home, found } of looked) {
-      if (found.exists === 'unknown' && !isFound && home.id === recordedIn.id) unread ??= home;
+    for (const { home, find } of lookups) {
+      const found = find(sessionId);
+      if (found.exists === 'unknown' && home.id === recordedIn.id) {
+        unread ??= home;
+        if (transcriptPath) hidden ??= home;
+      }
       if (found.exists !== 'yes') continue;
       const mtimeMs = fs.statSync(found.file, { throwIfNoEntry: false })?.mtimeMs ?? 0;
       if (!latest || mtimeMs > latest.mtimeMs) latest = { sessionId, home, mtimeMs };
     }
   }
-  if (unread) return { exists: 'unknown', home: unread };
+  const away = latest ? hidden : unread;
+  if (away) return { exists: 'unknown', home: away };
   return latest
     ? { exists: 'yes', home: latest.home, sessionId: latest.sessionId }
     : { exists: 'no' };

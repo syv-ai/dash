@@ -398,6 +398,20 @@ describe("a conversation in an account's folder that can't be read", () => {
     expect(lastStart()).toEqual({ dir: to(), resumed: null });
   });
 
+  it('is no matter to one found in another account, where none is known to be in it', async () => {
+    const task = await running('a', { account: work.id });
+    goesOnIn(task.id, 'aaaa1111-s');
+    spend(task.id, db.getTask(task.id)!.sessionId!);
+    db.noteTaskSession(task.id, 'aaaa1111-s');
+    db.setTaskSession(task.id, { jobId: null, sessionId: null });
+    const file = path.join(own(), 'projects');
+    fs.mkdirSync(own(), { recursive: true });
+    // Nothing that can be listed.
+    fs.writeFileSync(file, '');
+    await taskSessionService.start(task.id);
+    expect(lastStart()).toEqual({ dir: work.dir, resumed: 'aaaa1111-s' });
+  });
+
   it('is not passed over for an older one that can be read', async () => {
     const task = await running('a');
     for (const [home, id] of [
@@ -523,6 +537,16 @@ describe('a session that /clear or /resume took on to another conversation', () 
     fs.rmSync(path.join(own(), 'jobs', jobId!, 'state.json'));
     await supervisorService.refresh('test');
     expect(db.getTask(task.id)!.sessionId).toBe(NEXT);
+  });
+
+  it('goes on there after a restart whose listing fails', async () => {
+    const task = await asleepIn(false);
+    m.claude = (dir, args, cwd) => {
+      if (args[0] === 'agents') throw new Error('no answer');
+      return claude(dir, args, cwd);
+    };
+    await taskSessionService.restartAndStart(task.id);
+    expect(lastStart()).toEqual({ dir: own(), resumed: NEXT });
   });
 
   it('is found where its id was never looked up', async () => {
