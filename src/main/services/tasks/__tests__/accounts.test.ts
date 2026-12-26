@@ -872,12 +872,17 @@ describe("moving a task's conversation to another account", () => {
   it('takes the scratch files along, their links with them', async () => {
     const { id } = await written();
     const tmp = (dir: string) => path.join(dir, 'jobs', db.getTask(id)!.jobId!, 'tmp');
-    fs.writeFileSync(path.join(tmp(own()), 'notes'), 'n');
-    fs.symlinkSync(path.join(tmp(own()), 'notes'), path.join(tmp(own()), 'link'));
+    fs.mkdirSync(path.join(tmp(own()), 'notes'));
+    fs.writeFileSync(path.join(tmp(own()), 'notes', 'a'), 'n');
+    // To a folder: on Windows a link to a file isn't made again (scratchLinks.ts).
+    fs.symlinkSync(path.join(tmp(own()), 'notes'), path.join(tmp(own()), 'link'), 'junction');
     await move(id);
     const link = path.join(tmp(work.dir), 'link');
-    await eventually(() => expect(fs.readlinkSync(link)).toBe(path.join(tmp(work.dir), 'notes')));
-    expect(fs.readFileSync(link, 'utf8')).toBe('n');
+    // Windows may end a junction's path with a separator.
+    await eventually(() => {
+      expect(path.relative(path.join(tmp(work.dir), 'notes'), fs.readlinkSync(link))).toBe('');
+      expect(fs.readFileSync(path.join(link, 'a'), 'utf8')).toBe('n');
+    });
   });
 
   describe('that fails', () => {
