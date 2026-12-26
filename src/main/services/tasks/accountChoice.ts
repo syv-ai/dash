@@ -151,7 +151,7 @@ export function removeAccount(id: string): void {
     const rest = users.length - NAMED_USERS;
     const said = users.slice(0, NAMED_USERS).join(', ') + (rest > 0 ? ` and ${rest} more` : '');
     throw new IpcError(
-      `${name} is still in use, by ${said}. Give those another account, or delete the tasks that ran on it, archived ones too.`,
+      `${name} is still in use, by ${said}. Give them another account, or restart or delete the tasks on it, archived ones too.`,
       'CONFLICT',
     );
   }

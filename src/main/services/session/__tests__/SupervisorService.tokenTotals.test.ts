@@ -80,7 +80,9 @@ async function bootWithUnknownSession({ current = 'a' as string | null } = {}) {
   if (current === null) dash.db.setTaskSession(id, { jobId: 'j1', sessionId: null });
   transcript(path.join(dash.DEFAULT_HOME.projectDir(folder), 'a.jsonl'), 120);
   transcript(path.join(dash.DEFAULT_HOME.projectDir(folder), 'b.jsonl'), 500);
-  m.listing = JSON.stringify([{ id: 'j1', sessionId: 'b', cwd: folder, kind: 'background' }]);
+  m.listing = JSON.stringify([
+    { id: 'j1', sessionId: 'b', cwd: folder, kind: 'background', pid: 1 },
+  ]);
   await dash.tokenStatsService.backfillPending();
   expect(dash.db.getTask(id)!.totalTokens).toBe(120);
   return { dash, id };

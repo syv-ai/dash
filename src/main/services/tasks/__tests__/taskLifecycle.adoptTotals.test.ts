@@ -60,7 +60,7 @@ describe('adoptSession', () => {
       .sqlite()
       .prepare(`INSERT INTO projects (id, name, path) VALUES ('p1', 'p', ?)`)
       .run(root);
-    m.listing = JSON.stringify([{ id: 'j1', sessionId: 's1', cwd, kind: 'background' }]);
+    m.listing = JSON.stringify([{ id: 'j1', sessionId: 's1', cwd, kind: 'background', pid: 1 }]);
 
     const task = await adoptSession('p1', { home: 'default', jobId: 'j1' });
 

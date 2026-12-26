@@ -926,6 +926,13 @@ export class DatabaseService {
     return session?.sessionId ? this.noteTaskSession(id, session.sessionId) : false;
   }
 
+  /** The task's job went on in another session: that alone, as it runs or sleeps on.
+   *  True as for setTaskSession, and called through session's `followSession`. */
+  setTaskSessionId(id: string, sessionId: string): boolean {
+    this.db().update(tasks).set({ sessionId }).where(eq(tasks.id, id)).run();
+    return this.noteTaskSession(id, sessionId);
+  }
+
   /**
    * Record that `sessionId` is one of the task's sessions (schema.taskSessions),
    * and where its transcript is when the caller knows; a path already
