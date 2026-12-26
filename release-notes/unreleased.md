@@ -23,3 +23,4 @@ Lengths count the text as shown, without inline code's backticks. `releaseNotes.
 - **System health:** a process left running shows the ports it listens on, in the popover and in `dashctl`.
 - **Usage:** the Session circle's tooltip says in two sentences how full the context is, and of what.
 - **Task sidebar:** it goes down to 240 px, its tabs turning to icons where their names don't fit.
+- **Usage:** the Session circle's tooltip says how full the context is, and of what.
