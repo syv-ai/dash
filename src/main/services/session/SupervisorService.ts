@@ -687,13 +687,18 @@ class SupervisorServiceImpl extends EventEmitter implements SupervisorHost {
     home: ClaudeHome,
     { sessionId, jobId }: { sessionId: string | null; jobId: string | null },
   ): Promise<SupervisorSession | undefined> {
-    const rows = await this.of(home).listAll();
+    const rows = await this.listIn(home);
     return rows.find(
       (row) =>
         isJobRunning(row) &&
         ((jobId !== null && row.id === jobId) ||
           (sessionId !== null && row.sessionId === sessionId)),
     );
+  }
+
+  /** One home's jobs, running or not, listed now. Rejects when they can't be. */
+  listIn(home: ClaudeHome): Promise<SupervisorSession[]> {
+    return this.of(home).listAll();
   }
 
   launchOf(job: ClaudeJob): Promise<JobLaunch | undefined> {
@@ -714,7 +719,7 @@ class SupervisorServiceImpl extends EventEmitter implements SupervisorHost {
           if (homes.length === 1) throw err;
           // The person reads which one: an error report never carries a message.
           throw new IpcError(
-            `Claude Code did not list the sessions of the account ${accountsService.nameOf(home.id)}; try again`,
+            `Claude Code did not list the sessions on ${accountsService.nameOf(home.id)}; try again`,
             'UNAVAILABLE',
             { cause: err },
           );

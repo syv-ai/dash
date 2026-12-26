@@ -69,6 +69,7 @@ import { readLevel, tellLevelChanged } from '@main/services/levels';
 import { TASK_SETTINGS_GENERATION, taskSettingsPath, writeTaskSettings } from './taskSettings';
 import {
   assertEnded,
+  assertLists,
   assertNoCopyOwed,
   assertNoSpare,
   copyConversation,
@@ -1622,10 +1623,11 @@ export class TaskSessionService {
       checkExtraArgs(task.extraArgs);
       const plan = planMove(task, to);
       if (plan === 'here') return 'moved';
-      if (isMidTurn(taskId)) return 'busy';
-      if (plan === 'none') throw new NothingToMoveError();
       this.movingBetween.set(taskId, [homeOf(task).id, to.id]);
       try {
+        await assertLists(to);
+        if (isMidTurn(taskId)) return 'busy';
+        if (plan === 'none') throw new NothingToMoveError();
         await this.restartNow(taskId, { reattach: true, moves: { isWanted } });
         const stopped = databaseService.getTask(taskId);
         if (!isWanted()) return 'calledOff';

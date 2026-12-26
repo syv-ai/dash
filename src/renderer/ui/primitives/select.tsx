@@ -105,6 +105,7 @@ export function Select<T extends string>({
       </SelectPrimitive.Trigger>
       <SelectPrimitive.Portal>
         <SelectPrimitive.Content
+          onFocus={isHeldBack ? startOnCurrent : undefined}
           position="popper"
           align="start"
           sideOffset={4}
@@ -123,6 +124,7 @@ export function Select<T extends string>({
                 textValue={opt.label}
                 disabled={opt.disabled}
                 className={cn(menuItem, radixMenuItemStates, 'justify-between')}
+                {...(isHeldBack && i === index && { 'aria-selected': true })}
               >
                 <SelectPrimitive.ItemText asChild>
                   <span className="truncate text-left">{render(opt)}</span>
@@ -154,6 +156,14 @@ export function Select<T extends string>({
       </SelectPrimitive.Portal>
     </SelectPrimitive.Root>
   );
+}
+
+/** As the list takes the focus, puts it on the current row: holding no value, Radix starts on the first. */
+function startOnCurrent({ currentTarget: list, relatedTarget }: React.FocusEvent<HTMLElement>) {
+  if (list.contains(relatedTarget)) return;
+  const row = list.querySelector<HTMLElement>('[role=option][aria-selected=true]');
+  row?.scrollIntoView({ block: 'nearest' });
+  row?.focus({ preventScroll: true });
 }
 
 /**

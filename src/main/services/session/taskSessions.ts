@@ -148,7 +148,7 @@ export class ConversationUnreadableError extends IpcError {
   constructor(home: ClaudeHome) {
     const folder = accountsService.isOnlyDefault()
       ? "Claude Code's folder"
-      : `the folder of the account ${accountsService.nameOf(home.id)}`;
+      : `${accountsService.nameOf(home.id)}'s folder`;
     super(
       `Dash can't read ${folder} now. The conversation is safe there: try again once the folder is back.`,
       'UNAVAILABLE',

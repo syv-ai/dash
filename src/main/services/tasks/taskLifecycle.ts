@@ -150,7 +150,7 @@ function conversationOf(mainId: string, startsIn: ClaudeHome): { sessionId: stri
   const home = homeOf(main).id;
   if (home !== startsIn.id) {
     throw new IpcError(
-      `The conversation of "${main.name}" is on the account ${accountsService.nameOf(home)}, so only a task on that one can start with a copy`,
+      `The conversation of "${main.name}" is on ${accountsService.nameOf(home)}, so only a task on that account can start with a copy`,
       'VALIDATION',
     );
   }

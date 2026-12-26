@@ -819,6 +819,23 @@ async function changesAboveChecks(ctx, plan, account) {
     inSight?.scrolled && inSight.seen,
     `accounts: Switch account brings the account into sight in a scrolled Details (${JSON.stringify(inSight)})`,
   );
+  await until(() => {
+    const found = document.querySelector('[role=combobox][aria-label="Account"]');
+    found?.focus();
+    found?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    return !!found;
+  });
+  const startsOn = await until(
+    () =>
+      document.activeElement?.getAttribute('role') === 'option' &&
+      document.activeElement.textContent.trim(),
+  );
+  await closeMenus(ctx);
+  const isShut = await until(() => !document.querySelector('[role=listbox]'));
+  check(
+    startsOn === 'Work' && isShut,
+    `accounts: Details' picker, opened by key, starts on the account the conversation is on (${startsOn})`,
+  );
   const picker = await until(() => {
     const found = document.querySelector('[role=combobox][aria-label="Tasks under it start on"]');
     if (!found) return null;

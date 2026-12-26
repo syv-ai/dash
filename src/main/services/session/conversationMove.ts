@@ -208,10 +208,10 @@ async function hasAllOf(kept: string, spare: string): Promise<boolean> {
 const isHeldBy = async (spare: string, kept: string): Promise<boolean> =>
   (await hasAllOf(kept, spare)) && (await hasAllOf(folderOf(kept), folderOf(spare)));
 
-/** The account whose folder a transcript is in, by name. */
-const accountHolding = (transcript: string): string | undefined => {
+/** The account whose folder a transcript is in, as a sentence names it: it can be removed from Dash meanwhile. */
+const accountHolding = (transcript: string): string => {
   const home = claudeHomes().find((one) => pathIn(one.projectsDir(), transcript) !== null);
-  return home && nameOf(home);
+  return (home && nameOf(home)) ?? 'an account no longer in Dash';
 };
 
 /**
@@ -257,17 +257,17 @@ export function assertNoSpare(taskId: string): void {
   const account = accountHolding(spare);
   if (databaseService.doesSpareStay(taskId)) {
     throw new IpcError(
-      `${account} holds a copy of this conversation with more in it, so Dash deletes neither and the conversation stays where it is. Nothing is lost. To move it, first put that copy away: ${tildePath(spare, os.homedir())}, and the folder of that name beside it.`,
+      `The copy of this conversation on ${account} has more in it, so Dash deletes neither and the conversation stays where it is. Nothing is lost. To move it, first put that copy away: ${tildePath(spare, os.homedir())}, and the folder of that name beside it.`,
       'CONFLICT',
     );
   }
   throw new IpcError(
-    `Dash couldn't delete the copy of this conversation that its last move left in ${account}'s folder. The conversation stays where it is: try again once that folder can be changed.`,
+    `Dash couldn't delete the copy of this conversation that its last move left on ${account}. The conversation stays where it is: try again once that folder can be changed.`,
     'UNAVAILABLE',
   );
 }
 
-function tellTwoCopies(task: StoredTask, kept: string | undefined, other: string | undefined) {
+function tellTwoCopies(task: StoredTask, kept: string | undefined, other: string) {
   toastRenderer({
     kind: 'warning',
     title: `${task.name} has two copies of its conversation`,
@@ -314,6 +314,23 @@ export async function assertEnded(
     'UNAVAILABLE',
     { cause },
   );
+}
+
+/**
+ * Refuses an account where Claude Code can't list its sessions. A start that
+ * failed there couldn't be told from one that runs, so the conversation would
+ * be held there with nothing to end.
+ */
+export async function assertLists(home: ClaudeHome): Promise<void> {
+  try {
+    await supervisorService.listIn(home);
+  } catch (err) {
+    throw new IpcError(
+      `Claude Code didn't answer on ${nameOf(home)}, so the conversation stays where it is. Try again once it works there.`,
+      'UNAVAILABLE',
+      { cause: err },
+    );
+  }
 }
 
 /** Between two looks for a session just asked for: its row may trail its start. */

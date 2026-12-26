@@ -353,7 +353,7 @@ describe("a conversation in an account's folder that can't be read", () => {
       spend(task.id, sessionId!);
       await hide();
       try {
-        const words = /can't read the folder of the account Work .*conversation is safe there/;
+        const words = /can't read Work's folder now.*conversation is safe there/;
         await expect(chooseAccount(at(task.id), 'default')).rejects.toThrow(words);
         await expect(taskSessionService.restartAndStart(task.id)).rejects.toThrow(words);
         expect(startHomeOf(task.id).id).toBe(work.id);
@@ -462,7 +462,7 @@ describe("a conversation in an account's folder that can't be read", () => {
     }
     db.setTaskSession(task.id, { jobId: null, sessionId: null });
     await takeAway(work.dir);
-    await expect(taskSessionService.start(task.id)).rejects.toThrow(/account Work/);
+    await expect(taskSessionService.start(task.id)).rejects.toThrow(/can't read Work's folder/);
     await bringBack(work.dir);
   });
 
@@ -1023,6 +1023,21 @@ describe("moving a task's conversation to another account", () => {
     });
   });
 
+  it('is refused, its session running on, where Claude Code does not answer on the other account', async () => {
+    const { id } = await written();
+    const { jobId } = db.getTask(id)!;
+    m.claude = (dir, args, cwd) => {
+      if (dir === work.dir) throw new Error('broken');
+      return claude(dir, args, cwd);
+    };
+    await expect(move(id)).rejects.toThrow(/didn't answer on Work, so .* stays where it is/);
+    expectIn(id, 'default');
+    expect(db.getTask(id)!.jobId).toBe(jobId);
+    expect(jobsIn(own()).get(jobId!)?.pid).toBe(1);
+    expect(started).toHaveLength(1);
+    expect(toasts()).toEqual([]);
+  });
+
   describe('refused by a start that names no job', () => {
     /** What its session is there by then: the connection to its supervisor broke. */
     const breaksOff = (then: (dir: string, args: string[]) => void = () => {}) => {
@@ -1103,13 +1118,22 @@ describe("moving a task's conversation to another account", () => {
       expect(said[0]!.description).toMatch(/Main account.*Work/);
       expect(said[0]!.description).not.toMatch(/after the move/);
       const again = await move(id).catch((err: Error) => err.message);
-      expect(again).toMatch(/Work holds a copy .* more in it.*nothing is lost/is);
+      expect(again).toMatch(/copy .* on Work has more in it.*nothing is lost/is);
       expect(again).toContain(path.basename(spare));
       expect([kept, spare].map((file) => fs.readFileSync(file, 'utf8'))).toEqual([
         SAID,
         SAID + MODE,
       ]);
       expect(isIn(id)).toBe('default');
+    });
+
+    it('says so without a name once the account that copy is on has left Dash', async () => {
+      const lab = accountsService.add({ name: 'Lab', folder: path.join(root, 'lab') });
+      const { id, spare } = await refused();
+      removeAccount(work.id);
+      const said = await move(id, lab.id).catch((err: Error) => err.message);
+      expect(said).toMatch(/copy .* on an account no longer in Dash has more in it/);
+      expect(said).toContain(path.basename(spare));
     });
 
     it.each([
@@ -1150,7 +1174,7 @@ describe("moving a task's conversation to another account", () => {
       expect(said).toHaveLength(1);
       expect(said[0]!.description).toMatch(/Work.*Main account/);
       const refusal = await move(id, 'default').catch((err: Error) => err.message);
-      expect(refusal).toMatch(/Main account holds a copy .* more in it.*nothing is lost/is);
+      expect(refusal).toMatch(/copy .* on Main account has more in it.*nothing is lost/is);
     });
 
     it('deletes it where only the kept one went on', async () => {
@@ -1588,7 +1612,7 @@ describe("a copy of the main task's conversation", () => {
     say(main.id);
     const copy = { parentTaskId: main.id, copyConversation: true };
     await expect(create('b', { ...copy, account: work.id })).rejects.toThrow(
-      /is on the account Main account/,
+      /is on Main account, so only a task on that account/,
     );
     const task = await create('c', copy);
     // The copy to come is in that account already: a change above moves it no more.
