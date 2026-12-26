@@ -1,4 +1,4 @@
-import type { Account } from '@shared/accounts';
+import { accountName, type Account } from '@shared/accounts';
 import { choosesForUnder, type PlacedReading } from '@shared/leveledSettings';
 import { tasksUnder } from '@shared/mainTask';
 import type { Task } from '@shared/types';
@@ -15,19 +15,20 @@ function moveQuestion(
   from: Account,
   to: Account,
 ): ConfirmOptions {
+  const [leaves, joins] = [accountName(from), accountName(to)];
   const state = useRuntime.getState().taskActivity[task.id]?.state;
   const isMidTurn = state === 'busy' || state === 'waiting';
   const siblings = useProjects.getState().tasksByProject[task.projectId] ?? [];
   const isInherited =
     held !== null && !choosesForUnder(own, held) && tasksUnder(siblings, task.id).length > 0;
   return {
-    title: `Move this conversation from ${from.name} to ${to.name}?`,
+    title: `Move this conversation from ${leaves} to ${joins}?`,
     message: [
-      `The whole conversation will be sent on ${to.name}, whose organisation's admins may be able to read it.`,
+      `The whole conversation will be sent on ${joins}, whose organisation's admins may be able to read it.`,
       'Claude Code may ask you once more in the terminal.',
-      `Project memory, "always allow" answers and the Remote Control link stay with ${from.name}.`,
+      `Project memory, "always allow" answers and the Remote Control link stay with ${leaves}.`,
       ...(isMidTurn ? ['Claude finishes its turn first.'] : []),
-      ...(isInherited ? [`Tasks under it that follow its account start on ${to.name} next.`] : []),
+      ...(isInherited ? [`Tasks under it that follow its account start on ${joins} next.`] : []),
     ].join(' '),
     confirmLabel: 'Move',
     focusCancel: true,
@@ -57,11 +58,13 @@ export async function moveConversation(task: Task, accountId: string): Promise<b
       from: from.id,
     });
     if (outcome === 'waits') {
-      toast.info(`${task.name} moves to ${to.name} when Claude's turn ends`);
+      toast.info(`${task.name} moves to ${accountName(to)} when Claude's turn ends`);
     }
     if (outcome === 'tooLate') {
       const now = accounts.find((a) => a.id === on);
-      toast.warning(`${task.name}'s conversation has already moved to ${now?.name}`);
+      toast.warning(
+        `${task.name}'s conversation has already moved to ${now ? accountName(now) : 'another account'}`,
+      );
     }
     return outcome === 'there' || outcome === 'waits';
   } catch (err) {

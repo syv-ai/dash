@@ -7,16 +7,16 @@
 // its account's folder alone, and a conversation stays. Each reports limits,
 // made up here: Settings › Usage lists both accounts', the circles are those of
 // the task in view, and a press on one opens that list. A task's menu moves the
-// one nobody wrote to, and says why the other stays. The circles show every
+// one nobody wrote to, and offers the other a move too. The circles show every
 // account when asked to, four of them in the narrowest sidebar too, and a
 // project takes an account of its own and gives it back. The task nobody wrote
 // to runs on as its project's account changes, and that of the main task it is
 // put under, whose own conversation stays: Details and the circles say so,
 // Switch account brings Details' account into sight, and the restart is on the
 // new account. Then the main task's conversation is moved to the first account,
-// once the person agrees, and goes on there. The tasks are deleted, and the
-// account, refused while a task was on it, is removed. cdp.mjs calls this with
-// --fresh, which knows the fixture's plan.
+// picked in its menu, once the person agrees, and goes on there. The tasks are
+// deleted, and the account, refused while a task was on it, is removed. cdp.mjs
+// calls this with --fresh, which knows the fixture's plan.
 
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -312,9 +312,8 @@ async function sideBySideChecks(ctx, plan, account) {
     account.id,
   );
   check(
-    refused[0]?.includes('has a conversation on the account Work') &&
-      refused[1]?.includes('still in use'),
-    `accounts: a conversation stays on its account, which stays in Dash (${JSON.stringify(refused)})`,
+    refused[0]?.includes('has a conversation on Work') && refused[1]?.includes('still in use'),
+    `accounts: no change of a level moves a conversation, and its account stays in Dash (${JSON.stringify(refused)})`,
   );
 }
 
@@ -600,10 +599,10 @@ const openTaskMenu = ({ inPage }, id) =>
   }, id);
 
 /**
- * The open task menu's Account row, each account's in its submenu and any line
- * under them; with `pick`, that account's row is pressed too, and undefined is
- * one that never could be. A pointer over the window or a late focus shuts a
- * submenu, so it is opened again when it has, and read and pressed in one go.
+ * The open task menu's Account row and each account's in its submenu; with
+ * `pick`, that account's row is pressed too, and undefined is one that never
+ * could be. A pointer over the window or a late focus shuts a submenu, so it is
+ * opened again when it has, and read and pressed in one go.
  */
 const accountMenu = ({ until }, pick = null) =>
   until(async (wanted) => {
@@ -635,7 +634,6 @@ const accountMenu = ({ until }, pick = null) =>
     const menu = {
       on: trigger.innerText.replace(/\s+/g, ' ').trim(),
       rows: now.said,
-      why: now.rows[0].closest('[role=menu]').querySelector('p')?.innerText ?? null,
     };
     if (!wanted) return menu;
     row?.click();
@@ -654,7 +652,7 @@ const closeMenus = async ({ send, until }) => {
   return until(() => !document.querySelector('[role=menu]'));
 };
 
-/** A task's menu moves one nobody wrote to, and says why one with a conversation stays. */
+/** A task's menu moves one nobody wrote to, and lets one with a conversation pick any account. */
 async function menuChecks(ctx, plan, account) {
   const { check, inPage } = ctx;
   const own = await taskRow(ctx, OWN_TASK);
@@ -666,11 +664,10 @@ async function menuChecks(ctx, plan, account) {
     held?.on === 'Account Work' &&
       JSON.stringify(held.rows) ===
         JSON.stringify([
-          { name: 'Personal', chosen: false, off: true },
+          { name: 'Personal', chosen: false, off: false },
           { name: 'Work', chosen: true, off: false },
-        ]) &&
-      held.why?.includes('has a conversation'),
-    `accounts: the menu of a task with a conversation says why it stays (${JSON.stringify(held)})`,
+        ]),
+    `accounts: the menu of a task with a conversation offers every account (${JSON.stringify(held)})`,
   );
   await closeMenus(ctx);
 
@@ -694,7 +691,6 @@ async function menuChecks(ctx, plan, account) {
   );
   check(
     free?.on === 'Account Personal' &&
-      free.why === null &&
       moved.on === 'Work' &&
       JSON.stringify(moved.jobs) === IN_WORK,
     `accounts: the menu moves one nobody wrote to (${JSON.stringify([free, moved, said])})`,
@@ -877,19 +873,30 @@ async function moveChecks(ctx, plan, account) {
   const file = join('projects', path.replace(/[^a-zA-Z0-9]/g, '-'), `${sessionId}.jsonl`);
   const [from, to] = [account.configDir, plan.claudeConfig].map((dir) => join(dir, file));
   const said = readFileSync(from, 'utf8');
-  await inPage((taskId) => {
-    const task = Object.values(window.__dashSmoke.useProjects.getState().tasksByProject)
-      .flat()
-      .find((t) => t.id === taskId);
-    void window.__dashSmoke.moveConversation(task, 'default');
-  }, id);
-  const asked = await until(() => document.querySelector('[role=alertdialog]')?.innerText);
+  /** Pick the first account in the task's menu: what is asked, and whether Cancel has the focus. */
+  const ask = async () => {
+    await openTaskMenu(ctx, id);
+    if (!(await accountMenu(ctx, 'Personal'))) await closeMenus(ctx);
+    return until(() => {
+      const dialog = document.querySelector('[role=alertdialog]');
+      const focused = document.activeElement?.textContent.trim();
+      return dialog?.contains(document.activeElement) && { said: dialog.innerText, focused };
+    });
+  };
+  const asked = await ask();
   check(
-    asked?.includes('Move this conversation from Work to Personal?') &&
-      asked.includes('admins may be able to read it') &&
-      existsSync(from),
-    `accounts: a move of a conversation asks first (${JSON.stringify(asked)})`,
+    asked?.said.includes('Move this conversation from Work to Personal?') &&
+      asked.said.includes('admins may be able to read it') &&
+      asked.focused === 'Cancel',
+    `accounts: a move of a conversation, picked in the menu, asks first (${JSON.stringify(asked)})`,
   );
+  await press(ctx, 'Cancel');
+  await until(() => !document.querySelector('[role=alertdialog]'));
+  check(
+    existsSync(from) && !existsSync(to),
+    'accounts: one the person says no to leaves the conversation where it is',
+  );
+  await ask();
   await press(ctx, 'Move');
   const moved = await movedJob(ctx, plan, account, id, jobId);
   const now = await inPage(
@@ -908,6 +915,13 @@ async function moveChecks(ctx, plan, account) {
       readFileSync(to, 'utf8') === said,
     `accounts: it goes on in the same session on the other account, and is on that one alone (${JSON.stringify([moved, files, now === sessionId])})`,
   );
+  await openTaskMenu(ctx, id);
+  const after = await accountMenu(ctx);
+  check(
+    after?.on === 'Account Personal',
+    `accounts: the menu says it is on the other account then (${JSON.stringify(after)})`,
+  );
+  await closeMenus(ctx);
 }
 
 async function deleteTasks(ctx) {

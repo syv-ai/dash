@@ -287,7 +287,7 @@ describe('a task with a conversation', () => {
     expect(lastStart()).toEqual({ dir: own(), resumed: sessionId });
 
     await expect(chooseAccount({ scope: 'task', id: task.id }, work.id)).rejects.toThrow(
-      /has a conversation on the account Main account/,
+      /has a conversation on Main account. To move it/,
     );
     expect(db.getLevelValue('account', { scope: 'task', id: task.id })).toBeNull();
   });
@@ -314,7 +314,9 @@ describe('a task with a conversation', () => {
     await chooseAccount({ scope: 'project', id: projectId }, work.id);
     expect(startHomeOf(task.id).id).toBe('default');
     expect(placedAccount(at(task.id)).held?.value).toBe('default');
-    await expect(chooseAccount(at(task.id), work.id)).rejects.toThrow(/account Main account/);
+    await expect(chooseAccount(at(task.id), work.id)).rejects.toThrow(
+      /has a conversation on Main account/,
+    );
     await taskSessionService.start(task.id);
     expect(lastStart()).toEqual({ dir: own(), resumed: 'aaaa1111-s' });
   });
@@ -740,7 +742,7 @@ describe('a session nobody wrote to', () => {
     await startUnderWayIn('default');
     const choice = chooseAccount(at(task.id), work.id);
     const refused = expect(choice).rejects.toThrow(
-      /has a conversation on the account Main account/,
+      /has a conversation on Main account. To move it/,
     );
     void start.then(() => say(task.id));
     open();
@@ -975,7 +977,7 @@ describe("moving a task's conversation to another account", () => {
         }
         return claude(dir, args, cwd);
       };
-      await expect(move(id)).rejects.toThrow(/may still run on .*Main account/);
+      await expect(move(id)).rejects.toThrow(/may still run on Main account/);
       expectIn(id, 'default');
       expect(db.getTask(id)!.jobId).toBe(jobId);
       expect(jobsIn(own()).get(jobId!)?.pid).toBe(1);
@@ -1001,7 +1003,7 @@ describe("moving a task's conversation to another account", () => {
     it('is refused where another process of the same session runs there', async () => {
       const { id, sessionId } = await written();
       jobsIn(own()).set('eeee5555', { sessionId, cwd: '/terminal', pid: 7 });
-      await expect(move(id)).rejects.toThrow(/may still run on .*Main account/);
+      await expect(move(id)).rejects.toThrow(/may still run on Main account/);
       expectIn(id, 'default');
       expect(started).toHaveLength(1);
     });
@@ -1101,7 +1103,7 @@ describe("moving a task's conversation to another account", () => {
       expect(said[0]!.description).toMatch(/Main account.*Work/);
       expect(said[0]!.description).not.toMatch(/after the move/);
       const again = await move(id).catch((err: Error) => err.message);
-      expect(again).toMatch(/account Work holds a copy .* more in it.*nothing is lost/is);
+      expect(again).toMatch(/Work holds a copy .* more in it.*nothing is lost/is);
       expect(again).toContain(path.basename(spare));
       expect([kept, spare].map((file) => fs.readFileSync(file, 'utf8'))).toEqual([
         SAID,

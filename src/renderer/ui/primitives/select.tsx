@@ -42,6 +42,8 @@ interface SelectProps<T extends string> {
   value: T;
   /** The value is one from elsewhere, not set here: it shows quieter, and a pick of it is a change too. */
   inherited?: boolean;
+  /** A pick of the value it holds is told too: it can call off a change that is still to come. */
+  tellsRepick?: boolean;
   onValueChange: (value: T) => void;
   options: SelectOption<T>[];
   renderOption?: (option: SelectOption<T>) => React.ReactNode;
@@ -63,6 +65,7 @@ export function Select<T extends string>({
   ref,
   value,
   inherited = false,
+  tellsRepick = false,
   onValueChange,
   options,
   renderOption,
@@ -74,6 +77,8 @@ export function Select<T extends string>({
 }: SelectProps<T>) {
   const index = options.findIndex((o) => o.value === value);
   const selected = options[index];
+  // Radix reports no pick of the value it holds, so for one it holds none, and the tick is drawn here.
+  const isHeldBack = inherited || tellsRepick;
   const render = renderOption ?? ((o: SelectOption<T>) => <OptionLabel option={o} />);
   const trigger = React.useRef<HTMLButtonElement>(null);
   React.useImperativeHandle(ref, () => trigger.current!, []);
@@ -81,8 +86,7 @@ export function Select<T extends string>({
 
   return (
     <SelectPrimitive.Root
-      // Radix reports no pick of the value it holds, so it holds none while that is inherited.
-      value={index < 0 || inherited ? '' : String(index)}
+      value={index < 0 || isHeldBack ? '' : String(index)}
       onValueChange={(i) => {
         const picked = optionAt(options, i);
         if (picked) onValueChange(picked.value);
@@ -139,7 +143,7 @@ export function Select<T extends string>({
                     </span>
                   </Tooltip>
                 )}
-                {inherited && i === index && <Check size={14} strokeWidth={1.8} aria-hidden />}
+                {isHeldBack && i === index && <Check size={14} strokeWidth={1.8} aria-hidden />}
                 <SelectPrimitive.ItemIndicator>
                   <Check size={14} strokeWidth={1.8} />
                 </SelectPrimitive.ItemIndicator>

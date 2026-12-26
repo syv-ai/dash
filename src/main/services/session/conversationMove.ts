@@ -66,13 +66,13 @@ function assertFree(to: ClaudeHome, sessionId: string, target: string): void {
     fs.lstatSync(to.projectsDir(), { throwIfNoEntry: false }) === undefined;
   if (exists === 'unknown' && !isUnused) {
     throw new IpcError(
-      `Dash can't read the folder of the account ${nameOf(to)} now, so the conversation stays where it is.`,
+      `Dash can't read ${nameOf(to)}'s folder now, so the conversation stays where it is.`,
       'UNAVAILABLE',
     );
   }
   if (exists === 'yes' || fs.lstatSync(folderOf(target), { throwIfNoEntry: false })) {
     throw new IpcError(
-      `The account ${nameOf(to)} already has files of this conversation, and Dash writes over none. It stays where it is.`,
+      `${nameOf(to)} already has files of this conversation, and Dash writes over none. It stays where it is.`,
       'CONFLICT',
     );
   }
@@ -257,12 +257,12 @@ export function assertNoSpare(taskId: string): void {
   const account = accountHolding(spare);
   if (databaseService.doesSpareStay(taskId)) {
     throw new IpcError(
-      `The account ${account} holds a copy of this conversation with more in it, so Dash deletes neither and the conversation stays where it is. Nothing is lost. To move it, first put that copy away: ${tildePath(spare, os.homedir())}, and the folder of that name beside it.`,
+      `${account} holds a copy of this conversation with more in it, so Dash deletes neither and the conversation stays where it is. Nothing is lost. To move it, first put that copy away: ${tildePath(spare, os.homedir())}, and the folder of that name beside it.`,
       'CONFLICT',
     );
   }
   throw new IpcError(
-    `Dash couldn't delete the copy of this conversation that its last move left in the folder of the account ${account}. The conversation stays where it is: try again once that folder can be changed.`,
+    `Dash couldn't delete the copy of this conversation that its last move left in ${account}'s folder. The conversation stays where it is: try again once that folder can be changed.`,
     'UNAVAILABLE',
   );
 }
@@ -272,7 +272,7 @@ function tellTwoCopies(task: StoredTask, kept: string | undefined, other: string
     kind: 'warning',
     title: `${task.name} has two copies of its conversation`,
     // Who wrote there can't be told: a session, or a start that Claude Code then refused.
-    description: `It goes on on the account ${kept}. The copy on ${other} has something in it that this one hasn't, so Dash deleted neither.`,
+    description: `It continues on ${kept}. The copy on ${other} has something in it that this one hasn't, so Dash deleted neither.`,
     key: `two-copies:${task.id}`,
     lasting: true,
   });
@@ -310,7 +310,7 @@ export async function assertEnded(
     cause = err;
   }
   throw new IpcError(
-    `The session may still run on the account ${nameOf(home)}, so its conversation stays there. End it, then try again.`,
+    `The session may still run on ${nameOf(home)}, so its conversation stays there. End it, then try again.`,
     'UNAVAILABLE',
     { cause },
   );

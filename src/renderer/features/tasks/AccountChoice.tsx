@@ -32,7 +32,7 @@ export function AccountChoice({
     <Field
       group
       label="Account"
-      hint="The Claude account its session runs on. Once it has a conversation, it stays on that account."
+      hint="The Claude account its session runs on. You can move the task to another later, from its menu or Details."
     >
       <ChoiceCards
         aria-label="Account"

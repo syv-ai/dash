@@ -80,7 +80,7 @@ function assertMayMove(task: StoredTask, onto?: string): void {
     throw new ConversationUnreadableError(conversation.home);
   }
   throw new IpcError(
-    `"${task.name}" has a conversation on the account ${accountsService.nameOf(conversation.home.id)}, and it stays there.`,
+    `"${task.name}" has a conversation on ${accountsService.nameOf(conversation.home.id)}. To move it, pick the account in the task's menu or Details.`,
     'CONFLICT',
   );
 }

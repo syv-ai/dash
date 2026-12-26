@@ -127,3 +127,24 @@ it('says why main refused', async () => {
     expect.objectContaining({ message: 'Work already has files' }),
   );
 });
+
+it('names the first account as the interface does while it has no name of its own', async () => {
+  const info = vi.spyOn(toast, 'info');
+  const warning = vi.spyOn(toast, 'warning');
+  const [first, work] = useAccounts.getState().accounts;
+  useAccounts.setState({ accounts: [{ ...first!, name: 'Default' }, work!] });
+  useProjects.setState({ tasksByProject: { p1: [TASK, task('t2', 't1')] } });
+  const { said } = await moveTo('work', false);
+  expect(said!.title).toBe('Move this conversation from Main account to Work?');
+  expect(said!.message).toMatch(/stay with Main account/);
+
+  reading = { ...reading, held: { value: 'work', setsUnder: true } };
+  main.mockReturnValue({ success: true, data: { outcome: 'waits', on: 'work' } });
+  const back = await moveTo('default');
+  expect(back.said!.title).toBe('Move this conversation from Work to Main account?');
+  expect(back.said!.message).toMatch(/sent on Main account, .* start on Main account next/);
+  expect(info).toHaveBeenCalledWith("task t1 moves to Main account when Claude's turn ends");
+  main.mockReturnValue({ success: true, data: { outcome: 'tooLate', on: 'default' } });
+  await moveTo('work');
+  expect(warning).toHaveBeenCalledWith("task t1's conversation has already moved to Main account");
+});
