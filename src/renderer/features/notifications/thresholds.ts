@@ -1,4 +1,5 @@
-import { LIMIT_KEYS } from '@shared/rateLimits';
+import { joinNames } from '@shared/accounts';
+import { LIMIT_KEYS, type AccountLimits } from '@shared/rateLimits';
 import { useAccounts } from '@renderer/state/accounts';
 import { useRuntime } from '@renderer/state/runtime';
 import { selectTaskById, useProjects } from '@renderer/state/projects';
@@ -24,10 +25,11 @@ export function alertThresholds(): Unsubscribe {
     const thresholds = useSettings.getState().usageThresholds;
     const { accounts } = useAccounts.getState();
     const projects = useProjects.getState();
-    // Forget what fired for a task with no context reading any more, and for an account that is gone.
+    // Forget what fired for a task with no context reading any more. A login's
+    // stays: its number is no other's, and it may be signed in to again.
     for (const key of fired) {
-      const id = key.split(':')[0]!;
-      if (!contextUsage[id] && !accounts.some((a) => a.id === id)) fired.delete(key);
+      if (key.startsWith('login:')) continue;
+      if (!contextUsage[key.split(':')[0]!]) fired.delete(key);
     }
 
     const fire = (key: string, value: number, threshold: number | null, label: string) => {
@@ -55,20 +57,25 @@ export function alertThresholds(): Unsubscribe {
       );
     }
 
-    // Rate limits are account-wide: the account's reading, not any one
-    // session's status line, which can be stale. A key names who is signed in
-    // too: another login's figures neither clear nor repeat this one's.
+    // Rate limits are a login's: its reading, not any one session's status
+    // line, which can be stale, and one toast for all the accounts on it.
+    const logins = new Map<number, { limits: AccountLimits; names: string[] }>();
     for (const { id, name } of accounts) {
       const reading = limitReadings[id];
       if (!reading) continue;
+      const known = logins.get(reading.login);
+      if (known) known.names.push(name);
+      else logins.set(reading.login, { limits: reading.limits, names: [name] });
+    }
+    for (const [login, { limits, names }] of logins) {
       for (const limit of LIMIT_KEYS) {
-        const pct = reading.limits[limit]?.usedPercentage ?? 0;
+        const pct = limits[limit]?.usedPercentage ?? 0;
         const label = `${LIMITS[limit].name} rate limit at ${Math.round(pct)}%`;
         fire(
-          `${id}:${reading.login}:${limit}`,
+          `login:${login}:${limit}`,
           pct,
           thresholds[LIMITS[limit].threshold],
-          accounts.length > 1 ? `${name}: ${label}` : label,
+          accounts.length > 1 ? `${joinNames(names)}: ${label}` : label,
         );
       }
     }

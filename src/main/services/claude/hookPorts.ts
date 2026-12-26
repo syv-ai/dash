@@ -77,8 +77,11 @@ export interface HookUsage {
   ): void | Promise<void>;
   /** The limit of the task's account is over (UsageLimitService.noteLimitOver). */
   noteLimitOver(taskId: string): void;
-  /** A StopFailure said rate_limit: the hit, once per hit; null when it's one already known. */
-  noteRateLimited(ptyId: string, text: string | undefined): UsageLimitHit | null;
+  /** A StopFailure said rate_limit: the hit, once per hit, and whose where there are several accounts; null when it's one already known. */
+  noteRateLimited(
+    ptyId: string,
+    text: string | undefined,
+  ): { hit: UsageLimitHit; account: string | undefined } | null;
   /** The toast or notification for a hit, `account` named where there are several (usageLimitState.limitNotice). */
   limitNotice(
     hit: UsageLimitHit,

@@ -35,7 +35,6 @@ import {
 } from './hookPorts';
 import { answersReported, interruptsReported, type DashHookEndpoint } from './hookEndpoints';
 import type { ClaudeHome } from './claudePaths';
-import { accountsService } from './AccountsService';
 import { homeOf } from './homes';
 import { checkShape } from '@main/claudeContract/check';
 import { claudeVersionFor, noteTaskClaudeVersion } from '@main/claudeContract/claudeVersions';
@@ -386,8 +385,8 @@ class HookServerImpl {
       this.ports.activity.setError(ptyId, error);
       // The limit is the account's: one notice per hit, not one per task.
       if (error.type === 'rate_limit') {
-        const hit = this.ports.usage.noteRateLimited(ptyId, stopFailureText(payload));
-        if (hit) this.notifyLimit(ptyId, hit);
+        const news = this.ports.usage.noteRateLimited(ptyId, stopFailureText(payload));
+        if (news) this.notifyLimit(ptyId, news);
       }
     },
     'subagent-start': ({ ptyId, payload }) => {
@@ -458,15 +457,22 @@ class HookServerImpl {
   }
 
   /** The task's account hit a usage limit: a toast when Dash has focus, else a desktop notification. */
-  private notifyLimit(ptyId: string, hit: UsageLimitHit): void {
-    const { id } = homeOf(ptyId);
+  private notifyLimit(
+    ptyId: string,
+    { hit, account }: { hit: UsageLimitHit; account: string | undefined },
+  ): void {
     // The renderer's locale, so the toast's clock reads as the usage ring's.
     const { title, body } = this.ports.usage.limitNotice(hit, Date.now(), {
       locale: app.getLocale(),
-      account: accountsService.isOnlyDefault() ? undefined : accountsService.nameOf(id),
+      account,
     });
     if (isAppFocused()) {
-      toastRenderer({ kind: 'warning', title, description: body, key: `usage-limit:${id}` });
+      toastRenderer({
+        kind: 'warning',
+        title,
+        description: body,
+        key: `usage-limit:${homeOf(ptyId).id}`,
+      });
     } else {
       this.showDesktopNotification(ptyId, `${title}. ${body}`);
     }

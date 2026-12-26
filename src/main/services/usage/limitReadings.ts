@@ -29,7 +29,8 @@ import type { ClaudeAccount } from '@main/services/claude';
  *   taken, lower ones too: the person reset the limit on claude.ai, which leaves
  *   the reset time as it was.
  * - A task's first figures since Dash started may be of any age: they are taken
- *   only when higher, or of a later window.
+ *   only when higher, or of a later window, and never where the session last
+ *   heard them under another login than the account has now.
  *
  * A status line leaves out a limit the account doesn't have and one whose
  * window has ended alike. So a login keeps every limit it ever reported, each
@@ -49,7 +50,7 @@ const heldSchema = infoSchema.extend({ plan: z.string().nullable().default(null)
 const accountSchema = z.object({
   fiveHour: heldSchema.optional(),
   sevenDay: heldSchema.optional(),
-  /** When a reply last brought them, epoch ms; null where it wasn't kept. */
+  /** When a reply last brought them, epoch ms; null where that isn't known. */
   heardAt: z.number().nullable().default(null),
 });
 const readingsSchema = z.object({
@@ -57,8 +58,8 @@ const readingsSchema = z.object({
   logins: z.record(z.string(), z.object({ key: z.string(), plan: z.string().nullable() })),
   /** Each login's reading of each limit it has reported, by its key. */
   accounts: z.record(z.string(), accountSchema),
-  /** The last figures each session reported, by Claude session id. */
-  sessions: z.record(z.string(), limitsSchema),
+  /** The last figures each session reported, by Claude session id, and the login they are of. */
+  sessions: z.record(z.string(), limitsSchema.extend({ login: z.string().optional() })),
 });
 
 export type LimitReadings = z.infer<typeof readingsSchema>;
@@ -116,11 +117,11 @@ export function hasNews(limits: RateLimits, last: RateLimits | undefined): boole
  */
 export function noteSession(
   state: LimitReadings,
-  { sessionId, limits }: { sessionId: string; limits: RateLimits },
+  { sessionId, limits, login }: { sessionId: string; limits: RateLimits; login?: string },
   nowMs: number,
 ): LimitReadings {
-  const sessions = Object.entries({ ...state.sessions, [sessionId]: limits }).filter(([, last]) =>
-    LIMIT_KEYS.some((key) => (last[key]?.resetsAt ?? 0) * 1000 > nowMs),
+  const sessions = Object.entries({ ...state.sessions, [sessionId]: { ...limits, login } }).filter(
+    ([, last]) => LIMIT_KEYS.some((key) => (last[key]?.resetsAt ?? 0) * 1000 > nowMs),
   );
   return { ...state, sessions: Object.fromEntries(sessions) };
 }
@@ -132,6 +133,10 @@ export function noteReport(
   nowMs: number,
 ): LimitReadings {
   const { key: login, plan } = report.login;
+  const heardAs = state.sessions[report.sessionId]?.login;
+  if (!report.fresh && heardAs && heardAs !== login) {
+    return noteSession(state, { ...report, login: heardAs }, nowMs);
+  }
   const reading = { heardAt: null, ...state.accounts[login] };
   if (report.fresh) reading.heardAt = nowMs;
   for (const key of LIMIT_KEYS) {
@@ -142,18 +147,23 @@ export function noteReport(
       !held ||
       (isRunning(info, nowMs) && (!isRunning(held, nowMs) || replaces(info, held, report.fresh)));
     reading[key] = { ...(taken ? info : held), plan };
-    if (taken) reading.heardAt = nowMs;
+    if (taken && !report.fresh) reading.heardAt = null;
   }
   return {
-    ...noteSession(state, report, nowMs),
+    ...noteSession(state, { ...report, login }, nowMs),
     accounts: { ...state.accounts, [login]: reading },
   };
 }
 
-/** The readings after a reply whose figures are those the login has. */
-export function noteReply(state: LimitReadings, login: string, nowMs: number): LimitReadings {
+/** The readings after a reply that said `limits` again: as new as it, where they are the ones the login has. */
+export function noteReply(
+  state: LimitReadings,
+  { login, limits }: { login: string; limits: RateLimits },
+  nowMs: number,
+): LimitReadings {
   const reading = state.accounts[login];
-  if (!reading) return state;
+  const isHeld = LIMIT_KEYS.some((key) => limits[key] && sameReading(limits[key], reading?.[key]));
+  if (!reading || !isHeld) return state;
   return { ...state, accounts: { ...state.accounts, [login]: { ...reading, heardAt: nowMs } } };
 }
 

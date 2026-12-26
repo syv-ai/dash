@@ -7,8 +7,8 @@ import { useRuntime, type LimitPaces } from '@renderer/state/runtime';
 
 /**
  * The account a task is on: its session's, else the one its next start goes to;
- * for no task, or one Dash doesn't have, the app's. Undefined until it is read,
- * as another account's figures would be wrong ones.
+ * for no task, or one Dash doesn't have, the app's. Undefined until it and the
+ * accounts are read, as another account's figures would be wrong ones.
  */
 export function useTaskAccount(taskId: string | null): string | undefined {
   const accounts = useAccounts((s) => s.accounts);
@@ -19,8 +19,10 @@ export function useTaskAccount(taskId: string | null): string | undefined {
     levelReading,
     hasChoice && !task?.sessionHome ? { key: 'account' as const, place } : null,
   ).data;
+  if (accounts.length === 0) return undefined;
   if (!hasChoice) return DEFAULT_ACCOUNT_ID;
-  const id = task?.sessionHome ?? (level && (level.own ?? level.inherited.value));
+  // A row can lack the session it has: main tells of a start's account only with several. `held` knows.
+  const id = task?.sessionHome ?? (level && (level.held ?? level.own ?? level.inherited.value));
   // One that is gone runs on the default, as main has it.
   return id === undefined || accounts.some((a) => a.id === id) ? id : DEFAULT_ACCOUNT_ID;
 }

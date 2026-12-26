@@ -1,6 +1,7 @@
+import { joinNames } from '@shared/accounts';
 import type { UsageLimitHit } from '@shared/rateLimits';
 import { broadcast } from '@main/utils/broadcast';
-import { claudeHomes, homeOf } from '@main/services/claude';
+import { accountsService, claudeHomes, homeOf } from '@main/services/claude';
 import { activityMonitor } from '@main/services/session';
 import { limitReadingsService } from './LimitReadingsService';
 import {
@@ -44,8 +45,14 @@ class UsageLimitServiceImpl {
     );
   }
 
-  /** A turn ended on `rate_limit`: the hit to notify about, once per hit; null for a repeat. */
-  noteRateLimited(ptyId: string, text: string | undefined): UsageLimitHit | null {
+  /**
+   * A turn ended on `rate_limit`: the hit to notify about, once per hit, and
+   * where there are several accounts those it is for; null for a repeat.
+   */
+  noteRateLimited(
+    ptyId: string,
+    text: string | undefined,
+  ): { hit: UsageLimitHit; account: string | undefined } | null {
     const now = Date.now();
     const { id } = homeOf(ptyId);
     const login = limitReadingsService.loginKey(id);
@@ -57,7 +64,17 @@ class UsageLimitServiceImpl {
       this.arm();
       this.emit();
     }
-    return r.notify ? r.state.hit : null;
+    if (!r.notify || !r.state.hit) return null;
+    return { hit: r.state.hit, account: this.accountsOn(login) };
+  }
+
+  /** The accounts signed in as `login`, by name; undefined with one account, where there is none to tell apart. */
+  private accountsOn(login: string): string | undefined {
+    if (accountsService.isOnlyDefault()) return undefined;
+    const on = accountsService
+      .list()
+      .filter(({ id }) => limitReadingsService.loginKey(id) === login);
+    return joinNames(on.map(({ name }) => name));
   }
 
   /** The limit of the task's account is over: a turn succeeded, or auto-resume fired (or found it reset). */

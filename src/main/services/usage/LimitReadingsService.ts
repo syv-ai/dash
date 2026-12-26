@@ -106,11 +106,13 @@ class LimitReadingsServiceImpl {
       this.byTask.set(taskId, { sessionId, limits, apiMs });
       // The login is read only for news: a status line comes many times a minute.
       if (!hasNews(limits, this.state.sessions[sessionId])) {
-        if (last?.sessionId === sessionId && apiMs > last.apiMs) await this.noteReply(home);
+        if (last?.sessionId === sessionId && apiMs > last.apiMs) await this.noteReply(home, limits);
         return;
       }
       if (!hasNews(limits, last?.limits)) {
-        this.state = noteSession(this.state, { sessionId, limits }, Date.now());
+        // The figures of the session its process had before, so of that one's login.
+        const login = last && this.state.sessions[last.sessionId]?.login;
+        this.state = noteSession(this.state, { sessionId, limits, login }, Date.now());
         this.save();
         return;
       }
@@ -135,12 +137,14 @@ class LimitReadingsServiceImpl {
     this.watches.clear();
   }
 
-  /** A reply whose figures are the ones held: they are as new as it. */
-  private async noteReply(home: ClaudeHome): Promise<void> {
+  /** A reply that said its session's last figures again. */
+  private async noteReply(home: ClaudeHome, limits: RateLimits): Promise<void> {
     const heardAt = this.get()[home.id]?.heardAt ?? 0;
     if (Date.now() - heardAt < HEARD_STEP_MS) return;
     await this.readLogin(home);
-    this.state = noteReply(this.state, this.loginKey(home.id), Date.now());
+    const next = noteReply(this.state, { login: this.loginKey(home.id), limits }, Date.now());
+    if (next === this.state) return;
+    this.state = next;
     this.save();
     this.publish();
   }
@@ -165,8 +169,9 @@ class LimitReadingsServiceImpl {
     return this.turns('readings', async () => {
       if (!this.file) return;
       this.state = keepAccounts(this.state, ids);
-      for (const home of homes) await this.readLogin(home);
+      // Before the reads: they can all find the logins as they were.
       this.loginsMoved();
+      for (const home of homes) await this.readLogin(home);
     });
   }
 
@@ -178,23 +183,20 @@ class LimitReadingsServiceImpl {
    */
   private watchLogin(home: ClaudeHome): () => void {
     const file = home.stateFile();
-    const look = () =>
-      void this.turns('readings', async () => {
-        const before = loginOf(this.state, home.id);
-        await this.readLogin(home);
-        const now = loginOf(this.state, home.id);
-        if (now.key !== before.key || now.plan !== before.plan) this.loginsMoved();
-      });
+    const look = () => void this.turns('readings', () => this.readLogin(home));
     fs.watchFile(file, { interval: this.pollMs, persistent: false }, look);
     return () => fs.unwatchFile(file, look);
   }
 
-  /** Read who is signed in; one that can't be read just now stays as it was. */
+  /** Read who is signed in, and tell of somebody else, whatever asked; one that can't be read just now stays as it was. */
   private async readLogin(home: ClaudeHome): Promise<void> {
     const login = await claudeAccount(home);
     // Stopped, or the account removed, while it was read.
     if (!login || !this.file || !claudeHomes().includes(home)) return;
+    const before = loginOf(this.state, home.id);
+    if (login.key === before.key && login.plan === before.plan) return;
     this.state = { ...this.state, logins: { ...this.state.logins, [home.id]: login } };
+    this.loginsMoved();
   }
 
   private loginsMoved(): void {

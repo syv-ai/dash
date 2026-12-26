@@ -9,10 +9,7 @@ vi.mock('electron', () => ({
   },
 }));
 
-import { databaseService } from '@main/db';
-import { accountsService } from '../AccountsService';
 import { hookServer } from '../HookServer';
-import type { StoredTask } from '@shared/types';
 import { NO_HOOK_PORTS, noopHookPorts, type HookPorts } from '../hookPorts';
 
 let port = 0;
@@ -68,31 +65,18 @@ describe('HookServer ports', () => {
     expect(vi.mocked(usage.noteRateLimited).mock.calls[0]?.[0]).toBe('t1');
   });
 
-  it("names the task's account in the notice of a limit, where there are several", async () => {
-    const accounts = vi.spyOn(databaseService, 'getAccounts');
-    accounts.mockReturnValue([{ id: 'work', name: 'Work', configDir: '/c/work' }]);
-    vi.spyOn(databaseService, 'getTask').mockReturnValue({
-      id: 't1',
-      sessionHome: 'work',
-    } as StoredTask);
+  it('puts the account usage names in the notice of a limit', async () => {
     const { usage } = noopHookPorts();
     const hit = { limit: 'sevenDay' as const, resetsAt: 0, hitAt: 1 };
     const limitNotice = vi.fn(usage.limitNotice);
     hookServer.connect({
       ...noopHookPorts(),
-      usage: { ...usage, noteRateLimited: () => hit, limitNotice },
+      usage: { ...usage, noteRateLimited: () => ({ hit, account: 'Work' }), limitNotice },
     });
-    const named = async () => {
-      await post('stop-failure', { hook_event_name: 'StopFailure', error: 'rate_limit' });
-      await settle();
-      return limitNotice.mock.lastCall?.[2]?.account;
-    };
-    accountsService.start();
-    expect(await named()).toBe('Work');
-    accounts.mockReturnValue([]);
-    accountsService.start();
-    expect(await named()).toBeUndefined();
-    vi.restoreAllMocks();
+    await post('stop-failure', { hook_event_name: 'StopFailure', error: 'rate_limit' });
+    await settle();
+    expect(limitNotice.mock.lastCall?.[0]).toBe(hit);
+    expect(limitNotice.mock.lastCall?.[2]?.account).toBe('Work');
   });
 
   it('a Stop ends the turn', async () => {

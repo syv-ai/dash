@@ -188,8 +188,8 @@ describe('alertThresholds: account limits', () => {
     read({ five: 91.6, week: 96 });
     read({ five: 93, week: 97 });
     expect(toasts()).toEqual([
-      ['5-hour rate limit at 92%', 'threshold:default:0:fiveHour'],
-      ['7-day rate limit at 96%', 'threshold:default:0:sevenDay'],
+      ['5-hour rate limit at 92%', 'threshold:login:0:fiveHour'],
+      ['7-day rate limit at 96%', 'threshold:login:0:sevenDay'],
     ]);
   });
 
@@ -220,6 +220,18 @@ describe('alertThresholds: account limits', () => {
     read({ week: 99 }, 'work', 1);
     expect(labels()[2]).toBe('Work: 7-day rate limit at 99%');
     expect(s.warning).toHaveBeenCalledTimes(3);
+  });
+
+  it('two accounts on one login fire once, naming both', () => {
+    s.useAccounts.setState({ accounts: [DEFAULT, WORK] });
+    mount();
+    const both = {
+      limits: { sevenDay: { usedPercentage: 96, resetsAt: 0 } },
+      heardAt: 1,
+      login: 0,
+    };
+    s.useRuntime.setState({ limitReadings: { default: both, work: both } });
+    expect(labels()).toEqual(['Default and Work: 7-day rate limit at 96%']);
   });
 
   it("another login's figures fire on their own, and going back repeats nothing", () => {

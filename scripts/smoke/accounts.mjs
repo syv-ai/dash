@@ -229,7 +229,7 @@ async function reportLimits(plan, taskId, { five, week }) {
       context_window: { context_window_size: 200_000, current_usage: null },
       rate_limits: {
         ...(five === undefined ? {} : { five_hour: window(five, 3) }),
-        seven_day: window(week, 80),
+        ...(week === undefined ? {} : { seven_day: window(week, 80) }),
       },
     }),
   });
@@ -263,6 +263,9 @@ async function limitChecks(ctx, plan) {
   const work = await taskRow(ctx, WORK_TASK);
   if (!own || !work) return;
   const reported = [
+    // As a process does before its first reply: what comes next is known to be new.
+    await reportLimits(plan, work.id, {}),
+    await reportLimits(plan, own.id, {}),
     await reportLimits(plan, work.id, { five: 34, week: 71 }),
     await reportLimits(plan, own.id, { week: 21 }),
   ];
