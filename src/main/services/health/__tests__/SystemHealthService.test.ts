@@ -95,18 +95,19 @@ vi.mock('electron', () => ({
     on: (event: string, listener: () => void) => void appEvents.set(event, listener),
     getAppMetrics: () => [],
     getPath: () => DATA,
+    getVersion: () => '0.0.0-test',
   },
 }));
 // Linux's `/proc`: fake timers don't wait for a real read.
 vi.mock('fs/promises', () => ({
-  readFile: async (file: string) => {
+  readFile: async (file: string): Promise<string | Buffer> => {
     const pid = /^\/proc\/(\d+)\/environ$/.exec(file)?.[1];
     if (!pid) return 'MemTotal: 16000000 kB\nMemAvailable: 8000000 kB\n';
     if (listing.tagsError) throw listing.tagsError;
     listing.duringTags?.();
     listing.tagReads += 1;
     const task = listing.tags.get(Number(pid));
-    return task ? `A=1\0DASH_TASK=${taskTag(DATA, task)}\0` : 'A=1\0';
+    return Buffer.from(task ? `A=1\0DASH_TASK=${taskTag(DATA, task)}\0` : 'A=1\0');
   },
 }));
 vi.mock('@main/utils/appWindow', () => ({
@@ -116,7 +117,10 @@ vi.mock('@main/utils/appWindow', () => ({
   notifyDesktop: vi.fn(),
 }));
 vi.mock('@main/utils/broadcast', () => ({ broadcast }));
-vi.mock('@main/utils/devMemoryLog', () => ({ devMemoryLog: {} }));
+const logged = vi.hoisted(() => vi.fn());
+vi.mock('@main/utils/devMemoryLog', () => ({
+  devMemoryLog: { sample: logged, requestRenderer: async () => null },
+}));
 const capture = vi.hoisted(() => vi.fn());
 vi.mock('@main/services/telemetry', () => ({ telemetryService: { capture } }));
 vi.mock('@main/db', () => ({
@@ -187,6 +191,7 @@ vi.mock('child_process', () => ({
   },
 }));
 
+import type { MainCounts } from '../memoryRecord';
 import { HIDDEN_SAMPLE_MS, SAMPLE_MS, systemHealthService } from '../SystemHealthService';
 
 /** `tree` for `listing.ps`: 1 MB a process, ten minutes old. */
@@ -264,6 +269,7 @@ describe.each(['darwin', 'linux'] as const)('SystemHealthService on %s', (os) =>
     supervisor.now = supervisor.last;
     release = [];
     broadcast.mockClear();
+    logged.mockClear();
   });
   afterEach(async () => {
     for (const off of release) off();
@@ -439,6 +445,25 @@ describe.each(['darwin', 'linux'] as const)('SystemHealthService on %s', (os) =>
       const [task] = (await systemHealthService.read()).tasks;
       expect(task!.processes).toMatchObject([{ pid: 300, ports: [8080] }]);
       expect(listing.portReads).toBe(2);
+    });
+
+    it('is not forgotten over one ps that fails', async () => {
+      settings(true);
+      await vi.advanceTimersByTimeAsync(10_000);
+      systemHealthService.setLive(true);
+      listing.ps = null;
+      await vi.advanceTimersByTimeAsync(SAMPLE_MS);
+      listing.ps = alone;
+      await vi.advanceTimersByTimeAsync(6_000);
+      expect(shown()).toHaveLength(3);
+    });
+
+    it('is not read for the memory log, which says nothing of it', async () => {
+      systemHealthService.startMemoryLog(() => ({}) as MainCounts);
+      await vi.advanceTimersByTimeAsync(61_000);
+      systemHealthService.stop();
+      expect(logged).toHaveBeenCalledOnce();
+      expect(listing.tagReads).toBe(0);
     });
 
     it('is not another program on its pid, by a tag read before', async () => {
@@ -672,6 +697,85 @@ describe.each(['darwin', 'linux'] as const)('SystemHealthService on %s', (os) =>
         await expect(stopAlone()).rejects.toThrow('can no longer tell');
         expect(sent).toEqual([]);
         expect(counted()).toMatchObject([{ outcome: 'failed' }]);
+      });
+
+      it('refuses one that a session in a terminal runs under, before it signals any', async () => {
+        list(...listing.ps!.split('\n'), '302 300 2048 20:00 zsh', '303 302 2048 20:00 claude');
+        // The terminal's shell leads a kernel session, so it would not be signalled itself.
+        listing.leaders.add(302);
+        supervisor.now = [...supervisor.now!, { kind: 'interactive', pid: 303 }];
+        await expect(stopAlone()).rejects.toThrow('A Claude Code session runs under this');
+        expect(sent).toEqual([]);
+      });
+
+      describe('that is, or runs, an app', () => {
+        const APP = '/Applications/Docker.app/Contents/MacOS/com.docker.backend';
+        const pids = (signal: string) => sent.filter(([, s]) => s === signal).map(([pid]) => pid);
+
+        it('asks it to quit, and says so when it goes on', async () => {
+          list(...SESSION, `300 1 2048 20:00 ${APP}`, '301 300 2048 20:00 helper');
+          stubborn = new Set([300, 301]);
+          expect(await outcome(stopAlone())).toEqual({
+            kind: 'still-running',
+            left: {
+              processes: [{ pid: 300, command: APP }],
+              reason: 'It was asked to quit and is still running.',
+            },
+          });
+          // Its helper may be the window with the unsaved text.
+          expect(sent).toEqual([[300, 'SIGTERM']]);
+          expect(counted()).toMatchObject([{ outcome: 'failed' }]);
+        });
+
+        it('asks what it had started once it has quit, and kills none of it, new ones neither', async () => {
+          list(...SESSION, `300 1 2048 20:00 ${APP}`, '301 300 2048 20:00 helper');
+          stubborn = new Set([301]);
+          const stopping = stopAlone();
+          await vi.advanceTimersByTimeAsync(1_000);
+          expect(sent).toEqual([[300, 'SIGTERM']]);
+          list(...SESSION, '301 1 2048 20:00 helper', '305 301 2048 00:00 late');
+          expect(await outcome(stopping)).toMatchObject({
+            kind: 'still-running',
+            left: { processes: [{ pid: 301 }] },
+          });
+          expect(sent).toEqual([
+            [300, 'SIGTERM'],
+            [301, 'SIGTERM'],
+          ]);
+        });
+
+        it('asks an app under one that has quit, and not what that one holds', async () => {
+          list(
+            ...SESSION,
+            `300 1 2048 20:00 ${APP}`,
+            '301 300 2048 20:00 /Applications/Safari.app/Contents/MacOS/Safari',
+            '302 301 2048 20:00 window',
+          );
+          stubborn = new Set([301, 302]);
+          expect(await outcome(stopAlone())).toMatchObject({
+            kind: 'still-running',
+            left: { processes: [{ pid: 301 }] },
+          });
+          expect(sent).toEqual([
+            [300, 'SIGTERM'],
+            [301, 'SIGTERM'],
+          ]);
+        });
+
+        it('kills what started it, and what it had started not even once it has quit', async () => {
+          list(
+            ...SESSION,
+            '300 1 2048 20:00 node run.js',
+            `301 300 2048 20:00 ${APP}`,
+            '302 301 2048 20:00 helper',
+          );
+          stubborn = new Set([300, 302]);
+          expect(await outcome(stopAlone())).toMatchObject({
+            kind: 'still-running',
+            left: { processes: [{ pid: 302 }] },
+          });
+          expect(pids('SIGKILL')).toEqual([300]);
+        });
       });
 
       it('takes one for ended whose pid another program got while the tags were read', async () => {

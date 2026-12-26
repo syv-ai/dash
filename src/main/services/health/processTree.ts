@@ -3,6 +3,7 @@
 import { maskCommandSecrets } from '@shared/maskCredentials';
 import { isLeftRunning, type TaskProcess } from '@shared/systemHealth';
 import type { PortsByPid } from './listeningPorts';
+import { programOf } from './program';
 import type { Detached, TaskOwned } from './taskOwnership';
 import { childIndex, descend } from './treeWalk';
 
@@ -214,7 +215,17 @@ export function taskProcesses(
   rows: readonly ProcRow[],
   { owned, detached }: { owned?: TaskOwned; detached?: Detached },
   bytesByPid: ReadonlyMap<number, number>,
-  { now, flag, portsByPid }: { now: number; flag: boolean; portsByPid: PortsByPid },
+  {
+    now,
+    flag,
+    endCountOf,
+    portsByPid,
+  }: {
+    now: number;
+    flag: boolean;
+    endCountOf: (top: number, isDetached: boolean) => number;
+    portsByPid: PortsByPid;
+  },
 ): TaskProcess[] {
   const held = rows.filter((r) => owned?.pids.has(r.pid) || detached?.pids.has(r.pid));
   const children = childIndex(held);
@@ -225,12 +236,13 @@ export function taskProcesses(
     for (const pid of tree) bytes += bytesByPid.get(pid) ?? 0;
     return bytes;
   };
-  const commandOf = (childPid: number): string => {
+  /** The command line of what `childPid` runs below its shells. */
+  const lineOf = (childPid: number): string => {
     let pid = childPid;
     for (;;) {
       const command = byPid.get(pid)?.command ?? '';
       const below = children.get(pid) ?? [];
-      if (below.length === 0 || !isShellCommand(command)) return shownCommand(command);
+      if (below.length === 0 || !isShellCommand(command)) return command;
       const weighed = below.map((p) => ({ pid: p, bytes: bytesOf(descend(children, [p])) }));
       pid = weighed.reduce((a, b) => (b.bytes > a.bytes ? b : a)).pid;
     }
@@ -244,16 +256,20 @@ export function taskProcesses(
       const tree = descend(children, [pid]);
       const ageSec = Math.max(0, Math.floor((now - startedAt) / 1000));
       const memoryBytes = bytesOf(tree);
+      const line = lineOf(pid);
+      const { name, isApp } = programOf(line);
       return {
         pid,
         startedAt,
-        command: commandOf(pid),
+        command: shownCommand(line),
+        program: { name: shownCommand(name), isApp },
         ageSec,
         memoryBytes,
         processCount: tree.size,
         ports: [...new Set([...tree].flatMap((p) => portsByPid.get(p) ?? []))].sort(
           (a, b) => a - b,
         ),
+        endCount: endCountOf(pid, isDetached),
         detached: isDetached,
         leftRunning:
           (flag || isDetached) &&
