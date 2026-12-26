@@ -30,3 +30,4 @@ Lengths count the text as shown, without inline code's backticks. `releaseNotes.
 - **Conversation:** Messages, Claude's words as they are written, panels and lists fade in and out calmly.
 - **Conversation:** `/btw` opens a side chat, also while Claude works, where you read the answer and ask more.
 - **Conversation:** Arrow up and down in the message box go through your earlier messages, or take back a queued one.
+- **Conversation:** Tool calls are quieter lines that open beside a rail, and what still runs shimmers.

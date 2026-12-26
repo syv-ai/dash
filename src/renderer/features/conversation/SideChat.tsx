@@ -5,7 +5,17 @@ import { hintedChords, type ChatTurn, type Panel } from '@shared/panel';
 import { CopyButton } from '@renderer/ui/blocks';
 import { IconButton, StatusDot } from '@renderer/ui/components';
 import { useOnResize } from '@renderer/ui/hooks';
-import { Textarea } from '@renderer/ui/primitives';
+import {
+  Bubble,
+  InputGroup,
+  InputGroupAddon,
+  InputGroupField,
+  InputGroupSend,
+  Marker,
+  MarkerContent,
+  Message,
+  Textarea,
+} from '@renderer/ui/primitives';
 import { withTurns } from './chatTurns';
 import { TAKES_KEYS } from './dockFocus';
 import { actOn } from './dockStore';
@@ -70,61 +80,57 @@ export function SideChat({
   };
 
   return (
-    <section
-      aria-label="Side chat"
-      className="mb-4 flex min-h-0 flex-col rounded-xl border border-line bg-raised"
-    >
-      <header className="flex shrink-0 items-center gap-1 py-1.5 pr-2 pl-4">
-        <h3 className="type-label">Side chat</h3>
-        <span role="status" className="type-caption min-w-0 flex-1 truncate pl-1">
-          {chat.notice ?? 'Stays out of the conversation'}
-        </span>
-        {lastAnswer && <CopyButton text={lastAnswer} title="Copy the answer" />}
-        {fork && (
-          <IconButton title="Go on in a background agent" size="sm" onClick={() => press(fork)}>
-            <GitFork size={14} strokeWidth={1.8} />
+    <section aria-label="Side chat" className="mb-4 flex min-h-0 flex-col">
+      <InputGroup>
+        <header className="flex shrink-0 items-center gap-1 py-1.5 pr-2 pl-3">
+          <h3 className="type-label">Side chat</h3>
+          <span role="status" className="type-caption min-w-0 flex-1 truncate pl-1">
+            {chat.notice ?? 'Stays out of the conversation'}
+          </span>
+          {lastAnswer && <CopyButton text={lastAnswer} title="Copy the answer" />}
+          {fork && (
+            <IconButton title="Go on in a background agent" size="sm" onClick={() => press(fork)}>
+              <GitFork size={14} strokeWidth={1.8} />
+            </IconButton>
+          )}
+          <IconButton title="Close the side chat" size="sm" onClick={close}>
+            <X size={14} strokeWidth={1.8} />
           </IconButton>
-        )}
-        <IconButton title="Close the side chat" size="sm" onClick={close}>
-          <X size={14} strokeWidth={1.8} />
-        </IconButton>
-      </header>
-      <div className="scrollbar-thin-hover min-h-0 overflow-y-auto">
-        <div ref={said} className="flex flex-col gap-3 px-4 pt-1 pb-4 select-text">
-          {turns.map((turn, i) => (
-            <Turn key={i} turn={turn} />
-          ))}
+        </header>
+        <div className="scrollbar-thin-hover min-h-0 overflow-y-auto">
+          <div ref={said} className="flex flex-col gap-3 px-3 pt-1 pb-3 select-text">
+            {turns.map((turn, i) => (
+              <Turn key={i} turn={turn} />
+            ))}
+          </div>
         </div>
-      </div>
-      <div className="flex shrink-0 items-end gap-1 border-t border-line py-2 pr-2 pl-4">
-        <div className="flex min-w-0 flex-1">
-          <Textarea
-            {...TAKES_KEYS}
-            variant="prose"
-            autoGrow={{ minRows: 1, maxRows: 6 }}
-            aria-label="Ask in the side chat"
-            placeholder="Ask more"
-            value={text}
-            onChange={(e) => setText(e.target.value)}
-            onKeyDown={onKeyDown}
-          />
+        <div className="shrink-0 border-t border-line">
+          <InputGroupField>
+            <Textarea
+              {...TAKES_KEYS}
+              variant="prose"
+              autoGrow={{ minRows: 1, maxRows: 6 }}
+              aria-label="Ask in the side chat"
+              placeholder="Ask more"
+              value={text}
+              onChange={(e) => setText(e.target.value)}
+              onKeyDown={onKeyDown}
+            />
+          </InputGroupField>
         </div>
-        {isAnswering ? (
-          <IconButton title="Stop" size="sm" onClick={escape}>
-            <Square size={14} strokeWidth={1.8} />
-          </IconButton>
-        ) : (
-          <IconButton
-            title="Ask"
-            size="sm"
-            variant="ink"
-            disabled={!text.trim()}
-            onClick={() => void ask()}
-          >
-            <ArrowUp size={14} strokeWidth={1.8} />
-          </IconButton>
-        )}
-      </div>
+        <InputGroupAddon>
+          <span className="flex-1" />
+          {isAnswering ? (
+            <InputGroupSend title="Stop" onClick={escape}>
+              <Square size={14} strokeWidth={1.8} />
+            </InputGroupSend>
+          ) : (
+            <InputGroupSend title="Ask" disabled={!text.trim()} onClick={() => void ask()}>
+              <ArrowUp size={14} strokeWidth={1.8} />
+            </InputGroupSend>
+          )}
+        </InputGroupAddon>
+      </InputGroup>
     </section>
   );
 }
@@ -140,22 +146,28 @@ const paragraphsOf = (answer: string): string[] =>
 function Turn({ turn: { question, answer } }: { turn: ChatTurn }) {
   return (
     <>
-      <p className="type-prose max-w-5/6 self-end rounded-xl bg-hover px-3.5 py-2 whitespace-pre-wrap wrap-anywhere">
-        {question}
-      </p>
+      <Message align="end">
+        <Bubble variant="muted">
+          <p className="whitespace-pre-wrap wrap-anywhere">{question}</p>
+        </Bubble>
+      </Message>
       {answer === null ? (
-        <p className="flex items-center gap-2">
+        <Marker role="status">
           <StatusDot state="work" />
-          <span className="type-caption">Answering…</span>
-        </p>
+          <MarkerContent isRunning>Answering…</MarkerContent>
+        </Marker>
       ) : (
-        <div className="type-prose flex animate-fade-in flex-col gap-2">
-          {paragraphsOf(answer).map((text, i) => (
-            <p key={i} className="whitespace-pre-wrap wrap-anywhere">
-              <LinkedText text={text} />
-            </p>
-          ))}
-        </div>
+        <Message>
+          <Bubble variant="ghost">
+            <div className="flex animate-fade-in flex-col gap-2">
+              {paragraphsOf(answer).map((text, i) => (
+                <p key={i} className="whitespace-pre-wrap wrap-anywhere">
+                  <LinkedText text={text} />
+                </p>
+              ))}
+            </div>
+          </Bubble>
+        </Message>
       )}
     </>
   );

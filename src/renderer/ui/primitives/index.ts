@@ -56,9 +56,12 @@ export { EmptyState } from './empty';
 export { Form, FormControl } from './form';
 export { HoverCard } from './hover-card';
 export { Input } from './input';
+export { InputGroup, InputGroupAddon, InputGroupField, InputGroupSend } from './input-group';
 export { Kbd, Keys } from './kbd';
 export { EasedHeight, Fade } from './fade';
 export { Label } from './label';
+export { Marker, MarkerContent } from './marker';
+export { Bubble, Message } from './message';
 export { MessageScroller, MessageScrollerItem } from './message-scroller';
 export {
   Popover,
@@ -102,3 +105,11 @@ export { ToggleGroup, ToggleGroupItem } from './toggle-group';
 export { ShortcutHints } from './shortcut-hints';
 export { Tooltip } from './tooltip';
 export type { RichTooltip, TooltipContent, TooltipLine } from './tooltip';
+export {
+  TraceCollapsible,
+  TraceDescription,
+  TraceDetail,
+  TraceIcon,
+  TraceLine,
+  TraceTitle,
+} from './trace';

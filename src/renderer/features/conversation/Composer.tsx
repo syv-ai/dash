@@ -2,7 +2,15 @@ import { useCallback, useRef, type ChangeEvent } from 'react';
 import { flushSync } from 'react-dom';
 import type { Stretch } from '@shared/message';
 import { ArrowUp, Square } from 'lucide-react';
-import { Button, SuggestionMenu, Textarea } from '@renderer/ui/primitives';
+import {
+  Button,
+  InputGroup,
+  InputGroupAddon,
+  InputGroupField,
+  InputGroupSend,
+  SuggestionMenu,
+  Textarea,
+} from '@renderer/ui/primitives';
 import { IconButton } from '@renderer/ui/components';
 import { caretRow } from '@renderer/ui/hooks';
 import { cycleMode, interrupt, recall, sendDraft, setDraft, takeBack, useDocks } from './dockStore';
@@ -98,58 +106,56 @@ export function Composer({ taskId, cwd, busy, queued, mode }: ComposerProps) {
   };
 
   return (
-    <div className="mb-4 flex flex-col gap-2 rounded-xl border border-line bg-raised px-3 py-2.5">
-      <SuggestionMenu {...completion.menu} side="top" size="field">
-        <Textarea
-          {...TAKES_KEYS}
-          ref={field}
-          variant="prose"
-          autoGrow={{ minRows: 1, maxRows: 12 }}
-          named={named}
-          aria-label="Message to Claude"
-          placeholder={
-            queued
-              ? 'Press ↑ to edit what is queued'
-              : busy
-                ? 'Message Claude; it is queued until the turn takes it'
-                : 'Message Claude'
-          }
-          value={draft}
-          onChange={completion.onChange}
-          onPaste={(e) => (pasteStart.current = e.currentTarget.selectionStart)}
-          // No list opens on a recalled `/` or `@`: it would take the arrows that go on from it.
-          onSelect={() => !isRecalled && completion.onSelect()}
-          onKeyDown={onKeyDown}
-          data-owns-escape={completion.menu.open}
-        />
-      </SuggestionMenu>
-      <div className="flex items-center gap-1">
-        {mode && (
-          <Button variant="ghost" size="xs" onClick={() => void cycleMode(taskId)}>
-            {mode}
-          </Button>
-        )}
-        <span className="flex-1" />
-        {isRecalled && (
-          <span role="status" className="type-caption tabular-nums">
-            History {recalled.messages.length - recalled.at} of {recalled.messages.length - 1}
-          </span>
-        )}
-        {busy && (
-          <IconButton title="Stop" size="sm" onClick={() => void interrupt(taskId)}>
-            <Square size={14} strokeWidth={1.8} />
-          </IconButton>
-        )}
-        <IconButton
-          title="Send"
-          size="sm"
-          variant="ink"
-          disabled={!draft.trim()}
-          onClick={() => void sendDraft(taskId)}
-        >
-          <ArrowUp size={14} strokeWidth={1.8} />
-        </IconButton>
-      </div>
+    <div className="mb-4">
+      <InputGroup>
+        <InputGroupField>
+          <SuggestionMenu {...completion.menu} side="top" size="field">
+            <Textarea
+              {...TAKES_KEYS}
+              ref={field}
+              variant="prose"
+              autoGrow={{ minRows: 1, maxRows: 12 }}
+              named={named}
+              aria-label="Message to Claude"
+              placeholder={
+                queued
+                  ? 'Press ↑ to edit what is queued'
+                  : busy
+                    ? 'Message Claude; it is queued until the turn takes it'
+                    : 'Message Claude'
+              }
+              value={draft}
+              onChange={completion.onChange}
+              onPaste={(e) => (pasteStart.current = e.currentTarget.selectionStart)}
+              // No list opens on a recalled `/` or `@`: it would take the arrows that go on from it.
+              onSelect={() => !isRecalled && completion.onSelect()}
+              onKeyDown={onKeyDown}
+              data-owns-escape={completion.menu.open}
+            />
+          </SuggestionMenu>
+        </InputGroupField>
+        <InputGroupAddon>
+          {mode && (
+            <Button variant="ghost" size="xs" onClick={() => void cycleMode(taskId)}>
+              {mode}
+            </Button>
+          )}
+          <span className="flex-1" />
+          {isRecalled && (
+            <span role="status" className="type-caption tabular-nums">
+              History {recalled.messages.length - recalled.at} of {recalled.messages.length - 1}
+            </span>
+          )}
+          {busy && (
+            <IconButton title="Stop" size="sm" onClick={() => void interrupt(taskId)}>
+              <Square size={14} strokeWidth={1.8} />
+            </IconButton>
+          )}
+          <InputGroupSend title="Send" disabled={!draft.trim()} onClick={send}>
+            <ArrowUp size={14} strokeWidth={1.8} />
+          </InputGroupSend>
+        </InputGroupAddon>
+      </InputGroup>
     </div>
   );
 }

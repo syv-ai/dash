@@ -41,9 +41,11 @@ const rowsOf = (entries: ConversationEntry[], life = { isLive: true, isAwake: tr
   </MessageScroller>
 );
 const said = () =>
-  [...document.querySelectorAll('[data-row=claude] .type-prose, [data-row=notice] p')].map(
-    (words) => words.textContent,
-  );
+  [
+    ...document.querySelectorAll(
+      '[data-row=claude] .type-prose, [data-row=notice] [data-slot=marker]',
+    ),
+  ].map((words) => words.textContent);
 
 it('shows the reply grow, and records it in the very element it grew in', () => {
   const { rerender } = render(rowsOf([]));

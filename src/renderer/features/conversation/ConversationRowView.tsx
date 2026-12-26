@@ -1,4 +1,4 @@
-import { memo, useId, useState, type ReactNode } from 'react';
+import { memo, useState, type ReactNode } from 'react';
 import {
   Ban,
   Bot,
@@ -19,13 +19,13 @@ import { dateTime, timeOfDay } from '@shared/time';
 import { ipc } from '@renderer/platform';
 import { isAbsolutePath } from '@shared/paths';
 import {
-  Button,
-  Collapsible,
-  CollapsibleContent,
-  CollapsibleTrigger,
-  DisclosureChevron,
+  Bubble,
   FailMark,
+  Marker,
+  MarkerContent,
+  Message,
   Tooltip,
+  TraceCollapsible,
 } from '@renderer/ui/primitives';
 import { CodeBlock, LineStats, Markdown } from '@renderer/ui/blocks';
 import { cn } from '@renderer/lib';
@@ -60,12 +60,12 @@ export const ConversationRowView = memo(
         return <You row={row} taskId={taskId} />;
       case 'claude':
         return (
-          <Message row={row} taskId={taskId}>
-            <div className="type-prose">
+          <Said row={row} taskId={taskId}>
+            <Bubble variant="ghost">
               <Markdown text={row.text.text} size="prose" isGrowing={isGrowing} parts={LINKED} />
               <Cut text={row.text} />
-            </div>
-          </Message>
+            </Bubble>
+          </Said>
         );
       case 'tool':
         return (
@@ -92,7 +92,7 @@ export const ConversationRowView = memo(
 );
 
 /** What someone said, its time beside it (`conversation-time`). */
-function Message({
+function Said({
   row,
   taskId,
   children,
@@ -103,7 +103,7 @@ function Message({
 }) {
   return (
     <MessageMenu taskId={taskId} text={row.text.text}>
-      <div className="relative flex flex-col">
+      <Message align={row.kind === 'you' ? 'end' : 'start'}>
         {row.at !== null && (
           <Tooltip content={dateTime(row.at)}>
             <time
@@ -119,7 +119,7 @@ function Message({
           </Tooltip>
         )}
         {children}
-      </div>
+      </Message>
     </MessageMenu>
   );
 }
@@ -127,8 +127,8 @@ function Message({
 function You({ row, taskId }: { row: RowOf<'you'>; taskId: string }) {
   const { text, images } = row;
   return (
-    <Message row={row} taskId={taskId}>
-      <div className="type-prose max-w-5/6 self-end rounded-xl bg-hover px-3.5 py-2">
+    <Said row={row} taskId={taskId}>
+      <Bubble variant="muted">
         <p className="whitespace-pre-wrap wrap-anywhere">
           <MessageText taskId={taskId} text={text.text} />
         </p>
@@ -136,8 +136,8 @@ function You({ row, taskId }: { row: RowOf<'you'>; taskId: string }) {
         {images > 0 && (
           <p className="type-caption">{images === 1 ? '1 image' : `${images} images`}</p>
         )}
-      </div>
-    </Message>
+      </Bubble>
+    </Said>
   );
 }
 
@@ -190,7 +190,7 @@ function Changing({ now, children }: { now: string; children: ReactNode }) {
   const [hasChanged, setHasChanged] = useState(false);
   if (now !== first && !hasChanged) setHasChanged(true);
   return (
-    <span key={now} className={cn('flex', hasChanged && 'animate-fade-in')}>
+    <span key={now} className={cn('flex empty:hidden', hasChanged && 'animate-fade-in')}>
       {children}
     </span>
   );
@@ -218,10 +218,11 @@ function Tool({
   // A path half written may name another file, and a command's first word a program.
   const isPath = !isGrowing && !input.command && isAbsolutePath(input.title);
   return (
-    <Fold
-      icon={<Icon size={14} strokeWidth={1.8} className="shrink-0 text-icon" />}
-      name={<span className="text-ink">{toolName(name)}</span>}
-      title={
+    <TraceCollapsible
+      icon={<Icon size={14} strokeWidth={1.8} />}
+      title={toolName(name)}
+      isRunning={state === 'running'}
+      description={
         isPath ? (
           <FileLink filePath={input.title} line={patches[0]?.at ?? undefined}>
             {title}
@@ -230,7 +231,7 @@ function Tool({
           title
         )
       }
-      marks={
+      detail={
         <>
           <Changing now={`${add} ${del}`}>
             <LineStats add={add} del={del} />
@@ -267,7 +268,7 @@ function Tool({
           <Patch lines={patch.lines} />
         </div>
       ))}
-    </Fold>
+    </TraceCollapsible>
   );
 }
 
@@ -291,68 +292,21 @@ function Command({ text, tool }: { text: CutText; tool: string }) {
 function Notice({ row: { text, detail }, taskId }: { row: RowOf<'notice'>; taskId: string }) {
   if (!detail) {
     return (
-      <div className="flex flex-col items-center gap-2">
-        <p className="type-caption text-center wrap-anywhere">
+      <Marker>
+        <MarkerContent>
           <LinkedText text={text} />
-        </p>
+        </MarkerContent>
         <RemoteControlCode taskId={taskId} text={text} />
-      </div>
+      </Marker>
     );
   }
   return (
-    <Fold name={<span className="text-ink-3">{text}</span>}>
-      <div className="type-prose py-1">
+    <TraceCollapsible title={text}>
+      <div className="type-prose">
         <Markdown text={detail.text} size="prose" parts={LINKED} />
         <Cut text={detail} />
       </div>
-    </Fold>
-  );
-}
-
-/** A line that unfolds, pressed anywhere on it but a link in its `title`. Its button is named by all it says. */
-function Fold({
-  icon,
-  name,
-  title,
-  marks,
-  children,
-}: {
-  icon?: ReactNode;
-  name: ReactNode;
-  title?: ReactNode;
-  marks?: ReactNode;
-  children: ReactNode;
-}) {
-  const id = useId();
-  const [nameId, titleId, marksId] = [`${id}name`, `${id}title`, `${id}marks`];
-  return (
-    <Collapsible className="group/disclosure -mx-2">
-      <div className="stretch-host flex h-8 items-center gap-2 rounded-lg px-2 text-base transition-colors hover:bg-hover">
-        {icon}
-        <CollapsibleTrigger asChild>
-          <Button
-            variant="bare"
-            stretched
-            aria-labelledby={`${nameId} ${titleId} ${marksId}`}
-            className={cn('text-left', title === undefined ? 'min-w-0' : 'shrink-0')}
-          >
-            <span id={nameId} className="block truncate">
-              {name}
-            </span>
-          </Button>
-        </CollapsibleTrigger>
-        <span id={titleId} className="min-w-0 truncate-control text-ink-3">
-          {title}
-        </span>
-        <span id={marksId} className="ml-auto flex shrink-0 items-center gap-3">
-          {marks}
-        </span>
-        <DisclosureChevron />
-      </div>
-      <CollapsibleContent lazy fades>
-        <div className="flex flex-col gap-2 pt-1 pr-2 pb-3 pl-7.5">{children}</div>
-      </CollapsibleContent>
-    </Collapsible>
+    </TraceCollapsible>
   );
 }
 

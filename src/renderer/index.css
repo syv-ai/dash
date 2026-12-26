@@ -199,6 +199,13 @@
       translate: -2px 0;
     }
   }
+  /* `shimmer`'s pass, as slow as a skeleton's breath. */
+  --animate-shimmer: shimmer calc(var(--motion-slow) * 4) linear infinite;
+  @keyframes shimmer {
+    to {
+      background-position: 0 0;
+    }
+  }
   @keyframes skeleton {
     50% {
       opacity: 0.5;
@@ -579,6 +586,23 @@
   .animate-spin,
   .animate-pulse {
     animation: none;
+  }
+}
+/* Words that say something goes on (`Marker`, `Trace`): a lighter stretch of
+   their own ink passes over them, over and over. Under reduced motion they are
+   plain. */
+@utility shimmer {
+  @media (prefers-reduced-motion: no-preference) {
+    background: linear-gradient(
+        90deg,
+        currentColor 40%,
+        color-mix(in oklab, currentColor 35%, transparent) 50%,
+        currentColor 60%
+      )
+      100% 0 / 250% 100%;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+    animation: var(--animate-shimmer);
   }
 }
 @utility duration-quick {

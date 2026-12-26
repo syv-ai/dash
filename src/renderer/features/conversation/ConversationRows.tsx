@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import type { ConversationEntry, ConversationRow } from '@shared/conversation';
-import { MessageScrollerItem } from '@renderer/ui/primitives';
+import { Marker, MarkerContent, MessageScrollerItem } from '@renderer/ui/primitives';
 import { ConversationRowView } from './ConversationRowView';
 import { liveOf, rowOf, useLive, type LiveOutline } from './liveStore';
 
@@ -107,7 +107,13 @@ function Row({ id, row: recorded, block, day, isNew, taskId, cwd, isLive, isAwak
   if (!row) return null;
   return (
     <MessageScrollerItem messageId={id} data-row={row.kind} data-day={day} isNew={isNew}>
-      {day && <p className="type-caption pb-5 text-center">{day}</p>}
+      {day && (
+        <div className="pb-5">
+          <Marker variant="separator">
+            <MarkerContent>{day}</MarkerContent>
+          </Marker>
+        </div>
+      )}
       <ConversationRowView
         row={row}
         taskId={taskId}

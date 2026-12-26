@@ -2,7 +2,15 @@ import type { LiveAgent } from '@shared/live';
 import { runningTime } from '@shared/time';
 import { useNow } from '@renderer/platform';
 import { StatusDot } from '@renderer/ui/components';
-import { EasedHeight, Fade } from '@renderer/ui/primitives';
+import {
+  EasedHeight,
+  Fade,
+  TraceDescription,
+  TraceDetail,
+  TraceIcon,
+  TraceLine,
+  TraceTitle,
+} from '@renderer/ui/primitives';
 import { formatTokens } from '@renderer/lib';
 import { liveOf, useLive } from './liveStore';
 
@@ -42,14 +50,18 @@ function Subagent({ agent }: { agent: LiveAgent }) {
     tokens > 0 && `${formatTokens(tokens)} tokens`,
   ].filter(Boolean);
   return (
-    <li className="flex h-6.5 min-w-0 items-center gap-2">
-      <StatusDot
-        state={status === 'idle' ? 'idle' : 'work'}
-        label={STATE_WORDS[status] ?? 'Running'}
-      />
-      <span className="type-label shrink-0">{agent.name ?? agent.type}</span>
-      <span className="type-caption min-w-0 flex-1 truncate">{agent.description}</span>
-      <span className="type-caption shrink-0 tabular-nums">{facts.join(' · ')}</span>
+    <li>
+      <TraceLine>
+        <TraceIcon>
+          <StatusDot
+            state={status === 'idle' ? 'idle' : 'work'}
+            label={STATE_WORDS[status] ?? 'Running'}
+          />
+        </TraceIcon>
+        <TraceTitle isRunning={status === 'running'}>{agent.name ?? agent.type}</TraceTitle>
+        <TraceDescription>{agent.description}</TraceDescription>
+        <TraceDetail>{facts.join(' · ')}</TraceDetail>
+      </TraceLine>
     </li>
   );
 }

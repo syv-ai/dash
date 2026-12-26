@@ -1,7 +1,14 @@
 import type { ReactNode } from 'react';
 import type { Dock as DockState } from '@shared/dock';
 import { useRuntime } from '@renderer/state/runtime';
-import { Button, EasedHeight, ErrorText, Fade } from '@renderer/ui/primitives';
+import {
+  Button,
+  EasedHeight,
+  ErrorText,
+  Fade,
+  Marker,
+  MarkerContent,
+} from '@renderer/ui/primitives';
 import { StatusDot } from '@renderer/ui/components';
 import { Composer } from './Composer';
 import { reopen, switchNow, useDocks } from './dockStore';
@@ -120,11 +127,13 @@ function Now({ taskId, promptComing }: { taskId: string; promptComing: boolean }
     ? 'Claude is about to ask you something'
     : (doing ?? (thinks ? 'Thinking' : 'Working'));
   return (
-    <div className="relative flex items-center gap-2 pb-2">
-      <StatusDot state={promptComing ? 'needs' : 'work'} />
-      <Fade key={words} className="min-w-0">
-        <span className="type-caption truncate">{words}…</span>
-      </Fade>
+    <div className="relative pb-2">
+      <Marker role="status">
+        <StatusDot state={promptComing ? 'needs' : 'work'} />
+        <Fade key={words} className="min-w-0">
+          <MarkerContent isRunning={!promptComing}>{words}…</MarkerContent>
+        </Fade>
+      </Marker>
     </div>
   );
 }
