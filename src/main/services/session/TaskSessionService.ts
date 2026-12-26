@@ -331,7 +331,7 @@ function hasConversation(task: StoredTask, sessionId: string): boolean {
  */
 function refuseUnreadableConversation(taskId: string): void {
   const task = databaseService.getTask(taskId);
-  if (!task || task.totalTokens === 0 || isFreshStart(taskId)) return;
+  if (!task || task.totalTokens === 0) return;
   const conversation = taskConversation(task);
   if (conversation.exists === 'unknown') throw new ConversationUnreadableError(conversation.home);
 }
