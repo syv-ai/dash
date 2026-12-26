@@ -314,7 +314,7 @@ function copyToMake(taskId: string): { of: string; lost: boolean } | null {
 /** Whether a restart of the task has `sessionId`'s conversation to resume. Refuses when that can't be told. */
 function hasConversation(task: StoredTask, sessionId: string): boolean {
   const exists = sessionConversation(task, sessionId);
-  if (exists === 'unknown') throw new ConversationUnreadableError(task.name, homeOf(task));
+  if (exists === 'unknown') throw new ConversationUnreadableError(homeOf(task));
   return exists === 'yes';
 }
 
