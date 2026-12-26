@@ -1,18 +1,16 @@
-import * as fs from 'fs';
 import * as path from 'path';
 import {
-  sessionTranscriptPath,
+  sessionConversation,
   transcriptExists,
   claudeBillingService,
   contextUsageService,
   findClaudePath,
   findLatestSessionId,
-  latestTaskSession,
+  latestConversation,
   isClaudeVersionAtLeast,
   requireSupportedClaude,
   buildClaudeEnv,
   homeOf,
-  startHomeOf,
   jobOf,
   keyOf,
   refOf,
@@ -50,6 +48,7 @@ import {
   buildDispatchArgs,
   buildSessionSettings,
   checkExtraArgs,
+  isJobRunning,
 } from './supervisorSession';
 import { parseUntrustedAddDir, parseUntrustedRoot } from '@main/claudeContract/supervisorOutput';
 import { extraArgFlagNames, validateExtraArgs } from '@shared/extraArgs';
@@ -63,7 +62,15 @@ import { tellCopyLost } from './copyToast';
 import { syncTaskSkills } from './taskSkills';
 import { DEFAULT_ORCHESTRATOR_PROMPT, isOrchestratorTask } from '@shared/orchestrator';
 import { dropTaskInbox } from './taskInbox';
-import { owedCopy, setTaskSession } from './taskSessions';
+import {
+  ConversationUnreadableError,
+  isFreshStart,
+  owedCopy,
+  setFreshStart,
+  setTaskSession,
+  startHomeOf,
+  startsElsewhere,
+} from './taskSessions';
 import {
   isPermissionMode,
   type PermissionMode,
@@ -163,6 +170,8 @@ interface TaskSettingsSource {
   id: string;
   projectId: string;
   cwd: string;
+  /** Where its job is, or is to be. */
+  home: ClaudeHome;
   dashAccess: boolean;
   taskEnv: Record<string, string>;
   contextPrompt: string | null;
@@ -302,6 +311,13 @@ function copyToMake(taskId: string): { of: string; lost: boolean } | null {
   return of === null ? null : { of, lost: !transcriptExists(homeOf(taskId), of) };
 }
 
+/** Whether a restart of the task has `sessionId`'s conversation to resume. Refuses when that can't be told. */
+function hasConversation(task: StoredTask, sessionId: string): boolean {
+  const exists = sessionConversation(task, sessionId);
+  if (exists === 'unknown') throw new ConversationUnreadableError(task.name, homeOf(task));
+  return exists === 'yes';
+}
+
 const TRUST_POLL_MS = 500;
 
 /** Why a session was put to sleep (`session_slept.reason`, docs/telemetry.md). */
@@ -315,9 +331,8 @@ const SUBMIT_ENTER_DELAY_MS = 100;
  */
 export class TaskSessionService {
   private ports: TaskSessionPorts = NO_PORTS;
-  /** Tasks whose next dispatch starts a new conversation: restarted with no
-   *  transcript to resume (restart). Cleared by that dispatch. */
-  private readonly freshStarts = new Set<string>();
+  /** The account each start under way puts its job in, by task. */
+  private readonly startingIn = new Map<string, string>();
   /** Jobs a start keeps on another settings file, warned about once each. */
   private readonly warnedJobs = new Set<string>();
   /** Trust root per task whose last dispatch was refused as untrusted. */
@@ -478,7 +493,7 @@ export class TaskSessionService {
         },
         taskHooks: buildTaskHooks(task.id),
         attribution: sessionAttribution(),
-        preGrantProjectMcp: preGrantsProjectMcp(startHomeOf(task.id), task.cwd),
+        preGrantProjectMcp: preGrantsProjectMcp(task.home, task.cwd),
         remoteControl: remoteControlService.isWanted(task.id),
         autoCompactWindow: projectSessionConfig(task)?.autoCompactWindow,
         sessionStart: [
@@ -509,7 +524,12 @@ export class TaskSessionService {
       if (!task?.jobId) return false;
       const taskEnv = databaseService.readTaskEnv(taskId);
       if (taskEnv.unreadable.length > 0) return false;
-      this.writeSettingsFor({ ...task, cwd: task.path, taskEnv: taskEnv.env });
+      this.writeSettingsFor({
+        ...task,
+        cwd: task.path,
+        home: homeOf(task),
+        taskEnv: taskEnv.env,
+      });
       return true;
     } catch (err) {
       caught('taskSessions.refreshSettings', err, `task ${taskId}'s settings file was not written`);
@@ -711,10 +731,14 @@ export class TaskSessionService {
     // other tasks share: that one may be theirs.
     const task = { id: opts.id, path: opts.cwd, previousPath: opts.previousPath ?? null };
     if (copy) resumeSessionId = copied;
-    else if (!resumeSessionId && !this.freshStarts.has(opts.id)) {
+    else if (!resumeSessionId && !isFreshStart(opts.id)) {
       const own = databaseService.getTaskSessions(opts.id);
-      if (own.length > 0) resumeSessionId = latestTaskSession(task, own, opts.home);
-      else if (!databaseService.sharesTranscriptDir(task)) {
+      if (own.length > 0) {
+        const latest = latestConversation(task, own);
+        // Claude Code finds a conversation only in its own account.
+        const isHere = latest.exists === 'yes' && latest.home.id === opts.home.id;
+        resumeSessionId = isHere ? latest.sessionId : null;
+      } else if (!databaseService.sharesTranscriptDir(task)) {
         resumeSessionId = findLatestSessionId(opts.home, opts.cwd, opts.previousPath);
       }
     }
@@ -741,7 +765,7 @@ export class TaskSessionService {
       // The supervisor accepted the folder, so it is trusted now (trusted outside
       // Dash, or after the trust prompt).
       this.untrustedRoots.delete(opts.id);
-      this.freshStarts.delete(opts.id);
+      setFreshStart(opts.id, false);
       setTaskSession(opts.id, {
         jobId,
         // Never the copied one: it is another task's, whose tokens and turns it holds.
@@ -950,6 +974,11 @@ export class TaskSessionService {
     await untilAborted(signal, requireSupportedClaude());
     // Left by a restart that ran out of time.
     await untilAborted(signal, scratchSetAside(taskId));
+    const before = databaseService.getTask(taskId);
+    if (before && startsElsewhere(before)) {
+      await this.restartNow(taskId, { reattach: true, fresh: true, signal });
+      signal.throwIfAborted();
+    }
     const task = databaseService.getTask(taskId);
     if (!task) throw new Error(`Task not found: ${taskId}`);
     // Never a session quietly missing a secret it was given.
@@ -977,6 +1006,7 @@ export class TaskSessionService {
     activityMonitor.ensure(taskId);
     const wasShelved = databaseService.isTaskShelved(task);
 
+    this.startingIn.set(taskId, home.id);
     try {
       // Before the settings file is written: it says how the job starts.
       const existing = jobOf(task);
@@ -1020,7 +1050,14 @@ export class TaskSessionService {
         activityMonitor.unregister(taskId);
       }
       throw err;
+    } finally {
+      this.startingIn.delete(taskId);
     }
+  }
+
+  /** The tasks whose start under way puts a job in the account `homeId`: none has it on record yet. */
+  startsIn(homeId: string): string[] {
+    return [...this.startingIn].flatMap(([taskId, id]) => (id === homeId ? [taskId] : []));
   }
 
   /**
@@ -1350,6 +1387,9 @@ export class TaskSessionService {
     opts: { reattach?: boolean; fresh?: boolean; signal?: AbortSignal } = {},
   ): Promise<void> {
     const call = { signal: opts.signal };
+    const before = databaseService.getTask(taskId);
+    // Refused before anything of the session ends.
+    if (before?.jobId && before.sessionId && !opts.fresh) hasConversation(before, before.sessionId);
     // The next session reports its own inbox and mode at SessionStart, and its
     // model at its first status line: it may run another (a model change restarts).
     dropTaskInbox(taskId);
@@ -1363,7 +1403,7 @@ export class TaskSessionService {
       // No job to stop; a fresh start still mustn't resume the recorded (or
       // the folder's newest) conversation.
       if (opts.fresh) {
-        this.freshStarts.add(taskId);
+        setFreshStart(taskId, true);
         if (owedCopy(taskId)) databaseService.setForkedFrom(taskId, null);
         setTaskSession(taskId, { jobId: null, sessionId: null });
       }
@@ -1377,9 +1417,7 @@ export class TaskSessionService {
     }
     // Asked to, or a session that never took a turn: it has no transcript, and
     // `--resume` of it fails the job ("source session … not found").
-    const startsFresh =
-      opts.fresh ||
-      (sessionId && !fs.existsSync(sessionTranscriptPath({ ...task, jobId: null, sessionId })!));
+    const startsFresh = opts.fresh || (sessionId && !hasConversation(task, sessionId));
     if (startsFresh) sessionId = null;
     const forgetsCopy = opts.fresh && owedCopy(taskId) !== null;
     // Before the job goes, and its state with it.
@@ -1387,7 +1425,7 @@ export class TaskSessionService {
     await retireJob(taskId, job, call);
     opts.signal?.throwIfAborted();
     // Only now: refused above, the task goes on in the conversation it has.
-    if (startsFresh) this.freshStarts.add(taskId);
+    if (startsFresh) setFreshStart(taskId, true);
     if (forgetsCopy) databaseService.setForkedFrom(taskId, null);
     // A new conversation: the old one's context and cost no longer apply.
     if (opts.fresh) contextUsageService.unregister(taskId);
@@ -1424,6 +1462,51 @@ export class TaskSessionService {
     } catch (err) {
       if (err instanceof UntrustedWorkspaceError) return { needsTrust: err.root };
       throw err;
+    }
+  }
+
+  /**
+   * After a change of account: a session nobody has written to, in another
+   * account than the task's next start goes to, is replaced by one there if it
+   * runs. One asleep moves as it next starts, or, with `retireAsleep`, ends now.
+   * All of it is asked at its turn in the queue: a start under way may land in
+   * the old account, and a first message sent meanwhile keeps the session.
+   * `undo` runs when it fails, before a start that waits behind it asks where to go.
+   */
+  async followAccount(
+    taskId: string,
+    opts: {
+      retireAsleep?: boolean;
+      undo?: () => void;
+      tell?: (failure: RestartFailure) => void;
+    } = {},
+  ): Promise<void> {
+    const follow = async (signal: AbortSignal) => {
+      const task = databaseService.getTask(taskId);
+      if (!task || !startsElsewhere(task)) return;
+      const job = jobOf(task);
+      // Listed now: the last listing can be from before a job that has just started.
+      const isUp =
+        job !== null &&
+        !databaseService.isTaskShelved(task) &&
+        isJobRunning(await supervisorService.find(job, { signal }));
+      if (isUp) await this.startNow(taskId, {}, signal);
+      else if (opts.retireAsleep) await this.restartNow(taskId, { fresh: true, signal });
+    };
+    const followOrUndo = (signal: AbortSignal) =>
+      follow(signal).catch((err: unknown) => {
+        if (!(err instanceof UntrustedWorkspaceError)) opts.undo?.();
+        throw err;
+      });
+    try {
+      await this.tellRefusal(
+        taskId,
+        this.ops.runWithin(taskId, 'restart', followOrUndo, RESTART_START_DEADLINE_MS),
+        opts.tell,
+      );
+    } catch (err) {
+      // Asked about in the task's pane, as at any start.
+      if (!(err instanceof UntrustedWorkspaceError)) throw err;
     }
   }
 

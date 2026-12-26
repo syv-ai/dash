@@ -1,8 +1,18 @@
-import * as fs from 'fs';
 import { caught } from '@shared/caught';
 import type { StoredTask } from '@shared/types';
 import { databaseService } from '@main/db';
-import { latestTaskSession, sessionTranscriptPath, tokenStatsService } from '@main/services/claude';
+import {
+  DEFAULT_HOME,
+  accountsService,
+  appHome,
+  homeAt,
+  homeOf,
+  latestConversation,
+  sessionConversation,
+  tokenStatsService,
+  type ClaudeHome,
+} from '@main/services/claude';
+import { IpcError } from '@main/utils/errors';
 import { activityMonitor } from './ActivityMonitor';
 
 /** Each pair recorded this run and the transcript path it has, so a hook per turn costs no write. */
@@ -39,21 +49,76 @@ export function owedCopy(taskId: string): string | null {
   const from = databaseService.getOwedCopy(taskId);
   const task = from ? databaseService.getTask(taskId) : undefined;
   if (!task) return null;
-  if (!latestTaskSession(task, databaseService.getTaskSessions(taskId))) return from;
+  if (latestConversation(task, databaseService.getTaskSessions(taskId)).exists !== 'yes')
+    return from;
   databaseService.settleCopy(taskId);
   return null;
 }
 
+/** Tasks whose next dispatch starts a new conversation, whatever sessions are recorded. */
+const freshStarts = new Set<string>();
+
+/** Have the task's next start begin a new conversation, or, once one has, no longer. */
+export function setFreshStart(taskId: string, isFresh: boolean): void {
+  if (isFresh) freshStarts.add(taskId);
+  else freshStarts.delete(taskId);
+}
+
+export const isFreshStart = (taskId: string): boolean => freshStarts.has(taskId);
+
+/** Whether a task has a conversation, and the account it is in; `unknown` while that one's folder can't be read. */
+export type TaskConversation = { exists: 'yes' | 'unknown'; home: ClaudeHome } | { exists: 'no' };
+
 /**
- * Whether the task has a conversation to lose: one it was to start as a copy
- * of, a turn under way, or a transcript, which comes with a session's first
- * message. A session nobody has written to is none.
+ * The conversation the task has to lose: one it was to start as a copy of, a
+ * turn under way, or its session's transcript; without a session, the newest of
+ * those recorded, unless a fresh start was asked for. A session nobody has
+ * written to is none.
  */
-export function hasConversation(task: StoredTask): boolean {
-  if (owedCopy(task.id) !== null) return true;
-  if (activityMonitor.isTurnRunning(task.id)) return true;
-  const transcript = sessionTranscriptPath(task);
-  return transcript !== null && fs.existsSync(transcript);
+export function taskConversation(task: StoredTask): TaskConversation {
+  const home = homeOf(task);
+  if (owedCopy(task.id) !== null || activityMonitor.isTurnRunning(task.id)) {
+    return { exists: 'yes', home };
+  }
+  if (task.jobId || task.sessionId) {
+    const exists = sessionConversation(task);
+    return exists === 'no' ? { exists } : { exists, home };
+  }
+  if (isFreshStart(task.id)) return { exists: 'no' };
+  return latestConversation(task, databaseService.getTaskSessions(task.id));
+}
+
+/**
+ * Where the task's next start goes: to its conversation if it has one, as Dash
+ * moves none between accounts, else where the levels say. Where its job is now
+ * is `homeOf`'s to say; between them these two answer for every account a task
+ * is shown on, held to or started in.
+ */
+export function startHomeOf(taskOrId: string | StoredTask): ClaudeHome {
+  if (accountsService.isOnlyDefault()) return DEFAULT_HOME;
+  const task = typeof taskOrId === 'string' ? databaseService.getTask(taskOrId) : taskOrId;
+  if (!task) return appHome();
+  const conversation = taskConversation(task);
+  if (conversation.exists !== 'no') return conversation.home;
+  return homeAt({ scope: 'task', id: task.id });
+}
+
+/** Whether the task has a session its next start leaves behind: one nobody wrote to, in another account. */
+export const startsElsewhere = (task: StoredTask): boolean =>
+  task.sessionHome !== null && startHomeOf(task).id !== homeOf(task).id;
+
+/** What would end the task's session is refused: whether it has a conversation can't be told. */
+export class ConversationUnreadableError extends IpcError {
+  constructor(taskName: string, home: ClaudeHome) {
+    const folder = accountsService.isOnlyDefault()
+      ? "Claude Code's folder"
+      : `the folder of the account ${accountsService.nameOf(home.id)}`;
+    super(
+      `Dash can't read ${folder} now, so "${taskName}" stays as it is. Its conversation is safe there: try again once the folder is back.`,
+      'UNAVAILABLE',
+    );
+    this.name = 'ConversationUnreadableError';
+  }
 }
 
 /**
