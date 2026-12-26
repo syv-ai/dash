@@ -93,7 +93,7 @@ function assertMayMove(task: StoredTask, onto?: string): void {
   const conversation = taskConversation(task);
   if (conversation.exists === 'no' || conversation.home.id === onto) return;
   if (conversation.exists === 'unknown') {
-    throw new ConversationUnreadableError(task.name, conversation.home);
+    throw new ConversationUnreadableError(conversation.home);
   }
   throw new IpcError(
     `"${task.name}" has a conversation on the account ${accountsService.nameOf(conversation.home.id)}, and it stays there.`,
