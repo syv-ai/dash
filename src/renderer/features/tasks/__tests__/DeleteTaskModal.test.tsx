@@ -29,5 +29,7 @@ it('says beside its box how many of the tasks under it are protected', () => {
   };
   expect(show(task('a'), task('b'))).toMatch(/2 tasks under it.*or they move out/);
   expect(show(task('a'), task('b'))).not.toContain('protected');
-  expect(show(task('a'), task('b', { protected: true }))).toContain('1 of them protected');
+  expect(show(task('a'), task('b', { protected: true }))).toMatch(
+    /under it\s*\(1 of them protected\) or they move out/,
+  );
 });

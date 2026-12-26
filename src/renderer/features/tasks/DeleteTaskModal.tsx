@@ -54,12 +54,11 @@ export function DeleteTaskModal({ task, onClose, onConfirm }: DeleteTaskModalPro
       });
   }
 
+  const protectedUnder = protectedLabel(under);
   if (under.length > 0)
     options.push({
       label: `Archive ${underLabel(under.length)}`,
-      note: [protectedLabel(under), under.length === 1 ? 'or it moves out' : 'or they move out']
-        .filter(Boolean)
-        .join('; '),
+      note: `${protectedUnder && `(${protectedUnder}) `}${under.length === 1 ? 'or it moves out' : 'or they move out'}`,
       checked: choices.archiveUnder,
       onCheckedChange: set('archiveUnder'),
     });
