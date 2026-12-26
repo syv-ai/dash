@@ -2,6 +2,8 @@ export { resolveEditorPath, resolveInsideCwd, resolveTargetReal } from './editor
 export { outsideRoots } from './editorRoots';
 export { locateFile } from './locateFile';
 export { readPreviewImages } from './previewImages';
+export { htmlPages } from './HtmlPages';
+export { pageGuard } from './PageGuard';
 export { availableIdes, openInEditor, openInIde } from './externalEditor';
 export {
   blameFile,

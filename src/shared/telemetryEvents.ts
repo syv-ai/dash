@@ -14,6 +14,7 @@ const provider = z.enum(['github', 'ado'] satisfies PrProvider[]);
  */
 export const RENDERER_EVENTS = {
   file_opened: z.strictObject({}),
+  html_scripts_answered: z.strictObject({ answer: z.enum(['file', 'always', 'not_now']) }),
   project_switched: z.strictObject({}),
   terminal_drawer_opened: z.strictObject({}),
   task_finder_opened: z.strictObject({}),

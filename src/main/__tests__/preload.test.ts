@@ -31,11 +31,27 @@ const api = () =>
 const renderer = () =>
   ipc.current as unknown as Record<'invoke' | 'send', ReturnType<typeof vi.fn>>;
 
-describe('preload listen', () => {
-  beforeAll(async () => {
-    await import('../preload');
-  });
+const page = new EventTarget();
 
+beforeAll(async () => {
+  vi.stubGlobal('window', page);
+  await import('../preload');
+});
+
+describe('messages to the window', () => {
+  it("lets its own through, and stops another window's before any listener of the page's", () => {
+    const heard = vi.fn();
+    page.addEventListener('message', heard, true);
+    const from = (source: unknown) => Object.assign(new Event('message'), { source });
+    page.dispatchEvent(from({}));
+    page.dispatchEvent(from(null));
+    expect(heard).not.toHaveBeenCalled();
+    page.dispatchEvent(from(page));
+    expect(heard).toHaveBeenCalledOnce();
+  });
+});
+
+describe('preload listen', () => {
   it('forwards the payload without the IPC event, and unsubscribes', () => {
     const cb = vi.fn();
     const off = api().on('task:changed', cb);

@@ -100,6 +100,8 @@ export interface MainEvents {
   'git:statusChanged': { id: string };
   /** A file or folder under a watched `cwd` came, went or was renamed. */
   'editor:treeChanged': { cwd: string };
+  /** Dash stopped answering while these pages ran their scripts, so main ended them (`PageGuard`): each file version as `editor:servePage` named it. */
+  'editor:pagesStopped': { versions: string[] };
   /** A task's diff comments changed outside the editor (agent drafts, a submit). */
   'diffComments:changed': { taskId: string };
   /** The PRs linked to a task changed: one its session opened, or one linked or unlinked. */
