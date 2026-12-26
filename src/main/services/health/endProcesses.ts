@@ -113,15 +113,24 @@ async function endTargets({ rows, targets, sessionPid, ownershipOf }: Ending): P
     sessionPid,
   );
   // An app's own by both listings: once it has quit, what it had started stands alone.
-  const spared = descend(childIndex(grace.rows), [
+  const childrenNow = childIndex(grace.rows);
+  const appsNow = sessionPid === null ? topApps(grace.rows, stubborn) : [];
+  const spared = descend(childrenNow, [
     ...grace.left.filter((r) => inApp(r.pid)).map((r) => r.pid),
-    ...(sessionPid === null ? topApps(grace.rows, stubborn) : []),
+    ...appsNow,
   ]);
   const running = new Set(grace.left.map((r) => r.pid));
   const quit = apps.filter((pid) => !running.has(pid));
-  // What an app that has quit left behind is asked too, now that nothing of the person's needs it.
+  const underAppsNow = descend(
+    childrenNow,
+    appsNow.flatMap((pid) => childrenNow.get(pid) ?? []),
+  );
+  // What an app that has quit left behind is asked too, but for what another app under it holds.
   const orphaned = grace.left.filter(
-    (r) => stubborn.has(r.pid) && quit.some((app) => held.get(app)?.has(r.pid)),
+    (r) =>
+      stubborn.has(r.pid) &&
+      !underAppsNow.has(r.pid) &&
+      quit.some((app) => held.get(app)?.has(r.pid)),
   );
   signalAll(orphaned, 'SIGTERM');
   const killed = childrenFirst(grace.rows, stubborn).filter((r) => !spared.has(r.pid));
