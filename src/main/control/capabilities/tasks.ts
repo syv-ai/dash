@@ -110,8 +110,8 @@ export interface TaskCapabilityDeps {
     opts?: { fresh?: boolean; prompt?: string },
   ): Promise<{ jobId: string } | { needsTrust: string }>;
   startSession(id: string): Promise<{ jobId: string } | { needsTrust: string }>;
-  /** `claude logs <jobId>`: the raw repaint stream. */
-  readLogs(jobId: string): Promise<string>;
+  /** `claude logs` of the job of a task that has one: the raw repaint stream. */
+  readLogs(task: StoredTask): Promise<string>;
   openTask(task: Task): void;
   /** `gh issue view` in the project folder; throws with gh's reason. */
   getGithubIssue(projectPath: string, issueNumber: number): Promise<LinkedGithubIssue>;
@@ -1081,7 +1081,7 @@ export function registerTaskCapabilities(registry: Registry, deps: TaskCapabilit
       handler: async (_ctx, input) => {
         const task = taskOrThrow(input.taskId);
         if (!task.jobId) throw new ControlError(409, `${task.name} has no session yet`);
-        const bytes = await deps.readLogs(task.jobId);
+        const bytes = await deps.readLogs(task);
         const mirror = deps.createMirror(OUTPUT_COLS, OUTPUT_ROWS);
         try {
           mirror.write(bytes);

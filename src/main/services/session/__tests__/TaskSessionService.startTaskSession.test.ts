@@ -199,7 +199,8 @@ function seed(over: Partial<Task> = {}): Task {
 }
 
 /** The job ids a supervisor verb was called with (its CLI-call options aside). */
-const jobsOf = (fn: { mock: { calls: unknown[][] } }) => fn.mock.calls.map((c) => c[0]);
+const jobsOf = (fn: { mock: { calls: unknown[][] } }) =>
+  fn.mock.calls.map(([job]) => (job as { id: string }).id);
 
 beforeEach(() => {
   fresh();

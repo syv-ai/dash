@@ -176,7 +176,7 @@ import { PtyRegistry } from '../PtyRegistry';
 
 import { activityMonitor } from '../ActivityMonitor';
 import { remoteControlService } from '../RemoteControlService';
-import { contextUsageService } from '@main/services/claude';
+import { contextUsageService, DEFAULT_HOME } from '@main/services/claude';
 
 const PORTS = { sessionAccess: () => null, taskListChanged: () => {} };
 const loadPty = () =>
@@ -195,7 +195,8 @@ function procs(): FakeProc[] {
 }
 
 /** The job ids a supervisor verb was called with (its CLI-call options aside). */
-const jobsOf = (fn: { mock: { calls: unknown[][] } }) => fn.mock.calls.map((c) => c[0]);
+const jobsOf = (fn: { mock: { calls: unknown[][] } }) =>
+  fn.mock.calls.map(([job]) => (job as { id: string }).id);
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -303,7 +304,12 @@ describe('Escape or Ctrl+C typed into the agent pane', () => {
   });
 
   it("Escape in a shell, or in a session that is no task's, leaves the task alone", async () => {
-    await service.attachForeign({ jobId: 'j9', cwd: '/wt/t1', cols: 80, rows: 24 });
+    await service.attachForeign({
+      job: { home: DEFAULT_HOME, id: 'j9' },
+      cwd: '/wt/t1',
+      cols: 80,
+      rows: 24,
+    });
     ptys.spawn({
       id: 'shell:t1',
       kind: 'shell',
@@ -888,7 +894,12 @@ describe('a session lifecycle op during a session start', () => {
   });
 
   it("a kill while a foreign session's attach starts spawns no client", async () => {
-    const start = service.attachForeign({ jobId: 'j9', cwd: '/x', cols: 80, rows: 24 });
+    const start = service.attachForeign({
+      job: { home: DEFAULT_HOME, id: 'j9' },
+      cwd: '/x',
+      cols: 80,
+      rows: 24,
+    });
     const refused = expect(start).rejects.toMatchObject({ code: 'CANCELLED' });
     void ptys.kill('session:j9');
     await refused;

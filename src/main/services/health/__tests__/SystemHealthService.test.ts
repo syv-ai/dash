@@ -53,6 +53,9 @@ const supervisor = vi.hoisted(() => ({
   last: [] as object[],
   now: [] as object[] | null,
 }));
+const inDefaultHome = vi.hoisted(
+  () => (rows: object[]) => rows.map((row) => ({ home: null, ...row })),
+);
 /** When a process of that age in `listing.ps` started. */
 const startOf = (age: string): number => {
   const [seconds = 0, minutes = 0, hours = 0] = age.split(':').map(Number).reverse();
@@ -138,16 +141,16 @@ vi.mock('@main/services/session', () => ({
   isJobRunning: (row?: { pid?: number; state?: string }) =>
     row?.pid !== undefined && row.state !== 'stopped',
   supervisorService: {
-    getSessions: () => (supervisor.listed ? supervisor.last : []),
+    getSessions: () => (supervisor.listed ? inDefaultHome(supervisor.last) : []),
     hasListed: () => supervisor.listed,
-    mayRun: (jobId?: string) =>
+    mayRun: (job: { id: string } | null) =>
       !supervisor.listed ||
       (supervisor.last as Array<{ id: string; state?: string }>).some(
-        (r) => r.id === jobId && r.state !== 'stopped',
+        (r) => r.id === job?.id && r.state !== 'stopped',
       ),
     listAll: async () => {
       if (!supervisor.now) throw new Error('claude timed out');
-      return supervisor.now;
+      return inDefaultHome(supervisor.now);
     },
   },
 }));

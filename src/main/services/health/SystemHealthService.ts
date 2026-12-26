@@ -34,10 +34,11 @@ import {
   type TaskLabel,
   type TaskMemory,
 } from '@shared/systemHealth';
-import type { SupervisorSession } from '@shared/supervisor';
+import { sessionsByJob, type SupervisorSession } from '@shared/supervisor';
 import { claudeVersionFor } from '@main/claudeContract/claudeVersions';
 import { reportDrift } from '@main/claudeContract/driftReporter';
 import { databaseService } from '@main/db';
+import { jobKeyOf, jobOf } from '@main/services/claude';
 import { isJobRunning, supervisorService } from '@main/services/session';
 import { telemetryService } from '@main/services/telemetry';
 import { ageBucket, countBucket, memoryBucket } from '@shared/telemetryBuckets';
@@ -366,7 +367,7 @@ function stateOf(taskId: string): 'running' | 'asleep' | 'archived' | 'deleted' 
   const { name, archived } = labelOf(taskId);
   if (name === null) return 'deleted';
   if (archived) return 'archived';
-  return supervisorService.mayRun(databaseService.getTask(taskId)?.jobId) ? 'running' : 'asleep';
+  return supervisorService.mayRun(jobOf(databaseService.getTask(taskId))) ? 'running' : 'asleep';
 }
 
 /** Ends what the person pressed Stop on, or throws with what is in the way. */
@@ -671,7 +672,7 @@ class SystemHealthServiceImpl {
         return await this.listSessions();
       } catch (err) {
         // Of a task that was asleep there is nothing to tell.
-        if (supervisorService.mayRun(databaseService.getTask(taskId)?.jobId)) throw err;
+        if (supervisorService.mayRun(jobOf(databaseService.getTask(taskId)))) throw err;
         return [];
       }
     });
@@ -786,10 +787,11 @@ class SystemHealthServiceImpl {
     ownershipOf: (rows: readonly ProcRow[]) => ProcessOwnership;
     owned: TaskOwned;
   } | null> {
-    const jobId = databaseService.getTask(taskId)?.jobId;
-    if (!jobId) return null;
+    const task = databaseService.getTask(taskId);
+    const key = task && jobKeyOf(task);
+    if (!key) return null;
     const listed = await list();
-    const session = listed.find((r) => r.id === jobId);
+    const session = sessionsByJob(listed).get(key);
     if (session?.pid === undefined || !isJobRunning(session)) return null;
     const { pid } = session;
     const rows = await listProcessesToSignal();
@@ -985,15 +987,11 @@ class SystemHealthServiceImpl {
 
   /** Every task's session that has a process, by the supervisor's listing. */
   private liveSessions(listed: readonly SupervisorSession[]): Measurement['sessions'] {
-    const byJob = new Map<string, { pid: number; startedAt: number }>();
-    for (const s of listed) {
-      if (s.id && s.pid !== undefined && isJobRunning(s))
-        byJob.set(s.id, { pid: s.pid, startedAt: s.startedAt });
-    }
+    const byJob = sessionsByJob(listed);
     const sessions: Measurement['sessions'] = [];
     for (const task of databaseService.getTasksWithSessions()) {
-      const job = task.jobId ? byJob.get(task.jobId) : undefined;
-      if (job === undefined || task.shelved) continue;
+      const job = byJob.get(jobKeyOf(task)!);
+      if (job?.pid === undefined || !isJobRunning(job) || task.shelved) continue;
       sessions.push({ taskId: task.id, name: task.name, pid: job.pid, startedAt: job.startedAt });
     }
     return sessions;

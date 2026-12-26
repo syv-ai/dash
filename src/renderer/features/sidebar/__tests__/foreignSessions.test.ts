@@ -14,6 +14,7 @@ const task = (over: Partial<Task>): Task =>
     ...over,
   }) as Task;
 const row = (over: Partial<SupervisorSession>): SupervisorSession => ({
+  home: null,
   cwd: '/repo',
   kind: 'background',
   startedAt: 0,
@@ -51,6 +52,15 @@ describe('foreignSessionsFor', () => {
       row({ id: 'gggggggg', cwd: '/repo/.claude/worktrees/other' }),
     ];
     expect(foreignSessionsFor(project, rows, owned).map((r) => r.id)).toEqual(['gggggggg']);
+  });
+
+  it("keeps another home's job that has the id of a task's", () => {
+    const owned = taskOwnership([task({ jobId: 'aaaaaaaa' })]);
+    const rows = [
+      row({ id: 'aaaaaaaa', cwd: '/repo' }),
+      row({ id: 'aaaaaaaa', cwd: '/repo', home: '/srv/second' }),
+    ];
+    expect(foreignSessionsFor(project, rows, owned).map((r) => r.home)).toEqual(['/srv/second']);
   });
 
   it("also treats a task's pre-migration path as owned", () => {

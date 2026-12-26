@@ -30,6 +30,7 @@ import {
   contextUsageService,
   messageAddress,
   homeOfProject,
+  jobOf,
   liveSessions,
   sessionTranscriptPath,
   listAgents,
@@ -249,7 +250,7 @@ export function taskDeps(): TaskCapabilityDeps {
       listAgents(homeOfProject(project.id), project.path, pluginDirs),
     restartSession: (taskId, opts) => taskSessionService.restartAndStart(taskId, opts),
     startSession: (id) => taskSessionService.start(id),
-    readLogs: (jobId) => supervisorService.logs(jobId),
+    readLogs: (task) => supervisorService.logs(jobOf(task)!),
     openTask: (task) => {
       // Reload the project's list first, so a task nobody opened yet is there.
       taskEvents.emitChanged(task.projectId);

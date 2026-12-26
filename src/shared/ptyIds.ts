@@ -1,16 +1,18 @@
+import { jobKey, type JobRef } from './supervisor';
+
 /**
  * PTY ids, the one place either process builds or reads one. A task's agent
  * PTY is the task id itself; every other kind leads with its name:
  * `shell:<taskId>[:<tab>]`, `service:<taskId>:<slug>[:logs]`
- * `session:<jobId>` (an attach client for a session that belongs to no task)
- * and `scaffold:<sessionId>` (a New Project generator). Task ids, slugs and
- * tabs hold no colon.
+ * `session:<jobId>[:<home>]` (an attach client for a session that belongs to no task, in Dash's own home without one)
+ * and `scaffold:<sessionId>` (a New Project generator). Task ids, slugs,
+ * tabs and job ids hold no colon.
  */
 export type PtyId =
   | { kind: 'agent'; taskId: string }
   | { kind: 'shell'; taskId: string; tab?: string }
   | { kind: 'service'; taskId: string; slug: string; logs: boolean }
-  | { kind: 'session'; jobId: string }
+  | ({ kind: 'session' } & JobRef)
   | { kind: 'scaffold'; sessionId: string };
 
 /** A task's drawer shell: the first is `shell:<taskId>`, a tab added beside it `shell:<taskId>:<tab>`. */
@@ -22,7 +24,7 @@ export const servicePtyId = (taskId: string, slug: string, logs = false): string
   `service:${taskId}:${slug}${logs ? ':logs' : ''}`;
 
 /** The attach client for a supervisor session that belongs to no task. */
-export const sessionPtyId = (jobId: string): string => `session:${jobId}`;
+export const sessionPtyId = (job: JobRef): string => `session:${jobKey(job)}`;
 
 /** A New Project generator's terminal, for the wizard session that runs it. */
 export const scaffoldPtyId = (sessionId: string): string => `scaffold:${sessionId}`;
@@ -38,7 +40,8 @@ export function parsePtyId(id: string): PtyId {
     case 'service':
       return { kind: 'service', taskId: a, slug: b, logs: c === 'logs' };
     case 'session':
-      return { kind: 'session', jobId: id.slice(colon + 1) };
+      // The home is a path: on Windows it holds a colon of its own.
+      return { kind: 'session', jobId: a, home: b ? id.slice(colon + a.length + 2) : null };
     case 'scaffold':
       return { kind: 'scaffold', sessionId: id.slice(colon + 1) };
     default:

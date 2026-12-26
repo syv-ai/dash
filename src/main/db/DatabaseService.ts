@@ -898,13 +898,6 @@ export class DatabaseService {
       }));
   }
 
-  /** Task whose recorded job id matches, if any. */
-  getTaskByJobId(jobId: string): StoredTask | undefined {
-    const db = this.db();
-    const row = db.select().from(tasks).where(eq(tasks.jobId, jobId)).get();
-    return row ? mapTask(row, this.unreadableEnv) : undefined;
-  }
-
   /**
    * Store what a read of the task's transcripts gave, by session, and return
    * the task's new total; null when the task is gone. A session `reads` leaves

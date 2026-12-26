@@ -343,8 +343,8 @@ describe('DatabaseService tasks: the supervisor job', () => {
   it('records the job, stops it, and clears the stop with the next one', () => {
     const t = database.saveTask({ ...base, name: 'a' });
     database.setTaskSession(t.id, { jobId: 'j1', sessionId: 's1' });
-    expect(database.getTaskByJobId('j1')).toMatchObject({
-      id: t.id,
+    expect(database.getTask(t.id)).toMatchObject({
+      jobId: 'j1',
       sessionId: 's1',
       sessionStoppedAt: null,
     });
@@ -352,7 +352,6 @@ describe('DatabaseService tasks: the supervisor job', () => {
     expect(database.getTask(t.id)?.sessionStoppedAt).toEqual(expect.any(String));
     database.setTaskSession(t.id, { jobId: 'j2', sessionId: 's1' });
     expect(database.getTask(t.id)).toMatchObject({ jobId: 'j2', sessionStoppedAt: null });
-    expect(database.getTaskByJobId('j1')).toBeUndefined();
   });
 
   it('lists the tasks with a job, shelved when they or their project are archived, with their settings generation', () => {

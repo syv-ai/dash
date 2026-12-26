@@ -1004,7 +1004,7 @@ describe('tasks.output', () => {
     expect(await registry.call(orch, 'tasks.output', { taskId: 'child', lines: 2 })).toEqual({
       text: 'two\nthree',
     });
-    expect(deps.readLogs).toHaveBeenCalledWith('job-c');
+    expect(deps.readLogs).toHaveBeenCalledWith(expect.objectContaining({ jobId: 'job-c' }));
     expect(mirror.write).toHaveBeenCalledWith('\x1b[2J\x1b[Hone');
     expect(mirror.toPlainText).toHaveBeenCalledWith(2);
     expect(mirror.dispose).toHaveBeenCalled();

@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { MoreHorizontal, Plug, Square, Trash2, Import } from 'lucide-react';
 import type { Project } from '@shared/types';
-import type { SupervisorSession } from '@shared/supervisor';
+import { jobKey, type SupervisorSession } from '@shared/supervisor';
 import { selectAllTasks, useProjects } from '@renderer/state/projects';
 import { useShallow } from 'zustand/react/shallow';
 import { age } from '@shared/time';
@@ -42,7 +42,7 @@ function sessionState(s: SupervisorSession): AgentState {
 export function ForeignSessionsSection({ project }: { project: Project }) {
   const [open, setOpen] = useState(false);
   const [attachRow, setAttachRow] = useState<SupervisorSession | null>(null);
-  const [busyId, setBusyId] = useState<string | null>(null);
+  const [busyKey, setBusyKey] = useState<string | null>(null);
   const sessions = useSessions((s) => s.sessions);
   const stopSession = useSessions((s) => s.stop);
   const removeSession = useSessions((s) => s.remove);
@@ -53,12 +53,12 @@ export function ForeignSessionsSection({ project }: { project: Project }) {
   const rows = foreignSessionsFor(project, sessions, owned);
   if (rows.length === 0) return null;
 
-  const run = async (jobId: string, fn: () => Promise<unknown>) => {
-    setBusyId(jobId);
+  const run = async (key: string, fn: () => Promise<unknown>) => {
+    setBusyKey(key);
     try {
       await fn();
     } finally {
-      setBusyId(null);
+      setBusyKey(null);
     }
   };
 
@@ -67,9 +67,10 @@ export function ForeignSessionsSection({ project }: { project: Project }) {
       <Disclosure label={`Other sessions (${rows.length})`} open={open} onOpenChange={setOpen}>
         {rows.map((row) => {
           const dot = sessionDot(row);
-          const key = row.id ?? row.sessionId ?? `${row.cwd}:${row.startedAt}`;
+          const job = row.id ? { home: row.home, jobId: row.id } : null;
+          const key = job ? jobKey(job) : (row.sessionId ?? `${row.cwd}:${row.startedAt}`);
           const label = row.name || basename(row.cwd) || 'session';
-          const isBusy = busyId === row.id;
+          const isBusy = busyKey === key;
           const meta = `${row.id ? row.id : 'interactive'}${
             row.startedAt ? ` · ${age(row.startedAt, Date.now())}` : ''
           }`;
@@ -83,7 +84,7 @@ export function ForeignSessionsSection({ project }: { project: Project }) {
                 trailing={
                   <>
                     <span className="text-xs group-hover/foreign:hidden">{meta}</span>
-                    {row.id && (
+                    {job && (
                       <span className="hidden items-center gap-0.5 group-hover/foreign:flex">
                         <IconButton
                           size="sm"
@@ -102,8 +103,8 @@ export function ForeignSessionsSection({ project }: { project: Project }) {
                           <DropdownMenuContent align="end">
                             <DropdownMenuItem
                               onSelect={() =>
-                                void run(row.id!, async () => {
-                                  const task = await adoptSession(project.id, row.id!);
+                                void run(key, async () => {
+                                  const task = await adoptSession(project.id, job);
                                   if (task) selectTask(project.id, task.id);
                                 })
                               }
@@ -112,14 +113,14 @@ export function ForeignSessionsSection({ project }: { project: Project }) {
                               Adopt as task
                             </DropdownMenuItem>
                             <DropdownMenuItem
-                              onSelect={() => void run(row.id!, () => stopSession(row.id!))}
+                              onSelect={() => void run(key, () => stopSession(job))}
                             >
                               <Square size={13} strokeWidth={1.8} />
                               Stop
                             </DropdownMenuItem>
                             <DropdownMenuItem
                               variant="destructive"
-                              onSelect={() => void run(row.id!, () => removeSession(row.id!))}
+                              onSelect={() => void run(key, () => removeSession(job))}
                             >
                               <Trash2 size={13} strokeWidth={1.8} />
                               Remove

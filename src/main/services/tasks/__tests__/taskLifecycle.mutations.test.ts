@@ -16,7 +16,7 @@ const m = vi.hoisted(() => ({
   sessionProcesses: vi.fn(async (_id: string): Promise<object> => ({ processes: [], apart: [] })),
   endSurvivors: vi.fn(async (_started: object): Promise<LeftBehind | null> => null),
   toast: vi.fn(),
-  mayRun: vi.fn((_jobId: string | null | undefined) => false),
+  mayRun: vi.fn((_job: { id: string } | null) => false),
   killPtyAwait: vi.fn(async (_id: string) => {}),
   gitDirs: vi.fn((_dir: string): { gitDir: string; commonDir: string } | null => null),
   getBranch: vi.fn(async (_dir: string): Promise<string | null> => null),
@@ -213,7 +213,7 @@ describe('archiveProject and restoreProject', () => {
     m.sessionProcesses.mockResolvedValue(null as never);
     for (const mayRun of [true, false]) {
       m.toast.mockClear();
-      m.mayRun.mockImplementationOnce((jobId) => jobId === 'j1' && mayRun);
+      m.mayRun.mockImplementationOnce((job) => job?.id === 'j1' && mayRun);
       m.stopTaskSession.mockRejectedValueOnce(new Error('no answer'));
       await archiveProject('p1');
       await flush();
@@ -270,13 +270,14 @@ describe('archiveProject and restoreProject', () => {
 });
 
 describe('adoptSession', () => {
-  const session = { id: 'job-1', cwd: '/repo/wt', name: 'spike', sessionId: 's1' };
+  const job = { home: null, jobId: 'job-1' };
+  const session = { home: null, id: 'job-1', cwd: '/repo/wt', name: 'spike', sessionId: 's1' };
 
   it('makes the session a task at its cwd, on its branch, and announces it', async () => {
     m.sessions = [session];
     m.gitDirs.mockReturnValue({ gitDir: '/repo/.git/worktrees/wt', commonDir: '/repo/.git' });
     m.getBranch.mockResolvedValue('spike-branch');
-    const task = await adoptSession('p1', 'job-1');
+    const task = await adoptSession('p1', job);
     expect(task).toMatchObject({
       projectId: 'p1',
       name: 'spike',
@@ -295,17 +296,27 @@ describe('adoptSession', () => {
 
   it('adopts a session in a plain folder in place, with no branch', async () => {
     m.sessions = [{ ...session, name: '' }];
-    const task = await adoptSession('p1', 'job-1');
+    const task = await adoptSession('p1', job);
     expect(task).toMatchObject({ name: 'session job-1', branch: '', useWorktree: false });
     expect(m.getBranch).not.toHaveBeenCalled();
   });
 
   it('refuses a session no longer listed, or one a task already owns', async () => {
-    await expect(adoptSession('p1', 'job-1')).rejects.toMatchObject({ code: 'NOT_FOUND' });
+    await expect(adoptSession('p1', job)).rejects.toMatchObject({ code: 'NOT_FOUND' });
     m.sessions = [session];
-    await adoptSession('p1', 'job-1');
-    await expect(adoptSession('p1', 'job-1')).rejects.toMatchObject({ code: 'VALIDATION' });
+    await adoptSession('p1', job);
+    await expect(adoptSession('p1', job)).rejects.toMatchObject({ code: 'VALIDATION' });
     expect(databaseService.getTasks('p1')).toHaveLength(1);
+  });
+
+  it('takes a job of another home for another job, whatever its id', async () => {
+    m.sessions = [session];
+    await adoptSession('p1', job);
+    const second = { ...session, home: '/srv/second', cwd: '/repo/other' };
+    m.sessions = [session, second];
+    const task = await adoptSession('p1', { ...job, home: '/srv/second' });
+    expect(task.path).toBe('/repo/other');
+    expect(m.killPtyAwait).toHaveBeenLastCalledWith('session:job-1:/srv/second');
   });
 
   it("refuses a session into the orchestrator's project, which holds only the orchestrator", async () => {
@@ -313,7 +324,7 @@ describe('adoptSession', () => {
       .prepare(`INSERT INTO projects (id, name, path) VALUES (?, 'Orchestrator', '/data')`)
       .run(ORCHESTRATOR_PROJECT_ID);
     m.sessions = [session];
-    await expect(adoptSession(ORCHESTRATOR_PROJECT_ID, 'job-1')).rejects.toThrow(
+    await expect(adoptSession(ORCHESTRATOR_PROJECT_ID, job)).rejects.toThrow(
       "Dash's orchestrator's project holds only the orchestrator",
     );
     expect(databaseService.getTasks(ORCHESTRATOR_PROJECT_ID)).toEqual([]);

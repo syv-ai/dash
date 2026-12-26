@@ -20,7 +20,11 @@ vi.mock('@main/db', () => ({
 vi.mock('@main/services/claude', () => ({
   findClaudePath: async () => path.join(m.root, 'claude'),
   detectClaudeCli: async () => ({ version: '2.1.333' }),
-  homeOf: () => ({ jobsDir: () => path.join(m.root, 'jobs') }),
+  jobOf: (task: { jobId: string }) => ({
+    home: { jobsDir: () => path.join(m.root, 'jobs') },
+    id: task.jobId,
+  }),
+  jobKeyOf: (task: { jobId: string }) => task.jobId,
 }));
 vi.mock('@main/services/session', async () => ({
   ...(await vi.importActual('@main/services/session/restartToast')),
@@ -30,7 +34,7 @@ vi.mock('@main/services/session', async () => ({
     on: vi.fn(),
     removeListener: vi.fn(),
     // No such process: the version comes from the job's state.json.
-    getSessions: () => ['t1', 't2'].map((id) => ({ id: `job-${id}`, pid: 2 ** 30 })),
+    getSessions: () => ['t1', 't2'].map((id) => ({ home: null, id: `job-${id}`, pid: 2 ** 30 })),
   },
   taskSessionService: {
     restartAndStart: async (taskId: string, opts: { tell: (failure: RestartFailure) => void }) => {

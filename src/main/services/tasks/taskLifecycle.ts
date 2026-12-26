@@ -34,12 +34,13 @@ import {
 import { telemetryService } from '@main/services/telemetry';
 import { forgetPortsTask, portsConfigWatcher, setupTaskPorts } from '@main/services/ports';
 import { loadWorkspaceConfig } from '@main/services/projects';
-import { scratchpadWatcher, sessionTranscriptPath } from '@main/services/claude';
+import { jobKeyOf, jobOf, scratchpadWatcher, sessionTranscriptPath } from '@main/services/claude';
 import { systemHealthService, type StartedProcesses } from '@main/services/health';
 import type { WorkspaceTaskDefaults } from '@shared/workspaceConfig';
 import { normalizeAddDirs } from '@shared/addDirs';
 import { launchOptionsProblem } from '@shared/launchOptions';
 import { sessionPtyId } from '@shared/ptyIds';
+import { jobKey, sessionsByJob, type JobRef } from '@shared/supervisor';
 import { isOrchestratorProject, isOrchestratorTask } from '@shared/orchestrator';
 import { IpcError } from '@main/utils/errors';
 import { samePath } from '@main/utils/samePath';
@@ -259,7 +260,7 @@ function leftRunningOf(taskId: string, why: string): LeftRunning {
     },
     sessionGoesOn: (err) => {
       caught('taskLifecycle.stopSession', err, `${why}: ${taskId}'s session was not stopped`);
-      const mayRun = supervisorService.mayRun(databaseService.getTask(taskId)?.jobId);
+      const mayRun = supervisorService.mayRun(jobOf(databaseService.getTask(taskId)));
       const ran = started !== null && started.sessionPid !== null;
       goesOn = ran || isUnread || mayRun;
     },
@@ -662,17 +663,19 @@ export function restoreProject(projectId: string): void {
  * branch is read from the folder; the task uses a worktree when the cwd is
  * a linked worktree of its repository (its git dir isn't the common one).
  */
-export async function adoptSession(projectId: string, jobId: string): Promise<StoredTask> {
+export async function adoptSession(projectId: string, job: JobRef): Promise<StoredTask> {
   assertTakesTasks(projectId);
-  const row = (await supervisorService.refresh('adopt')).find((r) => r.id === jobId);
+  const { jobId } = job;
+  const key = jobKey(job);
+  const row = sessionsByJob(await supervisorService.refresh('adopt')).get(key);
   if (!row) throw new IpcError(`Session ${jobId} is no longer listed`, 'NOT_FOUND');
-  if (databaseService.getTaskByJobId(jobId)) {
+  if (databaseService.getTasksWithSessions().some((task) => jobKeyOf(task) === key)) {
     throw new IpcError('That session already belongs to a task', 'VALIDATION');
   }
   // A plain folder, or git that can't tell: in place, with no branch label.
   const dirs = gitDirs(row.cwd);
   const branch = dirs ? ((await getCurrentBranch(row.cwd)) ?? '') : '';
-  await ptyRegistry.kill(sessionPtyId(jobId));
+  await ptyRegistry.kill(sessionPtyId(job));
   const task = databaseService.saveTask({
     projectId,
     name: row.name || `session ${jobId}`,

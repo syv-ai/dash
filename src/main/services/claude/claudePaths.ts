@@ -10,6 +10,8 @@ import * as path from 'path';
 import { promisify } from 'util';
 import { caught } from '@shared/caught';
 import { pathIn } from '@shared/paths';
+import { jobKey } from '@shared/supervisor';
+import type { Task } from '@shared/types';
 import { withinGitRepo } from '@main/services/git';
 import { claudeVersionFor } from '@main/claudeContract/claudeVersions';
 import { reportFindings } from '@main/claudeContract/driftReporter';
@@ -112,6 +114,11 @@ export class ClaudeHome {
 /** The home of Dash's own environment, for what belongs to no task and no project. */
 export const DEFAULT_HOME = new ClaudeHome(null);
 
+/** Every home Dash knows of. */
+export function claudeHomes(): readonly ClaudeHome[] {
+  return [DEFAULT_HOME];
+}
+
 /** The home the task's sessions are in. */
 export function homeOf(_taskId: string): ClaudeHome {
   return DEFAULT_HOME;
@@ -120,6 +127,23 @@ export function homeOf(_taskId: string): ClaudeHome {
 /** The home a new session in the project starts in, whose memory and commands are the project's. */
 export function homeOfProject(_projectId: string): ClaudeHome {
   return DEFAULT_HOME;
+}
+
+/** A background session. Its id is its home's own: another home can hold the same. */
+export interface ClaudeJob {
+  home: ClaudeHome;
+  id: string;
+}
+
+/** The task's job; null when it has none. */
+export function jobOf(task: Pick<Task, 'id' | 'jobId'> | undefined): ClaudeJob | null {
+  return task?.jobId ? { home: homeOf(task.id), id: task.jobId } : null;
+}
+
+/** The task's job as `sessionsByJob` keys it. */
+export function jobKeyOf(task: Pick<Task, 'id' | 'jobId'>): string | null {
+  const job = jobOf(task);
+  return job && jobKey({ home: job.home.dir, jobId: job.id });
 }
 
 /** The main checkout of the repo `dir` is in (a linked worktree's too) in the platform's own spelling, else null. */

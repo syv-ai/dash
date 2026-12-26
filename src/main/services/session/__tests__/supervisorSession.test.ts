@@ -344,6 +344,7 @@ describe('parseAgentsJson', () => {
 
 describe('sameSessions', () => {
   const row = (over: Partial<SupervisorSession> = {}): SupervisorSession => ({
+    home: null,
     id: 'a1',
     sessionId: 'a1-uuid',
     cwd: '/wt',
@@ -362,6 +363,7 @@ describe('sameSessions', () => {
     ['state', { state: 'done' }],
     ['detail', { detail: 'reading files' }],
     ['waitingFor', { waitingFor: 'permission' }],
+    ['home', { home: '/srv/second' }],
     ['pid', { pid: 43 }],
     ['pid gone', { pid: undefined }],
   ])('breaks on a changed %s', (_field, over) => {
@@ -376,7 +378,14 @@ describe('sameSessions', () => {
 });
 
 describe('activityFromSupervisor', () => {
-  const base = { cwd: '/x', kind: 'background' as const, startedAt: 0, id: 'a', pid: 1 };
+  const base = {
+    home: null,
+    cwd: '/x',
+    kind: 'background' as const,
+    startedAt: 0,
+    id: 'a',
+    pid: 1,
+  };
 
   it('maps status and state onto Dash activity', () => {
     expect(activityFromSupervisor({ ...base, status: 'busy' }).state).toBe('busy');

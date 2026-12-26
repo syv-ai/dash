@@ -17,7 +17,7 @@ interface SessionAttachModalProps {
  * the session as a task gives it a permanent pane.
  */
 export function SessionAttachModal({ session, onClose }: SessionAttachModalProps) {
-  const ptyId = sessionPtyId(session.id);
+  const ptyId = sessionPtyId({ home: session.home, jobId: session.id });
   return (
     <Modal
       onClose={() => {

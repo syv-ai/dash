@@ -6,7 +6,7 @@ import { app } from 'electron';
 import { broadcast } from '@main/utils/broadcast';
 import { caught } from '@shared/caught';
 import type { ClaudeUpdateMode, ClaudeUpdateState } from '@shared/claudeUpdate';
-import type { SupervisorSession } from '@shared/supervisor';
+import { sessionsByJob, type SupervisorSession } from '@shared/supervisor';
 import {
   activityEvents,
   activityMonitor,
@@ -26,8 +26,9 @@ import {
   findClaudePath,
   detectClaudeCli,
   redetectClaudeCli,
-  homeOf,
-  type ClaudeHome,
+  jobKeyOf,
+  jobOf,
+  type ClaudeJob,
 } from '@main/services/claude';
 import { databaseService } from '@main/db';
 import { telemetryService } from '@main/services/telemetry';
@@ -54,7 +55,8 @@ const execFileAsync = promisify(execFile);
 class ClaudeUpdateServiceImpl {
   private timer: ReturnType<typeof setInterval> | null = null;
   private binaryKey: string | null = null;
-  private versionCache = new Map<string, string>();
+  /** By `jobKey`: what the job's process runs. */
+  private versionCache = new Map<string, { pid: number; version: string }>();
   private reportedUpdate: string | null = null;
   /** The batch's restarts that failed, told as one. */
   private failures: RestartFailure[] = [];
@@ -153,21 +155,22 @@ class ClaudeUpdateServiceImpl {
       caught('claudeUpdate.tasks', err, 'the tasks were not read');
       return;
     }
-    const live = new Map(
-      rows.filter((r) => r.id && r.pid !== undefined).map((r) => [r.id!, r] as const),
-    );
-    for (const key of this.versionCache.keys()) {
-      const [jobId, pid] = key.split(':');
-      if (live.get(jobId!)?.pid !== Number(pid)) this.versionCache.delete(key);
+    const pids = new Map([...sessionsByJob(rows)].map(([key, row]) => [key, row.pid] as const));
+    for (const [key, { pid }] of this.versionCache) {
+      if (pids.get(key) !== pid) this.versionCache.delete(key);
     }
+    const live = tasks.flatMap((task) => {
+      const job = task.shelved ? null : jobOf(task);
+      const key = jobKeyOf(task);
+      const pid = key === null ? undefined : pids.get(key);
+      return job && key !== null && pid !== undefined ? [{ taskId: task.id, job, key, pid }] : [];
+    });
     const sessions: LiveSessionVersion[] = await Promise.all(
-      tasks
-        .filter((t) => !t.shelved && t.jobId && live.has(t.jobId))
-        .map(async (t) => {
-          const version = await this.readVersion(homeOf(t.id), t.jobId!, live.get(t.jobId!)!.pid!);
-          noteTaskClaudeVersion(t.id, version);
-          return { taskId: t.id, version };
-        }),
+      live.map(async ({ taskId, job, key, pid }) => {
+        const version = await this.readVersion(job, key, pid);
+        noteTaskClaudeVersion(taskId, version);
+        return { taskId, version };
+      }),
     );
     this.controller.setSessions(sessions);
   }
@@ -177,27 +180,22 @@ class ClaudeUpdateServiceImpl {
    * never changes its version. Uncached while unknown, so a fresh job whose
    * `state.json` has no `cliVersion` yet is read again next time.
    */
-  private async readVersion(home: ClaudeHome, jobId: string, pid: number): Promise<string | null> {
-    const key = `${jobId}:${pid}`;
+  private async readVersion(job: ClaudeJob, key: string, pid: number): Promise<string | null> {
     const cached = this.versionCache.get(key);
-    if (cached) return cached;
-    const version = await readSessionVersion(home, jobId, pid);
-    if (version) this.versionCache.set(key, version);
+    if (cached?.pid === pid) return cached.version;
+    const version = await readSessionVersion(job, pid);
+    if (version) this.versionCache.set(key, { pid, version });
     return version;
   }
 }
 
 /** The executable's `versions/<v>` (native installs), else the job's `state.json` `cliVersion`. */
-async function readSessionVersion(
-  home: ClaudeHome,
-  jobId: string,
-  pid: number,
-): Promise<string | null> {
+async function readSessionVersion(job: ClaudeJob, pid: number): Promise<string | null> {
   const executable = await processExecutable(pid);
   const fromPath = executable ? versionFromExecutablePath(executable) : null;
   if (fromPath) return fromPath;
   try {
-    const file = path.join(home.jobsDir(), jobId, 'state.json');
+    const file = path.join(job.home.jobsDir(), job.id, 'state.json');
     const text = await fs.promises.readFile(file, 'utf8');
     reportJobStateDrift(text);
     return parseSessionCliVersion(text);

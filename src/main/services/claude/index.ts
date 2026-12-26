@@ -21,13 +21,16 @@ export {
   setSyncShellEnv,
 } from './claudeEnv';
 export {
+  claudeHomes,
   DEFAULT_HOME,
   homeOf,
   homeOfProject,
   isWorkspaceTrusted,
+  jobKeyOf,
+  jobOf,
   mainRepoRoot,
 } from './claudePaths';
-export type { ClaudeHome } from './claudePaths';
+export type { ClaudeHome, ClaudeJob } from './claudePaths';
 export { liveSessions, messageAddress, messageAddresses } from './claudeSessionRegistry';
 export {
   folderTranscripts,
