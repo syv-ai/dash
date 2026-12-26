@@ -283,9 +283,15 @@ it('hears of a session started in a home left alone, whose jobs folder came late
   await vi.advanceTimersByTimeAsync(2 * POLL_FOCUSED_MS);
   expect(listings(second)).toBe(before);
   claude.jobs.set(second.dir!, [running('dddd4444')]);
-  fs.mkdirSync(path.join(second.jobsDir(), 'dddd4444'));
   vi.useRealTimers();
-  await vi.waitFor(() => expect(named(service.getSessions())).toEqual([[second.id, 'dddd4444']]), {
-    timeout: 5_000,
-  });
+  // The watch began a moment ago in real time, and macOS tells of nothing
+  // until its stream runs: jobs go on coming until one is heard.
+  let made = 0;
+  await vi.waitFor(
+    () => {
+      fs.mkdirSync(path.join(second.jobsDir(), `dddd${made++}`));
+      expect(named(service.getSessions())).toEqual([[second.id, 'dddd4444']]);
+    },
+    { timeout: 4_000, interval: 100 },
+  );
 });
