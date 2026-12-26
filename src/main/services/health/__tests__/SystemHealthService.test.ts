@@ -722,11 +722,26 @@ describe.each(['darwin', 'linux'] as const)('SystemHealthService on %s', (os) =>
               reason: 'It was asked to quit and is still running.',
             },
           });
-          expect(sent).toEqual([
-            [301, 'SIGTERM'],
-            [300, 'SIGTERM'],
-          ]);
+          // Its helper may be the window with the unsaved text.
+          expect(sent).toEqual([[300, 'SIGTERM']]);
           expect(counted()).toMatchObject([{ outcome: 'failed' }]);
+        });
+
+        it('asks what it had started once it has quit, and kills none of it, new ones neither', async () => {
+          list(...SESSION, `300 1 2048 20:00 ${APP}`, '301 300 2048 20:00 helper');
+          stubborn = new Set([301]);
+          const stopping = stopAlone();
+          await vi.advanceTimersByTimeAsync(1_000);
+          expect(sent).toEqual([[300, 'SIGTERM']]);
+          list(...SESSION, '301 1 2048 20:00 helper', '305 301 2048 00:00 late');
+          expect(await outcome(stopping)).toMatchObject({
+            kind: 'still-running',
+            left: { processes: [{ pid: 301 }] },
+          });
+          expect(sent).toEqual([
+            [300, 'SIGTERM'],
+            [301, 'SIGTERM'],
+          ]);
         });
 
         it('kills what started it, and what it had started not even once it has quit', async () => {
