@@ -202,6 +202,7 @@ describe('boot', () => {
     expect(BOOT_ORDER.map((m) => m.name)).toEqual([
       'platform',
       'settings',
+      'accounts',
       'projects',
       'keyboard',
       'runtime',

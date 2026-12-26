@@ -1,8 +1,9 @@
 import { useDeferredValue, useMemo, useRef, type RefObject } from 'react';
-import { Brain, FolderOpen } from 'lucide-react';
+import { Brain, FolderOpen, Gauge, type LucideIcon } from 'lucide-react';
 import type { Task } from '@shared/types';
 import type { TaskScratchpad } from '@shared/agent';
 import { selectProjectById, useProjects } from '@renderer/state/projects';
+import { useSettings } from '@renderer/state/settings';
 import { FileSearchResults, FileTree } from '@renderer/features/files/views';
 import {
   buildTree,
@@ -16,7 +17,14 @@ import { useListSearch, type ListSearchField } from '@renderer/state/keyboard';
 import { ipc } from '@renderer/platform';
 import { memoryScope, memorySearchable, useProjectMemory } from '@renderer/features/memory';
 import { MemoryMenu, MemoryPane } from '@renderer/features/memory/views';
-import { instructionFiles, scratchpadScope, type AgentPane } from './agentTab';
+import { ContextWindow } from '@renderer/features/usage/views';
+import {
+  agentPanes,
+  instructionFiles,
+  scratchpadScope,
+  type AgentPane,
+  type SearchedPane,
+} from './agentTab';
 import { useScratchpadSearch, useTaskScratchpad } from './store';
 import { EmptyState, Tooltip } from '@renderer/ui/primitives';
 import {
@@ -25,6 +33,7 @@ import {
   SearchToggle,
   ViewPanel,
   ViewTabs,
+  ViewTabsLeast,
   type ViewTabsOption,
   TopRow,
 } from '@renderer/ui/blocks';
@@ -39,11 +48,12 @@ import { basename, pathIn } from '@shared/paths';
  * scratchpad as a tree, or the project's memories by type with MEMORY.md and
  * the repo's CLAUDE.md files. Both follow the disk live. Every file opens in
  * the task's own editor, expanding the sidebar: a scratchpad or memory
- * file by its absolute path, a CLAUDE.md by its worktree one.
+ * file by its absolute path, a CLAUDE.md by its worktree one. With the
+ * Context tab setting on, a third pane has the session's context window.
  */
 export function AgentView({
   task,
-  pane,
+  pane: asked,
   onPane,
   repoPaths,
   activePath,
@@ -64,9 +74,13 @@ export function AgentView({
   /** Open a file at a line a search matched, the match selected. */
   onOpenFileAt: (path: string, range: TextRange, opts?: OpenOptions) => void;
   /** Each pane's search box text. */
-  search: Readonly<Record<AgentPane, string>>;
-  onSearch: (pane: AgentPane, text: string) => void;
+  search: Readonly<Record<SearchedPane, string>>;
+  onSearch: (pane: SearchedPane, text: string) => void;
 }) {
+  const contextTab = useSettings((s) => s.contextTab);
+  const panes = agentPanes(contextTab);
+  // Window goes with its setting, wherever it was turned off.
+  const pane = panes.includes(asked) ? asked : 'scratchpad';
   const { scratchpad, error: scratchpadError } = useTaskScratchpad(task.id);
   const project = useProjects((s) => selectProjectById(s, task.projectId) ?? null);
   const scope = project && memoryScope(project);
@@ -80,16 +94,23 @@ export function AgentView({
   });
   // One search box per pane, its toggle in the shared top row: the fold and keys are the view's.
   const listRef = useRef<HTMLDivElement>(null);
+  const searched = pane === 'window' ? null : pane;
   const keys = useListSearch({
-    query: search[pane],
-    onQuery: (text) => onSearch(pane, text),
+    query: searched ? search[searched] : '',
+    onQuery: (text) => searched && onSearch(searched, text),
     listRef,
   });
   const paneSearch = { field: keys.field, listRef };
   const searchable =
     pane === 'scratchpad'
       ? !!scratchpad?.exists && scratchpad.listing.files.length > 0
-      : !error && !!project && !!memory && memorySearchable(memory, instructions);
+      : pane === 'memory' &&
+        !error &&
+        !!project &&
+        !!memory &&
+        memorySearchable(memory, instructions);
+
+  const tabs = agentPaneTabs(panes, memory?.entries.length);
 
   const end =
     pane === 'scratchpad'
@@ -100,7 +121,9 @@ export function AgentView({
             description={scratchpad.dir}
           />
         )
-      : project && memory && <MemoryMenu projectPath={project.path} memory={memory} />;
+      : pane === 'memory' &&
+        project &&
+        memory && <MemoryMenu projectPath={project.path} memory={memory} />;
 
   return (
     <div ref={keys.offerRef} className="flex h-full min-h-0 flex-col overflow-hidden">
@@ -108,29 +131,34 @@ export function AgentView({
         start={
           <ViewTabs<AgentPane>
             variant="pill"
-            aria-label="Scratchpad or memory"
+            aria-label={contextTab ? 'Scratchpad, memory or window' : 'Scratchpad or memory'}
             value={pane}
             onChange={onPane}
-            options={agentPaneTabs(memory?.entries.length)}
+            options={tabs}
           />
         }
-        end={end || undefined}
+        startLeast={<ViewTabsLeast variant="pill" options={tabs} />}
+        end={end || <EmptySlot />}
         tools={
-          searchable && (
+          searchable ? (
             <SearchToggle
               title={pane === 'scratchpad' ? 'Search scratchpad' : 'Search memories'}
               {...keys.toggle}
             />
+          ) : (
+            <EmptySlot />
           )
         }
       />
       <ViewPanel
         value={pane}
-        order={AGENT_PANES}
+        order={panes}
         onChange={onPane}
         className="flex min-h-0 flex-1 flex-col"
       >
-        {pane === 'scratchpad' ? (
+        {pane === 'window' ? (
+          <ContextWindow taskId={task.id} />
+        ) : pane === 'scratchpad' ? (
           <>
             {scratchpad && <PaneScope {...scratchpadScope(task, scratchpad, homeDir())} />}
             <ScratchpadPane
@@ -183,19 +211,33 @@ export function AgentView({
   );
 }
 
+/** A control's room, kept where the pane has none: the switch has the same room on
+ *  every pane, so picking one never changes how its tabs show. */
+const EmptySlot = () => <div aria-hidden className="size-6 shrink-0" />;
+
 /** Read when rendered, not at import: the gallery installs its bridge stub after imports. */
 const homeDir = () => ipc().getHomeDir();
 
-/** The panes, in order: the tabs' and the panel's slide. */
-const AGENT_PANES: readonly AgentPane[] = ['scratchpad', 'memory'];
+const PANE_LOOK: Record<AgentPane, { label: string; icon: LucideIcon }> = {
+  scratchpad: { label: 'Scratchpad', icon: FolderOpen },
+  memory: { label: 'Memory', icon: Brain },
+  window: { label: 'Window', icon: Gauge },
+};
 
 /** The panes' tabs; Memory counts memories, not MEMORY.md nor CLAUDE.md files. */
-function agentPaneTabs(memoryCount: number | undefined): ViewTabsOption<AgentPane>[] {
-  return AGENT_PANES.map((value) =>
-    value === 'scratchpad'
-      ? { value, label: 'Scratchpad' }
-      : { value, label: 'Memory', count: memoryCount || undefined, countLabel: 'Memories' },
-  );
+function agentPaneTabs(
+  panes: readonly AgentPane[],
+  memoryCount: number | undefined,
+): ViewTabsOption<AgentPane>[] {
+  return panes.map((value) => {
+    const { label, icon: Icon } = PANE_LOOK[value];
+    return {
+      value,
+      label,
+      icon: <Icon size={14} strokeWidth={1.8} />,
+      ...(value === 'memory' && { count: memoryCount || undefined, countLabel: 'Memories' }),
+    };
+  });
 }
 
 /** A pane's first line: whose it is, and the tooltip saying more. Cut off, the

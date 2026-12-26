@@ -284,8 +284,10 @@ beforeEach(async () => {
   root = fs.mkdtempSync(path.join(os.tmpdir(), 'dash-remote-control-'));
   m.userData = path.join(root, 'userData');
   vi.stubEnv('CLAUDE_CONFIG_DIR', path.join(root, 'claude'));
-  const { claudeProjectDir } = await import('@main/services/claude');
-  claude = new FakeClaude(path.join(root, 'claude'), () => claudeProjectDir(path.join(root, 'wt')));
+  const { DEFAULT_HOME } = await import('@main/services/claude');
+  claude = new FakeClaude(path.join(root, 'claude'), () =>
+    DEFAULT_HOME.projectDir(path.join(root, 'wt')),
+  );
   m.claude = claude.cli;
   m.focused = true;
   m.notifyDesktop.mockClear();

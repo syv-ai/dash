@@ -75,6 +75,56 @@ describe('DatabaseService tasks: Dash access and parent task', () => {
     });
   });
 
+  it('puts a task that gets one under it at the top level, so no main task is under another', () => {
+    const main = database.saveTask({ ...base, name: 'main', path: '/repo/m' });
+    const t = database.saveTask({ ...base, name: 't', path: '/repo/t', parentTaskId: main.id });
+    database.archiveTask(main.id);
+    const under = database.saveTask({ ...base, name: 'u', path: '/repo/u', parentTaskId: t.id });
+    database.restoreTask(main.id);
+    expect(database.getTask(t.id)?.parentTaskId).toBeNull();
+    expect(database.getTask(under.id)?.parentTaskId).toBe(t.id);
+  });
+
+  it("ends a task's link to its archived main task when another moves under it", () => {
+    const main = database.saveTask({ ...base, name: 'main', path: '/repo/m' });
+    const t = database.saveTask({ ...base, name: 't', path: '/repo/t', parentTaskId: main.id });
+    const other = database.saveTask({ ...base, name: 'o', path: '/repo/o' });
+    database.archiveTask(main.id);
+    database.updateTask(other.id, { parentTaskId: t.id });
+    database.restoreTask(main.id);
+    expect(database.getTask(t.id)?.parentTaskId).toBeNull();
+    expect(database.getTask(other.id)?.parentTaskId).toBe(t.id);
+  });
+
+  it('frees the archived tasks under one that goes under another, but not those of one that moves out', () => {
+    const main = database.saveTask({ ...base, name: 'main', path: '/repo/m' });
+    const other = database.saveTask({ ...base, name: 'other', path: '/repo/o' });
+    const t = database.saveTask({ ...base, name: 't', path: '/repo/t', parentTaskId: main.id });
+    database.archiveTask(t.id);
+    database.updateTask(main.id, { parentTaskId: null });
+    expect(database.getTask(t.id)?.parentTaskId).toBe(main.id);
+    database.updateTask(main.id, { parentTaskId: other.id });
+    database.restoreTask(t.id);
+    expect(database.getTask(t.id)?.parentTaskId).toBeNull();
+    expect(database.getTask(main.id)?.parentTaskId).toBe(other.id);
+  });
+
+  it('leaves the tasks under a deleted one at the top level, and who created them as it was', () => {
+    const main = database.saveTask({ ...base, name: 'main', path: '/repo/m' });
+    const t = database.saveTask({
+      ...base,
+      name: 't',
+      path: '/repo/t',
+      parentTaskId: main.id,
+      createdByTaskId: main.id,
+    });
+    database.deleteTask(main.id);
+    expect(database.getTask(t.id)).toMatchObject({
+      parentTaskId: null,
+      createdByTaskId: main.id,
+    });
+  });
+
   it('flips Dash access alone', () => {
     const t = database.saveTask({ ...base, name: 'a', contextPrompt: 'ctx' });
     database.updateTask(t.id, { dashAccess: true });
@@ -317,8 +367,8 @@ describe('DatabaseService tasks: the supervisor job', () => {
   it('records the job, stops it, and clears the stop with the next one', () => {
     const t = database.saveTask({ ...base, name: 'a' });
     database.setTaskSession(t.id, { jobId: 'j1', sessionId: 's1' });
-    expect(database.getTaskByJobId('j1')).toMatchObject({
-      id: t.id,
+    expect(database.getTask(t.id)).toMatchObject({
+      jobId: 'j1',
       sessionId: 's1',
       sessionStoppedAt: null,
     });
@@ -326,7 +376,6 @@ describe('DatabaseService tasks: the supervisor job', () => {
     expect(database.getTask(t.id)?.sessionStoppedAt).toEqual(expect.any(String));
     database.setTaskSession(t.id, { jobId: 'j2', sessionId: 's1' });
     expect(database.getTask(t.id)).toMatchObject({ jobId: 'j2', sessionStoppedAt: null });
-    expect(database.getTaskByJobId('j1')).toBeUndefined();
   });
 
   it('lists the tasks with a job, shelved when they or their project are archived, with their settings generation', () => {
@@ -402,4 +451,18 @@ describe('DatabaseService tasks: remote control', () => {
     database.saveTask({ ...base, name: 'b', path: '/repo/b' });
     expect([...database.getRemoteControlChoices()]).toEqual([[t.id, 'on']]);
   });
+});
+
+it('keeps which session a task began as a copy of out of its row, over a restart of its session', () => {
+  const t = database.saveTask({ ...base, name: 'copy' });
+  expect(database.getForkedFrom(t.id)).toBeNull();
+  expect(database.getOwedCopy(t.id)).toBeNull();
+  database.setForkedFrom(t.id, { sessionId: 'main-session', home: 'default' });
+  database.setTaskSession(t.id, { jobId: 'j', sessionId: 's' });
+  expect(database.getOwedCopy(t.id)).toBe('main-session');
+  database.settleCopy(t.id);
+  expect(database.getOwedCopy(t.id)).toBeNull();
+  expect(database.getForkedFrom(t.id)).toBe('main-session');
+  expect(database.getTask(t.id)).not.toHaveProperty('forkedFrom');
+  expect(database.getTask(t.id)).not.toHaveProperty('copyOwed');
 });

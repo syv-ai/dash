@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { pinPlatform } from '@shared/__tests__/helpers/platform';
 import type { Task } from '@shared/types';
 import type { DispatchCall } from '../SupervisorService';
+import { emptyHomeFolder } from './helpers/emptyHomeFolder';
 
 // What the PTY registry promises its callers: spawn env, owner, teardown and quit.
 
@@ -25,7 +26,7 @@ const sup = vi.hoisted(() => {
       call.created?.('job-new');
       return { jobId: 'job-new', sessionId: 'sess-new' };
     }),
-    stop: vi.fn(async (_jobId: string) => {}),
+    stop: vi.fn(async (_job: { id: string }) => {}),
     remove: vi.fn(async () => {}),
     respawn: vi.fn(async () => {}),
     // Its state file can't say what it starts with: the job is kept.
@@ -51,6 +52,7 @@ vi.mock('@main/db/DatabaseService', () => ({
     readTaskEnv: () => ({ env: {}, unreadable: [] }),
     setTaskSession: () => {},
     getPendingPrompt: () => null,
+    getOwedCopy: () => null,
     markTaskSessionStopped: (id: string) => db.stopped.push(id),
     isTaskShelved: () => false,
     getTasksWithSessions: () => db.withSessions,
@@ -168,6 +170,8 @@ const batched = () => vi.advanceTimersByTimeAsync(20);
 
 pinPlatform('linux');
 
+emptyHomeFolder();
+
 beforeEach(() => {
   vi.useFakeTimers();
   fresh();
@@ -187,6 +191,7 @@ beforeEach(() => {
     path: '/wt/t1',
     jobId: 'job-1',
     sessionId: 's1',
+    totalTokens: 0,
     previousPath: null,
     addDirs: [],
     env: {},
@@ -366,7 +371,7 @@ describe('quit', () => {
       { id: 't3', name: 'T3', jobId: null, shelved: false },
     ];
     await service.quit();
-    expect(sup.stop.mock.calls.map(([jobId]) => jobId)).toEqual(['job-1']);
+    expect(sup.stop.mock.calls.map(([job]) => job.id)).toEqual(['job-1']);
     expect(db.stopped).toEqual(['t1']);
   });
 });

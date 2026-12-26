@@ -8,6 +8,7 @@ import { age } from '@shared/time';
 import { useGitStatus, useCommitLinks, useLastCommit } from '@renderer/features/git';
 import { useRuntime } from '@renderer/state/runtime';
 import {
+  selectMainTask,
   selectProjectById,
   selectProjectHasGit,
   selectTaskById,
@@ -31,6 +32,7 @@ import {
 } from '@renderer/features/git/views';
 import { useSectionOpen } from '@renderer/state/ui';
 import { taskDetailSections, type DetailRow } from './taskDetailRows';
+import { TaskAccount } from './TaskAccount';
 import { taskLastActive } from './lastActive';
 import { useTabLevels } from './tabLevels';
 
@@ -91,8 +93,9 @@ function Rows({ rows }: { rows: DetailRow[] }) {
 export function TaskDetails({ task, onEditSettings, onOpenCommit, syncLinks }: TaskDetailsProps) {
   const project = useProjects((s) => selectProjectById(s, task.projectId) ?? null);
   const hasGit = useProjects((s) => selectProjectHasGit(s, task.projectId));
-  const parentName = useProjects((s) =>
-    task.parentTaskId ? (selectTaskById(s, task.parentTaskId)?.name ?? null) : null,
+  const mainTask = useProjects((s) => selectMainTask(s, task));
+  const createdBy = useProjects((s) =>
+    task.createdByTaskId ? selectTaskById(s, task.createdByTaskId) : undefined,
   );
   const tabLevels = useTabLevels(task);
   const setSidebarTab = useProjects((s) => s.setSidebarTab);
@@ -116,7 +119,8 @@ export function TaskDetails({ task, onEditSettings, onOpenCommit, syncLinks }: T
         tokens,
         projectName: project?.name ?? null,
         hasGit,
-        parentTaskName: parentName,
+        mainTaskName: mainTask?.name ?? null,
+        createdByName: createdBy && createdBy.id !== mainTask?.id ? createdBy.name : null,
         liveModel: modelName,
         contextPercent: contextUsage?.percentage ?? null,
         showCost,
@@ -131,7 +135,8 @@ export function TaskDetails({ task, onEditSettings, onOpenCommit, syncLinks }: T
       tokens,
       project?.name,
       hasGit,
-      parentName,
+      mainTask,
+      createdBy,
       modelName,
       contextUsage,
       showCost,
@@ -252,6 +257,8 @@ export function TaskDetails({ task, onEditSettings, onOpenCommit, syncLinks }: T
           </DetailList>
         </DetailSection>
       )}
+
+      <TaskAccount task={task} />
 
       <DetailSection title="Sidebar tabs">
         <SidebarTabRows

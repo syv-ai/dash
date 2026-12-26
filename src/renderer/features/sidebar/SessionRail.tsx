@@ -56,7 +56,7 @@ export function SessionRail({
 /** One session on the rail: its state dot in its context ring, its caption
  *  (the rail's initials) under them. */
 export function SessionRailItem({
-  row: { task, state, reason, projectName },
+  row: { task, state, reason, projectName, mainTaskName },
   caption,
   shortcut,
   pressed,
@@ -85,6 +85,7 @@ export function SessionRailItem({
         name: task.name,
         reason,
         projectName,
+        mainTaskName,
         stateLabel: label,
         contextPct: pct,
         shortcut,

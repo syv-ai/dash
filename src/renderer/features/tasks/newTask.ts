@@ -5,7 +5,7 @@ import { useUi, type TaskFromPr, type TaskModalDefaults } from '@renderer/state/
 
 /*
  * The new-task dialog's opening, the one writer of its state in `useUi`
- * (`taskModalProjectId`, `taskModalFromPr`, `taskModalDefaults`,
+ * (`taskModalProjectId`, `taskModalFromPr`, `taskModalMainTaskId`, `taskModalDefaults`,
  * `showTaskModal`): what the dialog needs is ready before it shows, so its
  * fields render with it applied.
  */
@@ -27,13 +27,17 @@ async function prefillFor(projectId: string, fromPr?: TaskFromPr): Promise<TaskM
   return { defaults: resp.success ? (resp.data?.taskDefaults ?? null) : null };
 }
 
-/** Open the new-task dialog for `projectId`, from `fromPr` if given. The selection
+/** Open the new-task dialog for `projectId`, from a PR or under a main task if given. The selection
  *  stays as it is until a task is created (`createTask` selects it), so Cancel loses nothing. */
-export async function openNewTask(projectId: string, fromPr?: TaskFromPr): Promise<void> {
+export async function openNewTask(
+  projectId: string,
+  { fromPr, mainTaskId }: { fromPr?: TaskFromPr; mainTaskId?: string } = {},
+): Promise<void> {
   const { defaults } = await prefillFor(projectId, fromPr);
   useUi.setState({
     taskModalProjectId: projectId,
     taskModalFromPr: fromPr ?? null,
+    taskModalMainTaskId: mainTaskId ?? null,
     taskModalDefaults: defaults,
     showTaskModal: true,
   });

@@ -12,7 +12,7 @@ vi.mock('@main/utils/broadcast', () => ({ broadcast: vi.fn() }));
 vi.mock('@main/utils/devMemoryLog', () => ({ devMemoryLog: {} }));
 vi.mock('@main/services/telemetry', () => ({ telemetryService: { capture: vi.fn() } }));
 vi.mock('@main/db', () => ({
-  databaseService: { getTask: () => ({ jobId: 'job1' }), getProject: () => undefined },
+  databaseService: { getTask: () => ({ id: 't1', jobId: 'job1' }), getProject: () => undefined },
 }));
 vi.mock('@main/services/session', () => ({
   isJobRunning: () => true,
@@ -98,7 +98,7 @@ async function begin(forks: string | null = null): Promise<void> {
       if (started.size === (forks === null ? 5 : 6)) resolve();
     });
   });
-  sessions.rows = [{ id: 'job1', kind: 'background', pid: pidOf('session') }];
+  sessions.rows = [{ home: 'default', id: 'job1', kind: 'background', pid: pidOf('session') }];
 }
 
 afterEach(() => {

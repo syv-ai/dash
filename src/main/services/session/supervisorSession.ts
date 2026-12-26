@@ -36,6 +36,8 @@ export interface DispatchArgsOptions {
   settingsPath?: string;
   /** Claude session UUID to continue (migrated or re-dispatched task). */
   resumeSessionId?: string | null;
+  /** Start a new session as a copy of `resumeSessionId`'s conversation → `--fork-session`. */
+  forkSession?: boolean;
   /** The person's own flags, as typed (`validateExtraArgs`). Placed after
    *  Dash's; a flag Dash owns refuses the dispatch (ExtraArgsError). */
   extraArgs?: string | null;
@@ -190,6 +192,7 @@ export function buildDispatchArgs(opts: DispatchArgsOptions): string[] {
   }
   if (opts.resumeSessionId) {
     args.push('--resume', opts.resumeSessionId);
+    if (opts.forkSession) args.push('--fork-session');
   }
   args.push(...extra.args);
   if (opts.prompt) {
@@ -295,7 +298,7 @@ function oneOf<T extends string>(value: string | undefined, allowed: readonly T[
  * is no listing Dash can read (not one, or none of its rows parse), which says
  * nothing of the sessions.
  */
-export function parseAgentsJson(stdout: string): SupervisorSession[] | null {
+export function parseAgentsJson(stdout: string): Omit<SupervisorSession, 'home'>[] | null {
   let raw: unknown;
   try {
     raw = JSON.parse(stdout);
@@ -303,7 +306,7 @@ export function parseAgentsJson(stdout: string): SupervisorSession[] | null {
     return null;
   }
   if (!Array.isArray(raw)) return null;
-  const rows: SupervisorSession[] = [];
+  const rows: Omit<SupervisorSession, 'home'>[] = [];
   for (const item of raw) {
     const parsed = rowSchema.safeParse(item);
     if (!parsed.success) continue;
@@ -330,6 +333,7 @@ export function parseAgentsJson(stdout: string): SupervisorSession[] | null {
  * SupervisorSession fails to compile here until sameSessions compares it.
  */
 const ROW_FIELDS: Record<keyof SupervisorSession, true> = {
+  home: true,
   id: true,
   sessionId: true,
   name: true,

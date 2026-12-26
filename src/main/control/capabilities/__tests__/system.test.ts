@@ -36,6 +36,7 @@ const makeReport = (over: Partial<SystemReport> = {}): SystemReport => ({
   level: 'ok',
   cpu: { cores: 12, load: [8.1, 6.4, 5.9] },
   tasks: [usage('other', 9), usage('me', 5), usage('child', 1), usage('deleted', 1)],
+  unlistedHomes: 0,
   ...over,
 });
 
@@ -102,6 +103,7 @@ describe('system.get', () => {
         level: 'ok',
       },
       cpu: { cores: 12, load: [8.1, 6.4, 5.9] },
+      unlistedHomes: 0,
       tasks: [
         { ...usage('me', 5), processes: [shown] },
         { ...usage('child', 1), processes: [shown] },

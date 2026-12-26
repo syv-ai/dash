@@ -52,10 +52,12 @@
 // the What's-new dialog's content and reveal in whatsNew.mjs; the shortcut
 // hints the reveal key shows in shortcutHints.mjs; the task header's model
 // label in taskHeader.mjs; creating a task and starting its session in
-// newTask.mjs; Dash's orchestrator in the app and through the control API in
+// newTask.mjs; a main task and the tasks under it in mainTask.mjs; Claude accounts
+// in accounts.mjs; Dash's orchestrator in the app and through the control API in
 // orchestrator.mjs; what a task left running on its own, as dashctl lists it, in
 // leftRunning.mjs; a toast's link
-// through main's link opener in links.mjs; the task sidebar's Issues view in
+// through main's link opener in links.mjs, and in that group an HTML file's
+// scripts in the editor's preview in htmlScripts.mjs; the task sidebar's Issues view in
 // issues.mjs; the gallery's folds in
 // galleryFolds.mjs; the screenshots in shots.mjs. Each takes the run's
 // context, `ctx` below. After each group, layoutGuard.mjs checks it left the
@@ -85,6 +87,7 @@ import { fileNoteChecks } from './fileNotes.mjs';
 import { keyboardChecks, switcherChecks } from './keyboard.mjs';
 import { issuesChecks } from './issues.mjs';
 import { leftRunningChecks } from './leftRunning.mjs';
+import { htmlScriptChecks } from './htmlScripts.mjs';
 import { appLinkChecks } from './links.mjs';
 import { railChecks } from './rails.mjs';
 import { appOptionPickerChecks, galleryOptionPickerChecks } from './optionPicker.mjs';
@@ -92,6 +95,8 @@ import { dialogSelectChecks, gallerySelectChecks } from './select.mjs';
 import { swapActionChecks } from './swapActions.mjs';
 import { taskEnvChecks } from './taskEnv.mjs';
 import { taskHeaderChecks } from './taskHeader.mjs';
+import { accountChecks } from './accounts.mjs';
+import { mainTaskChecks } from './mainTask.mjs';
 import { narrowWindowChecks } from './narrowWindow.mjs';
 import { newTaskChecks } from './newTask.mjs';
 import { orchestratorControlChecks, orchestratorUiChecks } from './orchestrator.mjs';
@@ -165,6 +170,8 @@ const GROUPS = [
   'whatsNew',
   'taskHeader',
   'newTask',
+  'mainTask',
+  'accounts',
   'narrowWindow',
   'suggestion',
   'orchestrator',
@@ -576,6 +583,14 @@ async function run() {
     await newTaskChecks(ctx, instance?.plan ?? null);
     check(await appShown(ctx), 'the app is back after the new task checks');
   });
+  await listGroup('mainTask', async () => {
+    await mainTaskChecks(ctx, instance?.plan ?? null);
+    check(await appShown(ctx), 'the app is back after the main task checks');
+  });
+  await listGroup('accounts', async () => {
+    await accountChecks(ctx, instance?.plan ?? null);
+    check(await appShown(ctx), 'the app is back after the account checks');
+  });
   await listGroup('suggestion', async () => {
     await suggestionChecks(ctx);
     check(await appShown(ctx), 'the app is back after the suggestion checks');
@@ -605,7 +620,9 @@ async function run() {
       const [linkTask] = (await listedTasks(ctx, 1)) ?? [];
       if (linkTask) await select(ctx, linkTask);
       await appLinkChecks(ctx);
-      check(await appShown(ctx), 'the app is back after the link checks');
+      // Here for the group's HTML preview.
+      await htmlScriptChecks({ ...ctx, port });
+      check(await appShown(ctx), 'the app is back after the link and HTML script checks');
     },
     { leaves: { task: taskId(tasks[0]) } },
   );

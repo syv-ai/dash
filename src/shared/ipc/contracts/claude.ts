@@ -16,11 +16,19 @@ export const claudeContract = {
   /** Claude Code's commit trailer from the project's settings (the argument's folder), else the user's; null when neither names one. */
   'claude:getAttribution': invoke([z.string().optional()], returns<string | null>()),
   /**
-   * Whether Claude Code's settings let a session in the folder (a task's
-   * checkout, or a project's for a task not made yet) skip permissions. Read
-   * per ask: a settings file can change while Dash runs.
+   * Whether Claude Code's settings let a task's session skip permissions, or
+   * a new task's in the project, on `account` where it isn't the project's. Read per ask: a settings file can change while
+   * Dash runs.
    */
-  'claude:bypassAvailability': invoke([z.string().min(1)], returns<BypassAvailability>()),
+  'claude:bypassAvailability': invoke(
+    [
+      z.union([
+        z.object({ taskId: z.string() }),
+        z.object({ ...projectShape, account: z.string().optional() }),
+      ]),
+    ],
+    returns<BypassAvailability>(),
+  ),
   /** The New task dialog's `/` menu: what one of Dash's projects' sessions can use. */
   'claude:listSlashCommands': invoke([z.object(projectShape)], returns<SlashCommand[]>()),
   /** The custom agents a session can run as (`--agent`), for the New task dialog's Agent picker.

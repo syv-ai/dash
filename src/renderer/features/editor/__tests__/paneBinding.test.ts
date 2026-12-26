@@ -222,6 +222,7 @@ describe('a pane’s models', () => {
   it('shows a commit as two frozen revisions, with no working file to edit', () => {
     const pane = mountPane({ filePath: 'a.ts', view: COMMIT, state: loaded('a.ts') });
     expect(pane.widget.getModel()?.modified.uri.toString()).toBe('git:/w/a.ts?abc');
+    expect(pane.out.models.revision).toBe('abc');
     expect(pane.out.models.working).toBeNull();
   });
 
@@ -233,10 +234,12 @@ describe('a pane’s models', () => {
     pane.update({ filePath: 'b.ts', view: WORKING, state: { kind: 'loading' } });
     await tick();
     expect(liveModels()).toEqual(['git:/w/a.ts?HEAD', 'file:///w/a.ts']);
+    expect(pane.out.models.file).toBe('/w/a.ts');
 
     pane.update({ filePath: 'b.ts', view: WORKING, state: loaded('b.ts') });
     await tick();
     expect(liveModels()).toEqual(['git:/w/b.ts?HEAD', 'file:///w/b.ts']);
+    expect(pane.out.models.file).toBe('/w/b.ts');
 
     pane.unmount();
     await tick();

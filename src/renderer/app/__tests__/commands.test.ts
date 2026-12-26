@@ -362,6 +362,19 @@ describe('commands: digit jumps', () => {
     expect(active()).toBe('c');
   });
 
+  it("task.jump.N counts in the sidebar's order: a main task, then the tasks under it", () => {
+    const { tasksByProject } = useProjects.getState();
+    const [a, b, c] = tasksByProject.p1!;
+    useProjects.setState({
+      tasksByProject: { ...tasksByProject, p1: [{ ...a!, parentTaskId: c!.id }, b!, c!] },
+    });
+    const order = ['b', 'c', 'a'];
+    for (const [i, id] of order.entries()) {
+      run(`task.jump.${i + 1}`);
+      expect(active()).toBe(id);
+    }
+  });
+
   it('project.jump.N jumps to a project and its first task, within range', () => {
     run('project.jump.2');
     expect(useProjects.getState().activeProjectId).toBe('p2');

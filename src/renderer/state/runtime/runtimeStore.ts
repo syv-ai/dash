@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import type { ActivityInfo } from '@shared/activity';
 import type { ClaudeBilling } from '@shared/claudeBilling';
-import type { AccountLimits, UsageLimitHit } from '@shared/rateLimits';
+import type { AccountLimits, AccountReading, UsageLimitHit } from '@shared/rateLimits';
 import type { ContextUsage, StatusLineData } from '@shared/statusLine';
 import type { RemoteControlState } from '@shared/pty';
 import type { LimitHistories, LimitPaces } from './pace';
@@ -12,6 +12,18 @@ import type { LimitHistories, LimitPaces } from './pace';
  * identity, and a component selecting one task's entry renders only when that
  * task's changed. Select the narrowest slice (`s.taskActivity[id]`), not the map.
  */
+
+/** One account's limits as Dash shows them, and how fast they are used. */
+export interface LimitUsage {
+  /** Its reading, with the window it hit full while it is at that limit
+   *  (`withLimitHit`); none before it has reported or hit one. Alerts and pace
+   *  go by the reading itself. */
+  shown: AccountLimits | undefined;
+  /** Recent readings, in memory, for the pace. */
+  histories: LimitHistories;
+  paces: LimitPaces;
+}
+
 export interface RuntimeState {
   taskActivity: Record<string, ActivityInfo>;
   /** Each live session's last status line (context, cost, limits, model), by task id. */
@@ -20,17 +32,12 @@ export interface RuntimeState {
   billing: Record<string, ClaudeBilling>;
   /** Each live session's context, from its status line, by task id. */
   contextUsage: Record<string, ContextUsage>;
-  /** The account's limits, as main reads them from the sessions' status lines. */
-  rateLimits: AccountLimits | undefined;
-  /** The usage limit the account is at, held in main (UsageLimitService); null when none. */
-  usageLimit: UsageLimitHit | null;
-  /** The limits as the usage rings show them: `rateLimits` with the hit window
-   *  full while the account is at it (`withLimitHit`). Alerts and pace read
-   *  `rateLimits`, the readings themselves. */
-  shownLimits: AccountLimits | undefined;
-  /** Recent readings of the limits, in memory, for their pace. */
-  limitHistories: LimitHistories;
-  paces: LimitPaces;
+  /** Each account's limits, by its id, as main reads them from the sessions' status lines. */
+  limitReadings: Record<string, AccountReading>;
+  /** The usage limit each account is at, by its id, held in main (UsageLimitService). */
+  limitHits: Record<string, UsageLimitHit>;
+  /** What Dash makes of the two, by account id. */
+  limitUsage: Record<string, LimitUsage>;
   remoteControlStates: Record<string, RemoteControlState>;
 }
 
@@ -46,10 +53,8 @@ export const useRuntime = create<RuntimeState>(() => ({
   statusLine: {},
   billing: {},
   contextUsage: {},
-  rateLimits: undefined,
-  usageLimit: null,
-  shownLimits: undefined,
-  limitHistories: {},
-  paces: {},
+  limitReadings: {},
+  limitHits: {},
+  limitUsage: {},
   remoteControlStates: {},
 }));

@@ -3,7 +3,7 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 
-vi.mock('electron', () => ({ ipcMain: { handle: vi.fn() } }));
+vi.mock('electron', () => ({ ipcMain: { handle: vi.fn(), on: vi.fn() } }));
 
 // One task at `worktree` in `project`; its scratchpad is `scratch`.
 const world = vi.hoisted(() => ({ worktree: '', project: '', scratch: '' }));
@@ -133,7 +133,7 @@ describe("a task's editor on its scratchpad and memory", () => {
     world.worktree = path.join(tmp, 'worktree');
     world.scratch = path.join(tmp, 'scratch');
     for (const d of [world.project, world.worktree, world.scratch]) fs.mkdirSync(d);
-    memoryDir = await resolveMemoryDir(world.project);
+    memoryDir = await resolveMemoryDir({ id: 'p1', path: world.project });
     fs.mkdirSync(memoryDir, { recursive: true });
     fs.writeFileSync(path.join(memoryDir, 'a.md'), 'remember this\n');
   });

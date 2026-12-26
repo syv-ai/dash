@@ -5,6 +5,7 @@ import { ControlError, createRegistry, type Registry } from '../../registry';
 import {
   fakeLookups,
   fakeMessageAddress,
+  liveIn,
   fakeMessageLog,
   fakeNoticeBoard,
   makeProject,
@@ -84,7 +85,7 @@ beforeEach(() => {
     getActivityTiming: vi.fn(() => ({})),
     getStatusLine: vi.fn(() => ({})),
     getUntrustedRoot: vi.fn((id: string) => untrusted[id]),
-    getLiveSessions: vi.fn(() => sessions),
+    getLiveSessions: vi.fn(() => liveIn(sessions)),
     messageAddress: vi.fn(fakeMessageAddress),
     messages: fakeMessageLog(),
     notices: fakeNoticeBoard(),

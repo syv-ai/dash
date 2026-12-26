@@ -27,7 +27,7 @@ const typeOnlyIdx = (layer) => ({ layer, index: true, typeOnly: true });
 // measured, not a guess. HookServer (claude)
 // reaches session and usage through the HookPorts main.ts connects.
 const SERVICE_TIERS = [
-  ['telemetry'],
+  ['telemetry', 'levels'],
   ['appUpdate', 'git'],
   ['projects', 'forge', 'comments', 'ports'],
   ['review', 'claude'],
@@ -65,7 +65,7 @@ const UI = `${R}ui/`;
 const UI_LAYERS = ['r-ui:hooks', 'r-ui:primitives', 'r-ui:components', 'r-ui:blocks'];
 
 // ── Renderer cross-feature stores, lowest first.
-const STATE_ORDER = ['settings', 'projects', 'keyboard', 'ui', 'runtime'];
+const STATE_ORDER = ['settings', 'accounts', 'projects', 'keyboard', 'ui', 'runtime'];
 const below = (tiers, name) => {
   const tier = tiers.findIndex((t) => t.includes(name));
   return tiers.slice(0, tier).flat();

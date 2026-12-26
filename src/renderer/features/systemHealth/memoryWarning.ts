@@ -42,6 +42,13 @@ export function sleepIdleLabel(idleCount: number): string | null {
   return `Sleep ${plural(idleCount, 'idle task')}`;
 }
 
+/** That the tasks of `accounts` accounts are missing from the popover's list, as Claude Code never told their sessions. */
+export function unlistedLabel(accounts: number): string {
+  const [whose, their] =
+    accounts === 1 ? ['one account', 'its'] : [`${accounts} accounts`, 'their'];
+  return `Claude Code didn’t list the sessions of ${whose}, so ${their} tasks are missing here.`;
+}
+
 const PORTS_NAMED = 3;
 
 /** "listens on 3000 and 8080", for a process's row and its Stop question; null for none. */

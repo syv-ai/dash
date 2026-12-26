@@ -17,7 +17,7 @@ export function registerMemoryIpc(): void {
   implement(memoryContract, {
     'memory:get': (_event, { projectPath }) => {
       const project = knownProject({ path: projectPath });
-      return readProjectMemory(project.path, (dir) => memoryDates.record(project.id, dir));
+      return readProjectMemory(project, (dir) => memoryDates.record(project.id, dir));
     },
     'memory:newCounts': () => newMemoryCounts(),
     // The Agent tab's Memory pane was looked at.
@@ -25,11 +25,11 @@ export function registerMemoryIpc(): void {
       seenBefore: markMemorySeen(knownProject({ id: projectId }).id),
     }),
     'memory:delete': async (_event, { projectPath, file }) => {
-      const project = knownProject({ path: projectPath }).path;
+      const project = knownProject({ path: projectPath });
       await deleteMemory(project, file, (full) => shell.trashItem(full));
     },
     'memory:openDir': async (_event, { projectPath }) => {
-      const dir = await resolveMemoryDir(knownProject({ path: projectPath }).path);
+      const dir = await resolveMemoryDir(knownProject({ path: projectPath }));
       if (!fs.existsSync(dir)) throw new IpcError(`No memory folder at ${dir}`, 'NOT_FOUND');
       const failure = await shell.openPath(dir);
       if (failure) throw new IpcError(failure, 'UNAVAILABLE');

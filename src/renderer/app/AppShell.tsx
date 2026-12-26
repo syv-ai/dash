@@ -15,7 +15,7 @@ import { SettingsHost } from './hosts/SettingsHost';
 import { ShortcutHintsHost } from './hosts/ShortcutHintsHost';
 import { LeftSidebar, TaskSwitcherOverlay } from '@renderer/features/sidebar/views';
 import { GoToHost, PaletteHost } from '@renderer/features/palette/views';
-import { DeleteTaskHost, TaskSettingsHost } from '@renderer/features/tasks/views';
+import { DeleteTaskHost, MoveTaskHost, TaskSettingsHost } from '@renderer/features/tasks/views';
 import {
   AdoSetupHost,
   DeleteProjectHost,
@@ -163,6 +163,7 @@ export function App() {
       <TaskSwitcherOverlay />
       <SettingsHost />
       <DeleteTaskHost />
+      <MoveTaskHost />
       <DeleteProjectHost />
       <RemoteControlHost />
       <CommitGraphHost />

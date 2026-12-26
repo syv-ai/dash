@@ -4,7 +4,7 @@ import type { LoadState } from '../../editor/useFileLoad';
 import { installLinkOpener } from '../../linkOpener';
 import { installLsp } from '../../lsp';
 import { acquireSnapshot, acquireWorking, release } from '../../models';
-import type { EditorView } from '../../types';
+import { shownRevision, type EditorView } from '../../types';
 import type { EditorExtension } from '../EditorController';
 import { createSignal, type Signal } from '../signal';
 
@@ -13,13 +13,14 @@ type Model = monacoEditor.ITextModel;
 /** The revisions a view diffs: the original side's, and the modified side's
  *  (null: the working file itself). */
 function viewRevisions(view: EditorView): { original: string; modified: string | null } {
+  const modified = shownRevision(view);
   switch (view.kind) {
     case 'working':
-      return { original: view.ref, modified: null };
+      return { original: view.ref, modified };
     case 'commit':
-      return { original: `${view.hash}^`, modified: view.hash };
+      return { original: `${view.hash}^`, modified };
     case 'pr':
-      return { original: view.base, modified: view.live ? null : view.head };
+      return { original: view.base, modified };
   }
 }
 
@@ -38,9 +39,13 @@ export interface PaneModels {
   /** The working file's shared model, when the modified side is the working
    *  tree (editable); null for frozen views, deleted files, and before attaching. */
   working: Model | null;
+  /** The file they are of, by its absolute path, and the commit it is from (null: the working
+   *  file): while the next one loads, still the last. */
+  file: string | null;
+  revision: string | null;
 }
 
-const NONE: PaneModels = { attachedLoadId: 0, working: null };
+const NONE: PaneModels = { attachedLoadId: 0, working: null, file: null, revision: null };
 
 export interface ModelsExtension extends EditorExtension<ModelsContext> {
   attached: Signal<PaneModels>;
@@ -129,7 +134,12 @@ export function modelsExtension(): ModelsExtension {
           release(holder, original);
           release(holder, modified);
         };
-        attached.set({ attachedLoadId: loadId, working: isWorking ? modified : null });
+        attached.set({
+          attachedLoadId: loadId,
+          working: isWorking ? modified : null,
+          file: abs,
+          revision: revs.modified,
+        });
       };
 
       show(first);

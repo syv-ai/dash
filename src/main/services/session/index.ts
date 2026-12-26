@@ -31,7 +31,14 @@ export {
   setTaskInbox,
   taskMessageLog,
 } from './taskInbox';
-export { noteHookSession, setTaskSession } from './taskSessions';
+export { startSignIn } from './signInPty';
+export {
+  ConversationUnreadableError,
+  noteHookSession,
+  setTaskSession,
+  startHomeOf,
+  taskConversation,
+} from './taskSessions';
 export type { TaskInbox, TaskMessageLog } from './taskInbox';
 /** @internal Test seam: the control tests' fixtures build a message log. */
 export type { TaskMessageRecord } from './taskInbox';

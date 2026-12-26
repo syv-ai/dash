@@ -177,6 +177,8 @@ const SHELLS = new Set([
   'pwsh',
   'powershell',
   'cmd',
+  // The zsh that runs Claude Code's own `grep` or `find` function, which leaves it this title.
+  '_',
 ]);
 
 /** Whether a command line runs a shell, by its program's name. */

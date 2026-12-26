@@ -86,11 +86,15 @@ export interface SettingsState {
   /** Where a file path clicked in a terminal opens: the task's own editor, or
    *  the external one (`openFileLink`, features/editor). */
   openFilesIn: 'dash' | 'ide';
+  /** Every HTML file's scripts run in its preview, without asking (features/editor's `htmlScripts`). */
+  runHtmlScripts: boolean;
   keybindings: KeyOverrides;
   sidebarCollapsed: boolean;
   taskSidebarCollapsed: boolean;
   /** The task sidebar's tabs shown or hidden everywhere; a project's or a task's own choice wins. */
   taskSidebarTabs: TabChoices;
+  /** The Agent tab is called Context and has a Window part. Off by default. */
+  contextTab: boolean;
   shellDrawerCollapsed: boolean;
   portsDrawerCollapsed: boolean;
   autoUpdateEnabled: boolean;
@@ -155,6 +159,7 @@ export const SETTINGS_REGISTRY: RegistryEntry[] = [
   entry('sidebarView', 'sidebarView', strEnum(['tasks', 'projects'] as const, 'projects')),
   // Renamed from inactiveSessionsOpen; the stored key stays, so the fold carries over.
   entry('sleepingTasksOpen', 'inactiveSessionsOpen', boolDefaultFalse()),
+  entry('contextTab', 'contextTab', boolDefaultFalse()),
   entry('showProjectTokens', 'showProjectTokens', boolDefaultTrue()),
   entry('desktopNotification', 'desktopNotification', boolDefaultFalse()),
   entry('syncShellEnv', 'syncShellEnv', boolDefaultFalse()),
@@ -200,6 +205,7 @@ export const SETTINGS_REGISTRY: RegistryEntry[] = [
   entry('unseenTaskIds', 'unseenTaskIds', stringSet()),
   entry('commitAttribution', 'commitAttribution', strOrUndefined()),
   entry('preferredIDE', 'preferredIDE', str('auto')),
+  entry('runHtmlScripts', 'runHtmlScripts', boolDefaultFalse()),
   entry('openFilesIn', 'openFilesIn', strEnum(['dash', 'ide'] as const, 'dash')),
   entry('keybindings', 'keybindings', keybindingsCodec()),
   entry('sidebarCollapsed', 'sidebarCollapsed', boolDefaultFalse()),

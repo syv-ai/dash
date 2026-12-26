@@ -1,3 +1,4 @@
+import { accountsContract } from './accounts';
 import { adoContract } from './ado';
 import { agentContract } from './agent';
 import { appContract } from './app';
@@ -13,6 +14,7 @@ import { eventsContract } from './events';
 import { gitContract } from './git';
 import { githubContract } from './github';
 import { issueContract } from './issue';
+import { levelsContract } from './levels';
 import { linksContract } from './links';
 import { lspContract } from './lsp';
 import { memoryContract } from './memory';
@@ -38,6 +40,7 @@ import { workspaceConfigContract } from './workspaceConfig';
 
 /** Every channel the renderer invokes or sends, one domain's object each. */
 export const contract = {
+  ...accountsContract,
   ...adoContract,
   ...agentContract,
   ...appContract,
@@ -52,6 +55,7 @@ export const contract = {
   ...gitContract,
   ...githubContract,
   ...issueContract,
+  ...levelsContract,
   ...linksContract,
   ...lspContract,
   ...memoryContract,
@@ -84,6 +88,7 @@ export type SendChannel = {
 }[keyof Contract];
 
 export {
+  accountsContract,
   adoContract,
   agentContract,
   appContract,
@@ -98,6 +103,7 @@ export {
   gitContract,
   githubContract,
   issueContract,
+  levelsContract,
   linksContract,
   lspContract,
   memoryContract,

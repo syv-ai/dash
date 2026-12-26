@@ -41,7 +41,7 @@ afterEach(async () => {
 });
 
 it('records when memories are added with no one looking at them', { timeout: 20_000 }, async () => {
-  const dir = await resolveMemoryDir(project.path);
+  const dir = await resolveMemoryDir(project);
   fs.mkdirSync(dir, { recursive: true });
   fs.writeFileSync(path.join(dir, 'old.md'), 'x');
   await startMemoryBadges();

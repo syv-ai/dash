@@ -1,6 +1,7 @@
 import { caught } from '@shared/caught';
-import type { SupervisorSession } from '@shared/supervisor';
+import { sessionsByJob, type SupervisorSession } from '@shared/supervisor';
 import { databaseService } from '@main/db';
+import { jobOf, keyOf } from '@main/services/claude';
 import { taskSessionService } from './TaskSessionService';
 import { supervisorService } from './SupervisorService';
 import { activityFromSupervisor } from './supervisorSession';
@@ -39,10 +40,10 @@ class SessionRolloverImpl {
       caught('sessionRollover.tasks', err, 'the tasks were not read');
       return;
     }
-    const byId = new Map(rows.filter((r) => r.id).map((r) => [r.id!, r] as const));
+    const byJob = sessionsByJob(rows);
     for (const task of tasks) {
       if (task.shelved || task.settingsGeneration >= TASK_SETTINGS_GENERATION) continue;
-      const row = byId.get(task.jobId!);
+      const row = byJob.get(keyOf(jobOf(task)!));
       // Not listed: its next start dispatches a new job, on the current file.
       if (!row) continue;
       if (row.state === 'stopped') {

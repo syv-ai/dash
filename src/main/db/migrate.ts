@@ -314,9 +314,16 @@ export function runMigrations(
   `);
 
   // dash_access lets a task's session reach Dash (dashctl); parent_task_id is
-  // the task that created it through the API (null for a person's).
+  // the main task it is under.
   addColumn('tasks', 'dash_access', 'INTEGER NOT NULL DEFAULT 0');
   addColumn('tasks', 'parent_task_id', 'TEXT');
+  // Until this column, parent_task_id was the task that created it, set by
+  // nothing else: that is what it is under from here on too.
+  rawDb.transaction(() => {
+    if (addColumn('tasks', 'created_by_task_id', 'TEXT')) {
+      rawDb.exec(`UPDATE tasks SET created_by_task_id = parent_task_id`);
+    }
+  })();
 
   // A favourite task stays at the top of the sidebar's task list, asleep or not.
   addColumn('tasks', 'favorite', 'INTEGER NOT NULL DEFAULT 0');
@@ -334,12 +341,38 @@ export function runMigrations(
   addColumn('tasks', 'deny_instead_of_prompting', 'INTEGER NOT NULL DEFAULT 0');
   // A first prompt its task's session hasn't taken yet (schema.ts).
   addColumn('tasks', 'pending_prompt', 'TEXT');
+  // The session its conversation began as a copy of, and whether that is still to be made (schema.ts).
+  addColumn('tasks', 'forked_from', 'TEXT');
+  addColumn('tasks', 'copy_owed', 'INTEGER NOT NULL DEFAULT 0');
+  // The account its conversation is in: until this column there was one.
+  addColumn('tasks', 'session_home', `TEXT NOT NULL DEFAULT 'default'`);
   // Whether the person has Remote Control on for the task (schema.ts).
   addColumn('tasks', 'remote_control', 'TEXT');
   // A protected task: agents (dashctl) can't archive or delete it.
   addColumn('tasks', 'is_protected', 'INTEGER NOT NULL DEFAULT 0');
   // The sidebar tabs shown or hidden for one task (schema.ts).
   addColumn('tasks', 'sidebar_tabs', 'TEXT');
+
+  // Claude accounts (schema.accounts), the default one always there.
+  rawDb.exec(`
+    CREATE TABLE IF NOT EXISTS accounts (
+      id         TEXT PRIMARY KEY,
+      name       TEXT NOT NULL,
+      config_dir TEXT
+    );
+    INSERT OR IGNORE INTO accounts (id, name) VALUES ('default', 'Default');
+  `);
+
+  // The settings kept at several levels (schema.levelValues).
+  rawDb.exec(`
+    CREATE TABLE IF NOT EXISTS level_values (
+      scope    TEXT NOT NULL,
+      scope_id TEXT NOT NULL,
+      key      TEXT NOT NULL,
+      value    TEXT NOT NULL,
+      PRIMARY KEY (scope, scope_id, key)
+    );
+  `);
 
   // The PR a task reviews, when the person picked one (else its own open PR is
   // the target): main and dashctl default to it.

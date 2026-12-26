@@ -8,7 +8,7 @@ import { createStartIntents } from './sessionOps';
 import { TerminalMirror } from './TerminalMirror';
 import { terminalSnapshotService } from './TerminalSnapshotService';
 
-export type PtyKind = 'agent' | 'shell' | 'service' | 'scaffold';
+export type PtyKind = 'agent' | 'shell' | 'service' | 'scaffold' | 'signIn';
 export type PtyExit = { exitCode: number; signal?: number };
 
 interface KindRules {
@@ -47,6 +47,7 @@ const KINDS: Record<PtyKind, KindRules> = {
   shell: { end: 'SIGHUP', outlivesPage: true, mirror: true, tail: true },
   service: { end: 'SIGTERM', outlivesPage: true, mirror: true, tail: true },
   scaffold: { end: 'SIGTERM', outlivesPage: false, mirror: false, tail: true },
+  signIn: { end: 'SIGTERM', outlivesPage: false, mirror: false, tail: false },
 };
 
 export interface PtySpawn {
@@ -366,7 +367,7 @@ export class PtyRegistry {
 
   /** Live PTYs by kind (the dev memory log). */
   counts(): Record<PtyKind, number> {
-    const counts: Record<PtyKind, number> = { agent: 0, shell: 0, service: 0, scaffold: 0 };
+    const counts = { agent: 0, shell: 0, service: 0, scaffold: 0, signIn: 0 };
     for (const record of this.ptys.values()) counts[record.kind] += 1;
     return counts;
   }

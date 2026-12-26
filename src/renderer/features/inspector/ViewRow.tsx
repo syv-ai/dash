@@ -8,7 +8,7 @@ import { viewRowEndFits } from './viewRowFit';
  * The task sidebar's view row, 1px over the sheet's top edge like the editor's tab strip:
  * the view tabs, the band between, then `end` (Details), which gives way where the row is
  * narrower than the tabs at their least and it (`viewRowEndFits`); the sidebar is kept wide
- * enough for both (`viewRowMinPx`).
+ * enough for both (`listLeastPx`).
  */
 export function ViewRow({
   tabs,

@@ -55,7 +55,7 @@ export function TaskSettingsModal({
   // Settings' switch for whether it may be auto-slept: neither shows here.
   const builtin = isOrchestratorTask(task);
   const session = builtin ? 'orchestrator' : 'task';
-  const bypass = useBypassAvailability(task.path);
+  const bypass = useBypassAvailability({ taskId: task.id });
   // A saved change (or one made elsewhere) replaces the draft.
   const [extraArgs, setExtraArgs] = useDraft(task.extraArgs, (args) => args ?? '');
   const [addDirs, setAddDirs] = useDraft(task.addDirs);
