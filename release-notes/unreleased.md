@@ -26,3 +26,4 @@ Lengths count the text as shown, without inline code's backticks. `releaseNotes.
 - **Tasks:** Put a task under a main task from its menu or New task, and move it out again.
 - **Tasks:** archiving or deleting a main task asks whether to archive the tasks under it too or move them out.
 - **dashctl:** `tasks create --under <task-id>` puts a task under a main task (orchestrator only).
+- **Tasks:** a new task under a main task can start from that task's branch: switch it on in New task.

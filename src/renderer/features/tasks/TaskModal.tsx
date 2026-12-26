@@ -36,7 +36,8 @@ import { ModelPicker } from './ModelPicker';
 import { getTaskCreatability } from './taskModalCreatability';
 import { isDirectCheckout, taskCheckout } from './checkout';
 import { useControlInfo } from '@renderer/features/control';
-import { initGitRepo } from '@renderer/features/git';
+import { initGitRepo, useTaskBranch } from '@renderer/features/git';
+import { MainBranchNote } from './MainBranchNote';
 import { queryAdoWorkItems, queryGithubIssues } from './actions';
 import { BranchPrPicker } from './BranchPrPicker';
 import { findBranchHolder, describeBranchHolder } from './branchHolder';
@@ -191,6 +192,7 @@ function TaskModalBody({
   );
   // One archived, or put under a task itself, while the dialog is open is no choice any more.
   const mainTask = mainTasks.find((t) => t.id === form.mainTaskId);
+  const mainBranch = useTaskBranch(mainTask);
   const extraArgsOk = validateExtraArgs(extraArgs).ok;
   const addDirsOk = addDirs.every((d) => !addDirProblem(d));
   // The project's folder decides it for a task not made yet: a worktree reads
@@ -270,11 +272,13 @@ function TaskModalBody({
   const sharedWarning =
     !gitReady || repoHasNoCommits ? sharedFolderWarning(inPlaceTasks.map((t) => t.name)) : null;
 
-  const directCheckout = isDirectCheckout({ createNewBranch, useWorktree });
+  // On the main task's branch, that is the base: a new branch, and no branch to pick.
+  const mainBase = useWorktree && form.fromMainBranch ? mainBranch : '';
+  const directCheckout = !mainBase && isDirectCheckout({ createNewBranch, useWorktree });
   // No second worktree on a branch one already has, so block it up front.
   // In-place checkout is exempt: switching the primary repo to its own current
   // branch is legal.
-  const branchInUse = useWorktree && !createNewBranch && !!selectedBranch?.checkedOut;
+  const branchInUse = useWorktree && !createNewBranch && !mainBase && !!selectedBranch?.checkedOut;
   // Name the holder; `tasksByProject` includes archived tasks.
   const projectTasks = useProjects((s) => (projectId ? s.tasksByProject[projectId] : undefined));
   const branchHolder = branchInUse
@@ -342,6 +346,7 @@ function TaskModalBody({
       branch: selectedBranch,
       updateFromRemote: wantRemote,
       pushRemote,
+      mainTaskBranch: mainBase,
     });
     if (!checkout) return;
 
@@ -366,7 +371,7 @@ function TaskModalBody({
     !isCreating &&
     // No branch selected (e.g. the fetch failed) would silently create the task
     // on whatever branch the project is on.
-    !requiresBranchSelection &&
+    (!requiresBranchSelection || !!mainBase) &&
     !branchInUse &&
     extraArgsOk &&
     addDirsOk;
@@ -439,7 +444,15 @@ function TaskModalBody({
                   }}
                   locked={worktreeForced}
                 />
-                {useWorktree && (
+                {useWorktree && mainBranch && (
+                  <SwitchField
+                    label="Start from the main task's branch"
+                    hint={`A new branch from the last commit on ${mainBranch}, not from the project's base.`}
+                    checked={form.fromMainBranch}
+                    onCheckedChange={setter('fromMainBranch')}
+                  />
+                )}
+                {useWorktree && !mainBase && (
                   <SwitchField
                     label="New branch"
                     hint={forgeConnected ? 'From a base branch or PR.' : 'From a base branch.'}
@@ -450,7 +463,7 @@ function TaskModalBody({
                     onCheckedChange={setter('createNewBranch')}
                   />
                 )}
-                {useWorktree && createNewBranch && (
+                {useWorktree && (createNewBranch || mainBase) && (
                   <SwitchField
                     label="Push the branch"
                     hint={name.trim() ? `origin/${branchSlug(name.trim())}` : 'To origin.'}
@@ -461,7 +474,8 @@ function TaskModalBody({
               </div>
             )}
 
-            {gitReady && !repoHasNoCommits && (
+            {mainBase && mainTask && <MainBranchNote task={mainTask} branch={mainBase} />}
+            {gitReady && !repoHasNoCommits && !mainBase && (
               <Field
                 group
                 label={
