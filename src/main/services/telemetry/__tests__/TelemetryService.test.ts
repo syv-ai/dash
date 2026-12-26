@@ -151,6 +151,8 @@ describe('TelemetryService properties', () => {
         source: 'ui',
         from_issue: false,
         unattended: false,
+        under_main: false,
+        copied_conversation: false,
       }),
     ).toBe(true);
     expect(props()).toMatchObject({ kind: 'worktree-new-branch', source: 'ui' });
@@ -171,16 +173,38 @@ describe('TelemetryService properties', () => {
   it.each([
     [
       'a value that is no member of its enum',
-      { kind: 'canary', source: 'ui', from_issue: false, unattended: false },
+      {
+        kind: 'canary',
+        source: 'ui',
+        from_issue: false,
+        unattended: false,
+        under_main: false,
+        copied_conversation: false,
+      },
     ],
     [
       'a property the event does not have',
-      { kind: 'in-place-no-git', source: 'ui', from_issue: false, unattended: false, canary: 1 },
+      {
+        kind: 'in-place-no-git',
+        source: 'ui',
+        from_issue: false,
+        unattended: false,
+        under_main: false,
+        copied_conversation: false,
+        canary: 1,
+      },
     ],
     ['a property that is missing', { kind: 'in-place-no-git' }],
     [
       'an object for a value',
-      { kind: { canary: 'canary' }, source: 'ui', from_issue: false, unattended: false },
+      {
+        kind: { canary: 'canary' },
+        source: 'ui',
+        from_issue: false,
+        unattended: false,
+        under_main: false,
+        copied_conversation: false,
+      },
     ],
   ])('sends no event with %s, and reports it without the value', (_what, given) => {
     const t = packaged();
@@ -928,7 +952,7 @@ describe('daily usage', () => {
       telemetry.initialize();
       telemetry.noteSessions({ live: 7, busy: 2 });
       telemetry.setUsageSource({
-        counts: () => ({ projects: 3, openTasks: 12 }),
+        counts: () => ({ projects: 3, openTasks: 12, accounts: 1 }),
         isForeground: () => false,
       });
       expect(sent('usage_snapshot')).toEqual([]);
@@ -999,7 +1023,7 @@ describe('opting in and out', () => {
       telemetry.initialize();
       telemetry.setEnabled(false);
       telemetry.setUsageSource({
-        counts: () => ({ projects: 0, openTasks: 0 }),
+        counts: () => ({ projects: 0, openTasks: 0, accounts: 1 }),
         isForeground: () => true,
       });
       expect(vi.getTimerCount()).toBe(0);
@@ -1156,7 +1180,7 @@ describe('active minutes', () => {
       telemetry.initialize();
       let focused = true;
       telemetry.setUsageSource({
-        counts: () => ({ projects: 0, openTasks: 0 }),
+        counts: () => ({ projects: 0, openTasks: 0, accounts: 1 }),
         isForeground: () => focused,
       });
       vi.advanceTimersByTime(2 * 60_000);

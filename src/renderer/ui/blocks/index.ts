@@ -24,6 +24,7 @@ export {
   folderStripSlot,
   sheetSurface,
 } from './FolderTab';
+export { LevelField } from './LevelField';
 export { LineStats, lineStatsWidth } from './LineStats';
 export { Markdown } from './Markdown';
 export { OptionPicker } from './OptionPicker';
@@ -39,6 +40,6 @@ export { TopRow } from './TopRow';
 export { SwitchField } from './SwitchField';
 export { BranchChevron, Tree, TreeHeading, TreeRow, ownNode } from './Tree';
 export type { TreeRowContext } from './Tree';
-export { ViewPanel, ViewTabs } from './ViewTabs';
+export { ViewPanel, ViewTabs, ViewTabsLeast } from './ViewTabs';
 export type { ViewTabsOption } from './ViewTabs';
 export { ToastRow, ToastView } from './ToastView';

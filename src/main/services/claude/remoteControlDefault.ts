@@ -1,6 +1,6 @@
 import * as fs from 'fs';
 import { caught } from '@shared/caught';
-import { claudeStateFile } from './claudePaths';
+import type { ClaudeHome } from './claudePaths';
 import { readSettingsSources, record, type SettingsSource } from './claudeSettingsSources';
 
 const settingOf = (settings: unknown): boolean | undefined => {
@@ -27,11 +27,11 @@ export function remoteControlDefault(
   return known.find((v) => v !== undefined) ?? false;
 }
 
-/** The default for a session in `cwd`. An organization's own default, which no file holds, isn't seen. */
-export async function readRemoteControlDefault(cwd: string): Promise<boolean> {
+/** The default for a session of `home` in `cwd`. An organization's own default, which no file holds, isn't seen. */
+export async function readRemoteControlDefault(home: ClaudeHome, cwd: string): Promise<boolean> {
   const legacy = await fs.promises
-    .readFile(claudeStateFile(), 'utf8')
+    .readFile(home.stateFile(), 'utf8')
     .then((raw) => JSON.parse(raw) as unknown)
     .catch((err: unknown) => caught('remoteControlDefault.read', err));
-  return remoteControlDefault(await readSettingsSources(cwd), legacy);
+  return remoteControlDefault(await readSettingsSources(home, cwd), legacy);
 }

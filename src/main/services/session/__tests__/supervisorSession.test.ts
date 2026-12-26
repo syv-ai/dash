@@ -108,6 +108,12 @@ describe('buildDispatchArgs', () => {
     ]);
   });
 
+  it('copies a conversation into a new session only beside --resume', () => {
+    const copy = buildDispatchArgs({ name: 't', resumeSessionId: 'abc', forkSession: true });
+    expect(copy.slice(-3)).toEqual(['--resume', 'abc', '--fork-session']);
+    expect(buildDispatchArgs({ name: 't', forkSession: true })).not.toContain('--fork-session');
+  });
+
   it('maps permission modes and model, and keeps the prompt last', () => {
     expect(
       buildDispatchArgs({
@@ -338,6 +344,7 @@ describe('parseAgentsJson', () => {
 
 describe('sameSessions', () => {
   const row = (over: Partial<SupervisorSession> = {}): SupervisorSession => ({
+    home: 'default',
     id: 'a1',
     sessionId: 'a1-uuid',
     cwd: '/wt',
@@ -356,6 +363,7 @@ describe('sameSessions', () => {
     ['state', { state: 'done' }],
     ['detail', { detail: 'reading files' }],
     ['waitingFor', { waitingFor: 'permission' }],
+    ['home', { home: '/srv/second' }],
     ['pid', { pid: 43 }],
     ['pid gone', { pid: undefined }],
   ])('breaks on a changed %s', (_field, over) => {
@@ -370,7 +378,14 @@ describe('sameSessions', () => {
 });
 
 describe('activityFromSupervisor', () => {
-  const base = { cwd: '/x', kind: 'background' as const, startedAt: 0, id: 'a', pid: 1 };
+  const base = {
+    home: 'default',
+    cwd: '/x',
+    kind: 'background' as const,
+    startedAt: 0,
+    id: 'a',
+    pid: 1,
+  };
 
   it('maps status and state onto Dash activity', () => {
     expect(activityFromSupervisor({ ...base, status: 'busy' }).state).toBe('busy');

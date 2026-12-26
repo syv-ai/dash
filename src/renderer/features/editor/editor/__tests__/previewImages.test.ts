@@ -70,6 +70,25 @@ describe('imageSources', () => {
   });
 });
 
+describe('a text of many unclosed tags', () => {
+  // By its square, 1 MB of either took from a second to minutes; by its length, a few milliseconds.
+  it.each(['<script x ', '<img x ', `<img "`, '<img = '])(
+    'of %s is read in time by its length',
+    (tag) => {
+      const html = tag.repeat(Math.ceil(1_000_000 / tag.length)) + "'";
+      const start = performance.now();
+      expect(imageSources(html)).toEqual([]);
+      expect(inlineImages(html, () => ({ kind: 'pending' }))).toBe(html);
+      expect(performance.now() - start).toBeLessThan(500);
+    },
+  );
+
+  it('leaves the images after a stray quote, and none in a script the text ends in', () => {
+    expect(imageSources(`<img alt=Bob's src=a.png><img src="b.png">`)).toEqual(['b.png']);
+    expect(imageSources(`<img src="a.png"><script>box = '<img src="b.png">'`)).toEqual(['a.png']);
+  });
+});
+
 describe('inlineImages', () => {
   const html = '<p><img src="x.png" alt="Shot &amp; more"></p>';
 

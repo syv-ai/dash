@@ -11,14 +11,11 @@ import {
   UntrustedWorkspaceError,
 } from '@main/services/session';
 import { telemetryService } from '@main/services/telemetry';
+import { listedRow } from './listedRow';
 import { InputRefused } from './sessionInput';
 import { SessionDock, type DockSession } from './SessionDock';
 
 const isCancelled = (err: unknown) => (err as { code?: unknown } | null)?.code === 'CANCELLED';
-
-/** The task's row in the last listing; none while its job is being replaced. */
-const listedRow = (jobId: string | null | undefined) =>
-  jobId ? supervisorService.getSessions().find(({ id }) => id === jobId) : undefined;
 
 /** The session a task's job is, read through the client `attachBridge` keeps for it. */
 function sessionOf(taskId: string): DockSession {
@@ -39,7 +36,7 @@ function sessionOf(taskId: string): DockSession {
     write: (keys) => ptyRegistry.write(taskId, keys),
     name: () => {
       const task = databaseService.getTask(taskId);
-      return listedRow(task?.jobId)?.name ?? task?.name ?? null;
+      return listedRow(task)?.name ?? task?.name ?? null;
     },
   };
 }
@@ -66,7 +63,7 @@ class ConversationService {
   /** Not one put to sleep or archived meanwhile: attaching would wake it. */
   private trySwitch(taskId: string, dock: SessionDock): void {
     const task = databaseService.getTask(taskId);
-    const row = listedRow(task?.jobId);
+    const row = listedRow(task);
     if (!task || databaseService.isTaskShelved(task) || (row && !isJobRunning(row))) dock.lost();
     else if (row) void dock.open();
   }

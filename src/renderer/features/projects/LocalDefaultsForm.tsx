@@ -19,11 +19,14 @@ export function LocalDefaultsForm({
   value,
   onChange,
   ignored,
+  children,
 }: {
   value: LocalValues;
   onChange: (next: LocalValues) => void;
   /** Local-only keys config.json sets anyway (`taskDefaults.extraArgs`). */
   ignored: string[];
+  /** Personal settings kept elsewhere, ahead of the file's. */
+  children?: React.ReactNode;
 }) {
   const appTabs = useSettings((s) => s.taskSidebarTabs);
   const compactOk = parseAutoCompactWindow(value.autoCompactWindow).ok;
@@ -32,6 +35,7 @@ export function LocalDefaultsForm({
       title="Just for you"
       hint="Kept in .dash/config.local.json, which Dash keeps out of git. Only this file can set these, so a cloned repository can't put flags into your sessions."
     >
+      {children}
       <AddDirsField
         value={value.addDirs}
         onChange={(addDirs) => onChange({ ...value, addDirs })}

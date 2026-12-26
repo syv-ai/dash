@@ -162,28 +162,57 @@ export function TreeHeader({
   tally,
   viewed,
   action,
-}: {
+}: TreeTallyProps & { action?: React.ReactNode }) {
+  const any = tally.changed > 0;
+  if (action) {
+    return (
+      <TopRow
+        start={any && <TreeTallyFitted tally={tally} viewed={viewed} />}
+        startLeast={any && <TreeTallyLeast tally={tally} viewed={viewed} />}
+        end={action}
+      />
+    );
+  }
+  if (!any) return null;
+  return (
+    <div className="type-caption flex h-8 shrink-0 items-center gap-2 px-3">
+      <TreeTally tally={tally} viewed={viewed} />
+    </div>
+  );
+}
+
+interface TreeTallyProps {
   tally: FolderTally;
   /** Review mode's viewed count. */
   viewed?: number;
-  action?: React.ReactNode;
-}) {
-  const summary = tally.changed > 0 && <TreeTally tally={tally} viewed={viewed} />;
-  if (action) return <TopRow start={summary} end={action} />;
-  if (!summary) return null;
-  return <div className="type-caption flex h-8 shrink-0 items-center gap-2 px-3">{summary}</div>;
 }
 
 /** What a tree's tally says: "7 changed · 2 viewed +580 −10". */
-export function TreeTally({ tally, viewed }: { tally: FolderTally; viewed?: number }) {
+function TreeTally({ tally, viewed }: TreeTallyProps) {
   return (
     <>
-      <span className="tabular-nums">
-        {tally.changed} changed
-        {viewed !== undefined && ` · ${viewed} viewed`}
-      </span>
+      <TreeTallyLeast tally={tally} viewed={viewed} />
       <LineStats add={tally.add + tally.untrackedAdd} del={tally.del} />
     </>
+  );
+}
+
+/** `TreeTally` in a row it shares: where its line counts don't fit, they wrap out of sight whole. */
+export function TreeTallyFitted({ tally, viewed }: TreeTallyProps) {
+  return (
+    <span className="flex h-lh min-w-0 flex-wrap gap-x-2 overflow-hidden">
+      <TreeTally tally={tally} viewed={viewed} />
+    </span>
+  );
+}
+
+/** `TreeTallyFitted` at its least. */
+export function TreeTallyLeast({ tally, viewed }: TreeTallyProps) {
+  return (
+    <span className="tabular-nums">
+      {tally.changed} changed
+      {viewed !== undefined && ` · ${viewed} viewed`}
+    </span>
   );
 }
 

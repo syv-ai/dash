@@ -19,3 +19,4 @@ Lengths count the text as shown, without inline code's backticks. `releaseNotes.
 - **Conversation:** Right-click a message to copy it, or to quote the text you selected in your next message.
 - **Markdown:** Code blocks in PRs, issues and comments are highlighted, with a copy button on hover.
 - **Conversation:** The message box completes `/` commands and skills, and `@` files, folders and agents.
+- **Conversation:** Claude's reply shows as it is written, and the subagents that run show under the message box.

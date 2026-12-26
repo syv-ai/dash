@@ -17,8 +17,8 @@ type EnvSetter = 'person' | 'task';
 
 /**
  * Keys a session's env never takes from a person or a task: the terminal and
- * identity Dash spawns with, and CLAUDE_CONFIG_DIR (Dash reads Claude Code's
- * state from its own; a task's value would split writes from reads).
+ * identity Dash spawns with, and CLAUDE_CONFIG_DIR, which is the task's
+ * account's (`ClaudeHome`): Dash reads the session's state from that folder.
  */
 export const RESERVED_ENV_KEYS: ReadonlySet<string> = new Set([
   'PATH',

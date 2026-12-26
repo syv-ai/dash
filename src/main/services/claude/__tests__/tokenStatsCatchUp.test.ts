@@ -45,14 +45,14 @@ async function startDash() {
 type Dash = Awaited<ReturnType<typeof startDash>>;
 
 /** A task in a folder that doesn't exist, as one whose worktree is gone, with one recorded session. */
-function addTask({ db, claudeProjectDir }: Dash, name: string) {
+function addTask({ db, DEFAULT_HOME }: Dash, name: string) {
   db.sqlite()
     .prepare(`INSERT OR IGNORE INTO projects (id, name, path) VALUES ('p1', 'p', '/repo')`)
     .run();
   const folder = path.join(root, 'worktrees', name);
   const task = db.saveTask({ projectId: 'p1', branch: name, name, path: folder });
   db.noteTaskSession(task.id, `session-${name}`);
-  const dir = claudeProjectDir(folder);
+  const dir = DEFAULT_HOME.projectDir(folder);
   return {
     id: task.id,
     transcript: path.join(dir, `session-${name}.jsonl`),

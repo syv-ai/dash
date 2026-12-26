@@ -1,4 +1,5 @@
 import type { ActivityError } from '@shared/activity';
+import type { LivePost } from '@shared/live';
 import type { RateLimits, UsageLimitHit } from '@shared/rateLimits';
 import type { SessionPermissionMode } from '@shared/types';
 import { unwiredPort } from '@main/utils/unwiredPort';
@@ -66,19 +67,27 @@ export interface HookActivity {
   setCompacting(ptyId: string, compacting: boolean): void;
 }
 
-/** The account's usage limit as the hooks report it. */
+/** The accounts' usage limits as the hooks report them. */
 export interface HookUsage {
-  /** The limits a task's status line reports, and its Claude session id (LimitReadingsService.noteLimits). */
-  noteLimits(taskId: string, sessionId: string, limits: RateLimits): void | Promise<void>;
-  /** A limit is over (UsageLimitService.noteLimitOver). */
-  noteLimitOver(): void;
-  /** A StopFailure said rate_limit: the hit, once per hit; null when it's one already known. */
-  noteRateLimited(ptyId: string, text: string | undefined): UsageLimitHit | null;
-  /** The toast or notification for a hit (usageLimitState.limitNotice). */
+  /** The limits a task's status line reports, its Claude session id, and that session's API time (LimitReadingsService.noteLimits). */
+  noteLimits(
+    taskId: string,
+    sessionId: string,
+    limits: RateLimits,
+    apiMs: number,
+  ): void | Promise<void>;
+  /** The limit of the task's account is over (UsageLimitService.noteLimitOver). */
+  noteLimitOver(taskId: string): void;
+  /** A StopFailure said rate_limit: the hit, once per hit, and whose where there are several accounts; null when it's one already known. */
+  noteRateLimited(
+    ptyId: string,
+    text: string | undefined,
+  ): Promise<{ hit: UsageLimitHit; account: string | undefined } | null>;
+  /** The toast or notification for a hit, `account` named where there are several (usageLimitState.limitNotice). */
   limitNotice(
     hit: UsageLimitHit,
     nowMs: number,
-    clock?: { locale?: string; timeZone?: string },
+    opts?: { locale?: string; timeZone?: string; account?: string },
   ): { title: string; body: string };
   /** Keep a StopFailure or quota Notification as evidence (limitEventLog). */
   logLimitEvent(e: {
@@ -107,6 +116,12 @@ export interface HookPorts {
     taskId: string,
     call: { name: string; input: unknown; response: unknown },
   ): void | Promise<void>;
+  /**
+   * What Dash's mod posts of a session shown as a conversation. `isTaken` is
+   * false when text before the update was missed, so all of it is to be sent;
+   * `isWatched` says whether a window shows it.
+   */
+  takeLive(taskId: string, post: LivePost): { isTaken: boolean; isWatched: boolean };
   /** Whether a hook posted for `id` is one of Dash's task sessions; a post for none is refused. */
   isHookTarget(id: string): boolean;
 }
@@ -139,11 +154,12 @@ export const noopHookPorts = (): HookPorts => ({
   setTaskInbox: none,
   noteHookSession: none,
   noteToolEnd: none,
+  takeLive: () => ({ isTaken: true, isWatched: false }),
   isHookTarget: () => true,
   usage: {
     noteLimits: none,
     noteLimitOver: none,
-    noteRateLimited: () => null,
+    noteRateLimited: async () => null,
     limitNotice: () => ({ title: '', body: '' }),
     logLimitEvent: none,
   },

@@ -5,6 +5,8 @@ const m = vi.hoisted(() => ({
   broadcast: vi.fn(),
   record: vi.fn(),
   pending: vi.fn(),
+  /** The session the task's conversation began as a copy of. */
+  forkedFrom: vi.fn((): string | null => null),
 }));
 
 vi.mock('electron', () => ({
@@ -19,6 +21,7 @@ vi.mock('@main/db', () => ({
     getTaskSessions: () => [{ sessionId: 's1', transcriptPath: null }],
     recordTokenRead: m.record,
     listTokenStatsReads: m.pending,
+    getForkedFrom: m.forkedFrom,
   },
 }));
 vi.mock('../taskTokenAggregator', () => ({ aggregateTokenStats: m.aggregate }));
@@ -41,6 +44,7 @@ const readOf = (n: number): TaskTokenRead => ({
 
 beforeEach(() => {
   vi.resetAllMocks();
+  m.forkedFrom.mockReturnValue(null);
   m.record.mockImplementation((_id: string, reads: TaskTokenRead['sessions']) => {
     const { totalTokens, totalCostUsd } = reads.get('s1')!;
     return { totalTokens, totalCostUsd };
@@ -69,6 +73,16 @@ describe('tokenStatsService.recomputeForTask', () => {
       totalCostUsd: 2,
     });
   });
+});
+
+it("counts none of the main task's turns in a task that began with a copy of its conversation", async () => {
+  m.aggregate.mockResolvedValue(readOf(1));
+  const isCopy = () => m.aggregate.mock.lastCall![2].isCopy;
+  await tokenStatsService.recomputeForTask('t1');
+  expect(isCopy()).toBe(false);
+  m.forkedFrom.mockReturnValue('main-session');
+  await tokenStatsService.recomputeForTask('t1');
+  expect(isCopy()).toBe(true);
 });
 
 describe('after disposeClaude (quit)', () => {

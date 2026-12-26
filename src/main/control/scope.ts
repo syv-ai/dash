@@ -8,8 +8,11 @@ import type { Caller, CallerKind } from '@main/utils/callers';
  *
  * - The orchestrator (outside Dash) needs the Settings switch on. It sees every
  *   non-archived project and its tasks, and creates anywhere it sees.
- * - A task caller needs `dashAccess`. It sees itself and the tasks it created
- *   (`parentTaskId`), and creates only in its own project.
+ * - A task caller needs `dashAccess`. It sees itself, the tasks under it
+ *   (`parentTaskId`: whoever put them there) and the tasks it created
+ *   (`createdByTaskId`: wherever they are now), and creates only in its own
+ *   project. So a task under a main task steers what it created beside it, and
+ *   the main task steers both; neither sees up or sideways.
  * - Dash's orchestrator task needs its own Settings switch on and `dashAccess`.
  *   It acts as a task and as the orchestrator both: it sees itself and every
  *   task the orchestrator sees.
@@ -101,7 +104,8 @@ export function scopeFor(caller: Caller, deps: ScopeLookups): ScopeResult {
     view: {
       roles: TASK_ROLES,
       visibleProjectIds: new Set([self.projectId]),
-      canSeeTask: (t) => t.id === self.id || t.parentTaskId === self.id,
+      canSeeTask: (t) =>
+        t.id === self.id || t.parentTaskId === self.id || t.createdByTaskId === self.id,
     },
   };
 }

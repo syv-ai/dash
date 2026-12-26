@@ -1,6 +1,6 @@
 import { Fragment, useMemo, useRef } from 'react';
 import { MessagesSquare } from 'lucide-react';
-import { toRows, type ConversationRow } from '@shared/conversation';
+import { toRows, type ConversationEntry, type ConversationRow } from '@shared/conversation';
 import { fullDay } from '@shared/time';
 import { Button, EmptyState, ErrorText } from '@renderer/ui/primitives';
 import { useFollowEnd } from '@renderer/ui/hooks';
@@ -13,6 +13,12 @@ import { showEarlier, useConversation } from './store';
 import { Dock } from './Dock';
 import { focusDock } from './dockFocus';
 import { ConversationRowView } from './ConversationRowView';
+import { LiveReply } from './LiveReply';
+import { liveOf, useLive } from './liveStore';
+import { SubagentStrip } from './SubagentStrip';
+
+/** Before the session has written its transcript. */
+const NONE: readonly ConversationEntry[] = [];
 
 /** The rows that are the first of their day, by id, and the day. One with no time of its own opens none. */
 function dayStarts(rows: readonly ConversationRow[]): Map<string, string> {
@@ -40,6 +46,14 @@ function useIsLive(taskId: string): boolean {
   return busy ?? active;
 }
 
+/** Whether the task has a session: asleep or gone, it took its background tasks with it, and no line may say so. */
+function useIsAwake(taskId: string): boolean {
+  const dock = useDocks((s) => s.docks[taskId]?.kind);
+  const state = useRuntime((s) => s.taskActivity[taskId]?.state);
+  if (dock === undefined || dock === 'starting') return state !== undefined && state !== 'stopped';
+  return dock !== 'detached';
+}
+
 /** The conversation in a task's session, in place of its terminal. `cwd` is the task's folder, which paths are shown from. */
 export function ConversationPane({ taskId, cwd }: { taskId: string; cwd: string }) {
   const { page, error } = useConversation(taskId);
@@ -50,6 +64,8 @@ export function ConversationPane({ taskId, cwd }: { taskId: string; cwd: string 
 
   const days = useMemo(() => dayStarts(rows), [rows]);
   const isLive = useIsLive(taskId);
+  const isAwake = useIsAwake(taskId);
+  const isWriting = useLive((s) => liveOf(s, taskId).blocks.length > 0);
 
   const { scroller, content, onScroll } = useFollowEnd(start);
 
@@ -91,10 +107,19 @@ export function ConversationPane({ taskId, cwd }: { taskId: string; cwd: string 
                   {days.get(row.id)}
                 </p>
               )}
-              <ConversationRowView row={row} taskId={taskId} cwd={cwd} isLive={isLive} />
+              <ConversationRowView
+                row={row}
+                taskId={taskId}
+                cwd={cwd}
+                isLive={isLive}
+                isAwake={isAwake}
+              />
             </Fragment>
           ))}
-          {page !== undefined && rows.length === 0 && (
+          {page !== undefined && (
+            <LiveReply taskId={taskId} entries={entries ?? NONE} cwd={cwd} isLive={isLive} />
+          )}
+          {page !== undefined && rows.length === 0 && !isWriting && (
             <EmptyState
               icon={<MessagesSquare size={14} strokeWidth={1.8} />}
               title="Nothing said yet"
@@ -105,6 +130,7 @@ export function ConversationPane({ taskId, cwd }: { taskId: string; cwd: string 
       </div>
       <div ref={dock} className="flex max-h-2/3 shrink-0 flex-col">
         <Dock taskId={taskId} cwd={cwd} />
+        <SubagentStrip taskId={taskId} />
       </div>
     </div>
   );

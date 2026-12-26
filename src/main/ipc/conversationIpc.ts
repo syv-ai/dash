@@ -1,27 +1,33 @@
 import { conversationContract } from '@shared/ipc/contracts';
 import {
   conversationService,
+  liveConversations,
   readConversation,
   watchConversation,
 } from '@main/services/conversation';
-import { listSessionNames } from '@main/services/claude';
+import { homeOf, listSessionNames } from '@main/services/claude';
 import { pluginDirsOf } from '@shared/pluginDirs';
 import { sendTo } from '@main/utils/broadcast';
 import { implement } from './implement';
 import { knownTask } from './known';
 import type { WatchTopicDef } from './watchIpc';
 
-/** A task's conversation and its dock, kept up while the page shows it. */
+/** A task's conversation, what its session does right now and its dock, kept up while the page shows it. */
 export const conversationWatch: WatchTopicDef<'conversation'> = {
   key: ({ taskId }, senderId) => `conversation:${senderId}:${taskId}`,
   start: ({ taskId }, sender) => {
-    const stopReading = watchConversation(knownTask(taskId), () =>
-      sendTo(sender, 'conversation:changed', { taskId }),
-    );
+    const changed = () => sendTo(sender, 'conversation:changed', { taskId });
+    const stopReading = watchConversation(knownTask(taskId), changed);
+    const stopHearing = liveConversations.onWritten(taskId, changed);
     const stopDock = conversationService.show(taskId, (dock) =>
       sendTo(sender, 'conversation:dock', { taskId, dock }),
     );
+    const stopLive = liveConversations.follow(taskId, (update) =>
+      sendTo(sender, 'conversation:live', { taskId, update }),
+    );
     return () => {
+      stopLive();
+      stopHearing();
       stopReading();
       stopDock();
     };
@@ -33,7 +39,7 @@ export function registerConversationIpc(): void {
     'conversation:read': (_event, { taskId, range }) => readConversation(knownTask(taskId), range),
     'conversation:names': (_event, { taskId }) => {
       const task = knownTask(taskId);
-      return listSessionNames(task.path, pluginDirsOf(task.extraArgs));
+      return listSessionNames(homeOf(task), task.path, pluginDirsOf(task.extraArgs));
     },
     'conversation:reopen': (_event, { taskId }) => conversationService.reopen(taskId),
     'conversation:send': (_event, { taskId, ...message }) =>

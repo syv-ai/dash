@@ -3,7 +3,7 @@ import { FolderOpen } from 'lucide-react';
 import { useAvailableIdes } from '@renderer/features/ide';
 import { useSettings } from '@renderer/state/settings';
 import { Code, Input, Select, Textarea } from '@renderer/ui/primitives';
-import { FormSection, SettingRow } from '@renderer/ui/blocks';
+import { FormSection, SettingRow, SwitchField } from '@renderer/ui/blocks';
 import { IconButton, Segmented } from '@renderer/ui/components';
 import { browseCustomIde } from './actions';
 
@@ -15,6 +15,8 @@ export function IdeTab() {
   const setCustomIDE = useSettings((s) => s.setCustomIDE);
   const openFilesIn = useSettings((s) => s.openFilesIn);
   const setOpenFilesIn = useSettings((s) => s.setOpenFilesIn);
+  const runHtmlScripts = useSettings((s) => s.runHtmlScripts);
+  const setRunHtmlScripts = useSettings((s) => s.setRunHtmlScripts);
   const pathId = useId();
   const argsId = useId();
 
@@ -51,6 +53,12 @@ export function IdeTab() {
               onChange={setOpenFilesIn}
             />
           }
+        />
+        <SwitchField
+          label="Run scripts in HTML files"
+          hint="An HTML file's preview runs its scripts without asking. The page can't reach Dash or your files, it can't connect to the network, and its links don't open."
+          checked={runHtmlScripts}
+          onCheckedChange={setRunHtmlScripts}
         />
       </FormSection>
       <FormSection title="IDE">

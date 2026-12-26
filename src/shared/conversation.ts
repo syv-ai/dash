@@ -10,6 +10,14 @@ export interface CutText {
   cut: number;
 }
 
+/** The most of one text the window gets: a tool can print megabytes. */
+const TEXT_LIMIT = 20_000;
+
+export const cutText = (text: string): CutText => ({
+  text: text.slice(0, TEXT_LIMIT),
+  cut: Math.max(0, text.length - TEXT_LIMIT),
+});
+
 /** What a call changed in one file. */
 export interface FilePatch {
   /** Null where the call is the edit itself, so its title names the file. */
@@ -21,12 +29,25 @@ export interface FilePatch {
 /** How a call ended; `declined` is the person's no to its prompt. */
 export type CallOutcome = 'done' | 'failed' | 'declined';
 
+/** How a background task stands, as the transcript last said: `stopped` was ended by someone, or by its session's end. */
+export type TaskState = 'running' | 'done' | 'failed' | 'stopped';
+
 /** What one line of the transcript says, in order. */
 export type ConversationBlock =
   | { kind: 'you'; text: CutText; images: number }
   | { kind: 'claude'; text: CutText }
   | { kind: 'tool'; callId: string; name: string; input: ToolInput }
-  | { kind: 'result'; callId: string; outcome: CallOutcome; output: CutText; patches: FilePatch[] }
+  | {
+      kind: 'result';
+      callId: string;
+      outcome: CallOutcome;
+      output: CutText;
+      patches: FilePatch[];
+      /** The background task the call only started (a subagent, a shell command). */
+      taskId: string | null;
+    }
+  /** Word on a background task after its start, which draws nothing itself. */
+  | { kind: 'task'; taskId: string; state: TaskState }
   /** Something that happened beside the talk; `detail` is what it holds in full. */
   | { kind: 'notice'; text: string; detail: CutText | null }
   /** What a command the person ran printed. */
@@ -67,7 +88,7 @@ export type ConversationRange =
   | { at: 'newest' }
   | { at: 'before' | 'after'; sessionId: string; offset: number };
 
-type Drawn = Exclude<ConversationBlock, { kind: 'result' | 'tool' }>;
+type Drawn = Exclude<ConversationBlock, { kind: 'result' | 'tool' | 'task' }>;
 type ToolBlock = Extract<ConversationBlock, { kind: 'tool' }>;
 type ToolResult = Extract<ConversationBlock, { kind: 'result' }>;
 
@@ -77,8 +98,10 @@ export type ConversationRow = { id: string; at: number | null } & (
    * `result` is null while the tool runs, and stays null where an interrupt or
    * the session's end cut it off: `isOver` once the conversation has gone on
    * without it. The last calls of a session that ended are not known here.
+   * `task` is how the background task it started stands, which outlives the
+   * turn but not the session; null for a call that started none.
    */
-  | (ToolBlock & { result: ToolResult | null; isOver: boolean })
+  | (ToolBlock & { result: ToolResult | null; isOver: boolean; task: TaskState | null })
 );
 
 /**
@@ -136,16 +159,22 @@ export function toRows(
   for (const { blocks } of shown) {
     for (const block of blocks) if (block.kind === 'result') results.set(block.callId, block);
   }
+  // Of every entry: a rewind takes back the word of a task's end, not the end.
+  const tasks = new Map<string, TaskState>();
+  for (const { blocks } of entries) {
+    for (const block of blocks) if (block.kind === 'task') tasks.set(block.taskId, block.state);
+  }
   const last = shown.filter(goesOn).at(-1);
   const isOver = ({ id, message }: ConversationEntry) =>
     last !== undefined && last.id !== id && (message === null || last.message !== message);
   return shown.flatMap((entry) =>
     entry.blocks.flatMap((block, i): ConversationRow[] => {
       const row = { id: `${entry.id}:${i}`, at: entry.at };
-      if (block.kind === 'result') return [];
+      if (block.kind === 'result' || block.kind === 'task') return [];
       if (block.kind !== 'tool') return [{ ...row, ...block }];
       const result = results.get(block.callId) ?? null;
-      return [{ ...row, ...block, result, isOver: result !== null || isOver(entry) }];
+      const task = result?.taskId ? (tasks.get(result.taskId) ?? 'running') : null;
+      return [{ ...row, ...block, result, isOver: result !== null || isOver(entry), task }];
     }),
   );
 }

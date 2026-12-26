@@ -114,6 +114,14 @@ export function duration(ms: number): string {
   return rest ? `${h} h ${rest} min` : `${h} h`;
 }
 
+/** How long something has run, counting as it is watched: `40s`, `1m 5s`, `1h 2m`. */
+export function runningTime(ms: number): string {
+  const s = Math.max(0, Math.floor(ms / MS_PER_S));
+  if (s < 60) return `${s}s`;
+  const min = Math.floor(s / 60);
+  return min < 60 ? `${min}m ${s % 60}s` : `${Math.floor(min / 60)}h ${min % 60}m`;
+}
+
 /** A span ahead, to the minute: `30m`, `2h 10m`, `2d 3h`, `3d`. */
 export function span(ms: number): string {
   const min = Math.round(ms / 60000);

@@ -1,5 +1,5 @@
 import * as path from 'path';
-import { encodeProjectPath } from './claudePaths';
+import { encodeProjectPath, type ClaudeHome } from './claudePaths';
 
 /**
  * Where a Claude Code session keeps its working files (pure):
@@ -12,8 +12,8 @@ import { encodeProjectPath } from './claudePaths';
  */
 
 /** A background session's scratch folder; null for an id that isn't one. */
-export function jobScratchDir(configDir: string, jobId: string): string | null {
-  return /^[\w-]+$/.test(jobId) ? path.join(configDir, 'jobs', jobId, 'tmp') : null;
+export function jobScratchDir(home: ClaudeHome, jobId: string): string | null {
+  return /^[\w-]+$/.test(jobId) ? path.join(home.jobsDir(), jobId, 'tmp') : null;
 }
 
 /** The payload's `scratchpad_dir`, when it is an absolute path. */

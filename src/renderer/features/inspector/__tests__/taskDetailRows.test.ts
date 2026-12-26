@@ -26,6 +26,7 @@ const TASK: Task = {
   previousPath: null,
   jobId: null,
   sessionId: null,
+  sessionHome: null,
   sessionStoppedAt: null,
   archivedAt: null,
   dashAccess: false,
@@ -36,6 +37,7 @@ const TASK: Task = {
   env: {},
   denyInsteadOfPrompting: false,
   parentTaskId: null,
+  createdByTaskId: null,
   favorite: false,
   protected: false,
   sidebarTabs: {},
@@ -53,7 +55,8 @@ const input = (
   tokens: undefined,
   projectName: 'dash',
   hasGit: true,
-  parentTaskName: null,
+  mainTaskName: null,
+  createdByName: null,
   liveModel: null,
   contextPercent: null,
   showCost: true,
@@ -104,7 +107,8 @@ describe('taskDetailSections', () => {
     const s = taskDetailSections(
       input(
         {
-          parentTaskName: 'Orchestrator',
+          mainTaskName: 'release prep',
+          createdByName: 'Orchestrator',
           contextPercent: 41.6,
           activity: 'busy',
           tokens: { totalTokens: 184_000, totalCostUsd: 1.42 },
@@ -117,6 +121,7 @@ describe('taskDetailSections', () => {
       'Project',
       'Kind',
       'Worktree',
+      'Main task',
       'Created by',
       'Created',
       'Last active',

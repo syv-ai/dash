@@ -13,6 +13,8 @@ command id, and only the ones they changed.
   registers the list in its own store module's `init`
   (`add(commands.register(list))`, with `'keyboard'` in its `after`). The
   shell's own commands (panels, Escape, the terminal) are `app/commands.ts`'.
+- `keywords` are words the palette finds it by that its label and category
+  don't say (Settings: Usage, by "limits").
 - `run` does the action; `enabled` says when there is nothing to act on (no
   git, no such task). An inert command leaves the key alone, so it still
   reaches the focused element.
@@ -86,6 +88,8 @@ from `LIST_KEYS` beside `treeKey`, whose test checks each listed key acts.
   that passes on the arrows, Enter, Space, ⌫ and Escape while it is empty and
   sends what is written in it on Enter. No key answers until none was pressed for 600 ms
   (`useSettledKeys`), so what was being typed can't.
+- A main task in the app sidebar is the same: Space and Enter are the task's,
+  → and ← fold the tasks under it.
 - Focus never rests on <body>: when what held it leaves the page (a PR's row
   as review mode takes the list), it goes to the task's last pane once that
   can take it, else the agent terminal.
@@ -136,6 +140,8 @@ without a chord is still in the palette (`>`), and Settings can bind one.
   DevOps; PRs while the branch has none; History, Agent, Issues or PRs whose tab the
   person hides; Editor with no file open): ↑↓ pass it, and its letter shakes the row (under reduced motion
   it only stays greyed) and leaves the box open.
+- With Settings → Appearance → Agent as Context on, Agent is listed as
+  Context, picked with X; its command stays `view.agent`.
 - N turns the box to the notes of the view on screen, the ones ⌥F9 steps
   through and in its order (`scopeNotes`, `features/comments/notesOnScreen.ts`):
   each its text's first line over its file and line, a comment's icon apart
@@ -239,6 +245,9 @@ without a chord is still in the palette (`>`), and Settings can bind one.
 
 ## Switching tasks
 
+- Next task, Previous task and Jump to task 1–9 take the active project's tasks
+  in the sidebar's order, a main task before the tasks under it. A fold changes
+  no number: the tasks under a folded main task keep theirs.
 - Ctrl+Tab (Ctrl+Shift+Tab back) walks the tasks with a live session, most
   recent first, from a snapshot taken at the first Tab. A step moves the
   highlight only; the task switches when Ctrl is released, and opens in the

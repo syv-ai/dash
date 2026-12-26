@@ -5,7 +5,7 @@ import * as os from 'os';
 import * as path from 'path';
 import { getSystemErrorMap } from 'util';
 import { app } from 'electron';
-import { claudeConfigDir, jobScratchDir } from '@main/services/claude';
+import { jobScratchDir, type ClaudeJob } from '@main/services/claude';
 import { telemetryService } from '@main/services/telemetry';
 import { IpcError } from '@main/utils/errors';
 import { removeTree } from '@main/utils/removeTree';
@@ -266,13 +266,13 @@ export async function scratchSetAside(taskId: string): Promise<void> {
 /** Tasks whose files this run set aside and hasn't seen whole in a job since, and whether that was counted. */
 const owed = new Map<string, 'uncounted' | 'waited'>();
 
-async function takeOut(taskId: string, jobId: string, scratch: string): Promise<void> {
+async function takeOut(taskId: string, job: ClaudeJob, scratch: string): Promise<void> {
   try {
     if ((await entriesOf(scratch)).length === 0) return;
     await fs.promises.mkdir(keptDir(taskId), { recursive: true, mode: 0o700 });
     // Its links go on naming the job's folder while it is aside.
     const links = new ScratchMove(scratch, scratch, scratch);
-    await move(scratch, path.join(keptDir(taskId), `${Date.now()}-${jobId}`), links);
+    await move(scratch, path.join(keptDir(taskId), `${Date.now()}-${job.id}`), links);
     owed.set(taskId, 'uncounted');
   } catch (err) {
     throw new ScratchNotKeptError(scratch, err);
@@ -286,14 +286,14 @@ async function takeOut(taskId: string, jobId: string, scratch: string): Promise<
  */
 export function setScratchAside(
   taskId: string,
-  jobId: string,
+  job: ClaudeJob,
   signal?: AbortSignal,
 ): Promise<void> {
   return inTurn(taskId, async () => {
     signal?.throwIfAborted();
-    const scratch = jobScratchDir(claudeConfigDir(), jobId);
+    const scratch = jobScratchDir(job.home, job.id);
     if (!scratch) return;
-    const work = takeOut(taskId, jobId, scratch);
+    const work = takeOut(taskId, job, scratch);
     settingAside.set(taskId, work);
     await work.finally(() => settingAside.delete(taskId));
   });
@@ -303,7 +303,7 @@ export function setScratchAside(
  * Put the files set aside for the task in its job's scratch folder. Never
  * rejects: what can't be moved, or a quit cuts short, waits for the task's next start.
  */
-export function giveScratchBack(taskId: string, jobId: string): Promise<void> {
+export function giveScratchBack(taskId: string, job: ClaudeJob): Promise<void> {
   const carried = (outcome: 'kept' | 'waited' | 'lost') => {
     // A start gives back twice: as its job is made, and once it is recorded.
     if (outcome === 'waited' && owed.get(taskId) === 'waited') return;
@@ -315,7 +315,7 @@ export function giveScratchBack(taskId: string, jobId: string): Promise<void> {
     caught('keptScratch.giveBack', err, `task ${taskId}'s scratch files wait for its next start`);
   return inTurn(taskId, async () => {
     const dir = keptDir(taskId);
-    const scratch = jobScratchDir(claudeConfigDir(), jobId);
+    const scratch = jobScratchDir(job.home, job.id);
     if (!scratch) return;
     if ((await entriesOf(dir)).length === 0) {
       if (owed.has(taskId)) carried('lost');
@@ -334,7 +334,7 @@ export function giveScratchBack(taskId: string, jobId: string): Promise<void> {
     // The newest first, so its files are the ones that keep their names.
     for (const name of kept.sort().reverse()) {
       const held = path.join(dir, name);
-      const named = jobScratchDir(claudeConfigDir(), KEPT_NAME.exec(name)?.[1] ?? '') ?? scratch;
+      const named = jobScratchDir(job.home, KEPT_NAME.exec(name)?.[1] ?? '') ?? scratch;
       await mergeInto(held, scratch, new ScratchMove(named, held, scratch)).catch(waits);
     }
     await removeIfEmpty(dir);

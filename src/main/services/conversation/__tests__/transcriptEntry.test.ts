@@ -140,4 +140,49 @@ describe('transcriptEntry', () => {
     expect(transcriptEntry('{"type":"mode","mode":"plan"}')).toBeNull();
     expect(transcriptEntry('{"uuid":"u2","ty')).toBeNull();
   });
+
+  it('knows a result that only says a background task was started', () => {
+    const taskOf = (toolUseResult: object) =>
+      toolResult('Started', { toolUseResult })?.flatMap((b) =>
+        b.kind === 'result' ? b.taskId : 0,
+      );
+    expect(taskOf({ isAsync: true, status: 'async_launched', agentId: 'a1' })).toEqual(['a1']);
+    expect(taskOf({ stdout: '', stderr: '', backgroundTaskId: 'b1' })).toEqual(['b1']);
+    // A subagent that was waited for.
+    expect(taskOf({ status: 'completed', agentId: 'a1' })).toEqual([null]);
+  });
+
+  it('reads how a background task stands from what is told of it', () => {
+    const told = (said: ReturnType<typeof blocks>) =>
+      said?.flatMap((b) => (b.kind === 'task' ? [`${b.taskId} ${b.state}`] : []));
+    const notice = (head: string, own = '') =>
+      told(
+        user(`<task-notification>\n${head}\n<summary>It</summary>\n${own}</task-notification>`, {
+          origin: { kind: 'task-notification' },
+        }),
+      );
+    const a1 = '<task-id>a1</task-id>';
+    expect(notice(`${a1}\n<tool-use-id>toolu_1</tool-use-id>\n<status>completed</status>`)).toEqual(
+      ['a1 done'],
+    );
+    // One that ended again, by its own task alone.
+    expect(notice(`${a1}\n<status>failed</status>`)).toEqual(['a1 failed']);
+    expect(notice(`${a1}\n<status>killed</status>`)).toEqual(['a1 stopped']);
+    // Those a session's end took with it, told as it is resumed.
+    expect(notice(`${a1}\n<task-id>b1</task-id>\n<status>stopped</status>`)).toEqual([
+      'a1 stopped',
+      'b1 stopped',
+    ]);
+    // It was started again, or an event of it.
+    expect(notice(a1, '<event><status>completed</status><task-id>x</task-id></event>')).toEqual([
+      'a1 running',
+    ]);
+    expect(
+      told(toolResult('Sent', { toolUseResult: { success: true, resumedAgentId: 'a1' } })),
+    ).toEqual(['a1 running']);
+    // A shell command stopped so is told of nowhere else.
+    expect(
+      told(toolResult('Stopped', { toolUseResult: { task_id: 'b1', task_type: 'local_bash' } })),
+    ).toEqual(['b1 stopped']);
+  });
 });

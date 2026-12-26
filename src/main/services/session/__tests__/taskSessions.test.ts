@@ -4,6 +4,7 @@ const noted = vi.hoisted(() => [] as Array<[string, string, string?]>);
 vi.mock('@main/services/claude', () => ({ tokenStatsService: { recomputeForTask: vi.fn() } }));
 vi.mock('@main/db/DatabaseService', () => ({
   databaseService: {
+    getOwedCopy: () => null,
     noteTaskSession: (taskId: string, sessionId: string, transcriptPath?: string) => {
       if (taskId === 'gone') throw new Error('FOREIGN KEY constraint failed');
       noted.push(transcriptPath ? [taskId, sessionId, transcriptPath] : [taskId, sessionId]);

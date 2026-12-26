@@ -1,5 +1,6 @@
 import type { ActivityInfo, ActivityState } from '@shared/activity';
 import type { Project, Task } from '@shared/types';
+import { groupTasks } from '@shared/mainTask';
 import type { AgentState } from '@renderer/ui/components';
 import { agentState, failureReason, STATE_LABELS } from '@renderer/features/tasks';
 
@@ -35,6 +36,8 @@ export interface TaskStateRow {
   reason?: string;
   /** The task's project; absent if the project isn't listed. */
   projectName?: string;
+  /** The main task it is under; absent at the top level. */
+  mainTaskName?: string;
 }
 
 /** Idle or asleep: nothing to tell the user, so the row is dimmed. */
@@ -62,8 +65,8 @@ export function taskStateRow(
 
 /**
  * Every non-archived task across projects, in the Projects view's order: the
- * projects as listed, each one's tasks as it orders them, then the tasks of a
- * project that isn't listed. A task's place never follows what its agent is
+ * projects as listed, each one's tasks as it orders them (a main task, then the
+ * tasks under it), then the tasks of a project that isn't listed. A task's place never follows what its agent is
  * doing: a row found once is found there again, and its dot says the rest.
  */
 export function listTaskRows(
@@ -75,14 +78,17 @@ export function listTaskRows(
   const listed = new Set(projects.map((p) => p.id));
   const unlisted = Object.keys(tasksByProject).filter((id) => !listed.has(id));
   const projectNames = new Map(projects.map((p) => [p.id, p.name]));
+  const rowOf = (task: Task, main?: Task): TaskStateRow => {
+    const projectName = projectNames.get(task.projectId);
+    return {
+      ...taskStateRow(task, activity[task.id], unseen.has(task.id)),
+      ...(projectName && { projectName }),
+      ...(main && { mainTaskName: main.name }),
+    };
+  };
   return [...projects.map((p) => p.id), ...unlisted]
-    .flatMap((id) => tasksByProject[id] ?? [])
-    .filter((t) => !t.archivedAt)
-    .map((task): TaskStateRow => {
-      const row = taskStateRow(task, activity[task.id], unseen.has(task.id));
-      const projectName = projectNames.get(task.projectId);
-      return projectName ? { ...row, projectName } : row;
-    });
+    .flatMap((id) => groupTasks(tasksByProject[id] ?? []))
+    .flatMap(({ task, under }) => [rowOf(task), ...under.map((t) => rowOf(t, task))]);
 }
 
 /** Every task with a live session, in list order (the collapsed rail's rows). */

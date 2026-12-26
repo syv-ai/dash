@@ -17,11 +17,15 @@ export function useFollowEnd(start: number | undefined): {
 } {
   const scrolled = React.useRef<HTMLDivElement>(null);
   const atEnd = React.useRef(true);
+  const top = React.useRef(0);
   const was = React.useRef({ start, height: 0 });
   const follow = () => {
     const el = scrolled.current;
     if (!el) return;
-    if (atEnd.current) el.scrollTop = el.scrollHeight;
+    if (atEnd.current) {
+      el.scrollTop = el.scrollHeight;
+      top.current = el.scrollTop;
+    }
     was.current.height = el.scrollHeight;
   };
   const content = useOnResize<HTMLDivElement>(follow);
@@ -35,7 +39,12 @@ export function useFollowEnd(start: number | undefined): {
   });
   const onScroll = React.useCallback(() => {
     const el = scrolled.current;
-    if (el) atEnd.current = el.scrollHeight - el.scrollTop - el.clientHeight < AT_END_PX;
+    if (!el) return;
+    const isNear = el.scrollHeight - el.scrollTop - el.clientHeight < AT_END_PX;
+    // The event comes a frame after its scroll, when more may have been added
+    // below: only a move up is the person leaving the end.
+    atEnd.current = isNear || (atEnd.current && el.scrollTop >= top.current);
+    top.current = el.scrollTop;
   }, []);
   React.useLayoutEffect(() => {
     const el = scrolled.current;

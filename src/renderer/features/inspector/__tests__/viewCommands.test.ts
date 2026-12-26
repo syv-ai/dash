@@ -1,8 +1,9 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi, onTestFinished } from 'vitest';
 import type { Teardown } from '@renderer/platform';
 import { commands } from '@renderer/state/keyboard';
+import { useSettings } from '@renderer/state/settings';
 import { commentCommands, NOTES_SEND } from '@renderer/features/comments';
-import { inspectorCommands, SIDEBAR_PLACES, viewHandlers, type ViewShell } from '../commands';
+import { inspectorCommands, sidebarPlaces, viewHandlers, type ViewShell } from '../commands';
 
 /*
  * The task sidebar's view commands, through the registry as a key runs them,
@@ -145,8 +146,18 @@ describe("the palette's view commands", () => {
   });
 
   it('each show their place by its one name', () => {
-    for (const { command, label } of SIDEBAR_PLACES)
+    for (const { command, label } of sidebarPlaces())
       expect(inspectorCommands.find((c) => c.id === command)?.label).toBe(`Show ${label}`);
+  });
+
+  it('name Agent as the Context tab setting has it, on the same command', () => {
+    const label = () => inspectorCommands.find((c) => c.id === 'view.agent')?.label;
+    expect(label()).toBe('Show Agent');
+    useSettings.setState({ contextTab: true });
+    onTestFinished(() => {
+      useSettings.setState({ contextTab: false });
+    });
+    expect(label()).toBe('Show Context');
   });
 });
 

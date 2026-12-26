@@ -74,6 +74,26 @@ describe('listTaskRows', () => {
     expect(rows[0]!.reason).toBe('Needs you');
   });
 
+  it('follows a main task with the tasks under it, each naming it', () => {
+    const rows = listTaskRows(
+      inP([
+        task('sub', '1', { parentTaskId: 'main' }),
+        task('solo', '2'),
+        task('main', '3'),
+        task('orphan', '4', { parentTaskId: 'gone' }),
+      ]),
+      {},
+      new Set(),
+      [project('p')],
+    );
+    expect(rows.map((r) => [r.task.id, r.mainTaskName])).toEqual([
+      ['solo', undefined],
+      ['main', undefined],
+      ['sub', 'main'],
+      ['orphan', undefined],
+    ]);
+  });
+
   it('leaves archived tasks out', () => {
     const rows = listTaskRows(
       inP([task('gone', '2026-01-01', { archivedAt: '2026-01-02' }), task('here', '2026-01-01')]),

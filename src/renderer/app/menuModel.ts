@@ -3,7 +3,7 @@ import type { Chord } from '@shared/keyChord';
 import { bus, ipc, onSelect, type StoreModule } from '@renderer/platform';
 import { chordsOf, commands, TAB_CLOSE, type Command } from '@renderer/state/keyboard';
 import { useSettings } from '@renderer/state/settings';
-import { SIDEBAR_PLACES } from '@renderer/features/inspector';
+import { sidebarPlaces } from '@renderer/features/inspector';
 
 /** A menu's items in groups, each by its command and the menu's own label. */
 type Groups = readonly (readonly { id: string; label: string }[])[];
@@ -18,7 +18,7 @@ const FILE: Groups = [
   [{ id: 'task.new', label: 'New Task…' }],
 ];
 
-const GO: Groups = [
+const go = (): Groups => [
   [
     { id: 'pane.goTo', label: 'Go To…' },
     { id: 'pane.terminal', label: 'Terminal' },
@@ -29,7 +29,7 @@ const GO: Groups = [
     { id: 'pane.up', label: 'Pane Above' },
     { id: 'pane.down', label: 'Pane Below' },
   ],
-  SIDEBAR_PLACES.map((p) => ({ id: p.command, label: p.label })),
+  sidebarPlaces().map((p) => ({ id: p.command, label: p.label })),
   [
     { id: 'task.next', label: 'Next Task' },
     { id: 'task.prev', label: 'Previous Task' },
@@ -39,7 +39,8 @@ const GO: Groups = [
   ],
 ];
 
-const PLACES: ReadonlySet<string> = new Set(SIDEBAR_PLACES.map((p) => p.command));
+/** Is `id` a place of the task sidebar's. */
+const isPlace = (id: string) => sidebarPlaces().some((p) => p.command === id);
 
 const SEPARATOR: MenuEntry = { separator: true };
 
@@ -68,7 +69,7 @@ function entries(
  * always can: what it does hangs on where focus is, which the registry reads
  * at the key and tells nobody of, so a state pushed here would go stale.
  */
-const canRun = (id: string): boolean => !PLACES.has(id) || commands.handler(id, null) !== null;
+const canRun = (id: string): boolean => !isPlace(id) || commands.handler(id, null) !== null;
 
 /** The app menu's command items: those registered, each with its first chord now and whether it is `available`. */
 export function menuModel(
@@ -79,13 +80,13 @@ export function menuModel(
   const registered = new Set(list.map((c) => c.id));
   return {
     file: entries(FILE, registered, chordOf, available),
-    go: entries(GO, registered, chordOf, available),
+    go: entries(go(), registered, chordOf, available),
   };
 }
 
 /**
- * Keeps main's menu in step with the registry, the views on screen and the
- * user's keys, and runs the command a menu click names where focus is, as its chord would.
+ * Keeps main's menu in step with the registry, the views on screen, the
+ * user's keys and what they call the views, and runs the command a menu click names where focus is, as its chord would.
  */
 export const menuModule: StoreModule = {
   name: 'menu',
@@ -116,6 +117,7 @@ export const menuModule: StoreModule = {
     add(() => (stopped = true));
     add(commands.subscribe(pushSoon));
     add(onSelect(useSettings, (s) => s.keybindings, pushSoon));
+    add(onSelect(useSettings, (s) => s.contextTab, pushSoon));
     add(bus.on('app:runCommand', ({ id }) => void commands.run(id)));
   },
 };

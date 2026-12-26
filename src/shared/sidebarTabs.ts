@@ -16,6 +16,13 @@ export const HIDEABLE_TAB_LABELS: Readonly<Record<HideableTab, string>> = {
   prs: 'PRs',
 };
 
+/** What the Agent tab is called with the Context tab setting on. */
+export const CONTEXT_TAB_LABEL = 'Context';
+
+/** A tab's name as the person has it: Agent's hangs on the Context tab setting. */
+export const tabLabel = (tab: HideableTab, contextTab: boolean): string =>
+  tab === 'agent' && contextTab ? CONTEXT_TAB_LABEL : HIDEABLE_TAB_LABELS[tab];
+
 export const TAB_CHOICES = ['show', 'hide'] as const;
 export type TabChoice = (typeof TAB_CHOICES)[number];
 

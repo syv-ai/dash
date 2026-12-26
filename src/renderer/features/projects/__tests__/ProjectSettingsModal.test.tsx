@@ -4,6 +4,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Project } from '@shared/types';
 import type { LocalWorkspaceConfig } from '@shared/workspaceConfig';
 import { makeElectronApiMock } from '@renderer/platform/__tests__/helpers/electronApiMock';
+import { runInit } from '@renderer/platform';
+import { accountsModule } from '@renderer/state/accounts';
 import { ProjectSettingsModal } from '../ProjectSettingsModal';
 
 const PROJECT = { id: 'p1', name: 'Dash', path: '/repo', isGitRepo: false } as Project;
@@ -66,5 +68,50 @@ describe("saving a project's personal settings", () => {
         ['sidebar_tab_hidden', { tab: 'history', level: 'project' }],
       ]),
     );
+  });
+});
+
+describe("the account a project's tasks start on", () => {
+  const levels = vi.fn();
+  const open = async (accounts: object[]) => {
+    const ok = (data?: unknown) => Promise.resolve({ success: true, data });
+    levels.mockReset().mockImplementation(() => ok());
+    const invoke = window.electronAPI.invoke as (...args: unknown[]) => Promise<unknown>;
+    window.electronAPI.invoke = ((channel: string, ...args: unknown[]) => {
+      if (channel === 'accounts:list') return ok(accounts);
+      if (channel === 'levels:get') {
+        return ok({ own: null, inherited: { value: 'default', from: 'app' }, held: null });
+      }
+      return channel === 'levels:set' ? levels(...args) : invoke(channel, ...args);
+    }) as never;
+    const stop = runInit(accountsModule.init);
+    render(<ProjectSettingsModal project={PROJECT} onClose={vi.fn()} onRename={vi.fn()} />);
+    await windowField();
+    return stop;
+  };
+  const DEFAULT = { id: 'default', name: 'Default', configDir: null };
+
+  it('is set by Save, not by the pick', async () => {
+    const stop = await open([DEFAULT, { id: 'two', name: 'Work', configDir: '/w' }]);
+    const field = await screen.findByRole('combobox', { name: 'Account' });
+    expect(field.textContent).toBe('Default, from the app');
+    fireEvent.keyDown(field, { key: 'Enter' });
+    fireEvent.click(await screen.findByRole('option', { name: 'Work' }));
+    expect(levels).not.toHaveBeenCalled();
+    save();
+    await waitFor(() =>
+      expect(levels).toHaveBeenCalledWith({
+        key: 'account',
+        scope: { scope: 'project', id: 'p1' },
+        value: 'two',
+      }),
+    );
+    stop();
+  });
+
+  it('is not shown with one account', async () => {
+    const stop = await open([DEFAULT]);
+    expect(screen.queryByRole('combobox', { name: 'Account' })).toBeNull();
+    stop();
   });
 });

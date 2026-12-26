@@ -240,9 +240,9 @@ export const useGit = create<GitStore>((set, get) => ({
 }));
 
 /** The branch `task` is on now, falling back to the one it was created on
- *  until it is read; none for a task of a plain folder. */
-export function useTaskBranch(task: Pick<Task, 'id' | 'branch' | 'projectId'>): string {
-  const hasGit = useProjects((s) => selectProjectHasGit(s, task.projectId));
-  const live = useGit((s) => s.branchByTask[task.id]);
-  return hasGit ? (live ?? task.branch) : '';
+ *  until it is read; none for no task, or one of a plain folder. */
+export function useTaskBranch(task: Pick<Task, 'id' | 'branch' | 'projectId'> | undefined): string {
+  const hasGit = useProjects((s) => !!task && selectProjectHasGit(s, task.projectId));
+  const live = useGit((s) => (task ? s.branchByTask[task.id] : undefined));
+  return task && hasGit ? (live ?? task.branch) : '';
 }

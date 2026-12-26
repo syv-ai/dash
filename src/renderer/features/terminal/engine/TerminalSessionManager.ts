@@ -39,6 +39,7 @@ import { CursorBlink, os } from '@renderer/lib';
 import { caught } from '@shared/caught';
 import { basename } from '@shared/paths';
 import { parsePtyId } from '@shared/ptyIds';
+import type { JobRef } from '@shared/supervisor';
 import { osc7Path } from './fileLinkTarget';
 import { steadyCursorStyle, withoutBlinkMode } from './steadyCursor';
 
@@ -96,7 +97,7 @@ export class TerminalSessionManager {
   private readonly onShown: (() => void) | null;
   private readonly onLive: (() => void) | null;
   /** The supervisor job a session that belongs to no task is attached by. */
-  private readonly foreignJobId: string | null;
+  private readonly foreignJob: JobRef | null;
   /** The scrollback while shown; memory pressure lowers it (checkMemory). */
   private scrollbackCap: number;
   // A trailing debounce: a panel ease resizes every frame, so the fit lands
@@ -160,7 +161,8 @@ export class TerminalSessionManager {
     this.shellOnly = opts.shellOnly ?? false;
     this.mainOwned = opts.mainOwned ?? false;
     const pty = parsePtyId(opts.id);
-    this.foreignJobId = pty.kind === 'session' ? pty.jobId || null : null;
+    this.foreignJob =
+      pty.kind === 'session' && pty.jobId ? { home: pty.home, jobId: pty.jobId } : null;
     this.themeId = opts.themeId ?? 'default';
     this.scrollbackCap = this.shellOnly ? SHELL_SCROLLBACK : AGENT_SCROLLBACK;
     this.gpu = this.createGpu();
@@ -328,7 +330,7 @@ export class TerminalSessionManager {
       cwd: this.cwd,
       shellOnly: this.shellOnly,
       mainOwned: this.mainOwned,
-      foreign: this.foreignJobId !== null,
+      foreign: this.foreignJob !== null,
       get container() {
         return session.currentContainer;
       },
@@ -631,7 +633,7 @@ export class TerminalSessionManager {
   /** A task's agent pane: not a drawer shell, service tab or foreign
    *  session. Only these are kept or disposed by recency. */
   get isTaskPane(): boolean {
-    return !this.shellOnly && !this.mainOwned && this.foreignJobId === null;
+    return !this.shellOnly && !this.mainOwned && this.foreignJob === null;
   }
 
   /** Mounted in a pane now. */
@@ -1040,7 +1042,7 @@ export class TerminalSessionManager {
 
     // A foreign session (started outside Dash) is attached by job id; a task
     // pane is started by task id and main resolves the job.
-    const foreignJobId = this.foreignJobId;
+    const { foreignJob } = this;
     const startDirect = () =>
       this.port.invoke('pty:startDirect', {
         id: this.id,
@@ -1059,9 +1061,9 @@ export class TerminalSessionManager {
             (await this.promptWorkspaceTrust(cols, rows, first.data.folder));
       return trusted ? startDirect() : first;
     };
-    const resp = foreignJobId
+    const resp = foreignJob
       ? await this.port.invoke('session:attach', {
-          jobId: foreignJobId,
+          ...foreignJob,
           cwd: this.cwd,
           cols,
           rows,

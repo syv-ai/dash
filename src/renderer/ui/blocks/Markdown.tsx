@@ -37,19 +37,22 @@ const HEADINGS: Record<Size, readonly [title: string, rest: string]> = {
  * inside a word only when it can't fit a line on its own. Links open in the
  * browser. Text it can't parse, or too long to, shows as written. The type is
  * the caller's (`type-body`, or `type-prose` with `size="prose"`); the space
- * between blocks (`markdown-flow`) goes by it.
+ * between blocks (`markdown-flow`) goes by it. `isGrowing` while its end is
+ * still being written.
  */
 export const Markdown = memo(function Markdown({
   text,
   size = 'compact',
+  isGrowing = false,
 }: {
   text: string;
   size?: Size;
+  isGrowing?: boolean;
 }) {
   const tokens = useMemo(() => tokensOf(text), [text]);
   return (
     <div className="markdown-flow min-w-0 wrap-break-word">
-      {tokens ? blocks(tokens, size) : <p className="whitespace-pre-wrap">{text}</p>}
+      {tokens ? blocks(tokens, size, isGrowing) : <p className="whitespace-pre-wrap">{text}</p>}
     </div>
   );
 });
@@ -94,11 +97,11 @@ function stripTags(html: string): string {
   return decode(text + html.slice(from));
 }
 
-function blocks(tokens: Token[], size: Size): ReactNode[] {
-  return tokens.map((t, i) => block(t, i, size));
+function blocks(tokens: Token[], size: Size, isGrowing: boolean): ReactNode[] {
+  return tokens.map((t, i) => block(t, i, size, isGrowing && i === tokens.length - 1));
 }
 
-function block(t: Token, key: number, size: Size): ReactNode {
+function block(t: Token, key: number, size: Size, isGrowing: boolean): ReactNode {
   switch (t.type) {
     case 'space':
     case 'def':
@@ -123,14 +126,14 @@ function block(t: Token, key: number, size: Size): ReactNode {
       return (
         <div key={key}>
           {c.lang === 'suggestion' && <div className="type-caption">Suggested change</div>}
-          <CodeBlock code={c.text} lang={c.lang} size={size} />
+          <CodeBlock code={c.text} lang={c.lang} size={size} isGrowing={isGrowing} />
         </div>
       );
     }
     case 'blockquote':
       return (
         <blockquote key={key} className="markdown-flow border-l-2 border-edge/25 pl-3 text-ink-2">
-          {blocks((t as Tokens.Blockquote).tokens, size)}
+          {blocks((t as Tokens.Blockquote).tokens, size, isGrowing)}
         </blockquote>
       );
     case 'list': {
@@ -143,7 +146,12 @@ function block(t: Token, key: number, size: Size): ReactNode {
             ) : c.type === 'text' ? (
               <span key={j}>{inline((c as Tokens.Text).tokens ?? [c])}</span>
             ) : (
-              block(c, j, size)
+              block(
+                c,
+                j,
+                size,
+                isGrowing && i === l.items.length - 1 && j === item.tokens.length - 1,
+              )
             ),
           )}
         </li>

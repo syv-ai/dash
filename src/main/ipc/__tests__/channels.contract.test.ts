@@ -113,7 +113,9 @@ const contractChannels = (kind: 'invoke' | 'send') =>
 
 /** Every contract channel through the preload's `invoke`/`send`; the ones that threw. */
 async function runPreload() {
+  vi.stubGlobal('window', new EventTarget());
   await import('../../preload');
+  vi.unstubAllGlobals();
   const api = rec.exposed.electronAPI as Record<string, (...a: unknown[]) => unknown>;
   const threw: string[] = [];
   for (const kind of ['invoke', 'send'] as const) {
@@ -157,6 +159,7 @@ async function registerMain() {
 
 /** Every channel's domain: the noun the renderer sees. */
 const DOMAINS = [
+  'accounts',
   'ado',
   'agent',
   'app',
@@ -172,6 +175,7 @@ const DOMAINS = [
   'git',
   'github',
   'issue',
+  'levels',
   'links',
   'lsp',
   'memory',
@@ -375,6 +379,12 @@ describe('IPC channel set', () => {
     }).toMatchInlineSnapshot(`
       {
         "invoke": [
+          "accounts:add",
+          "accounts:list",
+          "accounts:readSignIn",
+          "accounts:remove",
+          "accounts:rename",
+          "accounts:startSignIn",
           "ado:azTenant",
           "ado:checkConfigured",
           "ado:connectionsWritable",
@@ -436,6 +446,7 @@ describe('IPC channel set', () => {
           "editor:readWorking",
           "editor:searchCommits",
           "editor:searchFiles",
+          "editor:servePage",
           "editor:writeWorking",
           "events:snapshot",
           "git:commitCancel",
@@ -461,6 +472,8 @@ describe('IPC channel set', () => {
           "issue:get",
           "issue:link",
           "issue:list",
+          "levels:get",
+          "levels:set",
           "links:confirm",
           "links:open",
           "lsp:open",
@@ -557,6 +570,7 @@ describe('IPC channel set', () => {
           "app:showItemInFolder",
           "devMemory:event",
           "devMemory:report",
+          "editor:dropPage",
           "lsp:cancel",
           "lsp:change",
           "lsp:close",
