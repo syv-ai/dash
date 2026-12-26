@@ -1,7 +1,8 @@
 import { databaseService, type TaskRemoteControl } from '@main/db';
 import {
+  homeOf,
   hookServer,
-  readLiveSessions,
+  liveSessions,
   readRemoteControlDefault,
   sessionTranscriptPath,
 } from '@main/services/claude';
@@ -165,7 +166,7 @@ export class RemoteControlService {
    */
   async look(jobs: readonly JobLink[], { earlier = false } = {}): Promise<Look[]> {
     const choices = databaseService.getRemoteControlChoices();
-    let live: ReturnType<typeof readLiveSessions> | undefined;
+    const liveOf = liveSessions();
     return Promise.all(
       jobs.map(async (job) => {
         const choice = choices.get(job.taskId) ?? null;
@@ -173,7 +174,7 @@ export class RemoteControlService {
         // Never had it, and has no link now: no transcript to read.
         if (!choice && !job.url && !known?.linked)
           return { ...job, startedAt: null, seen: fresh(null), byDefault: false };
-        const session = (live ??= readLiveSessions()).get(job.jobId);
+        const session = liveOf({ id: job.taskId, jobId: job.jobId });
         const startedAt = session?.startedAt ?? null;
         const seen = known && known.startedAt === startedAt ? known : fresh(startedAt);
         const task = databaseService.getTask(job.taskId);
@@ -188,7 +189,10 @@ export class RemoteControlService {
         const since = startedAt ?? (earlier ? (job.createdAt ?? 0) : seen.firstSeenAt);
         const log = file ? await readRemoteControlLog(file, seen.log, since) : seen.log;
         const byDefault =
-          !choice && !!job.url && !!task && (await readRemoteControlDefault(task.path));
+          !choice &&
+          !!job.url &&
+          !!task &&
+          (await readRemoteControlDefault(homeOf(task.id), task.path));
         return { ...job, startedAt, seen: { ...seen, log }, byDefault };
       }),
     );

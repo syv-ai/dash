@@ -48,10 +48,9 @@ async function startDash() {
     watches: { syncMemoryWatches: () => {}, syncGitPresenceWatches: () => {} },
   });
   close = () => db.close();
-  const { tokenStatsService, claudeProjectDir, disposeClaude } =
-    await import('@main/services/claude');
+  const { tokenStatsService, DEFAULT_HOME, disposeClaude } = await import('@main/services/claude');
   const { supervisorService } = await import('../SupervisorService');
-  return { db, tokenStatsService, claudeProjectDir, disposeClaude, supervisorService };
+  return { db, tokenStatsService, DEFAULT_HOME, disposeClaude, supervisorService };
 }
 
 /** A transcript of one answer of `tokens` tokens, last changed a minute ago. */
@@ -79,8 +78,8 @@ async function bootWithUnknownSession({ current = 'a' as string | null } = {}) {
   const { id } = dash.db.saveTask({ projectId: 'p1', branch: 'b', name: 'a', path: folder });
   dash.db.setTaskSession(id, { jobId: 'j1', sessionId: 'a' });
   if (current === null) dash.db.setTaskSession(id, { jobId: 'j1', sessionId: null });
-  transcript(path.join(dash.claudeProjectDir(folder), 'a.jsonl'), 120);
-  transcript(path.join(dash.claudeProjectDir(folder), 'b.jsonl'), 500);
+  transcript(path.join(dash.DEFAULT_HOME.projectDir(folder), 'a.jsonl'), 120);
+  transcript(path.join(dash.DEFAULT_HOME.projectDir(folder), 'b.jsonl'), 500);
   m.listing = JSON.stringify([{ id: 'j1', sessionId: 'b', cwd: folder, kind: 'background' }]);
   await dash.tokenStatsService.backfillPending();
   expect(dash.db.getTask(id)!.totalTokens).toBe(120);

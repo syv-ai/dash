@@ -109,7 +109,7 @@ vi.mock('@main/services/claude/claudeCli', () => ({
 const envCalls: Array<[boolean, string | undefined]> = [];
 const defaultEffort = vi.hoisted(() => ({ value: null as string | null }));
 vi.mock('@main/services/claude/claudeEnv', () => ({
-  buildClaudeEnv: (isDark: boolean, cwd?: string) => {
+  buildClaudeEnv: (_home: unknown, isDark: boolean, cwd?: string) => {
     envCalls.push([isDark, cwd]);
     return { DASH_TEST: '1' };
   },

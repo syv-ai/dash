@@ -26,7 +26,8 @@ import {
   findClaudePath,
   detectClaudeCli,
   redetectClaudeCli,
-  claudeConfigDir,
+  homeOf,
+  type ClaudeHome,
 } from '@main/services/claude';
 import { databaseService } from '@main/db';
 import { telemetryService } from '@main/services/telemetry';
@@ -163,7 +164,7 @@ class ClaudeUpdateServiceImpl {
       tasks
         .filter((t) => !t.shelved && t.jobId && live.has(t.jobId))
         .map(async (t) => {
-          const version = await this.readVersion(t.jobId!, live.get(t.jobId!)!.pid!);
+          const version = await this.readVersion(homeOf(t.id), t.jobId!, live.get(t.jobId!)!.pid!);
           noteTaskClaudeVersion(t.id, version);
           return { taskId: t.id, version };
         }),
@@ -176,23 +177,27 @@ class ClaudeUpdateServiceImpl {
    * never changes its version. Uncached while unknown, so a fresh job whose
    * `state.json` has no `cliVersion` yet is read again next time.
    */
-  private async readVersion(jobId: string, pid: number): Promise<string | null> {
+  private async readVersion(home: ClaudeHome, jobId: string, pid: number): Promise<string | null> {
     const key = `${jobId}:${pid}`;
     const cached = this.versionCache.get(key);
     if (cached) return cached;
-    const version = await readSessionVersion(jobId, pid);
+    const version = await readSessionVersion(home, jobId, pid);
     if (version) this.versionCache.set(key, version);
     return version;
   }
 }
 
 /** The executable's `versions/<v>` (native installs), else the job's `state.json` `cliVersion`. */
-async function readSessionVersion(jobId: string, pid: number): Promise<string | null> {
+async function readSessionVersion(
+  home: ClaudeHome,
+  jobId: string,
+  pid: number,
+): Promise<string | null> {
   const executable = await processExecutable(pid);
   const fromPath = executable ? versionFromExecutablePath(executable) : null;
   if (fromPath) return fromPath;
   try {
-    const file = path.join(claudeConfigDir(), 'jobs', jobId, 'state.json');
+    const file = path.join(home.jobsDir(), jobId, 'state.json');
     const text = await fs.promises.readFile(file, 'utf8');
     reportJobStateDrift(text);
     return parseSessionCliVersion(text);

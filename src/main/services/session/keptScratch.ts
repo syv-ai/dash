@@ -5,7 +5,7 @@ import * as os from 'os';
 import * as path from 'path';
 import { getSystemErrorMap } from 'util';
 import { app } from 'electron';
-import { claudeConfigDir, jobScratchDir } from '@main/services/claude';
+import { homeOf, jobScratchDir } from '@main/services/claude';
 import { telemetryService } from '@main/services/telemetry';
 import { IpcError } from '@main/utils/errors';
 import { removeTree } from '@main/utils/removeTree';
@@ -291,7 +291,7 @@ export function setScratchAside(
 ): Promise<void> {
   return inTurn(taskId, async () => {
     signal?.throwIfAborted();
-    const scratch = jobScratchDir(claudeConfigDir(), jobId);
+    const scratch = jobScratchDir(homeOf(taskId), jobId);
     if (!scratch) return;
     const work = takeOut(taskId, jobId, scratch);
     settingAside.set(taskId, work);
@@ -315,7 +315,7 @@ export function giveScratchBack(taskId: string, jobId: string): Promise<void> {
     caught('keptScratch.giveBack', err, `task ${taskId}'s scratch files wait for its next start`);
   return inTurn(taskId, async () => {
     const dir = keptDir(taskId);
-    const scratch = jobScratchDir(claudeConfigDir(), jobId);
+    const scratch = jobScratchDir(homeOf(taskId), jobId);
     if (!scratch) return;
     if ((await entriesOf(dir)).length === 0) {
       if (owed.has(taskId)) carried('lost');
@@ -334,7 +334,7 @@ export function giveScratchBack(taskId: string, jobId: string): Promise<void> {
     // The newest first, so its files are the ones that keep their names.
     for (const name of kept.sort().reverse()) {
       const held = path.join(dir, name);
-      const named = jobScratchDir(claudeConfigDir(), KEPT_NAME.exec(name)?.[1] ?? '') ?? scratch;
+      const named = jobScratchDir(homeOf(taskId), KEPT_NAME.exec(name)?.[1] ?? '') ?? scratch;
       await mergeInto(held, scratch, new ScratchMove(named, held, scratch)).catch(waits);
     }
     await removeIfEmpty(dir);

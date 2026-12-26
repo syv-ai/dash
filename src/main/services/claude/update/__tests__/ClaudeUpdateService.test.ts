@@ -20,7 +20,7 @@ vi.mock('@main/db', () => ({
 vi.mock('@main/services/claude', () => ({
   findClaudePath: async () => path.join(m.root, 'claude'),
   detectClaudeCli: async () => ({ version: '2.1.333' }),
-  claudeConfigDir: () => m.root,
+  homeOf: () => ({ jobsDir: () => path.join(m.root, 'jobs') }),
 }));
 vi.mock('@main/services/session', async () => ({
   ...(await vi.importActual('@main/services/session/restartToast')),

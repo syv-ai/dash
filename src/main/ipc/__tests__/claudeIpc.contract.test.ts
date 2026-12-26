@@ -8,6 +8,8 @@ const m = vi.hoisted(() => ({
     redetectClaudeCli: vi.fn(),
     describeUnsupportedClaude: vi.fn(),
     MIN_CLAUDE_VERSION: '2.1.0',
+    DEFAULT_HOME: 'default home',
+    homeOfProject: (id: string) => `home of ${id}`,
     readCommitAttribution: vi.fn(),
     readBypassAvailability: vi.fn(),
     listSlashCommands: vi.fn(),
@@ -71,13 +73,16 @@ describe('claude IPC', () => {
     expect(m.claude.readCommitAttribution).not.toHaveBeenCalled();
   });
 
-  it('claude:getAttribution delegates to readCommitAttribution', async () => {
+  it("claude:getAttribution reads the project's home, or without one the default", async () => {
+    m.getProjectAt.mockReturnValue({ id: 'a', path: '/repos/a' });
     m.claude.readCommitAttribution.mockResolvedValue('Made by me');
     expect(await invoke('claude:getAttribution', '/repos/a')).toEqual({
       success: true,
       data: 'Made by me',
     });
-    expect(m.claude.readCommitAttribution).toHaveBeenCalledWith('/repos/a');
+    expect(m.claude.readCommitAttribution).toHaveBeenLastCalledWith('home of a', '/repos/a');
+    await invoke('claude:getAttribution');
+    expect(m.claude.readCommitAttribution).toHaveBeenLastCalledWith('default home', undefined);
   });
 
   it('claude:bypassAvailability rejects a malformed argument', async () => {
@@ -92,11 +97,13 @@ describe('claude IPC', () => {
       success: true,
       data: availability,
     });
-    expect(m.claude.readBypassAvailability).toHaveBeenCalledWith('/repos/dash');
+    expect(m.claude.readBypassAvailability).toHaveBeenCalledWith('default home', '/repos/dash');
   });
 
   it('claude:listSlashCommands and claude:listAgents answer only for a Dash project', async () => {
-    m.getProjectAt.mockImplementation((path: string) => (path === '/p' ? { path } : undefined));
+    m.getProjectAt.mockImplementation((path: string) =>
+      path === '/p' ? { id: 'p', path } : undefined,
+    );
     m.claude.listSlashCommands.mockResolvedValue([row]);
     m.claude.listAgents.mockResolvedValue([row]);
     expect(await invoke('claude:listSlashCommands', { projectPath: '/p' })).toEqual({
@@ -106,7 +113,7 @@ describe('claude IPC', () => {
     expect(
       await invoke('claude:listAgents', { projectPath: '/p', extraArgs: '--plugin-dir /x' }),
     ).toEqual({ success: true, data: [row] });
-    expect(m.claude.listAgents).toHaveBeenCalledWith('/p', ['/x']);
+    expect(m.claude.listAgents).toHaveBeenCalledWith('home of p', '/p', ['/x']);
     expect(await invoke('claude:listSlashCommands', { projectPath: '/other' })).toMatchObject(
       NOT_FOUND,
     );

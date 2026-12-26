@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
+import { DEFAULT_HOME } from '../claudePaths';
 import { readCommitAttribution } from '../commitAttribution';
 
 let tmp: string;
@@ -29,7 +30,7 @@ describe('readCommitAttribution', () => {
   it("takes the project's setting over the user's", async () => {
     settings(path.join(project, '.claude'), 'settings.json', { attribution: { commit: 'team' } });
     settings(config, 'settings.json', { attribution: { commit: 'mine' } });
-    expect(await readCommitAttribution(project)).toBe('team');
+    expect(await readCommitAttribution(DEFAULT_HOME, project)).toBe('team');
   });
 
   it("falls back to the user's, an empty trailer included, and ignores Dash's local file", async () => {
@@ -37,20 +38,20 @@ describe('readCommitAttribution', () => {
       attribution: { commit: 'dash' },
     });
     settings(config, 'settings.json', { attribution: { commit: '' } });
-    expect(await readCommitAttribution(project)).toBe('');
-    expect(await readCommitAttribution()).toBe('');
+    expect(await readCommitAttribution(DEFAULT_HOME, project)).toBe('');
+    expect(await readCommitAttribution(DEFAULT_HOME)).toBe('');
   });
 
   it('is null when no file names one', async () => {
     settings(config, 'settings.json', {});
-    expect(await readCommitAttribution(project)).toBeNull();
+    expect(await readCommitAttribution(DEFAULT_HOME, project)).toBeNull();
   });
 
   it('refuses a settings file that is not JSON, naming it', async () => {
     fs.mkdirSync(config, { recursive: true });
     const file = path.join(config, 'settings.json');
     fs.writeFileSync(file, '{');
-    await expect(readCommitAttribution()).rejects.toMatchObject({
+    await expect(readCommitAttribution(DEFAULT_HOME)).rejects.toMatchObject({
       code: 'VALIDATION',
       message: expect.stringContaining(`Can't read ${file}`),
     });

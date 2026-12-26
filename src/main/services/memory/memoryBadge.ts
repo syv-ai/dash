@@ -37,7 +37,7 @@ export async function newMemoryCounts(): Promise<Record<string, number>> {
   const projects = databaseService.getAllProjects();
   const counts = await Promise.all(
     projects.map(async (p) => {
-      const dir = memoryWatcher.watchedDir(p.id) ?? (await resolveMemoryDir(p.path));
+      const dir = memoryWatcher.watchedDir(p.id) ?? (await resolveMemoryDir(p));
       return [
         p.id,
         await newMemoryCount(dir, () => databaseService.getMemorySeenAt(p.id)),

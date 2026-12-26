@@ -34,7 +34,7 @@ import {
   type HookToolCall,
 } from './hookPorts';
 import { answersReported, interruptsReported, type DashHookEndpoint } from './hookEndpoints';
-import { claudeConfigDir } from './claudePaths';
+import { homeOf, type ClaudeHome } from './claudePaths';
 import { checkShape } from '@main/claudeContract/check';
 import { claudeVersionFor, noteTaskClaudeVersion } from '@main/claudeContract/claudeVersions';
 import { reportFindings } from '@main/claudeContract/driftReporter';
@@ -69,13 +69,14 @@ const noteWait = (ptyId: string, kind: WaitKind) => hookEvents.emit('wait-opened
 export function inboxFromHeaders(
   headers: http.IncomingHttpHeaders,
   payload: Record<string, unknown>,
+  home: ClaudeHome,
 ): { socket: string; token: string; transcriptPath: string | null } | null {
   const one = (v: string | string[] | undefined) => (typeof v === 'string' ? v.trim() : '');
   const socket = one(headers['x-dash-messaging-socket']);
   const token = one(headers['x-dash-messaging-token']);
   if (!socket || !token || !path.isAbsolute(socket)) return null;
-  // Only a transcript under Claude Code's own projects folder is read back later.
-  const projects = path.join(claudeConfigDir(), 'projects') + path.sep;
+  // Only a transcript under its home's own projects folder is read back later.
+  const projects = home.projectsDir() + path.sep;
   const t = payload.transcript_path;
   const transcriptPath =
     typeof t === 'string' && t.endsWith('.jsonl') && path.resolve(t).startsWith(projects)
@@ -261,7 +262,7 @@ class HookServerImpl {
       void tokenStatsService.recomputeForTask(ptyId);
     },
     busy: ({ ptyId, payload, headers }) => {
-      const inbox = inboxFromHeaders(headers, payload);
+      const inbox = inboxFromHeaders(headers, payload, homeOf(ptyId));
       if (inbox) this.ports.setTaskInbox(ptyId, inbox);
       this.ports.activity.setBusy(ptyId, {
         selfStarted: isSelfStartedPrompt(payload),
@@ -404,7 +405,7 @@ class HookServerImpl {
     // SessionStart, every source: only reports the session's inbox
     // (taskInbox.ts); activity is left alone.
     inbox: ({ ptyId, payload, headers }) => {
-      const inbox = inboxFromHeaders(headers, payload);
+      const inbox = inboxFromHeaders(headers, payload, homeOf(ptyId));
       if (inbox) this.ports.setTaskInbox(ptyId, inbox);
       // The first payload of a session to name its scratchpad, and its id
       // (each SessionStart, a /clear's new session too).

@@ -39,6 +39,7 @@ const control = vi.hoisted(() => ({ supported: true }));
 vi.mock('@main/utils/controlSupport', () => ({ isControlSupported: () => control.supported }));
 vi.mock('@main/services/forge', () => ({ readLinkedItems: mocks.readLinkedItems }));
 vi.mock('@main/services/claude/claudeSessionRegistry', () => ({
+  liveSessions: () => (task: { jobId: string }) => ({ sessionId: `live-${task.jobId}` }),
   messageAddresses: mocks.messageAddresses,
 }));
 vi.mock('@main/services/session', () => ({
@@ -257,7 +258,7 @@ describe('registerTaskIpc', () => {
       data: addresses,
     });
     expect(mocks.getTask).toHaveBeenCalledWith('t1');
-    expect(mocks.messageAddresses).toHaveBeenCalledWith('j1');
+    expect(mocks.messageAddresses).toHaveBeenCalledWith({ sessionId: 'live-j1' });
   });
 
   it("task:invocation reads a known task's command with the drafts given, and refuses another", async () => {

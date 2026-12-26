@@ -44,9 +44,9 @@ describe('appDeps', () => {
     expect(deps.messageAddress).toBe(messageAddress);
     expect(deps.messages).toBe(taskMessageLog);
     expect(deps.notices).toBe(taskNoticeBoard);
-    const sessions = new Map([['job-t', { pid: 7, messagingSocketPath: '/tmp/s.sock' }]]);
-    expect(deps.messageAddress('job-t', sessions as never)).toBe('uds:/tmp/s.sock');
-    expect(deps.messageAddress(null, sessions as never)).toBeNull();
+    const session = { pid: 7, messagingSocketPath: '/tmp/s.sock' };
+    expect(deps.messageAddress(session as never)).toBe('uds:/tmp/s.sock');
+    expect(deps.messageAddress(undefined)).toBeNull();
   });
 
   it("knows a task's own turn runs beside a subagent's prompt, until its Stop", () => {

@@ -11,6 +11,7 @@ import { hasGit } from '@main/services/git';
 import {
   detectClaudeCli,
   redetectClaudeCli,
+  DEFAULT_HOME,
   folderTranscripts,
   hookEvents,
   hookServer,
@@ -101,7 +102,7 @@ const booted = app.whenReady().then(async () => {
   // database after this build has run, so a schema change waits for consent.
   databaseService.initialize({
     hasGit,
-    transcriptsIn: folderTranscripts,
+    transcriptsIn: (folder) => folderTranscripts(DEFAULT_HOME, folder),
     watches: {
       syncMemoryWatches: (projects) => void memoryWatcher.sync(projects),
       syncGitPresenceWatches: (projects) => gitPresenceWatcher.sync(projects),

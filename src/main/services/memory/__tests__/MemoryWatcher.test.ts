@@ -47,7 +47,12 @@ const quiet = () => new Promise((r) => setTimeout(r, 600));
 async function project(name: string): Promise<WatchedProject & { dir: string }> {
   const p = path.join(tmp, name);
   fs.mkdirSync(p);
-  return { id: name, path: p, isGitRepo: false, dir: await resolveMemoryDir(p) };
+  return {
+    id: name,
+    path: p,
+    isGitRepo: false,
+    dir: await resolveMemoryDir({ id: name, path: p }),
+  };
 }
 
 beforeEach(() => {
@@ -154,11 +159,11 @@ describe('MemoryWatcher', { timeout: 20_000 }, () => {
     const p = { id: 'sub', path: sub, isGitRepo: false };
     await watch([p]);
     const before = watcher.watchedDir('sub');
-    expect(before).toBe(await resolveMemoryDir(repo));
+    expect(before).toBe(await resolveMemoryDir({ ...p, path: repo }));
     // …until it becomes a repository of its own (its save, with the flag flipped, re-syncs).
     execFileSync('git', ['init', '-q'], { cwd: sub });
     await watcher.sync([{ ...p, isGitRepo: true }]);
-    expect(watcher.watchedDir('sub')).toBe(await resolveMemoryDir(sub));
+    expect(watcher.watchedDir('sub')).toBe(await resolveMemoryDir(p));
     expect(watcher.watchedDir('sub')).not.toBe(before);
   });
 
@@ -167,9 +172,9 @@ describe('MemoryWatcher', { timeout: 20_000 }, () => {
     watcher.dispose();
     watcher = new MemoryWatcher({
       notify: (id) => seen.push(id),
-      resolveMemoryDir: (projectPath) => {
-        resolved.push(projectPath);
-        return resolveMemoryDir(projectPath);
+      resolveMemoryDir: (project) => {
+        resolved.push(project.path);
+        return resolveMemoryDir(project);
       },
     });
     const a = await project('a');
@@ -189,9 +194,9 @@ describe('MemoryWatcher', { timeout: 20_000 }, () => {
     const unreadable = path.join(tmp, 'unreadable');
     watcher = new MemoryWatcher({
       notify: (id) => seen.push(id),
-      resolveMemoryDir: async (projectPath) => {
-        if (projectPath === unreadable) throw new Error('git failed');
-        return resolveMemoryDir(projectPath);
+      resolveMemoryDir: async (project) => {
+        if (project.path === unreadable) throw new Error('git failed');
+        return resolveMemoryDir(project);
       },
     });
     await watch([a]);

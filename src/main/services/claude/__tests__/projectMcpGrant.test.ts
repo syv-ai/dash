@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
+import { DEFAULT_HOME } from '../claudePaths';
 import { preGrantsProjectMcp } from '../projectMcpGrant';
 
 let root: string;
@@ -27,7 +28,7 @@ describe('preGrantsProjectMcp', () => {
   it("approves the project's servers when no settings file says which are", () => {
     write(path.join(cwd(), '.claude', 'settings.json'), { permissions: {} });
     fs.writeFileSync(path.join(cwd(), '.claude', 'settings.local.json'), '{ not json');
-    expect(preGrantsProjectMcp(cwd())).toBe(true);
+    expect(preGrantsProjectMcp(DEFAULT_HOME, cwd())).toBe(true);
   });
 
   it.each([
@@ -36,8 +37,8 @@ describe('preGrantsProjectMcp', () => {
     ['the folder', () => path.join(cwd(), '.claude', 'settings.local.json')],
   ])('leaves the answer to %s once their settings give one, a refusal too', (_who, file) => {
     write(file(), { enableAllProjectMcpServers: false });
-    expect(preGrantsProjectMcp(cwd())).toBe(false);
+    expect(preGrantsProjectMcp(DEFAULT_HOME, cwd())).toBe(false);
     write(file(), { enabledMcpjsonServers: ['github'] });
-    expect(preGrantsProjectMcp(cwd())).toBe(false);
+    expect(preGrantsProjectMcp(DEFAULT_HOME, cwd())).toBe(false);
   });
 });

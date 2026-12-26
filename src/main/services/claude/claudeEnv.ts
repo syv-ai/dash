@@ -1,4 +1,5 @@
 import * as os from 'os';
+import type { ClaudeHome } from './claudePaths';
 import { stripHostTerminalEnv } from './hostTerminalEnv';
 import { getWorktreePortEnv } from '@main/services/ports';
 import type { TaskEffort } from '@shared/effort';
@@ -63,8 +64,12 @@ export function buildSessionEnv(
   return env;
 }
 
-/** A `claude` process's env: a minimal set, or with syncShellEnv the full process.env as its base. */
-export function buildClaudeEnv(isDark: boolean, cwd?: string): Record<string, string> {
+/** The env of a `claude` process in `home`: a minimal set, or with syncShellEnv the full process.env as its base. */
+export function buildClaudeEnv(
+  home: ClaudeHome,
+  isDark: boolean,
+  cwd?: string,
+): Record<string, string> {
   const isWin = process.platform === 'win32';
   const base: Record<string, string> = syncShellEnv
     ? stripHostTerminalEnv(
@@ -81,11 +86,10 @@ export function buildClaudeEnv(isDark: boolean, cwd?: string): Record<string, st
     PATH: process.env.PATH || '',
     // The terminal background, rxvt's "fg;bg" (higher is lighter).
     COLORFGBG: isDark ? '15;0' : '0;15',
+    // Dash reads the session's state (`claude agents`, the session registry,
+    // trust) from this home, so the process must keep it there.
+    ...home.env(),
   };
-  // Dash reads Claude Code's state (`claude agents`, the session registry,
-  // trust) from its own CLAUDE_CONFIG_DIR, so every claude it spawns must use
-  // the same one. Only when set: an explicit ~/.claude would move .claude.json.
-  if (process.env.CLAUDE_CONFIG_DIR) env.CLAUDE_CONFIG_DIR = process.env.CLAUDE_CONFIG_DIR;
 
   if (isWin) {
     // Windows requires system env vars for DNS, credential storage, and Node.js.

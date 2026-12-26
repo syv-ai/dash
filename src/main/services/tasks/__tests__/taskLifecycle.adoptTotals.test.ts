@@ -23,7 +23,7 @@ vi.mock('@main/services/claude/claudeCli', () => ({
 vi.mock('@main/services/telemetry', () => ({ telemetryService: { capture: vi.fn() } }));
 
 import { databaseService } from '@main/db';
-import { claudeProjectDir } from '@main/services/claude';
+import { DEFAULT_HOME } from '@main/services/claude';
 import { adoptSession } from '../taskLifecycle';
 
 let root: string;
@@ -48,7 +48,7 @@ describe('adoptSession', () => {
   it('counts what the session used before it was a task, with no hook or launch to ask for it', async () => {
     const cwd = path.join(root, 'plain');
     fs.mkdirSync(cwd);
-    const file = path.join(claudeProjectDir(cwd), 's1.jsonl');
+    const file = path.join(DEFAULT_HOME.projectDir(cwd), 's1.jsonl');
     fs.mkdirSync(path.dirname(file), { recursive: true });
     const usage = { input_tokens: 150, output_tokens: 0 };
     const message = { role: 'assistant', content: [], model: 'claude-sonnet-4-6', usage };

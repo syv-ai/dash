@@ -3,7 +3,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { promisify } from 'util';
 import { caught, caughtAs } from '@shared/caught';
-import { claudeUserSettingsFile, mainRepoRoot } from './claudePaths';
+import { mainRepoRoot, type ClaudeHome } from './claudePaths';
 
 const execFileAsync = promisify(execFile);
 
@@ -77,8 +77,11 @@ async function managedPlist(): Promise<unknown> {
   }
 }
 
-/** Every source for a session in `cwd`, managed ones first. */
-export async function readSettingsSources(cwd: string): Promise<SettingsSource[]> {
+/** Every source for a session of `home` in `cwd`, managed ones first. */
+export async function readSettingsSources(
+  home: ClaudeHome,
+  cwd: string,
+): Promise<SettingsSource[]> {
   const managed = await Promise.all([...(await managedFiles()).map(readJson), managedPlist()]);
   // The local file sits at the main checkout's root for a worktree session
   // (settings docs, "Where Claude Code keeps the local file"), and an older
@@ -92,7 +95,7 @@ export async function readSettingsSources(cwd: string): Promise<SettingsSource[]
   const project = await Promise.all(projectFiles.map(readJson));
   return [
     ...managed.map((settings) => ({ scope: 'managed' as const, settings })),
-    { scope: 'user', settings: await readJson(claudeUserSettingsFile()) },
+    { scope: 'user', settings: await readJson(home.userSettingsFile()) },
     ...project.map((settings) => ({ scope: 'project' as const, settings })),
   ];
 }

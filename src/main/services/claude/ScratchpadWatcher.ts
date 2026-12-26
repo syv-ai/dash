@@ -11,7 +11,7 @@ import { broadcast } from '@main/utils/broadcast';
 import { watchFolder } from '@main/utils/watchFolder';
 import { databaseService } from '@main/db';
 import { listPlainFolder } from '@main/services/git';
-import { claudeConfigDir } from './claudePaths';
+import { homeOf } from './claudePaths';
 import { deriveScratchpadDir, jobScratchDir, scratchpadFromPayload } from './scratchpad';
 
 const DEBOUNCE_MS = 200;
@@ -128,7 +128,7 @@ export class ScratchpadWatcher {
   /** The task's scratch folder (see above) and the job whose it is; null when it has had no session. */
   private resolve(taskId: string): { dir: string; jobId: string | null } | null {
     const task = this.getTask(taskId);
-    const job = task?.jobId ? jobScratchDir(claudeConfigDir(), task.jobId) : null;
+    const job = task?.jobId ? jobScratchDir(homeOf(taskId), task.jobId) : null;
     if (task?.jobId && job && fs.existsSync(path.dirname(job)))
       return { dir: job, jobId: task.jobId };
     const known = this.named.get(taskId);

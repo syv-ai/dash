@@ -5,7 +5,8 @@ vi.mock('@main/services/ports', async (importOriginal) => ({
   getWorktreePortEnv: (cwd: string) => (cwd === '/wt/a' ? { WEB_PORT: '3001', PATH: '/evil' } : {}),
 }));
 
-import { buildClaudeEnv, buildSessionEnv, setClaudeEnvVars } from '../claudeEnv';
+import { buildClaudeEnv, buildSessionEnv, setClaudeEnvVars, setSyncShellEnv } from '../claudeEnv';
+import { ClaudeHome, DEFAULT_HOME } from '../claudePaths';
 
 describe('buildSessionEnv', () => {
   it("holds the user's env vars and the task's ports, never a reserved key", () => {
@@ -26,7 +27,10 @@ describe('buildSessionEnv', () => {
 
   it('is part of the dispatch env too', () => {
     setClaudeEnvVars({ MY_TOKEN: 'x' });
-    expect(buildClaudeEnv(true, '/wt/a')).toMatchObject({ MY_TOKEN: 'x', WEB_PORT: '3001' });
+    expect(buildClaudeEnv(DEFAULT_HOME, true, '/wt/a')).toMatchObject({
+      MY_TOKEN: 'x',
+      WEB_PORT: '3001',
+    });
   });
 });
 
@@ -39,18 +43,30 @@ describe("buildClaudeEnv and Dash's CLAUDE_CONFIG_DIR", () => {
 
   it('hands Dash’s config dir to every claude it spawns, so they write where Dash reads', () => {
     process.env.CLAUDE_CONFIG_DIR = '/cfg/holi';
-    expect(buildClaudeEnv(true).CLAUDE_CONFIG_DIR).toBe('/cfg/holi');
+    expect(buildClaudeEnv(DEFAULT_HOME, true).CLAUDE_CONFIG_DIR).toBe('/cfg/holi');
   });
 
   it('leaves it unset when Dash has none (setting ~/.claude would move .claude.json)', () => {
     delete process.env.CLAUDE_CONFIG_DIR;
-    expect(buildClaudeEnv(true)).not.toHaveProperty('CLAUDE_CONFIG_DIR');
+    expect(buildClaudeEnv(DEFAULT_HOME, true)).not.toHaveProperty('CLAUDE_CONFIG_DIR');
   });
 
   it('never takes it from the user env vars, which would split writes from reads', () => {
     delete process.env.CLAUDE_CONFIG_DIR;
     setClaudeEnvVars({ CLAUDE_CONFIG_DIR: '/elsewhere' });
-    expect(buildClaudeEnv(true)).not.toHaveProperty('CLAUDE_CONFIG_DIR');
+    expect(buildClaudeEnv(DEFAULT_HOME, true)).not.toHaveProperty('CLAUDE_CONFIG_DIR');
     expect(buildSessionEnv()).not.toHaveProperty('CLAUDE_CONFIG_DIR');
+  });
+
+  it("names a home's own folder over Dash's, with the shell's env as the base too", () => {
+    process.env.CLAUDE_CONFIG_DIR = '/cfg/holi';
+    const second = new ClaudeHome('/cfg/second');
+    expect(buildClaudeEnv(second, true).CLAUDE_CONFIG_DIR).toBe('/cfg/second');
+    setSyncShellEnv(true);
+    try {
+      expect(buildClaudeEnv(second, true).CLAUDE_CONFIG_DIR).toBe('/cfg/second');
+    } finally {
+      setSyncShellEnv(false);
+    }
   });
 });

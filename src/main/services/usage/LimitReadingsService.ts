@@ -6,7 +6,7 @@ import type { AccountLimits, RateLimits } from '@shared/rateLimits';
 import { writeFileAtomic } from '@main/utils/atomicWrite';
 import { broadcast } from '@main/utils/broadcast';
 import { createTurns } from '@main/utils/turns';
-import { claudeAccount } from '@main/services/claude';
+import { claudeAccount, DEFAULT_HOME, homeOf } from '@main/services/claude';
 import {
   hasNews,
   NO_READINGS,
@@ -44,7 +44,7 @@ class LimitReadingsServiceImpl {
     this.publish();
     powerMonitor.on('resume', this.onResume);
     return this.turns('readings', async () => {
-      const account = await claudeAccount();
+      const account = await claudeAccount(DEFAULT_HOME);
       if (!account) return;
       this.state = { ...this.state, account: account.key, plan: account.plan };
       this.publish();
@@ -68,7 +68,7 @@ class LimitReadingsServiceImpl {
         this.save();
         return;
       }
-      const account = (await claudeAccount()) ?? {
+      const account = (await claudeAccount(homeOf(taskId))) ?? {
         key: this.state.account ?? 'unknown',
         plan: this.state.plan,
       };

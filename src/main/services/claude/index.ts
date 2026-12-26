@@ -20,15 +20,22 @@ export {
   setDefaultEffort,
   setSyncShellEnv,
 } from './claudeEnv';
-export { claudeConfigDir, claudeProjectDir, isWorkspaceTrusted, mainRepoRoot } from './claudePaths';
-export { messageAddress, messageAddresses, readLiveSessions } from './claudeSessionRegistry';
+export {
+  DEFAULT_HOME,
+  homeOf,
+  homeOfProject,
+  isWorkspaceTrusted,
+  mainRepoRoot,
+} from './claudePaths';
+export type { ClaudeHome } from './claudePaths';
+export { liveSessions, messageAddress, messageAddresses } from './claudeSessionRegistry';
 export {
   folderTranscripts,
   latestTaskSession,
   sessionsLastActiveMs,
   sessionTranscriptPath,
 } from './taskTranscripts';
-export type { LiveSession } from './claudeSessionRegistry';
+export type { LiveSession, LiveSessionOf } from './claudeSessionRegistry';
 export { CLI_PROBE_TIMEOUT_MS, detectClaudeCli, redetectClaudeCli } from './cliDetection';
 export {
   readCommitAttribution,

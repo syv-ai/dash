@@ -1,7 +1,7 @@
 import { caught } from '@shared/caught';
 import type { Project } from '@shared/types';
 import { watchFolder } from '@main/utils/watchFolder';
-import { resolveMemoryDir } from './projectMemory';
+import { resolveMemoryDir, type MemoryProject } from './projectMemory';
 
 // Claude writes a memory and then its MEMORY.md line in quick succession;
 // one notification covers both.
@@ -17,7 +17,7 @@ export interface MemoryWatcherDeps {
   /** Hears that a project's memory folder is watched from now on, whatever it holds. */
   watching?: (projectId: string, memoryDir: string) => void;
   /** Where a project's memory lives; by default its repository root's, asked of git. */
-  resolveMemoryDir?: (projectPath: string) => Promise<string>;
+  resolveMemoryDir?: (project: MemoryProject) => Promise<string>;
 }
 
 interface Watch {
@@ -98,7 +98,7 @@ export class MemoryWatcher {
       if (entry?.path === project.path && entry.isGitRepo === project.isGitRepo) continue;
       let memoryDir: string;
       try {
-        memoryDir = await this.resolveMemoryDir(project.path);
+        memoryDir = await this.resolveMemoryDir(project);
       } catch (err) {
         caught('memoryWatcher.resolve', err, `no memory folder for ${project.path}`);
         // The old folder is no longer known to be the project's; the next sync tries again.

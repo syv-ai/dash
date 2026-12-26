@@ -7,12 +7,7 @@ import { IpcError } from '@main/utils/errors';
 import { broadcast } from '@main/utils/broadcast';
 import type { SupervisorSession } from '@shared/supervisor';
 import { caught, ExpectedError } from '@shared/caught';
-import {
-  findClaudePath,
-  claudeConfigDir,
-  JobsWatcher,
-  JOB_STATE_FILE,
-} from '@main/services/claude';
+import { findClaudePath, DEFAULT_HOME, JobsWatcher, JOB_STATE_FILE } from '@main/services/claude';
 import { activityMonitor } from './ActivityMonitor';
 import { databaseService } from '@main/db';
 import {
@@ -87,17 +82,13 @@ function reportDispatchOutput(output: string): void {
   reportFindings('dispatch', checkDispatchOutput(output), claudeVersionFor());
 }
 
-/** `<claude config dir>/jobs`: watched as a change trigger only (JobsWatcher). */
-function jobsDir(): string {
-  return path.join(claudeConfigDir(), 'jobs');
-}
-
 /**
  * Dash's boundary to Claude Code's session supervisor: dispatch, listing and
  * the lifecycle verbs, all via execFile; the supervisor owns the processes and
  * Dash never signals them. Emits `sessions` when a listing's rows change.
  */
 class SupervisorServiceImpl extends EventEmitter {
+  private readonly home = DEFAULT_HOME;
   private timer: ReturnType<typeof setTimeout> | null = null;
   private watcher: JobsWatcher | null = null;
   private watchPending: ReturnType<typeof setTimeout> | null = null;
@@ -335,7 +326,7 @@ class SupervisorServiceImpl extends EventEmitter {
   private async jobState(jobId: string): Promise<unknown> {
     let raw: unknown;
     try {
-      const file = path.join(jobsDir(), jobId, JOB_STATE_FILE);
+      const file = path.join(this.home.jobsDir(), jobId, JOB_STATE_FILE);
       raw = JSON.parse(await fs.promises.readFile(file, 'utf8'));
     } catch (err) {
       // Gone, or mid-write (Claude Code renames a temp file over it).
@@ -456,7 +447,7 @@ class SupervisorServiceImpl extends EventEmitter {
     // Only while polling: a refresh after stopPolling() (say, during quit) must
     // not re-arm it, nor a unit test watch the real ~/.claude/jobs.
     if (!this.running) return;
-    this.watcher ??= new JobsWatcher(jobsDir(), this.onJobsChange);
+    this.watcher ??= new JobsWatcher(this.home.jobsDir(), this.onJobsChange);
     if (!this.watcher.watching) this.watcher.start(); // a missing dir is retried on every refresh
   }
 

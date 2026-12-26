@@ -3,8 +3,8 @@ import * as path from 'path';
 import { caught, caughtAs } from '@shared/caught';
 import type { Task } from '@shared/types';
 import { databaseService, type TaskSession } from '@main/db';
-import { claudeProjectDir } from './claudePaths';
-import { readLiveSessions, type LiveSession } from './claudeSessionRegistry';
+import { homeOf, type ClaudeHome } from './claudePaths';
+import { liveSessions, type LiveSessionOf } from './claudeSessionRegistry';
 
 /**
  * Where a task's transcripts are. A task's sessions are the ones recorded for
@@ -25,13 +25,11 @@ type TaskFolders = Pick<Task, 'id' | 'path' | 'previousPath'>;
  * that enters another worktree takes its transcript to that folder's dir
  * (verified live, 2.1.337), so the recorded dir comes first.
  */
-export function taskTranscriptDirs(
-  task: Pick<Task, 'path' | 'previousPath'>,
-  sessions: readonly TaskSession[],
-): string[] {
+export function taskTranscriptDirs(task: TaskFolders, sessions: readonly TaskSession[]): string[] {
   const dirs = sessions.flatMap((s) => (s.transcriptPath ? [path.dirname(s.transcriptPath)] : []));
+  const home = homeOf(task.id);
   for (const folder of [task.path, task.previousPath]) {
-    if (folder) dirs.push(claudeProjectDir(folder));
+    if (folder) dirs.push(home.projectDir(folder));
   }
   return [...new Set(dirs)];
 }
@@ -76,12 +74,9 @@ function transcriptIn(dirs: readonly string[], sessionId: string): string {
 type TranscriptTask = TaskFolders & Pick<Task, 'jobId' | 'sessionId'>;
 
 /** Where `task`'s transcript may be, the likeliest first; none without a
- *  session. `live` reads the live sessions, only for a task with a job. */
-function transcriptCandidates(
-  task: TranscriptTask,
-  live: () => ReadonlyMap<string, LiveSession>,
-): string[] {
-  const sessionId = (task.jobId ? live().get(task.jobId)?.sessionId : null) ?? task.sessionId;
+ *  session. */
+function transcriptCandidates(task: TranscriptTask, liveOf: LiveSessionOf): string[] {
+  const sessionId = liveOf(task)?.sessionId ?? task.sessionId;
   if (!sessionId) return [];
   const sessions = databaseService.getTaskSessions(task.id);
   const own = sessions.filter((s) => s.sessionId === sessionId);
@@ -93,7 +88,7 @@ function transcriptCandidates(
  * or its recorded one.
  */
 export function sessionTranscriptPath(task: TranscriptTask): string | null {
-  const files = transcriptCandidates(task, () => readLiveSessions());
+  const files = transcriptCandidates(task, liveSessions());
   return files.find((f) => fs.existsSync(f)) ?? files[0] ?? null;
 }
 
@@ -111,10 +106,9 @@ async function firstMtimeMs(files: readonly string[]): Promise<number | null> {
 export async function sessionsLastActiveMs(
   tasks: readonly TranscriptTask[],
 ): Promise<Record<string, number | null>> {
-  let live: Map<string, LiveSession> | undefined;
-  const liveOnce = () => (live ??= readLiveSessions());
+  const liveOf = liveSessions();
   const times = await Promise.all(
-    tasks.map((task) => firstMtimeMs(transcriptCandidates(task, liveOnce))),
+    tasks.map((task) => firstMtimeMs(transcriptCandidates(task, liveOf))),
   );
   return Object.fromEntries(tasks.map((task, i) => [task.id, times[i] ?? null]));
 }
@@ -143,13 +137,13 @@ export function latestTaskSession(
 }
 
 /**
- * Where the transcript of each session Claude Code keeps for a folder is, for
+ * Where the transcript of each session `home` keeps for a folder is, for
  * the one-time seed of the tasks that had their folder to themselves
  * (db/migrate). A session whose own transcript is gone but whose subagents'
  * remain (`<session id>/`) counts too.
  */
-export function folderTranscripts(folder: string): string[] {
-  const dir = claudeProjectDir(folder);
+export function folderTranscripts(home: ClaudeHome, folder: string): string[] {
+  const dir = home.projectDir(folder);
   try {
     const sessions = fs
       .readdirSync(dir, { withFileTypes: true })

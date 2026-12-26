@@ -1,8 +1,14 @@
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { messageAddresses, readLiveSessions, sessionRef } from '../claudeSessionRegistry';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { ClaudeHome } from '../claudePaths';
+import {
+  liveSessions,
+  messageAddresses,
+  readLiveSessions,
+  sessionRef,
+} from '../claudeSessionRegistry';
 
 let dir: string;
 let sessionsDir: string;
@@ -43,7 +49,7 @@ afterEach(() => {
 describe('readLiveSessions', () => {
   it('maps each live session by its job id', () => {
     write(`${process.pid}.json`, entry());
-    expect(readLiveSessions(dir).get('job-1')).toEqual({
+    expect(readLiveSessions(new ClaudeHome(dir)).get('job-1')).toEqual({
       pid: process.pid,
       sessionId: 'sess-1',
       name: 'fix/login',
@@ -62,12 +68,12 @@ describe('readLiveSessions', () => {
     write('5.json', entry({ jobId: undefined }));
     write(`${process.pid}.abc.key`, 'secret');
     write(`${process.pid}.json`, entry());
-    expect([...readLiveSessions(dir).keys()]).toEqual(['job-1']);
+    expect([...readLiveSessions(new ClaudeHome(dir)).keys()]).toEqual(['job-1']);
   });
 
   it('reads a socket that is no string, and a missing status, as null', () => {
     write(`${process.pid}.json`, entry({ messagingSocketPath: 5, status: undefined }));
-    expect(readLiveSessions(dir).get('job-1')).toMatchObject({
+    expect(readLiveSessions(new ClaudeHome(dir)).get('job-1')).toMatchObject({
       messagingSocketPath: null,
       status: null,
     });
@@ -75,17 +81,33 @@ describe('readLiveSessions', () => {
 
   it('reports no socket when the socket file is gone', () => {
     write(`${process.pid}.json`, entry({ messagingSocketPath: path.join(dir, 'gone.sock') }));
-    expect(readLiveSessions(dir).get('job-1')?.messagingSocketPath).toBeNull();
+    expect(readLiveSessions(new ClaudeHome(dir)).get('job-1')?.messagingSocketPath).toBeNull();
   });
 
   it('prefers the most recently updated entry for a job', () => {
     write('a.json', entry({ updatedAt: 1, status: 'busy' }));
     write('b.json', entry({ updatedAt: 5, status: 'idle' }));
-    expect(readLiveSessions(dir).get('job-1')?.status).toBe('idle');
+    expect(readLiveSessions(new ClaudeHome(dir)).get('job-1')?.status).toBe('idle');
   });
 
   it('is empty when there is no sessions folder', () => {
-    expect(readLiveSessions(path.join(dir, 'nope')).size).toBe(0);
+    expect(readLiveSessions(new ClaudeHome(path.join(dir, 'nope'))).size).toBe(0);
+  });
+});
+
+describe('liveSessions', () => {
+  afterEach(() => vi.unstubAllEnvs());
+
+  it("gives each task its job's session, from one read of the registry", () => {
+    vi.stubEnv('CLAUDE_CONFIG_DIR', dir);
+    write(`${process.pid}.json`, entry());
+    const liveOf = liveSessions();
+    expect(liveOf({ id: 't1', jobId: 'job-1' })?.sessionId).toBe('sess-1');
+    expect(liveOf({ id: 't2', jobId: null })).toBeUndefined();
+    // Another look would find it.
+    write('later.json', entry({ jobId: 'job-2' }));
+    expect(liveOf({ id: 't2', jobId: 'job-2' })).toBeUndefined();
+    expect(liveSessions()({ id: 't2', jobId: 'job-2' })).toBeDefined();
   });
 });
 
@@ -97,7 +119,7 @@ describe('messageAddresses', () => {
 
   it('gives the name [ref] and uds forms of a live session', () => {
     write(`${process.pid}.json`, entry());
-    expect(messageAddresses('job-1', readLiveSessions(dir))).toEqual({
+    expect(messageAddresses(readLiveSessions(new ClaudeHome(dir)).get('job-1'))).toEqual({
       ref: `fix/login [${sessionRef(sock)}]`,
       uds: `uds:${sock}`,
     });
@@ -105,10 +127,8 @@ describe('messageAddresses', () => {
 
   it('is null for a job with no live session or socket', () => {
     write(`${process.pid}.json`, entry());
-    const sessions = readLiveSessions(dir);
-    expect(messageAddresses('job-2', sessions)).toBeNull();
-    expect(messageAddresses(null, sessions)).toBeNull();
+    expect(messageAddresses(undefined)).toBeNull();
     fs.rmSync(sock);
-    expect(messageAddresses('job-1', readLiveSessions(dir))).toBeNull();
+    expect(messageAddresses(readLiveSessions(new ClaudeHome(dir)).get('job-1'))).toBeNull();
   });
 });

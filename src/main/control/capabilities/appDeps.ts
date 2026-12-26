@@ -29,7 +29,8 @@ import {
 import {
   contextUsageService,
   messageAddress,
-  readLiveSessions,
+  homeOfProject,
+  liveSessions,
   sessionTranscriptPath,
   listAgents,
 } from '@main/services/claude';
@@ -221,7 +222,7 @@ export function taskDeps(): TaskCapabilityDeps {
     getActivityTiming: () => activityMonitor.getTiming(),
     getStatusLine: () => contextUsageService.getAllStatusLine(),
     getUntrustedRoot: (taskId) => taskSessionService.untrustedRoot(taskId),
-    getLiveSessions: () => readLiveSessions(),
+    getLiveSessions: liveSessions,
     messageAddress,
     createMirror: (cols, rows) => new TerminalMirror(cols, rows),
     messages: taskMessageLog,
@@ -244,7 +245,8 @@ export function taskDeps(): TaskCapabilityDeps {
     restoreTask: (id) => restoreTask(id),
     deleteTask: (id, opts) => deleteTask(id, opts),
     updateTask: (id, patch) => updateTask(id, patch),
-    listAgents,
+    listAgents: (project, pluginDirs) =>
+      listAgents(homeOfProject(project.id), project.path, pluginDirs),
     restartSession: (taskId, opts) => taskSessionService.restartAndStart(taskId, opts),
     startSession: (id) => taskSessionService.start(id),
     readLogs: (jobId) => supervisorService.logs(jobId),
