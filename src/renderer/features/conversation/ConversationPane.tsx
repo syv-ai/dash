@@ -13,6 +13,7 @@ import { showEarlier, useConversation } from './store';
 import { Dock } from './Dock';
 import { focusDock } from './dockFocus';
 import { ConversationRowView } from './ConversationRowView';
+import { FolderContext } from './FileLink';
 import { LiveReply } from './LiveReply';
 import { liveOf, useLive } from './liveStore';
 import { SubagentStrip } from './SubagentStrip';
@@ -85,48 +86,50 @@ export function ConversationPane({ taskId, cwd }: { taskId: string; cwd: string 
         className="scrollbar-thin-hover min-h-0 flex-1 overflow-y-auto"
         onScroll={onScroll}
       >
-        <div
-          ref={content}
-          className="conversation-flow mx-auto max-w-3xl px-6 pt-4 pb-7 select-text"
-        >
-          {error && <ErrorText>The conversation can&apos;t be read: {error}</ErrorText>}
-          {hasEarlier && (
-            <Button
-              variant="ghost"
-              size="sm"
-              className="mx-auto"
-              onClick={() => void showEarlier(taskId)}
-            >
-              Show earlier messages
-            </Button>
-          )}
-          {rows.map((row) => (
-            <Fragment key={row.id}>
-              {days.has(row.id) && (
-                <p data-row="day" className="type-caption text-center">
-                  {days.get(row.id)}
-                </p>
-              )}
-              <ConversationRowView
-                row={row}
-                taskId={taskId}
-                cwd={cwd}
-                isLive={isLive}
-                isAwake={isAwake}
+        <FolderContext value={cwd}>
+          <div
+            ref={content}
+            className="conversation-flow mx-auto max-w-3xl px-6 pt-4 pb-7 select-text"
+          >
+            {error && <ErrorText>The conversation can&apos;t be read: {error}</ErrorText>}
+            {hasEarlier && (
+              <Button
+                variant="ghost"
+                size="sm"
+                className="mx-auto"
+                onClick={() => void showEarlier(taskId)}
+              >
+                Show earlier messages
+              </Button>
+            )}
+            {rows.map((row) => (
+              <Fragment key={row.id}>
+                {days.has(row.id) && (
+                  <p data-row="day" className="type-caption text-center">
+                    {days.get(row.id)}
+                  </p>
+                )}
+                <ConversationRowView
+                  row={row}
+                  taskId={taskId}
+                  cwd={cwd}
+                  isLive={isLive}
+                  isAwake={isAwake}
+                />
+              </Fragment>
+            ))}
+            {page !== undefined && (
+              <LiveReply taskId={taskId} entries={entries ?? NONE} cwd={cwd} isLive={isLive} />
+            )}
+            {page !== undefined && rows.length === 0 && !isWriting && (
+              <EmptyState
+                icon={<MessagesSquare size={14} strokeWidth={1.8} />}
+                title="Nothing said yet"
+                description="What you and Claude say shows here."
               />
-            </Fragment>
-          ))}
-          {page !== undefined && (
-            <LiveReply taskId={taskId} entries={entries ?? NONE} cwd={cwd} isLive={isLive} />
-          )}
-          {page !== undefined && rows.length === 0 && !isWriting && (
-            <EmptyState
-              icon={<MessagesSquare size={14} strokeWidth={1.8} />}
-              title="Nothing said yet"
-              description="What you and Claude say shows here."
-            />
-          )}
-        </div>
+            )}
+          </div>
+        </FolderContext>
       </div>
       <div ref={dock} className="flex max-h-2/3 shrink-0 flex-col">
         <Dock taskId={taskId} cwd={cwd} />

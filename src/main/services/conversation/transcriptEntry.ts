@@ -56,7 +56,12 @@ const lineSchema = z.looseObject({
 });
 type Line = z.output<typeof lineSchema>;
 
-const hunksSchema = z.array(z.looseObject({ lines: z.array(z.string()) }));
+const hunksSchema = z.array(
+  z.looseObject({
+    newStart: z.number().optional().catch(undefined),
+    lines: z.array(z.string()),
+  }),
+);
 /** What an edit reports. */
 const editSchema = z.looseObject({ structuredPatch: hunksSchema });
 /** What a shell command that changed files reports. */
@@ -212,11 +217,30 @@ function taskWord(result: unknown): ConversationBlock[] {
   return stopped ? [{ kind: 'task', taskId: stopped.task_id, state: 'stopped' }] : [];
 }
 
+/** The line of the file as it is now where a hunk's first change stands. */
+function firstChange(hunk: z.output<typeof hunksSchema>[number] | undefined): number | null {
+  if (hunk?.newStart === undefined) return null;
+  return (
+    hunk.newStart +
+    Math.max(
+      0,
+      hunk.lines.findIndex((line) => !line.startsWith(' ')),
+    )
+  );
+}
+
 function patchesOf(result: unknown): FilePatch[] {
-  const patch = (file: string | null, hunks: z.output<typeof hunksSchema>): FilePatch => ({
-    file,
-    lines: hunks.flatMap((hunk) => hunk.lines).slice(0, PATCH_LINES),
-  });
+  const patch = (file: string | null, hunks: z.output<typeof hunksSchema>): FilePatch => {
+    const lines = hunks.flatMap((hunk) => hunk.lines);
+    const count = (mark: string) => lines.filter((line) => line.startsWith(mark)).length;
+    return {
+      file,
+      lines: lines.slice(0, PATCH_LINES),
+      add: count('+'),
+      del: count('-'),
+      at: firstChange(hunks[0]),
+    };
+  };
   const edit = editSchema.safeParse(result).data;
   const patches = edit
     ? [patch(null, edit.structuredPatch)]

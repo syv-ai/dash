@@ -22,8 +22,13 @@ export const cutText = (text: string): CutText => ({
 export interface FilePatch {
   /** Null where the call is the edit itself, so its title names the file. */
   file: string | null;
-  /** `+`, `-` or a space, then the line. */
+  /** `+`, `-` or a space, then the line; the first of them, where there are many. */
   lines: string[];
+  /** Every line it added and deleted, those left out of `lines` too. */
+  add: number;
+  del: number;
+  /** The line of the file its first change is at. */
+  at: number | null;
 }
 
 /** How a call ended; `declined` is the person's no to its prompt. */

@@ -20,6 +20,7 @@ import {
   type StoreModule,
 } from '@renderer/platform';
 import { takeDock } from './dockStore';
+import { lookAgainForFiles } from './filePlaces';
 import { dropLive, takeLive } from './liveStore';
 
 /** How long a conversation left is kept attached. */
@@ -40,6 +41,9 @@ export const conversation: Resource<string, ConversationPage | null> = createRes
     // Another session, or a file written anew: what was read is no longer it.
     if (!page || page.sessionId !== sessionId || page.start !== end) return page;
     if (page.end === end) return held;
+    if (page.entries.some(({ blocks }) => blocks.some(({ kind }) => kind === 'result'))) {
+      lookAgainForFiles();
+    }
     return { ...held, entries: [...held.entries, ...page.entries], end: page.end };
   },
   equal: Object.is,

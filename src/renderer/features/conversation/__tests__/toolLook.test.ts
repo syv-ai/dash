@@ -13,10 +13,10 @@ it("shows a path from the task's folder, else from home, and a command as it is"
   expect(shown('npm test')).toBe('npm test');
 });
 
-it('counts the lines of every patch', () => {
+it('adds up the lines of every patch', () => {
   const patches = [
-    { file: null, lines: ['+a', ' b', '-c'] },
-    { file: 'x', lines: ['+d'] },
+    { file: null, lines: [], add: 1, del: 1, at: null },
+    { file: 'x', lines: [], add: 1, del: 0, at: null },
   ];
   expect(lineCounts(patches)).toEqual({ add: 2, del: 1 });
 });

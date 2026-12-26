@@ -26,7 +26,7 @@ export {
 } from './FolderTab';
 export { LevelField } from './LevelField';
 export { LineStats, lineStatsWidth } from './LineStats';
-export { Markdown } from './Markdown';
+export { Markdown, MarkdownLink, type MarkdownParts } from './Markdown';
 export { OptionPicker } from './OptionPicker';
 export type { PickerWidth } from './OptionPicker';
 export { PathInput } from './PathInput';

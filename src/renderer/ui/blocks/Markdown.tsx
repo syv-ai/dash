@@ -1,4 +1,4 @@
-import { memo, useMemo, type ReactNode } from 'react';
+import { memo, useMemo, type ComponentType, type ReactNode } from 'react';
 import { marked, type Token, type Tokens } from 'marked';
 import { cn } from '@renderer/lib';
 import { CheckboxMark, Code, TextLink } from '@renderer/ui/primitives';
@@ -24,6 +24,38 @@ function tokensOf(text: string): Token[] | null {
 /** `compact` beside other things (a comment, a description); `prose` where the text is what is read. */
 type Size = 'compact' | 'prose';
 
+/**
+ * What a caller draws itself inside the text (a path as a link to its file), each
+ * a component: `Text` for a stretch of prose, `Code` for inline code, `Link` for a link.
+ * `isGrowing` while the stretch is the text's end, still being written.
+ */
+export interface MarkdownParts {
+  Text: ComponentType<{ text: string; isGrowing: boolean }>;
+  Code: ComponentType<{ text: string }>;
+  Link: ComponentType<{ href: string; children: ReactNode }>;
+}
+
+/** A link in Markdown, where the caller draws none of its own. */
+export function MarkdownLink({ href, children }: { href: string; children: ReactNode }) {
+  return (
+    <TextLink href={href} title={href}>
+      {children}
+    </TextLink>
+  );
+}
+
+const PLAIN: MarkdownParts = {
+  Text: ({ text }) => text,
+  Code: ({ text }) => <Code>{text}</Code>,
+  Link: MarkdownLink,
+};
+
+/** How all of a text is drawn. */
+interface Style {
+  size: Size;
+  parts: MarkdownParts;
+}
+
 const HEADINGS: Record<Size, readonly [title: string, rest: string]> = {
   compact: ['type-heading', 'type-subheading'],
   prose: ['type-title', 'type-prose-heading'],
@@ -38,21 +70,24 @@ const HEADINGS: Record<Size, readonly [title: string, rest: string]> = {
  * browser. Text it can't parse, or too long to, shows as written. The type is
  * the caller's (`type-body`, or `type-prose` with `size="prose"`); the space
  * between blocks (`markdown-flow`) goes by it. `isGrowing` while its end is
- * still being written.
+ * still being written; `parts`, one object for good, for what the caller draws itself.
  */
 export const Markdown = memo(function Markdown({
   text,
   size = 'compact',
   isGrowing = false,
+  parts = PLAIN,
 }: {
   text: string;
   size?: Size;
   isGrowing?: boolean;
+  parts?: MarkdownParts;
 }) {
   const tokens = useMemo(() => tokensOf(text), [text]);
+  const style = { size, parts };
   return (
     <div className="markdown-flow min-w-0 wrap-break-word">
-      {tokens ? blocks(tokens, size, isGrowing) : <p className="whitespace-pre-wrap">{text}</p>}
+      {tokens ? blocks(tokens, style, isGrowing) : <p className="whitespace-pre-wrap">{text}</p>}
     </div>
   );
 });
@@ -97,17 +132,18 @@ function stripTags(html: string): string {
   return decode(text + html.slice(from));
 }
 
-function blocks(tokens: Token[], size: Size, isGrowing: boolean): ReactNode[] {
-  return tokens.map((t, i) => block(t, i, size, isGrowing && i === tokens.length - 1));
+function blocks(tokens: Token[], style: Style, isGrowing: boolean): ReactNode[] {
+  return tokens.map((t, i) => block(t, i, style, isGrowing && i === tokens.length - 1));
 }
 
-function block(t: Token, key: number, size: Size, isGrowing: boolean): ReactNode {
+function block(t: Token, key: number, style: Style, isGrowing: boolean): ReactNode {
+  const { size } = style;
   switch (t.type) {
     case 'space':
     case 'def':
       return null;
     case 'paragraph':
-      return <p key={key}>{inline((t as Tokens.Paragraph).tokens)}</p>;
+      return <p key={key}>{inline((t as Tokens.Paragraph).tokens, style, isGrowing)}</p>;
     case 'heading': {
       const h = t as Tokens.Heading;
       return (
@@ -117,7 +153,7 @@ function block(t: Token, key: number, size: Size, isGrowing: boolean): ReactNode
           aria-level={h.depth}
           className={HEADINGS[size][h.depth <= 2 ? 0 : 1]}
         >
-          {inline(h.tokens)}
+          {inline(h.tokens, style, isGrowing)}
         </p>
       );
     }
@@ -133,27 +169,19 @@ function block(t: Token, key: number, size: Size, isGrowing: boolean): ReactNode
     case 'blockquote':
       return (
         <blockquote key={key} className="markdown-flow border-l-2 border-edge/25 pl-3 text-ink-2">
-          {blocks((t as Tokens.Blockquote).tokens, size, isGrowing)}
+          {blocks((t as Tokens.Blockquote).tokens, style, isGrowing)}
         </blockquote>
       );
     case 'list': {
       const l = t as Tokens.List;
       const items = l.items.map((item, i) => (
         <li key={i} className={cn('markdown-flow', item.task && 'markdown-task')}>
-          {item.tokens.map((c, j) =>
-            c.type === 'checkbox' ? (
-              checkbox(c as Tokens.Checkbox, j)
-            ) : c.type === 'text' ? (
-              <span key={j}>{inline((c as Tokens.Text).tokens ?? [c])}</span>
-            ) : (
-              block(
-                c,
-                j,
-                size,
-                isGrowing && i === l.items.length - 1 && j === item.tokens.length - 1,
-              )
-            ),
-          )}
+          {item.tokens.map((c, j) => {
+            const isEnd = isGrowing && i === l.items.length - 1 && j === item.tokens.length - 1;
+            if (c.type === 'checkbox') return checkbox(c as Tokens.Checkbox, j);
+            if (c.type !== 'text') return block(c, j, style, isEnd);
+            return <span key={j}>{inline((c as Tokens.Text).tokens ?? [c], style, isEnd)}</span>;
+          })}
         </li>
       ));
       const look = cn('markdown-list', l.loose && 'markdown-list-loose');
@@ -183,7 +211,7 @@ function block(t: Token, key: number, size: Size, isGrowing: boolean): ReactNode
               head && 'font-semibold',
             )}
           >
-            {inline(c.tokens)}
+            {inline(c.tokens, style, isGrowing)}
           </Tag>
         );
       };
@@ -208,10 +236,12 @@ function block(t: Token, key: number, size: Size, isGrowing: boolean): ReactNode
     }
     case 'text': {
       const tx = t as Tokens.Text;
-      return <p key={key}>{tx.tokens ? inline(tx.tokens) : decode(tx.text)}</p>;
+      return <p key={key}>{tx.tokens ? inline(tx.tokens, style, isGrowing) : decode(tx.text)}</p>;
     }
     default:
-      return 'tokens' in t && t.tokens ? <p key={key}>{inline(t.tokens)}</p> : null;
+      return 'tokens' in t && t.tokens ? (
+        <p key={key}>{inline(t.tokens, style, isGrowing)}</p>
+      ) : null;
   }
 }
 
@@ -220,12 +250,15 @@ function checkbox({ checked }: Tokens.Checkbox, key: number): ReactNode {
   return <CheckboxMark key={key} checked={checked} className="relative top-0.5 mr-1.5" />;
 }
 
-function inline(tokens: Token[]): ReactNode[] {
+function inline(tokens: Token[], style: Style, isGrowing: boolean): ReactNode[] {
+  const { Text, Code: InlineCode, Link } = style.parts;
   return tokens.map((t, i) => {
+    const isEnd = isGrowing && i === tokens.length - 1;
     switch (t.type) {
       case 'text': {
         const tx = t as Tokens.Text;
-        return tx.tokens ? <span key={i}>{inline(tx.tokens)}</span> : decode(tx.text);
+        if (tx.tokens) return <span key={i}>{inline(tx.tokens, style, isEnd)}</span>;
+        return <Text key={i} text={decode(tx.text)} isGrowing={isEnd} />;
       }
       case 'checkbox':
         return checkbox(t as Tokens.Checkbox, i);
@@ -234,15 +267,15 @@ function inline(tokens: Token[]): ReactNode[] {
       case 'strong':
         return (
           <strong key={i} className="font-semibold">
-            {inline((t as Tokens.Strong).tokens)}
+            {inline((t as Tokens.Strong).tokens, style, isEnd)}
           </strong>
         );
       case 'em':
-        return <em key={i}>{inline((t as Tokens.Em).tokens)}</em>;
+        return <em key={i}>{inline((t as Tokens.Em).tokens, style, isEnd)}</em>;
       case 'del':
-        return <del key={i}>{inline((t as Tokens.Del).tokens)}</del>;
+        return <del key={i}>{inline((t as Tokens.Del).tokens, style, isEnd)}</del>;
       case 'codespan':
-        return <Code key={i}>{(t as Tokens.Codespan).text}</Code>;
+        return <InlineCode key={i} text={(t as Tokens.Codespan).text} />;
       case 'br':
         return <br key={i} />;
       case 'link':
@@ -251,16 +284,22 @@ function inline(tokens: Token[]): ReactNode[] {
         // Long URLs break anywhere rather than widen the text.
         return (
           <span key={i} className="wrap-anywhere">
-            <TextLink href={l.href} title={l.href}>
-              {t.type === 'image' ? l.text || l.href : inline(l.tokens)}
-            </TextLink>
+            <Link href={l.href}>
+              {t.type === 'image'
+                ? l.text || l.href
+                : inline(l.tokens, { ...style, parts: PLAIN }, false)}
+            </Link>
           </span>
         );
       }
       case 'html':
         return /^<br\s*\/?>$/i.test((t as Tokens.HTML).text.trim()) ? <br key={i} /> : null;
       default:
-        return 'tokens' in t && t.tokens ? <span key={i}>{inline(t.tokens)}</span> : t.raw;
+        return 'tokens' in t && t.tokens ? (
+          <span key={i}>{inline(t.tokens, style, isEnd)}</span>
+        ) : (
+          t.raw
+        );
     }
   });
 }

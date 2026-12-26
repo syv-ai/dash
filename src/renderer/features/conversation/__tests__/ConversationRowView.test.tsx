@@ -77,9 +77,9 @@ describe('a shell command', () => {
 
   it('says it runs only while Claude is in its turn', () => {
     const { unmount } = show(bash('sleep 9'), true);
-    expect(screen.getByRole('button').textContent).toContain('Running');
+    screen.getByRole('button', { name: 'Bash sleep 9 Running' });
     unmount();
     show(bash('sleep 9'));
-    expect(screen.getByRole('button').textContent).toContain('Stopped');
+    screen.getByRole('button', { name: 'Bash sleep 9 Stopped' });
   });
 });

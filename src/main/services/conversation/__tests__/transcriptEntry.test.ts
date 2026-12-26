@@ -68,12 +68,19 @@ describe('transcriptEntry', () => {
   it('reads what an edit changed, and what a shell command changed by file', () => {
     const hunks = [{ oldStart: 1, lines: ['-a', '+b'] }];
     expect(toolResult('ok', { toolUseResult: { structuredPatch: hunks } })).toMatchObject([
-      { patches: [{ file: null, lines: ['-a', '+b'] }] },
+      { patches: [{ file: null, lines: ['-a', '+b'], add: 1, del: 1, at: null }] },
     ]);
     const shell = { stdout: '', bashEditDiff: { files: [{ filePath: '/r/a.js', hunks }] } };
     expect(toolResult('ok', { toolUseResult: shell })).toMatchObject([
-      { patches: [{ file: '/r/a.js', lines: ['-a', '+b'] }] },
+      { patches: [{ file: '/r/a.js', lines: ['-a', '+b'], add: 1, del: 1, at: null }] },
     ]);
+  });
+
+  it('counts all a long patch changed, and says where its first change is', () => {
+    const lines = [' a', ' b', '-c', ...Array.from({ length: 500 }, () => '+d')];
+    const structuredPatch = [{ newStart: 10, lines }];
+    const [result] = toolResult('ok', { toolUseResult: { structuredPatch } }) ?? [];
+    expect(result).toMatchObject({ patches: [{ add: 500, del: 1, at: 12 }] });
   });
 
   it('cuts a long output and says by how much, its colours dropped', () => {

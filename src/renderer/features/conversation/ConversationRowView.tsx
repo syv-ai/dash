@@ -1,4 +1,4 @@
-import { memo, type ReactNode } from 'react';
+import { memo, useId, type ReactNode } from 'react';
 import {
   Ban,
   Bot,
@@ -17,7 +17,9 @@ import {
 import type { ConversationRow, CutText } from '@shared/conversation';
 import { dateTime, timeOfDay } from '@shared/time';
 import { ipc } from '@renderer/platform';
+import { isAbsolutePath } from '@shared/paths';
 import {
+  Button,
   Collapsible,
   CollapsibleContent,
   CollapsibleTrigger,
@@ -27,10 +29,11 @@ import {
 } from '@renderer/ui/primitives';
 import { CodeBlock, LineStats, Markdown } from '@renderer/ui/blocks';
 import { cn } from '@renderer/lib';
+import { FileLink } from './FileLink';
 import { MessageMenu } from './MessageMenu';
 import { breakCommands } from './shellBreaks';
 import { callState, lineCounts, shownPath, toolName, type CallState } from './toolLook';
-import { LinkedText } from './LinkedText';
+import { LINKED, LinkedText } from './LinkedText';
 
 type RowOf<K extends ConversationRow['kind']> = Extract<ConversationRow, { kind: K }>;
 
@@ -57,13 +60,20 @@ export const ConversationRowView = memo(
         return (
           <Message row={row} taskId={taskId}>
             <div className="type-prose">
-              <Markdown text={row.text.text} size="prose" isGrowing={isGrowing} />
+              <Markdown text={row.text.text} size="prose" isGrowing={isGrowing} parts={LINKED} />
               <Cut text={row.text} />
             </div>
           </Message>
         );
       case 'tool':
-        return <Tool row={row} cwd={cwd} state={callState(row, { isLive, isAwake })} />;
+        return (
+          <Tool
+            row={row}
+            cwd={cwd}
+            state={callState(row, { isLive, isAwake })}
+            isGrowing={isGrowing}
+          />
+        );
       case 'notice':
         return <Notice row={row} />;
       case 'output':
@@ -117,7 +127,9 @@ function You({ row, taskId }: { row: RowOf<'you'>; taskId: string }) {
   return (
     <Message row={row} taskId={taskId}>
       <div className="type-prose max-w-5/6 self-end rounded-xl bg-hover px-3.5 py-2">
-        <p className="whitespace-pre-wrap wrap-anywhere">{text.text}</p>
+        <p className="whitespace-pre-wrap wrap-anywhere">
+          <LinkedText text={text.text} />
+        </p>
         <Cut text={text} />
         {images > 0 && (
           <p className="type-caption">{images === 1 ? '1 image' : `${images} images`}</p>
@@ -171,25 +183,44 @@ function CallMark({ state }: { state: CallState }) {
 }
 
 /** A tool call on one line; what it was given and gave back unfold under it. */
-function Tool({ row, cwd, state }: { row: RowOf<'tool'>; cwd: string; state: CallState }) {
+function Tool({
+  row,
+  cwd,
+  state,
+  isGrowing = false,
+}: {
+  row: RowOf<'tool'>;
+  cwd: string;
+  state: CallState;
+  isGrowing?: boolean;
+}) {
   const { name, input, result } = row;
   const home = ipc().getHomeDir();
   const Icon = TOOL_ICONS[name] ?? Wrench;
   const patches = result?.patches ?? [];
   const isEdit = patches.some(({ file }) => file === null);
   const { add, del } = lineCounts(patches);
+  const title = shownPath(input.title, cwd, home);
+  // A path half written may name another file, and a command's first word a program.
+  const isPath = !isGrowing && !input.command && isAbsolutePath(input.title);
   return (
     <Fold
       row="tool"
-      head={
+      icon={<Icon size={14} strokeWidth={1.8} className="shrink-0 text-icon" />}
+      name={<span className="text-ink">{toolName(name)}</span>}
+      title={
+        isPath ? (
+          <FileLink filePath={input.title} line={patches[0]?.at ?? undefined}>
+            {title}
+          </FileLink>
+        ) : (
+          title
+        )
+      }
+      marks={
         <>
-          <Icon size={14} strokeWidth={1.8} className="shrink-0 text-icon" />
-          <span className="shrink-0 text-ink">{toolName(name)}</span>
-          <span className="min-w-0 truncate text-ink-3">{shownPath(input.title, cwd, home)}</span>
-          <span className="ml-auto flex shrink-0 items-center gap-3">
-            <LineStats add={add} del={del} />
-            <CallMark state={state} />
-          </span>
+          <LineStats add={add} del={del} />
+          <CallMark state={state} />
         </>
       }
     >
@@ -204,10 +235,19 @@ function Tool({ row, cwd, state }: { row: RowOf<'tool'>; cwd: string; state: Cal
         !isEdit && <Printed text={input.text} />
       )}
       {!isEdit && result?.output.text && <Printed text={result.output} />}
-      {patches.map(({ file, lines }) => (
-        <div key={file}>
-          {file && <p className="type-caption pb-1">{shownPath(file, cwd, home)}</p>}
-          <Patch lines={lines} />
+      {patches.map((patch) => (
+        <div key={patch.file}>
+          {patch.file && (
+            <p className="type-caption flex gap-3 pb-1">
+              <span className="min-w-0 wrap-anywhere">
+                <FileLink filePath={patch.file} line={patch.at ?? undefined}>
+                  {shownPath(patch.file, cwd, home)}
+                </FileLink>
+              </span>
+              <LineStats add={patch.add} del={patch.del} />
+            </p>
+          )}
+          <Patch lines={patch.lines} />
         </div>
       ))}
     </Fold>
@@ -240,22 +280,57 @@ function Notice({ row: { text, detail } }: { row: RowOf<'notice'> }) {
     );
   }
   return (
-    <Fold row="notice" head={<span className="min-w-0 truncate text-ink-3">{text}</span>}>
+    <Fold row="notice" name={<span className="text-ink-3">{text}</span>}>
       <div className="type-prose py-1">
-        <Markdown text={detail.text} size="prose" />
+        <Markdown text={detail.text} size="prose" parts={LINKED} />
         <Cut text={detail} />
       </div>
     </Fold>
   );
 }
 
-function Fold({ row, head, children }: { row: string; head: ReactNode; children: ReactNode }) {
+/** A line that unfolds, pressed anywhere on it but a link in its `title`. Its button is named by all it says. */
+function Fold({
+  row,
+  icon,
+  name,
+  title,
+  marks,
+  children,
+}: {
+  row: string;
+  icon?: ReactNode;
+  name: ReactNode;
+  title?: ReactNode;
+  marks?: ReactNode;
+  children: ReactNode;
+}) {
+  const id = useId();
+  const [nameId, titleId, marksId] = [`${id}name`, `${id}title`, `${id}marks`];
   return (
-    <Collapsible data-row={row} className="-mx-2">
-      <CollapsibleTrigger className="flex h-8 w-full min-w-0 items-center gap-2 rounded-lg px-2 text-left text-base transition-colors hover:bg-hover">
-        {head}
+    <Collapsible data-row={row} className="group/disclosure -mx-2">
+      <div className="stretch-host flex h-8 items-center gap-2 rounded-lg px-2 text-base transition-colors hover:bg-hover">
+        {icon}
+        <CollapsibleTrigger asChild>
+          <Button
+            variant="bare"
+            stretched
+            aria-labelledby={`${nameId} ${titleId} ${marksId}`}
+            className={cn('text-left', title === undefined ? 'min-w-0' : 'shrink-0')}
+          >
+            <span id={nameId} className="block truncate">
+              {name}
+            </span>
+          </Button>
+        </CollapsibleTrigger>
+        <span id={titleId} className="min-w-0 truncate-control text-ink-3">
+          {title}
+        </span>
+        <span id={marksId} className="ml-auto flex shrink-0 items-center gap-3">
+          {marks}
+        </span>
         <DisclosureChevron />
-      </CollapsibleTrigger>
+      </div>
       <CollapsibleContent lazy>
         <div className="flex flex-col gap-2 pt-1 pr-2 pb-3 pl-7.5">{children}</div>
       </CollapsibleContent>

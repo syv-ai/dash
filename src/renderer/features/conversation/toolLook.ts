@@ -15,9 +15,10 @@ export function shownPath(title: string, cwd: string, home: string): string {
 }
 
 export function lineCounts(patches: readonly FilePatch[]): { add: number; del: number } {
-  const lines = patches.flatMap((patch) => patch.lines);
-  const count = (mark: string) => lines.filter((line) => line.startsWith(mark)).length;
-  return { add: count('+'), del: count('-') };
+  return patches.reduce((sum, patch) => ({ add: sum.add + patch.add, del: sum.del + patch.del }), {
+    add: 0,
+    del: 0,
+  });
 }
 
 /** How a call stands: `stopped` where it ended with no result, cut off by an interrupt or its session's end. */

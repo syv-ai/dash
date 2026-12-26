@@ -22,8 +22,10 @@ const hasScheme = (href: string) => /^[a-z][a-z\d+.-]*:/i.test(href);
  * always prevented (no Alt-click download, no navigation) and opens a new
  * window, which main's window-open handler hands to its link opener
  * (`setWindowOpenHandler`, window.ts), so the primitive never reaches
- * main itself. An `href` without one goes nowhere. An `href` renders an `<a>`;
- * without one, `onClick` acts in the app through a `Button` in the same look
+ * main itself. An `href` without one goes nowhere. With an `onClick` beside it,
+ * the `href` names something in the app (a file by its path) that the click
+ * opens there. An `href` renders an `<a>`, which wraps and is selected as the
+ * text around it; without one, `onClick` acts through a `Button` in the same look
  * (`variant="link"`): an `<a>` is only ever a real link.
  */
 export function TextLink({
@@ -59,7 +61,8 @@ export function TextLink({
 }) {
   const look = inkAt ? linkBase : linkClass;
   if (href) {
-    const leaves = hasScheme(href);
+    // A Windows path has a scheme's shape (`C:`).
+    const leaves = !onClick && hasScheme(href);
     return (
       <Tooltip content={title}>
         <a
@@ -74,6 +77,8 @@ export function TextLink({
             onClick?.();
             if (leaves) window.open(href, '_blank', 'noopener');
           }}
+          // A middle click would open the app's own address with the path in it.
+          onAuxClick={(e) => !leaves && e.preventDefault()}
         >
           {children}
         </a>
