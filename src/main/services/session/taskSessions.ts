@@ -109,12 +109,12 @@ export const startsElsewhere = (task: StoredTask): boolean =>
 
 /** What would end the task's session is refused: whether it has a conversation can't be told. */
 export class ConversationUnreadableError extends IpcError {
-  constructor(taskName: string, home: ClaudeHome) {
+  constructor(home: ClaudeHome) {
     const folder = accountsService.isOnlyDefault()
       ? "Claude Code's folder"
       : `the folder of the account ${accountsService.nameOf(home.id)}`;
     super(
-      `Dash can't read ${folder} now, so "${taskName}" stays as it is. Its conversation is safe there: try again once the folder is back.`,
+      `Dash can't read ${folder} now. The conversation is safe there: try again once the folder is back.`,
       'UNAVAILABLE',
     );
     this.name = 'ConversationUnreadableError';
