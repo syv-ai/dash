@@ -343,6 +343,8 @@ describe("a conversation in an account's folder that can't be read", () => {
         const words = /can't read the folder of the account Work .*conversation is safe there/;
         await expect(chooseAccount(at(task.id), 'default')).rejects.toThrow(words);
         await expect(taskSessionService.restartAndStart(task.id)).rejects.toThrow(words);
+        const read = readConversation(db.getTask(task.id)!, { at: 'newest' });
+        await expect(read).rejects.toThrow(words);
         expect(startHomeOf(task.id).id).toBe(work.id);
       } finally {
         await show();
