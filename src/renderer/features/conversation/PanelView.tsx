@@ -1,6 +1,6 @@
 import { useRef, useState, type KeyboardEvent, type ReactNode, type Ref } from 'react';
 import type { AnswerOutcome, PanelAction } from '@shared/dock';
-import { hintedChords, isChat, isKeyed, takesNote, type Panel } from '@shared/panel';
+import { hintedChords, isKeyed, takesNote, type Panel } from '@shared/panel';
 import { CheckboxField, OptionButton, StatusDot } from '@renderer/ui/components';
 import { useSettledKeys } from '@renderer/ui/hooks';
 import { Button, Fade, Textarea } from '@renderer/ui/primitives';
@@ -20,8 +20,6 @@ interface PanelProps {
   /** An answer is on its way, or it would come too soon after the panel did. */
   disabled: boolean;
   act: (action: PanelAction) => void;
-  /** As `act`, and says whether it was done. */
-  send: (action: PanelAction) => Promise<boolean>;
   outcome: AnswerOutcome | null;
 }
 
@@ -47,18 +45,15 @@ export function PanelView({
   const settled = useSettledKeys();
   const hasDraft = useDocks((s) => !!s.drafts[taskId]?.trim());
   const section = useRef<HTMLElement>(null);
-  const send = async (action: PanelAction) => {
+  const act = (action: PanelAction) => {
     // The browser drops the focus of a button that is disabled, telling nobody.
     if (section.current?.contains(document.activeElement)) focusDock(section.current);
     setActing(true);
-    const isDone = await actOn(taskId, rev, action);
-    setActing(false);
-    return isDone;
+    void actOn(taskId, rev, action).then(() => setActing(false));
   };
-  const act = (action: PanelAction) => void send(action);
   // In a list any key may change a row, which shows; only one without effect needs saying.
   const showsOutcome = outcome && !acting && (!isKeyed(panel) || outcome === 'nothing');
-  const props = { panel, act, send, outcome, disabled: acting || !settled };
+  const props = { panel, act, outcome, disabled: acting || !settled };
   return (
     <section
       ref={section}
@@ -66,7 +61,7 @@ export function PanelView({
       className="scrollbar-thin-hover relative mb-4 flex min-h-0 flex-col gap-3 overflow-y-auto rounded-xl border border-line bg-raised px-4 py-3"
     >
       <header className="flex items-center gap-2">
-        {!isReading(panel) && !isChat(panel) && <StatusDot state="needs" />}
+        {!isReading(panel) && <StatusDot state="needs" />}
         <h3 className="type-heading min-w-0 flex-1 wrap-anywhere">{panel.title}</h3>
         {panel.from && <span className="type-caption shrink-0">from {panel.from}</span>}
       </header>
@@ -169,7 +164,6 @@ function PanelText({ panel, ref }: { panel: Panel; ref?: Ref<HTMLDivElement> }) 
 
 function Answers(props: PanelProps) {
   const { input } = props.panel;
-  if (isChat(props.panel)) return <Chat {...props} />;
   if (input.kind === 'text') return <TextAnswer {...props} initial={input.value} />;
   if (input.kind === 'number' && input.several) return <SeveralOptions {...props} />;
   return <OneOption {...props} />;
@@ -336,65 +330,6 @@ function TextAnswer({ disabled, act, initial }: PanelProps & { initial: string }
           Submit
         </Button>
       </Footer>
-    </>
-  );
-}
-
-/** What a chat's keys do that its panel here does itself, or that Dash's message box has no part in. */
-const CHAT_CONTROLS = ['close', 'go back', 'stop', 'send to the main prompt'];
-
-/** A chat beside the conversation (`/btw`): each question is answered over the field, which stays for the next. */
-function Chat({ panel, disabled, act, send }: PanelProps) {
-  const [text, setText] = useState(panel.input.kind === 'text' ? panel.input.value : '');
-  const ask = async () => {
-    if (disabled || !text.trim()) return;
-    setText('');
-    const isAsked = await send({ do: 'enter', text });
-    // Not taken: it is there to send again, unless another was begun.
-    if (!isAsked) setText((begun) => begun || text);
-  };
-  const hints = hintedChords(panel);
-  // Escape only stops an answer that is still being written, as in the terminal.
-  const closing = hints.find(({ action }) => action === 'close');
-  const escape = () => {
-    if (!disabled) act({ do: 'cancel' });
-  };
-  return (
-    <>
-      <Textarea
-        {...TAKES_KEYS}
-        autoGrow={{ minRows: 1, maxRows: 6 }}
-        aria-label="Ask in the side chat"
-        placeholder="Ask more"
-        value={text}
-        onChange={(e) => setText(e.target.value)}
-        onKeyDown={(e) => {
-          if (e.nativeEvent.isComposing) return;
-          if (e.key === 'Escape') escape();
-          else if (e.key === 'Enter' && !e.shiftKey) void ask();
-          else return;
-          e.preventDefault();
-        }}
-      />
-      <div className="flex shrink-0 items-end gap-2">
-        <HintButtons
-          hints={hints.filter(({ action }) => !CHAT_CONTROLS.includes(action))}
-          disabled={disabled}
-          press={(chord) => act({ do: 'press', chord })}
-        />
-        <Button
-          variant="ghost"
-          size="sm"
-          className="ml-auto"
-          disabled={disabled}
-          onClick={() => act(closing ? { do: 'press', chord: closing.chord } : { do: 'cancel' })}
-        >
-          Close
-        </Button>
-        <Button size="sm" disabled={disabled || !text.trim()} onClick={() => void ask()}>
-          Ask
-        </Button>
-      </div>
     </>
   );
 }

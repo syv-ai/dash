@@ -4,6 +4,8 @@ import type { Panel } from '@shared/panel';
 export interface Screen {
   /** Every row, top to bottom, trailing blanks cut. */
   lines: readonly string[];
+  /** How wide it is: where Claude Code breaks a line that is longer. */
+  cols?: number;
   /** The row it is on, and how many characters of it stand before it. */
   cursor: { x: number; y: number };
 }

@@ -67,6 +67,11 @@ export const VIEW_HEAD: readonly RegExp[] = [COMMAND_HEAD, CHAT_HEAD];
 export const CHAT_ENTRY = /^Side question:(.*)⏎$/;
 export const CHAT_ENTRY_HEAD = /^Side question:/;
 export const CHAT_ENTRY_END = /⏎$/;
+export const CHAT_ASKED = /^You: (.*)$/;
+export const CHAT_ANSWERED = /^Claude: (.*)$/;
+export const CHAT_ANSWERING = /^Answering…$/;
+/** What stands in an answer's place where none came. */
+export const CHAT_UNANSWERED = /^(?:Stopped this answer\.|No answer\b.*)$/;
 /** A button for the mouse, the chat's last line. */
 export const CHAT_END = /^close panel$/;
 /** Such a view while its answer is still to come. */

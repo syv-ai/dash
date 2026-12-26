@@ -71,6 +71,7 @@ describe('TerminalMirror', () => {
     m.write('one\r\nabcdefghij klm');
     expect(await m.screen()).toEqual({
       lines: ['one', 'abcdefghij klm'],
+      cols: 10,
       cursor: { x: 14, y: 1 },
     });
     // On an earlier line than the wrapped one, and past the last that is written.

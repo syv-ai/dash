@@ -6,7 +6,9 @@ import { StatusDot } from '@renderer/ui/components';
 import { Composer } from './Composer';
 import { reopen, switchNow, useDocks } from './dockStore';
 import { isThinking, liveOf, useLive } from './liveStore';
+import { FolderContext } from './FileLink';
 import { PanelView } from './PanelView';
+import { SideChat } from './SideChat';
 
 /**
  * The foot of a conversation, the one place to talk to its session: the message
@@ -16,7 +18,7 @@ export function Dock({ taskId, cwd }: { taskId: string; cwd: string }) {
   const dock = useDocks((s) => s.docks[taskId]);
   const kind = dock?.kind ?? 'starting';
   return (
-    <>
+    <FolderContext value={cwd}>
       <EasedHeight>
         {dock?.kind === 'compose' && dock.busy && (
           <Fade>
@@ -30,7 +32,7 @@ export function Dock({ taskId, cwd }: { taskId: string; cwd: string }) {
           <Foot taskId={taskId} cwd={cwd} dock={dock} />
         </Fade>
       </EasedHeight>
-    </>
+    </FolderContext>
   );
 }
 
@@ -56,6 +58,10 @@ function Foot({ taskId, cwd, dock }: { taskId: string; cwd: string; dock: DockSt
     case 'detached':
       return <Detached taskId={taskId} problem={dock.problem} />;
     case 'panel':
+      if (dock.panel.chat) {
+        const { panel } = dock;
+        return <SideChat taskId={taskId} rev={dock.rev} panel={panel} chat={dock.panel.chat} />;
+      }
       return <PanelView taskId={taskId} rev={dock.rev} panel={dock.panel} outcome={dock.outcome} />;
     case 'compose':
       return <Composer taskId={taskId} cwd={cwd} busy={dock.busy} mode={dock.mode} />;

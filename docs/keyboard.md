@@ -92,6 +92,8 @@ from `LIST_KEYS` beside `treeKey`, whose test checks each listed key acts.
   that passes on the arrows, Enter, Space, ⌫ and Escape while it is empty and
   sends what is written in it on Enter. No key answers until none was pressed for 600 ms
   (`useSettledKeys`), so what was being typed can't.
+- The side chat `/btw` opens takes the box's place too (`SideChat`): Enter asks, Shift+Enter
+  starts a line, and Escape stops an answer that is being written, or else closes the chat.
 - The conversation above it is a stop of its own in the Tab order: the arrows, Page Up, Page
   Down, Home, End and Space scroll it. It follows what is added until it is scrolled up,
   and again from its end, which its button goes to, giving the keyboard to the message box.

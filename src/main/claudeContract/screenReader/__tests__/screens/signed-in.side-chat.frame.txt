@@ -9,8 +9,7 @@
     "isPrompt": false,
     "input": {
       "kind": "text",
-      "value": "",
-      "goesOn": true
+      "value": ""
     },
     "items": [
       {
@@ -52,6 +51,15 @@
       "Side question:    ⏎",
       "esc to go back · ctrl+x c to copy · ctrl+x f to fork · ctrl+x s to send to the main prompt · ctrl+x x to close"
     ],
+    "chat": {
+      "turns": [
+        {
+          "question": "how many Rs in berry?",
+          "answer": "\"Berry\" has 2 Rs."
+        }
+      ],
+      "notice": null
+    },
     "cursor": 3
   }
 }

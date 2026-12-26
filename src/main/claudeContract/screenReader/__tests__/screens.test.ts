@@ -159,35 +159,46 @@ it("heads a side question's view with the question it answers, not one asked bef
 });
 
 describe('a side chat', () => {
-  const read = (...lines: string[]) =>
-    parseScreen(
-      {
-        lines: [
-          'Side chat: rivers',
-          'Claude: Long ones.',
-          ...lines,
-          'close panel',
-          ` ${SESSION}`,
-          '$',
-        ],
-        cursor: { x: 15, y: 2 },
-      },
-      SESSION,
-    );
+  const chat = (...lines: string[]) => {
+    const all = ['Side chat: rivers', ...lines, 'close panel', ` ${SESSION}`, '$'];
+    const frame = parseScreen({ lines: all, cols: 30, cursor: { x: 15, y: 0 } }, SESSION);
+    return frame.kind === 'panel' ? frame.panel : null;
+  };
 
   it('is one while a notice stands where its hints do', () => {
-    expect(read('Side question:    ⏎', 'Copied to clipboard')).toMatchObject({
-      panel: { fidelity: 'parsed', input: { kind: 'text', value: '', goesOn: true } },
+    const panel = chat('You: hi', 'Claude: Hello.', 'Side question:    ⏎', 'Copied to clipboard');
+    expect(panel).toMatchObject({
+      input: { kind: 'text', value: '' },
+      chat: { turns: [{ question: 'hi', answer: 'Hello.' }], notice: 'Copied to clipboard' },
     });
   });
 
-  it('holds a question that takes more than a line', () => {
-    expect(read('Side question: which is', ' longest?  ⏎', 'esc to go back')).toMatchObject({
-      panel: {
-        input: { value: 'which is longest?' },
-        items: [{ kind: 'text', text: 'Claude: Long ones.' }],
+  it('has its answers whole: paragraphs apart, lines broken for the width together', () => {
+    const answer = [
+      'Claude: The Nile is the',
+      'longest of them.',
+      '',
+      '- the Nile',
+      '- the Amazon',
+    ];
+    const panel = chat('You: which?', ...answer, 'You: sure?', 'Answering…', 'Side question:    ⏎');
+    expect(panel?.chat?.turns).toEqual([
+      {
+        question: 'which?',
+        answer: 'The Nile is the longest of them.\n\n- the Nile\n- the Amazon',
       },
-    });
+      { question: 'sure?', answer: null },
+    ]);
+  });
+
+  it('says that an answer was stopped', () => {
+    const panel = chat('You: which?', 'Stopped this answer.', 'Side question:    ⏎');
+    expect(panel?.chat?.turns).toEqual([{ question: 'which?', answer: 'Stopped this answer.' }]);
+  });
+
+  it('holds a question being typed that takes more than a line', () => {
+    const panel = chat('You: hi', 'Side question: which is', ' longest?  ⏎', 'esc to go back');
+    expect(panel?.input).toEqual({ kind: 'text', value: 'which is longest?' });
   });
 });
 

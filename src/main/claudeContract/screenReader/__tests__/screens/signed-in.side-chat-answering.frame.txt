@@ -9,8 +9,7 @@
     "isPrompt": false,
     "input": {
       "kind": "text",
-      "value": "",
-      "goesOn": true
+      "value": ""
     },
     "items": [
       {
@@ -40,6 +39,15 @@
       "Side question:    ⏎",
       "esc to stop · ctrl+x x to close"
     ],
+    "chat": {
+      "turns": [
+        {
+          "question": "how many Rs in berry?",
+          "answer": null
+        }
+      ],
+      "notice": null
+    },
     "cursor": 3
   }
 }

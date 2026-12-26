@@ -6,6 +6,7 @@ const SCROLLBACK = 1000;
 /** The rows on screen as plain text, a wrapped line as one, trailing blank ones cut. */
 export interface TerminalScreen {
   lines: string[];
+  cols: number;
   /** `y` is an index into `lines`, or past them; `x` one into that line's characters. */
   cursor: { x: number; y: number };
 }
@@ -121,7 +122,7 @@ export class TerminalMirror {
           else lines.push(text);
         }
         while (lines.length > 0 && lines[lines.length - 1]!.trim() === '') lines.pop();
-        resolve({ lines, cursor });
+        resolve({ lines, cols: this.term.cols, cursor });
       });
     });
   }

@@ -6,13 +6,18 @@
 export type PanelInput =
   | { kind: 'number'; min: number; max: number; several: boolean; typed: string }
   | { kind: 'confirm'; typed: string }
-  /** `goesOn`: a chat, which an answer leaves open for the next. */
-  | { kind: 'text'; value: string; goesOn?: true }
+  | { kind: 'text'; value: string }
   | { kind: 'form' }
   | { kind: 'slider' }
   | { kind: 'choice' }
   | { kind: 'rows' }
   | { kind: 'read' };
+
+/** A question in a side chat, and its answer once there is one. */
+export interface ChatTurn {
+  question: string;
+  answer: string | null;
+}
 
 export interface Panel {
   /** `plain`: how to answer it, or where it begins, wasn't recognised, so only its lines can be trusted. */
@@ -32,6 +37,11 @@ export interface Panel {
   announced: string[];
   /** The panel's lines, word for word. */
   raw: string[];
+  /**
+   * For a chat beside the conversation (`/btw`), which stays open however much
+   * is said in it: the last of its turns, and what it says of the last key.
+   */
+  chat?: { turns: ChatTurn[]; notice: string | null };
   /** Which of them the cursor is on: the row an arrow key moves; null for none. */
   cursor: number | null;
 }
@@ -76,9 +86,6 @@ export type PanelItem =
  */
 export const isKeyed = ({ fidelity, input }: Panel): boolean =>
   fidelity === 'plain' || !(['number', 'confirm', 'text'] as const).some((k) => k === input.kind);
-
-/** Whether the panel is a chat beside the conversation, which stays open however much is said in it. */
-export const isChat = ({ input }: Panel): boolean => input.kind === 'text' && !!input.goesOn;
 
 /** Whether an answer to the panel can carry a note, as its hints say. */
 export const takesNote = ({ hints }: Panel): boolean =>

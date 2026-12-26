@@ -1,4 +1,4 @@
-import { isChat, type Hint, type Panel, type PanelInput, type PanelItem } from '@shared/panel';
+import type { ChatTurn, Hint, Panel, PanelInput, PanelItem } from '@shared/panel';
 import * as g from './grammar';
 import type { Compose, Frame, Screen } from './types';
 
@@ -29,11 +29,11 @@ export function parseScreen(screen: Screen, sessionName: string | null): Frame {
     .slice(0, ended < 0 ? undefined : ended)
     .filter(({ text }) => !matches(g.ATTACHING, text));
   const named = lastIndex(all, (text) => text === nameLine(sessionName));
-  const above = all.slice(0, named < 0 ? 0 : named).filter(isWritten);
+  const above = all.slice(0, named < 0 ? 0 : named);
   const below = all.slice(named + 1);
   const found = named < 0 ? byShape(below.filter(isWritten)) : byName(above, below);
   return 'region' in found
-    ? { kind: 'panel', panel: readPanel(found, screen.cursor.y) }
+    ? { kind: 'panel', panel: readPanel(found, screen) }
     : readCompose(found, screen.cursor);
 }
 
@@ -61,10 +61,13 @@ interface Box {
 interface Region {
   region: Line[];
   sure: boolean;
+  /** Of a side chat, what is said in it, with its blank lines. */
+  said?: Line[];
 }
 
-/** What is open, by the line with the session's name. `below` has its blank lines, which a draft may hold. */
-function byName(above: Line[], below: Line[]): Box | Region {
+/** What is open, by the line with the session's name. Both have their blank lines, which a draft or an answer may hold. */
+function byName(over: Line[], below: Line[]): Box | Region {
+  const above = over.filter(isWritten);
   const notes = above.slice(lastTranscript(above) + 1).map(({ text }) => text);
   if (g.SHELL_MODE.test(notes.filter((text) => !g.EFFORT.test(text)).at(-1) ?? '')) {
     return { above: notes, drafted: below, shell: true };
@@ -74,14 +77,14 @@ function byName(above: Line[], below: Line[]): Box | Region {
   const first = below.findIndex(isWritten);
   const drawnOver = written.some(({ text }) => matches(g.PROMPT_HEAD, text));
   if (g.COMPOSER.test(written[0]!.text) && !drawnOver) {
-    return viewAbove(above) ?? { above: notes, drafted: below.slice(first), shell: false };
+    return viewAbove(over) ?? { above: notes, drafted: below.slice(first), shell: false };
   }
   return g.COMPOSER.test(written[0]!.text) ? byShape(written) : { region: written, sure: true };
 }
 
 /** The view a command opened over the turn that runs, though the message box still stands below. */
-function viewAbove(above: Line[]): Region | null {
-  const last = above.slice(lastTranscript(above) + 1);
+function viewAbove(over: Line[]): Region | null {
+  const last = over.slice(lastTranscript(over) + 1);
   const start = last.findIndex(({ text }) => matches(g.VIEW_HEAD, text));
   const isChatHead = g.CHAT_HEAD.test(last[start]?.text ?? '');
   // A chat's hints come and go (a notice takes their place), its last line doesn't.
@@ -89,7 +92,13 @@ function viewAbove(above: Line[]): Region | null {
     ? lastIndex(last, (text) => g.CHAT_END.test(text))
     : lastIndex(last, (text) => matches(g.ANSWERABLE, text)) + 1;
   if (start < 0 || start >= end) return null;
-  return { region: withWholeEntry(last.slice(start, end)), sure: true };
+  const region = withWholeEntry(last.slice(start, end));
+  const entry = isChatHead ? lastIndex(region, (text) => g.CHAT_ENTRY_HEAD.test(text)) : -1;
+  return {
+    region: region.filter(isWritten),
+    sure: true,
+    ...(entry > 0 && { said: region.slice(1, entry) }),
+  };
 }
 
 /** The lines with a chat's entry on one of them, however many it takes on screen. */
@@ -192,7 +201,8 @@ function splitAtCursor(box: Line[], cursor: Screen['cursor'], shell: boolean) {
 
 // ── A prompt or panel ───────────────────────────────────────
 
-function readPanel({ region, sure }: Region, cursorRow: number): Panel {
+function readPanel({ region, sure, said }: Region, { cursor: at, cols }: Screen): Panel {
+  const cursorRow = at.y;
   const { body, hints, announced } = splitHints(region);
   const { title, from, tabs, rest } = readHead(body);
   const isForm = body.some(({ text }) => g.FORM_HEAD.test(text));
@@ -217,15 +227,53 @@ function readPanel({ region, sure }: Region, cursorRow: number): Panel {
     hints,
     announced,
     raw: region.map(({ text }) => text),
+    ...(said &&
+      entry && { chat: { turns: turnsIn(said, cols), notice: noticeIn(rest, entry.row) } }),
     cursor: cursor < 0 ? null : cursor,
   };
 }
+
+/** What is said in a side chat. Lines broken only for the screen's width are whole again. */
+function turnsIn(said: Line[], cols = Infinity): ChatTurn[] {
+  const lines: string[] = [];
+  said.forEach(({ text }, i) => {
+    const before = said[i - 1]?.text.length ?? 0;
+    const [word = ''] = text.trimStart().split(' ');
+    const isBroken = word !== '' && before + 1 + word.length > cols;
+    if (isBroken) lines.push(`${lines.pop()!.trimEnd()} ${text.trimStart()}`);
+    else lines.push(text);
+  });
+  const turns: { question: string[]; answer: string[] | null }[] = [];
+  for (const line of lines) {
+    const turn = turns.at(-1);
+    const asked = g.CHAT_ASKED.exec(line);
+    const answered = g.CHAT_ANSWERED.exec(line);
+    if (asked) turns.push({ question: [asked[1]!], answer: null });
+    else if (!turn || g.CHAT_ANSWERING.test(line)) continue;
+    else if (turn.answer) turn.answer.push(line);
+    else if (answered) turn.answer = [answered[1]!];
+    else if (g.CHAT_UNANSWERED.test(line)) turn.answer = [line];
+    else turn.question.push(line);
+  }
+  const whole = (words: string[]) => words.join('\n').trim();
+  return turns.map(({ question, answer }) => ({
+    question: whole(question),
+    answer: answer && whole(answer),
+  }));
+}
+
+/** What a chat says below its entry, where its hints are otherwise. */
+const noticeIn = (rest: Line[], entryRow: number): string | null =>
+  rest
+    .filter(({ row }) => row > entryRow)
+    .map(({ text }) => text)
+    .join(' ') || null;
 
 /** Whether a panel is about to be another: it says that it loads or saves something, or its tab has nothing in it yet. */
 export const isPassing = (panel: Panel): boolean => {
   const { isPrompt, title, items, tabs } = panel;
   // What was asked for shows at once: its answer may take a while.
-  if (isPrompt || isChat(panel) || g.ASKED.test(title)) return false;
+  if (isPrompt || panel.chat || g.ASKED.test(title)) return false;
   if (items.length === 0) return tabs.length > 0;
   return items.some((item) => item.kind === 'text' && g.PASSING.test(item.text));
 };
@@ -319,7 +367,7 @@ function readInput(
     const confirm = g.CONFIRM_PROMPT.exec(text);
     if (confirm) return { input: { kind: 'confirm', typed: confirm[1]!.trim() }, row };
     const asked = g.CHAT_ENTRY.exec(text);
-    if (asked) return { input: { kind: 'text', value: asked[1]!.trim(), goesOn: true }, row };
+    if (asked) return { input: { kind: 'text', value: asked[1]!.trim() }, row };
     const entry = g.TEXT_PROMPT.exec(text) ?? (row === cursorRow ? g.TEXT_ENTRY.exec(text) : null);
     if (entry) return { input: { kind: 'text', value: entry[1] ?? '' }, row };
   }
