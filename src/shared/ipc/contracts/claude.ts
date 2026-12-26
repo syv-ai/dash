@@ -17,11 +17,16 @@ export const claudeContract = {
   'claude:getAttribution': invoke([z.string().optional()], returns<string | null>()),
   /**
    * Whether Claude Code's settings let a task's session skip permissions, or
-   * a new task's in the project. Read per ask: a settings file can change while
+   * a new task's in the project, on `account` where it isn't the project's. Read per ask: a settings file can change while
    * Dash runs.
    */
   'claude:bypassAvailability': invoke(
-    [z.union([z.object({ taskId: z.string() }), z.object(projectShape)])],
+    [
+      z.union([
+        z.object({ taskId: z.string() }),
+        z.object({ ...projectShape, account: z.string().optional() }),
+      ]),
+    ],
     returns<BypassAvailability>(),
   ),
   /** The New task dialog's `/` menu: what one of Dash's projects' sessions can use. */

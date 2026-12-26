@@ -11,7 +11,7 @@ import type { PullRequest } from '@shared/pr';
 import { createResource, request, useResource } from '@renderer/platform';
 
 /** Whose session is asked about: a task's, or a new one's in a project. */
-type SessionOf = { taskId: string } | { projectPath: string };
+type SessionOf = { taskId: string } | { projectPath: string; account?: string };
 
 /** Whether Claude Code's settings let that session skip permissions. */
 export const bypassAvailability = createResource<SessionOf, BypassAvailability>({

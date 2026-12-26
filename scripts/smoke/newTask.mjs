@@ -25,7 +25,7 @@ const API_TASK = 'smoke api task';
 const LONG_BRANCH = `smoke/${'long_'.repeat(16)}name`;
 
 /** The task named `name` once its row is in the sidebar: its id, and whether the row sits under PROJECT. */
-const taskRow = ({ until }, name) =>
+export const taskRow = ({ until }, name) =>
   until(
     (taskName, projectKey) => {
       document
@@ -49,7 +49,7 @@ const taskRow = ({ until }, name) =>
   );
 
 /** Task `id`'s session once its terminal shows the stub's prompt: the job it attached to, its state and its row's dot. */
-const startedSession = ({ until }, id) =>
+export const startedSession = ({ until }, id) =>
   until((taskId) => {
     const { sessionRegistry, useRuntime } = window.__dashSmoke;
     const buffer = sessionRegistry.get(taskId)?.terminal?.buffer.active;
@@ -62,7 +62,7 @@ const startedSession = ({ until }, id) =>
   }, id);
 
 /** Open New task for PROJECT, its name field focused; false when it doesn't open. */
-async function openNewTask({ inPage, until }) {
+export async function openNewTask({ inPage, until }) {
   await inPage(
     (key) =>
       document.querySelector(`[role=treeitem][data-key="${key}"] [aria-label="New task"]`)?.click(),
@@ -136,7 +136,7 @@ async function pickBranchInUse(ctx, branch) {
   }, branch);
 }
 
-const cancelDialog = ({ inPage, until }) =>
+export const cancelDialog = ({ inPage, until }) =>
   inPage(() =>
     [...document.querySelectorAll('[role=dialog] button')]
       .find((b) => b.innerText.trim() === 'Cancel')
@@ -182,7 +182,7 @@ async function createFromDialog(ctx) {
 }
 
 /** Delete task `id` as a person does: its row's menu, Delete, the dialog's defaults (worktree and branch). */
-const deleteFromMenu = ({ inPage }, id) =>
+export const deleteFromMenu = ({ inPage }, id) =>
   inPage(async (taskId) => {
     const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
     const row = () => document.querySelector(`[role=treeitem][data-key="t:${taskId}"]`);

@@ -1,4 +1,4 @@
-import type { LevelScope } from '@shared/leveledSettings';
+import type { LevelPlace, LevelScope } from '@shared/leveledSettings';
 import { databaseService } from '@main/db';
 import { accountsService, homeAt, homeOf, jobOf, startHomeOf } from '@main/services/claude';
 import { readLevel, setLevel } from '@main/services/levels';
@@ -29,6 +29,12 @@ export async function chooseAccount(scope: LevelScope, accountId: string | null)
   write(scope, accountId);
   // A project's memory is in its account's folder.
   await memoryWatcher.sync(databaseService.getAllProjects());
+}
+
+/** The account a task is on whatever the levels say: its conversation's. Null for a place without one. */
+export function heldAccount(place: LevelPlace): string | null {
+  const task = place.scope === 'task' ? databaseService.getTask(place.id) : null;
+  return task && hasConversation(task) ? homeOf(task).id : null;
 }
 
 function write(scope: LevelScope, accountId: string | null): void {

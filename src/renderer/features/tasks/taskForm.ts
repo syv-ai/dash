@@ -27,6 +27,8 @@ export interface TaskForm {
   fromMainBranch: boolean;
   /** Start with a copy of the main task's conversation; nothing without a main task. */
   copyConversation: boolean;
+  /** The Claude account it runs on, its own; null for the one it inherits. */
+  account: string | null;
   contextPrompt: string;
   dashAccess: boolean;
   extraArgs: string;
@@ -85,6 +87,7 @@ export function initialTaskForm({
     mainTaskId,
     fromMainBranch: false,
     copyConversation: false,
+    account: null,
     contextPrompt: defaults?.contextPrompt ?? '',
     dashAccess: defaults?.dashAccess ?? false,
     extraArgs: defaults?.extraArgs ?? '',

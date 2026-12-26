@@ -57,7 +57,7 @@ import { accountsService, homeAt, homeOf, startHomeOf } from '@main/services/cla
 import { memoryWatcher } from '@main/services/memory';
 import { supervisorService, taskSessionService } from '@main/services/session';
 import { telemetryService } from '@main/services/telemetry';
-import { chooseAccount, removeAccount } from '../accountChoice';
+import { chooseAccount, heldAccount, removeAccount } from '../accountChoice';
 import { adoptSession, createTask, deleteTask } from '../taskLifecycle';
 
 pinPlatform('linux');
@@ -189,9 +189,12 @@ describe('which account a task starts on', () => {
 describe('a task with a conversation', () => {
   it('stays on its account whatever the levels say, and is refused another', async () => {
     const task = await create('a');
+    const place = { scope: 'task', id: task.id } as const;
     await taskSessionService.start(task.id);
+    expect(heldAccount(place)).toBeNull();
     say(task.id);
     await chooseAccount({ scope: 'project', id: projectId }, work.id);
+    expect(heldAccount(place)).toBe('default');
     const { sessionId } = db.getTask(task.id)!;
     await taskSessionService.restartAndStart(task.id);
     expect(lastStart()).toEqual({ dir: own(), resumed: sessionId });
@@ -287,6 +290,14 @@ it('keeps an adopted session in the account it was started in', async () => {
   const task = await adoptSession(projectId, { home: work.id, jobId: 'cccc3333' });
   expect(startHomeOf(task).id).toBe(work.id);
   expect(homeAt({ scope: 'task', id: task.id }).id).toBe('default');
+});
+
+it('tells the task list which account a start has put a task on', async () => {
+  const task = await create('a', { account: work.id });
+  const heard = vi.fn();
+  taskSessionService.connect({ sessionAccess: () => null, taskListChanged: heard });
+  await taskSessionService.start(task.id);
+  expect(heard).toHaveBeenCalledWith(projectId);
 });
 
 it("asks for trust by the state file of the task's own account", async () => {

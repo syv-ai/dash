@@ -1,6 +1,6 @@
 import { claudeContract } from '@shared/ipc/contracts';
 import { implement } from './implement';
-import { knownProject, knownTask } from './known';
+import { knownHome, knownProject, knownTask } from './known';
 import {
   appHome,
   detectClaudeCli,
@@ -41,7 +41,8 @@ export function registerClaudeIpc(): void {
         return readBypassAvailability(startHomeOf(task), task.path);
       }
       const project = knownProject({ path: ask.projectPath });
-      return readBypassAvailability(homeOfProject(project.id), project.path);
+      const home = ask.account ? knownHome(ask.account) : homeOfProject(project.id);
+      return readBypassAvailability(home, project.path);
     },
     'claude:listSlashCommands': (_event, { projectPath }) => {
       const project = knownProject({ path: projectPath });

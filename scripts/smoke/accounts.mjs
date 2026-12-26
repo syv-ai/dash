@@ -1,12 +1,20 @@
 // Claude accounts in Settings, on the stub's stand-in for a second config
 // folder: one is added on a folder of the fixture's, signed in to by Claude
-// Code's own `auth login` in the dialog's terminal, and renamed. The caller
-// takes it out again. cdp.mjs calls this with --fresh, which knows the
-// fixture's plan.
+// Code's own `auth login` in the dialog's terminal, and renamed. Then two
+// tasks run side by side, one on each: New task offers the choice, the second
+// account's asks for trust in its own folder, each job is in its account's
+// folder alone, and a conversation stays. The tasks are deleted, and the
+// account, refused while a task was on it, is removed. cdp.mjs calls this with
+// --fresh, which knows the fixture's plan.
 
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { STUB_SECOND_LOGIN } from '../instance/fixture.mjs';
+import { STUB_JOBS_DIR, STUB_SECOND_LOGIN } from '../instance/fixture.mjs';
+import { select } from './nav.mjs';
+import { cancelDialog, deleteFromMenu, openNewTask, startedSession, taskRow } from './newTask.mjs';
+
+const OWN_TASK = 'smoke on default';
+const WORK_TASK = 'smoke on work';
 
 /** Set a dialog's text field as typing would. */
 const fill = ({ inPage }, label, value) =>
@@ -94,6 +102,125 @@ async function addAccount(ctx, folder) {
   return account;
 }
 
+/** What the dialog's picker named `label` shows, once it is there: Details behind it has one too. */
+const picked = ({ until }, label) =>
+  until(
+    (name) =>
+      [
+        ...(document.querySelector('[role=dialog]')?.querySelectorAll('[role=combobox]') ?? []),
+      ].find((c) => {
+        const by =
+          c.getAttribute('aria-label') ??
+          document.querySelector(`label[for="${c.id}"]`)?.textContent;
+        return by?.trim() === name && c.getBoundingClientRect().width > 0;
+      })?.textContent,
+    label,
+  );
+
+/** Create a task in p1, on `account` or on what it inherits, and open it. */
+const createTask = ({ inPage }, name, account) =>
+  inPage(
+    (taskName, accountId) =>
+      window.__dashSmoke.useProjects.getState().createTask(
+        {
+          kind: 'worktree-new-branch',
+          projectId: 'p1',
+          name: taskName,
+          baseRef: 'main',
+          pushRemote: false,
+          permissionMode: 'default',
+          model: 'default',
+          account: accountId ?? undefined,
+        },
+        'p1',
+      ),
+    name,
+    account,
+  );
+
+/** Answer the trust prompt in task `id`'s terminal once it shows; false when none does. */
+const answerTrust = ({ until }, id) =>
+  until((taskId) => {
+    const buffer = window.__dashSmoke.sessionRegistry.get(taskId)?.terminal?.buffer.active;
+    for (let i = 0; i < (buffer?.length ?? 0); i++) {
+      if (!buffer.getLine(i)?.translateToString(true).includes('Press Enter to trust it.'))
+        continue;
+      window.electronAPI.send('pty:input', { id: taskId, data: '\r' });
+      return true;
+    }
+    return false;
+  }, id);
+
+/** Two tasks of one project side by side, one on each account. */
+async function sideBySideChecks(ctx, plan, account) {
+  const { check, inPage } = ctx;
+  await openNewTask(ctx);
+  const offered = await picked(ctx, 'Account');
+  check(
+    offered === 'Default, from the app',
+    `accounts: New task offers the choice, on what it inherits (${JSON.stringify(offered)})`,
+  );
+  await cancelDialog(ctx);
+
+  await createTask(ctx, OWN_TASK, null);
+  const own = await taskRow(ctx, OWN_TASK);
+  const ownSession = own && (await startedSession(ctx, own.id));
+  await createTask(ctx, WORK_TASK, account.id);
+  const work = await taskRow(ctx, WORK_TASK);
+  check(
+    work && (await answerTrust(ctx, work.id)),
+    "accounts: a trusted project asks for trust in the second account's folder",
+  );
+  const workSession = work && (await startedSession(ctx, work.id));
+  const ownJobs = join(dirname(plan.claudeBin), STUB_JOBS_DIR);
+  const workJobs = join(account.configDir, 'stub-jobs');
+  const where = [ownSession?.job, workSession?.job].map((job) =>
+    [ownJobs, workJobs].map((dir) => !!job && existsSync(join(dir, `${job}.json`))),
+  );
+  check(
+    JSON.stringify(where) === '[[true,false],[false,true]]',
+    `accounts: two tasks run side by side, each job in its own account's folder alone (${JSON.stringify(where)})`,
+  );
+  if (!work) return;
+
+  // Claude Code writes the transcript with the first message, which the stub doesn't take.
+  const { sessionId, path } = await inPage(
+    (id) =>
+      Object.values(window.__dashSmoke.useProjects.getState().tasksByProject)
+        .flat()
+        .find((t) => t.id === id),
+    work.id,
+  );
+  const folder = join(account.configDir, 'projects', path.replace(/[^a-zA-Z0-9]/g, '-'));
+  mkdirSync(folder, { recursive: true });
+  writeFileSync(join(folder, `${sessionId}.jsonl`), '{}\n');
+  const refused = await inPage(
+    async (taskId, id) => {
+      const ask = (channel, input) => window.electronAPI.invoke(channel, input);
+      const scope = { scope: 'task', id: taskId };
+      return [
+        await ask('levels:set', { key: 'account', scope, value: 'default' }),
+        await ask('accounts:remove', { id }),
+      ].map((r) => r.error);
+    },
+    work.id,
+    account.id,
+  );
+  check(
+    refused[0]?.includes('has a conversation on the account Work') &&
+      refused[1]?.includes('still in use'),
+    `accounts: a conversation stays on its account, which stays in Dash (${JSON.stringify(refused)})`,
+  );
+}
+
+async function deleteTasks(ctx) {
+  for (const name of [OWN_TASK, WORK_TASK]) {
+    const row = await taskRow(ctx, name);
+    const deleted = row && (await deleteFromMenu(ctx, row.id));
+    ctx.check(deleted === 'deleted', `accounts: ${name} is deleted (${deleted})`);
+  }
+}
+
 /** No account's email in what the instance printed; its log is beside the fixture's folder. */
 function logChecks(check, plan) {
   const file = join(dirname(dirname(plan.userData)), 'electron.log');
@@ -113,6 +240,15 @@ export async function accountChecks(ctx, plan) {
   const folder = join(dirname(plan.claudeConfig), 'claude-work');
   const account = await addAccount(ctx, folder);
   if (!account) return;
+  const selectedBefore = await ctx.inPage(
+    () => window.__dashSmoke.useProjects.getState().activeTaskId,
+  );
+  try {
+    await sideBySideChecks(ctx, plan, account);
+  } finally {
+    await deleteTasks(ctx);
+    if (selectedBefore) await select(ctx, `t:${selectedBefore}`);
+  }
 
   await openClaudeSettings(ctx);
   await press(ctx, 'Remove Work');

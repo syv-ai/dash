@@ -29,6 +29,7 @@ import { drawerTabsWatch, registerDrawerTabsIpc } from './drawerTabsIpc';
 import { registerWorkspaceConfigIpc } from './workspaceConfigIpc';
 import { registerMemoryIpc } from './memoryIpc';
 import { registerAgentIpc, scratchpadWatch } from './agentIpc';
+import { registerLevelsIpc } from './levelsIpc';
 import { registerLinksIpc } from './linksIpc';
 import { registerLspIpc } from './lspIpc';
 import { registerClaudeIpc } from './claudeIpc';
@@ -75,6 +76,7 @@ export function registerAllIpc(ports: {
   registerWorkspaceConfigIpc();
   registerMemoryIpc();
   registerAgentIpc();
+  registerLevelsIpc();
   registerLinksIpc(ports.links);
   registerLspIpc();
   registerClaudeIpc();

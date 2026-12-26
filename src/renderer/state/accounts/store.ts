@@ -2,6 +2,7 @@
 import { create } from 'zustand';
 import type { Account } from '@shared/accounts';
 import { caught } from '@shared/caught';
+import { levelReading } from './levels';
 import { bus, createGeneration, request, type StoreModule } from '@renderer/platform';
 
 export const useAccounts = create<{ accounts: readonly Account[] }>(() => ({ accounts: [] }));
@@ -23,6 +24,9 @@ export const accountsModule: StoreModule = {
   after: ['platform'],
   init({ add }) {
     add(bus.on('accounts:changed', () => void read()));
+    add(bus.on('levels:changed', ({ key }) => levelReading.invalidate((k) => k.key === key)));
+    // A task moved under another main task inherits from that one.
+    add(bus.on('task:changed', () => levelReading.invalidate((k) => k.place.scope === 'task')));
     void read();
   },
 };

@@ -34,10 +34,11 @@ export const CHANNELS = {
   'session:list': 1,
   // The projects store's per-task totals and usage's global sum.
   'tokenStats:totals': 2,
-  // The projects store's task reload and usage's global sum.
-  'task:changed': 2,
-  // The accounts store.
+  // The projects store's task reload, usage's global sum and the levels of a task.
+  'task:changed': 3,
+  // The accounts store, and its reading of a task's levels.
   'accounts:changed': 1,
+  'levels:changed': 1,
   // The comments store's reload and review's summaries.
   'diffComments:changed': 2,
   // Review's linked-PR refresh.

@@ -461,6 +461,8 @@ describe('IPC channel set', () => {
           "issue:get",
           "issue:link",
           "issue:list",
+          "levels:get",
+          "levels:set",
           "links:confirm",
           "links:open",
           "lsp:open",

@@ -26,3 +26,8 @@ export interface LevelReading {
   /** What it gets when it sets nothing, and the level that says so. */
   inherited: { value: string; from: SettingLevel };
 }
+
+/** A reading with the value the place has whatever any level says now (a conversation stays on its account); null when the levels decide. */
+export interface PlacedReading extends LevelReading {
+  held: string | null;
+}

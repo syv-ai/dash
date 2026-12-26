@@ -1,6 +1,7 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import {
+  accountsService,
   sessionTranscriptPath,
   transcriptExists,
   claudeBillingService,
@@ -1002,6 +1003,10 @@ export class TaskSessionService {
         reload: opts.reload,
         signal,
       });
+      // The list says which account a task is on, once there is more than one.
+      if (home.id !== task.sessionHome && !accountsService.isOnlyDefault()) {
+        this.ports.taskListChanged(task.projectId);
+      }
       if (!wasShelved) await reapIfClosed(taskId, { home, id: jobId });
       // For a job already there: an earlier start or restart was cut short with the files aside.
       void giveScratchBack(taskId, { home, id: jobId });

@@ -3,11 +3,15 @@ import { LogIn, Pencil, Plus, Trash2 } from 'lucide-react';
 import { DEFAULT_ACCOUNT_ID, type Account } from '@shared/accounts';
 import { useResource } from '@renderer/platform';
 import { useAccounts } from '@renderer/state/accounts';
+import { setAccount } from '@renderer/features/tasks';
+import { AccountField, useAccountLevel } from '@renderer/features/tasks/views';
 import { FormSection, SettingRow } from '@renderer/ui/blocks';
 import { IconButton } from '@renderer/ui/components';
 import { Button } from '@renderer/ui/primitives';
 import { accountSignIn, folderOf, removeAccount } from './accountActions';
 import { AddAccountDialog, RenameAccountDialog, SignInDialog } from './AccountDialogs';
+
+const APP = { scope: 'app' } as const;
 
 type Open = { dialog: 'add' } | { dialog: 'rename' | 'signIn'; account: Account };
 
@@ -40,6 +44,8 @@ export function AccountsSection() {
         />
       ))}
 
+      <AppAccount />
+
       {open?.dialog === 'add' && (
         <AddAccountDialog
           onClose={close}
@@ -49,6 +55,21 @@ export function AccountsSection() {
       {open?.dialog === 'rename' && <RenameAccountDialog account={open.account} onClose={close} />}
       {open?.dialog === 'signIn' && <SignInDialog account={open.account} onClose={close} />}
     </FormSection>
+  );
+}
+
+/** The account what sets none runs on: only with one to choose. */
+function AppAccount() {
+  const level = useAccountLevel(APP);
+  return (
+    <AccountField
+      label="Tasks run on"
+      level={level}
+      own={level && (level.own ?? level.inherited.value)}
+      inherits={false}
+      hint="Every project and task without an account of its own starts on this one. A task with a conversation stays on the account that is on."
+      onPick={(id) => void setAccount(APP, id)}
+    />
   );
 }
 
