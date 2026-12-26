@@ -18,6 +18,7 @@ import {
   portsLabel,
   PRESSURE_LABEL,
   sleepIdleLabel,
+  unlistedLabel,
 } from './memoryWarning';
 import { idleTaskIds, useRuntime } from '@renderer/state/runtime';
 import { memoryColor } from '@renderer/features/usage';
@@ -171,7 +172,9 @@ export function HealthPanel({
           <section className="grid gap-1 px-5 pt-5">
             <h5 className="type-label">Heaviest tasks</h5>
             {listed.length === 0 ? (
-              <p className="type-caption">No task sessions are running.</p>
+              snapshot.unlistedHomes === 0 && (
+                <p className="type-caption">No task sessions are running.</p>
+              )
             ) : (
               <div className="scrollbar-thin-hover -mx-2.5 grid max-h-65 overflow-y-auto">
                 {listed.map((t) => {
@@ -221,6 +224,9 @@ export function HealthPanel({
                   );
                 })}
               </div>
+            )}
+            {snapshot.unlistedHomes > 0 && (
+              <p className="type-caption">{unlistedLabel(snapshot.unlistedHomes)}</p>
             )}
           </section>
         </>

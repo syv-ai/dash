@@ -114,6 +114,15 @@ describe('projectsModule', () => {
     expect(api['task:list'].mock.calls).toEqual([['p2']]);
   });
 
+  it('reads the lists again as an account is added: main then names the one a task is on', async () => {
+    const { bus, useProjects } = await boot();
+    tasks.p1 = [task('t1', 'p1', { sessionHome: 'default' })];
+    bus.emit('accounts:changed', { count: 2 });
+    await vi.waitFor(() =>
+      expect(useProjects.getState().tasksByProject.p1![0]!.sessionHome).toBe('default'),
+    );
+  });
+
   it('project:changed reloads the list and keeps the active project', async () => {
     const { bus, useProjects } = await boot();
     useProjects.getState().setActiveProject('p2');

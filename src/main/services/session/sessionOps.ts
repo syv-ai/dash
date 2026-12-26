@@ -30,7 +30,9 @@ export class StartDeadlineError extends ExpectedError {
  * - `queueStart` waits behind everything, then is a start a later `start` joins
  *   (a restart-and-start); it may take a longer deadline.
  * - `run` (stop, remove, restart, files) waits for what is in flight, so it reads
- *   the job id a start is about to record.
+ *   the job id a start is about to record. `runWithin` is one under a deadline
+ *   of its own, for work that may start the session: a later `start` waits
+ *   behind it rather than join, as it may start none.
  * - A start's `signal` aborts at `startDeadlineMs` and it rejects with
  *   StartDeadlineError, so a start always settles. Work that lands after the
  *   abort must undo itself, not record anything.
@@ -63,7 +65,7 @@ export function createSessionOps<S>(opts: { startDeadlineMs: number }) {
   }
 
   /** Run a start's work under its deadline. */
-  function withDeadline(work: (signal: AbortSignal) => Promise<S>, ms: number): Promise<S> {
+  function withDeadline<T>(work: (signal: AbortSignal) => Promise<T>, ms: number): Promise<T> {
     const controller = new AbortController();
     let timer: ReturnType<typeof setTimeout> | undefined;
     const deadline = new Promise<never>((_, reject) => {
@@ -95,6 +97,14 @@ export function createSessionOps<S>(opts: { startDeadlineMs: number }) {
       const { result } = enqueue(taskId, kind, work);
       if (kind === 'remove') trackRemoval(taskId, result);
       return result;
+    },
+    runWithin<T>(
+      taskId: string,
+      kind: Exclude<SessionOpKind, 'start' | 'remove'>,
+      work: (signal: AbortSignal) => Promise<T>,
+      deadlineMs: number,
+    ): Promise<T> {
+      return enqueue(taskId, kind, () => withDeadline(work, deadlineMs)).result;
     },
     isRemoving: (taskId: string): boolean => removing.has(taskId),
     /** Forget every queue (tests, between cases). */

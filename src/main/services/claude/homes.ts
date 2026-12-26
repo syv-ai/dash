@@ -23,9 +23,10 @@ export function homeAt(place: LevelPlace): ClaudeHome {
 type TaskOrId = string | Pick<Task, 'id' | 'sessionHome'>;
 
 /**
- * Where the task's job and conversation are, whatever the levels say now; while
- * it has neither, where its next start puts them (a first hook comes before
- * Dash has its job on record). Never throws: a task that is gone is answered
+ * Where the task's current job and conversation are, whatever the levels say
+ * now; while it has neither, what the levels give (a first hook comes before
+ * Dash has its job on record). Where the next start goes is session's
+ * `startHomeOf` to say. Never throws: a task that is gone is answered
  * for as the app is.
  */
 export function homeOf(task: TaskOrId): ClaudeHome {
@@ -35,9 +36,6 @@ export function homeOf(task: TaskOrId): ClaudeHome {
   if (row.sessionHome) return accountsService.home(row.sessionHome) ?? DEFAULT_HOME;
   return homeAt({ scope: 'task', id: row.id });
 }
-
-/** Where the task's next start goes: to its conversation, as Dash moves none between accounts. */
-export const startHomeOf = (task: TaskOrId): ClaudeHome => homeOf(task);
 
 /** The home a new session in the project starts in, whose memory and commands are the project's. */
 export const homeOfProject = (id: string): ClaudeHome => homeAt({ scope: 'project', id });

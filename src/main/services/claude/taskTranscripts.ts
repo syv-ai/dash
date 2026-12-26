@@ -4,7 +4,7 @@ import { caught, caughtAs } from '@shared/caught';
 import { pathIn } from '@shared/paths';
 import type { Task } from '@shared/types';
 import { databaseService, type TaskSession } from '@main/db';
-import type { ClaudeHome } from './claudePaths';
+import { DEFAULT_HOME, type ClaudeHome } from './claudePaths';
 import { claudeHomes, homeOf } from './homes';
 import { liveSessions, type LiveSessionOf } from './claudeSessionRegistry';
 
@@ -67,12 +67,6 @@ function transcriptFiles(dirs: readonly string[], sessionId: string): string[] {
   return dirs.map((dir) => path.join(dir, `${sessionId}.jsonl`));
 }
 
-/** `sessionId`'s transcript in the first of `dirs` that holds it, else where the first would. */
-function transcriptIn(dirs: readonly string[], sessionId: string): string {
-  const files = transcriptFiles(dirs, sessionId);
-  return files.find((f) => fs.existsSync(f)) ?? files[0]!;
-}
-
 type TranscriptTask = TaskFolders & Pick<Task, 'jobId' | 'sessionId' | 'sessionHome'>;
 
 /** Where `task`'s transcript may be, the likeliest first; none without a
@@ -92,6 +86,47 @@ function transcriptCandidates(task: TranscriptTask, liveOf: LiveSessionOf): stri
 export function sessionTranscriptPath(task: TranscriptTask): string | null {
   const files = transcriptCandidates(task, liveSessions());
   return files.find((f) => fs.existsSync(f)) ?? files[0] ?? null;
+}
+
+/** The home a transcript is in. One in no account's folder is taken for Dash's own. */
+const homeHolding = (file: string): ClaudeHome =>
+  claudeHomes().find(
+    (home) => home.id !== DEFAULT_HOME.id && pathIn(home.projectsDir(), file) !== null,
+  ) ?? DEFAULT_HOME;
+
+/** Whether a conversation is there; `unknown` while the folder it would be in can't be read. */
+type Presence = 'yes' | 'no' | 'unknown';
+
+/**
+ * Whether `file`, a transcript in `home`, is there. A folder that is away (a
+ * disk not mounted) shows no `projects`, and neither does an account's no
+ * session has made one in: there the folder of `jobId` says it is that one.
+ */
+function presenceOf(file: string, home: ClaudeHome, jobId: string | null): Presence {
+  try {
+    fs.statSync(file);
+    return 'yes';
+  } catch (err) {
+    if (!isMissing(err)) return 'unknown';
+    const isHomeThere =
+      fs.existsSync(home.projectsDir()) ||
+      (jobId !== null && fs.existsSync(path.join(home.jobsDir(), jobId)));
+    return isHomeThere ? 'no' : 'unknown';
+  }
+}
+
+/**
+ * Whether the session the task is in, or `sessionId` for the one it is known
+ * to be in, has a conversation: its transcript, which comes with the first message.
+ */
+export function sessionConversation(task: TranscriptTask, sessionId?: string): Presence {
+  const home = homeOf(task);
+  const liveOf: LiveSessionOf = sessionId === undefined ? liveSessions() : () => undefined;
+  const files = transcriptCandidates({ ...task, sessionId: sessionId ?? task.sessionId }, liveOf);
+  const found = files
+    .filter((file) => homeHolding(file).id === home.id)
+    .map((file) => presenceOf(file, home, task.jobId));
+  return found.find((p) => p === 'yes') ?? found.find((p) => p === 'unknown') ?? 'no';
 }
 
 /**
@@ -132,33 +167,48 @@ export async function sessionsLastActiveMs(
   return Object.fromEntries(tasks.map((task, i) => [task.id, times[i] ?? null]));
 }
 
+/** The conversation a task without a current session goes on in: the session, and the home that holds it. */
+export type LatestConversation =
+  | { exists: 'yes'; home: ClaudeHome; sessionId: string }
+  | { exists: 'unknown'; home: ClaudeHome }
+  | { exists: 'no' };
+
 /**
- * The task's session whose transcript changed last, for a dispatch of a task
- * with none recorded as current: newest mtime follows /clear and /compact,
- * which each write a fresh file. Null when none of its sessions has one.
- * `home`: the one it starts in; a transcript in another account's is not found there.
+ * The task's session whose transcript changed last, in whichever account: newest mtime
+ * follows /clear and /compact, which each write a fresh file. `unknown` when
+ * none is found and one was recorded in a folder that can't be read now.
  */
-export function latestTaskSession(
+export function latestConversation(
   task: TaskFolders,
   sessions: readonly TaskSession[],
-  home?: ClaudeHome,
-): string | null {
-  const others = home ? claudeHomes().filter((other) => other.id !== home.id) : [];
-  const dirs = taskTranscriptDirs(task, sessions).filter(
-    (dir) => !others.some((other) => pathIn(other.projectsDir(), dir) !== null),
-  );
-  if (dirs.length === 0) return null;
-  let latest: { sessionId: string; mtimeMs: number } | null = null;
+): LatestConversation {
+  // One recorded without its path can be in any account's folder.
+  const folders = [task.path, task.previousPath].filter((folder) => folder !== null);
+  const dirs = new Set([
+    ...sessions.flatMap((s) => (s.transcriptPath ? [path.dirname(s.transcriptPath)] : [])),
+    ...claudeHomes().flatMap((home) => folders.map((folder) => home.projectDir(folder))),
+  ]);
+  let latest: { sessionId: string; file: string; mtimeMs: number } | null = null;
   for (const { sessionId } of sessions) {
-    let mtimeMs: number;
-    try {
-      mtimeMs = fs.statSync(transcriptIn(dirs, sessionId)).mtimeMs;
-    } catch {
-      continue;
+    for (const file of transcriptFiles([...dirs], sessionId)) {
+      let mtimeMs: number;
+      try {
+        mtimeMs = fs.statSync(file).mtimeMs;
+      } catch {
+        continue;
+      }
+      if (!latest || mtimeMs > latest.mtimeMs) latest = { sessionId, file, mtimeMs };
     }
-    if (!latest || mtimeMs > latest.mtimeMs) latest = { sessionId, mtimeMs };
   }
-  return latest?.sessionId ?? null;
+  if (latest) {
+    return { exists: 'yes', home: homeHolding(latest.file), sessionId: latest.sessionId };
+  }
+  for (const { transcriptPath } of sessions) {
+    if (!transcriptPath) continue;
+    const home = homeHolding(transcriptPath);
+    if (presenceOf(transcriptPath, home, null) === 'unknown') return { exists: 'unknown', home };
+  }
+  return { exists: 'no' };
 }
 
 /**

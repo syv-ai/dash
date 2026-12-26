@@ -806,21 +806,6 @@ export class DatabaseService {
     this.db().delete(accounts).where(eq(accounts.id, id)).run();
   }
 
-  /** The tasks, archived ones too, whose job or conversation is in the account. */
-  getTasksInAccount(id: string): StoredTask[] {
-    return this.db()
-      .select()
-      .from(tasks)
-      .where(
-        and(
-          eq(tasks.sessionHome, id),
-          or(isNotNull(tasks.jobId), isNotNull(tasks.sessionId), eq(tasks.copyOwed, true)),
-        ),
-      )
-      .all()
-      .map((row) => mapTask(row, this.unreadableEnv));
-  }
-
   /** What `scope` itself sets for `key`; null when it inherits. */
   getLevelValue(key: LeveledSetting, scope: LevelScope): string | null {
     const row = this.db()

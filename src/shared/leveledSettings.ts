@@ -27,7 +27,14 @@ export interface LevelReading {
   inherited: { value: string; from: SettingLevel };
 }
 
-/** A reading with the value the place has whatever any level says now (a conversation stays on its account); null when the levels decide. */
+/** The value a place has whatever any level says now: a conversation stays on its account. */
+export interface HeldValue {
+  value: string;
+  /** It is a main task's: its own value, which it can still set, decides for the tasks under it. */
+  setsUnder: boolean;
+}
+
+/** A reading with what the place is held to; null when the levels decide. */
 export interface PlacedReading extends LevelReading {
-  held: string | null;
+  held: HeldValue | null;
 }
