@@ -390,17 +390,9 @@ async function movedJob(ctx, plan, account, id, before) {
 const IN_WORK = '[[false,false],[false,true]]';
 const IN_DEFAULT = '[[false,true],[false,false]]';
 
-/** Open the Account row of task `id`'s right-click menu: its row, each account's, and any line under them. */
-const openAccountMenu = ({ inPage }, id) =>
-  inPage(async (taskId) => {
-    const until = async (find) => {
-      for (let i = 0; i < 50; i++) {
-        const found = find();
-        if (found) return found;
-        await new Promise((resolve) => setTimeout(resolve, 100));
-      }
-      return null;
-    };
+/** Open task `id`'s right-click menu. */
+const openTaskMenu = ({ inPage }, id) =>
+  inPage((taskId) => {
     const row = document.querySelector(`[role=treeitem][data-key="t:${taskId}"]`);
     const box = row.getBoundingClientRect();
     row.dispatchEvent(
@@ -412,39 +404,50 @@ const openAccountMenu = ({ inPage }, id) =>
         clientY: box.top + 4,
       }),
     );
-    const trigger = await until(() =>
-      [...document.querySelectorAll('[role=menuitem]')].find((i) =>
-        i.innerText.trim().startsWith('Account'),
-      ),
-    );
-    if (!trigger) return null;
-    trigger.focus();
-    trigger.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
-    const rows = await until(() => {
-      const found = [...document.querySelectorAll('[role=menuitemradio]')];
-      return found.length > 0 && found;
-    });
-    // Until its reading is in, no account can be picked.
-    await new Promise((resolve) => setTimeout(resolve, 300));
-    return {
-      on: trigger.innerText.replace(/\s+/g, ' ').trim(),
-      rows: rows?.map((r) => ({
-        name: r.querySelector('span').innerText.trim(),
-        chosen: r.getAttribute('aria-checked') === 'true',
-        off: r.getAttribute('aria-disabled') === 'true',
-      })),
-      why: document.querySelector('[role=menu] [role=menu] p, [role=menu] p')?.innerText ?? null,
-    };
   }, id);
 
-const pickAccount = ({ inPage }, name) =>
-  inPage(
-    (wanted) =>
-      [...document.querySelectorAll('[role=menuitemradio]')]
-        .find((r) => r.innerText.trim().startsWith(wanted))
-        ?.click(),
-    name,
-  );
+/**
+ * The open task menu's Account row, each account's in its submenu and any line
+ * under them; with `pick`, that account's row is pressed too, and undefined is
+ * one that never could be. A pointer over the window or a late focus shuts a
+ * submenu, so it is opened again when it has, and read and pressed in one go.
+ */
+const accountMenu = ({ until }, pick = null) =>
+  until(async (wanted) => {
+    const trigger = [...document.querySelectorAll('[role=menuitem]')].find((i) =>
+      i.innerText.trim().startsWith('Account'),
+    );
+    if (!trigger) return null;
+    const read = () => {
+      const rows = [...document.querySelectorAll('[role=menuitemradio]')];
+      return (
+        rows.length > 0 && {
+          rows,
+          said: rows.map((r) => ({
+            name: r.querySelector('span').innerText.trim(),
+            chosen: r.getAttribute('aria-checked') === 'true',
+            off: r.getAttribute('aria-disabled') === 'true',
+          })),
+        }
+      );
+    };
+    if (!read()) {
+      trigger.focus();
+      trigger.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+    }
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    const now = read();
+    if (!now) return null;
+    const row = wanted && now.rows.find((_, i) => now.said[i].name === wanted && !now.said[i].off);
+    const menu = {
+      on: trigger.innerText.replace(/\s+/g, ' ').trim(),
+      rows: now.said,
+      why: now.rows[0].closest('[role=menu]').querySelector('p')?.innerText ?? null,
+    };
+    if (!wanted) return menu;
+    row?.click();
+    return row && menu;
+  }, pick);
 
 const closeMenus = async ({ send, until }) => {
   for (const type of ['keyDown', 'keyUp', 'keyDown', 'keyUp']) {
@@ -464,7 +467,8 @@ async function menuChecks(ctx, plan, account) {
   const own = await taskRow(ctx, OWN_TASK);
   const work = await taskRow(ctx, WORK_TASK);
   if (!own || !work) return;
-  const held = await openAccountMenu(ctx, work.id);
+  await openTaskMenu(ctx, work.id);
+  const held = await accountMenu(ctx);
   check(
     held?.on === 'Account Work' &&
       JSON.stringify(held.rows) ===
@@ -484,8 +488,12 @@ async function menuChecks(ctx, plan, account) {
         .find((t) => t.id === id)?.jobId,
     own.id,
   );
-  const free = await openAccountMenu(ctx, own.id);
-  await pickAccount(ctx, 'Work');
+  await openTaskMenu(ctx, own.id);
+  const free = await accountMenu(ctx, 'Work');
+  if (!check(free, 'accounts: the row Work of the menu is there and pressed')) {
+    await closeMenus(ctx);
+    return;
+  }
   const moved = await movedJob(ctx, plan, account, own.id, jobId);
   // Main's words, where it refused.
   const said = await inPage(() =>
@@ -498,8 +506,9 @@ async function menuChecks(ctx, plan, account) {
       JSON.stringify(moved.jobs) === IN_WORK,
     `accounts: the menu moves one nobody wrote to (${JSON.stringify([free, moved, said])})`,
   );
-  await openAccountMenu(ctx, own.id);
-  await pickAccount(ctx, 'Main account');
+  await openTaskMenu(ctx, own.id);
+  const again = await accountMenu(ctx, 'Main account');
+  check(again, 'accounts: the row Main account of the menu is there and pressed');
   const back = await movedJob(ctx, plan, account, own.id, moved.jobId);
   check(
     !!moved.jobId && back.on === 'Default' && JSON.stringify(back.jobs) === IN_DEFAULT,
@@ -515,6 +524,29 @@ async function menuChecks(ctx, plan, account) {
       }),
     own.id,
   );
+}
+
+/** Scroll Details to its end and run "Switch account": whether the account's rows were out of sight, and are in it then. */
+async function switchAccountInSight({ inPage, until }) {
+  const seen = () => {
+    const list = document.querySelector('[data-edges]');
+    const row = [...(list?.querySelectorAll('dt') ?? [])].find((d) => d.innerText === 'Runs on');
+    const at = row?.getBoundingClientRect();
+    return (
+      !!at &&
+      at.height > 0 &&
+      row.contains(document.elementFromPoint(at.left + 2, at.top + at.height / 2))
+    );
+  };
+  const source = `(${seen})()`;
+  await until((text) => (0, eval)(text), source);
+  await inPage(() => {
+    const list = document.querySelector('[data-edges]');
+    list.scrollTop = list.scrollHeight;
+  });
+  const scrolled = await until((text) => !(0, eval)(text), source);
+  await inPage(() => window.__dashSmoke.runCommand('task.switchAccount'));
+  return { scrolled, seen: await until((text) => (0, eval)(text), source) };
 }
 
 /** A change above a task ends no session of it: its project's, then its main task's; the next start is where they say. */
@@ -593,6 +625,11 @@ async function changesAboveChecks(ctx, plan, account) {
     main.id,
   );
   await openDetails(main.id);
+  const inSight = await switchAccountInSight(ctx);
+  check(
+    inSight?.scrolled && inSight.seen,
+    `accounts: Switch account brings the account into sight in a scrolled Details (${JSON.stringify(inSight)})`,
+  );
   const picker = await until(() => {
     const found = document.querySelector('[role=combobox][aria-label="Tasks under it start on"]');
     if (!found) return null;

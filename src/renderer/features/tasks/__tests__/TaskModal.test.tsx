@@ -19,21 +19,23 @@ const HOME: Account = { id: 'three', name: 'Home', configDir: '/home/me/.claude-
 const inherits = ({ mainTaskId }: { mainTaskId: string | null }): PlacedReading['inherited'] =>
   mainTaskId ? { value: 'two', from: 'mainTask' } : { value: 'default', from: 'app' };
 
-const read = vi.fn(({ place }: { place: LevelPlace }) =>
-  Promise.resolve({
+/** Holds back what a task under the main one inherits, until it is called. */
+let landUnderMain: Promise<void>;
+
+const read = vi.fn(async ({ place }: { place: LevelPlace }) => {
+  const { mainTaskId } = place as { mainTaskId: string | null };
+  if (mainTaskId) await landUnderMain;
+  return {
     success: true,
-    data: {
-      own: null,
-      inherited: inherits(place as { mainTaskId: string | null }),
-      held: null,
-      runsOn: null,
-    },
-  }),
-);
+    data: { own: null, inherited: inherits({ mainTaskId }), held: null, runsOn: null },
+  };
+});
 
 beforeEach(() => {
   levelReading.clear();
   read.mockClear();
+  onCreate.mockClear();
+  landUnderMain = Promise.resolve();
   const none = () => Promise.resolve({ success: true, data: [] });
   window.electronAPI = makeElectronApiMock({
     'levels:get': read,
@@ -121,6 +123,31 @@ it('keeps the inherited account when the person presses it', async () => {
     expect(screen.getByRole('radio', { name: /^Work/ }).textContent).toContain('The main task'),
   );
   expect(chosen()).toContain('Main account');
+});
+
+it('decides nothing of copying the conversation by the account shown while the new one is read', async () => {
+  let land = () => {};
+  landUnderMain = new Promise((resolve) => (land = resolve));
+  const main = { id: 'main', projectId: 'p1', name: 'The main one', sessionId: 's' } as Task;
+  useProjects.setState({ tasksByProject: { p1: [{ ...main, sessionHome: 'two' }] } });
+  await openNewTask('p1');
+  show();
+  await putUnderMain();
+  const copy = await screen.findByRole('switch', { name: 'Copy its conversation' });
+  expect(chosen()).toContain('Main account');
+  expect(screen.queryByText(/^Only on Work/)).toBeNull();
+  fireEvent.click(copy);
+  fireEvent.change(screen.getByRole('textbox', { name: 'Name' }), { target: { value: 'Go' } });
+  fireEvent.click(screen.getByRole('button', { name: /^Create task/ }));
+  await waitFor(() => expect(onCreate).toHaveBeenCalled());
+  expect(onCreate.mock.lastCall![0].copyConversation).toBe(true);
+
+  land();
+  await waitFor(() => expect(chosen()).toContain('Work'));
+  expect(screen.queryByText(/^Only on Work/)).toBeNull();
+  // Read, an account that is another one does decide.
+  fireEvent.click(screen.getByRole('radio', { name: /^Home/ }));
+  expect(screen.getByText(/^Only on Work/)).toBeTruthy();
 });
 
 it('says nothing of accounts with one', async () => {

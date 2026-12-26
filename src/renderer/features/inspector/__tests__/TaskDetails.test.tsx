@@ -143,6 +143,28 @@ it('keeps a fold as the other drawers do, and has no Account with one account', 
   expect(useUi.getState().sectionsOpen).toEqual({ 'details.session': false });
 });
 
+it('Switch account brings the Account section into sight in a Details already open', () => {
+  onTestFinished(commands.register(inspectorCommands));
+  onTestFinished(commands.offer(() => ({ [VIEW_DETAILS]: () => {} })));
+  const scrolledTo: (string | null | undefined)[] = [];
+  const spy = vi.spyOn(Element.prototype, 'scrollIntoView').mockImplementation(function (
+    this: Element,
+  ) {
+    scrolledTo.push(this.nextElementSibling?.textContent);
+  });
+  onTestFinished(() => spy.mockRestore());
+  show();
+  expect(scrolledTo).toEqual([]);
+  act(() => void commands.run('task.switchAccount', null));
+  expect(scrolledTo).toEqual(['Account']);
+  fireEvent.click(screen.getByRole('button', { name: 'Account' }));
+  act(() => void commands.run('task.switchAccount', null));
+  expect(screen.getByRole('button', { name: 'Account' }).getAttribute('aria-expanded')).toBe(
+    'true',
+  );
+  expect(scrolledTo).toEqual(['Account', 'Account']);
+});
+
 it('Switch account shows Details with its Account section open, and is inert with one account', () => {
   onTestFinished(commands.register(inspectorCommands));
   const showDetails = vi.fn();

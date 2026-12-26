@@ -204,20 +204,22 @@ function TaskModalBody({
   const addDirsOk = addDirs.every((d) => !addDirProblem(d));
   const accounts = useAccounts((s) => s.accounts);
   const hasAccountChoice = accounts.length > 1;
-  // Another main task's reading replaces the last one's in place: main works the
-  // account out itself, so nothing acts on what stands in for a moment.
-  const inheritedAccount = useResource(
+  // Another main task's reading replaces the last one's in place, so the cards
+  // don't blink: until it is in, the last place's stands in, only to be shown.
+  const inheritedRead = useResource(
     levelReading,
     hasAccountChoice ? newTaskAccount(projectId, mainTask?.id) : null,
     { keepPrevious: true },
-  ).data?.inherited;
+  );
+  const inheritedAccount = inheritedRead.data?.inherited;
   // One removed while the dialog is open is no choice any more; undefined with one account.
   const ownAccount = accounts.find((a) => a.id === form.account)?.id ?? null;
   const account = ownAccount ?? inheritedAccount?.value;
   const accountOnShow = hasAccountChoice ? accounts.find((a) => a.id === account) : undefined;
   // Claude Code finds a conversation only in the account it is in.
   const mainAccount = accounts.find((a) => a.id === mainTask?.sessionHome);
-  const copyElsewhere = !!account && !!mainAccount && mainAccount.id !== account;
+  const knownAccount = ownAccount ?? (inheritedRead.placeholder ? undefined : account);
+  const copyElsewhere = !!knownAccount && !!mainAccount && mainAccount.id !== knownAccount;
   // The project's folder decides it for a task not made yet: a worktree reads
   // the same project files, and its local file sits at this root.
   const bypass = useBypassAvailability({ projectPath, account });

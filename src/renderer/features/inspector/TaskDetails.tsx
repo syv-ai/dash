@@ -34,6 +34,7 @@ import {
 } from '@renderer/features/git/views';
 import { useSectionOpen } from '@renderer/state/ui';
 import { taskDetailSections, type DetailRow } from './taskDetailRows';
+import { accountContentRef } from './accountSection';
 import { TaskAccount } from './TaskAccount';
 import { taskLastActive } from './lastActive';
 import { useTabLevels } from './tabLevels';
@@ -161,7 +162,15 @@ export function TaskDetails({ task, onEditSettings, onOpenCommit, syncLinks }: T
 
   const shown: (DetailsPart | false)[] = [
     { id: 'task', title: 'Task', content: <Rows rows={sections.task} /> },
-    hasAccountChoice && { id: 'account', title: 'Account', content: <TaskAccount task={task} /> },
+    hasAccountChoice && {
+      id: 'account',
+      title: 'Account',
+      content: (
+        <div ref={accountContentRef} className="grid grid-cols-1 gap-1.5">
+          <TaskAccount task={task} />
+        </div>
+      ),
+    },
     { id: 'session', title: 'Session', content: <Rows rows={sections.session} /> },
     sections.usage.length > 0 && {
       id: 'usage',

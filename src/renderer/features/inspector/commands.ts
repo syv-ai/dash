@@ -1,9 +1,9 @@
 import type { FilesScope } from '@renderer/features/git';
 import { commands, type Command, type Handlers } from '@renderer/state/keyboard';
 import { useAccounts } from '@renderer/state/accounts';
-import { useUi } from '@renderer/state/ui';
 import { useSettings } from '@renderer/state/settings';
 import { NOTES_SEND } from '@renderer/features/comments';
+import { openAccountSection } from './accountSection';
 import { lookOf, SIDEBAR_VIEWS, type SidebarView, type TabView } from './sidebarViews';
 
 export const VIEW_CHANGES = 'view.changes';
@@ -67,9 +67,9 @@ export const inspectorCommands: readonly Command[] = [
     category: 'Tasks',
     enabled: () =>
       useAccounts.getState().accounts.length > 1 && commands.handler(VIEW_DETAILS, null) !== null,
-    // Details holds the choice: shown, its Account section open.
+    // Details holds the choice: shown, its Account section open and in sight.
     run: () => {
-      useUi.getState().setSectionOpen('details.account', true);
+      openAccountSection();
       commands.run(VIEW_DETAILS, null);
     },
   },
