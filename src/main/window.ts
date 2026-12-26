@@ -1,5 +1,6 @@
 import { BrowserWindow, screen } from 'electron';
 import * as path from 'path';
+import { pageGuard } from '@main/services/editor';
 import { ptyRegistry } from '@main/services/session';
 import { telemetryService } from '@main/services/telemetry';
 import { wizardHost } from '@main/wizard';
@@ -10,7 +11,13 @@ import { mayNavigate } from '@main/utils/navigation';
 import { realData } from '@main/utils/realData';
 import { onPageEnd } from '@main/utils/senderWatches';
 
-const isDev = process.argv.includes('--dev');
+/**
+ * Vite's address in a dev run, else null. DASH_DEV_URL lets a second dev
+ * instance use a server on another port; vite.config.ts serves the same one.
+ */
+export const DEV_URL = process.argv.includes('--dev')
+  ? process.env.DASH_DEV_URL || 'http://localhost:3000'
+  : null;
 
 /**
  * Dash's window, with its page's lifecycle wired here so a window reopened from
@@ -28,6 +35,9 @@ export function createWindow(links: Pick<LinkOpener, 'fromWindow'>): BrowserWind
       contextIsolation: true,
       webviewTag: false,
       preload: path.join(__dirname, 'preload.js'),
+      // A preview's page whose script focuses a field would take what the person types in a
+      // terminal: with this, a frame gets the focus only once the person has clicked into it.
+      enableBlinkFeatures: 'BlockingFocusWithoutUserActivation',
     },
     ...(process.platform === 'darwin'
       ? { titleBarStyle: 'customButtonsOnHover' as const, frame: false }
@@ -73,16 +83,20 @@ export function createWindow(links: Pick<LinkOpener, 'fromWindow'>): BrowserWind
     return { action: 'deny' };
   });
   // Nothing navigates the app away, nor an editor preview's frame (`navigation.ts`).
-  mainWindow.webContents.on('will-frame-navigate', (event) => {
-    if (!mayNavigate(event.url, event.isMainFrame, mainWindow.webContents.getURL())) {
-      event.preventDefault();
-    }
+  page.on('will-frame-navigate', (event) => {
+    const { url, isMainFrame, frame, initiator } = event;
+    const from = isMainFrame ? page.getURL() : (frame?.url ?? '');
+    // Only the window's own page has no parent.
+    const byWindow = initiator?.parent === null;
+    if (!mayNavigate({ url, isMainFrame, from, byWindow })) event.preventDefault();
   });
+  // A preview's page that floods Dash is ended.
+  pageGuard.follow(page);
+  // WebRTC only through the session's proxy, which leads nowhere (`pageLimits.ts`).
+  page.setWebRTCIPHandlingPolicy('disable_non_proxied_udp');
 
-  if (isDev) {
-    // DASH_DEV_URL lets a second dev instance use a Vite server on another
-    // port; vite.config.ts serves the same one.
-    void mainWindow.loadURL(process.env.DASH_DEV_URL || 'http://localhost:3000');
+  if (DEV_URL) {
+    void mainWindow.loadURL(DEV_URL);
     // DevTools is opened on demand (Cmd+Opt+I) rather than auto-opened — an
     // auto-opened DevTools frontend spams the terminal with Chromium's
     // "Autofill.enable wasn't found" CDP error on every boot.

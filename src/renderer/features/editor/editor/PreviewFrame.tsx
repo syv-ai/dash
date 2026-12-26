@@ -1,9 +1,19 @@
 import { useMemo, useReducer } from 'react';
 import { roleColor } from '../monacoTheme';
-import { previewDocument, type PreviewKind, type PreviewPalette } from './previewDocument';
+import { askToRunScripts, useScriptState, type FileVersion } from './htmlScripts';
+import {
+  previewDocument,
+  previewImageSources,
+  runningDocument,
+  type PreviewKind,
+  type PreviewPalette,
+} from './previewDocument';
+import { RunningFrame } from './RunningFrame';
+import { hasScripts } from './scriptsIn';
 import { mountedWith, srcdocNavigation, stallDeadline } from './srcdocNavigation';
 import { usePreviewImages } from './usePreviewImages';
 import { clock, usePassed } from '@renderer/platform';
+import { Banner, sheetSurface } from '@renderer/ui/blocks';
 import { useMeasure } from '@renderer/ui/hooks';
 import { cn } from '@renderer/lib';
 
@@ -15,6 +25,11 @@ interface PreviewFrameProps {
   filePath: string;
   /** The file's text (the live buffer, so unsaved edits show). */
   text: string;
+  /** The version of the file shown, which is what may run its scripts. */
+  version: FileVersion;
+  /** `text` is this version's: while a tab step or another view loads it, the editor still holds
+   *  the last one's, which must not run on this one's permission. */
+  textIsVersions: boolean;
   isDark: boolean;
   /** The editor's background, which the Markdown page takes. */
   background: string | undefined;
@@ -48,21 +63,60 @@ function palette(isDark: boolean, background: string | undefined): PreviewPalett
  * (`window.ts`); main also stops the frame navigating anywhere. The
  * document's own CSP blocks the network (`previewDocument`): a relative
  * image comes inlined, read through main (`usePreviewImages`). HTML shows as
- * authored on a neutral white page, as a browser shows it.
+ * authored on a neutral white page, as a browser shows it; once the person
+ * lets its scripts run (`htmlScripts`), in a `RunningFrame`.
  */
-export function PreviewFrame({ kind, cwd, filePath, text, isDark, background }: PreviewFrameProps) {
+export function PreviewFrame({
+  kind,
+  cwd,
+  filePath,
+  text,
+  version,
+  textIsVersions,
+  isDark,
+  background,
+}: PreviewFrameProps) {
   const images = usePreviewImages(cwd, filePath, kind, text);
-  const doc = useMemo(
-    () => previewDocument(kind, text, palette(isDark, background), images),
-    [kind, text, isDark, background, images],
+  const scripts = useScriptState(version);
+  const scripted = useMemo(
+    () => kind === 'html' && textIsVersions && hasScripts(text),
+    [kind, textIsVersions, text],
   );
+  const running = scripted && scripts.state === 'on';
+  const doc = useMemo(() => {
+    if (!running) return previewDocument(kind, text, palette(isDark, background), images);
+    const reading = previewImageSources(kind, text).some((src) => images(src)?.kind === 'pending');
+    return reading ? null : runningDocument(text, images);
+  }, [running, kind, text, isDark, background, images]);
   // The frame mounts only while it has a size: one made out of sight (the
   // narrow sidebar keeps the editor mounted, hidden) never painted once shown.
   const [box, size] = useMeasure<HTMLDivElement>();
   const shown = !!size && size.width > 0 && size.height > 0;
   return (
-    <div ref={box} className="h-full w-full">
-      {shown && <SrcdocFrame kind={kind} doc={doc} />}
+    <div className={cn('flex h-full w-full flex-col', sheetSurface)}>
+      {scripted && !running && (
+        <Banner
+          className="m-2 shrink-0"
+          actions={[
+            {
+              label: scripts.asks ? 'Run scripts…' : 'Run scripts',
+              onAction: () => void askToRunScripts(version),
+            },
+          ]}
+        >
+          {scripts.state === 'stopped'
+            ? 'Scripts were stopped: Dash didn’t answer while this file ran them.'
+            : 'Scripts are off in this file.'}
+        </Banner>
+      )}
+      <div ref={box} className="min-h-0 w-full flex-1">
+        {shown &&
+          (running ? (
+            <RunningFrame key={scripts.key} version={scripts.key} html={doc} />
+          ) : (
+            <SrcdocFrame kind={kind} doc={doc ?? ''} />
+          ))}
+      </div>
     </div>
   );
 }

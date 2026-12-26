@@ -3,6 +3,7 @@ import { commands } from '@renderer/state/keyboard';
 import { onTaskFolderReleased, selectActiveTask, useProjects } from '@renderer/state/projects';
 import { editorCommands } from './commands';
 import { useEditors } from './editorsStore';
+import { followStoppedPages } from './editor/htmlScripts';
 import { restoreListFolded } from './listFoldStore';
 import { installShowRequests } from './showFile';
 
@@ -22,7 +23,7 @@ function reportToMemoryLog(): () => void {
 }
 
 /** The editor's boot module: the stored fold of its list column, main's
- *  show-file requests, closing the editor of a folder whose task is gone
+ *  show-file requests and the pages it had to stop, closing the editor of a folder whose task is gone
  *  (no prompt for unsaved edits: the worktree went with it), and parking the
  *  editor of a task switched away from (switching back finds it as it was),
  *  and its commands on the active task's tabs (reopen, split). */
@@ -33,6 +34,7 @@ export const editorModule: StoreModule = {
     add(commands.register(editorCommands));
     restoreListFolded();
     add(installShowRequests());
+    add(followStoppedPages());
     add(onTaskFolderReleased((path) => useEditors.getState().close(path)));
     add(
       onSelect(
