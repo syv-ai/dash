@@ -4,19 +4,7 @@ import { blameResource, type BlameKey } from '../../blame/blameResource';
 import { blameLabel, contiguousBlock, type BlameLabel } from '../../blame/formatBlame';
 import type { BoundEditor, EditorExtension } from '../EditorController';
 import { createSignal, type Signal } from '../signal';
-import { frozenCommit, readOnlyView, type EditorView } from '../../types';
-
-/**
- * The git ref to blame against for a view's *modified* side:
- *  - `working` → the working file on disk (no rev → `null`, which the
- *    IPC turns into a plain `git blame` that includes uncommitted lines)
- *  - `commit` → that commit's hash; `pr` → the PR's head, or the working
- *    file when the view is live on it
- * @internal Test seam: extensions.test.ts checks the ref alone.
- */
-export function refForView(view: EditorView): string | null {
-  return readOnlyView(view) ? (frozenCommit(view)?.hash ?? null) : null;
-}
+import { shownRevision, type EditorView } from '../../types';
 
 /** Rest-on-a-line delay before blame first appears (ms). */
 const HOVER_DELAY_MS = 350;
@@ -74,7 +62,8 @@ const NO_LINES: BlameLine[] = [];
 const noop = () => {};
 
 function keyOf({ cwd, filePath, view, blame, blameable }: BlameContext): BlameKey | null {
-  return blame && blameable && filePath ? { cwd, filePath, ref: refForView(view) } : null;
+  // Without a ref, git blames the file on disk, uncommitted lines included.
+  return blame && blameable && filePath ? { cwd, filePath, ref: shownRevision(view) } : null;
 }
 
 /**

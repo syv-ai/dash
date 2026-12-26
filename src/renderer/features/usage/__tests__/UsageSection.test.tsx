@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { expect, it, vi } from 'vitest';
-import type { PlacedReading } from '@shared/leveledSettings';
+import type { LevelPlace, PlacedReading } from '@shared/leveledSettings';
 import type { Task } from '@shared/types';
 import { bus, runInit } from '@renderer/platform';
 import {
@@ -35,7 +35,11 @@ it("shows the limits of the task's account: its session's, else where it would s
     inherited: { value: 'work', from: 'project' },
     held: null,
   };
-  const levels = vi.fn(async (_asked: unknown) => ({ success: true, data: reading }));
+  const conversation = { value: 'default', setsUnder: false };
+  const levels = vi.fn(async ({ place }: { place: LevelPlace }) => ({
+    success: true,
+    data: 'id' in place && place.id === 't1' ? { ...reading, held: conversation } : reading,
+  }));
   const week = (usedPercentage: number, login: number) => ({
     limits: { sevenDay: { usedPercentage, resetsAt: 0 } },
     heardAt: 1,
@@ -70,11 +74,13 @@ it("shows the limits of the task's account: its session's, else where it would s
   reading = { ...reading, own: 'default' };
   act(() => bus.emit('levels:changed', { key: 'account' }));
   await circle(11);
-  // It started on the other meanwhile, and that is where it stays.
-  act(() => useProjects.setState({ tasksByProject: { p: [taskOn('t2', 'work')] } }));
+  // Its conversation began on the other meanwhile, and that is where it stays.
+  reading = { ...reading, held: { value: 'work', setsUnder: false } };
+  act(() => bus.emit('task:changed', { projectId: 'p' }));
   await circle(71);
 
   // One Dash doesn't have: the app's.
+  reading = { ...reading, held: null };
   rerender(<UsageSection taskId="gone" />);
   await waitFor(() =>
     expect(levels).toHaveBeenLastCalledWith({ key: 'account', place: { scope: 'app' } }),
@@ -85,35 +91,38 @@ it("shows the limits of the task's account: its session's, else where it would s
   for (const stop of stops) stop();
 });
 
-it('keeps the circles of a conversation begun with one account as another is added', async () => {
-  const week = (usedPercentage: number, login: number) => ({
-    limits: { sevenDay: { usedPercentage, resetsAt: 0 } },
-    heardAt: 1,
-    login,
+it("keeps a main task's circles with its own conversation, whatever it sets for those under it", async () => {
+  const usage = (usedPercentage: number) => ({
+    shown: { sevenDay: { usedPercentage, resetsAt: 0 } },
+    histories: {},
+    paces: {},
   });
-  let accounts = [{ id: 'default', name: 'Personal', configDir: null as string | null }];
+  let held: PlacedReading['held'] = { value: 'default', setsUnder: true };
   window.electronAPI = makeElectronApiMock({
-    'events:snapshot': mockSnapshots({
-      'usage:rateLimits': { default: week(11, 0), work: week(71, 1) },
-    }),
     'levels:get': async () => ({
       success: true,
-      data: { own: null, inherited: { value: 'work', from: 'app' }, held: 'default' },
+      data: { own: 'work', inherited: { value: 'default', from: 'app' }, held },
     }),
-    'accounts:list': async () => ({ success: true, data: accounts }),
   }) as never;
-  // Main reloads a task's row for its session's account only with several, so this one has none.
-  useProjects.setState({ tasksByProject: { p: [{ id: 'began', sessionHome: null } as Task] } });
+  useAccounts.setState({
+    accounts: [
+      { id: 'default', name: 'Personal', configDir: null },
+      { id: 'work', name: 'Work', configDir: '/c/work' },
+    ],
+  });
+  useProjects.setState({ tasksByProject: { p: [{ id: 'm', sessionHome: null } as Task] } });
+  useRuntime.setState({ limitUsage: { default: usage(11), work: usage(71) } });
   levelReading.clear();
-  const stops = [runInit(accountsModule.init), runInit(runtimeModule.init)];
-  render(<UsageSection taskId="began" />);
+  render(<UsageSection taskId="m" />);
   await screen.findByRole('button', { name: /11%/ });
-  accounts = [...accounts, { id: 'work', name: 'Work', configDir: '/c/work' }];
-  act(() => bus.emit('accounts:changed', { count: 2 }));
-  await waitFor(() => expect(useAccounts.getState().accounts).toHaveLength(2));
-  await waitFor(() => expect(screen.getAllByRole('button')).toHaveLength(1));
-  expect(screen.getByRole('button').getAttribute('aria-label')).toContain('11%');
-  for (const stop of stops) stop();
+
+  // Asleep with nothing written, its next start leaves the session it has.
+  held = null;
+  act(() => {
+    useProjects.setState({ tasksByProject: { p: [{ id: 'm', sessionHome: 'default' } as Task] } });
+    levelReading.invalidate();
+  });
+  await screen.findByRole('button', { name: /71%/ });
 });
 
 it("shows no limits until the accounts are read, as they may be another account's", () => {

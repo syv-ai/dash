@@ -9,7 +9,6 @@ const m = vi.hoisted(() => ({
     describeUnsupportedClaude: vi.fn(),
     MIN_CLAUDE_VERSION: '2.1.0',
     appHome: () => 'home of the app',
-    startHomeOf: (task: { id: string }) => `home of task ${task.id}`,
     homeOfProject: (id: string) => `home of ${id}`,
     readCommitAttribution: vi.fn(),
     readBypassAvailability: vi.fn(),
@@ -26,6 +25,9 @@ vi.mock('@main/db', () => ({
   },
 }));
 vi.mock('@main/services/claude', () => m.claude);
+vi.mock('@main/services/session', () => ({
+  startHomeOf: (task: { id: string }) => `home of task ${task.id}`,
+}));
 
 import { ipcMain } from 'electron';
 import { registerClaudeIpc } from '../claudeIpc';

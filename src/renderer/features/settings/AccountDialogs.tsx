@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ACCOUNT_NAME_MAX, type Account } from '@shared/accounts';
+import { ACCOUNT_NAME_MAX, type Account, type AccountSignIn } from '@shared/accounts';
 import { caught } from '@shared/caught';
 import { signInPtyId } from '@shared/ptyIds';
 import { slugify } from '@shared/slug';
@@ -173,7 +173,9 @@ function SignIn({ account }: { account: Account }) {
   /** Whether the sign-in ran to its end, whatever came of it. */
   const [hasEnded, setHasEnded] = useState(false);
   const [refusal, setRefusal] = useState<string | null>(null);
-  const signIn = useResource(accountSignIn, account.id).data;
+  const reading = useResource(accountSignIn, account.id);
+  // One from before the sign-in ended says nothing of what came of it.
+  const signIn = reading.stale ? undefined : reading.data;
   const ptyId = signInPtyId(account.id);
 
   const end = () => {
@@ -190,7 +192,7 @@ function SignIn({ account }: { account: Account }) {
       <DialogBody>
         {hasEnded ? (
           <p className="type-body" role="status">
-            {refusal ?? endedWords(signIn)}
+            {refusal ?? endedWords(signIn, reading.status === 'error')}
           </p>
         ) : (
           <CommandTerminal
@@ -209,7 +211,7 @@ function SignIn({ account }: { account: Account }) {
         )}
       </DialogBody>
       <DialogFooter>
-        {hasEnded && !signIn?.signedIn && (
+        {hasEnded && (refusal !== null || signIn?.signedIn === false) && (
           <Button
             variant="ghost"
             onClick={() => {
@@ -226,7 +228,8 @@ function SignIn({ account }: { account: Account }) {
   );
 }
 
-function endedWords(signIn: { signedIn: boolean; email: string | null } | undefined): string {
+function endedWords(signIn: AccountSignIn | undefined, hasFailed: boolean): string {
+  if (!signIn && hasFailed) return 'Claude Code didn’t say who is signed in.';
   if (!signIn) return 'Asking Claude Code who is signed in…';
   if (!signIn.signedIn) return 'Nobody is signed in yet.';
   return `Signed in${signIn.email ? ` as ${signIn.email}` : ''}.`;

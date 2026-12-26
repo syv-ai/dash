@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, expect, it, vi } from 'vitest';
+import type { LevelPlace } from '@shared/leveledSettings';
 import type { AccountLimits, AccountReading } from '@shared/rateLimits';
 import type { Task } from '@shared/types';
 import { bus, runInit } from '@renderer/platform';
@@ -26,9 +27,13 @@ const read = (limits: AccountLimits, hoursAgo = 0): AccountReading => ({
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'], now: NOW });
-  const app = { own: null, inherited: { value: 'default', from: 'default' }, held: null };
+  const app = { own: null, inherited: { value: 'default', from: 'app' }, held: null };
+  const task = { ...app, held: { value: 'w', setsUnder: false } };
   window.electronAPI = makeElectronApiMock({
-    'levels:get': async () => ({ success: true, data: app }),
+    'levels:get': async ({ place }: { place: LevelPlace }) => ({
+      success: true,
+      data: place.scope === 'task' ? task : app,
+    }),
   }) as never;
   useAccounts.setState({ accounts: [account('default', 'Personal')] });
   const stop = runInit(runtimeModule.init);

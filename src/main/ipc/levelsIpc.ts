@@ -1,4 +1,4 @@
-import type { LeveledSetting, LevelPlace, LevelScope } from '@shared/leveledSettings';
+import type { HeldValue, LeveledSetting, LevelPlace, LevelScope } from '@shared/leveledSettings';
 import { levelsContract } from '@shared/ipc/contracts';
 import { readLevel } from '@main/services/levels';
 import { chooseAccount, heldAccount } from '@main/services/tasks';
@@ -9,7 +9,7 @@ const OWNERS: Record<
   LeveledSetting,
   {
     set: (scope: LevelScope, value: string | null) => Promise<void>;
-    held: (place: LevelPlace) => string | null;
+    held: (place: LevelPlace) => HeldValue | null;
   }
 > = {
   account: { set: chooseAccount, held: heldAccount },

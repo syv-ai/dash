@@ -119,6 +119,7 @@ interface Sample {
   pressure: MemoryPressure | null;
   machine: MachineMemory | null;
   tasks: TaskHealth[];
+  unlistedHomes: number;
   /** The heaviest sessions, for the warning. */
   topTasks: TaskMemory[];
 }
@@ -815,6 +816,8 @@ class SystemHealthServiceImpl {
       return await supervisorService.listAll();
     } catch (err) {
       caught('systemHealth.sessions', err, 'the sessions were not listed');
+      // One of several accounts': it says whose.
+      if (err instanceof IpcError) throw err;
       throw new IpcError("Dash could not read Claude Code's sessions; try again", 'UNAVAILABLE', {
         cause: err,
       });
@@ -919,10 +922,19 @@ class SystemHealthServiceImpl {
   }
 
   private feedRenderer(m: Measurement): void {
-    const { at, metric, totalBytes, pressure, machine } = m;
+    const { at, metric, totalBytes, pressure, machine, unlistedHomes } = m;
     const tasks = withLeftRunning(m.tasks, m);
     const topTasks = m.tasks.slice(0, TOP_TASKS);
-    const sample: Sample = { at, metric, totalBytes, pressure, machine, tasks, topTasks };
+    const sample: Sample = {
+      at,
+      metric,
+      totalBytes,
+      pressure,
+      machine,
+      tasks,
+      unlistedHomes,
+      topTasks,
+    };
     this.last = sample;
     this.history.push({ at, totalBytes });
     if (this.config.indicator) this.sendSnapshot(sample);
@@ -981,6 +993,7 @@ class SystemHealthServiceImpl {
       ...reading,
       level: healthLevel(reading),
       tasks: sample.tasks,
+      unlistedHomes: sample.unlistedHomes,
       machine: sample.machine,
       sampledAt: sample.at,
     };

@@ -637,6 +637,8 @@ class SupervisorServiceImpl extends EventEmitter implements SupervisorHost {
       if (kept.has(id)) continue;
       this.byHome.delete(id);
       supervisor.end();
+      // Its rows are in no list from here on, and no listing of another home says so.
+      if (supervisor.getSessions().length > 0) this.rowsChanged();
     }
     return homes.map((home) => this.of(home));
   }
@@ -684,8 +686,10 @@ class SupervisorServiceImpl extends EventEmitter implements SupervisorHost {
         .listAll()
         .catch((err: unknown) => {
           if (homes.length === 1) throw err;
-          throw new ExpectedError(
-            `Claude Code did not list the sessions of the account ${accountsService.nameOf(home.id)}`,
+          // The person reads which one: an error report never carries a message.
+          throw new IpcError(
+            `Claude Code did not list the sessions of the account ${accountsService.nameOf(home.id)}; try again`,
+            'UNAVAILABLE',
             { cause: err },
           );
         }),

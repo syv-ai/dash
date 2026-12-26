@@ -78,6 +78,20 @@ it('refuses a folder that is, holds or is in the one of another account, however
   expect(accountsService.list()).toHaveLength(2);
 });
 
+it.runIf(process.platform !== 'win32')(
+  'says in words that it may not read where the folder is to be',
+  () => {
+    const locked = path.join(root, 'locked');
+    fs.mkdirSync(path.join(locked, 'work'), { recursive: true });
+    fs.chmodSync(locked, 0o000);
+    try {
+      expect(() => add(path.join(locked, 'work'))).toThrow(/^Dash could not make or write/);
+    } finally {
+      fs.chmodSync(locked, 0o700);
+    }
+  },
+);
+
 it('refuses what is no folder, and a name that is empty, too long or taken', () => {
   fs.writeFileSync(path.join(root, 'file'), '');
   for (const folder of ['', 'relative/folder']) expect(() => add(folder)).toThrow(/full path/);

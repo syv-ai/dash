@@ -239,6 +239,19 @@ it('answers for its own home while another never tells its sessions, and says th
   expect([service.hasListed(), service.unlistedHomes()]).toEqual([true, 0]);
 });
 
+it("takes a removed account's sessions out of the list at once", async () => {
+  claude.jobs.set('', [running('aaaa1111')]);
+  claude.jobs.set(second.dir!, [running('cccc3333')]);
+  await service.refresh('test');
+  const heard: unknown[] = [];
+  service.on('sessions', (rows: SupervisorSession[]) => heard.push(named(rows)));
+  world.accounts = world.accounts.slice(0, 1);
+  accounts.start();
+  // Nothing changed in the listing that is left.
+  await service.refresh('test');
+  expect(heard).toEqual([[['default', 'aaaa1111']]]);
+});
+
 it('says nothing of its own home before that has answered', async () => {
   claude.broken.add('');
   await service.refresh('test');

@@ -70,12 +70,26 @@ it('says that a conversation stays on its account, from the moment there is one'
   const forget = followConversations();
   render(<TaskAccount task={TASK} />);
   await picker();
-  reading = { ...reading, held: 'default' };
+  reading = { ...reading, held: { value: 'default', setsUnder: false } };
   act(() => useRuntime.setState({ taskActivity: { t1: { state: 'busy' } as ActivityInfo } }));
   await screen.findByText(/conversation is on this account and stays there/);
   expect(screen.getByText('Default')).toBeTruthy();
   expect(screen.queryByRole('combobox')).toBeNull();
   forget();
+  stop();
+});
+
+it('goes on choosing for the tasks under a main task whose conversation stays', async () => {
+  const stop = runInit(accountsModule.init);
+  reading = { ...reading, held: { value: 'default', setsUnder: true } };
+  render(<TaskAccount task={TASK} />);
+  const under = await screen.findByRole('combobox', { name: 'Tasks under it start on' });
+  expect(screen.getByText('Default')).toBeTruthy();
+  expect(screen.getByText(/conversation is on this account and stays there/)).toBeTruthy();
+  fireEvent.keyDown(under, { key: 'Enter' });
+  fireEvent.click(await screen.findByRole('option', { name: 'Work' }));
+  const scope = { scope: 'task', id: 't1' };
+  expect(set).toHaveBeenCalledWith('levels:set', { key: 'account', scope, value: 'two' });
   stop();
 });
 
