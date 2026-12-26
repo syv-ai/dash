@@ -51,7 +51,11 @@ export async function moveConversation(task: Task, accountId: string): Promise<b
     );
     if (!from || !to) throw new Error('That account is no longer in Dash.');
     if (from !== to && !(await confirm(moveQuestion(task, reading, from, to)))) return false;
-    const { outcome, on } = await request('task:moveConversation', { taskId: task.id, accountId });
+    const { outcome, on } = await request('task:moveConversation', {
+      taskId: task.id,
+      accountId,
+      from: from.id,
+    });
     if (outcome === 'waits') {
       toast.info(`${task.name} moves to ${to.name} when Claude's turn ends`);
     }

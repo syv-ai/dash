@@ -75,6 +75,7 @@ import {
   dropSpare,
   NothingToMoveError,
   planMove,
+  runningJob,
   type PlannedMove,
 } from './conversationMove';
 import { giveScratchBack, reasonOf, scratchSetAside, setScratchAside } from './keptScratch';
@@ -1606,7 +1607,7 @@ export class TaskSessionService {
     // No deadline over the whole: files still being copied would meet the next start.
     return this.ops.run(taskId, 'restart', async () => {
       await requireSupportedClaude();
-      await dropSpare(taskId);
+      await dropSpare(taskId, { again: true });
       assertNoSpare(taskId);
       // Dash has just started, and doesn't know yet what the session does.
       if (!activityMonitor.has(taskId)) await supervisorService.refresh('move');
@@ -1688,7 +1689,10 @@ export class TaskSessionService {
     } catch (err) {
       // An untrusted folder is asked about in the task's pane, as at any start.
       if (!(err instanceof UntrustedWorkspaceError)) {
-        if (!this.mayHaveStarted(taskId, err) && (await this.dropFailedJob(taskId, to, err))) {
+        const left = this.mayHaveStarted(taskId, err)
+          ? 'unknown'
+          : await this.settleFailedStart(taskId, sessionId, to, err);
+        if (left === 'none') {
           setUnheardSinceMove(taskId, false);
           isIn(from, ownAccount === undefined ? undefined : ownBefore);
           await dropSpare(taskId);
@@ -1696,7 +1700,7 @@ export class TaskSessionService {
         }
         // It may be under way there, so there is no going back: its next start is there too.
         caught('taskSessions.moveStart', err);
-        if (!(err instanceof SupersededStartError)) {
+        if (left !== 'runs' && !(err instanceof SupersededStartError)) {
           tellRestartFailures([{ taskId, name, reason: errorResponse(err).error }]);
         }
       }
@@ -1716,24 +1720,36 @@ export class TaskSessionService {
   }
 
   /**
-   * Forget the job a refused dispatch left in `home`, which would resume the
-   * conversation there. False when it may still run: then it is the task's job.
+   * What a failed start left in `home`, where a session would resume the
+   * conversation. Only `none` lets that go back. `runs`: its session is up all the
+   * same, and is the task's. `unknown`: it may run, which includes a named job that will not end.
    */
-  private async dropFailedJob(taskId: string, home: ClaudeHome, err: unknown): Promise<boolean> {
-    const id = err instanceof DispatchError ? parseDispatchOutput(err.output) : null;
-    if (!id) return true;
+  private async settleFailedStart(
+    taskId: string,
+    sessionId: string,
+    home: ClaudeHome,
+    err: unknown,
+  ): Promise<'none' | 'runs' | 'unknown'> {
+    // Failed before Claude Code was asked.
+    if (!(err instanceof DispatchError)) return 'none';
+    const id = parseDispatchOutput(err.output);
+    if (!id) {
+      const running = await runningJob(home, sessionId);
+      if (typeof running === 'string') return running;
+      setTaskSession(taskId, { jobId: running.jobId, sessionId, home: home.id });
+      return 'runs';
+    }
     const job = { home, id };
-    const sessionId = databaseService.getTask(taskId)?.sessionId ?? null;
     await supervisorService.stop(job).catch(caughtAs('taskSessions.failedStop', undefined));
     try {
       await assertEnded(home, { jobId: id, sessionId });
     } catch (running) {
       caught('taskSessions.failedRuns', running);
       setTaskSession(taskId, { jobId: id, sessionId, home: home.id });
-      return false;
+      return 'unknown';
     }
     await supervisorService.remove(job).catch(caughtAs('taskSessions.failedRemove', undefined));
-    return true;
+    return 'none';
   }
 
   /**

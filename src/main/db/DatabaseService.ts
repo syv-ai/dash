@@ -959,7 +959,12 @@ export class DatabaseService {
   ): void {
     this.db().transaction((tx) => {
       tx.update(tasks)
-        .set({ sessionHome: at.home, sessionId: at.sessionId, spareTranscript: at.spare })
+        .set({
+          sessionHome: at.home,
+          sessionId: at.sessionId,
+          spareTranscript: at.spare,
+          spareStays: false,
+        })
         .where(eq(tasks.id, id))
         .run();
       this.noteTaskSession(id, at.sessionId, at.transcript);
@@ -979,9 +984,27 @@ export class DatabaseService {
     return row?.spare ?? null;
   }
 
+  /** Whether that copy stays, as there is more in it than in the conversation. */
+  doesSpareStay(id: string): boolean {
+    const row = this.db()
+      .select({ stays: tasks.spareStays })
+      .from(tasks)
+      .where(eq(tasks.id, id))
+      .get();
+    return row?.stays ?? false;
+  }
+
+  setSpareStays(id: string): void {
+    this.db().update(tasks).set({ spareStays: true }).where(eq(tasks.id, id)).run();
+  }
+
   /** That copy is gone. */
   forgetSpareTranscript(id: string): void {
-    this.db().update(tasks).set({ spareTranscript: null }).where(eq(tasks.id, id)).run();
+    this.db()
+      .update(tasks)
+      .set({ spareTranscript: null, spareStays: false })
+      .where(eq(tasks.id, id))
+      .run();
   }
 
   /**

@@ -33,20 +33,19 @@ class ConversationMoves {
   /** By task, settled once the requests before have come to their end. */
   private readonly before = new Map<string, Promise<unknown>>();
   private requests = 0;
-  /** By task, the account the move under way takes its conversation from: to ask for that one is to stay. */
-  private readonly leaving = new Map<string, string>();
 
   /**
-   * Put the task's conversation on `accountId`, or keep it there: that calls off
-   * a move that waits or has begun, and says so where it came too late for that.
+   * Put the task's conversation on `accountId`; `from` is the account the person
+   * saw it on as they asked. The same one is to keep it there: that calls off a
+   * move that waits or has begun, and says so where it came too late for that.
    */
-  async move(taskId: string, accountId: string): Promise<MoveAnswer> {
-    const isToStay = (this.leaving.get(taskId) ?? this.accountOf(taskId)) === accountId;
+  async move(taskId: string, accountId: string, from: string): Promise<MoveAnswer> {
+    const isToStay = from === accountId;
     const request = ++this.requests;
     this.latest.set(taskId, request);
     this.stopWaiting(taskId);
     const outcome = await this.inTurn(taskId, async (): Promise<MoveAnswer['outcome']> => {
-      // Not moved back: what is there now is already the other account's to read.
+      // Not moved back: they haven't been asked about that.
       if (isToStay && this.accountOf(taskId) !== accountId) return 'tooLate';
       return this.attempt(taskId, accountId, request, false);
     });
@@ -96,10 +95,7 @@ class ConversationMoves {
     }
     if (conversation.home.id === accountId) return 'there';
     const own = ownAfter(task, to.id);
-    this.leaving.set(taskId, conversation.home.id);
-    const outcome = await taskSessionService
-      .moveConversation(taskId, to, own, isWanted)
-      .finally(() => this.leaving.delete(taskId));
+    const outcome = await taskSessionService.moveConversation(taskId, to, own, isWanted);
     if (outcome === 'calledOff' || (outcome === 'busy' && !isWanted())) return 'calledOff';
     if (outcome === 'busy') {
       this.wait(taskId, accountId, request);

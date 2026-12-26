@@ -1,9 +1,10 @@
 // Not Electron's `fs`, as in keptScratch.ts: a tool result can be an `.asar`.
 import * as fs from 'original-fs';
+import * as os from 'os';
 import * as path from 'path';
 import { joinNames } from '@shared/accounts';
 import { caught } from '@shared/caught';
-import { pathIn } from '@shared/paths';
+import { pathIn, tildePath } from '@shared/paths';
 import type { StoredTask } from '@shared/types';
 import { databaseService } from '@main/db';
 import {
@@ -216,27 +217,31 @@ const accountHolding = (transcript: string): string | undefined => {
 /**
  * End the task's last move: delete the spare. Never the only copy, nor one in
  * the account the conversation is in, nor one with more in it than that
- * (`isHeldBy`): then both stay, and the person is told. Never throws: one that
- * can't be deleted now stays on record for the next start.
+ * (`isHeldBy`): then both stay, and the person is told, once. That one is only
+ * looked at `again` for another move. Never throws: one that can't be deleted
+ * now stays on record for the next start.
  */
-export async function dropSpare(taskId: string): Promise<void> {
+export async function dropSpare(taskId: string, { again = false } = {}): Promise<void> {
   const spare = databaseService.getSpareTranscript(taskId);
   const task = databaseService.getTask(taskId);
   if (spare === null || !task) return;
+  const isToldOf = databaseService.doesSpareStay(taskId);
+  if (isToldOf && !again) return;
   const home = homeOf(task);
   const kept = findConversation(home, sessionOf(spare));
   // It can't be told now, as with the disk away.
   if (kept.exists === 'unknown') return;
   try {
     if (kept.exists === 'yes' && pathIn(home.projectsDir(), spare) === null) {
-      if (await isHeldBy(spare, kept.file)) {
-        await removeTreeOnceFree(spare);
-        await removeTreeOnceFree(folderOf(spare));
-      } else {
+      if (!(await isHeldBy(spare, kept.file))) {
+        if (isToldOf) return;
+        databaseService.setSpareStays(taskId);
         tellTwoCopies(task, nameOf(home), accountHolding(spare));
+        return;
       }
+      await removeTreeOnceFree(spare);
+      await removeTreeOnceFree(folderOf(spare));
     }
-    // Off the record, a spare that stays is a file like any other: no move writes over it.
     databaseService.forgetSpareTranscript(taskId);
     // Read again without it.
     void tokenStatsService.recomputeForTask(taskId);
@@ -249,8 +254,15 @@ export async function dropSpare(taskId: string): Promise<void> {
 export function assertNoSpare(taskId: string): void {
   const spare = databaseService.getSpareTranscript(taskId);
   if (spare === null) return;
+  const account = accountHolding(spare);
+  if (databaseService.doesSpareStay(taskId)) {
+    throw new IpcError(
+      `The account ${account} holds a copy of this conversation with more in it, so Dash deletes neither and the conversation stays where it is. Nothing is lost. To move it, first put that copy away: ${tildePath(spare, os.homedir())}, and the folder of that name beside it.`,
+      'CONFLICT',
+    );
+  }
   throw new IpcError(
-    `Dash couldn't delete the copy of this conversation that its last move left in the folder of the account ${accountHolding(spare)}. The conversation stays where it is: try again once that folder can be changed.`,
+    `Dash couldn't delete the copy of this conversation that its last move left in the folder of the account ${account}. The conversation stays where it is: try again once that folder can be changed.`,
     'UNAVAILABLE',
   );
 }
@@ -259,7 +271,8 @@ function tellTwoCopies(task: StoredTask, kept: string | undefined, other: string
   toastRenderer({
     kind: 'warning',
     title: `${task.name} has two copies of its conversation`,
-    description: `It goes on on the account ${kept}. The copy on ${other} was written to after the move, so Dash deleted neither.`,
+    // Who wrote there can't be told: a session, or a start that Claude Code then refused.
+    description: `It goes on on the account ${kept}. The copy on ${other} has something in it that this one hasn't, so Dash deleted neither.`,
     key: `two-copies:${task.id}`,
     lasting: true,
   });
@@ -291,7 +304,7 @@ export async function assertEnded(
   try {
     for (const ms of ENDING_LOOKS_MS) {
       await new Promise((resolve) => setTimeout(resolve, ms));
-      if (!(await supervisorService.isSessionRunning(home, session))) return;
+      if (!(await supervisorService.findRunning(home, session))) return;
     }
   } catch (err) {
     cause = err;
@@ -301,4 +314,25 @@ export async function assertEnded(
     'UNAVAILABLE',
     { cause },
   );
+}
+
+/** Between two looks for a session just asked for: its row may trail its start. */
+const STARTING_LOOKS_MS = [0, 400, 800];
+
+/** The job that runs `sessionId` in `home`, though its start named none; `unknown` where the listing can't say. */
+export async function runningJob(
+  home: ClaudeHome,
+  sessionId: string,
+): Promise<{ jobId: string } | 'none' | 'unknown'> {
+  try {
+    for (const ms of STARTING_LOOKS_MS) {
+      await new Promise((resolve) => setTimeout(resolve, ms));
+      const row = await supervisorService.findRunning(home, { sessionId, jobId: null });
+      if (row) return row.id ? { jobId: row.id } : 'unknown';
+    }
+    return 'none';
+  } catch (err) {
+    caught('conversationMove.runningJob', err);
+    return 'unknown';
+  }
 }

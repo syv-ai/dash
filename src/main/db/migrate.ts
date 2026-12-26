@@ -348,6 +348,8 @@ export function runMigrations(
   addColumn('tasks', 'session_home', `TEXT NOT NULL DEFAULT 'default'`);
   // The copy of its transcript a move to another account has yet to delete (schema.ts).
   addColumn('tasks', 'spare_transcript', 'TEXT');
+  // Whether it is to stay, as it has more in it.
+  addColumn('tasks', 'spare_stays', 'INTEGER NOT NULL DEFAULT 0');
   // Whether the person has Remote Control on for the task (schema.ts).
   addColumn('tasks', 'remote_control', 'TEXT');
   // A protected task: agents (dashctl) can't archive or delete it.

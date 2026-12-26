@@ -127,14 +127,18 @@ describe('runMigrations: accounts', () => {
     ).run();
     db.exec(
       `ALTER TABLE tasks DROP COLUMN session_home; ALTER TABLE tasks DROP COLUMN spare_transcript;
+       ALTER TABLE tasks DROP COLUMN spare_stays;
        DROP TABLE accounts`,
     );
 
     runMigrations({ hasGit: () => false }, db);
-    expect(db.prepare(`SELECT job_id, session_home, spare_transcript FROM tasks`).get()).toEqual({
+    expect(
+      db.prepare(`SELECT job_id, session_home, spare_transcript, spare_stays FROM tasks`).get(),
+    ).toEqual({
       job_id: 'j',
       session_home: 'default',
       spare_transcript: null,
+      spare_stays: 0,
     });
     db.prepare(`UPDATE accounts SET name = 'Me'`).run();
     runMigrations({ hasGit: () => false }, db);

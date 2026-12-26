@@ -17,7 +17,7 @@ import { moveConversation } from '../moveConversation';
 const task = (id: string, parentTaskId: string | null = null) =>
   ({ id, projectId: 'p1', name: `task ${id}`, parentTaskId, archivedAt: null }) as Task;
 const TASK = task('t1');
-const asked = { taskId: 't1', accountId: 'work' };
+const asked = { taskId: 't1', accountId: 'work', from: 'default' };
 
 let reading: PlacedReading;
 const main = vi.fn();

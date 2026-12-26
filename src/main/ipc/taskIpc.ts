@@ -47,8 +47,8 @@ export function registerTaskIpc(): void {
     // When each task's conversation last changed: its transcript's mtime.
     'task:lastActive': (_event, ids) =>
       sessionsLastActiveMs(ids.flatMap((id) => databaseService.getTask(id) ?? [])),
-    'task:moveConversation': (_event, { taskId, accountId }) =>
-      conversationMoves.move(knownTask(taskId).id, accountId),
+    'task:moveConversation': (_event, { taskId, accountId, from }) =>
+      conversationMoves.move(knownTask(taskId).id, accountId, from),
     // Read at the moment of copying: the socket changes whenever the session restarts.
     'task:messageAddresses': (_event, id) => messageAddresses(liveSessions()(knownTask(id))),
     'task:orchestrator': () => {

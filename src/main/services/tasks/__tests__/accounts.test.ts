@@ -788,7 +788,9 @@ describe("moving a task's conversation to another account", () => {
   const eventually = (check: () => unknown) => vi.waitFor(check, { timeout: 10_000 });
   /** What Claude Code keeps of a conversation, whose account it is among it. */
   const SAID = '{"type":"session-owner","account":"a"}\n{"type":"user"}\n';
-  const move = (id: string, to = work.id) => conversationMoves.move(id, to);
+  /** `from`: the account the person saw it on as they asked. */
+  const move = (id: string, to = work.id, from = isIn(id) ?? 'default') =>
+    conversationMoves.move(id, to, from);
   /** Everything an account's folder has of the task's session. */
   const filesIn = (dir: string, id: string): string[] => {
     const { sessionId } = db.getTask(id)!;
@@ -1015,6 +1017,106 @@ describe("moving a task's conversation to another account", () => {
     });
   });
 
+  describe('refused by a start that names no job', () => {
+    /** What its session is there by then: the connection to its supervisor broke. */
+    const breaksOff = (then: (dir: string, args: string[]) => void = () => {}) => {
+      m.claude = async (dir, args, cwd) => {
+        then(dir, args);
+        const said = await claude(dir, args, cwd);
+        if (args[0] === '--bg' && dir === work.dir) throw new Error('socket hang up');
+        return said;
+      };
+    };
+
+    it('stays with the session that runs there all the same, as its job', async () => {
+      const { id, sessionId } = await written();
+      breaksOff();
+      expect(await move(id)).toEqual({ outcome: 'there', on: work.id });
+      expectIn(id, work.id);
+      const jobId = sessionId.slice(0, 8);
+      expect(db.getTask(id)).toMatchObject({ jobId, sessionId });
+      await taskSessionService.start(id);
+      expect(started).toHaveLength(2);
+      expect(toasts()).toEqual([]);
+    });
+
+    it('sees one that the listing shows a moment later', async () => {
+      const { id } = await written();
+      let brokeAt = 0;
+      m.claude = async (dir, args, cwd) => {
+        const said = await claude(dir, args, cwd);
+        if (dir !== work.dir) return said;
+        if (args[0] === '--bg') {
+          brokeAt = Date.now();
+          throw new Error('socket hang up');
+        }
+        return args[0] === 'agents' && Date.now() - brokeAt < 250 ? '[]' : said;
+      };
+      await move(id);
+      expectIn(id, work.id);
+    });
+
+    it('stays there while the listing cannot say', async () => {
+      const { id, sessionId } = await written();
+      let isAway = false;
+      breaksOff((dir, args) => {
+        isAway ||= args[0] === '--bg' && dir === work.dir;
+        if (isAway && dir === work.dir && args[0] === 'agents') throw new Error('no listing');
+      });
+      await move(id);
+      expectIn(id, work.id);
+      expect(toasts()).toContainEqual(expect.objectContaining({ title: "a didn't restart" }));
+      m.claude = claude;
+      await taskSessionService.start(id);
+      expect(lastStart()).toEqual({ dir: work.dir, resumed: sessionId });
+    });
+  });
+
+  describe('refused by a start that wrote to it first', () => {
+    const MODE = '{"type":"mode"}\n';
+    const refused = async () => {
+      const { id } = await written();
+      const [kept, spare] = [transcriptAt(own(), id), transcriptAt(work.dir, id)];
+      m.claude = (dir, args, cwd) => {
+        if (args[0] === '--bg' && dir === work.dir) {
+          fs.appendFileSync(spare, MODE);
+          throw new Error('started with another account');
+        }
+        return claude(dir, args, cwd);
+      };
+      await expect(move(id)).rejects.toThrow(/started with another account/);
+      m.claude = claude;
+      return { id, kept, spare };
+    };
+
+    it('says where more of it is, once, and why a retry goes no further', async () => {
+      const { id, kept, spare } = await refused();
+      await taskSessionService.start(id);
+      const said = toasts().filter(({ title }) => /two copies/.test(title));
+      expect(said).toHaveLength(1);
+      expect(said[0]!.description).toMatch(/Default.*Work/);
+      expect(said[0]!.description).not.toMatch(/after the move/);
+      const again = await move(id).catch((err: Error) => err.message);
+      expect(again).toMatch(/account Work holds a copy .* more in it.*nothing is lost/is);
+      expect(again).toContain(path.basename(spare));
+      expect([kept, spare].map((file) => fs.readFileSync(file, 'utf8'))).toEqual([
+        SAID,
+        SAID + MODE,
+      ]);
+      expect(isIn(id)).toBe('default');
+    });
+
+    it.each([
+      ['the conversation has all of it by then', (kept: string) => fs.appendFileSync(kept, MODE)],
+      ['the person has deleted it', (_: string, spare: string) => fs.rmSync(spare)],
+    ])('moves on a retry once %s', async (_, arrange) => {
+      const { id, kept, spare } = await refused();
+      arrange(kept, spare);
+      await move(id);
+      expectIn(id, work.id);
+    });
+  });
+
   describe('whose old copy has gone on by itself', () => {
     const afterCrash = async () => {
       const { id, sessionId } = await written();
@@ -1041,7 +1143,8 @@ describe("moving a task's conversation to another account", () => {
       const said = toasts().filter(({ title }) => /two copies/.test(title));
       expect(said).toHaveLength(1);
       expect(said[0]!.description).toMatch(/Work.*Default/);
-      await expect(move(id, 'default')).rejects.toThrow(/already has files/);
+      const refusal = await move(id, 'default').catch((err: Error) => err.message);
+      expect(refusal).toMatch(/account Default holds a copy .* more in it.*nothing is lost/is);
     });
 
     it('deletes it where only the kept one went on', async () => {
@@ -1134,12 +1237,25 @@ describe("moving a task's conversation to another account", () => {
       const { open, held } = holdAt(work.dir, '--bg');
       const moving = move(id);
       await held();
-      const stay = move(id, 'default');
+      const stay = move(id, 'default', 'default');
       open();
       expect(await moving).toEqual({ outcome: 'there', on: work.id });
       expect(await stay).toEqual({ outcome: 'tooLate', on: work.id });
       expectIn(id, work.id);
       expect(started).toHaveLength(2);
+    });
+
+    it('goes back after it where the person, who saw it there by then, asked for that', async () => {
+      const { id, sessionId } = await written();
+      const { open, held } = holdAt(work.dir, '--bg');
+      const moving = move(id);
+      await held();
+      const back = move(id, 'default', work.id);
+      open();
+      expect(await moving).toMatchObject({ outcome: 'there' });
+      expect(await back).toEqual({ outcome: 'there', on: 'default' });
+      expect(lastStart()).toEqual({ dir: own(), resumed: sessionId });
+      expectIn(id, 'default');
     });
 
     it('does not begin to wait for a turn after that', async () => {

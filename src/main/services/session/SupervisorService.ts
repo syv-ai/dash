@@ -680,15 +680,15 @@ class SupervisorServiceImpl extends EventEmitter implements SupervisorHost {
   }
 
   /**
-   * Whether `sessionId`, or the job `jobId`, has a process in `home`, by a listing
-   * made now. Rejects when the home can't be listed: `find` can't tell that from none.
+   * The row of `sessionId`, or of the job `jobId`, that has a process in `home`, by a
+   * listing made now. Rejects when the home can't be listed: `find` can't tell that from none.
    */
-  async isSessionRunning(
+  async findRunning(
     home: ClaudeHome,
     { sessionId, jobId }: { sessionId: string | null; jobId: string | null },
-  ): Promise<boolean> {
+  ): Promise<SupervisorSession | undefined> {
     const rows = await this.of(home).listAll();
-    return rows.some(
+    return rows.find(
       (row) =>
         isJobRunning(row) &&
         ((jobId !== null && row.id === jobId) ||

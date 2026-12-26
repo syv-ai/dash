@@ -67,11 +67,18 @@ export const taskContract = {
   /**
    * Move a task's conversation to another account and go on with it there: the
    * person's own choice for that one task, which they have confirmed. A failure
-   * of one that waited for a turn's end is main's to tell. Asked for the account
-   * it is on, a move that waits or has begun is called off, if there is time.
+   * of one that waited for a turn's end is main's to tell. `from` is the
+   * account they saw it on: asked for that one, a move that waits or has begun
+   * is called off, if there is time.
    */
   'task:moveConversation': invoke(
-    [z.object({ taskId: z.string().min(1), accountId: z.string().min(1) })],
+    [
+      z.object({
+        taskId: z.string().min(1),
+        accountId: z.string().min(1),
+        from: z.string().min(1),
+      }),
+    ],
     returns<MoveAnswer>(),
   ),
   /** Where SendMessage reaches the task's live session; null when it is not running. */

@@ -84,6 +84,8 @@ export const tasks = sqliteTable(
     // conversation, so a move cut short anywhere is ended by deleting this one.
     // Left out of StoredTask: only the move reads it (getSpareTranscript).
     spareTranscript: text('spare_transcript'),
+    // That copy has something in it the conversation hasn't, so it stays; the person has been told.
+    spareStays: integer('spare_stays', { mode: 'boolean' }).notNull().default(false),
     // The generation of the task's settings file its job last started on
     // (TASK_SETTINGS_GENERATION): a job on an older one hasn't read what the
     // file holds now, its hooks among it.
