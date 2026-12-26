@@ -35,7 +35,12 @@ export {
   ContextMenuContent,
   ContextMenuItem,
   ContextMenuItems,
+  ContextMenuRadioGroup,
+  ContextMenuRadioItem,
   ContextMenuSeparator,
+  ContextMenuSub,
+  ContextMenuSubContent,
+  ContextMenuSubTrigger,
   ContextMenuTrigger,
 } from './context-menu';
 export type { ContextMenuEntry } from './context-menu';
@@ -50,6 +55,9 @@ export {
   DropdownMenuRadioItem,
   DropdownMenuSeparator,
   DropdownMenuShortcut,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from './dropdown-menu';
 export { EmptyState } from './empty';

@@ -1,4 +1,4 @@
-export { chooseAccount, placedAccount, removeAccount } from './accountChoice';
+export { chooseAccount, countTasksByAccount, placedAccount, removeAccount } from './accountChoice';
 export { conversationMoves } from './ConversationMoves';
 export { focusTaskInWindow, openPrInWindow, showInWindow } from './focusTask';
 export { ensureOrchestratorTask } from './orchestratorTask';

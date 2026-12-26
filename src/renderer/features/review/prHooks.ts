@@ -46,6 +46,12 @@ export function useBranchPrs(taskId: string | null): BranchPrs | undefined {
   return useResource(branchPrs, taskId).data;
 }
 
+/** Whether the task's first PR lookup is still out; one that failed is not. */
+export function useBranchPrsPending(taskId: string): boolean {
+  const { status } = useResource(branchPrs, taskId);
+  return status === 'idle' || status === 'loading';
+}
+
 /** A PR's review in a checkout, as last fetched; null until it has been. */
 export function usePrReview(target: PrTarget | null): PrReview | null {
   return useResource(prReviews, target).data ?? null;

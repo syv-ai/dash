@@ -4,7 +4,7 @@ import { SETTINGS_TABS, type SettingsTab } from './tabs';
 
 /** What else a page is looked for as. */
 const KEYWORDS: Partial<Record<SettingsTab, readonly string[]>> = {
-  'claude-code': ['accounts'],
+  accounts: ['sign in', 'limit circles'],
   usage: ['rate limits', 'accounts'],
 };
 

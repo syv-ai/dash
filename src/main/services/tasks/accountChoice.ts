@@ -159,6 +159,20 @@ export function removeAccount(id: string): void {
   accountsService.remove(id);
 }
 
+/** How many open tasks, the orchestrator's too but no archived project's, are on each account, by its id. */
+export function countTasksByAccount(): Record<string, number> {
+  const counts: Record<string, number> = {};
+  for (const project of databaseService.getAllProjects()) {
+    if (project.archivedAt) continue;
+    for (const task of databaseService.getTasks(project.id)) {
+      if (task.archivedAt) continue;
+      const { id } = homeOf(task);
+      counts[id] = (counts[id] ?? 0) + 1;
+    }
+  }
+  return counts;
+}
+
 /** Every project's tasks, archived ones too. */
 const allTasks = (): StoredTask[] =>
   databaseService.getAllProjects().flatMap(({ id }) => databaseService.getTasks(id));

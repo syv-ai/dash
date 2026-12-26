@@ -21,6 +21,7 @@ import {
   SettingRow,
   SwitchField,
 } from '@renderer/ui/blocks';
+import { accountName } from '@shared/accounts';
 import { caught, caughtAs } from '@shared/caught';
 import type { BranchInfo } from '@shared/git';
 import type { CreateTaskOptions, LinkedItem, Task } from '@shared/types';
@@ -42,7 +43,7 @@ import { MainBranchNote } from './MainBranchNote';
 import { queryAdoWorkItems, queryGithubIssues } from './actions';
 import { BranchPrPicker } from './BranchPrPicker';
 import { findBranchHolder, describeBranchHolder } from './branchHolder';
-import { useAccounts } from '@renderer/state/accounts';
+import { levelReading, useAccounts } from '@renderer/state/accounts';
 import { useProjects } from '@renderer/state/projects';
 import { useSlashCommands } from './useSlashCommands';
 import { sharedFolderWarning } from './sharedFolder';
@@ -52,11 +53,11 @@ import { addDirProblem, normalizeAddDirs } from '@shared/addDirs';
 import { AddDirsField } from './AddDirsField';
 import { EffortPicker } from './EffortPicker';
 import { AgentPicker } from './AgentPicker';
-import { AccountField, useAccountLevel } from './AccountField';
+import { AccountChoice } from './AccountChoice';
 import { MainTaskPicker } from './MainTaskPicker';
 import { selectMainTaskChoices } from './mainTaskChoices';
 import { toast, useResource } from '@renderer/platform';
-import { branchList, useBypassAvailability } from './resources';
+import { branchList, newTaskAccount, useBypassAvailability } from './resources';
 import { readPick, shownDefault, withPrBranches } from './branchChoice';
 import { usePrPick } from './prPick';
 import { plural, errorText } from '@renderer/lib';
@@ -201,18 +202,24 @@ function TaskModalBody({
   const mainContext = useRuntime((s) => (mainTask ? s.contextUsage[mainTask.id] : undefined));
   const extraArgsOk = validateExtraArgs(extraArgs).ok;
   const addDirsOk = addDirs.every((d) => !addDirProblem(d));
-  const accountLevel = useAccountLevel(
-    projectId
-      ? { scope: 'newTask', projectId, mainTaskId: mainTask?.id ?? null }
-      : { scope: 'app' },
-  );
-  // One removed while the dialog is open is no choice any more; undefined with one account.
   const accounts = useAccounts((s) => s.accounts);
+  const hasAccountChoice = accounts.length > 1;
+  // Another main task's reading replaces the last one's in place, so the cards
+  // don't blink: until it is in, the last place's stands in, only to be shown.
+  const inheritedRead = useResource(
+    levelReading,
+    hasAccountChoice ? newTaskAccount(projectId, mainTask?.id) : null,
+    { keepPrevious: true },
+  );
+  const inheritedAccount = inheritedRead.data?.inherited;
+  // One removed while the dialog is open is no choice any more; undefined with one account.
   const ownAccount = accounts.find((a) => a.id === form.account)?.id ?? null;
-  const account = ownAccount ?? accountLevel?.inherited.value;
+  const account = ownAccount ?? inheritedAccount?.value;
+  const accountOnShow = hasAccountChoice ? accounts.find((a) => a.id === account) : undefined;
   // Claude Code finds a conversation only in the account it is in.
   const mainAccount = accounts.find((a) => a.id === mainTask?.sessionHome);
-  const copyElsewhere = !!account && !!mainAccount && mainAccount.id !== account;
+  const knownAccount = ownAccount ?? (inheritedRead.placeholder ? undefined : account);
+  const copyElsewhere = !!knownAccount && !!mainAccount && mainAccount.id !== knownAccount;
   // The project's folder decides it for a task not made yet: a worktree reads
   // the same project files, and its local file sits at this root.
   const bypass = useBypassAvailability({ projectPath, account });
@@ -409,6 +416,14 @@ function TaskModalBody({
         closeDisabled={isCreating}
       />
       <DialogBody>
+        {hasAccountChoice && (
+          <AccountChoice
+            accounts={accounts}
+            value={account}
+            inherited={inheritedAccount}
+            onPick={setter('account')}
+          />
+        )}
         <div className="grid grid-cols-2 items-start gap-x-6">
           {/* ── Left: where and how the task runs ── */}
           <div className="grid min-w-0 gap-5">
@@ -584,7 +599,7 @@ function TaskModalBody({
                   hint={`The task starts knowing what ${mainTask.name} knows, its context as full${mainContext ? ` (${Math.round(mainContext.percentage)}% now)` : ''}. The two go on apart.`}
                   helperText={
                     copyElsewhere
-                      ? `Only on ${mainAccount.name}, the account that conversation is on.`
+                      ? `Only on ${accountName(mainAccount)}, the account that conversation is on.`
                       : undefined
                   }
                   disabled={copyElsewhere}
@@ -592,13 +607,6 @@ function TaskModalBody({
                   onCheckedChange={setter('copyConversation')}
                 />
               )}
-              <AccountField
-                width="sm"
-                level={accountLevel}
-                own={ownAccount}
-                hint="The Claude account its session runs on. Once it has a conversation, it stays on that account."
-                onPick={setter('account')}
-              />
               <PermissionModePicker
                 width="sm"
                 value={permissionMode}
@@ -721,7 +729,11 @@ function TaskModalBody({
         </Button>
         <Button type="submit" disabled={!canSubmit}>
           {isCreating && <Loader2 size={14} strokeWidth={1.8} className="animate-spin" />}
-          {isCreating ? 'Creating…' : 'Create task'}
+          {isCreating
+            ? 'Creating…'
+            : accountOnShow
+              ? `Create task on ${accountName(accountOnShow)}`
+              : 'Create task'}
         </Button>
       </DialogFooter>
     </Form>

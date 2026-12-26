@@ -45,7 +45,7 @@ describe('the match', () => {
         .filter((row) => matchKeywords(row.id, text, row.keywords))
         .map((row) => row.label);
     expect(found('>limits')).toEqual(['Settings: Usage']);
-    expect(found('>accounts')).toEqual(['Settings: Claude', 'Settings: Usage']);
+    expect(found('>accounts')).toEqual(['Settings: Accounts', 'Settings: Usage']);
   });
 
   it('plain text still finds a task by its project name', () => {
