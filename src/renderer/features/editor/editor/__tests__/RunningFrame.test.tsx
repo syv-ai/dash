@@ -6,6 +6,7 @@ import { RunningFrame } from '../RunningFrame';
 
 /** What main was asked to serve, each page `dash-page://<its place>/`, and to drop. */
 let served: string[];
+let versions: string[];
 let dropped: string[];
 /** Main's answers still held back, when a test holds them. */
 let held: Array<() => void> | null;
@@ -13,10 +14,12 @@ let held: Array<() => void> | null;
 beforeEach(() => {
   vi.useFakeTimers();
   served = [];
+  versions = [];
   dropped = [];
   held = null;
   window.electronAPI = makeElectronApiMock({
-    'editor:servePage': ({ html }: { html: string }) => {
+    'editor:servePage': ({ html, version }: { html: string; version: string }) => {
+      versions.push(version);
       const address = `dash-page://${served.push(html)}/`;
       return new Promise((done) => {
         const answer = () => done({ success: true, data: { address } });
@@ -33,11 +36,11 @@ const shows = () => screen.queryByTitle('HTML preview')?.getAttribute('src') ?? 
 const pass = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
 
 it('loads a page again once its text has settled, not at each key', async () => {
-  const { rerender, unmount } = render(<RunningFrame html="a" />);
+  const { rerender, unmount } = render(<RunningFrame version="v" html="a" />);
   await pass(0);
   expect(shows()).toBe('dash-page://1/');
   for (const html of ['ab', 'abc', 'abcd']) {
-    rerender(<RunningFrame html={html} />);
+    rerender(<RunningFrame version="v" html={html} />);
     await pass(200);
   }
   expect(served).toEqual(['a']);
@@ -51,7 +54,7 @@ it('loads a page again once its text has settled, not at each key', async () => 
 });
 
 it('ends the page with the frame', async () => {
-  const { unmount } = render(<RunningFrame html="a" />);
+  const { unmount } = render(<RunningFrame version="v" html="a" />);
   await pass(0);
   unmount();
   await pass(0);
@@ -60,9 +63,24 @@ it('ends the page with the frame', async () => {
 
 it('ends a page main served after the frame had gone', async () => {
   held = [];
-  const { unmount } = render(<RunningFrame html="a" />);
+  const { unmount } = render(<RunningFrame version="v" html="a" />);
   unmount();
   held.forEach((answer) => answer());
   await pass(0);
   expect(dropped).toEqual(['dash-page://1/']);
+});
+
+it('serves two files with one text each on its own, under its own name', async () => {
+  const { container, unmount } = render(
+    <>
+      <RunningFrame version="mine" html="same" />
+      <RunningFrame version="theirs" html="same" />
+    </>,
+  );
+  await pass(0);
+  const shown = [...container.querySelectorAll('iframe')].map((frame) => frame.getAttribute('src'));
+  expect(shown).toEqual(['dash-page://1/', 'dash-page://2/']);
+  expect(versions).toEqual(['mine', 'theirs']);
+  unmount();
+  await pass(0);
 });

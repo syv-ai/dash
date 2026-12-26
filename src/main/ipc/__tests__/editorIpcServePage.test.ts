@@ -17,7 +17,10 @@ const handlers = new Map<string, (event: unknown, args: unknown) => unknown>([
 let nextId = 1;
 const windowPage = () => Object.assign(new EventEmitter(), { id: nextId++ });
 const serve = async (sender: EventEmitter) => {
-  const answer = await handlers.get('editor:servePage')!({ sender }, { html: '<p>hi</p>' });
+  const answer = await handlers.get('editor:servePage')!(
+    { sender },
+    { html: '<p>hi</p>', version: 'a' },
+  );
   return (answer as { data: { address: string } }).data.address;
 };
 const served = (address: string) => htmlPages.respond(address).status === 200;

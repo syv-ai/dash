@@ -1,6 +1,6 @@
 import { useMemo, useReducer } from 'react';
 import { roleColor } from '../monacoTheme';
-import { askToRunScripts, hasScripts, useMayRunScripts } from './htmlScripts';
+import { askToRunScripts, useScriptState, type FileVersion } from './htmlScripts';
 import {
   previewDocument,
   previewImageSources,
@@ -9,9 +9,9 @@ import {
   type PreviewPalette,
 } from './previewDocument';
 import { RunningFrame } from './RunningFrame';
+import { hasScripts } from './scriptsIn';
 import { mountedWith, srcdocNavigation, stallDeadline } from './srcdocNavigation';
 import { usePreviewImages } from './usePreviewImages';
-import { absolutePath } from '@renderer/features/files';
 import { clock, usePassed } from '@renderer/platform';
 import { Banner, sheetSurface } from '@renderer/ui/blocks';
 import { useMeasure } from '@renderer/ui/hooks';
@@ -25,9 +25,11 @@ interface PreviewFrameProps {
   filePath: string;
   /** The file's text (the live buffer, so unsaved edits show). */
   text: string;
-  /** `text` is this file's: while a tab step loads the file, the editor still holds the last one's,
-   *  which must not run on this one's permission. */
-  textIsFiles: boolean;
+  /** The version of the file shown, which is what may run its scripts. */
+  version: FileVersion;
+  /** `text` is this version's: while a tab step or another view loads it, the editor still holds
+   *  the last one's, which must not run on this one's permission. */
+  textIsVersions: boolean;
   isDark: boolean;
   /** The editor's background, which the Markdown page takes. */
   background: string | undefined;
@@ -69,18 +71,18 @@ export function PreviewFrame({
   cwd,
   filePath,
   text,
-  textIsFiles,
+  version,
+  textIsVersions,
   isDark,
   background,
 }: PreviewFrameProps) {
   const images = usePreviewImages(cwd, filePath, kind, text);
-  const file = absolutePath(cwd, filePath);
-  const mayRun = useMayRunScripts(file);
+  const scripts = useScriptState(version);
   const scripted = useMemo(
-    () => kind === 'html' && textIsFiles && hasScripts(text),
-    [kind, textIsFiles, text],
+    () => kind === 'html' && textIsVersions && hasScripts(text),
+    [kind, textIsVersions, text],
   );
-  const running = scripted && mayRun;
+  const running = scripted && scripts.state === 'on';
   const doc = useMemo(() => {
     if (!running) return previewDocument(kind, text, palette(isDark, background), images);
     const reading = previewImageSources(kind, text).some((src) => images(src)?.kind === 'pending');
@@ -92,18 +94,25 @@ export function PreviewFrame({
   const shown = !!size && size.width > 0 && size.height > 0;
   return (
     <div className={cn('flex h-full w-full flex-col', sheetSurface)}>
-      {scripted && !mayRun && (
+      {scripted && !running && (
         <Banner
           className="m-2 shrink-0"
-          actions={[{ label: 'Run scripts…', onAction: () => void askToRunScripts(file) }]}
+          actions={[
+            {
+              label: scripts.asks ? 'Run scripts…' : 'Run scripts',
+              onAction: () => void askToRunScripts(version),
+            },
+          ]}
         >
-          Scripts are off in this file.
+          {scripts.state === 'stopped'
+            ? 'Scripts were stopped: Dash didn’t answer while this file ran them.'
+            : 'Scripts are off in this file.'}
         </Banner>
       )}
       <div ref={box} className="min-h-0 w-full flex-1">
         {shown &&
           (running ? (
-            <RunningFrame key={file} html={doc} />
+            <RunningFrame key={scripts.key} version={scripts.key} html={doc} />
           ) : (
             <SrcdocFrame kind={kind} doc={doc ?? ''} />
           ))}

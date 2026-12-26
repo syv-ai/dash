@@ -56,7 +56,7 @@ export function IdeTab() {
         />
         <SwitchField
           label="Run scripts in HTML files"
-          hint="An HTML file's preview runs its scripts without asking. The page can't reach Dash, your files or the network, and its links don't open."
+          hint="An HTML file's preview runs its scripts without asking. The page can't reach Dash or your files, it can't connect to the network, and its links don't open."
           checked={runHtmlScripts}
           onCheckedChange={setRunHtmlScripts}
         />

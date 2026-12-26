@@ -1,7 +1,15 @@
 import { create } from 'zustand';
 import { createWatch, ipc, request } from '@renderer/platform';
 
-/** The address main serves each held document at, by the document. */
+/** An HTML document to serve, and the file version it is of. */
+interface Page {
+  version: string;
+  html: string;
+}
+
+export const pageId = ({ version, html }: Page) => JSON.stringify([version, html]);
+
+/** The address main serves each held page at, by its `pageId`. */
 export const useServedPages = create<{ addresses: ReadonlyMap<string, string> }>(() => ({
   addresses: new Map(),
 }));
@@ -14,13 +22,13 @@ const put = (change: (addresses: Map<string, string>) => void) =>
   });
 
 /** Has main serve an HTML document while a frame holds it (`HtmlPages`). */
-export const servedPages = createWatch<string>({
-  key: (html) => html,
-  start: async (html) => {
-    const { address } = await request('editor:servePage', { html });
-    put((addresses) => addresses.set(html, address));
+export const servedPages = createWatch<Page>({
+  key: pageId,
+  start: async (page) => {
+    const { address } = await request('editor:servePage', page);
+    put((addresses) => addresses.set(pageId(page), address));
     return () => {
-      put((addresses) => addresses.delete(html));
+      put((addresses) => addresses.delete(pageId(page)));
       ipc().send('editor:dropPage', { address });
     };
   },

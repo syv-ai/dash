@@ -56,8 +56,8 @@ export function registerEditorIpc(): void {
         ? listWorkingTree(args.cwd)
         : listCommitTree(args.cwd, args.source.hash),
     'editor:readImages': (_event, args) => readPreviewImages(args.cwd, args.paths),
-    'editor:servePage': (event, { html }) => {
-      const address = htmlPages.serve(html);
+    'editor:servePage': (event, { html, version }) => {
+      const address = htmlPages.serve(html, version);
       watchFor(event.sender, pageKey(address), () => () => htmlPages.drop(address));
       return { address };
     },

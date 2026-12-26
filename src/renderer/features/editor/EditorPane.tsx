@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useState, useSyncExternalStore } from 'react';
 import { Loader2 } from 'lucide-react';
 import type { ITheme as XtermTheme } from '@xterm/xterm';
-import { readOnlyView, type EditorView } from './types';
+import { shownRevision, type EditorView } from './types';
 import type { GroupIndex, TabState } from './tabs/editorLayout';
 import type { EditorLayers, PaneSurface } from './paneLayers';
 import { useFileFade } from './editor/useFileFade';
@@ -151,10 +151,14 @@ export function EditorPane({
   const [binding] = useState(() => createPaneBinding(bound.extensions));
   const editor = useSignal(binding.controller.editor);
   // The widget's models: the working file's shared one in the live views.
-  const { attachedLoadId, working, file: attachedFile } = useSignal(binding.models.attached);
+  const attached = useSignal(binding.models.attached);
+  const { attachedLoadId, working } = attached;
 
   // Commit views, and a PR's head that isn't the live file, are read-only.
-  const isCommitView = readOnlyView(view);
+  const revision = shownRevision(view);
+  const isCommitView = revision !== null;
+  const version = useMemo(() => ({ file: absFile, revision }), [absFile, revision]);
+  const isAttached = attached.file === absFile && attached.revision === revision;
 
   // A plain file (outside the worktree) compares with the disk: once
   // saved, what was written is the original, so the saved edits stop showing
@@ -277,8 +281,7 @@ export function EditorPane({
           setPreviewing(on);
           // Here, not as the file shows: a dialog that opened as an agent showed the file, or gave
           // it a script, would take the keys of whoever is typing.
-          if (on && kind === 'html' && attachedFile === absFile)
-            offerScripts(absFile, binding.buffer.text.get());
+          if (on && kind === 'html' && isAttached) offerScripts(version, binding.buffer.text.get());
         }}
         commentCount={layer.commentCount}
         reviewActions={layer.headerActions}
@@ -377,7 +380,8 @@ export function EditorPane({
                 kind={kind}
                 cwd={cwd}
                 filePath={filePath}
-                textIsFiles={attachedFile === absFile}
+                version={version}
+                textIsVersions={isAttached}
                 isDark={isDark}
                 background={terminalTheme.background}
               />

@@ -38,6 +38,7 @@ const STATIC_EVENTS = [
   'devMemory:requestReport',
   'diffComments:changed',
   'drawerTabs:changed',
+  'editor:pagesStopped',
   'editor:treeChanged',
   'git:commitEvent',
   'git:statusChanged',

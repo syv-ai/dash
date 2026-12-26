@@ -12,11 +12,15 @@ const m = vi.hoisted(() => ({
   sent: [] as unknown[][],
   /** What the page's lifecycle did, in order: `<what>:<web contents id>`. */
   lifecycle: [] as string[],
+  followed: [] as unknown[],
 }));
 vi.mock('electron', async () => {
   const { EventEmitter } = await import('node:events');
   let nextId = 1;
   class FakeWindow extends EventEmitter {
+    constructor(readonly options: Electron.BrowserWindowConstructorOptions) {
+      super();
+    }
     webContents = Object.assign(new EventEmitter(), {
       id: nextId++,
       setWindowOpenHandler: vi.fn(),
@@ -49,6 +53,10 @@ vi.mock('@main/services/session', () => ({
     killByOwner: (page: { id: number }) => void m.lifecycle.push(`kill:${page.id}`),
     releasePage: (page: { id: number }) => void m.lifecycle.push(`release:${page.id}`),
   },
+}));
+vi.mock('@main/services/editor', async (original) => ({
+  ...(await original<typeof import('@main/services/editor')>()),
+  pageGuard: { follow: (page: unknown) => void m.followed.push(page) },
 }));
 vi.mock('../zoom', () => ({ applyZoom: () => {} }));
 
@@ -125,5 +133,24 @@ describe('a frame about to navigate', () => {
     expect(allowed('dash-page://two/', { parent: {} })).toBe(false);
     expect(allowed('dash-page://two/', null)).toBe(false);
     expect(allowed('dash-page://one/', { parent: {} })).toBe(true);
+  });
+});
+
+describe('what a preview’s page could do to the window', () => {
+  const win = () =>
+    createWindow(
+      createLinkOpener(linkOpenerDeps({ getTask: () => undefined })),
+    ) as unknown as BrowserWindow & { options: Electron.BrowserWindowConstructorOptions };
+
+  it('is closed: WebRTC past the proxy, and taking the focus unasked', () => {
+    const { webContents, options } = win();
+    expect(webContents.setWebRTCIPHandlingPolicy).toHaveBeenCalledWith('disable_non_proxied_udp');
+    expect(options.webPreferences!.enableBlinkFeatures).toBe('BlockingFocusWithoutUserActivation');
+  });
+
+  it('is watched for a flood, on every window', () => {
+    m.followed.length = 0;
+    const pages = [win(), win()].map(({ webContents }) => webContents);
+    expect(m.followed).toEqual(pages);
   });
 });

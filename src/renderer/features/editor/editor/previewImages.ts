@@ -67,9 +67,14 @@ export function resolveImageSrc(docPath: string, src: string): ImageSrc {
   return { kind: 'file', path: docRoot + parts.join('/') };
 }
 
-/** An `<img>` tag, or a whole script: an `<img>` in a script's strings is the script's to write. */
-const IMG_OR_SCRIPT = /<script\b[\s\S]*?<\/script\s*>|<img\b(?:"[^"]*"|'[^']*'|[^'">])*>/gi;
-const isScript = (match: string) => /^<script/i.test(match);
+/**
+ * An `<img>` tag, or a whole script: an `<img>` in a script's strings is the
+ * script's to write. Either matches unclosed too, the script to the end of the
+ * text and the tag up to where it can't go on: a match that failed there would
+ * be tried again from the next one, and so take time by the text's square.
+ */
+const IMG_OR_SCRIPT = /<script\b[\s\S]*?(?:<\/script\s*>|$)|<img\b(?:"[^"]*"|'[^']*'|[^'">])*>?/gi;
+const isImg = (match: string) => /^<img/i.test(match) && match.endsWith('>');
 const attrPattern = (name: string) =>
   new RegExp(`(\\s${name}\\s*=\\s*)("[^"]*"|'[^']*'|[^\\s"'>]+)`, 'i');
 const SRC = attrPattern('src');
@@ -101,7 +106,7 @@ function attrValue(tag: string, pattern: RegExp): string | null {
 export function imageSources(html: string): string[] {
   const out: string[] = [];
   for (const [tag] of html.matchAll(IMG_OR_SCRIPT)) {
-    const src = isScript(tag) ? null : attrValue(tag, SRC);
+    const src = isImg(tag) ? attrValue(tag, SRC) : null;
     if (src !== null) out.push(src);
   }
   return out;
@@ -111,7 +116,7 @@ export function imageSources(html: string): string[] {
  *  (linked for a remote one), or gone while pending. A `data:` src stays. */
 export function inlineImages(html: string, shown: (src: string) => ImageShown | null): string {
   return html.replace(IMG_OR_SCRIPT, (tag) => {
-    const src = isScript(tag) ? null : attrValue(tag, SRC);
+    const src = isImg(tag) ? attrValue(tag, SRC) : null;
     if (src === null) return tag;
     const image = shown(src);
     if (!image) return tag;

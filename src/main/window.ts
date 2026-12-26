@@ -1,5 +1,6 @@
 import { BrowserWindow, screen } from 'electron';
 import * as path from 'path';
+import { pageGuard } from '@main/services/editor';
 import { ptyRegistry } from '@main/services/session';
 import { telemetryService } from '@main/services/telemetry';
 import { wizardHost } from '@main/wizard';
@@ -89,6 +90,8 @@ export function createWindow(links: Pick<LinkOpener, 'fromWindow'>): BrowserWind
     const byWindow = initiator?.parent === null;
     if (!mayNavigate({ url, isMainFrame, from, byWindow })) event.preventDefault();
   });
+  // A preview's page that floods Dash is ended.
+  pageGuard.follow(page);
   // WebRTC only through the session's proxy, which leads nowhere (`pageLimits.ts`).
   page.setWebRTCIPHandlingPolicy('disable_non_proxied_udp');
 

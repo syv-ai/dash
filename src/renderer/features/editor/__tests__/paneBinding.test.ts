@@ -222,6 +222,7 @@ describe('a pane’s models', () => {
   it('shows a commit as two frozen revisions, with no working file to edit', () => {
     const pane = mountPane({ filePath: 'a.ts', view: COMMIT, state: loaded('a.ts') });
     expect(pane.widget.getModel()?.modified.uri.toString()).toBe('git:/w/a.ts?abc');
+    expect(pane.out.models.revision).toBe('abc');
     expect(pane.out.models.working).toBeNull();
   });
 

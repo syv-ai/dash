@@ -1,10 +1,11 @@
 // @vitest-environment happy-dom
 import { act, fireEvent, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { useSettings } from '@renderer/state/settings';
 import { commands, focus, paneCommands, TAB_CLOSE, TAB_NEXT } from '@renderer/state/keyboard';
-import { confirmQueue, type Teardown } from '@renderer/platform';
+import { bus, confirmQueue, type Teardown } from '@renderer/platform';
 import { editorCommands } from '../commands';
-import { forgetScripts } from '../editor/htmlScripts';
+import { followStoppedPages, forgetScripts } from '../editor/htmlScripts';
 import { useEditorTabs } from '../editorTabsStore';
 import { openTabAt } from '../openFileAt';
 import type { GroupIndex } from '../tabs/editorLayout';
@@ -278,7 +279,20 @@ describe('an HTML file with scripts', () => {
   afterEach(() => {
     confirmQueue.pending()?.close();
     forgetScripts();
+    useSettings.getState().setRunHtmlScripts(false);
+    vi.restoreAllMocks();
   });
+  beforeEach(() => {
+    // happy-dom lays nothing out, and a preview without a size makes no frame.
+    vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(800);
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(600);
+  });
+  const frame = () => document.querySelector('iframe')!;
+  const always = () => after(() => useSettings.getState().setRunHtmlScripts(true));
+  const yes = async () => {
+    await after(() => confirmQueue.pending()!.settle({ confirmed: true, checked: false }));
+    await after(() => confirmQueue.pending()!.close());
+  };
 
   it('asks as the person shows it rendered, once, and has a bar that asks again', async () => {
     await open('scripted.html');
@@ -307,5 +321,94 @@ describe('an HTML file with scripts', () => {
     await toggle();
     expect(rendered()).toBe(true);
     expect([asked(), bar()]).toEqual([null, null]);
+  });
+
+  it('once allowed runs in a frame of main’s, which may run scripts and nothing more', async () => {
+    await open('scripted.html');
+    await toggle();
+    expect(frame().getAttribute('sandbox')).toBe('allow-popups');
+    await yes();
+    expect(bar()).toBeNull();
+    expect(frame().getAttribute('src')).toBe('dash-page://1/');
+    expect(frame().getAttribute('sandbox')).toBe('allow-scripts');
+    expect(page.served).toHaveLength(1);
+  });
+
+  it('is not a Markdown file with a script, whatever the setting', async () => {
+    await always();
+    await open('scripted.md');
+    await toggle();
+    expect(rendered()).toBe(true);
+    expect([asked(), bar()]).toEqual([null, null]);
+    expect(frame().getAttribute('srcdoc')).toContain('go(');
+    expect(frame().getAttribute('sandbox')).toBe('allow-popups');
+    expect(page.served).toEqual([]);
+  });
+
+  it('never runs, or asks for, the text of the file before it while its own loads', async () => {
+    await open('scripted.html');
+    await toggle();
+    await yes();
+    await show('scripted2.html', true);
+    page.served.length = 0;
+    // The step lands on the allowed file while the pane still holds the other one's text.
+    act(() => tabs().activate('t1', 0, 'scripted.html'));
+    await settle();
+    expect(page.served.length).toBeGreaterThan(0);
+    for (const { html } of page.served) expect(html).toContain("go('scripted.html')");
+  });
+
+  it('is not asked about on the text of the file before it', async () => {
+    await open('scripted.html');
+    act(() => tabs().open('t1', 'a.html'));
+    fireEvent.click(screen.getByRole('button', { name: 'Show rendered preview' }));
+    expect(asked()).toBeNull();
+    await settle();
+    expect([asked(), bar()]).toEqual([null, null]);
+  });
+
+  it('allowed as the working file is asked about again as a commit has it', async () => {
+    await open('scripted.html');
+    await toggle();
+    await yes();
+    page.served.length = 0;
+    await after(() => editorWorkspace.selectView('t1', COMMIT));
+    await toggle();
+    expect(asked()).toContain('scripted.html');
+    expect(bar()).not.toBeNull();
+    expect(page.served).toEqual([]);
+  });
+
+  it('allowed in one commit never runs another’s text, still held while its own loads', async () => {
+    const other: EditorView = { kind: 'commit', hash: 'def' };
+    await after(() => editorWorkspace.selectView('t1', other));
+    await open('scripted.html');
+    await toggle();
+    await yes();
+    await after(() => editorWorkspace.selectView('t1', COMMIT));
+    page.served.length = 0;
+    // Shown rendered at once, before its own text is there.
+    act(() => editorWorkspace.selectView('t1', other));
+    fireEvent.click(screen.getByRole('button', { name: 'Show rendered preview' }));
+    await settle();
+    expect(page.served.length).toBeGreaterThan(0);
+    for (const { html } of page.served) expect(html).toContain("go('def')");
+  });
+
+  it('stopped by main says so in the bar, whose button runs it again', async () => {
+    const unfollow = followStoppedPages();
+    await always();
+    await open('scripted.html');
+    await toggle();
+    expect(frame().getAttribute('src')).toBe('dash-page://1/');
+
+    const versions = page.served.map(({ version }) => version);
+    await after(() => bus.emit('editor:pagesStopped', { versions }));
+    expect(screen.queryByText(/^Scripts were stopped/)).not.toBeNull();
+    expect(frame().getAttribute('src')).toBeNull();
+    await after(() => void fireEvent.click(screen.getByRole('button', { name: 'Run scripts' })));
+    expect(asked()).toBeNull();
+    expect(frame().getAttribute('src')).toBe('dash-page://2/');
+    unfollow();
   });
 });

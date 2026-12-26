@@ -2,8 +2,9 @@
 // person allows them, for the file or for all, off again by the setting. Once
 // they run, the page tries what it must not reach (Dash, storage, a local
 // server standing in for the network, WebRTC, notifications, the browser, the
-// focus), and one that loops for ever leaves Dash answering and ends with its
-// tab. The pages it writes into the open task are removed, the setting put back.
+// focus), one that loops for ever leaves Dash answering and ends with its tab,
+// and one that floods Dash without end is stopped, which the bar says. The
+// pages it writes into the open task are removed, the setting put back.
 
 import { createSocket } from 'node:dgram';
 import { rmSync, writeFileSync } from 'node:fs';
@@ -16,9 +17,20 @@ import { closeEditor } from './nav.mjs';
 
 const FILE = 'smoke-scripts.html';
 const LOOP_FILE = 'smoke-loop.html';
+const FLOOD_FILE = 'smoke-flood.html';
 const BAR = 'Scripts are off in this file.';
+const STOPPED_BAR = 'Scripts were stopped';
 /** Chromium ends a removed frame's hung process after about 10 s. */
 const LOOP_ENDS_MS = 25_000;
+/** From a flood's start: main stalls, the guard sees it, and main deals with what had queued up. */
+const FLOOD_ENDS_MS = 12_000;
+/** A flood the guard misses would hang the run with Dash, so the check ends it itself. */
+const FLOOD_GIVEN_UP_MS = 30_000;
+/**
+ * How long the preview may take to show its file's last change. It mostly takes
+ * under two seconds; a change once reached it after more than four.
+ */
+const FOLLOWS_MS = 30_000;
 
 const listening = (server, start) =>
   new Promise((resolve) => start(() => resolve(server.address().port)));
@@ -125,6 +137,14 @@ const pageOf = (version, ports) => `<!doctype html><title>smoke</title><input>
 
 const LOOP_PAGE = `<!doctype html><p>loops</p><script>setTimeout(() => { for (;;) {} }, 300);</script>`;
 
+/** Pages that give main no time for anything else, begun a moment after they load. */
+const FLOODS = {
+  console: `for (;;) console.log('x')`,
+  messages: `(function go() { for (let i = 0; i < 2000; i++) parent.postMessage(i, '*'); setTimeout(go); })()`,
+};
+const floodPage = (flood) =>
+  `<!doctype html><p>floods</p><script>setTimeout(() => { ${flood} }, 1500);</script>`;
+
 /** Shows `path` of task `id` rendered in its editor, as `dashctl show` does. */
 const showAsAgent = (id, path) =>
   window.__dashSmoke.useEditorTabs.getState().show(id, path, { lines: null, rendered: true });
@@ -135,8 +155,9 @@ const press = (label, scope = '') =>
     ?.click();
 
 /** What the preview shows: its bar, the dialog, and whether its page is served or static. */
-const state = (bar) => ({
+const state = (bar, stoppedBar) => ({
   bar: document.body.innerText.includes(bar),
+  stopped: document.body.innerText.includes(stoppedBar),
   dialog: document.querySelector('[role=alertdialog]')?.innerText ?? null,
   focus: document.activeElement?.innerText?.trim() ?? null,
   frame: document
@@ -159,7 +180,7 @@ const state = (bar) => ({
  */
 export async function htmlScriptChecks({ port, inPage, until, within, check }) {
   const said = (v) => JSON.stringify(v);
-  const now = () => inPage(state, BAR);
+  const now = () => inPage(state, BAR, STOPPED_BAR);
   /** Polls the preview until it has everything `want` names; its state then, or the last one seen. */
   const shows = async (want, ms = 15_000) => {
     const deadline = Date.now() + ms;
@@ -186,8 +207,8 @@ export async function htmlScriptChecks({ port, inPage, until, within, check }) {
       if (page) {
         const session = await openSocket(page.webSocketDebuggerUrl);
         try {
-          // A page that loads again as it is asked moves to another process, and the
-          // question is never answered.
+          // Asked again when no answer comes. This check failed once and passed when run
+          // again; why isn't known.
           const value = await Promise.race([evaluate(session, expression), sleep(3_000)]);
           if (value) return value;
         } catch {
@@ -214,6 +235,33 @@ export async function htmlScriptChecks({ port, inPage, until, within, check }) {
     }
   };
 
+  /** Shows a page that floods Dash, `run`s it, and checks that Dash stops it and answers again. */
+  const stopsFlood = async (kind, run) => {
+    writeFileSync(floodFile, floodPage(FLOODS[kind]));
+    const before = await processes();
+    await inPage(showAsAgent, task.id, FLOOD_FILE);
+    await sleep(500);
+    await run();
+    await expectShown({ frame: 'served', dialog: null }, `the page that floods the ${kind} runs`);
+    const begun = Date.now();
+    const pages = [...(await processes()).keys()].filter((id) => !before.has(id));
+    const giveUp = setTimeout(
+      () => pages.forEach((pid) => process.kill(pid, 'SIGKILL')),
+      FLOOD_GIVEN_UP_MS,
+    );
+    const { ok, seen } = await shows({ stopped: true, frame: 'static' }, FLOOD_GIVEN_UP_MS);
+    clearTimeout(giveUp);
+    const took = Date.now() - begun;
+    check(
+      ok && took < FLOOD_ENDS_MS,
+      `html scripts: a page that floods Dash by the ${kind} is stopped, and the bar says so (${said({ took, ...seen })})`,
+    );
+    const asked = Date.now();
+    await inPage(() => new Promise((done) => requestAnimationFrame(() => done(true))));
+    const answered = Date.now() - asked;
+    check(answered < 1_000, `html scripts: Dash answers again after the ${kind} (${answered} ms)`);
+  };
+
   const task = await inPage(() => {
     const { selectActiveTask, useProjects } = window.__dashSmoke;
     const { id, path } = selectActiveTask(useProjects.getState()) ?? {};
@@ -222,6 +270,7 @@ export async function htmlScriptChecks({ port, inPage, until, within, check }) {
   if (!check(task, 'html scripts: a task is open')) return;
   const file = join(task.path, FILE);
   const loopFile = join(task.path, LOOP_FILE);
+  const floodFile = join(task.path, FLOOD_FILE);
   const target = await startTarget();
   const allow = (always) =>
     inPage((on) => window.__dashSmoke.useSettings.getState().setRunHtmlScripts(on), always);
@@ -265,7 +314,7 @@ export async function htmlScriptChecks({ port, inPage, until, within, check }) {
       await sleep(150);
     }
     const text = "document.getElementById('out')?.textContent === 'version 4'";
-    const follows = await inServed(text);
+    const follows = await inServed(text, FOLLOWS_MS);
     const has = follows || (await inServed("document.getElementById('out')?.textContent", 1_000));
     check(follows, `html scripts: the page follows its file, once it has settled (${has})`);
 
@@ -300,11 +349,38 @@ export async function htmlScriptChecks({ port, inPage, until, within, check }) {
       !(await processes()).has(loop.id),
       'html scripts: the process of the page that looped ends',
     );
+
+    await allow(true);
+    await stopsFlood('console', () => {});
+    writeFileSync(floodFile, `${floodPage(FLOODS.console)}<p>changed</p>`);
+    await sleep(2_000);
+    await expectShown(
+      { stopped: true, frame: 'static' },
+      'a page that was stopped stays off as its file changes, the setting on',
+    );
+    await inPage(press, 'Run scripts');
+    await expectShown({ stopped: false, frame: 'served' }, 'its button runs it again, unasked');
+    await expectShown({ stopped: true, frame: 'static' }, 'and it is stopped again');
+    await allow(false);
+
+    await stopsFlood('messages', async () => {
+      await inPage(press, 'Run scripts…');
+      await expectShown(
+        { dialog: FLOOD_FILE },
+        'a page that was stopped asks before it runs again',
+      );
+      await inPage(press, 'Run scripts', '[role=alertdialog]');
+    });
+    await inPage(press, 'Run scripts…');
+    await expectShown({ dialog: FLOOD_FILE }, 'and the yes it had is gone');
+    await inPage(press, 'Not now', '[role=alertdialog]');
+    await expectShown({ dialog: null }, 'Not now closes it');
   } finally {
     target.close();
     await allow(false);
     rmSync(file, { force: true });
     rmSync(loopFile, { force: true });
+    rmSync(floodFile, { force: true });
   }
   // A shown file folds the list column: unfolded first, as a person would (links.mjs).
   await inPage(() => window.__dashSmoke.useListFold.getState().setListFolded(false));

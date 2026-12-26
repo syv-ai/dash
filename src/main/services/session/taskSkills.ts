@@ -109,7 +109,7 @@ EOF
 - Code and any other text file open as an ordinary tab the person can edit. \`--lines 42\` or \`--lines 10-20\` scrolls to those lines and highlights them.
 - Markdown and HTML open rendered. \`--source\` opens the source instead, as \`--lines\` does.
 - Showing the same file again reuses its tab and reads it again, and the tab follows the file while you write it. Another file takes the previous one's tab, unless the person has kept it.
-- The file must be in your checkout, your scratchpad or the project's memory folder; write anything else there first. An HTML page's scripts run once the person allows it; until then it shows without them, under a line that says so, and you aren't told which, so make the page readable without its scripts. Either way it has no network and no files beside it, and with scripts on it has no storage and its links don't open: inline everything (\`<script>\` and \`<style>\` blocks, \`data:\` images).
+- The file must be in your checkout, your scratchpad or the project's memory folder; write anything else there first. An HTML page's scripts run once the person allows it; until then it shows without them, under a line that says so, and you aren't told which, so make the page readable without its scripts. Either way it can't connect to the network or reach files beside it, and with scripts on it has no storage and its links don't open: inline everything (\`<script>\` and \`<style>\` blocks, \`data:\` images).
 
 \`\`\`sh
 dashctl show src/auth/session.ts --lines 40-58   # "this is where the expired session slips through"
