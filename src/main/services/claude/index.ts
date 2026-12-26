@@ -23,22 +23,13 @@ export {
 export { accountsService } from './AccountsService';
 export { DEFAULT_HOME, isWorkspaceTrusted, mainRepoRoot } from './claudePaths';
 export type { ClaudeHome } from './claudePaths';
-export {
-  appHome,
-  claudeHomes,
-  homeAt,
-  homeOf,
-  homeOfProject,
-  jobOf,
-  keyOf,
-  refOf,
-  startHomeOf,
-} from './homes';
+export { appHome, claudeHomes, homeAt, homeOf, homeOfProject, jobOf, keyOf, refOf } from './homes';
 export type { ClaudeJob } from './homes';
 export { liveSessions, messageAddress, messageAddresses } from './claudeSessionRegistry';
 export {
   folderTranscripts,
-  latestTaskSession,
+  latestConversation,
+  sessionConversation,
   sessionsLastActiveMs,
   sessionTranscriptPath,
   transcriptExists,

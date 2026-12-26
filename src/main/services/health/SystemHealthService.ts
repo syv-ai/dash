@@ -816,6 +816,8 @@ class SystemHealthServiceImpl {
       return await supervisorService.listAll();
     } catch (err) {
       caught('systemHealth.sessions', err, 'the sessions were not listed');
+      // One of several accounts': it says whose.
+      if (err instanceof IpcError) throw err;
       throw new IpcError("Dash could not read Claude Code's sessions; try again", 'UNAVAILABLE', {
         cause: err,
       });

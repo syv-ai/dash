@@ -1,9 +1,18 @@
+import { caughtAs } from '@shared/caught';
 import type { LevelScope } from '@shared/leveledSettings';
+import { tasksUnder } from '@shared/mainTask';
+import type { StoredTask } from '@shared/types';
 import { databaseService } from '@main/db';
-import { accountsService, homeAt, homeOf, jobOf, startHomeOf } from '@main/services/claude';
+import { accountsService, homeAt } from '@main/services/claude';
 import { readLevel, setLevel } from '@main/services/levels';
 import { memoryWatcher } from '@main/services/memory';
-import { hasConversation, supervisorService, taskSessionService } from '@main/services/session';
+import {
+  ConversationUnreadableError,
+  taskConversation,
+  taskSessionService,
+  tellRestartFailures,
+  type RestartFailure,
+} from '@main/services/session';
 import { telemetryService } from '@main/services/telemetry';
 import { IpcError } from '@main/utils/errors';
 import { taskEvents } from './taskEvents';
@@ -26,34 +35,97 @@ export async function chooseAccount(scope: LevelScope, accountId: string | null)
   if (scope.scope === 'project' && !databaseService.getProject(scope.id)) {
     throw new IpcError(`No Dash project ${scope.id}`, 'NOT_FOUND');
   }
-  write(scope, accountId);
+  if (!write(scope, accountId)) return;
+  counted(scope, accountId);
+  followAccounts(scope.scope === 'project' ? databaseService.getTasks(scope.id) : allTasks());
   // A project's memory is in its account's folder.
   await memoryWatcher.sync(databaseService.getAllProjects());
 }
 
-function write(scope: LevelScope, accountId: string | null): void {
-  if (readLevel('account', scope).own === accountId) return;
+/** Every project's tasks, archived ones too. */
+const allTasks = (): StoredTask[] =>
+  databaseService.getAllProjects().flatMap(({ id }) => databaseService.getTasks(id));
+
+/** Whether that changed what `scope` sets itself. */
+function write(scope: LevelScope, accountId: string | null): boolean {
+  if (readLevel('account', scope).own === accountId) return false;
   setLevel('account', scope, accountId);
-  if (accountId !== null) {
-    telemetryService.capture('setting_level_set', { setting: 'account', level: scope.scope });
-  }
+  return true;
 }
 
+function counted(scope: LevelScope, accountId: string | null): void {
+  if (accountId === null) return;
+  telemetryService.capture('setting_level_set', { setting: 'account', level: scope.scope });
+}
+
+/**
+ * After a change above `tasks`: what runs of them on another account than they
+ * start on now, unwritten, starts again there (followAccount). In the
+ * background, as the change itself is made; what fails is told together.
+ */
+export function followAccounts(tasks: readonly StoredTask[]): void {
+  if (accountsService.isOnlyDefault()) return;
+  const failures: RestartFailure[] = [];
+  const tell = (failure: RestartFailure) => void failures.push(failure);
+  const following = tasks
+    .filter((task) => !task.archivedAt)
+    .map((task) =>
+      taskSessionService
+        .followAccount(task.id, { tell })
+        .catch(caughtAs('accounts.follow', undefined)),
+    );
+  void Promise.all(following).then(() => tellRestartFailures(failures));
+}
+
+const tasksUnderIt = (task: StoredTask): StoredTask[] =>
+  tasksUnder(databaseService.getTasks(task.projectId), task.id);
+
+/** Refuses to take `task` off the account its conversation is in, or may be in; `onto`: unless that is this one. */
+function assertMayMove(task: StoredTask, onto?: string): void {
+  const conversation = taskConversation(task);
+  if (conversation.exists === 'no' || conversation.home.id === onto) return;
+  if (conversation.exists === 'unknown') {
+    throw new ConversationUnreadableError(task.name, conversation.home);
+  }
+  throw new IpcError(
+    `"${task.name}" has a conversation on the account ${accountsService.nameOf(conversation.home.id)}, and it stays there.`,
+    'CONFLICT',
+  );
+}
+
+/**
+ * A task's own account, which the tasks under it inherit. One with a
+ * conversation stays where that is, so its value changes only for those under
+ * it. Nothing is half done: when its session can't follow, the value goes back.
+ */
 async function chooseForTask(taskId: string, accountId: string | null): Promise<void> {
   const task = databaseService.getTask(taskId);
   if (!task) throw new IpcError(`No Dash task ${taskId}`, 'NOT_FOUND');
-  if (hasConversation(task)) {
-    throw new IpcError(
-      `"${task.name}" has a conversation on the account ${accountsService.nameOf(homeOf(task).id)}, and it stays there.`,
-      'CONFLICT',
-    );
-  }
-  write({ scope: 'task', id: taskId }, accountId);
+  const scope: LevelScope = { scope: 'task', id: taskId };
+  const under = tasksUnderIt(task);
+  const isForUnder = under.length > 0 && taskConversation(task).exists !== 'no';
+  if (!isForUnder) assertMayMove(task);
+  const before = readLevel('account', scope).own;
+  if (!write(scope, accountId)) return;
   taskEvents.emitChanged(task.projectId);
-  // A session nobody wrote to is no conversation: it goes, and the next is on the new account.
-  if (!task.jobId || homeAt({ scope: 'task', id: taskId }).id === startHomeOf(task).id) return;
-  const isUp = !task.archivedAt && supervisorService.mayRun(jobOf(task));
-  await (isUp
-    ? taskSessionService.restartAndStart(taskId, { fresh: true })
-    : taskSessionService.restart(taskId, { fresh: true }));
+  const undo = () => {
+    // Unless another choice was made meanwhile.
+    if (readLevel('account', scope).own !== accountId) return;
+    setLevel('account', scope, before);
+    taskEvents.emitChanged(task.projectId);
+  };
+  if (!isForUnder) {
+    try {
+      // Its failure is this call's to tell.
+      await taskSessionService.followAccount(taskId, { retireAsleep: true, undo, tell: () => {} });
+      // A start under way as this was chosen can have taken a first prompt.
+      const now = databaseService.getTask(taskId);
+      if (now) assertMayMove(now, homeAt(scope).id);
+    } catch (err) {
+      undo();
+      throw err;
+    }
+  }
+  counted(scope, accountId);
+  followAccounts(under);
 }

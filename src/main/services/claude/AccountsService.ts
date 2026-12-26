@@ -102,17 +102,19 @@ class AccountsServiceImpl {
       input.folder,
       this.accounts.map((a) => ({ name: a.name, home: this.home(a.id)! })),
     );
-    if (fs.statSync(configDir, { throwIfNoEntry: false })?.isFile()) {
-      throw new IpcError('That is a file, not a folder.', 'VALIDATION');
-    }
+    let isFile = false;
     try {
-      // Only the person's, as Claude Code makes its own.
-      fs.mkdirSync(configDir, { recursive: true, mode: 0o700 });
-      fs.accessSync(configDir, fs.constants.W_OK);
+      isFile = fs.statSync(configDir, { throwIfNoEntry: false })?.isFile() ?? false;
+      if (!isFile) {
+        // Only the person's, as Claude Code makes its own.
+        fs.mkdirSync(configDir, { recursive: true, mode: 0o700 });
+        fs.accessSync(configDir, fs.constants.W_OK);
+      }
     } catch (err) {
       caught('accounts.folder', err, configDir);
       throw new IpcError('Dash could not make or write to that folder.', 'VALIDATION');
     }
+    if (isFile) throw new IpcError('That is a file, not a folder.', 'VALIDATION');
     const account = { id: randomUUID(), name, configDir };
     databaseService.addAccount(account);
     this.changed();

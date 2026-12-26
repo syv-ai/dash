@@ -11,7 +11,7 @@ vi.mock('@main/db', () => ({ databaseService: { getTaskSessions: () => ledger.se
 import { DEFAULT_HOME } from '../claudePaths';
 import {
   folderTranscripts,
-  latestTaskSession,
+  latestConversation,
   sessionsLastActiveMs,
   sessionTranscriptPath,
   taskTranscriptDirs,
@@ -93,10 +93,13 @@ describe("a task's transcripts", () => {
       { sessionId: 'own-new', transcriptPath: moved },
       { sessionId: 'never-took-a-turn', transcriptPath: null },
     ];
-    expect(latestTaskSession(task, sessions)).toBe('own-new');
+    expect(latestConversation(task, sessions)).toMatchObject({
+      exists: 'yes',
+      sessionId: 'own-new',
+    });
     expect(
-      latestTaskSession(task, [{ sessionId: 'never-took-a-turn', transcriptPath: null }]),
-    ).toBe(null);
+      latestConversation(task, [{ sessionId: 'never-took-a-turn', transcriptPath: null }]),
+    ).toEqual({ exists: 'no' });
   });
 
   it("lists where each of a folder's sessions keeps its transcript, one left with only subagents too", () => {

@@ -10,8 +10,8 @@ import {
   readBypassAvailability,
   readCommitAttribution,
   redetectClaudeCli,
-  startHomeOf,
 } from '@main/services/claude';
+import { startHomeOf } from '@main/services/session';
 import { pluginDirsOf } from '@shared/pluginDirs';
 
 export function registerClaudeIpc(): void {

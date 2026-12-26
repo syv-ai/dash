@@ -121,8 +121,11 @@ const transcript = vi.hoisted(() => ({ path: '/nonexistent/transcript.jsonl' }))
 vi.mock('@main/services/claude/taskTranscripts', () => ({
   sessionTranscriptPath: () => transcript.path,
   transcriptExists: () => copied.isThere,
-  latestTaskSession: (_task: unknown, sessions: { sessionId: string }[]) =>
-    sessions.at(-1)?.sessionId ?? null,
+  sessionConversation: () => (fs.existsSync(transcript.path) ? 'yes' : 'no'),
+  latestConversation: (_task: unknown, sessions: { sessionId: string }[]) =>
+    sessions.length === 0
+      ? { exists: 'no' }
+      : { exists: 'yes', home: { id: 'default' }, sessionId: sessions.at(-1)!.sessionId },
 }));
 const latestSession = vi.hoisted(() => ({ value: null as string | null }));
 vi.mock('@main/services/claude/claudeCli', () => ({
