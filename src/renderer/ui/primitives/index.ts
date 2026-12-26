@@ -58,6 +58,7 @@ export { HoverCard } from './hover-card';
 export { Input } from './input';
 export { Kbd, Keys } from './kbd';
 export { Label } from './label';
+export { MessageScroller, MessageScrollerItem } from './message-scroller';
 export {
   Popover,
   PopoverAnchor,

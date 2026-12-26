@@ -78,11 +78,7 @@ export const ConversationRowView = memo(
       case 'notice':
         return <Notice row={row} />;
       case 'output':
-        return (
-          <div data-row="output">
-            <Printed text={row.text} />
-          </div>
-        );
+        return <Printed text={row.text} />;
     }
   },
   (a, b) =>
@@ -105,7 +101,7 @@ function Message({
   children: ReactNode;
 }) {
   return (
-    <MessageMenu taskId={taskId} text={row.text.text} data-row={row.kind}>
+    <MessageMenu taskId={taskId} text={row.text.text}>
       <div className="relative flex flex-col">
         {row.at !== null && (
           <Tooltip content={dateTime(row.at)}>
@@ -210,7 +206,6 @@ function Tool({
   const isPath = !isGrowing && !input.command && isAbsolutePath(input.title);
   return (
     <Fold
-      row="tool"
       icon={<Icon size={14} strokeWidth={1.8} className="shrink-0 text-icon" />}
       name={<span className="text-ink">{toolName(name)}</span>}
       title={
@@ -285,7 +280,7 @@ function Notice({ row: { text, detail } }: { row: RowOf<'notice'> }) {
     );
   }
   return (
-    <Fold row="notice" name={<span className="text-ink-3">{text}</span>}>
+    <Fold name={<span className="text-ink-3">{text}</span>}>
       <div className="type-prose py-1">
         <Markdown text={detail.text} size="prose" parts={LINKED} />
         <Cut text={detail} />
@@ -296,14 +291,12 @@ function Notice({ row: { text, detail } }: { row: RowOf<'notice'> }) {
 
 /** A line that unfolds, pressed anywhere on it but a link in its `title`. Its button is named by all it says. */
 function Fold({
-  row,
   icon,
   name,
   title,
   marks,
   children,
 }: {
-  row: string;
   icon?: ReactNode;
   name: ReactNode;
   title?: ReactNode;
@@ -313,7 +306,7 @@ function Fold({
   const id = useId();
   const [nameId, titleId, marksId] = [`${id}name`, `${id}title`, `${id}marks`];
   return (
-    <Collapsible data-row={row} className="group/disclosure -mx-2">
+    <Collapsible className="group/disclosure -mx-2">
       <div className="stretch-host flex h-8 items-center gap-2 rounded-lg px-2 text-base transition-colors hover:bg-hover">
         {icon}
         <CollapsibleTrigger asChild>

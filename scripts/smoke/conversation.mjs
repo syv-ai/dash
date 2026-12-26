@@ -100,7 +100,7 @@ const dockWords = () =>
  * session posts them, with what the task's settings gave its session.
  */
 async function liveChecks(ctx, { plan, task, record }) {
-  const { until, check } = ctx;
+  const { inPage, until, check } = ctx;
   const { env } = JSON.parse(
     readFileSync(join(plan.userData, 'task-settings', `${task.id}.json`), 'utf8'),
   );
@@ -135,10 +135,20 @@ async function liveChecks(ctx, { plan, task, record }) {
   check((await times('1.5k tokens')) === 1, 'a subagent that runs shows under the box');
   await post({ from: 10, text: 'ly.', row: 'live' });
   check((await times('Half a reply.')) === 1, 'the reply grows, and its subagent has left');
+  const mark = () => {
+    const row = [...document.querySelectorAll('[data-row=claude]')].at(-1);
+    row.dataset.mark = row.dataset.messageId;
+  };
+  await inPage(mark);
   record('live', 'Half a reply. Recorded.');
   await post({ from: 13, row: 'live' });
   await times('Recorded.');
   check((await times('Half a reply.')) === 1, 'once recorded it is there once');
+  const isSame = await inPage(() => {
+    const row = document.querySelector('[data-mark]');
+    return !!row?.innerText.includes('Recorded.') && row.dataset.mark === row.dataset.messageId;
+  });
+  check(isSame, 'and in the element it was written in');
 
   const greet = { name: 'srv:greet (MCP)', description: 'Greets', source: 'mcp' };
   await post({ from: 13, row: 'live' }, [], { commands: [{ ...greet, argumentHint: null }] });
@@ -272,6 +282,41 @@ async function widthChecks({ send, inPage, check }, what) {
   await send('Emulation.clearDeviceMetricsOverride');
 }
 
+/** Turn the mouse's wheel over the conversation, as a person does. */
+async function wheel({ send, inPage }, deltaY) {
+  const { x, y } = await inPage(() => {
+    const r = document.querySelector('[aria-label=Conversation]').getBoundingClientRect();
+    return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+  });
+  await send('Input.dispatchMouseEvent', { type: 'mouseWheel', x, y, deltaX: 0, deltaY });
+  await inPage(() => new Promise((resolve) => setTimeout(resolve, 300)));
+}
+
+/** Turned up, the conversation lets go of its end; turned down at the end it keeps hold; and the button goes back there. */
+async function endChecks(ctx, write) {
+  const { inPage, within, check } = ctx;
+  /** Within 2 px of the end, for good: it follows a frame or two after what is added. */
+  const isAtEnd = async () => {
+    await inPage(() => new Promise((resolve) => setTimeout(resolve, 300)));
+    return (await inPage(boxState)).fromEnd < 2;
+  };
+  await wheel(ctx, 60);
+  await write('One more.');
+  check(await isAtEnd(), 'turned down at its end, it still follows');
+  await wheel(ctx, -200);
+  const { fromEnd } = await inPage(boxState);
+  await write('And another.');
+  const after = (await inPage(boxState)).fromEnd;
+  check(fromEnd > 50 && after > fromEnd, `turned up, it stays there (${fromEnd}, then ${after})`);
+  await inPage(() => document.querySelector('[aria-label="Jump to the end"]').click());
+  check(await isAtEnd(), 'the button goes back to the end');
+  const focused = await within(
+    ATTACH_MS,
+    () => document.activeElement?.ariaLabel === 'Message to Claude',
+  );
+  check(focused, 'and leaves the keyboard in the message box');
+}
+
 async function dockChecks(given) {
   const ctx = { ...given, press: presser(given) };
   const { inPage, within, check } = ctx;
@@ -349,6 +394,7 @@ export async function conversationChecks(ctx, plan) {
     });
     check(followed, 'it shows a call as the session writes it, and stays at its end');
 
+    await wheel(ctx, -100);
     const kept = await inPage(async () => {
       const pane = document.querySelector('[aria-label=Conversation]');
       const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -357,7 +403,7 @@ export async function conversationChecks(ctx, plan) {
       await wait(100);
       const earlier = () =>
         [...pane.querySelectorAll('button')].find((b) => b.innerText === 'Show earlier messages');
-      const row = earlier()?.nextElementSibling;
+      const row = earlier() && pane.querySelector('[data-message-id]');
       if (!row) return null;
       const top = () => Math.round(row.getBoundingClientRect().top);
       const before = { top: top(), height: pane.scrollHeight };
@@ -371,15 +417,22 @@ export async function conversationChecks(ctx, plan) {
       `an earlier stretch leaves the lines being read in place (${JSON.stringify(kept)})`,
     );
     await dockChecks(ctx);
-    const record = (uuid, text) =>
+    const record = (uuid, text, parentUuid = 'result') =>
       appendFileSync(
         file,
         line({
-          ...{ uuid, parentUuid: 'result', type: 'assistant' },
+          ...{ uuid, parentUuid, type: 'assistant' },
           message: { id: `m${uuid}`, content: [{ type: 'text', text }] },
         }),
       );
     await liveChecks(ctx, { plan, task, record });
+    let before = 'live';
+    await endChecks(ctx, async (text) => {
+      const uuid = `after-${before}`;
+      record(uuid, text, before);
+      before = uuid;
+      await shown(ctx, text);
+    });
   } finally {
     await show(false);
     rmSync(file);

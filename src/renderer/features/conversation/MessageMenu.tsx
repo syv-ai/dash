@@ -17,13 +17,11 @@ export function MessageMenu({
   taskId,
   text,
   children,
-  'data-row': row,
 }: {
   taskId: string;
   /** The message as it was written. */
   text: string;
   children: ReactNode;
-  'data-row': string;
 }) {
   const [selected, setSelected] = useState('');
   const before = useRef('');
@@ -43,7 +41,6 @@ export function MessageMenu({
   return (
     <ContextMenu>
       <ContextMenuTrigger
-        data-row={row}
         className="block"
         onPointerDownCapture={() => {
           before.current = selectedText();

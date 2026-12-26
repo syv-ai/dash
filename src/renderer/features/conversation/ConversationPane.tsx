@@ -1,9 +1,8 @@
-import { Fragment, useMemo, useRef } from 'react';
+import { useMemo, useRef } from 'react';
 import { MessagesSquare } from 'lucide-react';
 import { toRows, type ConversationEntry, type ConversationRow } from '@shared/conversation';
 import { fullDay } from '@shared/time';
-import { Button, EmptyState, ErrorText } from '@renderer/ui/primitives';
-import { useFollowEnd } from '@renderer/ui/hooks';
+import { Button, EmptyState, ErrorText, MessageScroller } from '@renderer/ui/primitives';
 import { usePane } from '@renderer/state/keyboard';
 import { useRuntime } from '@renderer/state/runtime';
 import { cn } from '@renderer/lib';
@@ -12,9 +11,8 @@ import { useDocks } from './dockStore';
 import { showEarlier, useConversation } from './store';
 import { Dock } from './Dock';
 import { focusDock } from './dockFocus';
-import { ConversationRowView } from './ConversationRowView';
+import { ConversationRows } from './ConversationRows';
 import { FolderContext } from './FileLink';
-import { LiveReply } from './LiveReply';
 import { liveOf, useLive } from './liveStore';
 import { SubagentStrip } from './SubagentStrip';
 
@@ -66,9 +64,7 @@ export function ConversationPane({ taskId, cwd }: { taskId: string; cwd: string 
   const days = useMemo(() => dayStarts(rows), [rows]);
   const isLive = useIsLive(taskId);
   const isAwake = useIsAwake(taskId);
-  const isWriting = useLive((s) => liveOf(s, taskId).blocks.length > 0);
-
-  const { scroller, content, onScroll } = useFollowEnd(start);
+  const isWriting = useLive((s) => liveOf(s, taskId).outline.length > 0);
 
   const dock = useRef<HTMLDivElement>(null);
   const pane = usePane({
@@ -83,57 +79,48 @@ export function ConversationPane({ taskId, cwd }: { taskId: string; cwd: string 
       {...pane}
       className={cn(pane.className, '@container/conversation relative flex h-full flex-col')}
     >
-      <div
-        ref={scroller}
-        aria-label="Conversation"
-        className="scrollbar-thin-hover min-h-0 flex-1 overflow-y-auto"
-        onScroll={onScroll}
-      >
-        <FolderContext value={cwd}>
-          <div
-            ref={content}
-            className="conversation-column conversation-flow pt-4 pb-7 select-text"
-          >
-            {error && <ErrorText>The conversation can&apos;t be read: {error}</ErrorText>}
-            {hasEarlier && (
-              <Button
-                variant="ghost"
-                size="sm"
-                className="mx-auto"
-                onClick={() => void showEarlier(taskId)}
-              >
-                Show earlier messages
-              </Button>
-            )}
-            {rows.map((row) => (
-              <Fragment key={row.id}>
-                {days.has(row.id) && (
-                  <p data-row="day" className="type-caption text-center">
-                    {days.get(row.id)}
-                  </p>
-                )}
-                <ConversationRowView
-                  row={row}
-                  taskId={taskId}
-                  cwd={cwd}
-                  isLive={isLive}
-                  isAwake={isAwake}
+      <FolderContext value={cwd}>
+        <MessageScroller
+          label="Conversation"
+          isGrowing={isWriting}
+          onJump={() => focusDock(dock.current)}
+          className="conversation-column conversation-flow pt-4 pb-7 select-text"
+          above={
+            <div className="conversation-column flex flex-col">
+              {error && <ErrorText>The conversation can&apos;t be read: {error}</ErrorText>}
+              {hasEarlier && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="mt-4 self-center"
+                  onClick={() => void showEarlier(taskId)}
+                >
+                  Show earlier messages
+                </Button>
+              )}
+              {page !== undefined && rows.length === 0 && !isWriting && (
+                <EmptyState
+                  icon={<MessagesSquare size={14} strokeWidth={1.8} />}
+                  title="Nothing said yet"
+                  description="What you and Claude say shows here."
                 />
-              </Fragment>
-            ))}
-            {page !== undefined && (
-              <LiveReply taskId={taskId} entries={entries ?? NONE} cwd={cwd} isLive={isLive} />
-            )}
-            {page !== undefined && rows.length === 0 && !isWriting && (
-              <EmptyState
-                icon={<MessagesSquare size={14} strokeWidth={1.8} />}
-                title="Nothing said yet"
-                description="What you and Claude say shows here."
-              />
-            )}
-          </div>
-        </FolderContext>
-      </div>
+              )}
+            </div>
+          }
+        >
+          {page !== undefined && (
+            <ConversationRows
+              taskId={taskId}
+              cwd={cwd}
+              entries={entries ?? NONE}
+              rows={rows}
+              days={days}
+              isLive={isLive}
+              isAwake={isAwake}
+            />
+          )}
+        </MessageScroller>
+      </FolderContext>
       <div ref={dock} className="scrollbar-thin-beside flex max-h-2/3 shrink-0 flex-col">
         <div className="conversation-column flex min-h-0 flex-col">
           <Dock taskId={taskId} cwd={cwd} />

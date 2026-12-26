@@ -90,6 +90,9 @@ from `LIST_KEYS` beside `treeKey`, whose test checks each listed key acts.
   that passes on the arrows, Enter, Space, ⌫ and Escape while it is empty and
   sends what is written in it on Enter. No key answers until none was pressed for 600 ms
   (`useSettledKeys`), so what was being typed can't.
+- The conversation above it is a stop of its own in the Tab order: the arrows, Page Up, Page
+  Down, Home, End and Space scroll it. It follows what is added until it is scrolled up,
+  and again from its end, which its button goes to, giving the keyboard to the message box.
 - A main task in the app sidebar is the same: Space and Enter are the task's,
   → and ← fold the tasks under it.
 - Focus never rests on <body>: when what held it leaves the page (a PR's row

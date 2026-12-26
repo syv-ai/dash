@@ -26,3 +26,4 @@ Lengths count the text as shown, without inline code's backticks. `releaseNotes.
 - **Conversation:** A path to a file opens it in the editor, and each file a command changed shows its line counts.
 - **Conversation:** The message box, what Claude Code asks and what a command printed are as wide as the text above.
 - **Conversation:** Commands and `@` files stand out in the message box and in sent messages, where a file opens.
+- **Conversation:** Scrolled up, a button jumps back to the end, where the conversation follows Claude again.

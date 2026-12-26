@@ -503,9 +503,10 @@ const INDEX_TS = '^src/renderer/.+/index\\.ts$';
 // Radix comes only as `radix-ui` (U7a dropped the old `@radix-ui/react-*`). No `.d.ts`
 // exemption: the resolver takes a package's types first (`cmdk`, `marked` and
 // `react-resizable-panels` resolve to their .d.ts), so one would let them through.
-const UI_PLUMBING_NPM = 'node_modules/(radix-ui/|cmdk/|sonner/|react-resizable-panels/)';
+const UI_PLUMBING_NPM =
+  'node_modules/(radix-ui/|cmdk/|sonner/|@shadcn/react/|react-resizable-panels/)';
 const PRIMITIVE_NPM =
-  'node_modules/(react|react-dom|radix-ui|cmdk|sonner|react-resizable-panels|class-variance-authority|lucide-react)/';
+  'node_modules/(react|react-dom|radix-ui|cmdk|sonner|@shadcn/react|react-resizable-panels|class-variance-authority|lucide-react)/';
 const PRIMITIVES = '^src/renderer/ui/primitives/';
 
 // The layers `no-renderer-to-main` leaves to their grants.
