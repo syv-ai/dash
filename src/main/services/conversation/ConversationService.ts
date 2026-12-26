@@ -1,4 +1,5 @@
 import type { Dock, PanelAction } from '@shared/dock';
+import { typedMessage, type Message } from '@shared/message';
 import { databaseService } from '@main/db';
 import { claudeVersionFor } from '@main/claudeContract/claudeVersions';
 import { reportFindings } from '@main/claudeContract/driftReporter';
@@ -99,14 +100,14 @@ class ConversationService {
     await this.dockOf(taskId).open();
   }
 
-  async send(taskId: string, text: string): Promise<void> {
-    await this.dockOf(taskId).send(text);
+  async send(taskId: string, message: Message): Promise<void> {
+    await this.dockOf(taskId).send(message);
     telemetryService.capture('conversation_message_sent');
   }
 
   /** Run one of Claude Code's own commands (`/rc`) for the person. */
   async runCommand(taskId: string, command: string): Promise<void> {
-    await this.dockOf(taskId).send(command);
+    await this.dockOf(taskId).send(typedMessage(command));
   }
 
   async act(taskId: string, rev: number, action: PanelAction): Promise<void> {

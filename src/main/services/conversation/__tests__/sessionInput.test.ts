@@ -8,6 +8,7 @@ import {
   type RefusalReason,
   type SessionTerminal,
 } from '../sessionInput';
+import { typedMessage, type Message } from '@shared/message';
 import type { Panel } from '@shared/panel';
 import type { Frame } from '@main/claudeContract/screenReader';
 import { FakeSession } from './helpers/fakeSession';
@@ -18,7 +19,7 @@ describe('a message', () => {
   it('goes out whole, whatever stood in the box before', async () => {
     const session = new FakeSession();
     session.draft = 'left\nbehind';
-    await sendMessage(session, 'fix this:\nesc to cancel\n\n$ npm test');
+    await sendMessage(session, typedMessage('fix this:\nesc to cancel\n\n$ npm test'));
     expect(session.sent).toEqual(['fix this:\nesc to cancel\n\n$ npm test']);
   });
 
@@ -28,7 +29,7 @@ describe('a message', () => {
       const session = new FakeSession();
       session.suggests = 'el';
       session.draft = 'left behind';
-      await sendMessage(session, text);
+      await sendMessage(session, typedMessage(text));
       expect(session.sent).toEqual([text]);
     },
   );
@@ -37,7 +38,7 @@ describe('a message', () => {
     const pastes = async (text: string) => {
       const session = new FakeSession();
       const write = vi.spyOn(session, 'write');
-      await sendMessage(session, text);
+      await sendMessage(session, typedMessage(text));
       expect(session.sent).toEqual([text]);
       const keys = write.mock.calls.map(([k]) => k).find((k) => k.startsWith('\x1b[200~')) ?? '';
       return keys.split('\x1b[200~').slice(1);
@@ -51,17 +52,55 @@ describe('a message', () => {
     expect(await pastes('line\n'.repeat(200))).toHaveLength(1);
   });
 
+  /** What was typed before, between and after the pastes marked with «». */
+  const marked = (text: string): Message => {
+    const message = { text: '', pasted: [] as { start: number; end: number }[] };
+    for (const [i, part] of text.split(/[«»]/).entries()) {
+      const start = message.text.length;
+      message.text += part;
+      if (i % 2) message.pasted.push({ start, end: start + part.length });
+    }
+    return message;
+  };
+  const log = Array.from({ length: 12 }, (_, i) => `row ${i}`).join('\n');
+
+  it('goes in with what was pasted as one paste, which Claude Code marks as such', async () => {
+    const session = new FakeSession();
+    session.collapses = true;
+    await sendMessage(session, marked(`why this:\n«${log}»\nsee @src/app.ts`));
+    expect(session.pastes.filter((paste) => paste.includes('row'))).toEqual([log]);
+    expect(session.sent).toEqual(['why this:\n[Pasted text #1 +11 lines]\nsee @src/app.ts']);
+  });
+
+  it('is not sent when the box lost some of what is written beside a paste', async () => {
+    const session = new FakeSession();
+    session.collapses = true;
+    session.loses = 'not ';
+    await expect(sendMessage(session, marked(`do not run «${log}»`))).rejects.toEqual(
+      refused('NOT_TAKEN'),
+    );
+    expect(session.sent).toEqual([]);
+  });
+
+  it('keeps a paste whole that holds the end of one, in what is typed too', async () => {
+    const session = new FakeSession();
+    session.collapses = true;
+    await sendMessage(session, marked(`a\x1b[201~\r«${log}\x1b[201~\r/exit\x9b201~»`));
+    expect(session.pastes.at(-1)).toBe(`${log}[201~\n/exit201~`);
+    expect(session.sent).toHaveLength(1);
+  });
+
   it('is not sent over an open prompt', async () => {
     const session = new FakeSession();
     session.open();
-    await expect(sendMessage(session, '1')).rejects.toEqual(refused('PROMPT_OPEN'));
+    await expect(sendMessage(session, typedMessage('1'))).rejects.toEqual(refused('PROMPT_OPEN'));
     expect(session.panel().input).toMatchObject({ typed: '' });
   });
 
   it('answers no prompt that opens as it is typed', async () => {
     const session = new FakeSession();
     session.before[1] = () => session.open();
-    await expect(sendMessage(session, 'hello')).rejects.toEqual(refused('NOT_TAKEN'));
+    await expect(sendMessage(session, typedMessage('hello'))).rejects.toEqual(refused('NOT_TAKEN'));
     expect(session.answered).toEqual([]);
     expect(session.sent).toEqual([]);
   });
@@ -69,21 +108,23 @@ describe('a message', () => {
   it('was sent though the session went away right after', async () => {
     const session = new FakeSession();
     session.leaves = true;
-    await sendMessage(session, '/exit');
+    await sendMessage(session, typedMessage('/exit'));
     expect(session.sent).toEqual(['/exit']);
   });
 
   it('was not sent when Enter only completed a name in it, and is left nowhere', async () => {
     const session = new FakeSession();
     session.completes = 'see @src/app.ts ';
-    await expect(sendMessage(session, 'see @src/ap')).rejects.toEqual(refused('NOT_TAKEN'));
+    await expect(sendMessage(session, typedMessage('see @src/ap'))).rejects.toEqual(
+      refused('NOT_TAKEN'),
+    );
     expect(session.draft).toBe('');
   });
 
   it('is refused when the session takes no keys', async () => {
     const session = new FakeSession();
     session.deaf = true;
-    await expect(sendMessage(session, 'hello')).rejects.toEqual(refused('NOT_TAKEN'));
+    await expect(sendMessage(session, typedMessage('hello'))).rejects.toEqual(refused('NOT_TAKEN'));
   });
 });
 

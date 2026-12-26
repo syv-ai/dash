@@ -1,8 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { typedMessage, type Message } from '@shared/message';
 import type { Dock } from '@shared/dock';
 import type { Panel } from '@shared/panel';
 import { SessionDock, type DockSession } from '../SessionDock';
 import { FakeSession, NAME } from './helpers/fakeSession';
+
+const pastedMessage = (text: string): Message => ({
+  text,
+  pasted: [{ start: 0, end: text.length }],
+});
 
 let session: FakeSession;
 let outcome: Awaited<ReturnType<DockSession['open']>>;
@@ -191,7 +197,7 @@ describe('what it shows', () => {
   });
 
   it("gives back a long paste's own words, which Claude Code shows as a placeholder", async () => {
-    expect(await done(dock.send('line\n'.repeat(30)))).toBe('done');
+    expect(await done(dock.send(pastedMessage('line\n'.repeat(30))))).toBe('done');
     await draws(() => (session.draft = '[Pasted text #1 +30 lines]'));
     expect(dock.state).toMatchObject({ draft: '' }); // Nothing was interrupted: not the person's.
     expect(await done(dock.interrupt())).toBe('done');
@@ -200,7 +206,7 @@ describe('what it shows', () => {
 
   it('gives back a message as it was sent, not as the box wraps it', async () => {
     const message = `see ${'word '.repeat(80)}\n  - and this`;
-    expect(await done(dock.send(message))).toBe('done');
+    expect(await done(dock.send(typedMessage(message)))).toBe('done');
     expect(await done(dock.interrupt())).toBe('done');
     await draws(() => (session.draft = message.replace('word word ', 'word\nword ')));
     expect(dock.state).toMatchObject({ draft: message });
@@ -208,17 +214,20 @@ describe('what it shows', () => {
 
   it('gives back a queued message and a long paste, each in its own words', async () => {
     const paste = 'line\n'.repeat(30);
-    expect(await done(dock.send(paste))).toBe('done');
-    expect(await done(dock.send('and a short one'))).toBe('done');
+    expect(await done(dock.send(pastedMessage(paste)))).toBe('done');
+    expect(await done(dock.send(typedMessage('and a short one')))).toBe('done');
     expect(await done(dock.interrupt())).toBe('done');
     await draws(() => (session.draft = '[Pasted text #1 +30 lines]\nand a short one'));
-    expect(dock.state).toMatchObject({ draft: `${paste}\nand a short one` });
+    expect(dock.state).toMatchObject({
+      draft: `${paste}\nand a short one`,
+      pasted: [{ start: 0, end: paste.length }],
+    });
   });
 
   it('says the box is empty once what was given back was sent', async () => {
     expect(await done(dock.interrupt())).toBe('done');
     await draws(() => (session.draft = 'fix it'));
-    expect(await done(dock.send('fix it'))).toBe('done');
+    expect(await done(dock.send(typedMessage('fix it')))).toBe('done');
     expect(dock.state).toMatchObject({ kind: 'compose', draft: '' });
   });
 
@@ -269,7 +278,9 @@ describe('input', () => {
 
   it('goes in one at a time, and shows only what it left', async () => {
     const before = docks.length;
-    const both = Promise.all([dock.send('one'), dock.send('two')]).then(() => {});
+    const both = Promise.all([dock.send(typedMessage('one')), dock.send(typedMessage('two'))]).then(
+      () => {},
+    );
     expect(await done(both)).toBe('done');
     expect(session.sent).toEqual(['one', 'two']);
     expect(docks).toHaveLength(before);
@@ -277,7 +288,7 @@ describe('input', () => {
 
   it('goes on after one that was refused', async () => {
     await draws(() => session.open());
-    const refused = dock.send('over a prompt');
+    const refused = dock.send(typedMessage('over a prompt'));
     const { rev } = openPanel();
     const answered = dock.act(rev, { do: 'pick', keys: ['1'] });
     expect(await done(refused)).toBe('PROMPT_OPEN');

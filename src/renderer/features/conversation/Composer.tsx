@@ -1,4 +1,5 @@
-import { useCallback, useRef } from 'react';
+import { useCallback, useRef, type ChangeEvent } from 'react';
+import type { Stretch } from '@shared/message';
 import { ArrowUp, Square } from 'lucide-react';
 import { Button, SuggestionMenu, Textarea } from '@renderer/ui/primitives';
 import { IconButton } from '@renderer/ui/components';
@@ -15,12 +16,36 @@ interface ComposerProps {
   mode: string | null;
 }
 
+/** The ways text comes in that are the person's own writing; any other (a paste, a drop, an undo that may bring one back) counts as a paste. */
+const TYPED = new Set([
+  ...['insertText', 'insertLineBreak', 'insertParagraph', 'insertReplacementText'],
+  ...['insertCompositionText', 'insertFromComposition'],
+]);
+
+/** How an edit's new text came in. A drop leaves what it put there selected, a paste the caret after it. */
+function insertedBy(
+  { nativeEvent, target }: ChangeEvent<HTMLTextAreaElement>,
+  pasteStart: number | null,
+): 'typed' | Stretch {
+  const { inputType = '' } = nativeEvent as InputEvent;
+  if (TYPED.has(inputType) || inputType.startsWith('delete')) return 'typed';
+  return { start: pasteStart ?? target.selectionStart, end: target.selectionEnd };
+}
+
 /** The message box. Enter sends, Shift+Enter starts a line, Escape stops the turn; an open `/` or `@` list has them first. */
 export function Composer({ taskId, cwd, busy, mode }: ComposerProps) {
   const draft = useDocks((s) => s.drafts[taskId] ?? '');
 
   const field = useRef<HTMLTextAreaElement>(null);
-  const setText = useCallback((text: string) => setDraft(taskId, text), [taskId]);
+  /** Where the caret stood as a paste began. */
+  const pasteStart = useRef<number | null>(null);
+  const setText = useCallback(
+    (text: string, edit?: ChangeEvent<HTMLTextAreaElement>) => {
+      setDraft(taskId, text, edit ? insertedBy(edit, pasteStart.current) : 'typed');
+      pasteStart.current = null;
+    },
+    [taskId],
+  );
   const completion = useCompletion({ field, taskId, cwd, text: draft, setText });
 
   const onKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
@@ -53,6 +78,7 @@ export function Composer({ taskId, cwd, busy, mode }: ComposerProps) {
           }
           value={draft}
           onChange={completion.onChange}
+          onPaste={(e) => (pasteStart.current = e.currentTarget.selectionStart)}
           onSelect={completion.onSelect}
           onKeyDown={onKeyDown}
           data-owns-escape={completion.menu.open}

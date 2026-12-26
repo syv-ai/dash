@@ -1,6 +1,7 @@
 import { caught } from '@shared/caught';
 import { withoutControlChars } from '@shared/controlText';
 import type { Dock, PanelAction } from '@shared/dock';
+import { joined, typedMessage, type Message } from '@shared/message';
 import { chordBytes, isKeyed, isLeftByEditor, takesChord, type Panel } from '@shared/panel';
 import { isDrawn, parseScreen, type Frame, type Screen } from '@main/claudeContract/screenReader';
 import {
@@ -8,12 +9,12 @@ import {
   cancelPanel,
   cycleMode,
   enterText,
-  inked,
   InputRefused,
   interruptTurn,
   isSamePrompt,
   pressKeys,
   sendMessage,
+  showsMessage,
   type SessionTerminal,
 } from './sessionInput';
 
@@ -30,11 +31,8 @@ const READ_LIMIT_MS = 3000;
 const pause = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
 const PLACEHOLDER = /\[(?:Pasted text|Image) #\d+/;
-const PASTED_TEXT = /\[Pasted text #\d+(?: \+(\d+) lines)?\]/g;
 /** Messages kept to put back in place of their placeholders: more than are ever queued at once. */
 const SENT_KEPT = 20;
-
-const lineBreaks = (text: string) => text.split('\n').length - 1;
 
 /** What a session tells its dock, and asks it. */
 interface SessionHooks {
@@ -77,8 +75,8 @@ export class SessionDock {
   private mayGiveBack = false;
   /** Attached again for a prompt its editor left half drawn; once, or one that stays so would loop. */
   private hasRedrawn = false;
-  /** Claude Code shows a long paste as a placeholder; what those stand for, the latest last. */
-  private sent: string[] = [];
+  /** Claude Code shows a long paste as a placeholder; the messages those were in, the latest last. */
+  private sent: Message[] = [];
 
   constructor(
     private readonly session: DockSession,
@@ -148,14 +146,13 @@ export class SessionDock {
     this.show({ kind: 'detached', problem });
   }
 
-  send(text: string): Promise<void> {
-    const message = withoutControlChars(text);
+  send(message: Message): Promise<void> {
     return this.input(async (terminal) => {
       this.mayGiveBack = false;
       this.sent = [...this.sent, message].slice(-SENT_KEPT);
       await sendMessage(terminal, message);
       // What was given back went out of the box for it: the same words given back again are news.
-      if (this.dock.kind === 'compose') this.show({ ...this.dock, draft: '' });
+      if (this.dock.kind === 'compose') this.show({ ...this.dock, draft: '', pasted: [] });
     });
   }
 
@@ -259,12 +256,14 @@ export class SessionDock {
   private dockOf(frame: Frame): Dock {
     if (frame.kind === 'compose') {
       const { busy, mode, promptComing, draft } = frame;
+      const given = this.mayGiveBack && draft ? this.givenBack(draft) : typedMessage('');
       return {
         kind: 'compose',
         busy,
         mode,
         promptComing,
-        draft: this.mayGiveBack ? this.givenBack(draft) : '',
+        draft: given.text,
+        pasted: given.pasted,
       };
     }
     const { panel } = frame;
@@ -281,17 +280,18 @@ export class SessionDock {
     return { kind: 'panel', rev: this.rev, panel };
   }
 
-  /** The box's text in the person's own words. A placeholder says how many line breaks its paste had. */
-  private givenBack(draft: string): string {
-    // The box wraps long lines, so a message that is all of it comes back as it was sent.
-    const whole = this.sent.filter((text) => inked(text) === inked(draft)).at(-1);
-    if (draft && whole) return whole;
-    const left = [...this.sent];
-    const words = draft.replace(PASTED_TEXT, (placeholder, breaks = '0') => {
-      const at = left.map(lineBreaks).lastIndexOf(Number(breaks));
-      return at < 0 ? placeholder : left.splice(at, 1)[0]!;
-    });
-    return PLACEHOLDER.test(words) ? (this.sent.at(-1) ?? draft) : words;
+  /** The box's text in the person's own words: the message it shows, or several that were queued. */
+  private givenBack(draft: string): Message {
+    const { sent } = this;
+    for (let end = sent.length; end > 0; end--) {
+      for (let start = end - 1; start >= 0; start--) {
+        const message = joined(sent.slice(start, end), '\n');
+        if (showsMessage(draft, message, { isCounted: true })) return message;
+      }
+    }
+    const last = PLACEHOLDER.test(draft) ? sent.at(-1) : undefined;
+    // Not one of Dash's, so nothing says it was typed.
+    return last ?? { text: draft, pasted: [{ start: 0, end: draft.length }] };
   }
 
   private show(dock: Dock): void {

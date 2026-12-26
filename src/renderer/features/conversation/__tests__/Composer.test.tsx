@@ -13,9 +13,14 @@ const { Composer } = await import('../Composer');
 const { draftOf, setDraft } = await import('../dockStore');
 
 const box = () => screen.getByRole<HTMLTextAreaElement>('textbox');
-const type = (text: string) => {
-  fireEvent.change(box(), { target: { value: text, selectionStart: text.length } });
+/** The box's text becomes `text`, as the browser says of an edit of this kind. */
+const edit = (inputType: string, text: string, caret = text.length) => {
+  const el = box();
+  Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(el, text);
+  el.setSelectionRange(caret, caret);
+  fireEvent(el, new InputEvent('input', { bubbles: true, inputType }));
 };
+const type = (text: string) => edit('insertText', text);
 const press = (key: string) => fireEvent.keyDown(box(), { key });
 const options = () => screen.queryAllByRole('option').map((o) => o.textContent);
 const sent = () => request.mock.calls.filter(([channel]) => channel === 'conversation:send');
@@ -40,7 +45,7 @@ it('completes a command with one Enter and sends it with the next', async () => 
   expect(draftOf('t')).toBe('/model ');
   expect(sent()).toEqual([]);
   press('Enter');
-  expect(sent()).toEqual([['conversation:send', { taskId: 't', text: '/model ' }]]);
+  expect(sent()).toEqual([['conversation:send', { taskId: 't', text: '/model ', pasted: [] }]]);
 });
 
 it('sends a command typed out in full, or one nothing matches, with one Enter', async () => {
@@ -65,4 +70,28 @@ it('opens nothing for a text put in the box from outside', async () => {
   await waitFor(() => expect(options()).toHaveLength(1));
   setDraft('t', '@ap\n\n> quoted @app\n\n');
   await waitFor(() => expect(options()).toEqual([]));
+});
+
+it('tells what was pasted from what was typed, a paste over a selection too', () => {
+  type('look at hello world');
+  box().setSelectionRange(8, 19);
+  fireEvent.paste(box());
+  edit('insertFromPaste', 'look at hello there');
+  type('look at hello there!');
+  press('Enter');
+  expect(sent()).toEqual([
+    [
+      'conversation:send',
+      { taskId: 't', text: 'look at hello there!', pasted: [{ start: 8, end: 19 }] },
+    ],
+  ]);
+});
+
+it('takes what an undo brings back for pasted', () => {
+  type('a ');
+  edit('insertFromPaste', 'a log');
+  edit('deleteContentBackward', 'a ');
+  edit('historyUndo', 'a log');
+  press('Enter');
+  expect(sent()[0]![1]).toMatchObject({ pasted: [{ start: 2, end: 5 }] });
 });

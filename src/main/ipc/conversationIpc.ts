@@ -36,7 +36,8 @@ export function registerConversationIpc(): void {
       return listSessionNames(task.path, pluginDirsOf(task.extraArgs));
     },
     'conversation:reopen': (_event, { taskId }) => conversationService.reopen(taskId),
-    'conversation:send': (_event, { taskId, text }) => conversationService.send(taskId, text),
+    'conversation:send': (_event, { taskId, ...message }) =>
+      conversationService.send(taskId, message),
     'conversation:act': (_event, { taskId, rev, action }) =>
       conversationService.act(taskId, rev, action),
     'conversation:interrupt': (_event, { taskId }) => conversationService.interrupt(taskId),

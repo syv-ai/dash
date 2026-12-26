@@ -19,6 +19,11 @@ export class FakeSession implements SessionTerminal {
   deaf = false;
   /** What the next Enter in the message box completes the draft to, in place of sending it. */
   completes: string | null = null;
+  /** Shows a paste of over two line breaks as a placeholder, as Claude Code does. */
+  collapses = false;
+  /** Words that never reach the box. */
+  loses = '';
+  pastes: string[] = [];
   /** What it suggests past the cursor, whatever is in the box; Enter doesn't send it. */
   suggests = '';
   /** Prompts that follow at once, each like the one answered. */
@@ -27,6 +32,7 @@ export class FakeSession implements SessionTerminal {
   leaves = false;
   isGone = false;
   private writes = 0;
+  private placeholders = 0;
 
   open() {
     this.prompt = { typed: '', note: null };
@@ -119,7 +125,18 @@ export class FakeSession implements SessionTerminal {
     else if (keys === '\t' && prompt) prompt.note = '';
     else if (prompt?.note !== null && prompt) prompt.note += keys;
     else if (prompt) prompt.typed += keys;
+    else this.draft += this.taken(keys);
+  }
+
+  private taken(keys: string): string {
+    // As a terminal reads it: up to the first end marker, wherever that came from.
     // eslint-disable-next-line no-control-regex -- the paste's own markers
-    else this.draft += keys.replace(/\x1b\[20[01]~/g, '');
+    return keys.replace(/\x1b\[200~([^]*?)\x1b\[201~/g, (_, paste: string) => {
+      this.pastes.push(paste);
+      const breaks = paste.split('\n').length - 1;
+      return this.collapses && breaks > 2
+        ? `[Pasted text #${++this.placeholders} +${breaks} lines]`
+        : paste.replace(this.loses, '');
+    });
   }
 }

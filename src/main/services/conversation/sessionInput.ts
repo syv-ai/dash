@@ -1,5 +1,7 @@
 import type { Compose, Frame } from '@main/claudeContract/screenReader';
 import type { IpcErrorCode } from '@shared/ipcResponse';
+import { withoutControlChars } from '@shared/controlText';
+import { partsOf, type Message } from '@shared/message';
 import { isKeyed, type Panel } from '@shared/panel';
 import { IpcError } from '@main/utils/errors';
 
@@ -56,10 +58,8 @@ const MAX_CLEARS = 120;
 
 /** A paste over 800 characters or two line breaks goes to Claude as something pasted, not as said by the person. */
 const PIECE = /(?:[^\n]{0,80}\n){0,2}[^\n]{1,200}|\n{1,2}/gu;
-/** What still fits the screen, which has to show it before it is sent; more goes in as one paste. */
+/** What the person typed that still fits the screen, which has to show it before it is sent; more goes in as one paste. */
 const TYPED_MAX = { lines: 50, characters: 6_000 };
-
-const PASTED = /\[(?:Pasted text|Image) #\d+/;
 
 declare const proof: unique symbol;
 /** Given out by `shown` alone, for a screen that passed its check. */
@@ -116,33 +116,84 @@ async function clearBox(terminal: SessionTerminal): Promise<void> {
 }
 
 /** A text without what a screen's wrapping changes in it. */
-export const inked = (text: string) => text.replace(/\s+/g, '');
+const inked = (text: string) => text.replace(/\s+/g, '');
 
-const paste = (text: string) => `\x1b[200~${text}\x1b[201~`;
-
-/** The keys for `text` as the person's own words. Only ever pasted: a bare line break could answer a prompt that opens meanwhile. */
-function typing(text: string): string {
-  const isLong = text.length > TYPED_MAX.characters || text.split('\n').length > TYPED_MAX.lines;
-  return isLong ? paste(text) : (text.match(PIECE) ?? []).map(paste).join('');
+/** What goes into the box in one paste. Claude Code may show one `asOne` as a placeholder, and tells Claude of it as pasted. */
+interface Piece {
+  text: string;
+  asOne: boolean;
 }
 
-/** Whether the message box holds `text`: as typed but for how its lines wrap, or as a long paste's placeholder. */
-const holds = (text: string) => {
-  const wanted = inked(text);
-  return (frame: Frame): frame is Compose => {
+/**
+ * How `message` goes in: a stretch the person pasted as one paste, so Claude Code
+ * marks it by its own rule, and what they typed in pieces too small for that.
+ * A control character in either could end the paste around it.
+ */
+function piecesOf(message: Message): Piece[] {
+  const parts = partsOf(message).map(({ text, isPasted }) => ({
+    text: withoutControlChars(text),
+    isPasted,
+  }));
+  const typed = parts.flatMap(({ text, isPasted }) => (isPasted ? [] : [text])).join('');
+  const isLong = typed.length > TYPED_MAX.characters || typed.split('\n').length > TYPED_MAX.lines;
+  return parts.flatMap(({ text, isPasted }): Piece[] =>
+    isPasted || isLong
+      ? [{ text, asOne: true }]
+      : (text.match(PIECE) ?? []).map((piece) => ({ text: piece, asOne: false })),
+  );
+}
+
+/** Only ever pasted: a bare line break could answer a prompt that opens meanwhile. */
+const keysOf = (pieces: readonly Piece[]) =>
+  pieces.map(({ text }) => `\x1b[200~${text}\x1b[201~`).join('');
+
+const PLACEHOLDER = /^\[Pastedtext#\d+(?:\+(\d+)lines?)?\]/;
+const IMAGE = /\[Image#\d+\]/g;
+/** A line Claude Code takes for a picture, which it shows as `[Image #1]` ahead of the rest. */
+const IMAGE_PATH = /^['"]?(?:[/~]|[a-z]:\\|file:).*\.(?:png|jpe?g|gif|webp)['"]?$/gim;
+
+/** Whether `shown` is the pieces in order, each as its text or, of a paste as one, its placeholder. */
+function isMadeOf(shown: string, pieces: readonly Piece[], isCounted: boolean): boolean {
+  const [piece, ...rest] = pieces;
+  if (!piece) return shown === '';
+  const text = inked(piece.text);
+  if (shown.startsWith(text) && isMadeOf(shown.slice(text.length), rest, isCounted)) return true;
+  const placeholder = piece.asOne ? PLACEHOLDER.exec(shown) : null;
+  if (!placeholder) return false;
+  const breaks = piece.text.split('\n').length - 1;
+  if (isCounted && Number(placeholder[1] ?? 0) !== breaks) return false;
+  return isMadeOf(shown.slice(placeholder[0].length), rest, isCounted);
+}
+
+/**
+ * Whether a box that holds `draft` holds `message`, whatever its wrapping.
+ * `isCounted`: each placeholder also has its paste's number of line breaks, to
+ * tell one message from another.
+ */
+export function showsMessage(draft: string, message: Message, { isCounted = false } = {}): boolean {
+  const shown = inked(draft);
+  const pieces = piecesOf(message);
+  if (isMadeOf(shown, pieces, isCounted)) return true;
+  const withoutImages = shown.replace(IMAGE, '');
+  if (withoutImages === shown) return false;
+  const others = pieces.map(({ text, asOne }) => ({ text: text.replace(IMAGE_PATH, ''), asOne }));
+  return isMadeOf(withoutImages, others, isCounted);
+}
+
+const holds =
+  (message: Message) =>
+  (frame: Frame): frame is Compose => {
     if (frame.kind !== 'compose') return false;
     const typed = `${frame.shell ? '!' : ''}${frame.draft}`;
     // With what is past the cursor too: which column that is on depends on how wide an emoji is taken to be.
-    const isWhole = [typed, typed + frame.ahead].some((text) => inked(text) === wanted);
-    return isWhole || PASTED.test(frame.draft);
+    return [typed, typed + frame.ahead].some((draft) => showsMessage(draft, message));
   };
-};
 
-/** Sends `text` as the person's message; mid-turn Claude Code queues it. */
-export async function sendMessage(terminal: SessionTerminal, text: string): Promise<void> {
+/** Sends the person's message; mid-turn Claude Code queues it. */
+export async function sendMessage(terminal: SessionTerminal, message: Message): Promise<void> {
   await clearBox(terminal);
-  terminal.write(typing(text));
-  const typed = await shown(terminal, holds(text));
+  terminal.write(keysOf(piecesOf(message)));
+  const typed = await shown(terminal, holds(message));
   if (!typed) {
     await leaveNothingTyped(terminal);
     throw new InputRefused('NOT_TAKEN');

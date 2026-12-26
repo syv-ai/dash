@@ -7,7 +7,8 @@ import { showsConversation } from './showsConversation';
 
 /**
  * Open the task and put `text` in its message box, after what is there, unsent,
- * for the user to review and send. False when its session's terminal can't take
+ * for the user to review and send. It may quote others (a review, a CI log), so it
+ * goes in as pasted, as it does into the terminal. False when its session's terminal can't take
  * it (`typeIntoTerminal`).
  */
 export async function typeIntoTask(taskId: string, text: string): Promise<boolean> {
@@ -15,7 +16,7 @@ export async function typeIntoTask(taskId: string, text: string): Promise<boolea
   useProjects.getState().setActiveTask(taskId);
   const draft = draftOf(taskId);
   const gap = draft && !/\s$/.test(draft) ? '\n' : '';
-  setDraft(taskId, `${draft}${gap}${withoutControlChars(text)}`);
+  setDraft(taskId, `${draft}${gap}${withoutControlChars(text)}`, 'pasted');
   focus.land('agent');
   return true;
 }

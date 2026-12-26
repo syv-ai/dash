@@ -81,7 +81,7 @@ export function useCompletion({
   taskId: string;
   cwd: string;
   text: string;
-  setText: (text: string) => void;
+  setText: (text: string, edit?: ChangeEvent<HTMLTextAreaElement>) => void;
 }) {
   const mayMention = text.includes('@');
   const mayRun = text.trimStart().startsWith('/');

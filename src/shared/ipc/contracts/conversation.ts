@@ -1,12 +1,19 @@
 import { z } from 'zod';
 import type { ConversationPage } from '../../conversation';
 import type { PanelAction } from '../../dock';
+import type { Message } from '../../message';
 import type { SessionNames } from '../../slashCommands';
 import { invoke, returns, type DomainContract } from './define';
 
 const besideSchema = { sessionId: z.string(), offset: z.number().int().nonnegative() };
 
 const taskId = z.string().min(1);
+
+const at = z.number().int().nonnegative();
+const messageSchema = z.object({
+  text: z.string().min(1),
+  pasted: z.array(z.object({ start: at, end: at })).readonly(),
+}) satisfies z.ZodType<Message>;
 
 const panelActionSchema = z.discriminatedUnion('do', [
   z.object({
@@ -46,7 +53,7 @@ export const conversationContract = {
   /** Attach again, after its session stopped or its client went. */
   'conversation:reopen': invoke([z.object({ taskId })]),
   /** Send a message; mid-turn Claude Code queues it. */
-  'conversation:send': invoke([z.object({ taskId, text: z.string().min(1) })]),
+  'conversation:send': invoke([messageSchema.extend({ taskId })]),
   /** Act on the panel the dock had as `rev`. */
   'conversation:act': invoke([
     z.object({ taskId, rev: z.number().int(), action: panelActionSchema }),

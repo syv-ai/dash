@@ -1,3 +1,4 @@
+import type { Stretch } from './message';
 import type { Panel } from './panel';
 
 /** What the foot of a conversation is: the message box, or what Claude Code asks. */
@@ -17,6 +18,8 @@ export type Dock =
       promptComing: boolean;
       /** What stands in Claude Code's own message box: a message an interrupt gave back. */
       draft: string;
+      /** The stretches of it that were pasted. */
+      pasted: readonly Stretch[];
     }
   /** `rev` names the panel to an action, so one meant for another is refused. */
   | { kind: 'panel'; rev: number; panel: Panel };

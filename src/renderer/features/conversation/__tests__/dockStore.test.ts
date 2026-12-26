@@ -23,11 +23,12 @@ const compose = (draft = ''): Dock => ({
   mode: null,
   promptComing: false,
   draft,
+  pasted: [],
 });
 
 beforeEach(() => {
   vi.clearAllMocks();
-  useDocks.setState({ docks: {}, drafts: {}, givenBack: {} });
+  useDocks.setState({ docks: {}, drafts: {}, pasted: {}, givenBack: {} });
 });
 
 describe('a quote', () => {
@@ -80,8 +81,8 @@ describe('sending', () => {
     expect(draftOf('t1')).toBe('and then');
     await sendDraft('t1');
     expect(h.request.mock.calls).toEqual([
-      ['conversation:send', { taskId: 't1', text: 'hello' }],
-      ['conversation:send', { taskId: 't1', text: 'and then' }],
+      ['conversation:send', { taskId: 't1', text: 'hello', pasted: [] }],
+      ['conversation:send', { taskId: 't1', text: 'and then', pasted: [] }],
     ]);
   });
 
@@ -103,6 +104,28 @@ describe('sending', () => {
     expect(h.failure).toHaveBeenCalledWith('The message was not sent', refusal);
     await sendDraft('t1');
     expect(draftOf('t1')).toBe('');
+  });
+
+  it('says which of it was pasted, also when a refused one is sent again', async () => {
+    h.request.mockRejectedValueOnce(new Error('no'));
+    setDraft('t1', 'see: ');
+    setDraft('t1', 'see: a log', 'pasted');
+    const first = sendDraft('t1');
+    setDraft('t1', 'and then');
+    await first;
+    setDraft('t1', 'so, see: a log\nand then');
+    await sendDraft('t1');
+    expect(h.request).toHaveBeenLastCalledWith('conversation:send', {
+      taskId: 't1',
+      text: 'so, see: a log\nand then',
+      pasted: [{ start: 9, end: 14 }],
+    });
+    setDraft('t1', 'mine');
+    await sendDraft('t1');
+    expect(h.request).toHaveBeenLastCalledWith(
+      'conversation:send',
+      expect.objectContaining({ pasted: [] }),
+    );
   });
 
   it('sends no blank message', async () => {

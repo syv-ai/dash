@@ -128,7 +128,8 @@ export function useSuggestionField<T, S = readonly T[]>({
 }: {
   field: RefObject<HTMLTextAreaElement | null>;
   text: string;
-  setText: (text: string) => void;
+  /** `edit` is the person's own edit; none when a pick wrote the text. */
+  setText: (text: string, edit?: ChangeEvent<HTMLTextAreaElement>) => void;
   trigger: SuggestionTrigger<T, S>;
   source: S | undefined;
   onPicked?: (item: T) => void;
@@ -166,7 +167,7 @@ export function useSuggestionField<T, S = readonly T[]>({
 
   const onChange = useCallback(
     (e: ChangeEvent<HTMLTextAreaElement>) => {
-      setText(e.target.value);
+      setText(e.target.value, e);
       track();
     },
     [setText, track],
