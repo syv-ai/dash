@@ -935,6 +935,12 @@ class ActivityMonitorImpl {
     return this.activities.get(ptyId)?.mainTurn ?? false;
   }
 
+  /** Whether a turn of the task's runs or waits on an answer, its subagents' too. */
+  isAtWork(ptyId: string): boolean {
+    const state = this.activities.get(ptyId)?.state;
+    return state === 'busy' || state === 'waiting';
+  }
+
   /** Whether the session shows a prompt (a permission, a question), which takes the keys typed. */
   isWaiting(ptyId: string): boolean {
     return this.activities.get(ptyId)?.state === 'waiting';

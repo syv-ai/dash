@@ -16,8 +16,8 @@ import { IpcError } from '@main/utils/errors';
 import { taskEvents } from './taskEvents';
 
 // Which account the app, a project or a task runs on, and what stands in the
-// way: an account goes only when nothing is on it, and a conversation stays in
-// the account it is in, as Dash moves none.
+// way: an account goes only when nothing is on it, and no choice here takes a
+// conversation out of the account it is in: `conversationMoves` alone does.
 
 /** Refuses an id that is no account's. */
 export function assertAccount(id: string): void {

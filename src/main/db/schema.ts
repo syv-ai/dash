@@ -79,6 +79,11 @@ export const tasks = sqliteTable(
     // The account (accounts.id) the task's job and conversation are in; says
     // nothing while it has neither.
     sessionHome: text('session_home').notNull().default(DEFAULT_ACCOUNT_ID),
+    // While the conversation moves to another account: the full path of the copy
+    // of its transcript that is to go. session_home alone says which one is the
+    // conversation, so a move cut short anywhere is ended by deleting this one.
+    // Left out of StoredTask: only the move reads it (getSpareTranscript).
+    spareTranscript: text('spare_transcript'),
     // The generation of the task's settings file its job last started on
     // (TASK_SETTINGS_GENERATION): a job on an older one hasn't read what the
     // file holds now, its hooks among it.

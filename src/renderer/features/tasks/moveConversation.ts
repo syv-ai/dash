@@ -1,0 +1,62 @@
+import type { Account } from '@shared/accounts';
+import { choosesForUnder, type PlacedReading } from '@shared/leveledSettings';
+import { tasksUnder } from '@shared/mainTask';
+import type { Task } from '@shared/types';
+import { confirm, request, toast, type ConfirmOptions } from '@renderer/platform';
+import { useAccounts } from '@renderer/state/accounts';
+import { useProjects } from '@renderer/state/projects';
+import { useRuntime } from '@renderer/state/runtime';
+import { setAccount } from './setAccount';
+
+/** What moving a task's conversation asks first: Claude Code may not ask itself, so this says it all. */
+function moveQuestion(
+  task: Task,
+  { own, held }: PlacedReading,
+  from: Account,
+  to: Account,
+): ConfirmOptions {
+  const state = useRuntime.getState().taskActivity[task.id]?.state;
+  const isMidTurn = state === 'busy' || state === 'waiting';
+  const siblings = useProjects.getState().tasksByProject[task.projectId] ?? [];
+  const isInherited =
+    held !== null && !choosesForUnder(own, held) && tasksUnder(siblings, task.id).length > 0;
+  return {
+    title: `Move this conversation from ${from.name} to ${to.name}?`,
+    message: [
+      `The whole conversation will be sent on ${to.name}, whose organisation's admins may be able to read it.`,
+      'Claude Code may ask you once more in the terminal.',
+      `Project memory, "always allow" answers and the Remote Control link stay with ${from.name}.`,
+      ...(isMidTurn ? ['Claude finishes its turn first.'] : []),
+      ...(isInherited ? [`Tasks under it that follow its account start on ${to.name} next.`] : []),
+    ].join(' '),
+    confirmLabel: 'Move',
+  };
+}
+
+/**
+ * Put the task on another account, its conversation with it, once the person
+ * has agreed to that; one without a conversation just gets the account. Asked
+ * for the account it is on, a move that waits for its turn's end is called off.
+ * False when they said no, or main refused, which has been said.
+ */
+export async function moveConversation(task: Task, accountId: string): Promise<boolean> {
+  try {
+    const place = { scope: 'task', id: task.id } as const;
+    const reading = await request('levels:get', { key: 'account', place });
+    if (!reading.held) return await setAccount(place, accountId);
+    const { accounts } = useAccounts.getState();
+    const [from, to] = [reading.held.value, accountId].map((id) =>
+      accounts.find((a) => a.id === id),
+    );
+    if (!from || !to) throw new Error('That account is no longer in Dash.');
+    if (from !== to && !(await confirm(moveQuestion(task, reading, from, to)))) return false;
+    const { waits } = await request('task:moveConversation', { taskId: task.id, accountId });
+    if (waits) {
+      toast.info(`${task.name} moves to ${to.name} when Claude's turn ends`);
+    }
+    return true;
+  } catch (err) {
+    toast.failure(`${task.name}'s conversation was not moved`, err);
+    return false;
+  }
+}

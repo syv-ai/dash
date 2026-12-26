@@ -1576,8 +1576,9 @@ export function createReplyReader(deps: ReplyDeps) {
     task: StoredTask,
     record: { messageId: string; transcriptPath: string | null },
   ): Promise<MessageReply> => {
-    const file = record.transcriptPath ?? deps.transcriptPathFor(task);
-    const jsonl = file ? await deps.readTranscript(file) : null;
+    const read = async (file: string | null) => (file ? deps.readTranscript(file) : null);
+    // Gone from where it was, the conversation has moved to another account.
+    const jsonl = (await read(record.transcriptPath)) ?? (await read(deps.transcriptPathFor(task)));
     const { text } = jsonl ? replyAfterMessage(jsonl, record.messageId) : { text: null };
     const state = toTaskView(task, viewSources(deps)).state;
     // Waiting for a person is a turn not finished yet.

@@ -49,6 +49,7 @@ vi.mock('@main/db/DatabaseService', () => ({
     getListedProjects: () => [],
     getTaskRemoteControl: () => null,
     getTask: (id: string) => tasks.get(id),
+    getSpareTranscript: () => null,
     readTaskEnv: () => ({ env: {}, unreadable: [] }),
     setTaskSession: () => {},
     getPendingPrompt: () => null,

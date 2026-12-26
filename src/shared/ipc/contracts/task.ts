@@ -63,6 +63,16 @@ export const taskContract = {
   /** Change a task's flags and launch options; returns the updated task. A running
    *  session picks up Dash access and launch options when it restarts. */
   'task:update': invoke([updateTaskInputSchema], returns<Task>()),
+  /**
+   * Move a task's conversation to another account and go on with it there: the
+   * person's own choice for that one task, which they have confirmed. `waits`
+   * while a turn runs: it moves once that ends, and a failure then is main's to
+   * tell. Asked for the account it is on, a move that waits is called off.
+   */
+  'task:moveConversation': invoke(
+    [z.object({ taskId: z.string().min(1), accountId: z.string().min(1) })],
+    returns<{ waits: boolean }>(),
+  ),
   /** Where SendMessage reaches the task's live session; null when it is not running. */
   'task:messageAddresses': invoke([z.string()], returns<TaskMessageAddresses | null>()),
   /** When each task's conversation last changed (epoch ms), by id: null before it

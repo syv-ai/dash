@@ -1577,6 +1577,20 @@ describe('tasks.watch', () => {
   });
 });
 
+it("offers nothing that sends a task's conversation on another account", async () => {
+  for (const caller of [orch, asTask('me')]) {
+    for (const { name, inputSchema } of registry.listFor(caller)) {
+      const { properties = {} } = inputSchema as { properties?: object };
+      expect(Object.keys(properties), name).not.toContainEqual(expect.stringMatching(/account/i));
+    }
+  }
+  const switching = { taskId: 'child', extraArgs: '--allow-account-switch' };
+  expect(await refusalOf(registry.call(orch, 'tasks.configure', switching))).toMatchObject({
+    status: 400,
+  });
+  expect(deps.restartSession).not.toHaveBeenCalled();
+});
+
 describe('tasks.configure', () => {
   it('saves only what is given and restarts a task that has a session', async () => {
     tasks.find((t) => t.id === 'child')!.jobId = 'job-c';

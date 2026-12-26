@@ -57,6 +57,7 @@ vi.mock('@main/db/DatabaseService', () => ({
     getListedProjects: () => [],
     getTaskRemoteControl: () => remoteControl.choice,
     getTask: (id: string) => tasks.get(id),
+    getSpareTranscript: () => null,
     readTaskEnv: () => ({ env: {}, unreadable: [] }),
     setPendingPrompt: (id: string, prompt: string) => pendingPrompts.set(id, prompt),
     getPendingPrompt: (id: string) => pendingPrompts.get(id) ?? null,

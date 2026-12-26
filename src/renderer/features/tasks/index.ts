@@ -7,6 +7,7 @@ export {
   STATE_ORDER,
   stateLabel,
 } from './agentState';
+export { moveConversation } from './moveConversation';
 export { setAccount } from './setAccount';
 export { useTaskModelName } from './modelName';
 export { liveModelDiffers } from './sessionSettingPlan';

@@ -22,6 +22,20 @@ export class StartDeadlineError extends ExpectedError {
   }
 }
 
+/** Run a start's work under its deadline. */
+export function withDeadline<T>(work: (signal: AbortSignal) => Promise<T>, ms: number): Promise<T> {
+  const controller = new AbortController();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const deadline = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => {
+      const err = new StartDeadlineError(ms);
+      controller.abort(err);
+      reject(err);
+    }, ms);
+  });
+  return Promise.race([work(controller.signal), deadline]).finally(() => clearTimeout(timer));
+}
+
 /**
  * One serial queue of session lifecycle operations per task, so no two
  * interleave across their awaits.
@@ -62,20 +76,6 @@ export function createSessionOps<S>(opts: { startDeadlineMs: number }) {
       if (tails.get(taskId) === op) tails.delete(taskId);
     });
     return { op, result };
-  }
-
-  /** Run a start's work under its deadline. */
-  function withDeadline<T>(work: (signal: AbortSignal) => Promise<T>, ms: number): Promise<T> {
-    const controller = new AbortController();
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const deadline = new Promise<never>((_, reject) => {
-      timer = setTimeout(() => {
-        const err = new StartDeadlineError(ms);
-        controller.abort(err);
-        reject(err);
-      }, ms);
-    });
-    return Promise.race([work(controller.signal), deadline]).finally(() => clearTimeout(timer));
   }
 
   function queueStart(

@@ -9,7 +9,7 @@ import {
   useWhatsNew,
 } from '@renderer/features/notifications';
 import { useSystemHealthStore } from '@renderer/features/systemHealth';
-import { openNewTask, openTaskSettings } from '@renderer/features/tasks';
+import { moveConversation, openNewTask, openTaskSettings } from '@renderer/features/tasks';
 import { useCommentsStore } from '@renderer/features/comments';
 import { commandRows } from '@renderer/features/palette';
 import { commands, focus } from '@renderer/state/keyboard';
@@ -40,6 +40,7 @@ export const dashSmoke = {
   layout,
   linksHandler,
   monaco,
+  moveConversation,
   openLink,
   openNewTask,
   openTaskSettings,

@@ -164,7 +164,8 @@ const JSON_STRING_FN = String.raw`json_string() { printf '"%s"' "$(printf '%s' "
 
 /**
  * A `claude` that answers what Dash asks of it: `--version`, `--bg` (a job
- * id in the `backgrounded · <id>` line, the job kept in STUB_JOBS_DIR),
+ * id in the `backgrounded · <id>` line, the job kept in STUB_JOBS_DIR, in the
+ * session it resumes if any),
  * `agents --json` (the plan's jobs, its orchestrator's among them, idle, then
  * the dispatched ones, idle and running), `auth status` (each task's sign-in,
  * `authStatusCase`), `attach <job>` (a prompt that waits, or streams while
@@ -202,6 +203,16 @@ case "$1" in
     # Dash passes \`--bg --name <name>\` first (buildDispatchArgs).
     id=$(od -An -N4 -tx1 /dev/urandom | tr -d ' \\n')
     session=$(cat /proc/sys/kernel/random/uuid 2>/dev/null || uuidgen | tr 'A-F' 'a-f')
+    # A resume goes on in its session, but for a copy, which gets one of its own.
+    case " $* " in
+      *' --fork-session '*) ;;
+      *) previous=''
+        for arg in "$@"; do
+          if [ "$arg" = -- ]; then break; fi
+          if [ "$previous" = --resume ]; then session=$arg; fi
+          previous=$arg
+        done ;;
+    esac
     mkdir -p "$jobs"
     # With a pid, Dash reads the job as running, as a fresh one is (the seeded
     # ones have none: asleep). Dash never signals a listed pid but reads its

@@ -314,6 +314,14 @@ describe('tasks.reply', () => {
     expect(await reply(messageId)).toMatchObject({ status: 'done', text: '42' });
   });
 
+  it('follows the conversation to another account, where the file the hook named is gone', async () => {
+    running();
+    const { messageId } = await send();
+    deps.transcriptPathFor.mockReturnValue('/work/moved.jsonl');
+    transcripts['/work/moved.jsonl'] = [peerLine(messageId), answerLine('42')].join('\n');
+    expect(await reply(messageId)).toMatchObject({ status: 'done', text: '42' });
+  });
+
   it('is read-only and open to tasks', async () => {
     running();
     const { messageId } = await send({}, asTask('me'));

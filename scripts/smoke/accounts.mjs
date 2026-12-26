@@ -8,7 +8,8 @@
 // view, and a press on one opens that list. The one nobody wrote to runs on as
 // its project's account changes, and that of the main task it is put under,
 // whose own conversation stays: Details and the circles say so, and its restart
-// is on the new account. The tasks are deleted, and the
+// is on the new account. Then the main task's conversation is moved to the first
+// account, once the person agrees, and goes on there. The tasks are deleted, and the
 // account, refused while a task was on it, is removed. cdp.mjs calls this with
 // --fresh, which knows the fixture's plan.
 
@@ -467,6 +468,54 @@ async function changesAboveChecks(ctx, plan, account) {
   await inPage(() => document.querySelector('[aria-label="Hide details"]')?.click());
 }
 
+/** The person moves the main task's conversation to the first account: asked first, then all of it goes. */
+async function moveChecks(ctx, plan, account) {
+  const { check, inPage, until } = ctx;
+  const { id } = (await taskRow(ctx, WORK_TASK)) ?? {};
+  if (!id) return;
+  const { jobId, sessionId, path } = await inPage(
+    (taskId) =>
+      Object.values(window.__dashSmoke.useProjects.getState().tasksByProject)
+        .flat()
+        .find((t) => t.id === taskId),
+    id,
+  );
+  const file = join('projects', path.replace(/[^a-zA-Z0-9]/g, '-'), `${sessionId}.jsonl`);
+  const [from, to] = [account.configDir, plan.claudeConfig].map((dir) => join(dir, file));
+  const said = readFileSync(from, 'utf8');
+  await inPage((taskId) => {
+    const task = Object.values(window.__dashSmoke.useProjects.getState().tasksByProject)
+      .flat()
+      .find((t) => t.id === taskId);
+    void window.__dashSmoke.moveConversation(task, 'default');
+  }, id);
+  const asked = await until(() => document.querySelector('[role=alertdialog]')?.innerText);
+  check(
+    asked?.includes('Move this conversation from Work to Default?') &&
+      asked.includes('admins may be able to read it') &&
+      existsSync(from),
+    `accounts: a move of a conversation asks first (${JSON.stringify(asked)})`,
+  );
+  await press(ctx, 'Move');
+  const moved = await movedJob(ctx, plan, account, id, jobId);
+  const now = await inPage(
+    (taskId) =>
+      Object.values(window.__dashSmoke.useProjects.getState().tasksByProject)
+        .flat()
+        .find((t) => t.id === taskId)?.sessionId,
+    id,
+  );
+  const files = [from, to].map((at) => existsSync(at));
+  check(
+    moved.on === 'Default' &&
+      JSON.stringify(moved.jobs) === IN_DEFAULT &&
+      now === sessionId &&
+      JSON.stringify(files) === '[false,true]' &&
+      readFileSync(to, 'utf8') === said,
+    `accounts: it goes on in the same session on the other account, and is on that one alone (${JSON.stringify([moved, files, now === sessionId])})`,
+  );
+}
+
 async function deleteTasks(ctx) {
   for (const name of [OWN_TASK, WORK_TASK]) {
     const row = await taskRow(ctx, name);
@@ -501,6 +550,7 @@ export async function accountChecks(ctx, plan) {
     await sideBySideChecks(ctx, plan, account);
     await limitChecks(ctx, plan);
     await changesAboveChecks(ctx, plan, account);
+    await moveChecks(ctx, plan, account);
   } finally {
     await deleteTasks(ctx);
     if (selectedBefore) await select(ctx, `t:${selectedBefore}`);

@@ -136,6 +136,7 @@ const EVENTS = {
   worktree_removed: nothing,
   session_adopted: nothing,
   account_added: nothing,
+  task_account_switched: z.strictObject({ after_turn: z.boolean() }),
   setting_level_set: z.strictObject({
     setting: z.enum(['account'] satisfies LeveledSetting[]),
     level: z.enum(['task', 'project', 'app'] satisfies LevelScope['scope'][]),
