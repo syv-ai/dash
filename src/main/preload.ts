@@ -20,6 +20,18 @@ const invoke = ((channel: string, ...args: unknown[]) =>
 const send = ((channel: string, ...args: unknown[]) =>
   ipcRenderer.send(named(channel), ...args)) as IpcBridge['send'];
 
+// Dash's window takes messages from itself only (Monaco's timers post them). A page that runs
+// its scripts in the editor's preview can post to it too, and Monaco's own listener unpacks
+// whatever comes, which freezes the window on large ones. Here, as the preload runs before
+// any script of the page: this listener has to be the first.
+window.addEventListener(
+  'message',
+  (event) => {
+    if (event.source !== window) event.stopImmediatePropagation();
+  },
+  true,
+);
+
 // ── Events (main → renderer) ────────────────────────────────────────────────
 
 /** Every static channel main sends; `on` refuses any other. */

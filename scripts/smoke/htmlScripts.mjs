@@ -142,6 +142,10 @@ const FLOODS = {
   console: `for (;;) console.log('x')`,
   messages: `(function go() { for (let i = 0; i < 2000; i++) parent.postMessage(i, '*'); setTimeout(go); })()`,
 };
+/** Large messages to Dash's window, which main only passes on: for 4 s, as unpacking them would freeze it for minutes. */
+const LARGE_MESSAGES = `const large = Array.from({ length: 20000 }, (_, i) => ({ i, s: 'x' + i }));
+const end = Date.now() + 5500;
+const timer = setInterval(() => (Date.now() < end ? parent.postMessage(large, '*') : clearInterval(timer)), 0);`;
 const floodPage = (flood) =>
   `<!doctype html><p>floods</p><script>setTimeout(() => { ${flood} }, 1500);</script>`;
 
@@ -351,6 +355,26 @@ export async function htmlScriptChecks({ port, inPage, until, within, check }) {
     );
 
     await allow(true);
+    writeFileSync(floodFile, floodPage(LARGE_MESSAGES));
+    await inPage(showAsAgent, task.id, FLOOD_FILE);
+    await expectShown({ frame: 'served' }, 'the page that posts large messages runs');
+    let worst = 0;
+    for (const latest = Date.now() + 5_000; Date.now() < latest; await sleep(100)) {
+      const asked = Date.now();
+      await inPage(() => new Promise((done) => requestAnimationFrame(() => done(true))));
+      worst = Math.max(worst, Date.now() - asked);
+    }
+    check(worst < 1_000, `html scripts: large messages leave Dash answering (${worst} ms)`);
+    const own = await inPage(
+      () =>
+        new Promise((done) => {
+          window.addEventListener('message', (event) => event.data === 'own' && done('own'));
+          window.postMessage('own', '*');
+          setTimeout(() => done(null), 3_000);
+        }),
+    );
+    check(own === 'own', `html scripts: the window hears its own messages (${own})`);
+
     await stopsFlood('console', () => {});
     writeFileSync(floodFile, `${floodPage(FLOODS.console)}<p>changed</p>`);
     await sleep(2_000);

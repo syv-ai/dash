@@ -23,7 +23,8 @@ const STALL_LOOKS = 15;
  * far. It counts looks, never the time: while the Mac sleeps, or this thread is
  * held up itself, nobody looks, so nothing is missed. A look with a beat takes
  * back one without, so a page that lets a beat through now and then is a stall
- * too, only a little later.
+ * too, only a little later. One that frees main as long as it holds it never is:
+ * the person can close its tab in between.
  */
 export function stallMeter(): (beats: number) => boolean {
   let last = 0;
