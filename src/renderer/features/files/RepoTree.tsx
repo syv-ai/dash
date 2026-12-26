@@ -188,7 +188,7 @@ interface TreeTallyProps {
 }
 
 /** What a tree's tally says: "7 changed · 2 viewed +580 −10". */
-export function TreeTally({ tally, viewed }: TreeTallyProps) {
+function TreeTally({ tally, viewed }: TreeTallyProps) {
   return (
     <>
       <TreeTallyLeast tally={tally} viewed={viewed} />
