@@ -3,7 +3,7 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 
-vi.mock('electron', () => ({ ipcMain: { handle: vi.fn() } }));
+vi.mock('electron', () => ({ ipcMain: { handle: vi.fn(), on: vi.fn() } }));
 
 // One task at `worktree` in `project`; its scratchpad is `scratch`.
 const world = vi.hoisted(() => ({ worktree: '', project: '', scratch: '' }));

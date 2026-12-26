@@ -14,6 +14,7 @@ export function ConfirmHost() {
       title={pending.title}
       message={pending.message}
       confirmLabel={pending.confirmLabel}
+      cancelLabel={pending.cancelLabel}
       destructive={pending.destructive}
       focusCancel={pending.focusCancel}
       checkbox={pending.checkbox}

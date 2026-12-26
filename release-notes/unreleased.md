@@ -23,3 +23,4 @@ Lengths count the text as shown, without inline code's backticks. `releaseNotes.
 - **Task sidebar:** it goes down to 240 px, its tabs turning to icons where their names don't fit.
 - **Task sidebar:** Settings → Appearance can call Agent Context and add the session's context window to it.
 - **System health:** what a search left running is listed by its name, no longer as `_`. Nothing to do.
+- **Editor:** an HTML preview can run the file's scripts, once you allow it for that file or, in Settings, for all.
