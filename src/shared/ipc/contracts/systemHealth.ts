@@ -7,7 +7,8 @@ export const systemHealthContract = {
   'systemHealth:history': invoke([], returns<HealthPoint[]>()),
   /** End a process a task started, with what runs under it, but nothing that
    *  leads a kernel session of its own: the answer names that. Rejects when
-   *  Dash refuses to, can't tell whose it is, or something still runs after. */
+   *  Dash refuses to, can't tell whose it is, or something it killed still runs after; an app
+   *  that hasn't quit is answered, as it is only asked. */
   'systemHealth:stopProcess': invoke(
     [
       z.object({

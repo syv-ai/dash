@@ -54,10 +54,12 @@ describe('HealthPanel, what tasks left running', () => {
     pid: 7,
     startedAt: 5,
     command: 'electron .',
+    program: { name: 'electron', isApp: false },
     ageSec: 37 * 3600,
     memoryBytes: 13 * BYTES_PER_GB,
     processCount: 4,
     ports: [] as number[],
+    endCount: 4,
     detached: false,
     leftRunning: true,
   };
@@ -85,8 +87,10 @@ describe('HealthPanel, what tasks left running', () => {
       .split(/<[^<>]*>/)
       .filter(Boolean)
       .join('|')}|`;
-    expect(said).toMatch(/\|one\|23 GB\|python serve.py\|Running 37 h on its own\|13 GB\|/);
-    expect(said).toMatch(/\|two\|Not running\|python/);
+    expect(said).toMatch(
+      /\|one\|23 GB\|python serve.py\|Running 37 h · its session may still use it\|13 GB\|/,
+    );
+    expect(said).toMatch(/\|two\|Not running\|python serve.py\|Running 37 h on its own\|/);
     expect(said).toMatch(/\|three\|Archived\|python/);
     expect(said).toMatch(/\|From a deleted task\|python/);
   });
@@ -138,9 +142,14 @@ describe('HealthPanel, what tasks left running', () => {
       detached: true,
       ageSec: 34 * 3600,
       command: '/Applications/Docker.app/Contents/MacOS/com.docker.backend services',
+      program: { name: 'Docker', isApp: true },
     };
     /** Presses its Stop: what it asks, and what `answer` lets through to main. */
-    const press = async (process: typeof electron, name: string | null, answer: boolean) => {
+    const press = async (
+      process: typeof electron,
+      { name, bytes = null }: { name: string | null; bytes?: number | null },
+      answer: boolean,
+    ) => {
       const stopProcess = vi.fn(async () => ({
         success: true,
         data: { kind: 'stopped', apart: [] },
@@ -149,7 +158,7 @@ describe('HealthPanel, what tasks left running', () => {
         electronAPI: withChannels({ 'systemHealth:stopProcess': stopProcess }),
       };
       buttons.length = 0;
-      markup([{ taskId: 'one', name, archived: false, bytes: null, leftRunning: [process] }]);
+      markup([{ taskId: 'one', name, archived: false, bytes, leftRunning: [process] }]);
       buttons.find((b) => b.title === 'Stop')!.onClick!({} as never);
       const { title, message, settle, close } = confirmQueue.pending()!;
       settle({ confirmed: answer, checked: false });
@@ -162,17 +171,23 @@ describe('HealthPanel, what tasks left running', () => {
     });
 
     it('asks first, by the program, its age and what is under it, and stops nothing on a no', async () => {
-      const command = '/usr/local/bin/python3 -m http.server';
-      const python = { ...docker, command, ports: [8080] };
-      expect(await press(python, 'Fix login', false)).toEqual({
+      const program = { name: 'python3', isApp: false };
+      const python = { ...docker, program, endCount: 3, ports: [8080] };
+      expect(await press(python, { name: 'Fix login' }, false)).toEqual({
         asked:
-          'Stop python3? Fix login started it 34 h ago, and it runs on its own. It listens on 8080. Stopping it also ends the 3 processes under it.',
+          'Stop python3? Fix login started it 34 h ago, and it runs on its own. It listens on 8080. Stopping it also ends the 2 processes under it.',
         stopped: [],
       });
     });
 
+    it('says that the session may still use it, where one runs', async () => {
+      const { asked } = await press(docker, { name: 'Fix login', bytes: 1 }, false);
+      expect(asked).toContain('34 h ago, and its session may still be using it. Stopping');
+      expect(asked).not.toContain('on its own');
+    });
+
     it('calls an app an app, and stops it on a yes', async () => {
-      expect(await press({ ...docker, processCount: 1 }, null, true)).toEqual({
+      expect(await press({ ...docker, endCount: 1 }, { name: null }, true)).toEqual({
         asked: 'Stop the app Docker? A deleted task started it 34 h ago, and it runs on its own.',
         stopped: [[{ taskId: 'one', pid: 7, startedAt: 5, detached: true }]],
       });

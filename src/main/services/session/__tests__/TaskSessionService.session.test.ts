@@ -4,9 +4,11 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import type { Task } from '@shared/types';
+import type { DispatchCall } from '../SupervisorService';
 
 // No windows under test (utils/__mocks__/broadcast.ts).
 vi.mock('@main/utils/broadcast');
+vi.mock('electron', () => import('./helpers/electronApp'));
 
 const sup = vi.hoisted(() => {
   class DispatchError extends Error {
@@ -22,10 +24,10 @@ const sup = vi.hoisted(() => {
     find: vi.fn(
       async (_jobId: string): Promise<unknown> => ({ cwd: '/wt/t1', sessionId: 's1', pid: 7 }),
     ),
-    dispatch: vi.fn(async (_opts: Record<string, unknown>) => ({
-      jobId: 'job-new',
-      sessionId: 'sess-new',
-    })),
+    dispatch: vi.fn(async (_opts: Record<string, unknown>, call: DispatchCall) => {
+      call.created?.('job-new');
+      return { jobId: 'job-new', sessionId: 'sess-new' as string | null };
+    }),
     stop: vi.fn(async () => {}),
     remove: vi.fn(async () => {}),
     respawn: vi.fn(async () => {}),
@@ -69,7 +71,8 @@ vi.mock('@main/db/DatabaseService', () => ({
     },
     markTaskSessionStopped: (id: string) => stoppedRows.push(id),
     isTaskShelved: (t: Task) => Boolean(t.archivedAt),
-    getTasksWithSessions: () => [],
+    getTasksWithSessions: () =>
+      [...tasks.values()].filter((t) => t.jobId).map((t) => ({ ...t, shelved: false })),
     sharesTranscriptDir: () => folder.shared,
     setTaskSettingsGeneration: (id: string, generation: number) => generations.set(id, generation),
     getTaskSessions: () => own.sessions.map((sessionId) => ({ sessionId, transcriptPath: null })),
@@ -236,9 +239,25 @@ function deferred<T = void>() {
 
 /** Hold the next dispatch until the test resolves it with a job id. */
 function holdDispatch() {
-  const d = deferred<{ jobId: string; sessionId: string }>();
-  sup.dispatch.mockImplementationOnce(() => d.promise);
-  return (jobId: string) => d.resolve({ jobId, sessionId: `sess-${jobId}` });
+  const d = deferred<string>();
+  sup.dispatch.mockImplementationOnce(async (_opts, { signal, created }) => {
+    const jobId = await d.promise;
+    if (!signal?.aborted) created?.(jobId);
+    return { jobId, sessionId: `sess-${jobId}` };
+  });
+  return d.resolve;
+}
+
+/** Let the next dispatch make `jobId` at once, and hold its session-id lookup until the test
+ *  resolves it, or the start's deadline ends it. */
+function holdLookup(jobId: string) {
+  const d = deferred<string | null>();
+  sup.dispatch.mockImplementationOnce(async (_opts, { signal, created }) => {
+    created?.(jobId);
+    signal?.addEventListener('abort', () => d.resolve(null));
+    return { jobId, sessionId: await d.promise };
+  });
+  return d.resolve;
 }
 
 /** Let the awaited session lookup and spawn run. */
@@ -775,6 +794,64 @@ describe('a session lifecycle op during a session start', () => {
     await service.start('t1');
     expect(sup.dispatch).toHaveBeenCalledTimes(2);
     expect(sup.dispatch.mock.lastCall?.[0]).toMatchObject({ prompt: 'Go on.' });
+  });
+
+  it("a first prompt runs once when Dash quits while its job's session id is looked up", async () => {
+    tasks.get('t1')!.sessionId = null;
+    service.setInitialPrompt('t1', 'Go on.');
+    holdLookup('job-a');
+    void service.start('t1');
+    await flush();
+    await service.quit();
+    fresh();
+    expect(await service.start('t1')).toEqual({ jobId: 'job-a' });
+    expect(sup.dispatch).toHaveBeenCalledTimes(1);
+    expect(jobsOf(sup.stop)).toEqual([]);
+  });
+
+  it('a quit that stops sessions stops a job whose session id is looked up, and keeps it', async () => {
+    service.setInitialPrompt('t1', 'Go on.');
+    service.setStopOnQuit(true);
+    const lookedUp = holdLookup('job-a');
+    const start = service.attach({ id: 't1', cols: 80, rows: 24, sender: fakeOwner() as never });
+    const refused = expect(start).rejects.toMatchObject({ code: 'CANCELLED' });
+    await flush();
+    await service.quit();
+    lookedUp('sess-a');
+    await refused;
+    // An attach would wake it.
+    expect(ptySpawn).not.toHaveBeenCalled();
+    expect(jobsOf(sup.stop)).toEqual(['job-a']);
+    expect(sup.remove).not.toHaveBeenCalled();
+    expect(stoppedRows).toEqual(['t1']);
+    fresh();
+    expect(await service.start('t1')).toEqual({ jobId: 'job-a' });
+    expect(sup.dispatch).toHaveBeenCalledTimes(1);
+  });
+
+  it("a job whose session-id lookup the deadline cuts short stays the task's", async () => {
+    activityMonitor.unregister('t1');
+    service.setInitialPrompt('t1', 'Go on.');
+    holdLookup('job-a');
+    const start = service.start('t1');
+    const late = expect(start).rejects.toThrow(/took longer than/);
+    await vi.advanceTimersByTimeAsync(START_DEADLINE_MS);
+    await late;
+    expect(jobsOf(sup.stop)).toEqual([]);
+    expect(activityMonitor.getAll()['t1']?.state).toBe('busy');
+    expect(await service.start('t1')).toEqual({ jobId: 'job-a' });
+    expect(sup.dispatch).toHaveBeenCalledTimes(1);
+  });
+
+  it("records the job's session id once it is found", async () => {
+    tasks.get('t1')!.sessionId = null;
+    const lookedUp = holdLookup('job-a');
+    const start = service.start('t1');
+    await flush();
+    expect(tasks.get('t1')).toMatchObject({ jobId: 'job-a', sessionId: null });
+    lookedUp('sess-a');
+    await start;
+    expect(tasks.get('t1')).toMatchObject({ jobId: 'job-a', sessionId: 'sess-a' });
   });
 
   it("a late dispatch undone after another start sent its prompt doesn't bring the prompt back", async () => {

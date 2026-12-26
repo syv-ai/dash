@@ -1,5 +1,9 @@
+import { mkdtempSync, rmSync, writeFileSync } from 'fs';
 import { createServer } from 'net';
-import { describe, expect, it } from 'vitest';
+import { tmpdir } from 'os';
+import path from 'path';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { pinPlatform } from '@shared/__tests__/helpers/platform';
 import { parseLsof, parseSs, readListeningPorts } from '../listeningPorts';
 
 describe('the ports a process listens on', () => {
@@ -34,4 +38,25 @@ describe('the ports a process listens on', () => {
       }
     },
   );
+});
+
+describe.skipIf(process.platform === 'win32')('an ss that exits with 1', () => {
+  pinPlatform('linux');
+  const dir = mkdtempSync(path.join(tmpdir(), 'dash-ports-'));
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.restoreAllMocks();
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  it('is told of as a failed read, not taken for "no ports"', async () => {
+    writeFileSync(path.join(dir, 'ss'), '#!/bin/sh\nexit 1\n', { mode: 0o755 });
+    vi.stubEnv('PATH', dir);
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    expect((await readListeningPorts(new Set([1]))).size).toBe(0);
+    expect(warn).toHaveBeenCalledWith(
+      expect.stringContaining('[systemHealth.ports]'),
+      expect.any(Error),
+    );
+  });
 });

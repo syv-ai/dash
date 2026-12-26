@@ -2,7 +2,6 @@ import { Fragment, useCallback, useMemo, useState } from 'react';
 import { HeartPulse, Power, Square } from 'lucide-react';
 import { useShallow } from 'zustand/react/shallow';
 import {
-  appNameOf,
   type HealthPoint,
   type SystemHealthSnapshot,
   type TaskHealth,
@@ -214,6 +213,7 @@ export function HealthPanel({
                           key={p.pid}
                           taskId={t.taskId}
                           taskName={task?.name ?? t.name}
+                          hasSession={t.bytes !== null}
                           process={p}
                         />
                       ))}
@@ -254,23 +254,32 @@ function withoutSession({ name, archived }: TaskHealth): string | null {
   return archived ? 'Archived' : 'Not running';
 }
 
+/** How long a process has run, and whether anything may still wait for it. */
+function runningLabel({ ageSec, detached }: TaskProcess, hasSession: boolean): string {
+  const running = `Running ${duration(ageSec * 1000)}`;
+  if (!detached) return running;
+  return hasSession ? `${running} · its session may still use it` : `${running} on its own`;
+}
+
 /** A process left running, under its task's row: what it runs, for how long, its memory and Stop,
  *  which asks first for one that runs on its own. */
 function LeftRunningRow({
   taskId,
   taskName,
+  hasSession,
   process,
 }: {
   taskId: string;
   /** Null for a deleted task. */
   taskName: string | null;
+  hasSession: boolean;
   process: TaskProcess;
 }) {
+  const { program } = process;
   const [stopping, setStopping] = useState(false);
-  const app = appNameOf(process.command);
 
   async function stop() {
-    if (process.detached && !(await confirmStop(taskName, process))) return;
+    if (process.detached && !(await confirmStop({ name: taskName, hasSession }, process))) return;
     setStopping(true);
     await stopLeftRunning(taskId, process);
     setStopping(false);
@@ -281,10 +290,7 @@ function LeftRunningRow({
       as="div"
       size="xs"
       indent={1}
-      description={[
-        `Running ${duration(process.ageSec * 1000)}${process.detached ? ' on its own' : ''}`,
-        portsLabel(process.ports),
-      ]
+      description={[runningLabel(process, hasSession), portsLabel(process.ports)]
         .filter(Boolean)
         .join(' · ')}
       descriptionWraps
@@ -303,7 +309,7 @@ function LeftRunningRow({
         </>
       }
     >
-      <TruncatedText text={app ? `${app}.app` : process.command} />
+      <TruncatedText text={program.isApp ? `${program.name}.app` : process.command} />
     </ListRow>
   );
 }

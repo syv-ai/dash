@@ -358,8 +358,8 @@ export class TaskSessionService {
 
   /**
    * The first prompt the task's next dispatch submits, as its positional argument:
-   * no keystroke injection after the spawn. On the task's row until a session
-   * that carries it is recorded, so a failed start or a quit doesn't lose it.
+   * no keystroke injection after the spawn. On the task's row until the job
+   * that runs it is recorded, so a failed start or a quit doesn't lose it.
    */
   setInitialPrompt(taskId: string, prompt: string): void {
     databaseService.setPendingPrompt(taskId, prompt);
@@ -708,6 +708,43 @@ export class TaskSessionService {
     const permissionMode = keptMode ?? opts.permissionMode;
     const prompt = databaseService.getPendingPrompt(opts.id) ?? undefined;
     const { effort } = opts;
+    // As soon as the job has an id: it runs the prompt from then on, and a quit
+    // during the session-id lookup would leave it to be sent again. All in one
+    // go, as a listing or a hook may ask about the job before the lookup ends.
+    const recordJob = (jobId: string) => {
+      const extra = validateExtraArgs(opts.extraArgs);
+      devMemoryLog.event('session.started', { taskId: opts.id, resumed: Boolean(resumeSessionId) });
+      telemetryService.capture('session_started', {
+        resumed: Boolean(resumeSessionId) && !copied,
+        model: opts.model ?? 'default',
+        permission_mode: permissionMode ?? 'default',
+        effort: effort ?? 'default',
+        // Flag names only, never their values (paths, prompts).
+        extra_flags: extraArgFlagNames(extra.args),
+      });
+      // The supervisor accepted the folder, so it is trusted now (trusted outside
+      // Dash, or after the trust prompt).
+      this.untrustedRoots.delete(opts.id);
+      this.freshStarts.delete(opts.id);
+      setTaskSession(opts.id, {
+        jobId,
+        // Never the copied one: it is another task's, whose tokens and turns it holds.
+        sessionId: copied ? null : resumeSessionId,
+        promptSent: prompt !== undefined,
+      });
+      if (keptMode && keptMode !== opts.permissionMode) {
+        // So the task shows the mode it runs in, and its next restart keeps it.
+        databaseService.updateTask(opts.id, { permissionMode: keptMode });
+        this.ports.taskListChanged(opts.projectId);
+      }
+      startedOnCurrentSettings();
+      // The first prompt starts a turn, but no hook has spoken yet: without this
+      // the entry reads idle until the first one lands (tasks.wait would return at
+      // once). A lost hook is corrected by the supervisor reconcile and the
+      // safety valve, as for any busy state.
+      if (prompt !== undefined) activityMonitor.setBusy(opts.id);
+    };
+    let recorded = false as boolean;
     remoteControlService.starting(opts.id);
     let dispatched;
     try {
@@ -728,8 +765,16 @@ export class TaskSessionService {
           agent: opts.agent,
           env: opts.env,
         },
-        // At once: a first prompt may send the session straight to its files.
-        { signal: opts.signal, created: (jobId) => void giveScratchBack(opts.id, jobId) },
+        {
+          signal: opts.signal,
+          created: (jobId) => {
+            if (this.unwanted(opts.signal)) return;
+            recordJob(jobId);
+            recorded = true;
+            // At once: a first prompt may send the session straight to its files.
+            void giveScratchBack(opts.id, jobId);
+          },
+        },
       );
     } catch (err) {
       if (!(err instanceof DispatchError)) throw err;
@@ -751,44 +796,17 @@ export class TaskSessionService {
       throw new UntrustedWorkspaceError(err.message, root!);
     }
     const { jobId, sessionId } = dispatched;
-    if (this.unwanted(opts.signal)) {
+    if (!recorded) {
       // Landed after the start's deadline or the quit: whatever ran since did
-      // not see this job, so it is never recorded, and its first prompt waits for
-      // the start that follows: one that runs twice is better than one lost.
+      // not see this job, and its first prompt waits for the start that
+      // follows: one that runs twice is better than one lost.
       await this.undoDispatch(opts.id, jobId);
       throw unwantedError(opts.id, opts.signal);
     }
-    const extra = validateExtraArgs(opts.extraArgs);
-    devMemoryLog.event('session.started', { taskId: opts.id, resumed: Boolean(resumeSessionId) });
-    telemetryService.capture('session_started', {
-      resumed: Boolean(resumeSessionId) && !copied,
-      model: opts.model ?? 'default',
-      permission_mode: permissionMode ?? 'default',
-      effort: effort ?? 'default',
-      // Flag names only, never their values (paths, prompts).
-      extra_flags: extraArgFlagNames(extra.args),
-    });
-    // The supervisor accepted the folder, so it is trusted now (trusted outside
-    // Dash, or after the trust prompt).
-    this.untrustedRoots.delete(opts.id);
-    this.freshStarts.delete(opts.id);
-    setTaskSession(opts.id, {
-      jobId,
-      // Never the copied one: it is another task's, whose tokens and turns it holds.
-      sessionId: sessionId ?? (copied ? null : resumeSessionId),
-      promptSent: prompt !== undefined,
-    });
-    if (keptMode && keptMode !== opts.permissionMode) {
-      // So the task shows the mode it runs in, and its next restart keeps it.
-      databaseService.updateTask(opts.id, { permissionMode: keptMode });
-      this.ports.taskListChanged(opts.projectId);
-    }
-    startedOnCurrentSettings();
-    // The first prompt starts a turn, but no hook has spoken yet: without this
-    // the entry reads idle until the first one lands (tasks.wait would return at
-    // once). A lost hook is corrected by the supervisor reconcile and the
-    // safety valve, as for any busy state.
-    if (prompt !== undefined) activityMonitor.setBusy(opts.id);
+    // The quit stopped the job with the others: an attach would wake it.
+    if (this.stoppingAll()) throw unwantedError(opts.id, opts.signal);
+    // One not found in time is the reconcile's to fill in.
+    if (sessionId && !opts.signal.aborted) setTaskSession(opts.id, { jobId, sessionId });
     return jobId;
   }
 
@@ -879,7 +897,12 @@ export class TaskSessionService {
 
   /** Whether a start's CLI result arrived too late to keep (its deadline, a stopping quit). */
   private unwanted(signal: AbortSignal): boolean {
-    return signal.aborted || (this.quitting && this.stopOnQuit);
+    return signal.aborted || this.stoppingAll();
+  }
+
+  /** Whether Dash is quitting and takes every task session with it. */
+  private stoppingAll(): boolean {
+    return this.quitting && this.stopOnQuit;
   }
 
   /**

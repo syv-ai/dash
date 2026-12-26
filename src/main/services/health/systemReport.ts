@@ -95,6 +95,8 @@ function tasksWithProcesses(
       now: at,
       flag: flagsProcesses,
       portsByPid,
+      endCountOf: (top, isDetached) =>
+        ownership.endable([top], isDetached ? null : (pid ?? null)).size,
     });
   };
   return [

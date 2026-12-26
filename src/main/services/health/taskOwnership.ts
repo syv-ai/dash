@@ -57,7 +57,8 @@ export interface TaskOwned {
 export interface ProcessTags {
   /** The task each process names, by its pid; the task may be deleted. Not another Dash's. */
   taskOf: ReadonlyMap<number, string>;
-  /** Those whose environment the system doesn't show: on macOS, every program of Apple's. */
+  /** Those whose environment the system doesn't show: on macOS every program of
+   *  Apple's, and any that has written its title over it. */
   hidden: ReadonlySet<number>;
 }
 
@@ -75,14 +76,17 @@ export interface ProcessOwnership {
   /** What counts to the task with this session; nothing for a session that isn't in the listing. */
   task(sessionPid: number): TaskOwned;
   /** Which of `roots`, processes the session at `sessionPid` started (null for ones that run on
-   *  their own), may be signalled, with what is under them up to the next leader of a kernel session. Never a session Claude Code lists, of
-   *  any kind, a stopped one's pid too, nor its own processes, nor anything under one of those; nor
-   *  what this Dash runs under. */
+   *  their own), may be signalled, with what is under them up to the next leader of a kernel
+   *  session. Never a session Claude Code lists, of any kind, a stopped one's pid too, nor its own
+   *  processes, nor anything under one of those; nor what this Dash runs under. */
   endable(roots: Iterable<number>, sessionPid: number | null): ReadonlySet<number>;
   /** What runs apart from `ended`, an answer of `endable`'s, in whole branches: those it stopped
    *  at, and those from `known`, seen apart before. Never a branch that is or holds what
    *  `endable` spares by itself: those are Claude Code's sessions, and no task's to tell of. */
   leftApart(ended: ReadonlySet<number>, known?: Iterable<number>): ReadonlySet<number>;
+  /** Whether a session somebody runs in a terminal is under `pid`, which may hold that terminal:
+   *  the session would end with it. A background one has its terminal from its pty host. */
+  holdsSession(pid: number): boolean;
   /** The processes the parent links place nowhere: the only ones a tag is asked of. */
   unplaced(): ReadonlySet<number>;
   /** What runs on its own of each task `tags` name, by the task's id. A process under another
@@ -203,6 +207,8 @@ export function processOwnership(
       }
       return apart;
     },
+    holdsSession: (pid) =>
+      listed.some((s) => !s.background && descend(children, [pid], isCut).has(s.pid)),
     unplaced: () => new Set(rows.filter((r) => !isPlaced(r.pid)).map((r) => r.pid)),
     detached({ taskOf, hidden }) {
       const isCut = (pid: number): boolean => dashLine.has(pid) || isSpared(pid);
