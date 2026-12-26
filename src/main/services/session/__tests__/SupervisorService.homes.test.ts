@@ -65,6 +65,7 @@ vi.mock('@main/db/DatabaseService', () => ({
     getRemoteControlChoices: () => new Map(),
     setTaskRemoteControl: () => {},
     setTaskSession: () => {},
+    setTaskSessionId: () => false,
     noteTaskSession: () => {},
   },
 }));

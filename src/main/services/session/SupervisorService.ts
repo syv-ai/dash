@@ -16,6 +16,7 @@ import {
   homeOf,
   JobsWatcher,
   JOB_STATE_FILE,
+  resumedSession,
   type ClaudeHome,
   type ClaudeJob,
 } from '@main/services/claude';
@@ -44,7 +45,7 @@ import { checkJobState } from '@main/claudeContract/internalSchemas';
 import { claudeVersionFor } from '@main/claudeContract/claudeVersions';
 import { reportFindings } from '@main/claudeContract/driftReporter';
 import { execCli } from '@main/utils/cliExec';
-import { noteTaskSession, setTaskSession } from './taskSessions';
+import { followSession, noteTaskSession } from './taskSessions';
 import { DISPATCH_TIMEOUT_MS, LIST_TIMEOUT_MS, RESOLVE_SESSION_BUDGET_MS } from './cliTimeouts';
 
 /** Poll cadence for `claude agents --json --all` (design doc §6.6). */
@@ -290,7 +291,17 @@ class HomeSupervisor {
       throw err;
     }
     reportFindings('agents-json', checkAgentsJson(stdout), claudeVersionFor());
-    return parseAgentsJson(stdout)?.map((row) => ({ ...row, home: this.home.id })) ?? null;
+    return parseAgentsJson(stdout)?.map((row) => this.ownRow(row)) ?? null;
+  }
+
+  /**
+   * A row of this home. A sleeping job's names the session it is in, or none
+   * where that can't be told: the listing's is the one it was started with.
+   */
+  private ownRow(row: Omit<SupervisorSession, 'home'>): SupervisorSession {
+    const own = { ...row, home: this.home.id };
+    if (!row.id || row.pid !== undefined) return own;
+    return { ...own, sessionId: resumedSession(this.home, row.id) ?? undefined };
   }
 
   async stop(jobId: string, call: CliCall = {}): Promise<void> {
@@ -596,9 +607,7 @@ class HomeSupervisor {
         continue;
       }
       if (row?.sessionId) {
-        if (!task.sessionId) {
-          setTaskSession(task.id, { jobId: task.jobId, sessionId: row.sessionId });
-        }
+        followSession(task, row.sessionId);
         // A session whose hooks Dash missed (it ran while Dash was closed).
         noteTaskSession(task.id, row.sessionId);
       }
