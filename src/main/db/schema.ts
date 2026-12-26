@@ -56,6 +56,10 @@ export const tasks = sqliteTable(
     // The first prompt no session has taken yet; null once one is recorded with
     // it. Left out of StoredTask: only the dispatch reads it (getPendingPrompt).
     pendingPrompt: text('pending_prompt'),
+    // The session whose conversation the task's own began as a copy of; null for
+    // none. Left out of StoredTask: the dispatch that copies it and the token
+    // totals, which leave out what that session spent, read it (getForkedFrom).
+    forkedFrom: text('forked_from'),
     branchCreatedByDash: integer('branch_created_by_dash', { mode: 'boolean' }).default(false),
     // The pre-0.16 worktree path of a moved task, or null. Resume and token totals
     // look in both transcript dirs.

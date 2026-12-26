@@ -1,3 +1,5 @@
+import * as fs from 'fs';
+import * as path from 'path';
 import type {
   CreateTaskInput,
   CreateTaskResult,
@@ -32,7 +34,7 @@ import {
 import { telemetryService } from '@main/services/telemetry';
 import { forgetPortsTask, portsConfigWatcher, setupTaskPorts } from '@main/services/ports';
 import { loadWorkspaceConfig } from '@main/services/projects';
-import { scratchpadWatcher } from '@main/services/claude';
+import { scratchpadWatcher, sessionTranscriptPath } from '@main/services/claude';
 import { systemHealthService, type StartedProcesses } from '@main/services/health';
 import type { WorkspaceTaskDefaults } from '@shared/workspaceConfig';
 import { normalizeAddDirs } from '@shared/addDirs';
@@ -118,6 +120,16 @@ function assertTakesTasks(projectId: string): void {
 function assertGoesUnder(projectId: string, mainId: string, task: StoredTask | null): void {
   const refusal = underRefusal(databaseService.getTasks(projectId), mainId, task);
   if (refusal) throw new IpcError(refusal, 'VALIDATION');
+}
+
+/** The session `mainId`'s conversation is in now, for a new task to start as a copy of. */
+function conversationOf(mainId: string): string {
+  const main = databaseService.getTask(mainId);
+  const transcript = main && sessionTranscriptPath(main);
+  if (!transcript || !fs.existsSync(transcript)) {
+    throw new IpcError(`"${main?.name}" has no conversation to copy yet`, 'VALIDATION');
+  }
+  return path.basename(transcript, '.jsonl');
 }
 
 /**
@@ -280,6 +292,8 @@ export async function createTask(
   }
   // Before the worktree, as every refusal here: it must leave nothing behind.
   if (input.parentTaskId) assertGoesUnder(project.id, input.parentTaskId, null);
+  const copied =
+    input.copyConversation && input.parentTaskId ? conversationOf(input.parentTaskId) : null;
   const { name, linkedItems, contextPrompt } = input;
   const projectDefaults = readTaskDefaults(project.path);
   const extraArgs = input.extraArgs ?? projectDefaults?.extraArgs;
@@ -383,6 +397,8 @@ export async function createTask(
       createdByTaskId: opts.createdByTaskId,
     });
 
+    if (copied) databaseService.setForkedFrom(task.id, copied);
+
     // SQLite is the only record of which ports are taken; the agent's spawn
     // reads its env from there. In-place tasks share the project dir and get none.
     if (task.useWorktree) {
@@ -421,6 +437,7 @@ export async function createTask(
     from_issue: ghItems.length + adoItems.length > 0,
     unattended: task.denyInsteadOfPrompting,
     under_main: task.parentTaskId !== null,
+    copied_conversation: copied !== null,
   });
   taskEvents.emitCreated(task.id);
   postBranchComments(project, task, ghIssueNumbers, adoItems);

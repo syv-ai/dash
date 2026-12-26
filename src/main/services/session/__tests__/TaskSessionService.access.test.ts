@@ -43,6 +43,7 @@ vi.mock('@main/db/DatabaseService', () => ({
     isTaskShelved: () => false,
     setTaskSession: () => {},
     getPendingPrompt: () => null,
+    getForkedFrom: () => null,
     sharesTranscriptDir: () => false,
     setTaskSettingsGeneration: (id: string, generation: number) => generations.set(id, generation),
     getTaskSessions: () => [],

@@ -767,6 +767,20 @@ export class DatabaseService {
     return row?.pendingPrompt ?? null;
   }
 
+  setForkedFrom(id: string, sessionId: string | null): void {
+    this.db().update(tasks).set({ forkedFrom: sessionId }).where(eq(tasks.id, id)).run();
+  }
+
+  /** The session the task's conversation began, or is to begin, as a copy of. */
+  getForkedFrom(id: string): string | null {
+    const row = this.db()
+      .select({ forkedFrom: tasks.forkedFrom })
+      .from(tasks)
+      .where(eq(tasks.id, id))
+      .get();
+    return row?.forkedFrom ?? null;
+  }
+
   /** After a dispatch, or after `claude rm` with `jobId: null` (keep `sessionId` so
    *  the next dispatch resumes). Resets `sessionStoppedAt` (markTaskSessionStopped sets it).
    *  `promptSent`: the session took the pending prompt, forgotten in the same write.

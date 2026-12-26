@@ -216,6 +216,8 @@ export type CreateTaskOptions = {
   /** The main task it goes under, null for the top level; undefined → beside or
    *  under the task that creates it, if one does (createTask). */
   parentTaskId?: string | null;
+  /** Its first session starts as a copy of the conversation of the main task it goes under. */
+  copyConversation?: boolean;
 } & (
   | { kind: 'worktree-new-branch'; baseRef: string; pushRemote: boolean }
   | { kind: 'worktree-existing'; branch: string; updateFromRemote?: boolean }

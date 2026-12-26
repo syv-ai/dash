@@ -25,6 +25,8 @@ export interface TaskForm {
   mainTaskId: string | null;
   /** Start from the main task's branch, not the project's base; nothing without a main task. */
   fromMainBranch: boolean;
+  /** Start with a copy of the main task's conversation; nothing without a main task. */
+  copyConversation: boolean;
   contextPrompt: string;
   dashAccess: boolean;
   extraArgs: string;
@@ -82,6 +84,7 @@ export function initialTaskForm({
     agent: null,
     mainTaskId,
     fromMainBranch: false,
+    copyConversation: false,
     contextPrompt: defaults?.contextPrompt ?? '',
     dashAccess: defaults?.dashAccess ?? false,
     extraArgs: defaults?.extraArgs ?? '',

@@ -68,6 +68,7 @@ vi.mock('@main/db/DatabaseService', () => ({
     },
     setPendingPrompt: (id: string, prompt: string) => pendingPrompts.set(id, prompt),
     getPendingPrompt: (id: string) => pendingPrompts.get(id) ?? null,
+    getForkedFrom: () => null,
     updateTask: (id: string, patch: unknown) => patches.push([id, patch]),
     sharesTranscriptDir: () => false,
     setTaskSettingsGeneration: (id: string, generation: number) => generations.set(id, generation),

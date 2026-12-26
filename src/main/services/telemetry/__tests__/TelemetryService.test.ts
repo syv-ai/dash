@@ -152,6 +152,7 @@ describe('TelemetryService properties', () => {
         from_issue: false,
         unattended: false,
         under_main: false,
+        copied_conversation: false,
       }),
     ).toBe(true);
     expect(props()).toMatchObject({ kind: 'worktree-new-branch', source: 'ui' });
@@ -172,7 +173,14 @@ describe('TelemetryService properties', () => {
   it.each([
     [
       'a value that is no member of its enum',
-      { kind: 'canary', source: 'ui', from_issue: false, unattended: false, under_main: false },
+      {
+        kind: 'canary',
+        source: 'ui',
+        from_issue: false,
+        unattended: false,
+        under_main: false,
+        copied_conversation: false,
+      },
     ],
     [
       'a property the event does not have',
@@ -182,6 +190,7 @@ describe('TelemetryService properties', () => {
         from_issue: false,
         unattended: false,
         under_main: false,
+        copied_conversation: false,
         canary: 1,
       },
     ],
@@ -194,6 +203,7 @@ describe('TelemetryService properties', () => {
         from_issue: false,
         unattended: false,
         under_main: false,
+        copied_conversation: false,
       },
     ],
   ])('sends no event with %s, and reports it without the value', (_what, given) => {

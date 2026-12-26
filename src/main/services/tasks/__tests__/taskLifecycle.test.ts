@@ -6,7 +6,13 @@ import { ExpectedError, isExpected, setFaultSink } from '@shared/caught';
 vi.mock('electron', () => ({ BrowserWindow: { getAllWindows: () => [] } }));
 
 // In-memory stand-in for the SQLite-backed databaseService.
-const db: { projects: Project[]; tasks: Task[]; contextPrompts: Record<string, string> } = {
+const db: {
+  projects: Project[];
+  tasks: Task[];
+  contextPrompts: Record<string, string>;
+  forkedFrom: Record<string, string>;
+} = {
+  forkedFrom: {},
   projects: [],
   tasks: [],
   contextPrompts: {},
@@ -33,6 +39,7 @@ vi.mock('@main/db/DatabaseService', () => ({
       db.tasks.push(t);
       return t;
     },
+    setForkedFrom: (id: string, sessionId: string) => (db.forkedFrom[id] = sessionId),
     setTaskContextPrompt: (id: string, prompt: string) => {
       if (fail.contextPrompt) throw new Error('disk full');
       db.contextPrompts[id] = prompt;
@@ -74,6 +81,13 @@ const worktree = vi.hoisted(() => ({
   publishBranch: vi.fn(),
 }));
 vi.mock('@main/services/worktree/WorktreeService', () => ({ worktreeService: worktree }));
+
+/** Where the main task's transcript is. */
+const transcript = vi.hoisted(() => ({ path: '/nonexistent/main-session.jsonl' }));
+vi.mock('@main/services/claude/taskTranscripts', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  sessionTranscriptPath: () => transcript.path,
+}));
 
 const initialPrompts: Record<string, string> = {};
 const startTaskSession = vi.fn(
@@ -370,6 +384,23 @@ describe('createTask', () => {
       expect(worktree.createWorktree).not.toHaveBeenCalled();
     });
 
+    it("starts with a copy of the main task's conversation, and is refused before its worktree when there is none", async () => {
+      had('main');
+      const input = newBranchInput({ parentTaskId: 'main', copyConversation: true });
+      await expect(createTask(input, UI)).rejects.toThrow(/no conversation to copy yet/);
+      expect(worktree.createWorktree).not.toHaveBeenCalled();
+
+      const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dash-copy-'));
+      transcript.path = path.join(dir, 'main-session.jsonl');
+      fs.writeFileSync(transcript.path, '{}\n');
+      try {
+        const { task } = await createTask(input, UI);
+        expect(db.forkedFrom).toEqual({ [task.id]: 'main-session' });
+      } finally {
+        await removeDir(dir);
+      }
+    });
+
     it("puts the orchestrator's at the top level: its task is in no project a task can be in", async () => {
       had(ORCHESTRATOR_TASK_ID, { projectId: ORCHESTRATOR_PROJECT_ID });
       expect(await byTask(ORCHESTRATOR_TASK_ID)).toMatchObject({
@@ -516,11 +547,25 @@ describe('createTask', () => {
     expect(captured.filter(([event]) => event === 'task_created')).toEqual([
       [
         'task_created',
-        { kind, source: 'api', from_issue: false, unattended: true, under_main: false },
+        {
+          kind,
+          source: 'api',
+          from_issue: false,
+          unattended: true,
+          under_main: false,
+          copied_conversation: false,
+        },
       ],
       [
         'task_created',
-        { kind, source: 'ui', from_issue: true, unattended: false, under_main: false },
+        {
+          kind,
+          source: 'ui',
+          from_issue: true,
+          unattended: false,
+          under_main: false,
+          copied_conversation: false,
+        },
       ],
     ]);
   });

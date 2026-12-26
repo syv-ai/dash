@@ -31,6 +31,7 @@ import type { TaskModalDefaults } from '@renderer/state/ui';
 import { branchSlug } from '@shared/slug';
 import { linkedAdoWorkItem, linkedGithubIssue } from '@shared/taskContext';
 import { PermissionModePicker } from './PermissionModePicker';
+import { useRuntime } from '@renderer/state/runtime';
 import { useSettings } from '@renderer/state/settings';
 import { ModelPicker } from './ModelPicker';
 import { getTaskCreatability } from './taskModalCreatability';
@@ -193,6 +194,9 @@ function TaskModalBody({
   // One archived, or put under a task itself, while the dialog is open is no choice any more.
   const mainTask = mainTasks.find((t) => t.id === form.mainTaskId);
   const mainBranch = useTaskBranch(mainTask);
+  // One whose session never ran has no conversation to copy.
+  const canCopy = !!mainTask?.sessionId;
+  const mainContext = useRuntime((s) => (mainTask ? s.contextUsage[mainTask.id] : undefined));
   const extraArgsOk = validateExtraArgs(extraArgs).ok;
   const addDirsOk = addDirs.every((d) => !addDirProblem(d));
   // The project's folder decides it for a task not made yet: a worktree reads
@@ -332,6 +336,7 @@ function TaskModalBody({
       // [] (not undefined) when cleared, as above.
       addDirs: normalizeAddDirs(addDirs),
       parentTaskId: mainTask?.id ?? null,
+      copyConversation: canCopy && form.copyConversation,
     };
 
     // Only for a direct checkout of a branch behind its upstream, as the banner shows.
@@ -556,6 +561,14 @@ function TaskModalBody({
                   mainTasks={mainTasks}
                   value={mainTask?.id ?? null}
                   onChange={setter('mainTaskId')}
+                />
+              )}
+              {canCopy && (
+                <SwitchField
+                  label="Copy its conversation"
+                  hint={`The task starts knowing what ${mainTask.name} knows, its context as full${mainContext ? ` (${Math.round(mainContext.percentage)}% now)` : ''}. The two go on apart.`}
+                  checked={form.copyConversation}
+                  onCheckedChange={setter('copyConversation')}
                 />
               )}
               <PermissionModePicker

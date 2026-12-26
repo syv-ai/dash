@@ -123,6 +123,7 @@ const EVENTS = {
     from_issue: z.boolean(),
     unattended: z.boolean(),
     under_main: z.boolean(),
+    copied_conversation: z.boolean(),
   }),
   task_deleted: nothing,
   task_archived: nothing,

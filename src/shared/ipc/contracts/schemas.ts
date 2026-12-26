@@ -77,6 +77,7 @@ const createTaskCommon = {
   denyInsteadOfPrompting: z.boolean().optional(),
   protected: z.boolean().optional(),
   parentTaskId: z.string().nullable().optional(),
+  copyConversation: z.boolean().optional(),
 };
 
 /** `task:create`: one variant per task kind. */

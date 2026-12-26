@@ -36,6 +36,8 @@ export interface DispatchArgsOptions {
   settingsPath?: string;
   /** Claude session UUID to continue (migrated or re-dispatched task). */
   resumeSessionId?: string | null;
+  /** Start a new session as a copy of `resumeSessionId`'s conversation → `--fork-session`. */
+  forkSession?: boolean;
   /** The person's own flags, as typed (`validateExtraArgs`). Placed after
    *  Dash's; a flag Dash owns refuses the dispatch (ExtraArgsError). */
   extraArgs?: string | null;
@@ -190,6 +192,7 @@ export function buildDispatchArgs(opts: DispatchArgsOptions): string[] {
   }
   if (opts.resumeSessionId) {
     args.push('--resume', opts.resumeSessionId);
+    if (opts.forkSession) args.push('--fork-session');
   }
   args.push(...extra.args);
   if (opts.prompt) {

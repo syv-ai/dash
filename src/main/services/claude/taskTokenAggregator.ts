@@ -77,15 +77,16 @@ export class TokenStatsAggregator {
   /**
    * The totals of each of `sessions` over its transcripts in `dirs`
    * (taskTranscriptDirs): a dir holds other tasks' sessions and the person's
-   * own, which don't count.
+   * own, which don't count. `isCopy`: the task's conversation began as a copy
+   * of another task's, so every request copied into it counts there.
    * Rejects once `signal` aborts, before it opens another transcript.
    */
   aggregate(
     dirs: readonly string[],
     sessions: readonly string[],
-    signal?: AbortSignal,
+    { signal, isCopy = false }: { signal?: AbortSignal; isCopy?: boolean } = {},
   ): Promise<TaskTokenRead> {
-    const run = this.queue.then(() => this.run(dirs, sessions, signal));
+    const run = this.queue.then(() => this.run(dirs, sessions, signal, isCopy));
     this.queue = Promise.allSettled([run]);
     return run;
   }
@@ -94,6 +95,7 @@ export class TokenStatsAggregator {
     dirs: readonly string[],
     sessions: readonly string[],
     signal: AbortSignal | undefined,
+    fromAnotherTask: boolean,
   ): Promise<TaskTokenRead> {
     const found = new Map<string, Found>(
       sessions.map((id) => [id, { tallies: [], main: false, unread: null }]),
@@ -141,7 +143,7 @@ export class TokenStatsAggregator {
         complete = false;
       } else if (tallies.length > 0) {
         const isCopy = ({ requestSessionId: from }: Counted) =>
-          from !== undefined && from !== id && found.has(from);
+          from !== undefined && from !== id && (fromAnotherTask || found.has(from));
         reads.set(id, { ...sum(tallies, isCopy), whole: main && unread === null });
       }
     }
@@ -284,7 +286,7 @@ const aggregator = new TokenStatsAggregator();
 export function aggregateTokenStats(
   dirs: readonly string[],
   sessions: readonly string[],
-  signal?: AbortSignal,
+  options?: { signal?: AbortSignal; isCopy?: boolean },
 ): Promise<TaskTokenRead> {
-  return aggregator.aggregate(dirs, sessions, signal);
+  return aggregator.aggregate(dirs, sessions, options);
 }
