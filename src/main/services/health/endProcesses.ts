@@ -51,11 +51,16 @@ async function outlasting(
   }
 }
 
-/** The installed apps among `pids`, with what is under them. */
-function inApps(rows: readonly ProcRow[], pids: ReadonlySet<number>): ReadonlySet<number> {
+/** The topmost installed apps among `pids`. */
+function topApps(rows: readonly ProcRow[], pids: ReadonlySet<number>): number[] {
   const held = rows.filter((r) => pids.has(r.pid));
+  const children = childIndex(held);
   const apps = held.filter((r) => programOf(r.command).isApp).map((r) => r.pid);
-  return descend(childIndex(held), apps);
+  const under = descend(
+    children,
+    apps.flatMap((pid) => children.get(pid) ?? []),
+  );
+  return apps.filter((pid) => !under.has(pid));
 }
 
 /** What to end, and what tells whose a process is, in any listing. */
@@ -78,7 +83,8 @@ export interface Ending {
 }
 
 /** SIGTERM, then SIGKILL to those still there after the grace and to what is under them by then.
- *  An app that ran on its own is only asked: it may be waiting for the person to save their work.
+ *  Of an app that ran on its own, the app alone is asked, and nothing of it is killed: it may be
+ *  waiting for the person to save their work, in a window that is a process under it.
  *  Returns what runs even so, of those the apps apart (`open`), what was signalled, what the
  *  second listing shows running apart from it, and the last listing. */
 async function endTargets({ rows, targets, sessionPid, ownershipOf }: Ending): Promise<{
@@ -89,22 +95,35 @@ async function endTargets({ rows, targets, sessionPid, ownershipOf }: Ending): P
   now: readonly ProcRow[];
 }> {
   if (targets.size === 0) return { stuck: [], open: [], signalled: [], apart: [], now: rows };
-  const asked = childrenFirst(rows, targets);
+  const all = childrenFirst(rows, targets);
+  const children = childIndex(rows);
+  const apps = sessionPid === null ? topApps(rows, targets) : [];
+  /** What each app holds, itself included. */
+  const held = new Map(apps.map((pid) => [pid, descend(children, [pid])]));
+  const inApp = (pid: number) => [...held.values()].some((pids) => pids.has(pid));
+  const asked = all.filter((r) => held.has(r.pid) || !inApp(r.pid));
   signalAll(asked, 'SIGTERM');
-  const grace = await outlasting(asked, TERM_GRACE_MS);
+  const grace = await outlasting(all, TERM_GRACE_MS);
   if (grace.left.length === 0) {
-    return { stuck: [], open: [], signalled: asked, apart: [], now: grace.rows };
+    return { stuck: [], open: [], signalled: all, apart: [], now: grace.rows };
   }
   const ownership = ownershipOf(grace.rows);
   const stubborn = ownership.endable(
-    inSameSession(asked, grace.left).map((r) => r.pid),
+    inSameSession(all, grace.left).map((r) => r.pid),
     sessionPid,
   );
-  // By both listings: one an app had started stands alone once the app has quit.
-  const spared =
-    sessionPid === null
-      ? new Set([...inApps(rows, targets), ...inApps(grace.rows, stubborn)])
-      : new Set<number>();
+  // An app's own by both listings: once it has quit, what it had started stands alone.
+  const spared = descend(childIndex(grace.rows), [
+    ...grace.left.filter((r) => inApp(r.pid)).map((r) => r.pid),
+    ...(sessionPid === null ? topApps(grace.rows, stubborn) : []),
+  ]);
+  const running = new Set(grace.left.map((r) => r.pid));
+  const quit = apps.filter((pid) => !running.has(pid));
+  // What an app that has quit left behind is asked too, now that nothing of the person's needs it.
+  const orphaned = grace.left.filter(
+    (r) => stubborn.has(r.pid) && quit.some((app) => held.get(app)?.has(r.pid)),
+  );
+  signalAll(orphaned, 'SIGTERM');
   const killed = childrenFirst(grace.rows, stubborn).filter((r) => !spared.has(r.pid));
   signalAll(killed, 'SIGKILL');
   const watched = [
@@ -116,7 +135,7 @@ async function endTargets({ rows, targets, sessionPid, ownershipOf }: Ending): P
   return {
     stuck: end.left.filter((r) => !spared.has(r.pid)),
     open: end.left.filter((r) => spared.has(r.pid)),
-    signalled: [...asked, ...killed],
+    signalled: [...all, ...killed],
     apart: grace.rows.filter((r) => apart.has(r.pid)),
     now: end.rows,
   };
