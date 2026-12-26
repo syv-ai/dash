@@ -113,7 +113,9 @@ const contractChannels = (kind: 'invoke' | 'send') =>
 
 /** Every contract channel through the preload's `invoke`/`send`; the ones that threw. */
 async function runPreload() {
+  vi.stubGlobal('window', new EventTarget());
   await import('../../preload');
+  vi.unstubAllGlobals();
   const api = rec.exposed.electronAPI as Record<string, (...a: unknown[]) => unknown>;
   const threw: string[] = [];
   for (const kind of ['invoke', 'send'] as const) {
