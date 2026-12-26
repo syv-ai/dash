@@ -12,11 +12,3 @@ A `release-notes/<version>.md` is what the What's-new dialog shows, and the GitH
 - `## What changed`: free Markdown, for the GitHub release only; the app doesn't show it.
 
 Lengths count the text as shown, without inline code's backticks. `releaseNotes.test.ts` fails on a file that breaks any of these.
-
-- **New task:** the Claude account comes first, a card each with its limits; the button names the one picked.
-- **Tasks:** a task's "…" menu, and "Switch account" in the palette, change its account until it has a conversation.
-- **Details:** sections fold and their headings stay in reach; account and sidebar tabs come before pull requests.
-- **Accounts:** Claude accounts have a page of their own in Settings: who each is, what is on it and where new tasks start.
-- **Accounts:** Settings › Accounts lists every project with its account; pick another there, or Reset to follow the app's.
-- **Accounts:** a picker lists each account once; the one you never named is called Main account until you rename it.
-- **Usage:** with two or more accounts, the task sidebar can show a limit circle for every one: Settings › Accounts.
