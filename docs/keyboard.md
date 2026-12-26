@@ -81,8 +81,10 @@ from `LIST_KEYS` beside `treeKey`, whose test checks each listed key acts.
   In its message box Enter sends, Shift+Enter starts a line, Escape stops the
   turn while one runs, and Shift+Tab goes to the next permission mode, as in
   Claude Code. An open `/` or `@` list has ↑↓, Tab, Enter and Escape first
-  (`useSuggestionField`): Tab or Enter completes the name, and Enter on one typed
-  out in full sends. What Claude Code asks takes the box's place and the keyboard
+  (`useSuggestionField`), as in Claude Code: Tab fills in the highlighted row, or the
+  first; Enter runs the command highlighted for the `/` that opens the message, arguments
+  or not. Any other list (`@`, a `/` further on, a `/` that finds nothing by name)
+  highlights no row until ↓ or ↑ does, and until then Enter sends what is typed. What Claude Code asks takes the box's place and the keyboard
   with it (`KeyArea`): an option's key picks it, ↑↓, Home and End move among the
   options from the one chosen now and Enter picks that one, ← and → are the
   panel's where it has tabs or a slider, Escape cancels (in the note it

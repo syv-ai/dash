@@ -26,6 +26,16 @@ describe('suggestionState', () => {
     });
   });
 
+  it('highlights no row where the top one doesn’t lead, until the person moves to one', () => {
+    const list = { query: at(4), count: 3, leads: false };
+    expect(suggestionState({ ...list, memory: FRESH_SUGGESTIONS })).toMatchObject({
+      open: true,
+      active: -1,
+    });
+    const memory = pointTo(FRESH_SUGGESTIONS, at(4), 1);
+    expect(suggestionState({ ...list, memory }).active).toBe(1);
+  });
+
   it('no matches, no list', () => {
     expect(suggestionState({ query: at(4), count: 0, memory: FRESH_SUGGESTIONS }).open).toBe(false);
   });
@@ -89,6 +99,11 @@ describe('suggestionKey', () => {
     expect(suggestionKey(key('Tab'), open)).toEqual({ pick: 1 });
   });
 
+  it('with no row highlighted Enter is the field’s, and Tab takes the first', () => {
+    expect(suggestionKey(key('Enter'), { ...open, active: -1 })).toBeNull();
+    expect(suggestionKey(key('Tab'), { ...open, active: -1 })).toEqual({ pick: 0 });
+  });
+
   it('closed, or with a modifier, the key is the field’s', () => {
     expect(suggestionKey(key('Escape'), { ...open, open: false })).toBeNull();
     expect(suggestionKey(key('Enter', { metaKey: true }), open)).toBeNull();
@@ -103,5 +118,10 @@ describe('nextSuggestion', () => {
     expect(nextSuggestion(2, 1, 3)).toBe(0);
     expect(nextSuggestion(0, -1, 3)).toBe(2);
     expect(nextSuggestion(0, 1, 0)).toBe(0);
+  });
+
+  it('from no row goes to the first, or up to the last', () => {
+    expect(nextSuggestion(-1, 1, 3)).toBe(0);
+    expect(nextSuggestion(-1, -1, 3)).toBe(2);
   });
 });

@@ -48,7 +48,8 @@ export function Composer({ taskId, cwd, busy, mode }: ComposerProps) {
     [taskId],
   );
   const named = useNamed(taskId, cwd, draft);
-  const completion = useCompletion({ field, taskId, cwd, text: draft, setText });
+  const send = useCallback(() => void sendDraft(taskId), [taskId]);
+  const completion = useCompletion({ field, taskId, cwd, text: draft, setText, send });
 
   const onKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
     // An Enter that ends a composition is the input method's.
@@ -56,7 +57,7 @@ export function Composer({ taskId, cwd, busy, mode }: ComposerProps) {
     if (completion.onKeyDown(e)) return;
     if (e.key === 'Enter' && !e.shiftKey && !e.altKey) {
       e.preventDefault();
-      void sendDraft(taskId);
+      send();
     } else if (e.key === 'Escape' && busy) {
       e.preventDefault();
       void interrupt(taskId);

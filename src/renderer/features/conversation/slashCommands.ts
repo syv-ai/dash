@@ -4,27 +4,24 @@ import type { SuggestionQuery, SuggestionTrigger } from '@renderer/ui/hooks';
 
 /*
  * The `/` menu of a message (a conversation's, or the first one of a new
- * task), as data. Claude Code runs a slash command only from the start of a
- * message (several may stack there: `/write-tests /fix-issue 123`), so the menu
- * opens only for a `/` in that leading run.
+ * task), as data, by the rules of Claude Code's own. The `/` that opens a
+ * message runs a command, so its list finds one in every way and has the best
+ * match by name ready for Enter. A later `/` only names one, so its list is a
+ * hint: the names it starts, once a letter is typed, and none of them ready.
  */
 
 /** A command's characters: a plugin's command has a colon (`/tools:deploy`). */
 const NAME_CHAR = String.raw`[\w.:-]`;
-const COMMAND_BEFORE_CARET = new RegExp(
-  String.raw`^\s*(?:\/${NAME_CHAR}+\s+)*\/(${NAME_CHAR}*)$`,
-  'u',
-);
+const COMMAND_BEFORE_CARET = new RegExp(String.raw`(?:^|\s)\/(${NAME_CHAR}*)$`, 'u');
 const NAME_REST = new RegExp(`${NAME_CHAR}*`, 'u');
 
-/**
- * The slash command the caret is in, or null: a `/` that opens the text, or
- * follows only other `/commands` there, then name characters up to the caret.
- */
+/** The slash command the caret is in, or null: a `/` at the text's start or after a space, then name characters up to the caret. */
 export function slashCommandAt(text: string, caret: number): SuggestionQuery | null {
   const m = COMMAND_BEFORE_CARET.exec(text.slice(0, caret));
   if (!m) return null;
-  return { start: caret - m[1]!.length - 1, query: m[1]! };
+  const query = m[1]!;
+  const start = caret - query.length - 1;
+  return start > 0 && !query ? null : { start, query };
 }
 
 const inked = (text: string) => text.toLowerCase().replace(/[:_-]/g, '');
@@ -33,21 +30,26 @@ const inked = (text: string) => text.toLowerCase().replace(/[:_-]/g, '');
 const startsWord = (name: string, query: string) =>
   [...name.matchAll(/[^:_-]+/g)].some(({ index }) => inked(name.slice(index)).startsWith(query));
 
-/**
- * The commands `query` starts by name, then those it starts a word of, then
- * those of another name: Claude Code's own rule for the ones its Enter runs. No
- * looser match is listed, as Enter would pick it over what was typed.
- */
-function matching(commands: readonly SlashCommand[], typed: string): SlashCommand[] {
-  const query = inked(typed);
-  const rankOf = ({ name, aliases = [] }: SlashCommand) => {
-    if (name.toLowerCase().startsWith(typed.toLowerCase())) return 0;
-    if (inked(name).startsWith(query)) return 1;
-    if (startsWord(name, query)) return 2;
-    return aliases.some((alias) => inked(alias).startsWith(query)) ? 3 : 4;
-  };
-  const ranked = commands.map((command) => ({ command, rank: rankOf(command) }));
-  return [0, 1, 2, 3].flatMap((at) =>
+/** How well `typed` finds a command, best first. */
+const RANKS: readonly ((command: SlashCommand, typed: string) => boolean)[] = [
+  ({ name }, typed) => name.toLowerCase().startsWith(typed.toLowerCase()),
+  ({ name }, typed) => inked(name).startsWith(inked(typed)),
+  ({ name }, typed) => startsWord(name, inked(typed)),
+  ({ aliases = [] }, typed) => aliases.some((alias) => inked(alias).startsWith(inked(typed))),
+  ({ name }, typed) => inked(name).includes(inked(typed)),
+  ({ description }, typed) =>
+    description.split(/[^\p{L}\p{N}]+/u).some((word) => inked(word).startsWith(inked(typed))),
+];
+/** The ranks that find it by a name it goes by: the ones Claude Code's Enter runs. */
+const BY_NAME = 4;
+
+const rankOf = (command: SlashCommand, typed: string) =>
+  RANKS.findIndex((finds) => finds(command, typed));
+
+function matching(commands: readonly SlashCommand[], typed: string, start: number): SlashCommand[] {
+  const ranked = commands.map((command) => ({ command, rank: rankOf(command, typed) }));
+  const ranks = start === 0 ? RANKS : RANKS.slice(0, 1);
+  return ranks.flatMap((_, at) =>
     ranked.flatMap(({ command, rank }) => (rank === at ? [command] : [])),
   );
 }
@@ -56,6 +58,7 @@ function matching(commands: readonly SlashCommand[], typed: string): SlashComman
 export const SLASH: SuggestionTrigger<SlashCommand> = {
   at: slashCommandAt,
   filter: matching,
+  leads: (command, { start, query }) => start === 0 && rankOf(command, query) < BY_NAME,
   isWhole: ({ name, aliases = [] }, query) => [name, ...aliases].includes(query),
   value: (command) => command.name,
   insert: (text, at, caret, name) =>

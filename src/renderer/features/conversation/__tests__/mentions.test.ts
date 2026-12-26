@@ -9,7 +9,7 @@ const source = mentionable(
   },
   [agent('claude'), agent('Explore'), agent('Plan')],
 );
-const listed = (query: string) => MENTION.filter(source, query).map(MENTION.value);
+const listed = (query: string) => MENTION.filter(source, query, 0).map(MENTION.value);
 
 describe('mentionAt', () => {
   it('finds the @ the caret is in, mid-sentence and on a later line', () => {
@@ -64,7 +64,7 @@ describe('the @ list', () => {
     const files = Array.from({ length: 60_000 }, (_, i) => `packages/p${i % 300}/src/file${i}.ts`);
     const many = mentionable({ files, dirs: [] }, []);
     const start = performance.now();
-    MENTION.filter(many, 'p12file4');
+    MENTION.filter(many, 'p12file4', 0);
     expect(performance.now() - start).toBeLessThan(1_000);
   });
 });

@@ -18,8 +18,13 @@ export interface SuggestionQuery {
 export interface SuggestionTrigger<T, S = readonly T[]> {
   /** The query the caret is in, or null. */
   at: (text: string, caret: number) => SuggestionQuery | null;
-  /** The items of `source` matching `query`, in the order the list shows them. */
-  filter: (source: S, query: string) => readonly T[];
+  /** The items of `source` matching `query`, whose trigger is at `start`, in the order the list shows them. */
+  filter: (source: S, query: string, start: number) => readonly T[];
+  /** Whether the list opens with this top item highlighted, for Enter to pick. Where it
+   *  isn't, Enter stays the field's until an arrow has moved to a row. Highlighted by default. */
+  leads?: (item: T, query: SuggestionQuery) => boolean;
+  /** Whether more may be typed right after an item (a folder's path), so Tab leaves no space after it. */
+  goesOn?: (item: T) => boolean;
   /** Whether `query` is all of an item already, where Enter on it is then the field's. */
   isWhole?: (item: T, query: string) => boolean;
   /** What an item inserts, which is also its key in the list. */
@@ -52,10 +57,13 @@ export const FRESH_SUGGESTIONS: SuggestionMemory = {
   closedAt: null,
 };
 
+/** No row is highlighted. */
+const NO_ROW = -1;
+
 /**
  * What the list shows for `query` (null when none is being typed) with `count`
  * matches: whether it is open and which row is highlighted, kept within the
- * list as it narrows. `memory` is what to remember next: once no query is
+ * list as it narrows; before the person moves that is the top one if it `leads`. `memory` is what to remember next: once no query is
  * typed it is fresh, so the next starts at the top and open, though its
  * trigger may sit where the last one did; and a list closed on one trigger
  * opens again once the caret is in another.
@@ -63,10 +71,12 @@ export const FRESH_SUGGESTIONS: SuggestionMemory = {
 export function suggestionState({
   query,
   count,
+  leads = true,
   memory,
 }: {
   query: SuggestionQuery | null;
   count: number;
+  leads?: boolean;
   memory: SuggestionMemory;
 }): { open: boolean; active: number; memory: SuggestionMemory } {
   if (!query) return { open: false, active: 0, memory: FRESH_SUGGESTIONS };
@@ -76,7 +86,8 @@ export function suggestionState({
       : { ...memory, closedAt: null };
   const { pointer, closedAt } = kept;
   const isItsOwn = pointer.start === query.start && pointer.query === query.query;
-  const active = isItsOwn ? Math.min(pointer.index, Math.max(count - 1, 0)) : 0;
+  const top = leads ? 0 : NO_ROW;
+  const active = isItsOwn ? Math.min(pointer.index, Math.max(count - 1, 0)) : top;
   return { open: count > 0 && closedAt !== query.start, active, memory: kept };
 }
 
@@ -93,9 +104,12 @@ export const close = (memory: SuggestionMemory, query: SuggestionQuery): Suggest
   closedAt: query.start,
 });
 
-/** The row `step` (±1) from `active` among `count`, wrapping round. */
-export const nextSuggestion = (active: number, step: 1 | -1, count: number): number =>
-  count === 0 ? 0 : (active + step + count) % count;
+/** The row `step` (±1) from `active` among `count`, wrapping round; from no row, the first or the last. */
+export function nextSuggestion(active: number, step: 1 | -1, count: number): number {
+  if (count === 0) return 0;
+  const from = active === NO_ROW && step === -1 ? 0 : active;
+  return (from + step + count) % count;
+}
 
 /** What a key does to an open list: move the highlight, pick a row, or close
  *  it (the text stays as typed). Null leaves the key to the field. */
@@ -108,7 +122,8 @@ export function suggestionKey(
   if (!open || key.shiftKey || key.metaKey || key.ctrlKey || key.altKey) return null;
   if (key.key === 'ArrowDown') return { move: nextSuggestion(active, 1, count) };
   if (key.key === 'ArrowUp') return { move: nextSuggestion(active, -1, count) };
-  if (key.key === 'Enter' || key.key === 'Tab') return { pick: active };
+  if (key.key === 'Tab') return { pick: Math.max(active, 0) };
+  if (key.key === 'Enter') return active === NO_ROW ? null : { pick: active };
   if (key.key === 'Escape') return 'close';
   return null;
 }
@@ -125,6 +140,7 @@ export function useSuggestionField<T, S = readonly T[]>({
   trigger,
   source,
   onPicked,
+  onRun,
 }: {
   field: RefObject<HTMLTextAreaElement | null>;
   text: string;
@@ -133,6 +149,8 @@ export function useSuggestionField<T, S = readonly T[]>({
   trigger: SuggestionTrigger<T, S>;
   source: S | undefined;
   onPicked?: (item: T) => void;
+  /** Enter picked an item that opens the text: once that is written, it is run. Without it, Enter only writes it. */
+  onRun?: () => void;
 }) {
   // With the text it was read in: one put in the field from outside (a quote, a sent draft) has no caret yet.
   const [seen, setSeen] = useState({ text, caret: 0 });
@@ -144,10 +162,11 @@ export function useSuggestionField<T, S = readonly T[]>({
     [source, trigger, text, seen],
   );
   const items = useMemo(
-    () => (query && source ? trigger.filter(source, query.query) : []),
+    () => (query && source ? trigger.filter(source, query.query, query.start) : []),
     [source, trigger, query],
   );
-  const shown = suggestionState({ query, count: items.length, memory });
+  const leads = !query || !items[0] || (trigger.leads?.(items[0], query) ?? true);
+  const shown = suggestionState({ query, count: items.length, leads, memory });
   // Set while rendering: the pattern React's docs give for state adjusted from an earlier render.
   if (shown.memory !== memory) setMemory(shown.memory);
   const { open, active } = shown;
@@ -174,13 +193,25 @@ export function useSuggestionField<T, S = readonly T[]>({
   );
 
   const pick = useCallback(
-    (value: string) => {
+    (value: string, key?: 'Enter' | 'Tab') => {
       if (!query) return;
-      const next = trigger.insert(text, query, caret, value);
+      const item = items.find((one) => trigger.value(one) === value);
+      const written = trigger.insert(text, query, caret, value);
+      const isOpenEnded =
+        key === 'Tab' &&
+        item !== undefined &&
+        !!trigger.goesOn?.(item) &&
+        written.caret === written.text.length;
+      const next = isOpenEnded
+        ? { text: written.text.trimEnd(), caret: written.text.trimEnd().length }
+        : written;
       setText(next.text);
       setSeen(next);
-      const item = items.find((one) => trigger.value(one) === value);
       if (item !== undefined) onPicked?.(item);
+      if (key === 'Enter' && query.start === 0 && onRun) {
+        onRun();
+        return;
+      }
       // Put the caret after the value once React has written the text.
       requestAnimationFrame(() => {
         const el = field.current;
@@ -189,7 +220,7 @@ export function useSuggestionField<T, S = readonly T[]>({
         el.setSelectionRange(next.caret, next.caret);
       });
     },
-    [trigger, query, text, caret, items, setText, onPicked, field],
+    [trigger, query, text, caret, items, setText, onPicked, onRun, field],
   );
 
   const closeList = useCallback(() => {
@@ -206,7 +237,7 @@ export function useSuggestionField<T, S = readonly T[]>({
       e.preventDefault();
       if (does === 'close') closeList();
       else if ('move' in does) setActive(does.move);
-      else pick(trigger.value(items[does.pick]!));
+      else pick(trigger.value(items[does.pick]!), e.key === 'Tab' ? 'Tab' : 'Enter');
       return true;
     },
     [open, items, active, query, setActive, pick, trigger, closeList],
@@ -217,7 +248,8 @@ export function useSuggestionField<T, S = readonly T[]>({
     items,
     active,
     setActive,
-    pick,
+    /** A press on a row, which writes it. */
+    pick: (value: string) => pick(value),
     close: closeList,
     onChange,
     /** The field's `onSelect`: a caret moved by keys or the pointer. */

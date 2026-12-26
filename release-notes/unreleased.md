@@ -18,7 +18,7 @@ Lengths count the text as shown, without inline code's backticks. `releaseNotes.
 - **Conversation:** A tool call shows whether it runs, completed or failed, and a Bash command unfolds a line per step.
 - **Conversation:** Right-click a message to copy it, or to quote the text you selected in your next message.
 - **Markdown:** Code blocks in PRs, issues and comments are highlighted, with a copy button on hover.
-- **Conversation:** The message box completes `/` commands and skills, and `@` files, folders and agents.
+- **Conversation:** The message box lists `/` commands and `@` files, folders and agents, with the terminal's keys.
 - **Conversation:** Claude's reply shows as it is written, and the subagents that run show under the message box.
 - **Conversation:** Arrow keys work in every dialog Claude Code opens, and one that stays open says what your answer did.
 - **Conversation:** The `/` list has what the session really has, MCP prompts and mods' commands among them.

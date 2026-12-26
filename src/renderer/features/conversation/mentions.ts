@@ -93,7 +93,10 @@ export function mentionAt(text: string, caret: number): SuggestionQuery | null {
 export const MENTION: SuggestionTrigger<Mention, Mentionable> = {
   at: mentionAt,
   filter: matching,
-  isWhole: (mention, query) => written(mention) === query,
+  // As in Claude Code: Enter sends what was typed, unless an arrow chose a row.
+  leads: () => false,
+  // In quotes the caret ends up past the closing one, where no path goes on.
+  goesOn: (mention) => mention.kind === 'folder' && !written(mention).startsWith('"'),
   value: written,
   insert: (text, { start, query }, caret, name) =>
     replaceToken(

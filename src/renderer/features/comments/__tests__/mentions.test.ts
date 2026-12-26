@@ -74,7 +74,7 @@ describe('mentionAt', () => {
 
 describe('MENTION', () => {
   it('lists the people matching the query, prefix matches first', () => {
-    expect(MENTION.filter(['bo', 'annie', 'joanna', 'Ann Reviewer'], 'an')).toEqual([
+    expect(MENTION.filter(['bo', 'annie', 'joanna', 'Ann Reviewer'], 'an', 0)).toEqual([
       'annie',
       'Ann Reviewer',
       'joanna',
@@ -82,7 +82,7 @@ describe('MENTION', () => {
   });
 
   it('lists a name past a letter outside ASCII', () => {
-    expect(MENTION.filter(['jo', 'jørgen'], 'jø')).toEqual(['jørgen']);
+    expect(MENTION.filter(['jo', 'jørgen'], 'jø', 0)).toEqual(['jørgen']);
   });
 
   /** Picks `name` in `typed`, whose `|` is the caret; the result marks the new caret the same way. */

@@ -38,6 +38,7 @@ export function SuggestionMenu({
   /** A small heading over the list ("People on this PR"). */
   label?: string;
   items: readonly Suggestion[];
+  /** The highlighted row; below 0, none is. */
   active: number;
   onPick: (value: string) => void;
   onActiveChange: (index: number) => void;
@@ -73,7 +74,7 @@ export function SuggestionMenu({
             aria-autocomplete="list"
             aria-haspopup="listbox"
             aria-controls={shown ? id : undefined}
-            aria-activedescendant={shown ? optionId(active) : undefined}
+            aria-activedescendant={shown && active >= 0 ? optionId(active) : undefined}
           >
             {children}
           </Slot.Root>

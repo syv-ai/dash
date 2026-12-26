@@ -68,15 +68,18 @@ export function useCompletion({
   cwd,
   text,
   setText,
+  send,
 }: {
   field: RefObject<HTMLTextAreaElement | null>;
   taskId: string;
   cwd: string;
   text: string;
   setText: (text: string, edit?: ChangeEvent<HTMLTextAreaElement>) => void;
+  /** Send the text as it now is. */
+  send: () => void;
 }) {
   const mayMention = text.includes('@');
-  const mayRun = text.trimStart().startsWith('/');
+  const mayRun = /(?:^|\s)\//.test(text);
   const names = useResource(sessionNames, mayRun || mayMention ? taskId : null).data;
   const listing = useResource(repoListing, mayMention ? { cwd, hash: null } : null).data;
   const mentionables = useMemo(
@@ -90,6 +93,7 @@ export function useCompletion({
     trigger: SLASH,
     source: names?.commands,
     onPicked: pickedCommand,
+    onRun: send,
   });
   const mention = useSuggestionField({
     field,

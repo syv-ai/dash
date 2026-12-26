@@ -36,21 +36,54 @@ beforeEach(() => {
       if (channel === 'editor:locateFile') {
         return { found: filePath === 'src/app.ts' ? 'file' : 'nothing' };
       }
-      if (channel === 'editor:listRepoFiles') return { files: ['src/app.ts'], dirs: [] };
+      if (channel === 'editor:listRepoFiles')
+        return { files: ['src/app.ts', 'lib/one.ts'], dirs: [] };
       return undefined;
     });
   setDraft('t', '');
   render(<Composer taskId="t" cwd="/w" busy={false} mode={null} />);
 });
 
-it('completes a command with one Enter and sends it with the next', async () => {
+it('runs the highlighted command with one Enter, and only fills it in with Tab', async () => {
   type('/mo');
   await waitFor(() => expect(options()).toEqual(['/modelSwitch model']));
-  press('Enter');
+  press('Tab');
   expect(draftOf('t')).toBe('/model ');
   expect(sent()).toEqual([]);
+  type('/mo');
   press('Enter');
   expect(sent()).toEqual([['conversation:send', { taskId: 't', text: '/model ', pasted: [] }]]);
+  expect(draftOf('t')).toBe('');
+});
+
+it.each(['/switch', 'please /mo', 'look at @ap'])(
+  'sends %s as it was typed, though a list is open',
+  async (text) => {
+    type(text);
+    await waitFor(() => expect(options()).toHaveLength(1));
+    press('Enter');
+    expect(sent().map(([, message]) => message.text)).toEqual([text]);
+  },
+);
+
+it('fills in a row an arrow chose with Enter, and the first with Tab', async () => {
+  type('look at @ap');
+  await waitFor(() => expect(options()).toHaveLength(1));
+  press('ArrowDown');
+  press('Enter');
+  expect(draftOf('t')).toBe('look at @src/app.ts ');
+  type('look at @ap');
+  press('Tab');
+  expect(draftOf('t')).toBe('look at @src/app.ts ');
+  expect(sent()).toEqual([]);
+});
+
+it('goes on into a folder that Tab filled in', async () => {
+  type('look at @lib');
+  await waitFor(() => expect(options()).toHaveLength(2));
+  press('Tab');
+  expect(draftOf('t')).toBe('look at @lib/');
+  await waitFor(() => expect(options()).toContain('one.tslib/'));
 });
 
 it('sends a command typed out in full, or one nothing matches, with one Enter', async () => {

@@ -205,7 +205,8 @@ async function settingChecks(ctx) {
 }
 
 /** `/` and `@` list what they can name, keys complete it, and the conversation stays where it is meanwhile. */
-async function completionChecks({ send, within, inPage, press, check }) {
+async function completionChecks(ctx) {
+  const { send, within, inPage, press, check } = ctx;
   const listed = (name) =>
     within(
       ATTACH_MS,
@@ -228,12 +229,19 @@ async function completionChecks({ send, within, inPage, press, check }) {
   check(text === '/permissions ', `Tab completes it (${JSON.stringify(text)})`);
   for (let i = 0; i < text.length; i++) await press('Backspace', 8);
   await send('Input.insertText', { text: 'see @READM' });
-  check(await listed('README.md'), "an @ lists the folder's files");
+  const files = await within(ATTACH_MS, () =>
+    document.querySelector('[role=option]')?.innerText.startsWith('README.md'),
+  );
+  check(files, "an @ lists the folder's files");
   await press('Escape', 27);
   const closed = await within(ATTACH_MS, () => !document.querySelector('[role=option]'));
   const kept = (await inPage(boxState)).text;
   check(closed && kept === 'see @READM', 'Escape closes the list and keeps the text');
   for (let i = 0; i < kept.length; i++) await press('Backspace', 8);
+  await send('Input.insertText', { text: '/permis' });
+  await listed('/permissions');
+  await press('Enter', 13);
+  check(await boxIsEmpty(ctx), 'Enter runs the command highlighted in the / list');
 }
 
 /** Presses a key; `text` is what it types, which a button needs of Enter to be pressed by it. */
