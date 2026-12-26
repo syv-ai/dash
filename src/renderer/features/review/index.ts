@@ -1,7 +1,14 @@
 // Importing this does nothing: no subscription, IPC call or timer. What
 // review starts, its boot module starts (`reviewModule`).
 export { prsTabShown, shownPrState, taskPrList } from './prList';
-export { useBranchPrs, usePrDetails, usePrReview, useProjectPrList, useTaskPrs } from './prHooks';
+export {
+  useBranchPrs,
+  useBranchPrsPending,
+  usePrDetails,
+  usePrReview,
+  useProjectPrList,
+  useTaskPrs,
+} from './prHooks';
 export type { TaskPrsView } from './prHooks';
 export type { ProjectPrListing } from './prHooks';
 export {

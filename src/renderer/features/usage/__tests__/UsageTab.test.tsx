@@ -85,7 +85,7 @@ it('has a row for each of several accounts, with when each limit resets and how 
     ['Lab', 'No figures yet. They show after its first reply.', 'never'],
   ]);
   fireEvent.click(screen.getByRole('button', { name: 'Accounts' }));
-  expect(useUi.getState().settingsPage).toBe('claude-code');
+  expect(useUi.getState().settingsPage).toBe('accounts');
 });
 
 it('marks the account of the task in view, and none with no task in view', async () => {

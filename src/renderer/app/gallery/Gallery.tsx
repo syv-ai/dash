@@ -8,6 +8,7 @@ import { Avatars } from './sections/Avatars';
 import { Badges } from './sections/Badges';
 import { Banners } from './sections/Banners';
 import { Buttons } from './sections/Buttons';
+import { Choices } from './sections/Choices';
 import { Comboboxes } from './sections/Comboboxes';
 import { Dialogs } from './sections/Dialogs';
 import { Disclosures } from './sections/Disclosures';
@@ -97,6 +98,7 @@ export function Gallery({ initialTheme }: { initialTheme: Theme }) {
           <Toasts />
           <Banners />
           <Dialogs />
+          <Choices />
           <Comboboxes />
           <PickLists />
           <Mentions />

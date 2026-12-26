@@ -2,7 +2,15 @@ import { randomUUID } from 'crypto';
 import { EventEmitter } from 'events';
 import * as fs from 'fs';
 import * as os from 'os';
-import { ACCOUNT_NAME_MAX, DEFAULT_ACCOUNT_ID, type Account } from '@shared/accounts';
+import {
+  ACCOUNT_NAME_MAX,
+  DEFAULT_ACCOUNT_ID,
+  accountName,
+  isReservedName,
+  isUnnamed,
+  type Account,
+  type AccountInput,
+} from '@shared/accounts';
 import { caught } from '@shared/caught';
 import { pathIn } from '@shared/paths';
 import { databaseService } from '@main/db';
@@ -13,24 +21,25 @@ import { IpcError } from '@main/utils/errors';
 import { realPathOf } from '@main/utils/samePath';
 import { ClaudeHome, DEFAULT_HOME } from './claudePaths';
 
+/** A refusal of one of an account's inputs, for the form to say it there. */
+const refusal = (field: AccountInput, message: string): IpcError =>
+  new IpcError(message, 'VALIDATION', { data: { field } });
+
 /** A folder an account can have, or why not: Claude Code keeps one sign-in, one service and one set of jobs per folder. */
 function accountDir(input: string, taken: readonly { name: string; home: ClaudeHome }[]): string {
   let dir: string;
   try {
     dir = realPathOf(expandUserPath(input));
   } catch {
-    throw new IpcError('Give the full path of a folder, or one from ~.', 'VALIDATION');
+    throw refusal('folder', 'Give the full path of a folder, or one from ~.');
   }
   if (pathIn(dir, realPathOf(os.homedir())) !== null) {
-    throw new IpcError(
-      'That folder holds your home folder. Give the account its own.',
-      'VALIDATION',
-    );
+    throw refusal('folder', 'That folder holds your home folder. Give the account its own.');
   }
   for (const { name, home } of taken) {
     const other = realPathOf(home.configDir());
     if (pathIn(other, dir) !== null || pathIn(dir, other) !== null) {
-      throw new IpcError(`That folder is ${name}'s, or shares one with it.`, 'VALIDATION');
+      throw refusal('folder', `That folder is ${name}'s, or shares one with it.`);
     }
   }
   return dir;
@@ -81,30 +90,60 @@ class AccountsServiceImpl {
     return [DEFAULT_HOME, ...this.homes.values()];
   }
 
+  /** Its name as the interface has it, for what the person is told. */
   nameOf(id: string): string | undefined {
-    return this.accounts.find((a) => a.id === id)?.name;
+    const account = this.accounts.find((a) => a.id === id);
+    return account && accountName(account);
   }
 
-  /** A name the account can have, or why not; `except` is the account it is for. */
-  private checkedName(input: string, except?: string): string {
+  /** A name the account can have beside `others`, or why not, said of `field`. */
+  private checkedName(
+    input: string,
+    others: readonly Pick<Account, 'id' | 'name'>[],
+    field: AccountInput = 'name',
+  ): string {
     const name = input.trim();
-    if (!name) throw new IpcError('Give the account a name.', 'VALIDATION');
+    if (!name) throw refusal(field, 'Give the account a name.');
     if (name.length > ACCOUNT_NAME_MAX) {
-      throw new IpcError(`Keep the name to ${ACCOUNT_NAME_MAX} characters.`, 'VALIDATION');
+      throw refusal(field, `Keep the name to ${ACCOUNT_NAME_MAX} characters.`);
     }
-    const same = (a: Account) => a.id !== except && a.name.toLowerCase() === name.toLowerCase();
-    if (this.accounts.some(same)) {
-      throw new IpcError(`There is an account named ${name} already.`, 'VALIDATION');
+    if (isReservedName(name)) {
+      throw refusal(field, `Give it another name: ${name} says nothing of whose it is.`);
+    }
+    if (others.some((a) => accountName(a).toLowerCase() === name.toLowerCase())) {
+      throw refusal(field, `There is an account named ${name} already.`);
     }
     return name;
   }
 
-  /** Add an account on `folder`, made if it isn't there; one that is keeps what it holds. */
-  add(input: { name: string; folder: string }): Account {
-    const name = this.checkedName(input.name);
+  private othersThan(id: string): readonly Account[] {
+    return this.accounts.filter((a) => a.id !== id);
+  }
+
+  /**
+   * Add an account on `folder`, made if it isn't there; one that is keeps what
+   * it holds. `firstName` names the default account too, while it has no name
+   * of its own; both are done or neither.
+   */
+  add(input: { name: string; folder: string; firstName?: string }): Account {
+    const others = this.othersThan(DEFAULT_ACCOUNT_ID);
+    let firstName: string | undefined;
+    if (input.firstName !== undefined) {
+      const first = this.accounts.find((a) => a.id === DEFAULT_ACCOUNT_ID);
+      if (first && !isUnnamed(first)) {
+        throw refusal('firstName', `The account you have is named ${first.name} already.`);
+      }
+      firstName = this.checkedName(input.firstName, others, 'firstName');
+    }
+    const name = this.checkedName(
+      input.name,
+      firstName === undefined
+        ? this.accounts
+        : [{ id: DEFAULT_ACCOUNT_ID, name: firstName }, ...others],
+    );
     const configDir = accountDir(
       input.folder,
-      this.accounts.map((a) => ({ name: a.name, home: this.home(a.id)! })),
+      this.accounts.map((a) => ({ name: accountName(a), home: this.home(a.id)! })),
     );
     let isFile = false;
     try {
@@ -116,18 +155,18 @@ class AccountsServiceImpl {
       }
     } catch (err) {
       caught('accounts.folder', err, configDir);
-      throw new IpcError('Dash could not make or write to that folder.', 'VALIDATION');
+      throw refusal('folder', 'Dash could not make or write to that folder.');
     }
-    if (isFile) throw new IpcError('That is a file, not a folder.', 'VALIDATION');
+    if (isFile) throw refusal('folder', 'That is a file, not a folder.');
     const account = { id: randomUUID(), name, configDir };
-    databaseService.addAccount(account);
+    databaseService.addAccount(account, { firstName });
     telemetryService.capture('account_added');
     this.changed();
     return account;
   }
 
   rename(id: string, name: string): void {
-    databaseService.renameAccount(id, this.checkedName(name, id));
+    databaseService.renameAccount(id, this.checkedName(name, this.othersThan(id)));
     this.changed();
   }
 

@@ -1,3 +1,4 @@
+import { accountName } from '@shared/accounts';
 import {
   LIMIT_KEYS,
   resetClock,
@@ -54,7 +55,9 @@ export function AccountLimitsTable({ now }: { now: number }) {
           </tr>
         </thead>
         <tbody className="@max-md/limits:block">
-          {accounts.map(({ id, name }) => {
+          {accounts.map((account) => {
+            const { id } = account;
+            const name = accountName(account);
             const shown = usage[id]?.shown;
             return (
               <tr key={id} className={cn('border-t border-line align-top', ROW)}>

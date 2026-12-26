@@ -213,7 +213,10 @@ describe('alertThresholds: account limits', () => {
     mount();
     read({ week: 96 });
     read({ week: 97 }, 'work', 1);
-    expect(labels()).toEqual(['Default: 7-day rate limit at 96%', 'Work: 7-day rate limit at 97%']);
+    expect(labels()).toEqual([
+      'Main account: 7-day rate limit at 96%',
+      'Work: 7-day rate limit at 97%',
+    ]);
     read({ week: 2 }, 'work', 1);
     read({ week: 98 });
     expect(s.warning).toHaveBeenCalledTimes(2);
@@ -231,7 +234,7 @@ describe('alertThresholds: account limits', () => {
       login: 0,
     };
     s.useRuntime.setState({ limitReadings: { default: both, work: both } });
-    expect(labels()).toEqual(['Default and Work: 7-day rate limit at 96%']);
+    expect(labels()).toEqual(['Main account and Work: 7-day rate limit at 96%']);
   });
 
   it("another login's figures fire on their own, and going back repeats nothing", () => {

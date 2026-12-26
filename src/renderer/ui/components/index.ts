@@ -1,6 +1,7 @@
 // Components built from primitives only, never from another component.
 export { CharColumn } from './CharColumn';
 export { CheckboxField } from './CheckboxField';
+export { ChoiceCards } from './ChoiceCards';
 export { Combobox } from './Combobox';
 export { DisclosureButton } from './DisclosureButton';
 export { Dot } from './Dot';

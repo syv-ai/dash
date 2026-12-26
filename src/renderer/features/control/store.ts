@@ -56,6 +56,8 @@ export const controlModule: StoreModule = {
   name: 'control',
   after: ['settings'],
   init({ add }) {
+    // Read ahead: a dialog's Dash access row is there in its first frame.
+    void controlInfo.ensure(INFO);
     add(
       bus.on('app:orchestratorAccessRequest', ({ id }) => {
         // A newer request takes the prompt: an unanswered one is denied, so

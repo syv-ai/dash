@@ -11,6 +11,7 @@ import {
 import { accountsModule, levelReading, useAccounts } from '@renderer/state/accounts';
 import { useProjects } from '@renderer/state/projects';
 import { runtimeModule, useRuntime } from '@renderer/state/runtime';
+import { useSettings } from '@renderer/state/settings';
 import { useUi } from '@renderer/state/ui';
 import { UsageSection } from '../UsageSection';
 
@@ -166,4 +167,47 @@ it("shows a session's own account where the accounts could not be read", () => {
   expect(screen.getByRole('button').getAttribute('aria-label')).toContain('71%');
   rerender(<UsageSection taskId="t2" />);
   expect(screen.getByRole('button').getAttribute('aria-label')).toContain('11%');
+});
+
+it("shows every account's circle in one order, the task's own standing out", async () => {
+  const usage = (usedPercentage: number) => ({
+    shown: { sevenDay: { usedPercentage, resetsAt: 0 } },
+    histories: {},
+    paces: {},
+  });
+  window.electronAPI = makeElectronApiMock({
+    'levels:get': async ({ place }: { place: { id: string } }) => ({
+      success: true,
+      data: {
+        own: place.id === 't1' ? 'default' : 'work',
+        inherited: { value: 'default', from: 'app' },
+        held: null,
+        runsOn: null,
+      },
+    }),
+  }) as never;
+  useAccounts.setState({
+    accounts: [
+      { id: 'default', name: 'Default', configDir: null },
+      { id: 'work', name: 'Work', configDir: '/c/work' },
+    ],
+  });
+  useRuntime.setState({ limitUsage: { default: usage(11), work: usage(71) } });
+  useSettings.setState({ limitCircles: 'every' });
+  levelReading.clear();
+  const circles = () => screen.getAllByRole('button').map((b) => b.getAttribute('aria-label'));
+  const current = () => document.querySelector('button [aria-current]')?.textContent;
+  const both = [
+    'Main account, weekly limit used, 11%: show Settings › Usage',
+    'Work, weekly limit used, 71%: show Settings › Usage',
+  ];
+  const { rerender } = render(<UsageSection taskId="t1" />);
+  // Before it is known which account the task is on, too.
+  expect(circles()).toEqual(both);
+  useProjects.setState({ tasksByProject: { p: ['t1', 't2'].map((id) => ({ id }) as Task) } });
+  await waitFor(() => expect(current()).toBe('Main account'));
+  rerender(<UsageSection taskId="t2" />);
+  await waitFor(() => expect(current()).toBe('Work'));
+  expect(circles()).toEqual(both);
+  useSettings.setState({ limitCircles: 'task' });
 });

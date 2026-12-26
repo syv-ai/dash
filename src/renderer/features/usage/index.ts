@@ -1,4 +1,4 @@
 export { memoryColor, usageColor } from './usageColor';
-export { levelCells, showLimits } from './levels';
-export { useTaskLimits } from './taskLimits';
+export { levelCells, limitFigures, showLimits } from './levels';
+export { useTaskAccount, useTaskLevels } from './taskLimits';
 export { tokenStatsModule, useTokenStats } from './tokenStats';

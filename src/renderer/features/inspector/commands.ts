@@ -1,7 +1,9 @@
 import type { FilesScope } from '@renderer/features/git';
-import type { Command, Handlers } from '@renderer/state/keyboard';
+import { commands, type Command, type Handlers } from '@renderer/state/keyboard';
+import { useAccounts } from '@renderer/state/accounts';
 import { useSettings } from '@renderer/state/settings';
 import { NOTES_SEND } from '@renderer/features/comments';
+import { openAccountSection } from './accountSection';
 import { lookOf, SIDEBAR_VIEWS, type SidebarView, type TabView } from './sidebarViews';
 
 export const VIEW_CHANGES = 'view.changes';
@@ -59,6 +61,18 @@ export const inspectorCommands: readonly Command[] = [
   ...viewPlaces(false).map(command),
   { id: VIEW_FILES_SCOPE, label: 'Files: all files or changes', category: 'Task sidebar' },
   command(DETAILS_PLACE),
+  {
+    id: 'task.switchAccount',
+    label: 'Switch account',
+    category: 'Tasks',
+    enabled: () =>
+      useAccounts.getState().accounts.length > 1 && commands.handler(VIEW_DETAILS, null) !== null,
+    // Details holds the choice: shown, its Account section open and in sight.
+    run: () => {
+      openAccountSection();
+      commands.run(VIEW_DETAILS, null);
+    },
+  },
 ];
 
 /** The task sidebar's state: on its rail, one column, or the editor beside the list. */

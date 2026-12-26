@@ -4,15 +4,28 @@ import {
   ContextMenu,
   ContextMenuContent,
   ContextMenuItem,
+  ContextMenuRadioGroup,
+  ContextMenuRadioItem,
   ContextMenuSeparator,
+  ContextMenuSub,
+  ContextMenuSubContent,
+  ContextMenuSubTrigger,
   ContextMenuTrigger,
 } from '@renderer/ui/primitives';
 import { useRuntime } from '@renderer/state/runtime';
 import { hasLiveSession } from './agentState';
-import type { MenuParts } from './menuParts';
+import type { TaskMenuParts } from './menuParts';
 import { TaskMenuItems, useTaskMenuFocus } from './TaskMenuItems';
 
-const CONTEXT_PARTS: MenuParts = { Item: ContextMenuItem, Separator: ContextMenuSeparator };
+const CONTEXT_PARTS: TaskMenuParts = {
+  Item: ContextMenuItem,
+  Separator: ContextMenuSeparator,
+  Sub: ContextMenuSub,
+  SubTrigger: ContextMenuSubTrigger,
+  SubContent: ContextMenuSubContent,
+  RadioGroup: ContextMenuRadioGroup,
+  RadioItem: ContextMenuRadioItem,
+};
 
 /**
  * A task row's right-click menu (both sidebar views): "Put to sleep" while

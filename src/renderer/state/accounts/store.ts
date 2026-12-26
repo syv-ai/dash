@@ -3,6 +3,7 @@ import { create } from 'zustand';
 import { DEFAULT_ACCOUNT_ID, type Account } from '@shared/accounts';
 import { caught } from '@shared/caught';
 import { levelReading } from './levels';
+import { accountTaskCounts } from './taskCounts';
 import { bus, createGeneration, request, type StoreModule } from '@renderer/platform';
 
 /** The one account that is always there, as main first names it. */
@@ -32,10 +33,25 @@ export const accountsModule: StoreModule = {
   name: 'accounts',
   after: ['platform'],
   init({ add }) {
-    add(bus.on('accounts:changed', () => void read()));
-    add(bus.on('levels:changed', ({ key }) => levelReading.invalidate((k) => k.key === key)));
-    // A task moved under another main task inherits from that one.
-    add(bus.on('task:changed', () => levelReading.invalidate((k) => k.place.scope === 'task')));
+    add(
+      bus.on('accounts:changed', () => {
+        accountTaskCounts.invalidate();
+        void read();
+      }),
+    );
+    add(
+      bus.on('levels:changed', ({ key }) => {
+        levelReading.invalidate((k) => k.key === key);
+        accountTaskCounts.invalidate();
+      }),
+    );
+    add(
+      bus.on('task:changed', () => {
+        // A task moved under another main task inherits from that one.
+        levelReading.invalidate((k) => k.place.scope === 'task');
+        accountTaskCounts.invalidate();
+      }),
+    );
     void read();
   },
 };

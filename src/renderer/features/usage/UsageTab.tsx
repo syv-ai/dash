@@ -47,7 +47,7 @@ function RateLimits({ now }: { now: number }) {
       hint="The figures come with a reply from Claude, and nothing refreshes them in between."
       action={
         hasSeveral && (
-          <TextLink onClick={() => useUi.getState().openSettings('claude-code')}>Accounts</TextLink>
+          <TextLink onClick={() => useUi.getState().openSettings('accounts')}>Accounts</TextLink>
         )
       }
     >
