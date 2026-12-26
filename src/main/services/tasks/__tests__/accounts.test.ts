@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as fs from 'fs';
+import * as originalFs from 'original-fs';
 import * as os from 'os';
 import * as path from 'path';
 import { pinPlatform, windowsLacks } from '@shared/__tests__/helpers/platform';
@@ -209,6 +210,7 @@ beforeEach(() => {
   vi.stubEnv('CLAUDE_CONFIG_DIR', own());
   vi.stubEnv('HOME', path.join(root, 'home'));
   vi.spyOn(telemetryService, 'capture').mockReturnValue(true);
+  vi.mocked(broadcast).mockClear();
   // `spend` says what a task spent: a count of these empty transcripts, whenever it lands, says nothing.
   vi.spyOn(tokenStatsService, 'recomputeForTask').mockResolvedValue();
   db.initialize({
@@ -830,7 +832,7 @@ describe("moving a task's conversation to another account", () => {
       ran.push(args);
       return claude(dir, args, cwd);
     };
-    expect(await move(id)).toEqual({ waits: false });
+    expect(await move(id)).toEqual({ outcome: 'there', on: work.id });
     expect(lastStart()).toEqual({ dir: work.dir, resumed: sessionId });
     expectIn(id, work.id);
     const { path: folder } = db.getTask(id)!;
@@ -940,6 +942,253 @@ describe("moving a task's conversation to another account", () => {
     });
   });
 
+  /** Where the task's transcript is in the account at `dir`, or would be. */
+  const transcriptAt = (dir: string, id: string) =>
+    path.join(
+      dir,
+      path.relative(own(), DEFAULT_HOME.projectDir(db.getTask(id)!.path)),
+      `${db.getTask(id)!.sessionId}.jsonl`,
+    );
+  const LATE = '{"type":"user","late":1}\n';
+  const toasts = () =>
+    vi
+      .mocked(broadcast)
+      .mock.calls.flatMap(([channel, toast]) =>
+        channel === 'app:toast' ? [toast as { title: string; description: string }] : [],
+      );
+
+  describe('from a session that will not end', () => {
+    it.each(['stop', 'agents'])('is refused, all as it was: `%s` fails', async (verb) => {
+      const { id } = await written();
+      const { jobId } = db.getTask(id)!;
+      let isStopping = false;
+      m.claude = (dir, args, cwd) => {
+        isStopping ||= args[0] === 'stop';
+        if (dir === own() && isStopping && [verb, 'stop', 'rm'].includes(args[0]!)) {
+          throw new Error('timed out');
+        }
+        return claude(dir, args, cwd);
+      };
+      await expect(move(id)).rejects.toThrow(/may still run on the account Default/);
+      expectIn(id, 'default');
+      expect(db.getTask(id)!.jobId).toBe(jobId);
+      expect(jobsIn(own()).get(jobId!)?.pid).toBe(1);
+      expect(started).toHaveLength(1);
+    });
+
+    it('waits a moment for a listing that trails the end', async () => {
+      const { id } = await written();
+      const { jobId, sessionId } = db.getTask(id)!;
+      let endedAt = 0;
+      m.claude = async (dir, args, cwd) => {
+        const said = await claude(dir, args, cwd);
+        if (args[0] === 'stop') endedAt = Date.now();
+        const isTrailing = dir === own() && endedAt > 0 && Date.now() - endedAt < 250;
+        return args[0] === 'agents' && isTrailing
+          ? JSON.stringify([{ id: jobId, sessionId, cwd: '/', status: 'idle', pid: 1 }])
+          : said;
+      };
+      await move(id);
+      expectIn(id, work.id);
+    });
+
+    it('is refused where another process of the same session runs there', async () => {
+      const { id, sessionId } = await written();
+      jobsIn(own()).set('eeee5555', { sessionId, cwd: '/terminal', pid: 7 });
+      await expect(move(id)).rejects.toThrow(/may still run on the account Default/);
+      expectIn(id, 'default');
+      expect(started).toHaveLength(1);
+    });
+
+    it('stays with the job a refused start left there, when that one will not end', async () => {
+      const { id, sessionId } = await written();
+      m.claude = async (dir, args, cwd) => {
+        if (dir === work.dir && ['stop', 'rm'].includes(args[0]!)) throw new Error('timed out');
+        const said = await claude(dir, args, cwd);
+        const isThere = args[0] === '--bg' && dir === work.dir;
+        return isThere ? `${said}\ncouldn't start a background session` : said;
+      };
+      await move(id);
+      expectIn(id, work.id);
+      expect(db.getTask(id)).toMatchObject({ jobId: sessionId.slice(0, 8), sessionId });
+      expect(toasts()).toContainEqual(expect.objectContaining({ title: "a didn't restart" }));
+    });
+  });
+
+  describe('whose old copy has gone on by itself', () => {
+    const afterCrash = async () => {
+      const { id, sessionId } = await written();
+      await taskSessionService.restart(id);
+      const [spare, kept] = [transcriptAt(own(), id), transcriptAt(work.dir, id)];
+      fs.cpSync(path.dirname(spare), path.dirname(kept), { recursive: true });
+      db.placeConversation(id, { home: work.id, sessionId, transcript: kept, spare });
+      return { id, sessionId, spare, kept };
+    };
+
+    it.each([
+      ['its transcript', (file: string) => file],
+      [
+        "a subagent's",
+        (file: string) => path.join(file.replace('.jsonl', ''), 'subagents', 'agent-1.jsonl'),
+      ],
+    ])('keeps both, and says so once: %s', async (_, which) => {
+      const { id, spare, kept } = await afterCrash();
+      fs.appendFileSync(which(spare), LATE);
+      await taskSessionService.start(id);
+      expect(fs.readFileSync(which(spare), 'utf8')).toContain(LATE);
+      expect(fs.readFileSync(kept, 'utf8')).toBe(SAID);
+      await taskSessionService.restartAndStart(id);
+      const said = toasts().filter(({ title }) => /two copies/.test(title));
+      expect(said).toHaveLength(1);
+      expect(said[0]!.description).toMatch(/Work.*Default/);
+      await expect(move(id, 'default')).rejects.toThrow(/already has files/);
+    });
+
+    it('deletes it where only the kept one went on', async () => {
+      const { id, kept } = await afterCrash();
+      fs.appendFileSync(kept, LATE);
+      await taskSessionService.start(id);
+      expectIn(id, work.id);
+      expect(toasts()).toEqual([]);
+    });
+  });
+
+  it('is put back when its transcript grows while it is copied', async () => {
+    const { id } = await written();
+    const file = transcriptAt(own(), id);
+    const cp = originalFs.promises.cp.bind(originalFs.promises);
+    vi.spyOn(originalFs.promises, 'cp').mockImplementation(async (from, to, opts) => {
+      await cp(from, to, opts);
+      if (from === file) fs.appendFileSync(file, LATE);
+    });
+    await expect(move(id)).rejects.toThrow(/changed while it was copied/);
+    expectIn(id, 'default');
+    expect(fs.readFileSync(file, 'utf8')).toBe(SAID + LATE);
+  });
+
+  describe('called off once it has begun', () => {
+    /** The first call of `verb` in `dir` waits until the answer is called. */
+    const holdAt = (dir: string, verb: string) => {
+      let open = () => {};
+      let reached = false;
+      const gate = new Promise<void>((resolve) => (open = resolve));
+      m.claude = async (at, args, cwd) => {
+        if (at === dir && args[0] === verb && !reached) {
+          reached = true;
+          await gate;
+        }
+        return claude(at, args, cwd);
+      };
+      return { open, held: () => eventually(() => expect(reached).toBe(true)) };
+    };
+
+    it.each(['agents', 'stop', 'rm'])('stays where it is: during `%s`', async (verb) => {
+      const { id, sessionId } = await written();
+      const { jobId } = db.getTask(id)!;
+      const { open, held } = holdAt(own(), verb);
+      const moving = move(id);
+      await held();
+      const stay = move(id, 'default');
+      open();
+      expect(await moving).toEqual({ outcome: 'calledOff', on: 'default' });
+      expect(await stay).toEqual({ outcome: 'there', on: 'default' });
+      expectIn(id, 'default');
+      // Called off before its session was to end, that runs on.
+      if (verb === 'agents') expect(jobsIn(own()).get(jobId!)?.pid).toBe(1);
+      await taskSessionService.start(id);
+      expect(lastStart()).toMatchObject({ dir: own() });
+      expect(db.getTask(id)!.sessionId).toBe(sessionId);
+    });
+
+    it('stays where it is: while its files are copied', async () => {
+      const { id } = await written();
+      const cp = originalFs.promises.cp.bind(originalFs.promises);
+      let stay: ReturnType<typeof move> | undefined;
+      vi.spyOn(originalFs.promises, 'cp').mockImplementation(async (from, to, opts) => {
+        await cp(from, to, opts);
+        stay ??= move(id, 'default');
+      });
+      expect(await move(id)).toEqual({ outcome: 'calledOff', on: 'default' });
+      expect(await stay).toEqual({ outcome: 'there', on: 'default' });
+      expectIn(id, 'default');
+      expect(started).toHaveLength(1);
+    });
+
+    it('does not answer that it waits when a turn turns out to run', async () => {
+      const { id } = await written();
+      // As when Dash has just started.
+      activityMonitor.unregister(id);
+      const { open, held } = holdAt(own(), 'agents');
+      const moving = move(id);
+      await held();
+      activityMonitor.ensure(id);
+      activityMonitor.setBusy(id);
+      const stay = move(id, 'default');
+      open();
+      expect(await moving).toEqual({ outcome: 'calledOff', on: 'default' });
+      expect((await stay).outcome).toBe('there');
+    });
+
+    it('says that it has moved where that comes too late', async () => {
+      const { id } = await written();
+      const { open, held } = holdAt(work.dir, '--bg');
+      const moving = move(id);
+      await held();
+      const stay = move(id, 'default');
+      open();
+      expect(await moving).toEqual({ outcome: 'there', on: work.id });
+      expect(await stay).toEqual({ outcome: 'tooLate', on: work.id });
+      expectIn(id, work.id);
+      expect(started).toHaveLength(2);
+    });
+
+    it('does not begin to wait for a turn after that', async () => {
+      const { id } = await written();
+      activityMonitor.setBusy(id);
+      const [first, stay] = await Promise.all([move(id), move(id, 'default')]);
+      activityMonitor.setIdle(id);
+      // Whatever still followed the turn's end is ahead of this in the queue.
+      await new Promise((resolve) => setImmediate(resolve));
+      await taskSessionService.start(id);
+      expectIn(id, 'default');
+      expect([first.outcome, stay.outcome]).toEqual(['calledOff', 'there']);
+    });
+  });
+
+  it('is refused while a task is still to start as a copy of it, which then has it', async () => {
+    const main = await written('main');
+    const child = await create('b', { parentTaskId: main.id, copyConversation: true });
+    await expect(move(main.id)).rejects.toThrow(
+      /b is still to start as a copy of this conversation.*first message, or delete/s,
+    );
+    expectIn(main.id, 'default');
+    await taskSessionService.start(child.id);
+    expect(lastStart()).toEqual({ dir: own(), resumed: main.sessionId });
+    await deleteTask(child.id, {});
+    await move(main.id);
+    expectIn(main.id, work.id);
+  });
+
+  it.skipIf(noModes)(
+    'goes no further while the copy it left cannot be deleted',
+    async () => {
+      const lab = accountsService.add({ name: 'Lab', folder: path.join(root, 'lab') });
+      const { id } = await written();
+      const left = path.dirname(transcriptAt(own(), id));
+      fs.chmodSync(left, 0o500);
+      try {
+        await move(id);
+        await expect(move(id, lab.id)).rejects.toThrow(/couldn't delete .* account Default/);
+        expect(isIn(id)).toBe(work.id);
+      } finally {
+        fs.chmodSync(left, 0o700);
+      }
+      await move(id, lab.id);
+      expect([isIn(id), filesIn(own(), id), filesIn(work.dir, id)]).toEqual([lab.id, [], []]);
+    },
+    30_000,
+  );
+
   it('writes over nothing the other account has of it', async () => {
     const { id, sessionId } = await written();
     const { jobId } = db.getTask(id)!;
@@ -1028,7 +1277,7 @@ describe("moving a task's conversation to another account", () => {
     const midTurn = async () => {
       const task = await written();
       activityMonitor.setBusy(task.id);
-      expect(await move(task.id)).toEqual({ waits: true });
+      expect(await move(task.id)).toEqual({ outcome: 'waits', on: 'default' });
       expect(started).toHaveLength(1);
       expect(jobsIn(own()).size).toBe(1);
       return task;
@@ -1048,7 +1297,7 @@ describe("moving a task's conversation to another account", () => {
 
     it('is called off by asking for the account it is on', async () => {
       const { id } = await midTurn();
-      expect(await move(id, 'default')).toEqual({ waits: false });
+      expect(await move(id, 'default')).toEqual({ outcome: 'there', on: 'default' });
       activityMonitor.setIdle(id);
       await taskSessionService.start(id);
       expect(started).toHaveLength(1);
@@ -1075,7 +1324,7 @@ describe("moving a task's conversation to another account", () => {
         if (args[0] === 'agents' && dir === own()) activityMonitor.setBusy(id);
         return claude(dir, args, cwd);
       };
-      expect(await move(id)).toEqual({ waits: true });
+      expect(await move(id)).toEqual({ outcome: 'waits', on: 'default' });
       expect(jobsIn(own()).get(jobId!)?.pid).toBe(1);
       await move(id, 'default');
     });
@@ -1099,7 +1348,7 @@ describe("moving a task's conversation to another account", () => {
       const { id, sessionId } = await asking();
       await taskSessionService.start(id);
       expect(started).toHaveLength(2);
-      expect(await move(id, 'default')).toEqual({ waits: false });
+      expect(await move(id, 'default')).toEqual({ outcome: 'there', on: 'default' });
       expect(lastStart()).toEqual({ dir: own(), resumed: sessionId });
       expectIn(id, 'default');
     });

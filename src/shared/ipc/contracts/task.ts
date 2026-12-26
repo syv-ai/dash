@@ -9,6 +9,7 @@ import {
   TASKS_UNDER_CHOICES,
   type CreateTaskResult,
   type LinkedItemsShortfall,
+  type MoveAnswer,
   type StoredTask,
   type Task,
   type TaskMessageAddresses,
@@ -65,13 +66,13 @@ export const taskContract = {
   'task:update': invoke([updateTaskInputSchema], returns<Task>()),
   /**
    * Move a task's conversation to another account and go on with it there: the
-   * person's own choice for that one task, which they have confirmed. `waits`
-   * while a turn runs: it moves once that ends, and a failure then is main's to
-   * tell. Asked for the account it is on, a move that waits is called off.
+   * person's own choice for that one task, which they have confirmed. A failure
+   * of one that waited for a turn's end is main's to tell. Asked for the account
+   * it is on, a move that waits or has begun is called off, if there is time.
    */
   'task:moveConversation': invoke(
     [z.object({ taskId: z.string().min(1), accountId: z.string().min(1) })],
-    returns<{ waits: boolean }>(),
+    returns<MoveAnswer>(),
   ),
   /** Where SendMessage reaches the task's live session; null when it is not running. */
   'task:messageAddresses': invoke([z.string()], returns<TaskMessageAddresses | null>()),

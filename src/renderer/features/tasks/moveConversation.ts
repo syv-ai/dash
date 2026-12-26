@@ -36,8 +36,8 @@ function moveQuestion(
 /**
  * Put the task on another account, its conversation with it, once the person
  * has agreed to that; one without a conversation just gets the account. Asked
- * for the account it is on, a move that waits for its turn's end is called off.
- * False when they said no, or main refused, which has been said.
+ * for the account it is on, a move under way or waiting is called off if there is
+ * time. False when it will not be on that account, which has been said unless they said no.
  */
 export async function moveConversation(task: Task, accountId: string): Promise<boolean> {
   try {
@@ -50,11 +50,15 @@ export async function moveConversation(task: Task, accountId: string): Promise<b
     );
     if (!from || !to) throw new Error('That account is no longer in Dash.');
     if (from !== to && !(await confirm(moveQuestion(task, reading, from, to)))) return false;
-    const { waits } = await request('task:moveConversation', { taskId: task.id, accountId });
-    if (waits) {
+    const { outcome, on } = await request('task:moveConversation', { taskId: task.id, accountId });
+    if (outcome === 'waits') {
       toast.info(`${task.name} moves to ${to.name} when Claude's turn ends`);
     }
-    return true;
+    if (outcome === 'tooLate') {
+      const now = accounts.find((a) => a.id === on);
+      toast.warning(`${task.name}'s conversation has already moved to ${now?.name}`);
+    }
+    return outcome === 'there' || outcome === 'waits';
   } catch (err) {
     toast.failure(`${task.name}'s conversation was not moved`, err);
     return false;

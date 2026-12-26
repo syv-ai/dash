@@ -1,11 +1,12 @@
 import { choosesForUnder } from '@shared/leveledSettings';
-import type { StoredTask } from '@shared/types';
+import type { MoveAnswer, StoredTask } from '@shared/types';
 import { databaseService } from '@main/db';
 import { accountsService } from '@main/services/claude';
 import { readLevel } from '@main/services/levels';
 import {
   activityEvents,
   isMidTurn,
+  startHomeOf,
   taskConversation,
   taskSessionService,
 } from '@main/services/session';
@@ -27,15 +28,49 @@ import { chooseAccount, placedAccount } from './accountChoice';
 class ConversationMoves {
   /** By task, what stops the wait of a move for its turn's end. */
   private readonly waiting = new Map<string, () => void>();
+  /** By task, the number of the last request, to stay among them: only that one still counts. */
+  private readonly latest = new Map<string, number>();
+  /** By task, settled once the requests before have come to their end. */
+  private readonly before = new Map<string, Promise<unknown>>();
+  private requests = 0;
+  /** By task, the account the move under way takes its conversation from: to ask for that one is to stay. */
+  private readonly leaving = new Map<string, string>();
 
-  async move(taskId: string, accountId: string): Promise<{ waits: boolean }> {
-    // The last word counts, also when it is to stay.
-    this.callOff(taskId);
-    return { waits: (await this.attempt(taskId, accountId, false)) === 'busy' };
+  /**
+   * Put the task's conversation on `accountId`, or keep it there: that calls off
+   * a move that waits or has begun, and says so where it came too late for that.
+   */
+  async move(taskId: string, accountId: string): Promise<MoveAnswer> {
+    const isToStay = (this.leaving.get(taskId) ?? this.accountOf(taskId)) === accountId;
+    const request = ++this.requests;
+    this.latest.set(taskId, request);
+    this.stopWaiting(taskId);
+    const outcome = await this.inTurn(taskId, async (): Promise<MoveAnswer['outcome']> => {
+      // Not moved back: what is there now is already the other account's to read.
+      if (isToStay && this.accountOf(taskId) !== accountId) return 'tooLate';
+      return this.attempt(taskId, accountId, request, false);
+    });
+    return { outcome, on: this.accountOf(taskId) };
   }
 
-  /** Call off the task's move, if one waits. */
-  private callOff(taskId: string): void {
+  /** The account the task's conversation is on, or its next start. */
+  private accountOf(taskId: string): string {
+    const task = databaseService.getTask(taskId);
+    if (!task) throw new IpcError(`No Dash task ${taskId}`, 'NOT_FOUND');
+    return startHomeOf(task).id;
+  }
+
+  /** One request of a task's after the other. */
+  private inTurn<T>(taskId: string, work: () => Promise<T>): Promise<T> {
+    const result = Promise.allSettled([this.before.get(taskId)]).then(work);
+    const settled = Promise.allSettled([result]).then(() => {
+      if (this.before.get(taskId) === settled) this.before.delete(taskId);
+    });
+    this.before.set(taskId, settled);
+    return result;
+  }
+
+  private stopWaiting(taskId: string): void {
     this.waiting.get(taskId)?.();
     this.waiting.delete(taskId);
   }
@@ -44,8 +79,11 @@ class ConversationMoves {
   private async attempt(
     taskId: string,
     accountId: string,
+    request: number,
     afterTurn: boolean,
-  ): Promise<'moved' | 'busy'> {
+  ): Promise<MoveAnswer['outcome']> {
+    const isWanted = () => this.latest.get(taskId) === request;
+    if (!isWanted()) return 'calledOff';
     const to = accountsService.home(accountId);
     const task = databaseService.getTask(taskId);
     if (!to) throw new IpcError('That account is no longer in Dash.', 'NOT_FOUND');
@@ -54,34 +92,44 @@ class ConversationMoves {
     if (conversation.exists === 'no') {
       // Nothing to send on another account: a choice like any other.
       await chooseAccount({ scope: 'task', id: taskId }, accountId);
-      return 'moved';
+      return 'there';
     }
-    if (conversation.home.id === accountId) return 'moved';
-    const outcome = await taskSessionService.moveConversation(taskId, to, ownAfter(task, to.id));
-    if (outcome === 'busy') this.wait(taskId, accountId);
-    else telemetryService.capture('task_account_switched', { after_turn: afterTurn });
-    return outcome;
+    if (conversation.home.id === accountId) return 'there';
+    const own = ownAfter(task, to.id);
+    this.leaving.set(taskId, conversation.home.id);
+    const outcome = await taskSessionService
+      .moveConversation(taskId, to, own, isWanted)
+      .finally(() => this.leaving.delete(taskId));
+    if (outcome === 'calledOff' || (outcome === 'busy' && !isWanted())) return 'calledOff';
+    if (outcome === 'busy') {
+      this.wait(taskId, accountId, request);
+      return 'waits';
+    }
+    telemetryService.capture('task_account_switched', { after_turn: afterTurn });
+    return 'there';
   }
 
-  private wait(taskId: string, accountId: string): void {
+  private wait(taskId: string, accountId: string, request: number): void {
     const look = () => {
       if (isMidTurn(taskId)) return;
-      this.callOff(taskId);
-      this.attempt(taskId, accountId, true).catch((err: unknown) => {
-        const task = databaseService.getTask(taskId);
-        // Deleted or shelved meanwhile: nobody waits for it any more.
-        if (!task || databaseService.isTaskShelved(task)) return;
-        caught('conversationMoves.afterTurn', err);
-        toastRenderer({
-          kind: 'error',
-          title: `${task.name}'s conversation was not moved`,
-          description: errorResponse(err).error,
-          key: `move-refused:${taskId}`,
-          lasting: true,
-        });
-      });
+      this.stopWaiting(taskId);
+      this.inTurn(taskId, () => this.attempt(taskId, accountId, request, true)).catch(
+        (err: unknown) => {
+          const task = databaseService.getTask(taskId);
+          // Deleted or shelved meanwhile: nobody waits for it any more.
+          if (!task || databaseService.isTaskShelved(task)) return;
+          caught('conversationMoves.afterTurn', err);
+          toastRenderer({
+            kind: 'error',
+            title: `${task.name}'s conversation was not moved`,
+            description: errorResponse(err).error,
+            key: `move-refused:${taskId}`,
+            lasting: true,
+          });
+        },
+      );
     };
-    this.callOff(taskId);
+    this.stopWaiting(taskId);
     activityEvents.on('change', look);
     this.waiting.set(taskId, () => activityEvents.off('change', look));
     // It may have ended just now.

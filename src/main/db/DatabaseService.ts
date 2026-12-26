@@ -886,6 +886,15 @@ export class DatabaseService {
     return row?.forkedFrom ?? null;
   }
 
+  /** The tasks, archived ones too, still to get a copy of `sessionId`; ask session's `owedCopy` of each, as above. */
+  getTasksOwedCopyOf(sessionId: string): { id: string; name: string }[] {
+    return this.db()
+      .select({ id: tasks.id, name: tasks.name })
+      .from(tasks)
+      .where(and(eq(tasks.forkedFrom, sessionId), eq(tasks.copyOwed, true)))
+      .all();
+  }
+
   /** The session the task's conversation began, or is to begin, as a copy of. */
   getForkedFrom(id: string): string | null {
     const row = this.db()

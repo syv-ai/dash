@@ -68,6 +68,9 @@ import { databaseService } from '@main/db';
 import { readLevel, tellLevelChanged } from '@main/services/levels';
 import { TASK_SETTINGS_GENERATION, taskSettingsPath, writeTaskSettings } from './taskSettings';
 import {
+  assertEnded,
+  assertNoCopyOwed,
+  assertNoSpare,
   copyConversation,
   dropSpare,
   NothingToMoveError,
@@ -307,14 +310,20 @@ async function reapIfClosed(taskId: string, job: ClaudeJob): Promise<void> {
 /**
  * Stop and forget a job the task goes on without, its scratch files set aside
  * for the job that follows. The files come first: when they can't be taken out
- * it throws, and the job stays, stopped, with them in its folder.
+ * it throws, and the job stays, stopped, with them in its folder. `hasEnded`
+ * throws in the same way where the job must not go before its session is seen to have ended.
  */
-async function retireJob(taskId: string, job: ClaudeJob, call: CliCall = {}): Promise<void> {
+async function retireJob(
+  taskId: string,
+  job: ClaudeJob,
+  call: CliCall & { hasEnded?: () => Promise<void> } = {},
+): Promise<void> {
   await supervisorService
     .stop(job, call)
     .catch((err: unknown) => caught('taskSessions.retireStop', err));
   // A stop the deadline cut short leaves the job running, on its files.
   call.signal?.throwIfAborted();
+  await call.hasEnded?.();
   // A task deleted meanwhile has no next job.
   if (databaseService.getTask(taskId)) await setScratchAside(taskId, job, call.signal);
   // Past the deadline the job stays the task's, and may be woken: its next start gives the files back.
@@ -1449,8 +1458,11 @@ export class TaskSessionService {
       fresh?: boolean;
       /** Only because nobody has written to it: one that has a conversation after all is left as it is. */
       unwritten?: boolean;
-      /** Only between turns: one a turn has begun in meanwhile is left as it is. */
-      betweenTurns?: boolean;
+      /**
+       * Its conversation is about to move: only between turns and while that is still
+       * wanted, else the session is left as it is, and only once the session has ended.
+       */
+      moves?: { isWanted: () => boolean };
       signal?: AbortSignal;
     } = {},
   ): Promise<void> {
@@ -1488,13 +1500,18 @@ export class TaskSessionService {
     // Asked last: a first message can have come during the listing.
     if (opts.unwritten && taskConversation(databaseService.getTask(taskId) ?? task).exists !== 'no')
       return;
-    if (opts.betweenTurns && isMidTurn(taskId)) return;
+    if (opts.moves && (isMidTurn(taskId) || !opts.moves.isWanted())) return;
     // Asked to, or a session that never took a turn: it has no transcript, and
     // `--resume` of it fails the job ("source session … not found").
     const startsFresh = opts.fresh || (sessionId && !hasConversation(task, sessionId));
     if (startsFresh) sessionId = null;
     const forgetsCopy = opts.fresh && owedCopy(taskId) !== null;
-    await retireJob(taskId, job, call);
+    await retireJob(taskId, job, {
+      ...call,
+      ...(opts.moves && {
+        hasEnded: () => assertEnded(job.home, { jobId: job.id, sessionId: null }),
+      }),
+    });
     opts.signal?.throwIfAborted();
     // Only now: refused above, the task goes on in the conversation it has.
     if (startsFresh) setFreshStart(taskId, true);
@@ -1571,6 +1588,8 @@ export class TaskSessionService {
    * Move the task's conversation to the account `to` and go on with it there, at
    * its turn in the queue; `busy` when a turn runs, and nothing was done.
    * `ownAccount`: what the task sets itself from then on; undefined leaves that.
+   * `isWanted`: asked right before the session here ends, and right before the
+   * conversation is on the other account; `calledOff` when it no longer is.
    *
    * Only on the person's own word for this one task, as its history is then sent
    * on that account. Claude Code may ask them again in the terminal: that is
@@ -1582,11 +1601,13 @@ export class TaskSessionService {
     taskId: string,
     to: ClaudeHome,
     ownAccount: string | undefined,
-  ): Promise<'moved' | 'busy'> {
+    isWanted: () => boolean,
+  ): Promise<'moved' | 'busy' | 'calledOff'> {
     // No deadline over the whole: files still being copied would meet the next start.
     return this.ops.run(taskId, 'restart', async () => {
       await requireSupportedClaude();
       await dropSpare(taskId);
+      assertNoSpare(taskId);
       // Dash has just started, and doesn't know yet what the session does.
       if (!activityMonitor.has(taskId)) await supervisorService.refresh('move');
       const task = databaseService.getTask(taskId);
@@ -1604,15 +1625,17 @@ export class TaskSessionService {
       if (plan === 'none') throw new NothingToMoveError();
       this.movingBetween.set(taskId, [homeOf(task).id, to.id]);
       try {
-        await this.restartNow(taskId, { reattach: true, betweenTurns: true });
+        await this.restartNow(taskId, { reattach: true, moves: { isWanted } });
         const stopped = databaseService.getTask(taskId);
+        if (!isWanted()) return 'calledOff';
         if (!stopped || stopped.jobId) return 'busy';
         // Asked again: /clear can have taken it on to another session until it stopped.
         const move = planMove(stopped, to);
         if (move === 'here') return 'moved';
         if (move === 'none') throw new NothingToMoveError();
-        await this.moveStopped(stopped, move, to, ownAccount);
-        return 'moved';
+        // Another process than the task's job, as `claude --resume` in a terminal.
+        await assertEnded(move.from, { jobId: null, sessionId: move.sessionId });
+        return await this.moveStopped(stopped, move, to, ownAccount, isWanted);
       } finally {
         this.movingBetween.delete(taskId);
         this.ports.taskListChanged(task.projectId);
@@ -1626,7 +1649,8 @@ export class TaskSessionService {
     { from, sessionId, transcript, target }: PlannedMove,
     to: ClaudeHome,
     ownAccount: string | undefined,
-  ): Promise<void> {
+    isWanted: () => boolean,
+  ): Promise<'moved' | 'calledOff'> {
     const ownBefore = readLevel('account', { scope: 'task', id: taskId }).own;
     const isIn = (home: ClaudeHome, account?: string | null) => {
       const [here, spare] = home === to ? [target, transcript] : [transcript, target];
@@ -1642,13 +1666,20 @@ export class TaskSessionService {
     isIn(from);
     try {
       await copyConversation(transcript, target);
+      // One can have been made since the plan.
+      assertNoCopyOwed(sessionId);
     } catch (err) {
       await dropSpare(taskId);
+      if (err instanceof IpcError) throw err;
       throw new IpcError(
         `${reasonOf(err)} while copying the conversation. It stays where it is.`,
         'UNAVAILABLE',
         { cause: err },
       );
+    }
+    if (!isWanted()) {
+      await dropSpare(taskId);
+      return 'calledOff';
     }
     isIn(to, ownAccount);
     setUnheardSinceMove(taskId, true);
@@ -1657,9 +1688,8 @@ export class TaskSessionService {
     } catch (err) {
       // An untrusted folder is asked about in the task's pane, as at any start.
       if (!(err instanceof UntrustedWorkspaceError)) {
-        if (!this.mayHaveStarted(taskId, err)) {
+        if (!this.mayHaveStarted(taskId, err) && (await this.dropFailedJob(taskId, to, err))) {
           setUnheardSinceMove(taskId, false);
-          await this.dropFailedJob(to, err);
           isIn(from, ownAccount === undefined ? undefined : ownBefore);
           await dropSpare(taskId);
           throw err;
@@ -1672,6 +1702,7 @@ export class TaskSessionService {
       }
     }
     await dropSpare(taskId);
+    return 'moved';
   }
 
   /** Whether a start that failed can have left a session of the task's running. */
@@ -1684,13 +1715,25 @@ export class TaskSessionService {
     );
   }
 
-  /** Forget the job a refused dispatch left listed in `home`, which would resume the conversation there. */
-  private async dropFailedJob(home: ClaudeHome, err: unknown): Promise<void> {
+  /**
+   * Forget the job a refused dispatch left in `home`, which would resume the
+   * conversation there. False when it may still run: then it is the task's job.
+   */
+  private async dropFailedJob(taskId: string, home: ClaudeHome, err: unknown): Promise<boolean> {
     const id = err instanceof DispatchError ? parseDispatchOutput(err.output) : null;
-    if (!id) return;
+    if (!id) return true;
     const job = { home, id };
+    const sessionId = databaseService.getTask(taskId)?.sessionId ?? null;
     await supervisorService.stop(job).catch(caughtAs('taskSessions.failedStop', undefined));
+    try {
+      await assertEnded(home, { jobId: id, sessionId });
+    } catch (running) {
+      caught('taskSessions.failedRuns', running);
+      setTaskSession(taskId, { jobId: id, sessionId, home: home.id });
+      return false;
+    }
     await supervisorService.remove(job).catch(caughtAs('taskSessions.failedRemove', undefined));
+    return true;
   }
 
   /**

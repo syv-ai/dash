@@ -1,12 +1,14 @@
 // Not Electron's `fs`, as in keptScratch.ts: a tool result can be an `.asar`.
 import * as fs from 'original-fs';
 import * as path from 'path';
+import { joinNames } from '@shared/accounts';
 import { caught } from '@shared/caught';
 import { pathIn } from '@shared/paths';
 import type { StoredTask } from '@shared/types';
 import { databaseService } from '@main/db';
 import {
   accountsService,
+  claudeHomes,
   currentSessionId,
   findConversation,
   homeOf,
@@ -16,6 +18,8 @@ import {
 } from '@main/services/claude';
 import { IpcError } from '@main/utils/errors';
 import { removeTreeOnceFree } from '@main/utils/removeTree';
+import { toastRenderer } from '@main/utils/toast';
+import { supervisorService } from './SupervisorService';
 import { ConversationUnreadableError, owedCopy, taskConversation } from './taskSessions';
 
 /**
@@ -99,6 +103,7 @@ export function planMove(task: StoredTask, to: ClaudeHome): PlannedMove | 'here'
   if (!sessionId || found?.exists !== 'yes') return 'none';
   const target = path.join(to.projectsDir(), path.relative(from.projectsDir(), found.file));
   assertFree(to, sessionId, target);
+  assertNoCopyOwed(sessionId);
   return { from, sessionId, transcript: found.file, target };
 }
 
@@ -118,32 +123,182 @@ export async function copyConversation(transcript: string, target: string): Prom
     });
   if (fs.existsSync(folderOf(transcript))) await copy(folderOf(transcript), folderOf(target));
   await copy(transcript, target);
-  const [was, is] = await Promise.all([transcript, target].map((f) => fs.promises.stat(f)));
-  if (was!.size !== is!.size) throw new Error('The transcript changed while it was copied');
+  // The next write says that this one is the conversation, and the other may go.
+  await flush(folderOf(target));
+  await flush(target);
+  await flushFolder(path.dirname(target));
+  if (!(await isHeldBy(transcript, target))) {
+    throw new IpcError('It changed while it was copied: something still writes to it', 'CONFLICT');
+  }
+}
+
+/** Has a folder's own entries on disk. Windows opens no folder for that. */
+async function flushFolder(dir: string): Promise<void> {
+  if (process.platform !== 'win32') await sync(dir, 'r');
+}
+
+async function sync(file: string, flags: 'r' | 'r+'): Promise<void> {
+  const handle = await fs.promises.open(file, flags);
+  try {
+    await handle.sync();
+  } finally {
+    await handle.close();
+  }
+}
+
+/** Has a file, or a folder with all in it, on disk; nothing there is fine. */
+async function flush(at: string): Promise<void> {
+  const stat = fs.lstatSync(at, { throwIfNoEntry: false });
+  if (stat?.isDirectory()) {
+    for (const name of await fs.promises.readdir(at)) await flush(path.join(at, name));
+    await flushFolder(at);
+  } else if (stat?.isFile()) {
+    // Windows flushes only what is open for writing, which a read-only file isn't on other systems.
+    await sync(at, process.platform === 'win32' ? 'r+' : 'r');
+  }
+}
+
+const CHUNK_BYTES = 1024 * 1024;
+
+/** Whether the file `kept` begins with every byte of the file `spare`. */
+async function beginsWith(kept: string, spare: string): Promise<boolean> {
+  const [ours, theirs] = [await fs.promises.open(kept, 'r'), await fs.promises.open(spare, 'r')];
+  try {
+    const [a, b] = [Buffer.alloc(CHUNK_BYTES), Buffer.alloc(CHUNK_BYTES)];
+    for (let at = 0; ; ) {
+      const { bytesRead } = await theirs.read(b, 0, CHUNK_BYTES, at);
+      if (bytesRead === 0) return true;
+      // A read can answer with less than was asked for.
+      for (let got = 0; got < bytesRead; ) {
+        const read = await ours.read(a, got, bytesRead - got, at + got);
+        if (read.bytesRead === 0) return false;
+        got += read.bytesRead;
+      }
+      if (a.compare(b, 0, bytesRead, 0, bytesRead) !== 0) return false;
+      at += bytesRead;
+    }
+  } finally {
+    await Promise.all([ours.close(), theirs.close()]);
+  }
+}
+
+/** Whether `kept` has all that `spare`, a file, a link or a folder, has; a spare that isn't there has nothing. */
+async function hasAllOf(kept: string, spare: string): Promise<boolean> {
+  const [ours, theirs] = [kept, spare].map((at) => fs.lstatSync(at, { throwIfNoEntry: false }));
+  if (!theirs) return true;
+  if (!ours) return false;
+  if (theirs.isSymbolicLink()) {
+    if (!ours.isSymbolicLink()) return false;
+    return (await fs.promises.readlink(kept)) === (await fs.promises.readlink(spare));
+  }
+  if (theirs.isFile()) return ours.isFile() && (await beginsWith(kept, spare));
+  if (!theirs.isDirectory() || !ours.isDirectory()) return false;
+  for (const name of await fs.promises.readdir(spare)) {
+    if (!(await hasAllOf(path.join(kept, name), path.join(spare, name)))) return false;
+  }
+  return true;
 }
 
 /**
+ * The one rule by which a copy of a conversation may be deleted: the one that
+ * stays holds all of it. Each file of a session only grows, so each is to begin
+ * with all the bytes of the copy's. Anything else is work that is nowhere but there.
+ */
+const isHeldBy = async (spare: string, kept: string): Promise<boolean> =>
+  (await hasAllOf(kept, spare)) && (await hasAllOf(folderOf(kept), folderOf(spare)));
+
+/** The account whose folder a transcript is in, by name. */
+const accountHolding = (transcript: string): string | undefined => {
+  const home = claudeHomes().find((one) => pathIn(one.projectsDir(), transcript) !== null);
+  return home && nameOf(home);
+};
+
+/**
  * End the task's last move: delete the spare. Never the only copy, nor one in
- * the account the conversation is in. Never throws: one that can't be deleted
- * now stays on record for the next start.
+ * the account the conversation is in, nor one with more in it than that
+ * (`isHeldBy`): then both stay, and the person is told. Never throws: one that
+ * can't be deleted now stays on record for the next start.
  */
 export async function dropSpare(taskId: string): Promise<void> {
   const spare = databaseService.getSpareTranscript(taskId);
   const task = databaseService.getTask(taskId);
   if (spare === null || !task) return;
   const home = homeOf(task);
-  const { exists } = findConversation(home, sessionOf(spare));
+  const kept = findConversation(home, sessionOf(spare));
   // It can't be told now, as with the disk away.
-  if (exists === 'unknown') return;
+  if (kept.exists === 'unknown') return;
   try {
-    if (exists === 'yes' && pathIn(home.projectsDir(), spare) === null) {
-      await removeTreeOnceFree(spare);
-      await removeTreeOnceFree(folderOf(spare));
+    if (kept.exists === 'yes' && pathIn(home.projectsDir(), spare) === null) {
+      if (await isHeldBy(spare, kept.file)) {
+        await removeTreeOnceFree(spare);
+        await removeTreeOnceFree(folderOf(spare));
+      } else {
+        tellTwoCopies(task, nameOf(home), accountHolding(spare));
+      }
     }
+    // Off the record, a spare that stays is a file like any other: no move writes over it.
     databaseService.forgetSpareTranscript(taskId);
     // Read again without it.
     void tokenStatsService.recomputeForTask(taskId);
   } catch (err) {
     caught('conversationMove.dropSpare', err, `${spare} stays until task ${taskId}'s next start`);
   }
+}
+
+/** Refuses a move while the copy an earlier one left is still there: only one is ever on record. */
+export function assertNoSpare(taskId: string): void {
+  const spare = databaseService.getSpareTranscript(taskId);
+  if (spare === null) return;
+  throw new IpcError(
+    `Dash couldn't delete the copy of this conversation that its last move left in the folder of the account ${accountHolding(spare)}. The conversation stays where it is: try again once that folder can be changed.`,
+    'UNAVAILABLE',
+  );
+}
+
+function tellTwoCopies(task: StoredTask, kept: string | undefined, other: string | undefined) {
+  toastRenderer({
+    kind: 'warning',
+    title: `${task.name} has two copies of its conversation`,
+    description: `It goes on on the account ${kept}. The copy on ${other} was written to after the move, so Dash deleted neither.`,
+    key: `two-copies:${task.id}`,
+    lasting: true,
+  });
+}
+
+/** Refuses a move of `sessionId` from under a task that is still to start as a copy of it. */
+export function assertNoCopyOwed(sessionId: string): void {
+  const names = databaseService
+    .getTasksOwedCopyOf(sessionId)
+    .filter(({ id }) => owedCopy(id) !== null)
+    .map(({ name }) => name);
+  if (names.length === 0) return;
+  const [are, them] = names.length === 1 ? ['is', 'it'] : ['are', 'them'];
+  throw new IpcError(
+    `${joinNames(names)} ${are} still to start as a copy of this conversation, on the account it is on. Send ${them} a first message, or delete ${them}, then move this one.`,
+    'CONFLICT',
+  );
+}
+
+/** Between two looks at whether a session has ended: a listing may trail the `claude stop` before it. */
+const ENDING_LOOKS_MS = [0, 300, 700, 1500];
+
+/** Refuses unless the account's own listing, made now, says that nothing runs the session there. */
+export async function assertEnded(
+  home: ClaudeHome,
+  session: { sessionId: string | null; jobId: string | null },
+): Promise<void> {
+  let cause: unknown;
+  try {
+    for (const ms of ENDING_LOOKS_MS) {
+      await new Promise((resolve) => setTimeout(resolve, ms));
+      if (!(await supervisorService.isSessionRunning(home, session))) return;
+    }
+  } catch (err) {
+    cause = err;
+  }
+  throw new IpcError(
+    `The session may still run on the account ${nameOf(home)}, so its conversation stays there. End it, then try again.`,
+    'UNAVAILABLE',
+    { cause },
+  );
 }

@@ -40,7 +40,7 @@ beforeEach(() => {
     held: { value: 'default', setsUnder: false },
     runsOn: null,
   };
-  main.mockReset().mockReturnValue({ success: true, data: { waits: false } });
+  main.mockReset().mockReturnValue({ success: true, data: { outcome: 'there', on: 'work' } });
   installWindow(
     makeElectronApiMock({
       'levels:get': async () => ({ success: true, data: reading }),
@@ -83,7 +83,7 @@ it('says whose admins may read the conversation and what stays, and moves on yes
 it('says that a turn ends first, and that the move waits for it', async () => {
   const info = vi.spyOn(toast, 'info');
   useRuntime.setState({ taskActivity: { t1: { state: 'busy' } } });
-  main.mockReturnValue({ success: true, data: { waits: true } });
+  main.mockReturnValue({ success: true, data: { outcome: 'waits', on: 'default' } });
   expect((await moveTo('work')).said!.message).toMatch(/Claude finishes its turn first/);
   expect(info).toHaveBeenCalledWith("task t1 moves to Work when Claude's turn ends");
 });
@@ -100,6 +100,13 @@ it('asks nothing to stay where it is, which calls off a move that waits', async 
   const { said, result } = await moveTo('default');
   expect([said, result]).toEqual([null, true]);
   expect(main).toHaveBeenCalledWith('task:moveConversation', { ...asked, accountId: 'default' });
+});
+
+it('says so when it was too late to stay', async () => {
+  const warning = vi.spyOn(toast, 'warning');
+  main.mockReturnValue({ success: true, data: { outcome: 'tooLate', on: 'work' } });
+  expect((await moveTo('default')).result).toBe(false);
+  expect(warning).toHaveBeenCalledWith("task t1's conversation has already moved to Work");
 });
 
 it('is a plain choice of account where there is no conversation', async () => {
