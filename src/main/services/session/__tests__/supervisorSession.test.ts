@@ -108,6 +108,12 @@ describe('buildDispatchArgs', () => {
     ]);
   });
 
+  it('copies a conversation into a new session only beside --resume', () => {
+    const copy = buildDispatchArgs({ name: 't', resumeSessionId: 'abc', forkSession: true });
+    expect(copy.slice(-3)).toEqual(['--resume', 'abc', '--fork-session']);
+    expect(buildDispatchArgs({ name: 't', forkSession: true })).not.toContain('--fork-session');
+  });
+
   it('maps permission modes and model, and keeps the prompt last', () => {
     expect(
       buildDispatchArgs({

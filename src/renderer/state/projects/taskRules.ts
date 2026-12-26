@@ -1,4 +1,5 @@
 import type { Task } from '@shared/types';
+import { inGroupOrder } from '@shared/mainTask';
 
 /* The rules the projects module and the keymap apply as the lists and the selection change. */
 
@@ -57,7 +58,7 @@ export function shouldDeselectActiveTask(
 }
 
 /** The tasks Ctrl+Tab walks: live, not archived, not excluded, in the
- *  persisted rotation order (unknown tasks last). */
+ *  persisted rotation order (unknown tasks last, in the sidebar's order). */
 export function rotationTasksOf(
   tasksByProject: TasksByProject,
   liveTaskIds: readonly string[],
@@ -67,8 +68,8 @@ export function rotationTasksOf(
   const live = new Set(liveTaskIds);
   const tasks: Task[] = [];
   for (const projectTasks of Object.values(tasksByProject)) {
-    for (const task of projectTasks) {
-      if (!task.archivedAt && live.has(task.id) && !rotationExclusions.has(task.id)) {
+    for (const task of inGroupOrder(projectTasks)) {
+      if (live.has(task.id) && !rotationExclusions.has(task.id)) {
         tasks.push(task);
       }
     }

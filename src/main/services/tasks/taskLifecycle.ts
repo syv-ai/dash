@@ -1,3 +1,5 @@
+import * as fs from 'fs';
+import * as path from 'path';
 import type {
   CreateTaskInput,
   CreateTaskResult,
@@ -9,9 +11,11 @@ import type {
   StoredTask,
   Task,
   TaskPatch,
+  TasksUnderChoice,
 } from '@shared/types';
 import type { FolderKept, RemoveWorktreeOptions } from '@main/services/worktree';
 import { leftByTaskToast, leftToast, type LeftBehind } from '@shared/systemHealth';
+import { mainTaskOf, tasksUnder, underRefusal } from '@shared/mainTask';
 import { buildTaskContext, relinkTaskContext } from '@shared/taskContext';
 import { caught, ExpectedError } from '@shared/caught';
 import { databaseService, FolderOccupiedError } from '@main/db';
@@ -30,7 +34,7 @@ import {
 import { telemetryService } from '@main/services/telemetry';
 import { forgetPortsTask, portsConfigWatcher, setupTaskPorts } from '@main/services/ports';
 import { loadWorkspaceConfig } from '@main/services/projects';
-import { scratchpadWatcher } from '@main/services/claude';
+import { scratchpadWatcher, sessionTranscriptPath } from '@main/services/claude';
 import { systemHealthService, type StartedProcesses } from '@main/services/health';
 import type { WorkspaceTaskDefaults } from '@shared/workspaceConfig';
 import { normalizeAddDirs } from '@shared/addDirs';
@@ -58,14 +62,27 @@ import { tellFoldersKept, type TaskFolderKept } from './tellFoldersKept';
 // same way whoever asked.
 
 /** How `createTask` runs: who asked (`builtin`: Dash itself, for the
- *  orchestrator), whether it starts the session itself (the API) or leaves
- *  that to the pane that mounts next (the UI), and the task's id when it is
- *  a fixed one. */
+ *  orchestrator) and which task, if one did, whether it starts the session
+ *  itself (the API) or leaves that to the pane that mounts next (the UI), and
+ *  the task's id when it is a fixed one. */
 export type CreateTaskRunOptions = {
   startSession: boolean;
   source: 'ui' | 'api' | 'builtin';
+  createdByTaskId?: string | null;
   id?: string;
 };
+
+/**
+ * What a task's own new task goes under: the task itself, or beside it when it
+ * is under a main task, so nothing nests deeper. Null for a creator that isn't
+ * an open task of the project (the orchestrator's is in none).
+ */
+function placeBeside(projectId: string, creatorId: string): string | null {
+  const tasks = databaseService.getTasks(projectId);
+  const main = mainTaskOf(tasks, creatorId);
+  if (main) return main.id;
+  return tasks.some((t) => t.id === creatorId && !t.archivedAt) ? creatorId : null;
+}
 
 /**
  * Why Dash's orchestrator can't take these settings, whoever asks: without
@@ -97,6 +114,44 @@ function assertTakesTasks(projectId: string): void {
   if (isOrchestratorProject(projectId)) {
     throw new IpcError("Dash's orchestrator's project holds only the orchestrator", 'VALIDATION');
   }
+}
+
+/** Refuses to put `task` (null: a new one) under `mainId` where the one level doesn't allow it. */
+function assertGoesUnder(projectId: string, mainId: string, task: StoredTask | null): void {
+  const refusal = underRefusal(databaseService.getTasks(projectId), mainId, task);
+  if (refusal) throw new IpcError(refusal, 'VALIDATION');
+}
+
+/** The session `mainId`'s conversation is in now, for a new task to start as a copy of. */
+function conversationOf(mainId: string): string {
+  const main = databaseService.getTask(mainId);
+  const transcript = main && sessionTranscriptPath(main);
+  if (!transcript || !fs.existsSync(transcript)) {
+    throw new IpcError(`"${main?.name}" has no conversation to copy yet`, 'VALIDATION');
+  }
+  return path.basename(transcript, '.jsonl');
+}
+
+/**
+ * Before a main task goes: the open tasks under it are archived too or moved
+ * out, as the person chose. With no choice (an agent's try) it is refused, so
+ * none is put to sleep, or left with no main task, unasked.
+ */
+async function settleTasksUnder(
+  main: StoredTask,
+  choice: TasksUnderChoice | undefined,
+): Promise<void> {
+  const under = tasksUnder(databaseService.getTasks(main.projectId), main.id);
+  if (under.length === 0) return;
+  if (!choice) {
+    const are = under.length === 1 ? '1 open task is' : `${under.length} open tasks are`;
+    throw new IpcError(
+      `${are} under "${main.name}": archive them first, or a person can archive or move them with it in Dash`,
+      'CONFLICT',
+    );
+  }
+  if (choice === 'archive') await Promise.all(under.map((t) => archiveTask(t.id)));
+  else for (const t of under) databaseService.updateTask(t.id, { parentTaskId: null });
 }
 
 /** End a task's shell and service terminals and its language servers (not its agent pane). */
@@ -237,6 +292,10 @@ export async function createTask(
     const refusal = orchestratorRefusal(input);
     if (refusal) throw new IpcError(refusal, 'VALIDATION');
   }
+  // Before the worktree, as every refusal here: it must leave nothing behind.
+  if (input.parentTaskId) assertGoesUnder(project.id, input.parentTaskId, null);
+  const copied =
+    input.copyConversation && input.parentTaskId ? conversationOf(input.parentTaskId) : null;
   const { name, linkedItems, contextPrompt } = input;
   const projectDefaults = readTaskDefaults(project.path);
   const extraArgs = input.extraArgs ?? projectDefaults?.extraArgs;
@@ -333,8 +392,14 @@ export async function createTask(
       env: input.env,
       denyInsteadOfPrompting: input.denyInsteadOfPrompting ?? false,
       protected: input.protected ?? false,
-      parentTaskId: input.parentTaskId ?? null,
+      parentTaskId:
+        input.parentTaskId === undefined && opts.createdByTaskId
+          ? placeBeside(project.id, opts.createdByTaskId)
+          : (input.parentTaskId ?? null),
+      createdByTaskId: opts.createdByTaskId,
     });
+
+    if (copied) databaseService.setForkedFrom(task.id, copied);
 
     // SQLite is the only record of which ports are taken; the agent's spawn
     // reads its env from there. In-place tasks share the project dir and get none.
@@ -373,6 +438,8 @@ export async function createTask(
     source: opts.source,
     from_issue: ghItems.length + adoItems.length > 0,
     unattended: task.denyInsteadOfPrompting,
+    under_main: task.parentTaskId !== null,
+    copied_conversation: copied !== null,
   });
   taskEvents.emitCreated(task.id);
   postBranchComments(project, task, ghIssueNumbers, adoItems);
@@ -398,7 +465,7 @@ export async function createTask(
 }
 
 /**
- * Change a task's name, flags and launch settings: every check before the
+ * Change a task's name, flags, main task and launch settings: every check before the
  * write, so a refused patch changes nothing. A name and the favourite apply
  * at once; protection at the next archive or delete over dashctl; the mode,
  * model, Dash access and launch options at the next session start, which the
@@ -420,7 +487,11 @@ export function updateTask(id: string, patch: TaskPatch): StoredTask {
       session: orchestrator ? 'orchestrator' : 'task',
     });
   if (problem) throw new IpcError(problem, 'VALIDATION');
+  if (patch.parentTaskId) assertGoesUnder(task.projectId, patch.parentTaskId, task);
   databaseService.updateTask(id, patch);
+  if (patch.parentTaskId !== undefined) {
+    telemetryService.capture('task_moved', { to: patch.parentTaskId ? 'under' : 'out' });
+  }
   taskEvents.emitChanged(task.projectId);
   return databaseService.getTask(id) ?? task;
 }
@@ -467,8 +538,13 @@ export function linkTaskItems(id: string, items: LinkedItem[]): StoredTask {
 
 /** Put the task's session to sleep (`claude stop`) and archive the row. Resolves then: what the
  *  session left running takes seconds more to end, and `ended` tells what of it goes on. */
-export async function archiveTask(id: string): Promise<{ ended: Promise<LeftBehind | null> }> {
+export async function archiveTask(
+  id: string,
+  options: { tasksUnder?: TasksUnderChoice } = {},
+): Promise<{ ended: Promise<LeftBehind | null> }> {
   assertNotOrchestrator({ taskId: id });
+  const main = databaseService.getTask(id);
+  if (main) await settleTasksUnder(main, options.tasksUnder);
   // Shells and services would otherwise keep running (and holding ports)
   // for a task nobody sees; restoring starts fresh ones.
   await stopTaskProcesses(id, 'archive');
@@ -509,6 +585,9 @@ export interface DeletedTask {
  *  Branches go only when Dash created them; a missing flag means "keep". */
 export async function deleteTask(id: string, options: DeleteTaskOptions): Promise<DeletedTask> {
   const task = databaseService.getTask(id);
+  // Before the tasks under it are touched: this one is refused whatever is chosen for them.
+  assertNotOrchestrator({ taskId: id });
+  if (task) await settleTasksUnder(task, options.tasksUnder);
   const deleted = await deleteTaskUntold(id, options);
   if (task) tellLeftBehind(task, deleted);
   return deleted;

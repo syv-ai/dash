@@ -31,11 +31,18 @@ export function taskCheckout(opts: {
   /** Fast-forward the branch first (a direct checkout behind its upstream). */
   updateFromRemote: boolean;
   pushRemote: boolean;
+  /** Start from the main task's branch: it, in place of `branch`, in a worktree on a new one. */
+  mainTaskBranch?: string;
 }): TaskCheckout | null {
   const { branch, updateFromRemote } = opts;
   // Worktrees need a base commit.
   if (opts.repoHasNoCommits) return { kind: 'in-place-no-git' };
   if (opts.useWorktree) {
+    // The local branch by its full ref: its last commit, pushed or not, and never a tag's of its name.
+    if (opts.mainTaskBranch) {
+      const baseRef = `refs/heads/${opts.mainTaskBranch}`;
+      return { kind: 'worktree-new-branch', baseRef, pushRemote: opts.pushRemote };
+    }
     if (!branch) return null;
     if (opts.createNewBranch) {
       return { kind: 'worktree-new-branch', baseRef: branch.ref, pushRemote: opts.pushRemote };

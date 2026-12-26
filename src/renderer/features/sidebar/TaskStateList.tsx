@@ -16,7 +16,7 @@ import { TaskCard } from './TaskCard';
 /**
  * The left sidebar's default view: the tasks across projects in `taskGroups`,
  * the sleeping ones by their latest activity, each a `TaskCard` with its
- * project (and why) on a second line.
+ * project, its main task and why on a second line.
  */
 export function TaskStateList({ rows: list }: { rows: TaskStateRow[] }) {
   const hasProjects = useProjects((s) => s.projects.length > 0);
@@ -93,7 +93,11 @@ function estimate(r: TaskTreeRow): number {
 }
 
 function TaskStateRowItem({ row, ctx }: { row: TaskStateRow; ctx: TreeRowContext }) {
-  const { task, state, reason, projectName } = row;
+  const { task, state, reason, projectName, mainTaskName } = row;
+  // Room for the reason: with one, the main task stands for its project, which the tooltip names.
+  const place = [reason && mainTaskName ? undefined : projectName, mainTaskName]
+    .filter(Boolean)
+    .join(' · ');
   return (
     <TaskCard
       placement="tree"
@@ -104,11 +108,12 @@ function TaskStateRowItem({ row, ctx }: { row: TaskStateRow; ctx: TreeRowContext
       // (the tree still nests it under "Sleeping tasks" for keys and AT).
       indentStep={0}
       spacedEnd
+      mainTaskName={mainTaskName}
       description={
-        (projectName || reason) && (
+        (place || reason) && (
           <>
-            {projectName && <span className={quietAtRest}>{projectName}</span>}
-            {projectName && reason && ' · '}
+            {place && <span className={quietAtRest}>{place}</span>}
+            {place && reason && ' · '}
             {reason && <ReasonText state={state}>{reason}</ReasonText>}
           </>
         )

@@ -36,6 +36,7 @@ export function makeTask(
     env: {},
     denyInsteadOfPrompting: false,
     parentTaskId: null,
+    createdByTaskId: null,
     favorite: false,
     sidebarTabs: {},
     protected: false,

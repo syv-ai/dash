@@ -283,6 +283,18 @@ async function retireJob(taskId: string, jobId: string, call: CliCall = {}): Pro
     .catch((err: unknown) => caught('taskSessions.retireRemove', err));
 }
 
+/**
+ * The session the task's next dispatch copies the conversation of; null once
+ * one of its own has a transcript. A copy has none until its first message
+ * (verified live, 2.1.358), and `--resume` of it fails the job, so a copy
+ * nobody wrote to yet is made again.
+ */
+function conversationToCopy(task: Pick<StoredTask, 'id' | 'path' | 'previousPath'>): string | null {
+  const from = databaseService.getForkedFrom(task.id);
+  if (!from) return null;
+  return latestTaskSession(task, databaseService.getTaskSessions(task.id)) ? null : from;
+}
+
 const TRUST_POLL_MS = 500;
 
 /** Why a session was put to sleep (`session_slept.reason`, docs/telemetry.md). */
@@ -680,8 +692,10 @@ export class TaskSessionService {
     // the task goes on in the last of its own sessions. Only a task with none
     // recorded takes the folder's newest transcript, and never in a folder
     // other tasks share: that one may be theirs.
-    if (!resumeSessionId && !this.freshStarts.has(opts.id)) {
-      const task = { id: opts.id, path: opts.cwd, previousPath: opts.previousPath ?? null };
+    const task = { id: opts.id, path: opts.cwd, previousPath: opts.previousPath ?? null };
+    const copied = conversationToCopy(task);
+    if (copied) resumeSessionId = copied;
+    else if (!resumeSessionId && !this.freshStarts.has(opts.id)) {
       const own = databaseService.getTaskSessions(opts.id);
       if (own.length > 0) resumeSessionId = latestTaskSession(task, own);
       else if (!databaseService.sharesTranscriptDir(task)) {
@@ -701,7 +715,7 @@ export class TaskSessionService {
       const extra = validateExtraArgs(opts.extraArgs);
       devMemoryLog.event('session.started', { taskId: opts.id, resumed: Boolean(resumeSessionId) });
       telemetryService.capture('session_started', {
-        resumed: Boolean(resumeSessionId),
+        resumed: Boolean(resumeSessionId) && !copied,
         model: opts.model ?? 'default',
         permission_mode: permissionMode ?? 'default',
         effort: effort ?? 'default',
@@ -714,7 +728,8 @@ export class TaskSessionService {
       this.freshStarts.delete(opts.id);
       setTaskSession(opts.id, {
         jobId,
-        sessionId: resumeSessionId,
+        // Never the copied one: it is another task's, whose tokens and turns it holds.
+        sessionId: copied ? null : resumeSessionId,
         promptSent: prompt !== undefined,
       });
       if (keptMode && keptMode !== opts.permissionMode) {
@@ -741,6 +756,7 @@ export class TaskSessionService {
           model: opts.model,
           prompt,
           resumeSessionId,
+          forkSession: copied !== null,
           settingsPath: settings && 'path' in settings ? settings.path : undefined,
           extraArgs: opts.extraArgs,
           addDirs: opts.addDirs,
@@ -1319,6 +1335,7 @@ export class TaskSessionService {
       // the folder's newest) conversation.
       if (opts.fresh) {
         this.freshStarts.add(taskId);
+        if (conversationToCopy(task)) databaseService.setForkedFrom(taskId, null);
         setTaskSession(taskId, { jobId: null, sessionId: null });
       }
       return;
@@ -1335,12 +1352,14 @@ export class TaskSessionService {
       opts.fresh ||
       (sessionId && !fs.existsSync(sessionTranscriptPath({ ...task, jobId: null, sessionId })!));
     if (startsFresh) sessionId = null;
+    const forgetsCopy = opts.fresh && conversationToCopy(task) !== null;
     // Before the job goes, and its state with it.
     await supervisorService.noteRemoteControl(taskId, task.jobId);
     await retireJob(taskId, task.jobId, call);
     opts.signal?.throwIfAborted();
     // Only now: refused above, the task goes on in the conversation it has.
     if (startsFresh) this.freshStarts.add(taskId);
+    if (forgetsCopy) databaseService.setForkedFrom(taskId, null);
     // A new conversation: the old one's context and cost no longer apply.
     if (opts.fresh) contextUsageService.unregister(taskId);
     setTaskSession(taskId, { jobId: null, sessionId });

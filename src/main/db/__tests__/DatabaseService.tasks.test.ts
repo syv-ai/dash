@@ -75,6 +75,32 @@ describe('DatabaseService tasks: Dash access and parent task', () => {
     });
   });
 
+  it('puts a task that gets one under it at the top level, so no main task is under another', () => {
+    const main = database.saveTask({ ...base, name: 'main', path: '/repo/m' });
+    const t = database.saveTask({ ...base, name: 't', path: '/repo/t', parentTaskId: main.id });
+    database.archiveTask(main.id);
+    const under = database.saveTask({ ...base, name: 'u', path: '/repo/u', parentTaskId: t.id });
+    database.restoreTask(main.id);
+    expect(database.getTask(t.id)?.parentTaskId).toBeNull();
+    expect(database.getTask(under.id)?.parentTaskId).toBe(t.id);
+  });
+
+  it('leaves the tasks under a deleted one at the top level, and who created them as it was', () => {
+    const main = database.saveTask({ ...base, name: 'main', path: '/repo/m' });
+    const t = database.saveTask({
+      ...base,
+      name: 't',
+      path: '/repo/t',
+      parentTaskId: main.id,
+      createdByTaskId: main.id,
+    });
+    database.deleteTask(main.id);
+    expect(database.getTask(t.id)).toMatchObject({
+      parentTaskId: null,
+      createdByTaskId: main.id,
+    });
+  });
+
   it('flips Dash access alone', () => {
     const t = database.saveTask({ ...base, name: 'a', contextPrompt: 'ctx' });
     database.updateTask(t.id, { dashAccess: true });
@@ -402,4 +428,13 @@ describe('DatabaseService tasks: remote control', () => {
     database.saveTask({ ...base, name: 'b', path: '/repo/b' });
     expect([...database.getRemoteControlChoices()]).toEqual([[t.id, 'on']]);
   });
+});
+
+it('keeps which session a task began as a copy of out of its row, over a restart of its session', () => {
+  const t = database.saveTask({ ...base, name: 'copy' });
+  expect(database.getForkedFrom(t.id)).toBeNull();
+  database.setForkedFrom(t.id, 'main-session');
+  database.setTaskSession(t.id, { jobId: 'j', sessionId: 's' });
+  expect(database.getForkedFrom(t.id)).toBe('main-session');
+  expect(database.getTask(t.id)).not.toHaveProperty('forkedFrom');
 });

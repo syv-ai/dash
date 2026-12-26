@@ -75,6 +75,8 @@ from `LIST_KEYS` beside `treeKey`, whose test checks each listed key acts.
 - A thread on a line is somewhere to go and a card that folds: Space shows
   its place, Enter keeps its file open there and goes in, → and ← fold its
   card. A thread with no line only folds.
+- A main task in the app sidebar is the same: Space and Enter are the task's,
+  → and ← fold the tasks under it.
 - Focus never rests on <body>: when what held it leaves the page (a PR's row
   as review mode takes the list), it goes to the task's last pane once that
   can take it, else the agent terminal.
@@ -228,6 +230,9 @@ without a chord is still in the palette (`>`), and Settings can bind one.
 
 ## Switching tasks
 
+- Next task, Previous task and Jump to task 1–9 take the active project's tasks
+  in the sidebar's order, a main task before the tasks under it. A fold changes
+  no number: the tasks under a folded main task keep theirs.
 - Ctrl+Tab (Ctrl+Shift+Tab back) walks the tasks with a live session, most
   recent first, from a snapshot taken at the first Tab. A step moves the
   highlight only; the task switches when Ctrl is released, and opens in the

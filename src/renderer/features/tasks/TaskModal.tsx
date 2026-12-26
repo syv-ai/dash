@@ -1,4 +1,5 @@
 import React, { useState, useCallback, useMemo, useReducer, useRef } from 'react';
+import { useShallow } from 'zustand/react/shallow';
 import { ArrowDown, FolderGit2, GitBranch, Loader2, Users } from 'lucide-react';
 import { Combobox, Expandable, Segmented } from '@renderer/ui/components';
 import {
@@ -22,7 +23,7 @@ import {
 } from '@renderer/ui/blocks';
 import { caught, caughtAs } from '@shared/caught';
 import type { BranchInfo } from '@shared/git';
-import type { CreateTaskOptions, LinkedItem } from '@shared/types';
+import type { CreateTaskOptions, LinkedItem, Task } from '@shared/types';
 import type { GithubIssue } from '@shared/github';
 import type { AzureDevOpsWorkItem } from '@shared/ado';
 import { forgeCapabilitiesFor } from '@shared/forgeCapabilities';
@@ -30,12 +31,14 @@ import type { TaskModalDefaults } from '@renderer/state/ui';
 import { branchSlug } from '@shared/slug';
 import { linkedAdoWorkItem, linkedGithubIssue } from '@shared/taskContext';
 import { PermissionModePicker } from './PermissionModePicker';
+import { useRuntime } from '@renderer/state/runtime';
 import { useSettings } from '@renderer/state/settings';
 import { ModelPicker } from './ModelPicker';
 import { getTaskCreatability } from './taskModalCreatability';
 import { isDirectCheckout, taskCheckout } from './checkout';
 import { useControlInfo } from '@renderer/features/control';
-import { initGitRepo } from '@renderer/features/git';
+import { initGitRepo, useTaskBranch } from '@renderer/features/git';
+import { MainBranchNote } from './MainBranchNote';
 import { queryAdoWorkItems, queryGithubIssues } from './actions';
 import { BranchPrPicker } from './BranchPrPicker';
 import { findBranchHolder, describeBranchHolder } from './branchHolder';
@@ -48,6 +51,8 @@ import { addDirProblem, normalizeAddDirs } from '@shared/addDirs';
 import { AddDirsField } from './AddDirsField';
 import { EffortPicker } from './EffortPicker';
 import { AgentPicker } from './AgentPicker';
+import { MainTaskPicker } from './MainTaskPicker';
+import { selectMainTaskChoices } from './mainTaskChoices';
 import { toast, useResource } from '@renderer/platform';
 import { branchList, useBypassAvailability } from './resources';
 import { readPick, shownDefault, withPrBranches } from './branchChoice';
@@ -76,6 +81,8 @@ interface TaskModalProps {
   /** The project's default branch (main's `projectDefaultBranch`), preselected. */
   defaultRef?: string;
   taskDefaults?: TaskModalDefaults | null;
+  /** The main task it opens under, if any. */
+  mainTaskId?: string | null;
   onClose: () => void;
   onCreate: (options: CreateTaskOptions) => Promise<boolean>;
 }
@@ -117,6 +124,7 @@ function LinkedItemRow({ id, title, tags }: { id: number; title: string; tags: s
 
 const NO_TASKS: readonly { id: string; name: string }[] = [];
 const NO_BRANCHES: BranchInfo[] = [];
+const NO_MAIN_TASKS: Task[] = [];
 
 function TaskModalBody({
   projectPath,
@@ -129,6 +137,7 @@ function TaskModalBody({
   initialBranches,
   defaultRef,
   taskDefaults,
+  mainTaskId: openedUnder,
   onCreate,
 }: TaskModalBodyProps) {
   const close = useModalClose();
@@ -143,6 +152,7 @@ function TaskModalBody({
       worktree: isGitRepo || worktreeForced,
       permissionMode: useSettings.getState().newTaskPermissionMode,
       model: useSettings.getState().newTaskModel,
+      mainTaskId: openedUnder,
     }),
   );
   const {
@@ -178,6 +188,15 @@ function TaskModalBody({
     text: contextPrompt,
     setText: setContextPrompt,
   });
+  const mainTasks = useProjects(
+    useShallow((s) => (projectId ? selectMainTaskChoices(s, projectId) : NO_MAIN_TASKS)),
+  );
+  // One archived, or put under a task itself, while the dialog is open is no choice any more.
+  const mainTask = mainTasks.find((t) => t.id === form.mainTaskId);
+  const mainBranch = useTaskBranch(mainTask);
+  // One whose session never ran has no conversation to copy.
+  const canCopy = !!mainTask?.sessionId;
+  const mainContext = useRuntime((s) => (mainTask ? s.contextUsage[mainTask.id] : undefined));
   const extraArgsOk = validateExtraArgs(extraArgs).ok;
   const addDirsOk = addDirs.every((d) => !addDirProblem(d));
   // The project's folder decides it for a task not made yet: a worktree reads
@@ -257,11 +276,13 @@ function TaskModalBody({
   const sharedWarning =
     !gitReady || repoHasNoCommits ? sharedFolderWarning(inPlaceTasks.map((t) => t.name)) : null;
 
-  const directCheckout = isDirectCheckout({ createNewBranch, useWorktree });
+  // On the main task's branch, that is the base: a new branch, and no branch to pick.
+  const mainBase = useWorktree && form.fromMainBranch ? mainBranch : '';
+  const directCheckout = !mainBase && isDirectCheckout({ createNewBranch, useWorktree });
   // No second worktree on a branch one already has, so block it up front.
   // In-place checkout is exempt: switching the primary repo to its own current
   // branch is legal.
-  const branchInUse = useWorktree && !createNewBranch && !!selectedBranch?.checkedOut;
+  const branchInUse = useWorktree && !createNewBranch && !mainBase && !!selectedBranch?.checkedOut;
   // Name the holder; `tasksByProject` includes archived tasks.
   const projectTasks = useProjects((s) => (projectId ? s.tasksByProject[projectId] : undefined));
   const branchHolder = branchInUse
@@ -314,6 +335,8 @@ function TaskModalBody({
       extraArgs: extraArgs.trim(),
       // [] (not undefined) when cleared, as above.
       addDirs: normalizeAddDirs(addDirs),
+      parentTaskId: mainTask?.id ?? null,
+      copyConversation: canCopy && form.copyConversation,
     };
 
     // Only for a direct checkout of a branch behind its upstream, as the banner shows.
@@ -328,6 +351,7 @@ function TaskModalBody({
       branch: selectedBranch,
       updateFromRemote: wantRemote,
       pushRemote,
+      mainTaskBranch: mainBase,
     });
     if (!checkout) return;
 
@@ -352,7 +376,7 @@ function TaskModalBody({
     !isCreating &&
     // No branch selected (e.g. the fetch failed) would silently create the task
     // on whatever branch the project is on.
-    !requiresBranchSelection &&
+    (!requiresBranchSelection || !!mainBase) &&
     !branchInUse &&
     extraArgsOk &&
     addDirsOk;
@@ -425,7 +449,15 @@ function TaskModalBody({
                   }}
                   locked={worktreeForced}
                 />
-                {useWorktree && (
+                {useWorktree && mainBranch && (
+                  <SwitchField
+                    label="Start from the main task's branch"
+                    hint={`A new branch from the last commit on ${mainBranch}, not from the project's base.`}
+                    checked={form.fromMainBranch}
+                    onCheckedChange={setter('fromMainBranch')}
+                  />
+                )}
+                {useWorktree && !mainBase && (
                   <SwitchField
                     label="New branch"
                     hint={forgeConnected ? 'From a base branch or PR.' : 'From a base branch.'}
@@ -436,7 +468,7 @@ function TaskModalBody({
                     onCheckedChange={setter('createNewBranch')}
                   />
                 )}
-                {useWorktree && createNewBranch && (
+                {useWorktree && (createNewBranch || mainBase) && (
                   <SwitchField
                     label="Push the branch"
                     hint={name.trim() ? `origin/${branchSlug(name.trim())}` : 'To origin.'}
@@ -447,7 +479,8 @@ function TaskModalBody({
               </div>
             )}
 
-            {gitReady && !repoHasNoCommits && (
+            {mainBase && mainTask && <MainBranchNote task={mainTask} branch={mainBase} />}
+            {gitReady && !repoHasNoCommits && !mainBase && (
               <Field
                 group
                 label={
@@ -521,6 +554,23 @@ function TaskModalBody({
             )}
 
             <div className="grid gap-1">
+              {mainTasks.length > 0 && (
+                <MainTaskPicker
+                  topLevel
+                  width="sm"
+                  mainTasks={mainTasks}
+                  value={mainTask?.id ?? null}
+                  onChange={setter('mainTaskId')}
+                />
+              )}
+              {canCopy && (
+                <SwitchField
+                  label="Copy its conversation"
+                  hint={`The task starts knowing what ${mainTask.name} knows, its context as full${mainContext ? ` (${Math.round(mainContext.percentage)}% now)` : ''}. The two go on apart.`}
+                  checked={form.copyConversation}
+                  onCheckedChange={setter('copyConversation')}
+                />
+              )}
               <PermissionModePicker
                 width="sm"
                 value={permissionMode}

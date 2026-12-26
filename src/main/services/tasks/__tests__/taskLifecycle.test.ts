@@ -6,7 +6,13 @@ import { ExpectedError, isExpected, setFaultSink } from '@shared/caught';
 vi.mock('electron', () => ({ BrowserWindow: { getAllWindows: () => [] } }));
 
 // In-memory stand-in for the SQLite-backed databaseService.
-const db: { projects: Project[]; tasks: Task[]; contextPrompts: Record<string, string> } = {
+const db: {
+  projects: Project[];
+  tasks: Task[];
+  contextPrompts: Record<string, string>;
+  forkedFrom: Record<string, string>;
+} = {
+  forkedFrom: {},
   projects: [],
   tasks: [],
   contextPrompts: {},
@@ -33,6 +39,7 @@ vi.mock('@main/db/DatabaseService', () => ({
       db.tasks.push(t);
       return t;
     },
+    setForkedFrom: (id: string, sessionId: string) => (db.forkedFrom[id] = sessionId),
     setTaskContextPrompt: (id: string, prompt: string) => {
       if (fail.contextPrompt) throw new Error('disk full');
       db.contextPrompts[id] = prompt;
@@ -75,6 +82,13 @@ const worktree = vi.hoisted(() => ({
   publishBranch: vi.fn(),
 }));
 vi.mock('@main/services/worktree/WorktreeService', () => ({ worktreeService: worktree }));
+
+/** Where the main task's transcript is. */
+const transcript = vi.hoisted(() => ({ path: '/nonexistent/main-session.jsonl' }));
+vi.mock('@main/services/claude/taskTranscripts', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  sessionTranscriptPath: () => transcript.path,
+}));
 
 const initialPrompts: Record<string, string> = {};
 const startTaskSession = vi.fn(
@@ -311,11 +325,90 @@ describe('createTask', () => {
     expect((await createTask(newBranchInput({ dashAccess: true }), UI)).task.dashAccess).toBe(true);
   });
 
-  it('stores parentTaskId', async () => {
-    const { task } = await createTask(newBranchInput({ parentTaskId: 'parent' }), UI);
-    expect(task.parentTaskId).toBe('parent');
-    const top = await createTask(newBranchInput(), UI);
-    expect(top.task.parentTaskId).toBeNull();
+  describe('what a new task goes under', () => {
+    const byTask = async (createdByTaskId: string | null, projectId = 'p1') =>
+      (
+        await createTask(newBranchInput({ projectId }), {
+          startSession: false,
+          source: 'api',
+          createdByTaskId,
+        })
+      ).task;
+    const had = (id: string, over: Partial<Task> = {}) =>
+      db.tasks.push({
+        id,
+        projectId: 'p1',
+        name: id,
+        parentTaskId: null,
+        archivedAt: null,
+        ...over,
+      } as Task);
+
+    it("puts a task's own new task under it, and a person's or an outside agent's at the top level", async () => {
+      had('main');
+      expect(await byTask('main')).toMatchObject({
+        parentTaskId: 'main',
+        createdByTaskId: 'main',
+      });
+      expect(await byTask(null)).toMatchObject({ parentTaskId: null, createdByTaskId: null });
+      expect((await createTask(newBranchInput(), UI)).task.parentTaskId).toBeNull();
+    });
+
+    it('puts it beside a creator that is under a main task, and keeps who created it', async () => {
+      had('main');
+      had('under', { parentTaskId: 'main' });
+      expect(await byTask('under')).toMatchObject({
+        parentTaskId: 'main',
+        createdByTaskId: 'under',
+      });
+    });
+
+    it('puts it under a creator whose own main task is archived', async () => {
+      had('main', { archivedAt: '2026-01-01' });
+      had('under', { parentTaskId: 'main' });
+      expect((await byTask('under')).parentTaskId).toBe('under');
+    });
+
+    it('puts it under the main task it is asked to, over the creator; a refused one leaves no worktree', async () => {
+      had('main');
+      had('under', { parentTaskId: 'main' });
+      const asked = await createTask(newBranchInput({ parentTaskId: 'main' }), {
+        startSession: false,
+        source: 'api',
+        createdByTaskId: ORCHESTRATOR_TASK_ID,
+      });
+      expect(asked.task.parentTaskId).toBe('main');
+      worktree.createWorktree.mockClear();
+      await expect(createTask(newBranchInput({ parentTaskId: 'under' }), UI)).rejects.toMatchObject(
+        { code: 'VALIDATION' },
+      );
+      expect(worktree.createWorktree).not.toHaveBeenCalled();
+    });
+
+    it("starts with a copy of the main task's conversation, and is refused before its worktree when there is none", async () => {
+      had('main');
+      const input = newBranchInput({ parentTaskId: 'main', copyConversation: true });
+      await expect(createTask(input, UI)).rejects.toThrow(/no conversation to copy yet/);
+      expect(worktree.createWorktree).not.toHaveBeenCalled();
+
+      const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dash-copy-'));
+      transcript.path = path.join(dir, 'main-session.jsonl');
+      fs.writeFileSync(transcript.path, '{}\n');
+      try {
+        const { task } = await createTask(input, UI);
+        expect(db.forkedFrom).toEqual({ [task.id]: 'main-session' });
+      } finally {
+        await removeDir(dir);
+      }
+    });
+
+    it("puts the orchestrator's at the top level: its task is in no project a task can be in", async () => {
+      had(ORCHESTRATOR_TASK_ID, { projectId: ORCHESTRATOR_PROJECT_ID });
+      expect(await byTask(ORCHESTRATOR_TASK_ID)).toMatchObject({
+        parentTaskId: null,
+        createdByTaskId: ORCHESTRATOR_TASK_ID,
+      });
+    });
   });
 
   it('joins the context prompt and linked items into the first prompt', async () => {
@@ -453,8 +546,28 @@ describe('createTask', () => {
     await createTask(newBranchInput({ linkedItems: [issue] }), UI);
     const kind = 'worktree-new-branch';
     expect(captured.filter(([event]) => event === 'task_created')).toEqual([
-      ['task_created', { kind, source: 'api', from_issue: false, unattended: true }],
-      ['task_created', { kind, source: 'ui', from_issue: true, unattended: false }],
+      [
+        'task_created',
+        {
+          kind,
+          source: 'api',
+          from_issue: false,
+          unattended: true,
+          under_main: false,
+          copied_conversation: false,
+        },
+      ],
+      [
+        'task_created',
+        {
+          kind,
+          source: 'ui',
+          from_issue: true,
+          unattended: false,
+          under_main: false,
+          copied_conversation: false,
+        },
+      ],
     ]);
   });
 
@@ -1294,5 +1407,81 @@ describe('the task lifecycle and the modules above it', () => {
     await deleteTask('del', {});
     expect(lifecycle.disposeLanguageServers).toHaveBeenCalledWith('/wt/x');
     expect(lifecycle.cancelWizards).toHaveBeenCalledWith('del');
+  });
+});
+
+describe('a main task', () => {
+  const parentOf = (id: string) => db.tasks.find((t) => t.id === id)?.parentTaskId;
+  const open = () => db.tasks.filter((t) => !t.archivedAt).map((t) => t.id);
+  beforeEach(() => {
+    const had = (id: string, parentTaskId: string | null = null) =>
+      ({
+        id,
+        projectId: 'p1',
+        name: id,
+        parentTaskId,
+        archivedAt: null,
+        path: `/wt/${id}`,
+      }) as Task;
+    db.tasks = [had('main'), had('a', 'main'), had('b', 'main'), had('solo')];
+  });
+
+  it('takes a task under it and lets one out, each counted, and refuses what would nest deeper', () => {
+    updateTask('solo', { parentTaskId: 'main' });
+    expect(parentOf('solo')).toBe('main');
+    updateTask('a', { parentTaskId: null });
+    expect(parentOf('a')).toBeNull();
+    expect(captured).toEqual([
+      ['task_moved', { to: 'under' }],
+      ['task_moved', { to: 'out' }],
+    ]);
+    expect(() => updateTask('a', { parentTaskId: 'b' })).toThrow(/itself under "main"/);
+    expect(() => updateTask('main', { parentTaskId: 'a' })).toThrow(/has tasks under it/);
+    expect(parentOf('a')).toBeNull();
+    expect(captured).toHaveLength(2);
+  });
+
+  it('is neither archived nor deleted, nor any session stopped, without a choice for the tasks under it', async () => {
+    const refusal = { code: 'CONFLICT', message: expect.stringMatching(/^2 open tasks are under/) };
+    await expect(archiveTask('main')).rejects.toMatchObject(refusal);
+    await expect(deleteTask('main', {})).rejects.toMatchObject(refusal);
+    expect(open()).toEqual(['main', 'a', 'b', 'solo']);
+    expect(stopTaskSession).not.toHaveBeenCalled();
+    expect(removeTaskSession).not.toHaveBeenCalled();
+  });
+
+  it('is archived with the tasks under it, which keep the link and come back under it', async () => {
+    await archiveTask('main', { tasksUnder: 'archive' });
+    expect(open()).toEqual(['solo']);
+    expect(stopTaskSession.mock.calls.map(([id]) => id).sort()).toEqual(['a', 'b', 'main']);
+    expect([parentOf('a'), parentOf('b')]).toEqual(['main', 'main']);
+  });
+
+  it('is archived or deleted with the tasks under it moved out, their sessions left alone', async () => {
+    await archiveTask('main', { tasksUnder: 'moveOut' });
+    expect(open()).toEqual(['a', 'b', 'solo']);
+    expect(stopTaskSession.mock.calls.map(([id]) => id)).toEqual(['main']);
+    expect([parentOf('a'), parentOf('b')]).toEqual([null, null]);
+
+    updateTask('b', { parentTaskId: 'a' });
+    await deleteTask('a', { tasksUnder: 'moveOut' });
+    expect(open()).toEqual(['b', 'solo']);
+    expect(parentOf('b')).toBeNull();
+  });
+
+  it('is deleted with the tasks under it archived, never deleted', async () => {
+    await deleteTask('main', { tasksUnder: 'archive' });
+    expect(db.tasks.map((t) => [t.id, !!t.archivedAt])).toEqual([
+      ['a', true],
+      ['b', true],
+      ['solo', false],
+    ]);
+  });
+
+  it('with only archived tasks under it goes without a question, as does a task with none', async () => {
+    for (const t of db.tasks) if (t.parentTaskId) t.archivedAt = '2026-01-01';
+    await archiveTask('main');
+    await archiveTask('solo');
+    expect(open()).toEqual([]);
   });
 });

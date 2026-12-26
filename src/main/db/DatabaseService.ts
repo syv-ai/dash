@@ -137,6 +137,7 @@ function mapTask(
     env: taskEnvStates(row.env, unreadableEnv.get(row.id) ?? new Set()),
     denyInsteadOfPrompting: row.denyInsteadOfPrompting ?? false,
     parentTaskId: row.parentTaskId ?? null,
+    createdByTaskId: row.createdByTaskId ?? null,
     favorite: row.favorite ?? false,
     protected: row.protected ?? false,
     sidebarTabs: tabChoicesOf(row.sidebarTabs),
@@ -537,11 +538,13 @@ export class DatabaseService {
           denyInsteadOfPrompting: data.denyInsteadOfPrompting ?? false,
           protected: data.protected ?? false,
           parentTaskId: data.parentTaskId ?? null,
+          createdByTaskId: data.createdByTaskId ?? null,
           sortOrder: sortOrder ?? 0,
           createdAt: now,
           updatedAt: now,
         })
         .run();
+      if (data.parentTaskId) this.putAtTopLevel(data.parentTaskId);
     });
 
     const rows = db.select().from(tasks).where(eq(tasks.id, id)).all();
@@ -567,6 +570,23 @@ export class DatabaseService {
     const db = this.db();
     const row = db.select().from(tasks).where(eq(tasks.id, id)).get();
     return row ? mapTask(row, this.unreadableEnv) : undefined;
+  }
+
+  /** Where it sits in the sidebar is no change to the task, so `updatedAt` stays. */
+  private setTaskParent(id: string, parentTaskId: string | null): void {
+    this.db().update(tasks).set({ parentTaskId }).where(eq(tasks.id, id)).run();
+    if (parentTaskId) this.putAtTopLevel(parentTaskId);
+  }
+
+  /** Take `id` out from under a main task. A task that becomes one loses the link
+   *  it kept to an archived task this way, which else, restored, would put one
+   *  main task under another. */
+  private putAtTopLevel(id: string): void {
+    this.db()
+      .update(tasks)
+      .set({ parentTaskId: null })
+      .where(and(eq(tasks.id, id), isNotNull(tasks.parentTaskId)))
+      .run();
   }
 
   setTaskContextPrompt(id: string, prompt: string): void {
@@ -606,6 +626,7 @@ export class DatabaseService {
       if (patch.favorite !== undefined) this.setTaskFavorite(id, patch.favorite);
       if (patch.protected !== undefined) this.setTaskProtected(id, patch.protected);
       if (patch.dashAccess !== undefined) this.setTaskDashAccess(id, patch.dashAccess);
+      if (patch.parentTaskId !== undefined) this.setTaskParent(id, patch.parentTaskId);
       if (patch.sidebarTabs !== undefined) this.setTaskSidebarTabs(id, patch.sidebarTabs);
       if (patch.launchOptions) this.setTaskLaunchOptions(id, patch.launchOptions);
     });
@@ -744,6 +765,20 @@ export class DatabaseService {
       .where(eq(tasks.id, id))
       .get();
     return row?.pendingPrompt ?? null;
+  }
+
+  setForkedFrom(id: string, sessionId: string | null): void {
+    this.db().update(tasks).set({ forkedFrom: sessionId }).where(eq(tasks.id, id)).run();
+  }
+
+  /** The session the task's conversation began, or is to begin, as a copy of. */
+  getForkedFrom(id: string): string | null {
+    const row = this.db()
+      .select({ forkedFrom: tasks.forkedFrom })
+      .from(tasks)
+      .where(eq(tasks.id, id))
+      .get();
+    return row?.forkedFrom ?? null;
   }
 
   /** After a dispatch, or after `claude rm` with `jobId: null` (keep `sessionId` so
@@ -964,8 +999,10 @@ export class DatabaseService {
   }
 
   deleteTask(id: string): void {
-    const db = this.db();
-    db.delete(tasks).where(eq(tasks.id, id)).run();
+    this.db().transaction((tx) => {
+      tx.update(tasks).set({ parentTaskId: null }).where(eq(tasks.parentTaskId, id)).run();
+      tx.delete(tasks).where(eq(tasks.id, id)).run();
+    });
     this.unreadableEnv.delete(id);
   }
 

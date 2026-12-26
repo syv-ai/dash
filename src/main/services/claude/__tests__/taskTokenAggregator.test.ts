@@ -154,6 +154,11 @@ describe('aggregateTokenStats', () => {
     ]);
     // Branched from a session that isn't the task's: nothing else counts it.
     expect(await read('session-2')).toEqual([['session-2', 4500]]);
+    // A copy of another task's conversation: that task counts it.
+    const { sessions } = await aggregateTokenStats([claudeProjectDir(taskPath)], ['session-2'], {
+      isCopy: true,
+    });
+    expect(sessions.get('session-2')?.totalTokens).toBe(3000);
   });
 
   it('uses per-message model to compute cost (mixed models)', async () => {

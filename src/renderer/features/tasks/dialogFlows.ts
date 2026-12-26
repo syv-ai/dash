@@ -8,6 +8,12 @@ export function askDeleteTask(id: string): void {
   if (task) useUi.getState().setDeleteTaskTarget(task);
 }
 
+/** Open the "Move under" dialog on the task `id`. */
+export function askMoveTask(id: string): void {
+  const task = selectTaskById(useProjects.getState(), id);
+  if (task) useUi.getState().setMoveTaskTarget(task);
+}
+
 /** Open the task settings dialog on the task `id`. */
 export function openTaskSettings(id: string): void {
   const task = selectTaskById(useProjects.getState(), id);

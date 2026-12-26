@@ -1,4 +1,4 @@
-import { useMemo, useRef, type ComponentType, type ReactNode } from 'react';
+import { useMemo, useRef } from 'react';
 import {
   Settings,
   Archive,
@@ -24,6 +24,8 @@ import { useTaskBranch } from '@renderer/features/git';
 import { copyText, revealInFolder, revealLabel } from '@renderer/platform';
 import { showTaskMemory } from '@renderer/features/memory';
 import { applySessionSetting } from './applySessionSetting';
+import { MainTaskItems } from './MainTaskItems';
+import type { MenuParts } from './menuParts';
 import { useBypassAvailability } from './resources';
 import { canRestartSession, restartSession } from './restartSession';
 import { sessionRegistry } from '@renderer/features/terminal/browser';
@@ -65,18 +67,6 @@ export function useTaskMenuFocus(): TaskMenuFocus {
     }),
     [],
   );
-}
-
-/** The item and separator of the menu the items render in: a dropdown (the
- *  default) or a right-click ContextMenu. Both are Radix menus with one API. */
-export interface MenuParts {
-  Item: ComponentType<{
-    onSelect?: (e: Event) => void;
-    disabled?: boolean;
-    variant?: 'default' | 'destructive';
-    children?: ReactNode;
-  }>;
-  Separator: ComponentType;
 }
 
 /** Copy the branch the task is on now (`useTaskBranch`), not the one it was
@@ -140,6 +130,8 @@ export function TaskMenuItems({
             <Star size={13} strokeWidth={1.8} />
             {favoriteLabel(task.favorite)}
           </Item>
+          <Separator />
+          <MainTaskItems task={task} Item={Item} />
           <Separator />
         </>
       )}

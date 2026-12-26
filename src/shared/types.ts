@@ -157,9 +157,12 @@ export interface Task {
   /** Nobody watches the session: what would wait on them is denied
    *  (`permissions.denyInsteadOfPrompting` in the task's settings file), and it is told so. */
   denyInsteadOfPrompting: boolean;
+  /** The main task this one is under, as last set; it may since be archived or
+   *  gone, so read it through `groupTasks` (shared/mainTask). */
+  parentTaskId: string | null;
   /** The task that created this one through the control API; null when a
    *  person created it. Fixed at creation. */
-  parentTaskId: string | null;
+  createdByTaskId: string | null;
   /** Pinned to the top of the sidebar's task list, asleep or not. */
   favorite: boolean;
   /** Agents can't archive or delete it (dashctl); a person can, after a confirm. */
@@ -210,6 +213,11 @@ export type CreateTaskOptions = {
   denyInsteadOfPrompting?: boolean;
   /** Task.protected; undefined → not protected. */
   protected?: boolean;
+  /** The main task it goes under, null for the top level; undefined → beside or
+   *  under the task that creates it, if one does (createTask). */
+  parentTaskId?: string | null;
+  /** Its first session starts as a copy of the conversation of the main task it goes under. */
+  copyConversation?: boolean;
 } & (
   | { kind: 'worktree-new-branch'; baseRef: string; pushRemote: boolean }
   | { kind: 'worktree-existing'; branch: string; updateFromRemote?: boolean }
@@ -218,10 +226,7 @@ export type CreateTaskOptions = {
 );
 
 /** Input to `createTask` (main), shared by the task dialog and the control API. */
-export type CreateTaskInput = CreateTaskOptions & {
-  projectId: string;
-  parentTaskId?: string | null;
-};
+export type CreateTaskInput = CreateTaskOptions & { projectId: string };
 
 /**
  * How a task's session is launched (the flags besides mode and model). A
@@ -245,6 +250,8 @@ export type TaskPatch = {
   protected?: boolean;
   /** Its session may reach Dash over dashctl; applies at its next session start. */
   dashAccess?: boolean;
+  /** Move it under a main task, or out to the top level (null). */
+  parentTaskId?: string | null;
   /** Merged into the task's own, per tab. */
   sidebarTabs?: TabChoicesChange;
   launchOptions?: Partial<TaskLaunchOptions>;
@@ -282,12 +289,18 @@ export interface LinkedItemsShortfall {
   refused: number[];
 }
 
+/** What becomes of the open tasks under a main task that is archived or deleted. */
+export const TASKS_UNDER_CHOICES = ['archive', 'moveOut'] as const;
+export type TasksUnderChoice = (typeof TASKS_UNDER_CHOICES)[number];
+
 /** What a task delete removes besides the task row. Branch deletes only apply
  *  to branches Dash created; a missing flag means "keep". */
 export interface DeleteTaskOptions {
   deleteWorktreeDir?: boolean;
   deleteLocalBranch?: boolean;
   deleteRemoteBranch?: boolean;
+  /** For a main task with open tasks under it, which is refused without it. */
+  tasksUnder?: TasksUnderChoice;
 }
 
 /** A task as its row holds it: the task and its token totals. */

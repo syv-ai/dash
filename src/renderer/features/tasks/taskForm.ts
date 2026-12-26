@@ -21,6 +21,12 @@ export interface TaskForm {
   model: TaskModel;
   effort: TaskEffort | null;
   agent: string | null;
+  /** The main task it goes under; null for the top level. */
+  mainTaskId: string | null;
+  /** Start from the main task's branch, not the project's base; nothing without a main task. */
+  fromMainBranch: boolean;
+  /** Start with a copy of the main task's conversation; nothing without a main task. */
+  copyConversation: boolean;
   contextPrompt: string;
   dashAccess: boolean;
   extraArgs: string;
@@ -55,12 +61,14 @@ export function initialTaskForm({
   worktree,
   permissionMode,
   model,
+  mainTaskId = null,
 }: {
   defaults: TaskModalDefaults | null | undefined;
   /** A worktree unless the defaults say otherwise. */
   worktree: boolean;
   permissionMode: PermissionMode;
   model: TaskModel;
+  mainTaskId?: string | null;
 }): TaskForm {
   return {
     name: '',
@@ -74,6 +82,9 @@ export function initialTaskForm({
     model,
     effort: null,
     agent: null,
+    mainTaskId,
+    fromMainBranch: false,
+    copyConversation: false,
     contextPrompt: defaults?.contextPrompt ?? '',
     dashAccess: defaults?.dashAccess ?? false,
     extraArgs: defaults?.extraArgs ?? '',

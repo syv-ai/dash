@@ -66,6 +66,47 @@ describe('scope', () => {
     expect(canSeeTask(c, otherProject)).toBe(false);
   });
 
+  // main has under (put there by a person), creator (which it made) and made
+  // (which creator made, so beside creator); moved, which creator made, now
+  // stands under another main task.
+  describe('who sees a task: its main task, the task that created it, neither sideways nor up', () => {
+    const inA = (id: string, over: Partial<Task> = {}) =>
+      makeTask({ id, projectId: 'pA', dashAccess: true, ...over });
+    const tasks = [
+      inA('main'),
+      inA('under', { parentTaskId: 'main' }),
+      inA('creator', { parentTaskId: 'main', createdByTaskId: 'main' }),
+      inA('made', { parentTaskId: 'main', createdByTaskId: 'creator' }),
+      inA('main2'),
+      inA('moved', { parentTaskId: 'main2', createdByTaskId: 'creator' }),
+      inA('movedOut', { createdByTaskId: 'main' }),
+      { ...orchestratorTask },
+    ];
+    const lookups = fakeLookups([pA], tasks);
+    const all = tasks.map((t) => t.id).filter((id) => id !== ORCHESTRATOR_TASK_ID);
+
+    it.each([
+      ['main', ['main', 'under', 'creator', 'made', 'movedOut']],
+      ['under', ['under']],
+      ['creator', ['creator', 'made', 'moved']],
+      ['made', ['made']],
+      ['main2', ['main2', 'moved']],
+      ['moved', ['moved']],
+    ])('%s sees %j', (caller, seen) => {
+      const scope = scopeFor(asTask(caller), lookups);
+      if (!scope.ok) throw new Error(scope.reason);
+      expect(tasks.filter((t) => scope.view.canSeeTask(t)).map((t) => t.id)).toEqual(seen);
+    });
+
+    it('both orchestrators see all of them', () => {
+      for (const caller of [orch, asOrchestratorTask]) {
+        const scope = scopeFor(caller, lookups);
+        if (!scope.ok) throw new Error(scope.reason);
+        expect(all.every((id) => scope.view.canSeeTask(lookups.getTask(id)!))).toBe(true);
+      }
+    });
+  });
+
   it('a task creates only in its own project', () => {
     expect(canCreateIn(asTask('me'), 'pA')).toBe(true);
     expect(canCreateIn(asTask('me'), 'pB')).toBe(false);

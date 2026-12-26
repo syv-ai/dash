@@ -43,7 +43,7 @@ Dash writes it to `control/bin/dashctl` in its data folder each time it starts. 
 
 ### Agents inside a task
 
-Turn on **Dash access** in the New Task dialog (or later in the task's settings; changing it restarts the session). The task's agent can then run `dashctl` for its own project: it sees itself and the tasks it created, and can create tasks only in its own project.
+Turn on **Dash access** in the New Task dialog (or later in the task's settings; changing it restarts the session). The task's agent can then run `dashctl` for its own project: it sees itself, the tasks under it and the tasks it created, and can create tasks only in its own project. A task it creates goes under its own in the sidebar, or beside it when its own is already under a main task, whose agent then sees it too.
 
 Dash puts it all in the task's `--settings` file, rewritten at every session start: the task's caller id and token in `env`, a SessionStart hook that appends `dashctl`'s folder to `PATH` (through `CLAUDE_ENV_FILE`), and allow rules for the read-only commands. It also writes two skills to `.claude/skills/` in the task's checkout: `dash` explains `dashctl`, and `dash-review` the PR review workflow (reading the PR and its threads, notes vs comments, where a draft goes, replies on your own PR, the review summary). Both name `dashctl`'s full path in case a session's `PATH` lacks it. They are kept out of git through `.git/info/exclude`, not the repo's `.gitignore`, and removed at the task's next session start once Dash access is off. A skill the repo already has by either name, without Dash's marker, is left alone.
 
@@ -69,45 +69,45 @@ The orchestrator sees every project that isn't archived. Turning the switch off 
 
 ### Commands
 
-| Command                      | What it does                                                                            | No prompt in a task |
-| ---------------------------- | --------------------------------------------------------------------------------------- | ------------------- |
-| `projects list`              | List projects (orchestrator only)                                                       |                     |
-| `projects add <path>`        | Open a folder already on this machine as a project (orchestrator only)                  |                     |
-| `projects configure`         | Change a project's system prompt, compact window and task defaults (orchestrator only)  |                     |
-| `tasks list`                 | List tasks with their state: idle, working, waiting, error, stopped or needs-trust      | yes                 |
-| `tasks get <task-id>`        | One task: name, branch, worktree path, state and what it waits for                      | yes                 |
-| `tasks create <name>`        | Create a task (new worktree by default, in place without git) and start its session     |                     |
-| `tasks link <task-id>`       | Link a GitHub issue or ADO work item to a task (also `tasks create --issue`)            |                     |
-| `tasks wait <task-id>`       | Wait up to 110 s until a task is idle, waiting, not working, or changes state           | yes                 |
-| `tasks watch [task-id]`      | Print a JSON line per task change until stopped; meant to run in the background         | yes                 |
-| `tasks output <task-id>`     | The last lines of a task's terminal as plain text                                       | yes                 |
-| `tasks wake <task-id>`       | Make sure a task's session is running                                                   |                     |
-| `tasks message <task-id>`    | Send a task's session a message (body on stdin), starting it if stopped                 |                     |
-| `tasks reply <task-id>`      | A task's reply to a message, from its transcript (`--message-id`)                       | yes                 |
-| `tasks notify`               | From a task: reach the sender of a message later (`--to <message-id>`, stdin)           |                     |
-| `tasks open <task-id>`       | Bring Dash to the front with the task open                                              |                     |
-| `tasks archive <task-id>`    | Archive a task (never the caller's own task)                                            |                     |
-| `tasks restore <task-id>`    | Restore an archived task                                                                |                     |
-| `tasks delete <task-id>`     | Delete a task, its worktree and optionally its branch (orchestrator only)               |                     |
-| `tasks restart <task-id>`    | Restart a task's session in the same conversation (never the caller's own task)         |                     |
-| `tasks configure <task-id>`  | Change a task's effort, folders, extra arguments or env vars, as Task settings does     |                     |
-| `show <path>`                | Open a file in the task's editor, Markdown and HTML rendered (`--lines` to point)       | yes                 |
-| `system get`                 | The machine's memory, pressure and load, and each task's heaviest processes             | yes                 |
-| `system watch`               | Print a JSON line per memory warning or left-running process; run it in the background  | yes                 |
-| `services list`              | A task's services from `.dash/ports.json`, with ports and whether they're up            | yes                 |
-| `services start <label>`     | Start a service's run command in a Dash terminal tab                                    |                     |
-| `services stop <label>`      | Stop a service                                                                          |                     |
-| `services output <label>`    | The last lines of a service Dash started                                                | yes                 |
-| `review pr`                  | A PR's overview: description, branches, reviewers, checks, changed files                | yes                 |
-| `review threads`             | A PR's review threads and their comments (`--state unresolved\|resolved\|all`)          | yes                 |
-| `review drafts-list`         | A task's notes and draft review comments on a PR (`--all-prs` for every PR)             | yes                 |
-| `review drafts-get <id>`     | One note or draft, as `drafts-list` shows it                                            | yes                 |
-| `review drafts-create`       | Write a note, or draft a review comment on a PR's lines or file, or a reply to a thread |                     |
-| `review drafts-update <id>`  | Change or move a note or draft, the person's or the agent's (`--body -` reads stdin)    |                     |
-| `review drafts-delete <id>…` | Delete notes or drafts by id, or `--all --number <pr>`                                  |                     |
-| `review summary-get`         | A task's draft review summary for a PR (its PR-level comment)                           | yes                 |
-| `review summary-set`         | Draft the review summary, posted with the verdict on Submit                             |                     |
-| `review open`                | Bring Dash to the front on the task in review mode for a PR                             |                     |
+| Command                      | What it does                                                                                                          | No prompt in a task |
+| ---------------------------- | --------------------------------------------------------------------------------------------------------------------- | ------------------- |
+| `projects list`              | List projects (orchestrator only)                                                                                     |                     |
+| `projects add <path>`        | Open a folder already on this machine as a project (orchestrator only)                                                |                     |
+| `projects configure`         | Change a project's system prompt, compact window and task defaults (orchestrator only)                                |                     |
+| `tasks list`                 | List tasks with their state: idle, working, waiting, error, stopped or needs-trust                                    | yes                 |
+| `tasks get <task-id>`        | One task: name, branch, worktree path, state and what it waits for                                                    | yes                 |
+| `tasks create <name>`        | Create a task (new worktree by default, in place without git) and start its session                                   |                     |
+| `tasks link <task-id>`       | Link a GitHub issue or ADO work item to a task (also `tasks create --issue`)                                          |                     |
+| `tasks wait <task-id>`       | Wait up to 110 s until a task is idle, waiting, not working, or changes state                                         | yes                 |
+| `tasks watch [task-id]`      | Print a JSON line per task change until stopped; meant to run in the background                                       | yes                 |
+| `tasks output <task-id>`     | The last lines of a task's terminal as plain text                                                                     | yes                 |
+| `tasks wake <task-id>`       | Make sure a task's session is running                                                                                 |                     |
+| `tasks message <task-id>`    | Send a task's session a message (body on stdin), starting it if stopped                                               |                     |
+| `tasks reply <task-id>`      | A task's reply to a message, from its transcript (`--message-id`)                                                     | yes                 |
+| `tasks notify`               | From a task: reach the sender of a message later (`--to <message-id>`, stdin)                                         |                     |
+| `tasks open <task-id>`       | Bring Dash to the front with the task open                                                                            |                     |
+| `tasks archive <task-id>`    | Archive a task (never the caller's own task, nor a main task with open tasks under it)                                |                     |
+| `tasks restore <task-id>`    | Restore an archived task                                                                                              |                     |
+| `tasks delete <task-id>`     | Delete a task, its worktree and optionally its branch (orchestrator only; never a main task with open tasks under it) |                     |
+| `tasks restart <task-id>`    | Restart a task's session in the same conversation (never the caller's own task)                                       |                     |
+| `tasks configure <task-id>`  | Change a task's effort, folders, extra arguments or env vars, as Task settings does                                   |                     |
+| `show <path>`                | Open a file in the task's editor, Markdown and HTML rendered (`--lines` to point)                                     | yes                 |
+| `system get`                 | The machine's memory, pressure and load, and each task's heaviest processes                                           | yes                 |
+| `system watch`               | Print a JSON line per memory warning or left-running process; run it in the background                                | yes                 |
+| `services list`              | A task's services from `.dash/ports.json`, with ports and whether they're up                                          | yes                 |
+| `services start <label>`     | Start a service's run command in a Dash terminal tab                                                                  |                     |
+| `services stop <label>`      | Stop a service                                                                                                        |                     |
+| `services output <label>`    | The last lines of a service Dash started                                                                              | yes                 |
+| `review pr`                  | A PR's overview: description, branches, reviewers, checks, changed files                                              | yes                 |
+| `review threads`             | A PR's review threads and their comments (`--state unresolved\|resolved\|all`)                                        | yes                 |
+| `review drafts-list`         | A task's notes and draft review comments on a PR (`--all-prs` for every PR)                                           | yes                 |
+| `review drafts-get <id>`     | One note or draft, as `drafts-list` shows it                                                                          | yes                 |
+| `review drafts-create`       | Write a note, or draft a review comment on a PR's lines or file, or a reply to a thread                               |                     |
+| `review drafts-update <id>`  | Change or move a note or draft, the person's or the agent's (`--body -` reads stdin)                                  |                     |
+| `review drafts-delete <id>…` | Delete notes or drafts by id, or `--all --number <pr>`                                                                |                     |
+| `review summary-get`         | A task's draft review summary for a PR (its PR-level comment)                                                         | yes                 |
+| `review summary-set`         | Draft the review summary, posted with the verdict on Submit                                                           |                     |
+| `review open`                | Bring Dash to the front on the task in review mode for a PR                                                           |                     |
 
 The `review` commands work on the PR a task is in review mode for (picked from the task sidebar's PR button, which lists the open PRs from and into the task's branch), else the task branch's own open PR (`--number` picks another). `review pr` and `review threads` read it; the rest put notes and draft comments into the task's review mode and diff editor. A comment is for the PR's author; a note is for the developer and stays local (the person can promote it). A reply to a thread (`drafts-create --reply-to <thread-id> --kind comment`) takes the thread's file and lines. Nothing is posted: the person reads the drafts, edits them and posts them, as a review with a verdict on someone else's PR, or reply by reply on their own. An agent can change or delete any of the task's notes and drafts, the person's too; the person sees every change before posting. A line draft records the PR head it was written on; once the author pushes, `drafts-list` marks it `moved` and posting the review holds it back. Writes take `--if-unchanged-since` (a draft's `revision`, the summary's `updatedAt`, as last read) and answer 409 when the person changed the draft or summary since.
 
@@ -135,7 +135,7 @@ Claude Code's own `SendMessage` to a task's `messageAddress` still works too. A 
 
 - Tasks created through the API never run in `bypassPermissions`: a project that defaults to it gives them auto mode instead.
 - Dash doesn't assume a task created through the API is unattended. For one nobody watches, pass `--deny-instead-of-prompting`: it can't wait on a permission prompt or a question, and is told to state its assumptions and continue.
-- Dash doesn't set Claude Code to accept messages from other sessions without asking for a task in `bypassPermissions`. That would let any local session feed input to a session that has permission prompts off. `dashctl tasks message` is delivered with the task's own inbox token instead, which only Dash holds (in memory), so only a caller Dash lets in (the orchestrator token, or a task with Dash access acting on a task it created) gets a message to a task that way. Claude Code still tells the task the message came from another session, so it can't approve anything on the person's behalf.
+- Dash doesn't set Claude Code to accept messages from other sessions without asking for a task in `bypassPermissions`. That would let any local session feed input to a session that has permission prompts off. `dashctl tasks message` is delivered with the task's own inbox token instead, which only Dash holds (in memory), so only a caller Dash lets in (the orchestrator token, or a task with Dash access acting on a task it sees) gets a message to a task that way. Claude Code still tells the task the message came from another session, so it can't approve anything on the person's behalf.
 - Dash never accepts Claude Code's workspace trust prompt for an agent. A task that needs it reports `needs-trust` until you open it in Dash.
 - Anything running as your user on this machine can read the tokens under Dash's data folder, so the API trusts the local user. Leave orchestrator access off when you don't use it.
 

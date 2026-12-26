@@ -235,6 +235,7 @@ export function toTaskView(task: StoredTask, sources: TaskViewSources): TaskView
     path: task.path,
     state,
     parentTaskId: task.parentTaskId,
+    createdByTaskId: task.createdByTaskId,
     dashAccess: task.dashAccess,
     archived: task.archivedAt != null,
     createdAt: task.createdAt,
@@ -621,7 +622,7 @@ export function registerTaskCapabilities(registry: Registry, deps: TaskCapabilit
     defineCapability({
       name: 'tasks.list',
       summary:
-        "List Dash tasks with their state (idle, working, waiting, error, stopped or needs-trust). An agent inside a task sees itself and the tasks it created; Dash's orchestrator sees every project's. Archived tasks are left out unless includeArchived is set.",
+        "List Dash tasks with their state (idle, working, waiting, error, stopped or needs-trust). An agent inside a task sees itself, the tasks under it and the tasks it created; Dash's orchestrator sees every project's. Archived tasks are left out unless includeArchived is set.",
       input: z.object({
         projectId: z.string().optional().describe('Only tasks of this project'),
         includeArchived: z.boolean().optional(),
@@ -662,7 +663,7 @@ export function registerTaskCapabilities(registry: Registry, deps: TaskCapabilit
     defineCapability({
       name: 'tasks.create',
       summary:
-        "Create a Dash task (by default a new git worktree on a new branch; in a project without git, in its folder) and start its Claude Code session with the prompt. A linked issue or work item goes into the task's context and gets a comment naming the task's branch, as in Dash's New Task dialog; a new branch pushed with pushRemote is also linked on the GitHub issue. A work item Azure DevOps can't answer for (an outage, a timeout) is linked by its id alone, without its text, and one that isn't the project's is left out; a connection to fix (a token, an az login) fails the create. Returns the task, session: 'started', or 'needs-trust' when a person must accept Claude Code's trust prompt for the folder in Dash first, and the ids of the work items linked without their text (unreadWorkItems) and left out (leftOutWorkItems); `dashctl tasks link` links one again once Azure DevOps answers. bypassPermissions is not allowed. If nobody will watch the task, pass denyInsteadOfPrompting, or it can wait on a question or permission prompt until a person answers in Dash.",
+        "Create a Dash task (by default a new git worktree on a new branch; in a project without git, in its folder) and start its Claude Code session with the prompt. A task's own new task goes under it, or beside it when it is itself under a main task (`parentTaskId`), whose agent then sees and steers it too. A linked issue or work item goes into the task's context and gets a comment naming the task's branch, as in Dash's New Task dialog; a new branch pushed with pushRemote is also linked on the GitHub issue. A work item Azure DevOps can't answer for (an outage, a timeout) is linked by its id alone, without its text, and one that isn't the project's is left out; a connection to fix (a token, an az login) fails the create. Returns the task, session: 'started', or 'needs-trust' when a person must accept Claude Code's trust prompt for the folder in Dash first, and the ids of the work items linked without their text (unreadWorkItems) and left out (leftOutWorkItems); `dashctl tasks link` links one again once Azure DevOps answers. bypassPermissions is not allowed. If nobody will watch the task, pass denyInsteadOfPrompting, or it can wait on a question or permission prompt until a person answers in Dash.",
       input: z.object({
         projectId: z
           .string()
@@ -709,6 +710,12 @@ export function registerTaskCapabilities(registry: Registry, deps: TaskCapabilit
           ),
         ...launchInputs,
         protected: protectedInput,
+        under: z
+          .string()
+          .optional()
+          .describe(
+            "The id of the main task it goes under: an open task of the project that is under none itself. Only for an orchestrator: a task's own goes under its main task by itself",
+          ),
         ...linkInputs,
       }),
       callers: ['orchestrator', 'task'],
@@ -723,6 +730,12 @@ export function registerTaskCapabilities(registry: Registry, deps: TaskCapabilit
         const env = envOf(input.env)?.env;
         assertLaunchOptions(ctx.caller, { extraArgs: input.extraArgs, env }, 'Task settings');
         assertCanSetProtected(input.protected);
+        if (input.under !== undefined && !ctx.scope.roles.has('orchestrator')) {
+          throw new ControlError(
+            403,
+            "only an orchestrator names --under: a task's own goes under its main task by itself",
+          );
+        }
         if (input.agent) {
           // The task's own --plugin-dir plugins count: its extra arguments, or
           // the project's default when it gives none (as createTask resolves them).
@@ -756,7 +769,7 @@ export function registerTaskCapabilities(registry: Registry, deps: TaskCapabilit
           env,
           denyInsteadOfPrompting: input.denyInsteadOfPrompting,
           protected: input.protected,
-          parentTaskId: ctx.caller.kind === 'task' ? ctx.caller.taskId : null,
+          parentTaskId: input.under,
         } as const;
 
         let createInput: CreateTaskInput;
@@ -823,7 +836,11 @@ export function registerTaskCapabilities(registry: Registry, deps: TaskCapabilit
           }
         }
         if (linking.items.length > 0) createInput = { ...createInput, linkedItems: linking.items };
-        const result = await deps.createTask(createInput, { startSession: true, source: 'api' });
+        const result = await deps.createTask(createInput, {
+          startSession: true,
+          source: 'api',
+          createdByTaskId: ctx.caller.kind === 'task' ? ctx.caller.taskId : null,
+        });
         return {
           task: view(result.task),
           session: result.session,
@@ -1311,7 +1328,7 @@ export function registerTaskCapabilities(registry: Registry, deps: TaskCapabilit
     defineCapability({
       name: 'tasks.archive',
       summary:
-        'Archive a task: its session is put to sleep and it leaves the active list; the worktree stays. Returns the task, with `mayStillRun` ({message, processes: [{pid, command}]}) when something its session started may still run. A task cannot archive itself, and no agent can archive a protected task.',
+        'Archive a task: its session is put to sleep and it leaves the active list; the worktree stays. Returns the task, with `mayStillRun` ({message, processes: [{pid, command}]}) when something its session started may still run. A task cannot archive itself, and no agent can archive a protected task, or a main task with open tasks under it (409): archive those first.',
       input: taskIdInput,
       callers: ['orchestrator', 'task'],
       cli: { args: ['taskId'] },
@@ -1346,7 +1363,7 @@ export function registerTaskCapabilities(registry: Registry, deps: TaskCapabilit
     defineCapability({
       name: 'tasks.delete',
       summary:
-        "Delete a task: its session, its worktree folder and, with deleteBranch, the branch Dash created for it (locally and on the remote). Branches Dash didn't create are kept. Cannot be undone. Returns `mayStillRun` ({message, processes: [{pid, command}]}) when something its session started may still run, and `folderKept` ({path, reason, branch}) when the worktree folder could not be deleted and is still on disk; `branch` is the one that was to go and stays too, or null. Refused for a protected task.",
+        "Delete a task: its session, its worktree folder and, with deleteBranch, the branch Dash created for it (locally and on the remote). Branches Dash didn't create are kept. Cannot be undone. Returns `mayStillRun` ({message, processes: [{pid, command}]}) when something its session started may still run, and `folderKept` ({path, reason, branch}) when the worktree folder could not be deleted and is still on disk; `branch` is the one that was to go and stays too, or null. Refused for a protected task, and for a main task with open tasks under it (409): archive those first.",
       input: z.object({ taskId: z.string(), deleteBranch: z.boolean().optional() }),
       callers: ['orchestrator'],
       cli: { args: ['taskId'] },
