@@ -3,7 +3,7 @@
   "draft": "",
   "shell": false,
   "mode": "manual mode",
-  "busy": true,
+  "busy": false,
   "queued": false,
   "promptComing": false,
   "notes": []

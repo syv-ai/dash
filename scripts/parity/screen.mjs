@@ -51,12 +51,14 @@ export function attach({ claude, fixture }) {
       client.write(keys);
       await settle();
     },
-    /** Wait for a line of the last ones on screen to match. */
-    until: async (pattern) => {
+    /** Wait for `times` lines on screen to match. */
+    until: async (pattern, times = 1) => {
       const deadline = Date.now() + LIMIT_MS;
-      while (!read().lines.some((line) => pattern.test(line))) {
+      while (read().lines.filter((line) => pattern.test(line)).length < times) {
         if (Date.now() > deadline) {
-          throw new Error(`Never saw ${pattern}:\n${read().lines.slice(-30).join('\n')}`);
+          throw new Error(
+            `Never saw ${pattern}${times > 1 ? ` ${times} times` : ''}:\n${read().lines.slice(-30).join('\n')}`,
+          );
         }
         await sleep(100);
       }

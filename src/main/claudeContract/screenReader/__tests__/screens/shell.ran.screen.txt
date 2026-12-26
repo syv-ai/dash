@@ -1,4 +1,4 @@
-cursor 1,10
+cursor 1,12
 Claude Code v0.0.0
 Opus 5.6 · API Usage Billing
 /fixture/project
@@ -6,7 +6,9 @@ you: say hi
 claude: Hello from the mock.
 Worked for 0s · done 1:00 AM
 !  echo hi
-Running…
-manual mode on  ·  esc to interrupt
+hi
+claude: Hello from the mock.
+Worked for 0s · done 1:00 AM
+manual mode on
  parity session
 $

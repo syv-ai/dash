@@ -1,5 +1,6 @@
 // What is recorded: per scenario the keys sent and the screens kept. A string is
 // sent as it is, `until` waits for a line, `shot` keeps the screen under a name.
+// Nothing waits on a fixed time: a slower machine must record the same.
 
 const ENTER = '\r';
 const ESC = '\x1b';
@@ -10,12 +11,15 @@ const DOWN = '\x1b[B';
 const RIGHT = '\x1b[C';
 const BACKSPACE = '\x7f';
 
-const until = (pattern) => ({ until: pattern });
+/** Wait until `times` lines on screen match. */
+const until = (pattern, times = 1) => ({ until: pattern, times });
 const shot = (name) => ({ shot: name });
 const paste = (text) => `\x1b[200~${text}\x1b[201~`;
 const say = (text) => [text, ENTER];
 const PROMPT = until(/^Select with numbers /);
 const DONE = until(/^claude: Done, the tool ran\.$/);
+/** The `n`th turn is over, the one every session starts with counted. */
+const turns = (n) => until(/^\S+ for .+ · done /, n);
 
 /** A command's panel as it opens. */
 const panel = (command, ready = /\bto (save and )?(close|cancel)( · |$)/) => ({
@@ -29,17 +33,17 @@ export const SCENARIOS = {
       'a draft',
       shot('draft'),
       ENTER,
-      until(/^you: a draft$/),
+      turns(2),
       paste('one\ntwo\nthree'),
       shot('lines'),
-      ESC,
-      ESC,
+      ENTER,
+      turns(3),
       paste(Array.from({ length: 12 }, (_, i) => `l${i + 1}`).join('\n')),
       shot('pasted'),
     ],
   },
   mode: { steps: [SHIFT_TAB, shot('accept-edits'), SHIFT_TAB, shot('plan')] },
-  shell: { steps: ['!', shot('empty'), 'echo hi', shot('draft'), ENTER, shot('ran')] },
+  shell: { steps: ['!', shot('empty'), 'echo hi', shot('draft'), ENTER, turns(2), shot('ran')] },
   suggestions: {
     steps: ['/', 'mo', shot('slash'), DOWN, shot('slash-rows')],
   },
@@ -52,6 +56,7 @@ export const SCENARIOS = {
       ...say('second one'),
       shot('queued'),
       ESC,
+      turns(2),
       shot('interrupted'),
     ],
   },
