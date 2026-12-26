@@ -16,15 +16,14 @@ export function TaskAccount({ task }: { task: Task }) {
   const place = { scope: 'task', id: task.id } as const;
   const level = useAccountLevel(place);
   if (!level) return null;
-  const { held } = level;
+  const { held, runsOn } = level;
+  const nameOf = (id: string) => accounts.find((a) => a.id === id)?.name;
   const pick = (id: string | null) => void setAccount(place, id);
   return (
     <DetailSection title="Account">
       {held ? (
         <>
-          <p className="type-body wrap-anywhere">
-            {accounts.find((a) => a.id === held.value)?.name}
-          </p>
+          <p className="type-body wrap-anywhere">{nameOf(held.value)}</p>
           <p className="type-caption">
             Its conversation is on this account and stays there, whatever the project or the app
             says now.
@@ -37,7 +36,14 @@ export function TaskAccount({ task }: { task: Task }) {
           )}
         </>
       ) : (
-        <AccountField bare level={level} onPick={pick} />
+        <>
+          <AccountField bare level={level} onPick={pick} />
+          {runsOn && (
+            <p className="type-caption">
+              Its session runs on {nameOf(runsOn)} until it next starts.
+            </p>
+          )}
+        </>
       )}
     </DetailSection>
   );

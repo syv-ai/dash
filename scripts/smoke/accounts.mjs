@@ -3,9 +3,10 @@
 // Code's own `auth login` in the dialog's terminal, and renamed. Then two
 // tasks run side by side, one on each: New task offers the choice, the second
 // account's asks for trust in its own folder, each job is in its account's
-// folder alone, and a conversation stays. The one nobody wrote to follows a
-// change of its project's account, and of the main task's it is put under,
-// whose own conversation stays. The tasks are deleted, and the
+// folder alone, and a conversation stays. The one nobody wrote to runs on as
+// its project's account changes, and that of the main task it is put under,
+// whose own conversation stays: Details says so, and its restart is on the new
+// account. The tasks are deleted, and the
 // account, refused while a task was on it, is removed. cdp.mjs calls this with
 // --fresh, which knows the fixture's plan.
 
@@ -244,7 +245,7 @@ async function movedJob(ctx, plan, account, id, before) {
 const IN_WORK = '[[false,false],[false,true]]';
 const IN_DEFAULT = '[[false,true],[false,false]]';
 
-/** A session nobody wrote to goes where a change above its task says: its project's, then its main task's. */
+/** A change above a task ends no session of it: its project's, then its main task's; the next start is where they say. */
 async function changesAboveChecks(ctx, plan, account) {
   const { check, inPage, until } = ctx;
   const own = await taskRow(ctx, OWN_TASK);
@@ -273,17 +274,34 @@ async function changesAboveChecks(ctx, plan, account) {
   const mainJob = await jobOf(main.id);
   const first = await jobOf(own.id);
   await setProject(account.id);
+  const openDetails = async (id) => {
+    await select(ctx, `t:${id}`);
+    await inPage(() => {
+      if (!document.querySelector('[aria-label="Hide details"]')) {
+        document.querySelector('[aria-label="Details"]')?.click();
+      }
+    });
+  };
+  /** Whether Details says that the session runs on the account `name` for now. */
+  const saysRunsOn = (name) =>
+    until(
+      (text) => [...document.querySelectorAll('p')].some((p) => p.textContent.trim() === text),
+      `Its session runs on ${name} until it next starts.`,
+    );
+  const restart = () => inPage(() => window.__dashSmoke.runCommand('task.restartSession'));
+  await openDetails(own.id);
+  const saidDefault = await saysRunsOn('Default');
+  check(
+    saidDefault && (await jobOf(own.id)) === first,
+    `accounts: a change of the project's leaves a running session, and Details says where it is (${saidDefault})`,
+  );
+  await restart();
   const second = await movedJob(ctx, plan, account, own.id, first);
   check(
     second.on === 'Work' && JSON.stringify(second.jobs) === IN_WORK,
-    `accounts: a change of the project's takes an unwritten session along (${JSON.stringify(second)})`,
+    `accounts: its restart starts on the project's (${JSON.stringify(second)})`,
   );
   await setProject(null);
-  const third = await movedJob(ctx, plan, account, own.id, second.jobId);
-  check(
-    third.on === 'Default' && JSON.stringify(third.jobs) === IN_DEFAULT,
-    `accounts: and back once the project has none (${JSON.stringify(third)})`,
-  );
 
   await inPage(
     (id, mainId) => {
@@ -296,18 +314,7 @@ async function changesAboveChecks(ctx, plan, account) {
     own.id,
     main.id,
   );
-  const fourth = await movedJob(ctx, plan, account, own.id, third.jobId);
-  check(
-    fourth.on === 'Work' && JSON.stringify(fourth.jobs) === IN_WORK,
-    `accounts: one put under a main task goes to that one's (${JSON.stringify(fourth)})`,
-  );
-
-  await select(ctx, `t:${main.id}`);
-  await inPage(() => {
-    if (!document.querySelector('[aria-label="Hide details"]')) {
-      document.querySelector('[aria-label="Details"]')?.click();
-    }
-  });
+  await openDetails(main.id);
   const picker = await until(() => {
     const found = document.querySelector('[role=combobox][aria-label="Tasks under it start on"]');
     if (!found) return null;
@@ -324,13 +331,19 @@ async function changesAboveChecks(ctx, plan, account) {
     option?.click();
     return !!option;
   });
-  const fifth = await movedJob(ctx, plan, account, own.id, fourth.jobId);
+  await openDetails(own.id);
+  const saidWork = await saysRunsOn('Work');
   check(
-    picker === 'Work' &&
-      fifth.on === 'Default' &&
-      JSON.stringify(fifth.jobs) === IN_DEFAULT &&
+    picker === 'Work' && saidWork && (await jobOf(own.id)) === second.jobId,
+    `accounts: a main task with a conversation sets the account of those under it, which run on (${JSON.stringify([picker, saidWork])})`,
+  );
+  await restart();
+  const third = await movedJob(ctx, plan, account, own.id, second.jobId);
+  check(
+    third.on === 'Default' &&
+      JSON.stringify(third.jobs) === IN_DEFAULT &&
       (await jobOf(main.id)) === mainJob,
-    `accounts: a main task with a conversation sets the account of those under it, and stays (${JSON.stringify([picker, fifth])})`,
+    `accounts: the restart of one under it starts there, and its own conversation stays (${JSON.stringify(third)})`,
   );
   await inPage(() => document.querySelector('[aria-label="Hide details"]')?.click());
 }

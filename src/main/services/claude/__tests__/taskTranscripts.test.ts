@@ -93,13 +93,13 @@ describe("a task's transcripts", () => {
       { sessionId: 'own-new', transcriptPath: moved },
       { sessionId: 'never-took-a-turn', transcriptPath: null },
     ];
-    expect(latestConversation(task, sessions)).toMatchObject({
+    expect(latestConversation(sessions)).toMatchObject({
       exists: 'yes',
       sessionId: 'own-new',
     });
-    expect(
-      latestConversation(task, [{ sessionId: 'never-took-a-turn', transcriptPath: null }]),
-    ).toEqual({ exists: 'no' });
+    expect(latestConversation([{ sessionId: 'never-took-a-turn', transcriptPath: null }])).toEqual({
+      exists: 'no',
+    });
   });
 
   it("lists where each of a folder's sessions keeps its transcript, one left with only subagents too", () => {

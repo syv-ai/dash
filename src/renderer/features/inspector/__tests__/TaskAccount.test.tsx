@@ -23,7 +23,7 @@ let tell: (channel: string, payload?: unknown) => void;
 beforeEach(() => {
   levelReading.clear();
   accounts = [DEFAULT, WORK];
-  reading = { own: null, inherited: { value: 'two', from: 'project' }, held: null };
+  reading = { own: null, inherited: { value: 'two', from: 'project' }, held: null, runsOn: null };
   const heard = new Map<string, (payload: unknown) => void>();
   tell = (channel, payload) => act(() => heard.get(channel)?.(payload));
   set.mockReset().mockReturnValue({ success: true });
@@ -76,6 +76,18 @@ it('says that a conversation stays on its account, from the moment there is one'
   expect(screen.getByText('Default')).toBeTruthy();
   expect(screen.queryByRole('combobox')).toBeNull();
   forget();
+  stop();
+});
+
+it('says where a running session is until it next starts, only where the levels say otherwise', async () => {
+  const stop = runInit(accountsModule.init);
+  render(<TaskAccount task={TASK} />);
+  await picker();
+  expect(screen.queryByText(/until it next starts/)).toBeNull();
+  reading = { ...reading, runsOn: 'default' };
+  tell('levels:changed', { key: 'account' });
+  await screen.findByText('Its session runs on Default until it next starts.');
+  expect((await picker()).textContent).toBe('Work, from the project');
   stop();
 });
 

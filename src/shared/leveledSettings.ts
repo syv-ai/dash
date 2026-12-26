@@ -34,7 +34,13 @@ export interface HeldValue {
   setsUnder: boolean;
 }
 
-/** A reading with what the place is held to; null when the levels decide. */
-export interface PlacedReading extends LevelReading {
+/** What ties a place to a value apart from the levels. */
+export interface Placement {
+  /** Null when the levels decide. */
   held: HeldValue | null;
+  /** The value a running session goes on with until it next starts, where that isn't what the levels say now. */
+  runsOn: string | null;
 }
+
+/** A reading with what the place is tied to. */
+export interface PlacedReading extends LevelReading, Placement {}
