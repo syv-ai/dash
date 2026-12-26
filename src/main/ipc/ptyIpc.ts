@@ -41,7 +41,7 @@ export function registerPtyIpc(): void {
       trusted: await taskSessionService.runTrustPrompt({ ...args, sender: event.sender }),
     }),
     'pty:start': (event, args) => startPty({ ...args, sender: event.sender }),
-    'pty:input': (_event, { id, data }) => ptyRegistry.write(id, data),
+    'pty:input': (_event, { id, data }) => ptyRegistry.paneInput(id, data),
     'pty:resize': (_event, { id, cols, rows }) => ptyRegistry.resize(id, cols, rows),
     // Resolves only after the child has exited (or the grace window elapsed).
     // The renderer awaits this before respawning so a fresh `claude --resume`

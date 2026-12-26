@@ -1,0 +1,36 @@
+import type { KeyboardEvent, ReactNode } from 'react';
+import { cn } from '@renderer/lib';
+import { focusDock } from './dockFocus';
+
+interface KeyAreaProps {
+  /** Too many answers to show in full: they scroll, and give way before the text they are about. */
+  long: boolean;
+  /** A key pressed on one of the answers. True when it took it. */
+  onKey: (key: string) => boolean;
+  onEscape: () => void;
+  children: ReactNode;
+}
+
+const isField = (target: Element) => target.matches('input, textarea');
+
+/** The answers to a prompt, picked by Claude Code's own keys from whichever of them has focus. */
+export function KeyArea({ long, onKey, onEscape, children }: KeyAreaProps) {
+  const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
+    const target = e.target as Element;
+    if (e.metaKey || e.ctrlKey || e.altKey || e.nativeEvent.isComposing) return;
+    if (e.key === 'Escape') {
+      // Out of the note first: what is written there is kept.
+      if (isField(target)) focusDock(e.currentTarget);
+      else onEscape();
+      e.preventDefault();
+    } else if (!isField(target) && onKey(e.key)) e.preventDefault();
+  };
+  return (
+    <div
+      onKeyDown={onKeyDown}
+      className={cn('flex flex-col gap-3', long ? 'min-h-60 shrink-99' : 'shrink-0')}
+    >
+      {children}
+    </div>
+  );
+}

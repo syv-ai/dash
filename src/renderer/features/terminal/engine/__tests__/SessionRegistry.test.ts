@@ -298,10 +298,18 @@ describe('SessionRegistry: restarts', () => {
     registry.getOrCreate({ id: 'service:t1:web', cwd: '/w', shellOnly: true, mainOwned: true });
     api['pty:listForTask'].mockResolvedValue({ success: true, data: ['t1', 'shell:t1', 'gone'] });
     await registry.restartAllForTask('t1');
-    expect(api['pty:listForTask']).toHaveBeenCalledWith('t1', { kinds: ['agent', 'shell'] });
+    expect(api['pty:listForTask']).toHaveBeenCalledWith('t1', {
+      kinds: ['agent', 'bridge', 'shell'],
+    });
     expect(fake('t1').restart).toHaveBeenCalledTimes(1);
     expect(fake('shell:t1').restart).toHaveBeenCalledTimes(1);
     expect(fake('service:t1:web').restart).not.toHaveBeenCalled();
+  });
+
+  it('restartAllForTask has main restart a session that shows as a conversation', async () => {
+    api['pty:listForTask'].mockResolvedValue({ success: true, data: ['t1'] });
+    await registry.restartAllForTask('t1');
+    expect(api['pty:restartSession']).toHaveBeenCalledWith('t1');
   });
 
   it('restartAllForTask restarts nothing when main fails', async () => {

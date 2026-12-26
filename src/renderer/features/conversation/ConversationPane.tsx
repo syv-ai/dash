@@ -1,13 +1,16 @@
-import { useMemo } from 'react';
+import { useMemo, useRef } from 'react';
 import { MessagesSquare } from 'lucide-react';
 import { toRows } from '@shared/conversation';
 import { Button, EmptyState, ErrorText } from '@renderer/ui/primitives';
 import { useFollowEnd } from '@renderer/ui/hooks';
+import { usePane } from '@renderer/state/keyboard';
+import { cn } from '@renderer/lib';
 import { showEarlier, useConversation } from './store';
-import { SessionNow } from './SessionNow';
+import { Dock } from './Dock';
+import { focusDock } from './dockFocus';
 import { ConversationRowView } from './ConversationRowView';
 
-/** The conversation in a task's session, to read. `cwd` is the task's folder, which paths are shown from. */
+/** The conversation in a task's session, in place of its terminal. `cwd` is the task's folder, which paths are shown from. */
 export function ConversationPane({ taskId, cwd }: { taskId: string; cwd: string }) {
   const { page, error } = useConversation(taskId);
   const entries = page?.entries;
@@ -17,8 +20,16 @@ export function ConversationPane({ taskId, cwd }: { taskId: string; cwd: string 
 
   const { scroller, content, onScroll } = useFollowEnd(start);
 
+  const dock = useRef<HTMLDivElement>(null);
+  const pane = usePane({
+    id: 'agent',
+    kind: 'agentTerminal',
+    // The message box, or what Claude asks; neither is there while it attaches.
+    focus: () => focusDock(dock.current),
+  });
+
   return (
-    <div className="flex h-full flex-col">
+    <div {...pane} className={cn(pane.className, 'relative flex h-full flex-col')}>
       <div
         ref={scroller}
         aria-label="Conversation"
@@ -47,12 +58,14 @@ export function ConversationPane({ taskId, cwd }: { taskId: string; cwd: string 
             <EmptyState
               icon={<MessagesSquare size={14} strokeWidth={1.8} />}
               title="Nothing said yet"
-              description="What you and Claude say in the terminal shows here."
+              description="What you and Claude say shows here."
             />
           )}
         </div>
       </div>
-      <SessionNow taskId={taskId} />
+      <div ref={dock} className="flex max-h-2/3 shrink-0 flex-col">
+        <Dock taskId={taskId} />
+      </div>
     </div>
   );
 }

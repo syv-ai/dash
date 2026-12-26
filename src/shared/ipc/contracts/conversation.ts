@@ -1,16 +1,36 @@
 import { z } from 'zod';
 import type { ConversationPage } from '../../conversation';
+import type { PanelAction } from '../../dock';
 import { invoke, returns, type DomainContract } from './define';
 
 const besideSchema = { sessionId: z.string(), offset: z.number().int().nonnegative() };
 
-/** A task session's conversation, from its transcript file. */
+const taskId = z.string().min(1);
+
+const panelActionSchema = z.discriminatedUnion('do', [
+  z.object({
+    do: z.literal('pick'),
+    keys: z.array(z.string()).min(1),
+    note: z.string().optional(),
+  }),
+  z.object({ do: z.literal('enter'), text: z.string() }),
+  z.object({ do: z.literal('cancel') }),
+  z.object({ do: z.literal('press'), chord: z.string().min(1) }),
+  z.object({ do: z.literal('type'), text: z.string().min(1) }),
+]) satisfies z.ZodType<PanelAction>;
+
+/**
+ * A task session's conversation, from its transcript file, and the person's
+ * input to it. Its dock comes as `conversation:dock` while the page watches the
+ * conversation. An input answers once the session took it, else fails:
+ * PROMPT_OPEN, STALE or NOT_TAKEN, with nothing submitted.
+ */
 export const conversationContract = {
   /** A stretch of it; null before the session has written any (`conversation:changed` says when to read on). */
   'conversation:read': invoke(
     [
       z.object({
-        taskId: z.string().min(1),
+        taskId,
         range: z.discriminatedUnion('at', [
           z.object({ at: z.literal('newest') }),
           z.object({ at: z.literal('before'), ...besideSchema }),
@@ -20,4 +40,16 @@ export const conversationContract = {
     ],
     returns<ConversationPage | null>(),
   ),
+  /** Attach again, after its session stopped or its client went. */
+  'conversation:reopen': invoke([z.object({ taskId })]),
+  /** Send a message; mid-turn Claude Code queues it. */
+  'conversation:send': invoke([z.object({ taskId, text: z.string().min(1) })]),
+  /** Act on the panel the dock had as `rev`. */
+  'conversation:act': invoke([
+    z.object({ taskId, rev: z.number().int(), action: panelActionSchema }),
+  ]),
+  /** Stop the turn that runs; nothing when none does. */
+  'conversation:interrupt': invoke([z.object({ taskId })]),
+  /** Go on to the next permission mode. */
+  'conversation:cycleMode': invoke([z.object({ taskId })]),
 } satisfies DomainContract<'conversation'>;

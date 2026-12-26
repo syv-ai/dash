@@ -48,7 +48,12 @@ import { extraArgFlagNames, validateExtraArgs } from '@shared/extraArgs';
 import { unreadableEnvMessage } from '@shared/taskEnv';
 import type { TaskEffort } from '@shared/effort';
 import { databaseService } from '@main/db';
-import { TASK_SETTINGS_GENERATION, taskSettingsPath, writeTaskSettings } from './taskSettings';
+import {
+  isCurrentGeneration,
+  settingsGeneration,
+  taskSettingsPath,
+  writeTaskSettings,
+} from './taskSettings';
 import { giveScratchBack, scratchSetAside, setScratchAside } from './keptScratch';
 import { tellRestartFailures, type RestartFailure } from './restartToast';
 import { syncTaskSkills } from './taskSkills';
@@ -86,10 +91,16 @@ export interface TaskSessionPorts {
   sessionAccess(task: { id: string; dashAccess: boolean }): SessionAccess | null;
   /** Tells the task list a task's view changed (taskEvents). */
   taskListChanged(projectId: string): void;
+  /** Runs a command of Claude Code's in the task's conversation, among the person's own input to it. */
+  runInConversation(taskId: string, command: string): Promise<void>;
 }
 
 /** Until main.ts connects: sessions start without Dash access. */
-const NO_PORTS: TaskSessionPorts = { sessionAccess: () => null, taskListChanged: () => {} };
+const NO_PORTS: TaskSessionPorts = {
+  sessionAccess: () => null,
+  taskListChanged: () => {},
+  runInConversation: async () => {},
+};
 
 /**
  * `claude --bg` refused `root`: its workspace trust prompt was never accepted
@@ -183,6 +194,34 @@ type TaskSessionStart = {
   env: Record<string, string>;
   claudePath: string;
 };
+
+/**
+ * A conversation's own terminal, which nobody sees: as wide as a line may be
+ * and as tall as a prompt may be, so neither is cut.
+ */
+const BRIDGE_GRID = { cols: 300, rows: 400 };
+
+/** Before it, a prompt in a background session took no answer in this mode, or no note. */
+const CONVERSATION_CLAUDE_VERSION = [2, 1, 348] as const;
+
+/** The installed Claude Code can't show a session as a conversation. */
+export class ConversationUnsupportedError extends ExpectedError {
+  constructor() {
+    super(
+      `Showing a session as a conversation needs Claude Code ${CONVERSATION_CLAUDE_VERSION.join('.')} or later. Update it, or turn the conversation off in Settings → Claude.`,
+    );
+  }
+}
+
+/** What a conversation hears of its bridge. */
+interface BridgeHooks {
+  /** It drew something. */
+  onOutput: () => void;
+  /** Its client exited by itself. */
+  onExit: () => void;
+  /** Asked before anything is attached: false once it closed. */
+  isWanted: () => boolean;
+}
 
 /** A prompt as `--append-system-prompt` takes it: trimmed, none when empty. */
 function promptArg(text: string): string | undefined {
@@ -296,6 +335,8 @@ const SUBMIT_ENTER_DELAY_MS = 100;
  */
 export class TaskSessionService {
   private ports: TaskSessionPorts = NO_PORTS;
+  /** Tasks whose `/rc` is on its way into the session: a second would open its panel. */
+  private readonly typingRc = new Set<string>();
   /** Tasks whose next dispatch starts a new conversation: restarted with no
    *  transcript to resume (restart). Cleared by that dispatch. */
   private readonly freshStarts = new Set<string>();
@@ -306,6 +347,8 @@ export class TaskSessionService {
   /** `claude stop` every task session before quitting (setting `stopSessionsOnQuit`,
    *  default off: sessions outlive Dash by design). */
   private stopOnQuit = false;
+  /** Whether sessions show as conversations; null until the renderer has said. */
+  private conversations: boolean | null = null;
   /** Settings' role prompt for the orchestrator; null for Dash's default. */
   private orchestratorPrompt: string | null = null;
   /**
@@ -327,8 +370,8 @@ export class TaskSessionService {
   constructor(private readonly ptys: PtyRegistry) {
     // Activity and context usage are keyed by task and describe the session,
     // which outlives its attach client, so they go only with a shell or a service.
-    ptys.onRemoved((id, kind) => {
-      if (kind !== 'agent') {
+    ptys.onRemoved(({ id, kind }) => {
+      if (kind !== 'agent' && kind !== 'bridge') {
         activityMonitor.unregister(id);
         contextUsageService.unregister(id);
       }
@@ -369,6 +412,37 @@ export class TaskSessionService {
     if (!(await isWorkspaceTrusted(root))) return false;
     if (this.untrustedRoots.get(taskId) === root) this.untrustedRoots.delete(taskId);
     return true;
+  }
+
+  /** The `showConversation` setting. A running session changes over at its next idle moment. */
+  setConversations(shown: boolean): void {
+    this.conversations = shown;
+  }
+
+  /**
+   * Whether the task's session is to run as a conversation. Before the renderer
+   * has said, it is what its job runs as, so a restart then doesn't change it.
+   * Never the orchestrator's, which the terminal shows.
+   */
+  private isConversation(taskId: string): boolean {
+    if (isOrchestratorTask(taskId)) return false;
+    return this.conversations ?? databaseService.getTaskSettingsGeneration(taskId) < 0;
+  }
+
+  /** Whether the task's job started on what its settings file is to hold now. */
+  isOnCurrentSettings(taskId: string): boolean {
+    return isCurrentGeneration(
+      databaseService.getTaskSettingsGeneration(taskId),
+      this.isConversation(taskId),
+    );
+  }
+
+  /** Record that the task's job starts on its settings file as it is now. */
+  noteCurrentSettings(taskId: string): void {
+    databaseService.setTaskSettingsGeneration(
+      taskId,
+      settingsGeneration(this.isConversation(taskId)),
+    );
   }
 
   /** The `stopSessionsOnQuit` setting. */
@@ -440,14 +514,15 @@ export class TaskSessionService {
   }
 
   /**
-   * Write the task's settings file and return its path: everything its session
+   * Write the task's settings file and return its path and generation: everything its session
    * needs from Dash (env, dashctl access, the hooks and statusLine that report
    * it, its CPU budget and command priority, that nobody watches it, its context
    * on a reset, commit attribution, Remote Control, its project's compact window). Throws when it can't.
    */
-  private writeSettingsFor(task: TaskSettingsSource): string {
+  private writeSettingsFor(task: TaskSettingsSource): { path: string; generation: number } {
+    const asConversation = this.isConversation(task.id);
     const dash = this.ports.sessionAccess({ id: task.id, dashAccess: task.dashAccess });
-    return writeTaskSettings(
+    const file = writeTaskSettings(
       task.id,
       buildSessionSettings({
         allowTools: dash?.allow,
@@ -473,8 +548,10 @@ export class TaskSessionService {
         // Not on startup, where the first prompt holds it, or resume, which keeps it.
         onReset: task.contextPrompt ? [taskContextHook(task.contextPrompt)] : undefined,
         denyInsteadOfPrompting: task.denyInsteadOfPrompting && supportsDenyInsteadOfPrompting(),
+        asConversation,
       }),
     );
+    return { path: file, generation: settingsGeneration(asConversation) };
   }
 
   /**
@@ -568,10 +645,10 @@ export class TaskSessionService {
     const dash = this.ports.sessionAccess({ id: opts.id, dashAccess: opts.dashAccess });
     // Before any respawn or dispatch: the job reads it on each. Not without
     // every env value: a live job keeps the file it has, which holds them.
-    let settings: { path: string } | { error: unknown } | null = null;
+    let settings: { path: string; generation: number } | { error: unknown } | null = null;
     if (opts.unreadableEnv.length === 0) {
       try {
-        settings = { path: this.writeSettingsFor(opts) };
+        settings = this.writeSettingsFor(opts);
       } catch (error) {
         caught(
           'taskSessions.writeSettings',
@@ -584,8 +661,12 @@ export class TaskSessionService {
     const refuseUnreadableEnv = () => {
       if (opts.unreadableEnv.length > 0) throw new UnreadableTaskEnvError(opts.unreadableEnv);
     };
-    const startedOnCurrentSettings = () =>
-      databaseService.setTaskSettingsGeneration(opts.id, TASK_SETTINGS_GENERATION);
+    // As the file was written: the person may have changed how sessions show since.
+    const startedOnSettings = () => {
+      if (settings && 'path' in settings) {
+        databaseService.setTaskSettingsGeneration(opts.id, settings.generation);
+      }
+    };
     // A session started without its file would run unseen by Dash: no hooks, no
     // env, no dashctl. A live job is left alone: it runs on the file it read.
     const refuseUnwrittenSettings = () => {
@@ -655,9 +736,7 @@ export class TaskSessionService {
         }
         // A stopped job reads the file as it wakes, whoever wakes it. One only
         // missing its process may be starting on the file as it was.
-        if ((respawn || row.state === 'stopped') && settings && 'path' in settings) {
-          startedOnCurrentSettings();
-        }
+        if (respawn || row.state === 'stopped') startedOnSettings();
         return opts.jobId;
       }
       refuseUnwrittenSettings();
@@ -722,7 +801,7 @@ export class TaskSessionService {
         databaseService.updateTask(opts.id, { permissionMode: keptMode });
         this.ports.taskListChanged(opts.projectId);
       }
-      startedOnCurrentSettings();
+      startedOnSettings();
       // The first prompt starts a turn, but no hook has spoken yet: without this
       // the entry reads idle until the first one lands (tasks.wait would return at
       // once). A lost hook is corrected by the supervisor reconcile and the
@@ -830,8 +909,10 @@ export class TaskSessionService {
     claudePath: string;
     taskId: string | null;
     sender?: WebContents;
+    /** For a conversation, not a pane. */
+    bridge?: BridgeHooks;
   }): void {
-    const { id, taskId } = options;
+    const { id, taskId, bridge } = options;
     const args = ['attach', options.jobId];
     // On Windows, .cmd files must be invoked through cmd.exe
     const isWin = process.platform === 'win32';
@@ -839,7 +920,7 @@ export class TaskSessionService {
     // pane starts at once) is replaced, not orphaned.
     const client = this.ptys.spawn({
       id,
-      kind: 'agent',
+      kind: bridge ? 'bridge' : 'agent',
       file: isWin ? 'cmd.exe' : options.claudePath,
       args: isWin ? ['/c', options.claudePath, ...args] : args,
       cwd: options.cwd,
@@ -853,7 +934,11 @@ export class TaskSessionService {
         // The Claude logo in the banner becomes Dash's "7" art.
         filter: createBannerFilter,
         // The activity clock hears every chunk as it lands; only the IPC send is batched.
-        onData: taskId ? () => activityMonitor.noteData(taskId) : undefined,
+        onData: () => {
+          if (taskId) activityMonitor.noteData(taskId);
+          bridge?.onOutput();
+        },
+        onExit: bridge?.onExit,
         // A bare Escape (one byte — arrow keys and the like arrive as CSI
         // sequences, `\x1b[…`) or Ctrl+C is Claude Code's interrupt. Its
         // Interrupt hook needs 2.1.335, and no hook says that Ctrl+C at the
@@ -1048,10 +1133,43 @@ export class TaskSessionService {
   }
 
   /**
+   * Attach the task's session for its conversation: `attach`, but to a terminal
+   * main reads (`ptyRegistry.readScreen(taskId)`) in place of a pane. False,
+   * with nothing attached, while the session still runs as the terminal shows
+   * it: it changes over between turns only.
+   */
+  async attachBridge(taskId: string, bridge: BridgeHooks): Promise<boolean> {
+    // No `beginStart`: a kill for the id is that of the pane this takes over from.
+    const assertWanted = () => {
+      // Sessions may show in their terminals again by now: the id is the pane's then.
+      if (!bridge.isWanted() || !this.isConversation(taskId))
+        throw new SupersededStartError(taskId);
+    };
+    assertWanted();
+    await this.ptys.remove(taskId);
+    let session = await this.ensureTaskSessionFor(taskId, {});
+    if (!isClaudeVersionAtLeast(...CONVERSATION_CLAUDE_VERSION)) {
+      throw new ConversationUnsupportedError();
+    }
+    if (!this.isOnCurrentSettings(taskId)) {
+      session = await this.ops.queueStart(
+        taskId,
+        // One without a process reads its settings file only as it wakes.
+        (signal) => this.startNow(taskId, { reload: true, wakeStopped: true }, signal),
+        { deadlineMs: RESTART_START_DEADLINE_MS },
+      );
+    }
+    assertWanted();
+    if (!this.isOnCurrentSettings(taskId)) return false;
+    this.spawnAttach({ id: taskId, taskId, ...session, ...BRIDGE_GRID, bridge });
+    return true;
+  }
+
+  /**
    * Show Claude Code's workspace trust prompt in the task pane (plain `claude` in
-   * the trust root). True once accepted: the prompt is then closed without an exit
-   * event so the pane can start the session in its place. False when it exits or
-   * is killed first.
+   * the trust root), or to `bridge`. True once accepted: the prompt is then closed
+   * without an exit event so the pane can start the session in its place. False
+   * when it exits or is killed first.
    */
   async runTrustPrompt(options: {
     id: string;
@@ -1059,6 +1177,7 @@ export class TaskSessionService {
     rows: number;
     isDark?: boolean;
     sender?: WebContents;
+    bridge?: BridgeHooks;
   }): Promise<boolean> {
     const root = this.untrustedRoots.get(options.id);
     if (!root) return false;
@@ -1073,7 +1192,8 @@ export class TaskSessionService {
       await this.ptys.remove(options.id);
       start.assertSamePage();
       // Killed while it awaited: the user left the task, which is a decline.
-      if (start.superseded) return false;
+      // A conversation says so itself; the kill is that of the pane before it.
+      if (options.bridge ? !options.bridge.isWanted() : start.superseded) return false;
       // Awaited, so the start lasts as long as the prompt does.
       return await this.showTrustPrompt(options, root, claudePath);
     } finally {
@@ -1081,24 +1201,43 @@ export class TaskSessionService {
     }
   }
 
+  /** Detach a conversation from its session; a pane's client at its id stays. */
+  async closeBridge(taskId: string): Promise<void> {
+    if (this.ptys.isKind(taskId, 'bridge')) await this.ptys.remove(taskId);
+  }
+
+  /** `runTrustPrompt`, in the terminal the task's conversation reads. */
+  runBridgeTrustPrompt(taskId: string, bridge: BridgeHooks): Promise<boolean> {
+    return this.runTrustPrompt({ id: taskId, ...BRIDGE_GRID, bridge });
+  }
+
   /** runTrustPrompt's prompt process, once it is still wanted. */
   private showTrustPrompt(
-    options: { id: string; cols: number; rows: number; isDark?: boolean; sender?: WebContents },
+    options: {
+      id: string;
+      cols: number;
+      rows: number;
+      isDark?: boolean;
+      sender?: WebContents;
+      bridge?: BridgeHooks;
+    },
     root: string,
     claudePath: string,
   ): Promise<boolean> {
+    const { bridge } = options;
     // Agent kind: it dies with its page, and its removal leaves the task's
     // activity entry alone; no task id, so keystrokes here never count as an
     // interrupt.
     const prompt = this.ptys.spawn({
       id: options.id,
-      kind: 'agent',
+      kind: bridge ? 'bridge' : 'agent',
       file: claudePath,
-      args: [],
+      args: bridge ? ['--ax-screen-reader'] : [],
       cwd: root,
       cols: options.cols,
       rows: options.rows,
-      env: buildClaudeEnv(options.isDark ?? true, root),
+      env: buildClaudeEnv(options.isDark ?? this.lastIsDark, root),
+      hooks: bridge && { onData: bridge.onOutput },
       owner: options.sender ?? null,
       quietExit: true,
     });
@@ -1273,7 +1412,10 @@ export class TaskSessionService {
   restart(taskId: string, opts: { fresh?: boolean } = {}): Promise<void> {
     return this.tellRefusal(
       taskId,
-      this.ops.run(taskId, 'restart', () => this.restartNow(taskId, opts)),
+      this.ops.run(taskId, 'restart', () =>
+        // A pane that asked attaches again by itself; a conversation is told to.
+        this.restartNow(taskId, { ...opts, reattach: this.ptys.isKind(taskId, 'bridge') }),
+      ),
     );
   }
 
@@ -1417,11 +1559,22 @@ export class TaskSessionService {
    * job's state. Not while one is awaited: `/rc` in a session that connects just
    * then opens Claude Code's panel, which takes the keys typed next.
    */
-  enableRemoteControl(taskId: string): void {
-    if (!this.ptys.has(taskId)) return;
+  async enableRemoteControl(taskId: string): Promise<void> {
+    if (!this.ptys.has(taskId) || this.typingRc.has(taskId)) return;
     if (remoteControlService.isAwaited(taskId)) return remoteControlService.askAgain(taskId);
+    this.typingRc.add(taskId);
+    try {
+      await this.typeRc(taskId);
+      remoteControlService.expectLink(taskId);
+    } finally {
+      this.typingRc.delete(taskId);
+    }
+  }
+
+  /** A conversation types it among the person's own input, checked against the screen as that is. */
+  private async typeRc(taskId: string): Promise<void> {
+    if (this.ptys.isKind(taskId, 'bridge')) return this.ports.runInConversation(taskId, '/rc');
     refuseWhileAsking(taskId);
-    remoteControlService.expectLink(taskId);
     void this.typeAndSubmit(taskId, '/rc');
   }
 
@@ -1430,7 +1583,7 @@ export class TaskSessionService {
    * Claude Code's panel in the pane for the person to disconnect it, which the
    * next listing sees.
    */
-  disableRemoteControl(taskId: string): { panel: boolean } {
+  async disableRemoteControl(taskId: string): Promise<{ panel: boolean }> {
     if (!remoteControlService.linkOf(taskId)) {
       if (remoteControlService.isExpected(taskId)) {
         throw new IpcError('It is still connecting. Turn it off once it is on.', 'UNAVAILABLE');
@@ -1441,8 +1594,7 @@ export class TaskSessionService {
     if (!this.ptys.has(taskId)) {
       throw new IpcError('Open the task first: its session has to disconnect it.', 'UNAVAILABLE');
     }
-    refuseWhileAsking(taskId);
-    void this.typeAndSubmit(taskId, '/rc');
+    await this.typeRc(taskId);
     return { panel: true };
   }
 

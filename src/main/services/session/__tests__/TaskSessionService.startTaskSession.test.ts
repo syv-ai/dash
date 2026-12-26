@@ -75,6 +75,7 @@ vi.mock('@main/db/DatabaseService', () => ({
     updateTask: (id: string, patch: unknown) => patches.push([id, patch]),
     sharesTranscriptDir: () => false,
     setTaskSettingsGeneration: (id: string, generation: number) => generations.set(id, generation),
+    getTaskSettingsGeneration: (id: string) => generations.get(id) ?? 0,
     getTaskSessions: () => [],
     getTasksWithSessions: () =>
       [...tasks.values()].filter((t) => t.jobId).map((t) => ({ ...t, shelved: false })),
@@ -127,7 +128,9 @@ const settingsWrites = vi.hoisted(() => [] as Array<[string, unknown]>);
 /** Set to make the settings file unwritable. */
 const settingsDisk = vi.hoisted(() => ({ error: null as Error | null }));
 vi.mock('../taskSettings', () => ({
-  TASK_SETTINGS_GENERATION: 1,
+  settingsGeneration: (asConversation: boolean) => (asConversation ? -1 : 1),
+  isCurrentGeneration: (generation: number, asConversation: boolean) =>
+    (asConversation ? -generation : generation) >= 1,
   writeTaskSettings: (id: string, settings: unknown) => {
     if (settingsDisk.error) throw settingsDisk.error;
     settingsWrites.push([id, settings]);
@@ -156,6 +159,7 @@ import { ExtraArgsError } from '../supervisorSession';
 const listChanges: string[] = [];
 const PORTS: TaskSessionPorts = {
   taskListChanged: (projectId) => void listChanges.push(projectId),
+  runInConversation: async () => {},
   sessionAccess: (task) =>
     task.dashAccess
       ? {

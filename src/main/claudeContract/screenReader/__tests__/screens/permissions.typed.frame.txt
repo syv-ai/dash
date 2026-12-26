@@ -45,6 +45,7 @@
       "> Bash(ls:*)",
       "e.g., WebFetch or Bash(ls *)",
       "enter to continue · esc to cancel"
-    ]
+    ],
+    "cursor": 3
   }
 }

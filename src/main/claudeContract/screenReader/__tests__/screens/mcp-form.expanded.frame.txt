@@ -122,6 +122,7 @@
       " Accept    Decline",
       "↑/↓ to navigate · backspace to unset · → to expand · space to toggle or select · esc to cancel",
       "staging (not checked)"
-    ]
+    ],
+    "cursor": 12
   }
 }

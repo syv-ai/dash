@@ -67,6 +67,7 @@ export interface SessionSettings {
   enableAllProjectMcpServers?: true;
   remoteControlAtStartup?: boolean;
   autoCompactWindow?: number;
+  axScreenReader?: true;
 }
 
 /**
@@ -110,6 +111,8 @@ export function buildSessionSettings(opts: {
    *  elsewhere, a model's own one and COMPACT_WINDOW_ENV included. Undefined
    *  leaves it to those. */
   autoCompactWindow?: number;
+  /** Draw as plain text in lines, which Dash reads for a conversation (2.1.208+). Only `true` is written. */
+  asConversation?: boolean;
 }): SessionSettings {
   const settings: SessionSettings = {};
   const permissions: NonNullable<SessionSettings['permissions']> = {};
@@ -136,6 +139,7 @@ export function buildSessionSettings(opts: {
     settings.autoCompactWindow = opts.autoCompactWindow;
     settings.env = { ...settings.env, [COMPACT_WINDOW_ENV]: '' };
   }
+  if (opts.asConversation) settings.axScreenReader = true;
   return settings;
 }
 

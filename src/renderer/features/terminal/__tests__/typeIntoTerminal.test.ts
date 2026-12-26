@@ -29,12 +29,12 @@ vi.mock('@renderer/platform/sounds', () => ({
   playNotificationSound: vi.fn(),
 }));
 
-const { typeIntoTask } = await import('../typeIntoTask');
+const { typeIntoTerminal } = await import('../typeIntoTerminal');
 const { useRuntime } = await import('@renderer/state/runtime');
 
-/** What `typeIntoTask` wrote into the session, the settle wait passed. */
+/** What `typeIntoTerminal` wrote into the session, the settle wait passed. */
 async function typed(text: string): Promise<string> {
-  const done = typeIntoTask('t1', text);
+  const done = typeIntoTerminal('t1', text);
   await vi.runAllTimersAsync();
   expect(await done).toBe(true);
   return h.writeInput.mock.calls.at(-1)![0];
@@ -48,7 +48,7 @@ beforeEach(() => {
 });
 afterEach(() => vi.useRealTimers());
 
-describe('typeIntoTask', () => {
+describe('typeIntoTerminal', () => {
   it('types one line as it is', async () => {
     expect(await typed('#12 ')).toBe('#12 ');
   });
@@ -70,7 +70,7 @@ describe('typeIntoTask', () => {
 
   it('types nothing into a session waiting on an answer, where a key could answer it', async () => {
     useRuntime.setState({ taskActivity: { t1: { state: 'waiting', detail: 'Approve Bash' } } });
-    const done = typeIntoTask('t1', '#2 ');
+    const done = typeIntoTerminal('t1', '#2 ');
     await vi.runAllTimersAsync();
     expect(await done).toBe(false);
     expect(h.writeInput).not.toHaveBeenCalled();
@@ -79,7 +79,7 @@ describe('typeIntoTask', () => {
 
   it('types it anyway from the toast, as the waiting may be over unnoticed', async () => {
     useRuntime.setState({ taskActivity: { t1: { state: 'waiting', detail: 'Approve Bash' } } });
-    const done = typeIntoTask('t1', 'one\ntwo\x07');
+    const done = typeIntoTerminal('t1', 'one\ntwo\x07');
     await vi.runAllTimersAsync();
     expect(await done).toBe(false);
     const [, { action }] = h.info.mock.calls.at(-1)! as [string, { action: ToastAction }];

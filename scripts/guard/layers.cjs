@@ -44,17 +44,9 @@ const files = (dir, names) => names.map((n) => dir + n);
 const FEATURE_TIERS = [
   // "Open in IDE": what any feature that names a folder or a file offers.
   ['ide'],
-  [
-    'terminal',
-    'conversation',
-    'files',
-    'memory',
-    'usage',
-    'claudeUpdate',
-    'appUpdate',
-    'control',
-    'ports',
-  ],
+  ['terminal', 'files', 'memory', 'usage', 'claudeUpdate', 'appUpdate', 'control', 'ports'],
+  // A task's session in place of its terminal, which it falls to where that shows instead.
+  ['conversation'],
   // Each shows what a leaf holds: the agent's files and memory, health beside usage.
   ['agent', 'systemHealth'],
   ['editor'],

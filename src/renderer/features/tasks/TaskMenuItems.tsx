@@ -26,7 +26,7 @@ import { showTaskMemory } from '@renderer/features/memory';
 import { applySessionSetting } from './applySessionSetting';
 import { useBypassAvailability } from './resources';
 import { canRestartSession, restartSession } from './restartSession';
-import { sessionRegistry } from '@renderer/features/terminal/browser';
+import { focus } from '@renderer/state/keyboard';
 
 /** What the favourite toggle says. */
 const favoriteLabel = (favorite: boolean) =>
@@ -56,11 +56,8 @@ export function useTaskMenuFocus(): TaskMenuFocus {
       onCloseAutoFocus: (e: Event) => {
         if (!toTerminal.current) return;
         toTerminal.current = false;
-        const id = useProjects.getState().activeTaskId;
-        const session = id ? sessionRegistry.get(id) : undefined;
-        if (!session) return;
-        e.preventDefault();
-        session.focus();
+        // Kept from the trigger only where the prompt took it.
+        if (focus.to('agent')) e.preventDefault();
       },
     }),
     [],

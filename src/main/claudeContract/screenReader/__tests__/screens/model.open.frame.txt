@@ -92,6 +92,7 @@
       "Select with numbers [1-5]. Then Enter to submit or Escape to cancel:",
       "◐ Medium effort (default) ←/→ to adjust",
       "s to use this session only · esc to cancel"
-    ]
+    ],
+    "cursor": 7
   }
 }

@@ -123,6 +123,7 @@
       "/keybindings to customize",
       "For more help: https://code.claude.com/docs/en/overview",
       "←/→ to switch · esc to close"
-    ]
+    ],
+    "cursor": 0
   }
 }

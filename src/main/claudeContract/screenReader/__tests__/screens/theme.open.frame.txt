@@ -144,6 +144,7 @@
       " 3   }",
       " Syntax theme: Monokai Extended (ctrl+t to disable)",
       "esc to cancel"
-    ]
+    ],
+    "cursor": 10
   }
 }

@@ -8,6 +8,7 @@
 export const CHANNELS = {
   'agent:scratchpadChanged': 1,
   'conversation:changed': 1,
+  'conversation:dock': 1,
   'app:focusTask': 1,
   'app:openPr': 1,
   'app:orchestratorAccessRequest': 1,

@@ -26,6 +26,7 @@ const send = ((channel: string, ...args: unknown[]) =>
 const STATIC_EVENTS = [
   'agent:scratchpadChanged',
   'conversation:changed',
+  'conversation:dock',
   'app:focusTask',
   'app:openPr',
   'app:orchestratorAccessRequest',

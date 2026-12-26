@@ -37,7 +37,7 @@ vi.mock('@renderer/platform/sounds', () => ({
   playPeonSound: vi.fn(),
   playNotificationSound: vi.fn(),
 }));
-vi.mock('@renderer/features/terminal/browser', () => ({ typeIntoTask: vi.fn() }));
+vi.mock('@renderer/features/conversation/browser', () => ({ typeIntoTask: vi.fn() }));
 // Only the IPC-backed edges are doubled: the review-notice rule is the real one.
 vi.mock('@renderer/features/review', async (actual) => ({
   ...(await actual<typeof import('@renderer/features/review')>()),

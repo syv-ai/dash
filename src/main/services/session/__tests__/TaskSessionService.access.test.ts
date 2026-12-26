@@ -46,6 +46,7 @@ vi.mock('@main/db/DatabaseService', () => ({
     getPendingPrompt: () => null,
     sharesTranscriptDir: () => false,
     setTaskSettingsGeneration: (id: string, generation: number) => generations.set(id, generation),
+    getTaskSettingsGeneration: (id: string) => generations.get(id) ?? 0,
     getTaskSessions: () => [],
     getTasksWithSessions: () => [],
   },
@@ -80,7 +81,9 @@ const settingsWrites = vi.hoisted(() => [] as unknown[]);
 vi.mock('../taskSettings', () => {
   const taskSettingsPath = (id: string) => `/u/task-settings/${id}.json`;
   return {
-    TASK_SETTINGS_GENERATION: 1,
+    settingsGeneration: (asConversation: boolean) => (asConversation ? -1 : 1),
+    isCurrentGeneration: (generation: number, asConversation: boolean) =>
+      (asConversation ? -generation : generation) >= 1,
     taskSettingsPath,
     writeTaskSettings: (id: string, settings: unknown) => {
       settingsWrites.push(settings);
@@ -141,7 +144,11 @@ describe('session access port', () => {
   it("start asks the port for the session's access", async () => {
     const service = load();
     const sessionAccess = vi.fn(() => access);
-    service.connect({ sessionAccess, taskListChanged: noListChanges });
+    service.connect({
+      sessionAccess,
+      taskListChanged: noListChanges,
+      runInConversation: async () => {},
+    });
     await service.start('t1');
     expect(sessionAccess).toHaveBeenCalledWith({ id: 't1', dashAccess: true });
     expect(settingsWrites[0]).toMatchObject({
@@ -152,7 +159,11 @@ describe('session access port', () => {
 
   it("start syncs the task's skills with its Dash access", async () => {
     const service = load();
-    service.connect({ sessionAccess: () => access, taskListChanged: noListChanges });
+    service.connect({
+      sessionAccess: () => access,
+      taskListChanged: noListChanges,
+      runInConversation: async () => {},
+    });
     await service.start('t1');
     expect(syncTaskSkills).toHaveBeenCalledWith('/wt/fix-login', {
       dashAccess: true,
@@ -199,6 +210,7 @@ describe('the hooks on its Bash commands', () => {
     service.connect({
       sessionAccess: () => (dashAccess ? access : null),
       taskListChanged: noListChanges,
+      runInConversation: async () => {},
     });
     await service.start('t1');
     const { hooks } = settingsWrites[0] as {
@@ -277,7 +289,11 @@ describe("the orchestrator's session", () => {
 
   it('dispatches with its own appended system prompt and the skill that sees every project', async () => {
     const service = load();
-    service.connect({ sessionAccess: () => access, taskListChanged: noListChanges });
+    service.connect({
+      sessionAccess: () => access,
+      taskListChanged: noListChanges,
+      runInConversation: async () => {},
+    });
     await service.start(ORCHESTRATOR_TASK_ID);
     expect(sup.dispatch).toHaveBeenCalledWith(
       expect.objectContaining({

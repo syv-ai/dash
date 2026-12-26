@@ -123,6 +123,6 @@ describe("a kind's rules", () => {
     spawn('a', 'agent');
     spawn('b', 'shell');
     spawn('c', 'shell');
-    expect(ptys.counts()).toEqual({ agent: 1, shell: 2, service: 0, scaffold: 0 });
+    expect(ptys.counts()).toEqual({ agent: 1, bridge: 0, shell: 2, service: 0, scaffold: 0 });
   });
 });

@@ -1,0 +1,272 @@
+import { useRef, useState, type ReactNode } from 'react';
+import type { PanelAction } from '@shared/dock';
+import { hintedChords, isKeyed, takesNote, type Panel } from '@shared/panel';
+import { CheckboxField, OptionButton, StatusDot } from '@renderer/ui/components';
+import { useSettledKeys } from '@renderer/ui/hooks';
+import { Button, Textarea } from '@renderer/ui/primitives';
+import { actOn, useDocks } from './dockStore';
+import { HintButtons } from './HintButtons';
+import { focusDock, TAKES_KEYS } from './dockFocus';
+import { KeyArea } from './KeyArea';
+import { KeyedPanel } from './KeyedPanel';
+import { optionsOf, passagesOf, type OptionItem } from './panelBody';
+
+/** As many options as show in full beside any text, a permission prompt's among them. */
+const FEW_OPTIONS = 5;
+
+interface PanelProps {
+  panel: Panel;
+  /** An answer is on its way, or it would come too soon after the panel did. */
+  disabled: boolean;
+  act: (action: PanelAction) => void;
+}
+
+/** What Claude Code asks, or the panel a command opened, with its answers as controls. */
+export function PanelView({ taskId, rev, panel }: { taskId: string; rev: number; panel: Panel }) {
+  const [acting, setActing] = useState(false);
+  const settled = useSettledKeys();
+  const hasDraft = useDocks((s) => !!s.drafts[taskId]?.trim());
+  const section = useRef<HTMLElement>(null);
+  const act = (action: PanelAction) => {
+    // The browser drops the focus of a button that is disabled, telling nobody.
+    if (section.current?.contains(document.activeElement)) focusDock(section.current);
+    setActing(true);
+    void actOn(taskId, rev, action).then(() => setActing(false));
+  };
+  const props = { panel, act, disabled: acting || !settled };
+  return (
+    <section
+      ref={section}
+      aria-label="Claude Code asks"
+      className="scrollbar-thin-hover mx-4 mb-4 flex min-h-0 flex-col gap-3 overflow-y-auto rounded-xl border border-line bg-raised px-4 py-3"
+    >
+      <header className="flex items-center gap-2">
+        <StatusDot state="needs" />
+        <h3 className="type-heading min-w-0 flex-1 wrap-anywhere">{panel.title}</h3>
+        {panel.from && <span className="type-caption shrink-0">from {panel.from}</span>}
+      </header>
+      {panel.tabs.length > 0 && !isKeyed(panel) && (
+        <p className="type-caption">
+          {panel.tabs.map(({ name, selected }) => (selected ? `[${name}]` : name)).join('  ')}
+        </p>
+      )}
+      {isKeyed(panel) ? (
+        // Its keys go one after another: none waits for the last to be drawn.
+        <KeyedPanel
+          panel={panel}
+          disabled={!settled}
+          act={(action) => void actOn(taskId, rev, action)}
+        />
+      ) : (
+        <>
+          <PanelText panel={panel} />
+          <Answers {...props} />
+        </>
+      )}
+      {hasDraft && <p className="type-caption">Your unsent message is kept.</p>}
+    </section>
+  );
+}
+
+function PanelText({ panel }: { panel: Panel }) {
+  const passages = passagesOf(panel);
+  if (!passages.length) return null;
+  return (
+    <div className="scrollbar-thin-hover flex min-h-0 flex-col gap-2 overflow-y-auto select-text">
+      {passages.map(({ quoted, text }, i) =>
+        quoted ? (
+          <pre
+            key={i}
+            className="rounded-lg bg-ground px-3 py-2 font-mono text-sm whitespace-pre-wrap text-ink-2 wrap-anywhere"
+          >
+            {text}
+          </pre>
+        ) : (
+          <p key={i} className="type-body whitespace-pre-wrap wrap-anywhere">
+            {text}
+          </p>
+        ),
+      )}
+    </div>
+  );
+}
+
+function Answers(props: PanelProps) {
+  const { input } = props.panel;
+  if (input.kind === 'text') return <TextAnswer {...props} initial={input.value} />;
+  if (input.kind === 'number' && input.several) return <SeveralOptions {...props} />;
+  return <OneOption {...props} />;
+}
+
+function OneOption({ panel, disabled, act }: PanelProps) {
+  const [note, setNote] = useState('');
+  const options = optionsOf(panel);
+  const pick = (key: string) => act({ do: 'pick', keys: [key], note: note.trim() || undefined });
+  const onKey = (pressed: string) => {
+    const option = options.find(({ key, disabled: off }) => key === pressed && !off);
+    if (option && !disabled) pick(option.key);
+    return !!option;
+  };
+  return (
+    <KeyArea
+      long={options.length > FEW_OPTIONS}
+      onKey={onKey}
+      onEscape={() => !disabled && act({ do: 'cancel' })}
+    >
+      {/* Room at its edges for a focused option's ring, which scrolling would cut off. */}
+      <div
+        {...TAKES_KEYS}
+        className="scrollbar-thin-hover -m-1 flex min-h-0 flex-col gap-1 overflow-y-auto p-1"
+      >
+        {options.map((option) => (
+          <OptionButton
+            key={option.key}
+            shortcut={option.key}
+            disabled={disabled || option.disabled}
+            onClick={() => pick(option.key)}
+          >
+            <OptionText option={option} />
+          </OptionButton>
+        ))}
+      </div>
+      {takesNote(panel) && (
+        <Textarea
+          autoGrow={{ minRows: 1, maxRows: 6 }}
+          aria-label="Note to go with the answer"
+          placeholder="A note to go with your answer (optional)"
+          value={note}
+          onChange={(e) => setNote(e.target.value)}
+        />
+      )}
+      <HintButtons
+        hints={hintedChords(panel).filter(({ chord, action }) => !hasControl(chord, action))}
+        disabled={disabled}
+        press={(chord) => act({ do: 'press', chord })}
+      />
+      <Footer>
+        <CancelButton disabled={disabled} act={act}>
+          {panel.hints.some(({ action }) => action === 'save and close') ? 'Close' : 'Cancel'}
+        </CancelButton>
+      </Footer>
+    </KeyArea>
+  );
+}
+
+/** Whether a hinted key has a control of its own here: Cancel, the note, the options, which submit as they are picked. */
+const hasControl = (chord: string, action: string) =>
+  chord === 'esc' || chord === 'enter' || action === 'amend';
+
+function OptionText({ option: { label, description, selected } }: { option: OptionItem }) {
+  return (
+    <>
+      {label}
+      {selected && ' (current)'}
+      {description && <span className="type-caption block">{description}</span>}
+    </>
+  );
+}
+
+function SeveralOptions({ panel, disabled, act }: PanelProps) {
+  const [picked, setPicked] = useState<string[]>([]);
+  const options = optionsOf(panel);
+  const toggle = (key: string) => {
+    if (disabled) return;
+    setPicked(picked.includes(key) ? picked.filter((k) => k !== key) : [...picked, key]);
+  };
+  const submit = () => {
+    if (disabled || !picked.length) return;
+    // In the panel's order, whichever order they were ticked in.
+    act({ do: 'pick', keys: options.map(({ key }) => key).filter((key) => picked.includes(key)) });
+  };
+  const onKey = (pressed: string) => {
+    if (pressed === 'Enter') submit();
+    const option = options.find(({ key, disabled: off }) => key === pressed && !off);
+    if (option) toggle(option.key);
+    return !!option || pressed === 'Enter';
+  };
+  return (
+    <KeyArea
+      long={options.length > FEW_OPTIONS}
+      onKey={onKey}
+      onEscape={() => !disabled && act({ do: 'cancel' })}
+    >
+      <div
+        {...TAKES_KEYS}
+        className="scrollbar-thin-hover -m-1 flex min-h-0 flex-col gap-2 overflow-y-auto p-1"
+      >
+        {options.map((option) => (
+          <CheckboxField
+            key={option.key}
+            checked={picked.includes(option.key)}
+            disabled={option.disabled}
+            onCheckedChange={() => toggle(option.key)}
+            label={<OptionText option={option} />}
+          />
+        ))}
+      </div>
+      <Footer>
+        <CancelButton disabled={disabled} act={act} />
+        <Button size="sm" disabled={disabled || !picked.length} onClick={submit}>
+          Submit
+        </Button>
+      </Footer>
+    </KeyArea>
+  );
+}
+
+function TextAnswer({ disabled, act, initial }: PanelProps & { initial: string }) {
+  const [text, setText] = useState(initial);
+  const submit = () => {
+    if (!disabled && text.trim()) act({ do: 'enter', text });
+  };
+  return (
+    <>
+      <Textarea
+        {...TAKES_KEYS}
+        autoGrow={{ minRows: 2, maxRows: 10 }}
+        aria-label="Your answer"
+        value={text}
+        onChange={(e) => setText(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.nativeEvent.isComposing) return;
+          if (e.key === 'Escape' && !disabled) act({ do: 'cancel' });
+          else if (e.key === 'Enter' && !e.shiftKey) submit();
+          else return;
+          e.preventDefault();
+        }}
+      />
+      <Footer>
+        <CancelButton disabled={disabled} act={act}>
+          Back
+        </CancelButton>
+        <Button size="sm" disabled={disabled || !text.trim()} onClick={submit}>
+          Submit
+        </Button>
+      </Footer>
+    </>
+  );
+}
+
+function Footer({ children }: { children: ReactNode }) {
+  return (
+    <div
+      className="flex shrink-0 justify-end gap-2"
+      // Enter on one of its buttons presses that, not what Enter does on the answers.
+      onKeyDown={(e) => e.key === 'Enter' && e.stopPropagation()}
+    >
+      {children}
+    </div>
+  );
+}
+
+function CancelButton({
+  disabled,
+  act,
+  children = 'Cancel',
+}: Pick<PanelProps, 'disabled' | 'act'> & { children?: ReactNode }) {
+  return (
+    <Button variant="ghost" size="sm" disabled={disabled} onClick={() => act({ do: 'cancel' })}>
+      {children}
+    </Button>
+  );
+}

@@ -73,6 +73,7 @@ vi.mock('@main/db/DatabaseService', () => ({
       [...tasks.values()].filter((t) => t.jobId).map((t) => ({ ...t, shelved: false })),
     sharesTranscriptDir: () => folder.shared,
     setTaskSettingsGeneration: (id: string, generation: number) => generations.set(id, generation),
+    getTaskSettingsGeneration: (id: string) => generations.get(id) ?? 0,
     getTaskSessions: () => own.sessions.map((sessionId) => ({ sessionId, transcriptPath: null })),
   },
 }));
@@ -97,7 +98,9 @@ vi.mock('@main/services/claude/taskHooks', () => ({
   }),
 }));
 vi.mock('../taskSettings', () => ({
-  TASK_SETTINGS_GENERATION: 1,
+  settingsGeneration: (asConversation: boolean) => (asConversation ? -1 : 1),
+  isCurrentGeneration: (generation: number, asConversation: boolean) =>
+    (asConversation ? -generation : generation) >= 1,
   writeTaskSettings: (id: string) => `/u/task-settings/${id}.json`,
 }));
 // Real file work, which a flush of fake timers doesn't wait for (scratchRestart.test.ts covers it).
@@ -174,7 +177,11 @@ import { activityMonitor } from '../ActivityMonitor';
 import { remoteControlService } from '../RemoteControlService';
 import { contextUsageService } from '@main/services/claude';
 
-const PORTS = { sessionAccess: () => null, taskListChanged: () => {} };
+const PORTS = {
+  sessionAccess: () => null,
+  taskListChanged: () => {},
+  runInConversation: async () => {},
+};
 const loadPty = () =>
   ({ spawn: (...a: unknown[]) => ptySpawn(...(a as [never, never, never])) }) as never;
 let ptys: PtyRegistry;
@@ -323,7 +330,7 @@ describe('sendRemoteControl', () => {
   it('types /rc and submits it 100 ms later', async () => {
     await service.attach({ id: 't1', cols: 80, rows: 24 });
     const pane = procs()[0]!;
-    service.enableRemoteControl('t1');
+    void service.enableRemoteControl('t1');
     expect(pane.write.mock.calls).toEqual([['/rc']]);
     await vi.advanceTimersByTimeAsync(100);
     expect(pane.write.mock.calls).toEqual([['/rc'], ['\r']]);
@@ -335,7 +342,7 @@ describe('sendRemoteControl', () => {
     await service.attach({ id: 't1', cols: 80, rows: 24 });
     remoteControl.choice = null;
     const pane = procs().at(-1)!;
-    service.enableRemoteControl('t1');
+    void service.enableRemoteControl('t1');
     await vi.advanceTimersByTimeAsync(100);
     expect(pane.write).not.toHaveBeenCalled();
   });
@@ -351,7 +358,7 @@ describe('remote control while the session asks something', () => {
     await service.attach({ id: 't1', cols: 80, rows: 24 });
     activityMonitor.register('t1', 1);
     activityMonitor.applySupervisor('t1', { state: 'waiting' }, 15_000);
-    expect(turn).toThrow(/Answer what Claude asks/);
+    await expect(turn()).rejects.toThrow(/Answer what Claude asks/);
     await vi.advanceTimersByTimeAsync(100);
     expect(procs()[0]!.write).not.toHaveBeenCalled();
     linkOf.mockRestore();

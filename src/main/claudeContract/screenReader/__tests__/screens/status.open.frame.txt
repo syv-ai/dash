@@ -142,6 +142,7 @@
       "warning: Running native installation but config install method is 'not set'",
       "Run `claude install` to update configuration",
       "←/→ to switch · esc to close"
-    ]
+    ],
+    "cursor": 0
   }
 }

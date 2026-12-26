@@ -47,8 +47,8 @@ export function ClaudeTab() {
 
       <FormSection title="Conversation">
         <SwitchField
-          label="Show the conversation beside the terminal"
-          hint="An early look at Claude Code in Dash's own interface: what was said and done, to read. You still type in the terminal."
+          label="Show sessions as conversations"
+          hint="An early look at Claude Code in Dash's own interface, in place of its terminal. A running session changes over between turns. Needs Claude Code 2.1.348 or later."
           checked={showConversation}
           onCheckedChange={setShowConversation}
         />

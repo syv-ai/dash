@@ -1,0 +1,308 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { Dock } from '@shared/dock';
+import type { Panel } from '@shared/panel';
+import { SessionDock, type DockSession } from '../SessionDock';
+import { FakeSession, NAME } from './helpers/fakeSession';
+
+let session: FakeSession;
+let outcome: Awaited<ReturnType<DockSession['open']>>;
+let hooks: Parameters<DockSession['open']>[0];
+let docks: Dock[];
+let dock: SessionDock;
+
+const onUnread = vi.fn((_panel: Panel) => {});
+const opened = vi.fn();
+const closed = vi.fn();
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  opened.mockReset();
+  closed.mockReset();
+  session = new FakeSession();
+  outcome = 'attached';
+  docks = [];
+  onUnread.mockReset();
+  dock = new SessionDock(
+    {
+      open: async (given) => {
+        opened();
+        hooks = given;
+        return outcome;
+      },
+      close: closed,
+      screen: async () => session.screen(),
+      write: (keys) => {
+        session.write(keys);
+        hooks.onOutput();
+      },
+      name: () => NAME,
+    },
+    (next) => docks.push(next),
+    onUnread,
+  );
+});
+
+afterEach(() => {
+  dock.close();
+  vi.useRealTimers();
+});
+
+/** The session draws, and stands still after. */
+async function draws(change: () => void = () => {}): Promise<void> {
+  change();
+  hooks.onOutput();
+  await vi.advanceTimersByTimeAsync(2_000);
+}
+
+/** An input's end, its waits run through. */
+async function done(input: Promise<void>): Promise<unknown> {
+  const end = input.then(
+    () => 'done',
+    (err: unknown) => (err as { reason?: unknown }).reason ?? err,
+  );
+  await vi.advanceTimersByTimeAsync(30_000);
+  return end;
+}
+
+const kinds = () => docks.map(({ kind }) => kind);
+const openPanel = () => {
+  if (dock.state.kind !== 'panel') throw new Error(`The dock shows ${dock.state.kind}`);
+  return dock.state;
+};
+
+describe('attaching', () => {
+  it('shows the message box once the session has drawn', async () => {
+    await dock.open();
+    await draws();
+    expect(dock.state).toMatchObject({ kind: 'compose', busy: false, mode: 'manual mode' });
+  });
+
+  it('is one attach, however often it is asked for meanwhile', async () => {
+    await Promise.all([dock.open(), dock.open()]);
+    expect(opened).toHaveBeenCalledTimes(1);
+  });
+
+  it('is attached again when a restart takes its client as it attaches', async () => {
+    opened.mockImplementationOnce(() => dock.reopen());
+    await dock.open();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(opened).toHaveBeenCalledTimes(2);
+    dock.reopen();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(opened).toHaveBeenCalledTimes(3);
+  });
+
+  it('waits to switch without a word in between, however often it is tried', async () => {
+    outcome = 'switching';
+    await dock.open();
+    await dock.open();
+    await dock.open();
+    expect(kinds()).toEqual(['switching']);
+    outcome = 'attached';
+    await dock.open();
+    expect(dock.state.kind).toBe('starting');
+  });
+
+  it('says why when it failed, and starts over when asked', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    opened.mockImplementationOnce(() => {
+      throw new Error('no such job');
+    });
+    await dock.open();
+    expect(dock.state).toEqual({ kind: 'detached', problem: 'no such job' });
+    await dock.open();
+    await draws();
+    expect(dock.state.kind).toBe('compose');
+  });
+
+  it('is detached once its client exits', async () => {
+    await dock.open();
+    await draws();
+    hooks.onExit();
+    expect(dock.state).toEqual({ kind: 'detached', problem: null });
+  });
+
+  it('is on its way, not detached, when its own start took the last client away', async () => {
+    await dock.open();
+    await draws();
+    // As the attach itself does, before anything else.
+    opened.mockImplementationOnce(() => dock.lost());
+    await dock.open();
+    expect(dock.state.kind).toBe('starting');
+    dock.lost();
+    expect(dock.state.kind).toBe('detached');
+  });
+
+  it("does not show a restarted session's old screen, in the terminal's own look", async () => {
+    await dock.open();
+    const old = { lines: ['⏺ Hi.', '─'.repeat(40), '❯ '], cursor: { x: 2, y: 2 } };
+    const screen = vi.spyOn(session, 'screen').mockReturnValue(old);
+    await draws();
+    await draws();
+    expect(dock.state.kind).toBe('starting');
+    screen.mockRestore();
+    await draws();
+    expect(dock.state.kind).toBe('compose');
+  });
+
+  it('publishes nothing once closed, and lets its session go', async () => {
+    await dock.open();
+    await draws();
+    const before = docks.length;
+    dock.close();
+    expect(hooks.isWanted()).toBe(false);
+    await draws(() => session.open());
+    expect(docks).toHaveLength(before);
+    expect(closed).toHaveBeenCalled();
+  });
+});
+
+describe('what it shows', () => {
+  beforeEach(async () => {
+    await dock.open();
+    await draws();
+  });
+
+  it('is read while output never pauses', async () => {
+    session.busy = true;
+    for (let i = 0; i < 15; i++) {
+      hooks.onOutput();
+      await vi.advanceTimersByTimeAsync(100);
+    }
+    expect(dock.state).toMatchObject({ kind: 'compose', busy: true });
+  });
+
+  it('names each prompt anew, and a list the same as its rows change', async () => {
+    await draws(() => session.open());
+    const { rev } = openPanel();
+    await draws(() => (session.prompt = null));
+    await draws(() => session.open());
+    const again = openPanel().rev;
+    expect(again).not.toBe(rev);
+    await draws(() => {
+      session.prompt = null;
+      session.list = 0;
+    });
+    const list = openPanel().rev;
+    expect(list).not.toBe(again);
+    await draws(() => (session.list = 1));
+    expect(openPanel().rev).toBe(list);
+  });
+
+  it("gives back a long paste's own words, which Claude Code shows as a placeholder", async () => {
+    expect(await done(dock.send('line\n'.repeat(30)))).toBe('done');
+    await draws(() => (session.draft = '[Pasted text #1 +30 lines]'));
+    expect(dock.state).toMatchObject({ draft: '' }); // Nothing was interrupted: not the person's.
+    expect(await done(dock.interrupt())).toBe('done');
+    expect(dock.state).toMatchObject({ kind: 'compose', draft: 'line\n'.repeat(30) });
+  });
+
+  it('gives back a queued message and a long paste, each in its own words', async () => {
+    const paste = 'line\n'.repeat(30);
+    expect(await done(dock.send(paste))).toBe('done');
+    expect(await done(dock.send('and a short one'))).toBe('done');
+    expect(await done(dock.interrupt())).toBe('done');
+    await draws(() => (session.draft = '[Pasted text #1 +30 lines]\nand a short one'));
+    expect(dock.state).toMatchObject({ draft: `${paste}\nand a short one` });
+  });
+
+  it('says the box is empty once what was given back was sent', async () => {
+    expect(await done(dock.interrupt())).toBe('done');
+    await draws(() => (session.draft = 'fix it'));
+    expect(await done(dock.send('fix it'))).toBe('done');
+    expect(dock.state).toMatchObject({ kind: 'compose', draft: '' });
+  });
+
+  it('names a prompt anew that reads as the one just answered', async () => {
+    await draws(() => session.open());
+    const { rev } = openPanel();
+    session.following = 1;
+    const both = [1, 2].map(() => dock.act(rev, { do: 'pick', keys: ['1'] }));
+    expect(await Promise.all(both.map(done))).toEqual(['done', 'STALE']);
+    expect(session.answered).toHaveLength(1);
+    expect(openPanel().rev).not.toBe(rev);
+  });
+
+  it('holds a screen it cannot read until that has stood, then reports it once', async () => {
+    const unknown = { lines: ['claude: hi', ` ${NAME}`, 'Something new'], cursor: { x: 0, y: 2 } };
+    vi.spyOn(session, 'screen').mockReturnValue(unknown);
+    hooks.onOutput();
+    await vi.advanceTimersByTimeAsync(500);
+    expect(dock.state.kind).toBe('compose');
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(openPanel().panel).toMatchObject({ fidelity: 'plain' });
+    expect(openPanel().panel.raw).toContain('Something new');
+    await draws();
+    expect(onUnread).toHaveBeenCalledTimes(1);
+  });
+});
+
+it('attaches again, once, for a prompt its editor left half drawn', async () => {
+  await dock.open();
+  await draws();
+  const left = [' ', 'ctrl+g to edit in Editor · done: plan saved · esc to cancel', ` ${NAME}`];
+  const screen = vi.spyOn(session, 'screen');
+  screen.mockReturnValue({ lines: left, cursor: { x: 0, y: 2 } });
+  await draws();
+  expect(opened).toHaveBeenCalledTimes(2);
+  await draws();
+  expect(opened).toHaveBeenCalledTimes(2);
+  screen.mockRestore();
+  await draws(() => session.open());
+  expect(openPanel().panel.items).not.toEqual([]);
+});
+
+describe('input', () => {
+  beforeEach(async () => {
+    await dock.open();
+    await draws();
+  });
+
+  it('goes in one at a time, and shows only what it left', async () => {
+    const before = docks.length;
+    const both = Promise.all([dock.send('one'), dock.send('two')]).then(() => {});
+    expect(await done(both)).toBe('done');
+    expect(session.sent).toEqual(['one', 'two']);
+    expect(docks).toHaveLength(before);
+  });
+
+  it('goes on after one that was refused', async () => {
+    await draws(() => session.open());
+    const refused = dock.send('over a prompt');
+    const { rev } = openPanel();
+    const answered = dock.act(rev, { do: 'pick', keys: ['1'] });
+    expect(await done(refused)).toBe('PROMPT_OPEN');
+    expect(await done(answered)).toBe('done');
+    expect(session.answered).toEqual([{ typed: '1', note: null }]);
+  });
+
+  it('answers only the prompt it was meant for, with an option that has', async () => {
+    await draws(() => session.open());
+    const { rev } = openPanel();
+    expect(await done(dock.act(rev - 1, { do: 'pick', keys: ['1'] }))).toBe('STALE');
+    expect(await done(dock.act(rev, { do: 'pick', keys: ['7'] }))).toBe('STALE');
+    expect(session.answered).toEqual([]);
+  });
+
+  it("puts a note's lines on the one line it has", async () => {
+    await draws(() => session.open());
+    const { rev } = openPanel();
+    const note = 'not that\n\n  but this';
+    expect(await done(dock.act(rev, { do: 'pick', keys: ['1'], note }))).toBe('done');
+    expect(session.answered).toEqual([{ typed: '1', note: 'not that but this' }]);
+  });
+
+  it('closes a prompt, and works a list by its keys', async () => {
+    await draws(() => session.open());
+    expect(await done(dock.act(openPanel().rev, { do: 'cancel' }))).toBe('done');
+    expect(dock.state.kind).toBe('compose');
+    await draws(() => (session.list = 0));
+    const { rev } = openPanel();
+    expect(await done(dock.act(rev, { do: 'press', chord: '↓' }))).toBe('done');
+    expect(session.list).toBe(1);
+    expect(await done(dock.act(rev, { do: 'press', chord: 'hyper+q' }))).toBe('NOT_TAKEN');
+    expect(await done(dock.act(rev, { do: 'cancel' }))).toBe('done');
+    expect(session.list).toBeNull();
+  });
+});

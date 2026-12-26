@@ -42,7 +42,7 @@ export interface SettingsState {
   showUsageInline: boolean;
   /** Pace beside the limits in the task sidebar's usage row; opt-in. */
   showPace: boolean;
-  /** The session's conversation beside its terminal; opt-in while it is read-only. */
+  /** A task's session as a conversation in place of its terminal; opt-in while it is new. */
   showConversation: boolean;
   /** The left sidebar's view: the project tree (the default) or the
    *  state-ordered task list. */

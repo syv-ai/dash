@@ -20,7 +20,7 @@ const SETTLE_MS = 500;
  * types it after all, since the waiting state can outlive a prompt already
  * answered.
  */
-export function typeIntoTask(taskId: string, text: string): Promise<boolean> {
+export function typeIntoTerminal(taskId: string, text: string): Promise<boolean> {
   return type(taskId, text, false);
 }
 

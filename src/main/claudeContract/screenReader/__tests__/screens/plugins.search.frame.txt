@@ -69,6 +69,7 @@
       "warning: Couldn't load marketplace 'anthropic-plugin-directory': Anthropic Directory is unavailable: it could not be reached; check your network connection. Showing available plugins.",
       "not checked: plugin-7, parity-market. About plugin-7",
       "↓ to navigate · esc to clear"
-    ]
+    ],
+    "cursor": 3
   }
 }

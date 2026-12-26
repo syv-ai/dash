@@ -3,7 +3,7 @@ import { selectTaskById, useProjects } from '@renderer/state/projects';
 import { caughtAs } from '@shared/caught';
 import type { PullRequestInfo } from '@shared/pr';
 import { ipc, toast } from '@renderer/platform';
-import { typeIntoTask } from '@renderer/features/terminal/browser';
+import { typeIntoTask } from '@renderer/features/conversation/browser';
 
 /** "Fix CI": main writes the failed checks to a file in the checkout; this types a prompt
  *  pointing at it into the task's session, unsent. */

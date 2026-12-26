@@ -1,17 +1,13 @@
 import type { CSSProperties, ReactNode } from 'react';
 import { FolderOpen } from 'lucide-react';
 import { TerminalPane, ClaudeCliGate } from '@renderer/features/terminal/views';
+import { showsConversation } from '@renderer/features/conversation';
 import { ConversationPane } from '@renderer/features/conversation/views';
 import { ProjectOverview } from '@renderer/features/projects/views';
 import { SidebarToggle, TaskHeader } from '@renderer/features/tasks/views';
-import {
-  EmptyState,
-  ResizableHandle,
-  ResizablePanel,
-  ResizablePanelGroup,
-} from '@renderer/ui/primitives';
+import { EmptyState } from '@renderer/ui/primitives';
 import { useShallow } from 'zustand/react/shallow';
-import { storage, useResource } from '@renderer/platform';
+import { useResource } from '@renderer/platform';
 import { openInIde } from '@renderer/features/ide';
 import {
   archiveTask,
@@ -36,7 +32,7 @@ import { useListFold } from '@renderer/features/editor';
 
 /**
  * The centre of the shell: a rounded sheet on the chrome, 8px clear of it,
- * holding the task's header and Claude terminal — or the project overview,
+ * holding the task's header and Claude's terminal, or its conversation — or the project overview,
  * or the empty state.
  */
 export function MainContent() {
@@ -55,7 +51,7 @@ export function MainContent() {
   // terminal sits flush (the default palette's is the well).
   const terminalTheme = useResolvedTerminalTheme();
   const terminalBg = terminalTheme.background || undefined;
-  const showConversation = useSettings((s) => s.showConversation);
+  const showConversation = useSettings((s) => !!activeTask && showsConversation(activeTask.id, s));
   const claudeCliInfo = useResource(claudeCli, 'cli').data;
 
   // Without a task header the strip still drags the window and holds the
@@ -89,17 +85,6 @@ export function MainContent() {
       </>
     );
   } else {
-    const terminal = (
-      <TerminalPane
-        key={activeTask.id}
-        id={activeTask.id}
-        cwd={activeTask.path}
-        terminalTheme={terminalTheme}
-        // A task comes back in the pane it was left in (the focus
-        // tracker): the attach mustn't take the keyboard first.
-        autoFocus={false}
-      />
-    );
     body = (
       <>
         <TaskHeader
@@ -123,23 +108,19 @@ export function MainContent() {
             // answered yet; the terminal mounts and pty:startDirect awaits it.
             <ClaudeCliGate info={claudeCliInfo} />
           ) : showConversation ? (
-            <ResizablePanelGroup autoSaveId="conversation-split" storage={storage.byName}>
-              <ResizablePanel id="conversation" minSize="25%" defaultSize="50%">
-                <div className="h-full border-r border-line bg-well">
-                  <ConversationPane
-                    key={activeTask.id}
-                    taskId={activeTask.id}
-                    cwd={activeTask.path}
-                  />
-                </div>
-              </ResizablePanel>
-              <ResizableHandle />
-              <ResizablePanel id="conversation-terminal" minSize="25%" defaultSize="50%">
-                {terminal}
-              </ResizablePanel>
-            </ResizablePanelGroup>
+            <div className="h-full bg-well">
+              <ConversationPane key={activeTask.id} taskId={activeTask.id} cwd={activeTask.path} />
+            </div>
           ) : (
-            terminal
+            <TerminalPane
+              key={activeTask.id}
+              id={activeTask.id}
+              cwd={activeTask.path}
+              terminalTheme={terminalTheme}
+              // A task comes back in the pane it was left in (the focus
+              // tracker): the attach mustn't take the keyboard first.
+              autoFocus={false}
+            />
           )}
         </div>
       </>

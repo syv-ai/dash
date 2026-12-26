@@ -2,8 +2,9 @@ import { readdirSync, readFileSync } from 'fs';
 import path from 'path';
 import { describe, expect, it } from 'vitest';
 import { NUMBER_PROMPT } from '../grammar';
-import { parseScreen } from '../parseScreen';
-import type { Panel, PanelItem, Screen } from '../types';
+import { isDrawn, parseScreen } from '../parseScreen';
+import type { Panel, PanelItem } from '@shared/panel';
+import type { Screen } from '../types';
 
 // The screens `pnpm parity` recorded from Claude Code, and what the parser makes
 // of each, side by side: a `.screen.txt` and its `.frame.txt` (JSON).
@@ -43,7 +44,7 @@ const MARKS = new Set(
 /** Every word in the frame but in `raw`, which holds the lines as they are. */
 function heldWords(panel: Panel): Set<string> {
   const held: string[] = [];
-  JSON.stringify({ ...panel, raw: undefined }, (_key, value: unknown) => {
+  JSON.stringify({ ...panel, raw: undefined, cursor: undefined }, (_key, value: unknown) => {
     if (typeof value === 'string' || typeof value === 'number') held.push(...words(String(value)));
     return value;
   });
@@ -214,4 +215,32 @@ describe('screens a run rarely leaves behind', () => {
     const frame = read(PROMPT.filter((line) => line !== '1. Yes'));
     expect(frame).toMatchObject({ panel: { fidelity: 'plain' } });
   });
+});
+
+it('what a session writes as it ends is no draft', () => {
+  const lines = [
+    'claude: hi',
+    'manual mode on',
+    ` ${SESSION}`,
+    '$',
+    '',
+    'Resume this session with:',
+    'claude --resume 0a1b2c3d',
+  ];
+  const frame = parseScreen({ lines, cursor: { x: 0, y: 6 } }, SESSION);
+  expect(frame.kind === 'compose' && frame.draft.trim()).toBe('');
+});
+
+it('a session is drawn once more than the attach itself shows', () => {
+  const attaching = ['', '  Attaching…', '[Screen Reader Mode: on, from settings]'];
+  const drawn = (lines: string[]) => isDrawn({ lines, cursor: { x: 0, y: 0 } }, SESSION);
+  expect(drawn([])).toBe(false);
+  expect(drawn(attaching)).toBe(false);
+  expect(drawn([...attaching, '^[[I^[[O'])).toBe(false);
+  expect(drawn(['Starting background service…', 'Waking session 0a1b2c3d…'])).toBe(false);
+  expect(drawn([...attaching, '$'])).toBe(true);
+  // The look it had in the terminal, before it restarted; or a tool's output that holds one.
+  const old = ['⏺ Hi.', '─'.repeat(40), '❯ '];
+  expect(drawn(old)).toBe(false);
+  expect(drawn([...old, 'manual mode on', ` ${SESSION}`, '$'])).toBe(true);
 });

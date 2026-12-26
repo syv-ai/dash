@@ -1,13 +1,20 @@
-// A session's conversation beside its terminal: read from the transcript file,
-// which the check writes as Claude Code would (the stub writes none). It opens at
-// its end, follows what is added there, and an earlier stretch comes in above the
-// lines being read without moving them. Leaves the setting off, as it was.
+// A session's conversation in place of its terminal: read from the transcript
+// file, which the check writes as Claude Code would (the stub writes none). It
+// opens at its end, follows what is added there, and an earlier stretch comes in
+// above the lines being read without moving them. Then its dock, on the stub's
+// conversationSession.mjs: a message goes out and leaves the box, what Claude Code
+// asks shows in its place and is answered there, and a list is worked by its keys.
+// Leaves the setting off, as it was.
 
+import { execFileSync } from 'node:child_process';
 import { appendFileSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
+import { CONVERSATION_FLAG } from '../instance/fixture.mjs';
 import { select } from './nav.mjs';
 
 const MESSAGES = 150;
+/** An attach, or a restart of the session before it. */
+const ATTACH_MS = 15_000;
 /** Long enough that the whole file is more than Dash reads at once. */
 const FILLER = 'lorem ipsum '.repeat(600);
 
@@ -45,6 +52,81 @@ const shown = ({ until }, wanted) =>
     return { atEnd: pane.scrollHeight - pane.scrollTop - pane.clientHeight < 2 };
   }, wanted);
 
+/** Write a message in the box and press Enter there, as a person does. */
+async function say({ within, send }, text) {
+  const ready = await within(ATTACH_MS, () => {
+    const box = document.querySelector(
+      '[data-pane=agent] textarea[aria-label="Message to Claude"]',
+    );
+    box?.focus();
+    return !!box;
+  });
+  if (!ready) return false;
+  await send('Input.insertText', { text });
+  const enter = { key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13 };
+  await send('Input.dispatchKeyEvent', { type: 'keyDown', text: '\r', ...enter });
+  await send('Input.dispatchKeyEvent', { type: 'keyUp', ...enter });
+  return true;
+}
+
+/** Press the dock's button that says `label`, once it can be. */
+const pressInDock = ({ within }, label) =>
+  within(
+    ATTACH_MS,
+    (want) => {
+      const buttons = [...document.querySelectorAll('[aria-label="Claude Code asks"] button')];
+      // Its answers wait a moment before they can be picked, and keep focus meanwhile.
+      const isOff = (b) => b.disabled || b.ariaDisabled === 'true';
+      const button = buttons.find((b) => !isOff(b) && b.innerText.includes(want));
+      button?.click();
+      return !!button;
+    },
+    label,
+  );
+
+const boxIsEmpty = ({ within }) =>
+  within(ATTACH_MS, () => {
+    const box = document.querySelector('textarea[aria-label="Message to Claude"]');
+    return !!box && box.value === '';
+  });
+
+const dockWords = () =>
+  JSON.stringify(document.querySelector('[data-pane=agent]')?.innerText.slice(-400));
+
+async function dockChecks(ctx) {
+  const { inPage, within, check } = ctx;
+  if (!check(await say(ctx, 'hello there'), 'the message box stands under the conversation')) {
+    return;
+  }
+  check(await boxIsEmpty(ctx), 'a message sent leaves the box');
+
+  await say(ctx, 'please run the tests');
+  const asked = await within(ATTACH_MS, () => {
+    const panel = document.querySelector('[aria-label="Claude Code asks"]');
+    return !!panel && panel.innerText.includes('npm test');
+  });
+  check(asked, 'what Claude Code asks shows in place of the box');
+  check(await pressInDock(ctx, 'Yes'), 'its answer can be pressed');
+  const back = await boxIsEmpty(ctx);
+  const left = back ? '' : await inPage(dockWords);
+  check(back, `once answered the box is back${left && ` (it shows ${left})`}`);
+
+  await say(ctx, '/list');
+  const marked = () =>
+    document.querySelector('[aria-label="What Claude Code shows"] .bg-select')?.innerText.trim();
+  await within(ATTACH_MS, () => !!document.querySelector('[aria-label="What Claude Code shows"]'));
+  const first = await inPage(marked);
+  await pressInDock(ctx, '↓');
+  const moved = await within(ATTACH_MS, () =>
+    document
+      .querySelector('[aria-label="What Claude Code shows"] .bg-select')
+      ?.innerText.includes('second'),
+  );
+  check(first === 'on: first' && moved, `a list is worked by its keys (from ${first})`);
+  await pressInDock(ctx, 'close');
+  check(await boxIsEmpty(ctx), 'closed, the box is back');
+}
+
 export async function conversationChecks(ctx, plan) {
   const { inPage, until, check } = ctx;
   if (!plan) {
@@ -53,11 +135,16 @@ export async function conversationChecks(ctx, plan) {
   }
   const [task] = plan.tasks;
   const slug = task.path.replace(/[^a-zA-Z0-9]/g, '-');
-  const file = join(plan.claudeConfig, 'projects', slug, `${task.sessionId}.jsonl`);
+  // Not the seeded session: an earlier check may have restarted the task on another job, listed after it.
+  const listed = JSON.parse(execFileSync(plan.claudeBin, ['agents'], { encoding: 'utf8' }));
+  const { sessionId } = listed.findLast(({ cwd }) => cwd === task.path);
+  const file = join(plan.claudeConfig, 'projects', slug, `${sessionId}.jsonl`);
   mkdirSync(dirname(file), { recursive: true });
   writeFileSync(file, Array.from({ length: MESSAGES }, (_, n) => message(n)).join(''));
   const show = (on) =>
     inPage((v) => window.__dashSmoke.useSettings.getState().setShowConversation(v), on);
+  const flag = join(dirname(plan.claudeBin), CONVERSATION_FLAG);
+  writeFileSync(flag, '');
   try {
     await select(ctx, `t:${task.id}`);
     await show(true);
@@ -97,9 +184,11 @@ export async function conversationChecks(ctx, plan) {
       kept?.grew && Math.abs(kept.moved) < 2,
       `an earlier stretch leaves the lines being read in place (${JSON.stringify(kept)})`,
     );
+    await dockChecks(ctx);
   } finally {
     await show(false);
     rmSync(file);
+    rmSync(flag);
   }
   const off = await until(
     () =>

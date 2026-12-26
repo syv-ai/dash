@@ -19,6 +19,10 @@ import {
   type Resource,
   type StoreModule,
 } from '@renderer/platform';
+import { takeDock } from './dockStore';
+
+/** How long a conversation left is kept attached. */
+const LINGER_MS = 60_000;
 
 /** @internal Test seam: the store's tests run without React; components read it through `useConversation`. */
 export const conversation: Resource<string, ConversationPage | null> = createResource({
@@ -66,6 +70,8 @@ export async function showEarlier(taskId: string): Promise<void> {
 
 const conversationWatch = createWatch<string>({
   key: (taskId) => taskId,
+  // A task gone back to soon has its dock at once.
+  lingerMs: LINGER_MS,
   start: async (taskId) => {
     await request('watch:hold', { kind: 'conversation', taskId });
     // What was written before main was watching.
@@ -95,5 +101,6 @@ export const conversationModule: StoreModule = {
   after: ['projects'],
   init({ add }) {
     add(bus.on('conversation:changed', ({ taskId }) => conversation.invalidate(taskId)));
+    add(bus.on('conversation:dock', ({ taskId, dock }) => takeDock(taskId, dock)));
   },
 };

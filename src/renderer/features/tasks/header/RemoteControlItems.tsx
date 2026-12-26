@@ -7,7 +7,7 @@ import type { TaskMenuFocus } from '../TaskMenuItems';
 /**
  * Remote control in the header's More menu: open its dialog, and turn it off
  * while it is on or wanted, but not while it connects. A live link is disconnected in Claude Code's own
- * panel, which opens in the terminal, so the keyboard goes there.
+ * panel, which opens in the session, so the keyboard goes there.
  */
 export function RemoteControlItems({
   taskId,
@@ -25,7 +25,7 @@ export function RemoteControlItems({
     request('pty:disableRemoteControl', { taskId }).then(
       ({ panel }) => {
         if (!panel) return;
-        toast.info('Choose Disconnect in the terminal', {
+        toast.info('Choose Disconnect in the session', {
           description: "Claude Code's Remote Control panel is open in the task's session.",
         });
       },

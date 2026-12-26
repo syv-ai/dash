@@ -1,5 +1,5 @@
 import { issuePromptContext, issueReference, type IssueRef } from '@shared/issues';
-import { typeIntoTask } from '@renderer/features/terminal/browser';
+import { typeIntoTask } from '@renderer/features/conversation/browser';
 import { request, toast } from '@renderer/platform';
 import { addingIssues, issueText, markAdding, useIssueRows } from './issueStore';
 

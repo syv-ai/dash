@@ -19,6 +19,7 @@ export { LIST_ROW_PX, ListRow, listRowParts } from './ListRow';
 export type { ListRowLookProps } from './ListRow';
 export { Markdown } from './Markdown';
 export { MovableSlot, useMovable } from './Movable';
+export { OptionButton } from './OptionButton';
 export { Overlay } from './Overlay';
 export { PersonLink } from './PersonLink';
 export { PickList } from './PickList';

@@ -54,6 +54,7 @@
       "2. Blue — Cool",
       "3. Other",
       "Select with numbers [1-3]. Then Enter to submit or Escape to cancel:"
-    ]
+    ],
+    "cursor": 5
   }
 }

@@ -1,6 +1,7 @@
 import type { ActivityInfo } from '../activity';
 import type { AutoUpdateStatus } from '../autoUpdate';
 import type { ClaudeBilling } from '../claudeBilling';
+import type { Dock } from '../dock';
 import type { ClaudeUpdateState } from '../claudeUpdate';
 import type { HeldTaskNotice } from '../types';
 import type { PortLivenessUpdate } from '../ports';
@@ -62,6 +63,8 @@ export interface MainEvents {
   'agent:scratchpadChanged': { taskId: string };
   /** A transcript of a watched task's sessions was written. */
   'conversation:changed': { taskId: string };
+  /** The foot of a watched task's conversation: the message box, or what its session asks. */
+  'conversation:dock': { taskId: string; dock: Dock };
 
   // Sessions and terminals
   'pty:activity': Record<string, ActivityInfo>;

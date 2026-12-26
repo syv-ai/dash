@@ -105,6 +105,7 @@
       "  Tags : not set",
       " Accept    Decline",
       "↑/↓ to navigate · backspace to unset · → to expand · space to toggle or select · esc to cancel"
-    ]
+    ],
+    "cursor": 5
   }
 }

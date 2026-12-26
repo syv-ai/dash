@@ -12,7 +12,7 @@ import type { IssueRow } from '../issueRows';
  * movement are checked over CDP (scripts/smoke/issues.mjs).
  */
 
-vi.mock('@renderer/features/terminal/browser', () => ({ typeIntoTask: vi.fn() }));
+vi.mock('@renderer/features/conversation/browser', () => ({ typeIntoTask: vi.fn() }));
 
 const { IssueCard } = await import('../IssueCard');
 const { ISSUE_WORDS } = await import('../issueRows');

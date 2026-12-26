@@ -1,4 +1,5 @@
-import { bus, devMemoryProbe, toast, type StoreModule } from '@renderer/platform';
+import { bus, devMemoryProbe, onSelect, toast, type StoreModule } from '@renderer/platform';
+import { useSettings } from '@renderer/state/settings';
 import { onTaskTerminalsReleased } from '@renderer/state/projects';
 import { sessionRegistry } from './engine/SessionRegistry';
 import { syncKeptTerminals } from './engine/keptTerminalsSync';
@@ -7,7 +8,8 @@ import { syncKeptTerminals } from './engine/keptTerminalsSync';
  *  the agent's, its shells and, when it is gone, its service tabs, whose PTYs
  *  main has killed. Restarts a task's terminals when the ports wizard asks
  *  (its DONE screen's restart), so they pick up the new port env vars.
- *  Applies "Terminals kept ready". */
+ *  Applies "Terminals kept ready", and lets the agents' terminals go as sessions
+ *  show as conversations. */
 export const terminalModule: StoreModule = {
   name: 'terminal',
   after: ['projects'],
@@ -20,6 +22,15 @@ export const terminalModule: StoreModule = {
       }),
     );
     add(syncKeptTerminals());
+    add(
+      onSelect(
+        useSettings,
+        (s) => s.showConversation,
+        (shown) => {
+          if (shown) sessionRegistry.disposeTaskAgents();
+        },
+      ),
+    );
     add(
       bus.on('ports:restartRequested', ({ taskId }) => {
         void sessionRegistry.restartAllForTask(taskId).catch((err: unknown) => {

@@ -6,7 +6,7 @@ import { makeElectronApiMock } from '@renderer/platform/__tests__/helpers/electr
 
 /* The view's filter row, on a project with no item, and what it asks main. */
 
-vi.mock('@renderer/features/terminal/browser', () => ({ typeIntoTask: vi.fn() }));
+vi.mock('@renderer/features/conversation/browser', () => ({ typeIntoTask: vi.fn() }));
 
 const { IssuesView } = await import('../IssuesView');
 const { issueFilterOptions, issueList, useIssueRows } = await import('../issueStore');

@@ -13,4 +13,4 @@ A `release-notes/<version>.md` is what the What's-new dialog shows, and the GitH
 
 Lengths count the text as shown, without inline code's backticks. `releaseNotes.test.ts` fails on a file that breaks any of these.
 
-- **Conversation:** Settings → Claude can show a session's conversation beside its terminal, to read.
+- **Conversation:** Settings → Claude can show sessions in Dash's own interface instead of the terminal, as an early look.

@@ -231,7 +231,11 @@ async function startDash() {
   const { supervisorService } = await import('../SupervisorService');
   const { taskSessionService: sessions } = await import('../TaskSessionService');
   const { remoteControlService } = await import('../RemoteControlService');
-  sessions.connect({ sessionAccess: () => null, taskListChanged: () => {} });
+  sessions.connect({
+    sessionAccess: () => null,
+    taskListChanged: () => {},
+    runInConversation: async () => {},
+  });
   const { telemetryService } = await import('@main/services/telemetry');
   const capture = vi.spyOn(telemetryService, 'capture').mockReturnValue(true);
   return {
@@ -706,7 +710,7 @@ describe('remote control the person turned on', () => {
       await dash.sessions.stop(taskId, 'manual');
       await dash.list();
       expect(dash.shown()).toBe('not connected');
-      expect(dash.sessions.disableRemoteControl(taskId)).toEqual({ panel: false });
+      expect(await dash.sessions.disableRemoteControl(taskId)).toEqual({ panel: false });
       await start();
       await later(60_000);
       expect(job().pid).toBeDefined();
@@ -718,7 +722,7 @@ describe('remote control the person turned on', () => {
       claude.connects = 'fails';
       await claude.cli(['respawn', job().id]);
       await dash.list();
-      expect(dash.sessions.disableRemoteControl(taskId)).toEqual({ panel: false });
+      expect(await dash.sessions.disableRemoteControl(taskId)).toEqual({ panel: false });
       expect(dash.shown()).toBeUndefined();
       expect(settingOf()).toBe(false);
       m.broadcast.mockClear();
@@ -742,11 +746,11 @@ describe('remote control the person turned on', () => {
       expect(state()).toEqual({ url: null, connecting: true });
       await dash.list();
       expect(state()).toEqual({ url: null, connecting: true });
-      expect(() => dash.sessions.disableRemoteControl(taskId)).toThrow(/still connecting/);
+      await expect(dash.sessions.disableRemoteControl(taskId)).rejects.toThrow(/still connecting/);
       // No link came.
       await vi.advanceTimersByTimeAsync(15_000);
       expect(state()).toEqual({ url: null });
-      expect(dash.sessions.disableRemoteControl(taskId)).toEqual({ panel: false });
+      expect(await dash.sessions.disableRemoteControl(taskId)).toEqual({ panel: false });
       expect(dash.wanted()).toBe(false);
       // One that comes ends the wait.
       dash.remoteControlService.expectLink(taskId);
@@ -755,8 +759,8 @@ describe('remote control the person turned on', () => {
       expect(state()).toEqual({ url: link() });
     });
 
-    it('is left to the session while it is linked, and refused with no terminal to do it in', () => {
-      expect(() => dash.sessions.disableRemoteControl(taskId)).toThrow(/Open the task/);
+    it('is left to the session while it is linked, and refused with no terminal to do it in', async () => {
+      await expect(dash.sessions.disableRemoteControl(taskId)).rejects.toThrow(/Open the task/);
       expect(dash.shown()).toBe(link());
     });
   });

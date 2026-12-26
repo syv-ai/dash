@@ -458,6 +458,7 @@
       "41. Project instructions · cc-plugin-agents-md, claude-md-or-agents-md, opens",
       "Select with numbers [1-41]. Then Enter to submit:",
       "esc to save and close"
-    ]
+    ],
+    "cursor": 44
   }
 }

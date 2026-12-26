@@ -50,6 +50,7 @@
       "Select with numbers [1-1]. Then Enter to submit:",
       "Learn more: https://code.claude.com/docs/en/mcp",
       "esc to close"
-    ]
+    ],
+    "cursor": 4
   }
 }

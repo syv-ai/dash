@@ -4,6 +4,28 @@
  * The screens in `__tests__/screens` are what the rules are held to.
  */
 
+/**
+ * What `claude attach` writes above the session's screen, and alone until that
+ * is drawn (more where it wakes the session); and a terminal's focus reports, which a session that is still
+ * starting doesn't take yet and its terminal echoes.
+ */
+export const ATTACHING: readonly RegExp[] = [
+  /^\s*Attaching…$/,
+  /^Starting background service…$/,
+  /^Waking session [0-9a-f]+…$/,
+  /\[Screen Reader Mode: on\b.*\]$/,
+  /^(\^\[\[[IO])+$/,
+];
+
+/**
+ * The message box as the terminal's own look draws it, a rule and then its mark:
+ * what a session restarted into this mode shows until it has drawn anew.
+ */
+export const OLD_LOOK = { rule: /^─{20,}/, box: /^❯/ };
+
+/** What a session writes as it ends, below the message box: from there on nothing is in the box. */
+export const ENDED = /^Resume this session with:$/;
+
 /** The message box: `$`, then a no-break space, a space and the draft. */
 export const COMPOSER = /^\$(?:[\u00a0 ]{1,2}(.*))?$/;
 export const SHELL_MODE = /^! for shell mode$/;

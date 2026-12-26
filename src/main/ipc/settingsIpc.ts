@@ -10,8 +10,13 @@ import {
   setSyncShellEnv,
 } from '@main/services/claude';
 import { notifyDesktop } from '@main/utils/appWindow';
+import { conversationService } from '@main/services/conversation';
 import { systemHealthService } from '@main/services/health';
-import { commandPriorityService, taskSessionService } from '@main/services/session';
+import {
+  commandPriorityService,
+  sessionRollover,
+  taskSessionService,
+} from '@main/services/session';
 import type { ControlPort, LinksPort } from './ports';
 import { implement } from './implement';
 
@@ -38,6 +43,11 @@ function settingsTable({ control, links }: SettingsPorts): SettingsTable {
     syncShellEnv: setSyncShellEnv,
     defaultEffort: setDefaultEffort,
     stopSessionsOnQuit: (enabled) => taskSessionService.setStopOnQuit(enabled),
+    showConversation: (shown) => {
+      taskSessionService.setConversations(shown);
+      sessionRollover.check();
+      if (shown) conversationService.reopenAll();
+    },
     isDark: (isDark) => taskSessionService.setAppIsDark(isDark),
     themeSource: (source) => {
       nativeTheme.themeSource = source;

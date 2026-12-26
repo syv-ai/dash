@@ -8,6 +8,7 @@ const m = vi.hoisted(() => ({
   setCommitAttribution: vi.fn(),
   setStopSessionsOnQuit: vi.fn(),
   setAppIsDark: vi.fn(),
+  setConversations: vi.fn(),
   setClaudeEnvVars: vi.fn(),
   setSyncShellEnv: vi.fn(),
   setDefaultEffort: vi.fn(),
@@ -33,10 +34,12 @@ vi.mock('electron', () => ({
 }));
 vi.mock('@main/services/session', () => ({
   commandPriorityService: { set: m.setCommandPriority },
+  sessionRollover: { check: () => {} },
   taskSessionService: {
     setCommitAttribution: m.setCommitAttribution,
     setStopOnQuit: m.setStopSessionsOnQuit,
     setAppIsDark: m.setAppIsDark,
+    setConversations: m.setConversations,
     setOrchestratorPrompt: m.setOrchestratorPrompt,
   },
 }));
@@ -45,6 +48,9 @@ vi.mock('@main/services/claude', () => ({
   setClaudeEnvVars: m.setClaudeEnvVars,
   setSyncShellEnv: m.setSyncShellEnv,
   setDefaultEffort: m.setDefaultEffort,
+}));
+vi.mock('@main/services/conversation', () => ({
+  conversationService: { reopenAll: () => {} },
 }));
 vi.mock('@main/services/health', () => ({
   systemHealthService: { configure: m.healthConfigure },
@@ -70,6 +76,7 @@ const services = () => [
   m.setCommitAttribution,
   m.setStopSessionsOnQuit,
   m.setAppIsDark,
+  m.setConversations,
   m.setClaudeEnvVars,
   m.setSyncShellEnv,
   m.setDefaultEffort,
@@ -111,6 +118,7 @@ const KEYS = [
   ['syncShellEnv', true, () => m.setSyncShellEnv, [true], 'true'],
   ['defaultEffort', 'high', () => m.setDefaultEffort, ['high'], 'extreme'],
   ['stopSessionsOnQuit', false, () => m.setStopSessionsOnQuit, [false], 'true'],
+  ['showConversation', true, () => m.setConversations, [true], 'yes'],
   ['isDark', true, () => m.setAppIsDark, [true], 1],
   ['orchestratorAccess', true, () => m.setOrchestratorAccess, [true], 'on'],
   ['orchestratorEnabled', false, () => m.setOrchestratorEnabled, [false], 'off'],

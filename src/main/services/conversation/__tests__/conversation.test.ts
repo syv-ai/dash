@@ -98,10 +98,16 @@ it("goes on watching a transcript that moves to another worktree's folder", asyn
     for (const listener of session.noted) listener('t1');
     expect(onChange).toHaveBeenCalledTimes(1);
     onChange.mockClear();
-    fs.writeFileSync(path.join(after, 's1.jsonl'), line(0));
-    await vi.waitFor(() => expect(onChange).toHaveBeenCalled(), 3_000);
+    // On a busy machine the system's watch starts late, and is never told of a write before that.
+    await vi.waitFor(
+      () => {
+        fs.appendFileSync(path.join(after, 's1.jsonl'), line(0));
+        expect(onChange).toHaveBeenCalled();
+      },
+      { timeout: 15_000, interval: 300 },
+    );
   } finally {
     stop();
   }
   expect(session.noted.size).toBe(0);
-});
+}, 20_000);

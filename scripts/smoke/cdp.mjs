@@ -51,7 +51,7 @@
 // settings' Environment, which never holds a saved value, in taskEnv.mjs;
 // the What's-new dialog's content and reveal in whatsNew.mjs; the shortcut
 // hints the reveal key shows in shortcutHints.mjs; the task header's model
-// label in taskHeader.mjs; a session's conversation beside its terminal in
+// label in taskHeader.mjs; a session's conversation, and talking to it, in
 // conversation.mjs; creating a task and starting its session in
 // newTask.mjs; Dash's orchestrator in the app and through the control API in
 // orchestrator.mjs; what a task left running on its own, as dashctl lists it, in

@@ -79,6 +79,7 @@
       "type to search",
       "1. Add a new rule…",
       "↓ to navigate · ←/→ to switch · / to search · esc to close"
-    ]
+    ],
+    "cursor": 0
   }
 }
