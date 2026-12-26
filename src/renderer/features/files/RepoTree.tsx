@@ -187,6 +187,20 @@ export function TreeTally({ tally, viewed }: { tally: FolderTally; viewed?: numb
   );
 }
 
+/** `TreeTally` in a row it shares: where its line counts don't fit, they wrap out of sight whole. */
+export function TreeTallyFitted({ tally }: { tally: FolderTally }) {
+  return (
+    <span className="flex h-lh min-w-0 flex-wrap gap-x-2 overflow-hidden">
+      <TreeTally tally={tally} />
+    </span>
+  );
+}
+
+/** `TreeTallyFitted` at its least. */
+export function TreeTallyLeast({ tally }: { tally: FolderTally }) {
+  return <span className="tabular-nums">{tally.changed} changed</span>;
+}
+
 /** A changed file's hover action: mark it viewed, or not. */
 function ViewedAction({ path, viewed }: { path: string; viewed: ViewedColumn }) {
   const on = viewed.paths.has(path);

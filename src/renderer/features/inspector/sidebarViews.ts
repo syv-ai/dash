@@ -1,3 +1,13 @@
+import {
+  Bot,
+  CircleDot,
+  FileDiff,
+  GitCommitHorizontal,
+  GitPullRequestArrow,
+  MessageSquare,
+  PanelsTopLeft,
+  type LucideIcon,
+} from 'lucide-react';
 import { HIDEABLE_TAB_LABELS } from '@shared/sidebarTabs';
 
 /** What the task has views for: git (a plain folder has none: no History,
@@ -24,6 +34,8 @@ export interface ViewDescriptor {
   id: string;
   /** Its one name: its tab's, its Go to… row's and app menu item's, and "Show <label>" in the palette. */
   label: string;
+  /** Its tab where the row has no room for names. */
+  icon: LucideIcon;
   mode: 'normal' | 'review' | 'both';
   /** What the task must have for normal mode to offer it; all of them. */
   needs: readonly (keyof ViewsAvailable)[];
@@ -55,6 +67,7 @@ const TABLE = [
   {
     id: 'overview',
     label: 'Overview',
+    icon: PanelsTopLeft,
     mode: 'review',
     needs: [],
     search: [],
@@ -64,6 +77,7 @@ const TABLE = [
   {
     id: 'files',
     label: 'Files',
+    icon: FileDiff,
     mode: 'both',
     needs: [],
     search: ['files'],
@@ -73,6 +87,7 @@ const TABLE = [
   {
     id: 'threads',
     label: 'Threads',
+    icon: MessageSquare,
     mode: 'review',
     needs: [],
     search: [],
@@ -82,6 +97,7 @@ const TABLE = [
   {
     id: 'history',
     label: HIDEABLE_TAB_LABELS.history,
+    icon: GitCommitHorizontal,
     mode: 'both',
     needs: ['git'],
     search: ['history'],
@@ -91,6 +107,7 @@ const TABLE = [
   {
     id: 'agent',
     label: HIDEABLE_TAB_LABELS.agent,
+    icon: Bot,
     // Not in review mode: the PR is the subject there, not the session.
     mode: 'normal',
     needs: [],
@@ -100,6 +117,7 @@ const TABLE = [
   {
     id: 'issues',
     label: HIDEABLE_TAB_LABELS.issues,
+    icon: CircleDot,
     mode: 'normal',
     needs: ['git', 'issues'],
     search: ['issues'],
@@ -108,6 +126,7 @@ const TABLE = [
   {
     id: 'prs',
     label: HIDEABLE_TAB_LABELS.prs,
+    icon: GitPullRequestArrow,
     mode: 'normal',
     needs: ['git', 'prs'],
     search: ['prs'],

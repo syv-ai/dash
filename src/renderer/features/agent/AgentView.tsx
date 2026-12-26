@@ -25,6 +25,7 @@ import {
   SearchToggle,
   ViewPanel,
   ViewTabs,
+  ViewTabsLeast,
   type ViewTabsOption,
   TopRow,
 } from '@renderer/ui/blocks';
@@ -91,6 +92,8 @@ export function AgentView({
       ? !!scratchpad?.exists && scratchpad.listing.files.length > 0
       : !error && !!project && !!memory && memorySearchable(memory, instructions);
 
+  const panes = agentPaneTabs(memory?.entries.length);
+
   const end =
     pane === 'scratchpad'
       ? scratchpad?.exists && (
@@ -111,9 +114,10 @@ export function AgentView({
             aria-label="Scratchpad or memory"
             value={pane}
             onChange={onPane}
-            options={agentPaneTabs(memory?.entries.length)}
+            options={panes}
           />
         }
+        startLeast={<ViewTabsLeast variant="pill" options={panes} />}
         end={end || undefined}
         tools={
           searchable && (
@@ -193,8 +197,14 @@ const AGENT_PANES: readonly AgentPane[] = ['scratchpad', 'memory'];
 function agentPaneTabs(memoryCount: number | undefined): ViewTabsOption<AgentPane>[] {
   return AGENT_PANES.map((value) =>
     value === 'scratchpad'
-      ? { value, label: 'Scratchpad' }
-      : { value, label: 'Memory', count: memoryCount || undefined, countLabel: 'Memories' },
+      ? { value, label: 'Scratchpad', icon: <FolderOpen size={14} strokeWidth={1.8} /> }
+      : {
+          value,
+          label: 'Memory',
+          icon: <Brain size={14} strokeWidth={1.8} />,
+          count: memoryCount || undefined,
+          countLabel: 'Memories',
+        },
   );
 }
 

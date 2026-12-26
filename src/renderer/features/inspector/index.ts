@@ -4,7 +4,7 @@ export {
   loadInspectorWidths,
   saveInspectorWidth,
 } from './inspectorWidths';
-export { viewRowMinPx } from './viewRowFit';
+export { listLeastPx } from './viewRowFit';
 export type { SidebarMotion } from './sidebarMotion';
 export { setShellDrawerAnimating } from './shellDrawer';
 export { SIDEBAR_PLACES } from './commands';

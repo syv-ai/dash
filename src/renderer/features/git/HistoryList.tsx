@@ -267,12 +267,14 @@ export function HistoryList({
 
 /** A commit row's fixed columns, so they line up from row to row; the
  *  subject takes what is left and truncates first. The author shows only
- *  where the list is wide enough (its hover card names it anyway). The
+ *  where the list is wide enough, and at the narrowest the line counts give the
+ *  subject their room too (the hover card has both). The
  *  lines added and deleted share one more, sized to the list (`LineStats`). */
 const COL = {
   sha: 'w-13 shrink-0',
   when: 'w-7 shrink-0',
   author: 'hidden w-18 shrink-0 truncate @md:block',
+  stats: 'hidden @2xs:block',
 } as const;
 
 /**
@@ -327,7 +329,9 @@ function CommitRow({
               <span className={COL.sha}>{commit.shortHash}</span>
               <span className={COL.when}>{when}</span>
               <span className={COL.author}>{commit.authorName}</span>
-              <LineStats add={commit.additions} del={commit.deletions} width={statsWidth} />
+              <span className={COL.stats}>
+                <LineStats add={commit.additions} del={commit.deletions} width={statsWidth} />
+              </span>
             </span>
           }
           trailing={
@@ -413,7 +417,9 @@ function PrRow({
               </span>
               <span className={COL.when} />
               <span className={COL.author} />
-              <LineStats add={pr.additions ?? 0} del={pr.deletions ?? 0} width={statsWidth} />
+              <span className={COL.stats}>
+                <LineStats add={pr.additions ?? 0} del={pr.deletions ?? 0} width={statsWidth} />
+              </span>
             </span>
           }
           trailing={(pr.threads ?? 0) > 0 && <Badge size="sm">{pr.threads}</Badge>}
