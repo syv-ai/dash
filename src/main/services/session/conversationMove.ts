@@ -133,9 +133,12 @@ export async function copyConversation(transcript: string, target: string): Prom
   }
 }
 
+/** The file system's own, so read once: a test that runs as on another platform keeps its host's files. */
+const onWindows = process.platform === 'win32';
+
 /** Has a folder's own entries on disk. Windows opens no folder for that. */
 async function flushFolder(dir: string): Promise<void> {
-  if (process.platform !== 'win32') await sync(dir, 'r');
+  if (!onWindows) await sync(dir, 'r');
 }
 
 async function sync(file: string, flags: 'r' | 'r+'): Promise<void> {
@@ -155,7 +158,7 @@ async function flush(at: string): Promise<void> {
     await flushFolder(at);
   } else if (stat?.isFile()) {
     // Windows flushes only what is open for writing, which a read-only file isn't on other systems.
-    await sync(at, process.platform === 'win32' ? 'r+' : 'r');
+    await sync(at, onWindows ? 'r+' : 'r');
   }
 }
 
