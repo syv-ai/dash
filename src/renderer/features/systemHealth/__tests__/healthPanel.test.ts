@@ -28,13 +28,14 @@ const task = (name: string, gb: number, leftRunning: TaskHealth['leftRunning'] =
   bytes: gb * BYTES_PER_GB,
   leftRunning,
 });
-const markup = (tasks: TaskHealth[]) => {
+const markup = (tasks: TaskHealth[], unlistedHomes = 0) => {
   const snapshot: SystemHealthSnapshot = {
     totalBytes: 4 * BYTES_PER_GB,
     thresholdBytes: 6 * BYTES_PER_GB,
     pressure: 'normal',
     level: 'ok',
     tasks,
+    unlistedHomes,
     machine: null,
     sampledAt: 1,
   };
@@ -48,6 +49,17 @@ const markup = (tasks: TaskHealth[]) => {
     }),
   );
 };
+
+it('says that tasks are missing while an account has not told its sessions', () => {
+  const missing = /didn’t list the sessions of one account, so its tasks are missing here/;
+  expect(markup([task('one', 1)])).not.toMatch(missing);
+  expect(markup([task('one', 1)], 1)).toMatch(missing);
+  // None listed doesn't mean none runs.
+  expect(markup([], 1)).toMatch(missing);
+  expect(markup([], 1)).not.toContain('No task sessions are running');
+  expect(markup([], 0)).toContain('No task sessions are running');
+  expect(markup([], 2)).toMatch(/of 2 accounts, so their tasks are missing/);
+});
 
 describe('HealthPanel, what tasks left running', () => {
   const electron = {
