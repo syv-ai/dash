@@ -575,7 +575,11 @@ export class DatabaseService {
   /** Where it sits in the sidebar is no change to the task, so `updatedAt` stays. */
   private setTaskParent(id: string, parentTaskId: string | null): void {
     this.db().update(tasks).set({ parentTaskId }).where(eq(tasks.id, id)).run();
-    if (parentTaskId) this.putAtTopLevel(parentTaskId);
+    if (!parentTaskId) return;
+    this.putAtTopLevel(parentTaskId);
+    // Archived tasks keep their link to it: restored, they would answer to a main
+    // task they don't show under.
+    this.db().update(tasks).set({ parentTaskId: null }).where(eq(tasks.parentTaskId, id)).run();
   }
 
   /** Take `id` out from under a main task. A task that becomes one loses the link
