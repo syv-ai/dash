@@ -26,7 +26,7 @@ import {
   findClaudePath,
   detectClaudeCli,
   redetectClaudeCli,
-  jobKeyOf,
+  keyOf,
   jobOf,
   type ClaudeJob,
 } from '@main/services/claude';
@@ -161,13 +161,12 @@ class ClaudeUpdateServiceImpl {
     }
     const live = tasks.flatMap((task) => {
       const job = task.shelved ? null : jobOf(task);
-      const key = jobKeyOf(task);
-      const pid = key === null ? undefined : pids.get(key);
-      return job && key !== null && pid !== undefined ? [{ taskId: task.id, job, key, pid }] : [];
+      const pid = job ? pids.get(keyOf(job)) : undefined;
+      return job && pid !== undefined ? [{ taskId: task.id, job, pid }] : [];
     });
     const sessions: LiveSessionVersion[] = await Promise.all(
-      live.map(async ({ taskId, job, key, pid }) => {
-        const version = await this.readVersion(job, key, pid);
+      live.map(async ({ taskId, job, pid }) => {
+        const version = await this.readVersion(job, pid);
         noteTaskClaudeVersion(taskId, version);
         return { taskId, version };
       }),
@@ -180,7 +179,8 @@ class ClaudeUpdateServiceImpl {
    * never changes its version. Uncached while unknown, so a fresh job whose
    * `state.json` has no `cliVersion` yet is read again next time.
    */
-  private async readVersion(job: ClaudeJob, key: string, pid: number): Promise<string | null> {
+  private async readVersion(job: ClaudeJob, pid: number): Promise<string | null> {
+    const key = keyOf(job);
     const cached = this.versionCache.get(key);
     if (cached?.pid === pid) return cached.version;
     const version = await readSessionVersion(job, pid);

@@ -13,6 +13,8 @@ import {
   buildClaudeEnv,
   homeOf,
   jobOf,
+  keyOf,
+  refOf,
   buildSessionEnv,
   getDefaultEffort,
   isWorkspaceTrusted,
@@ -70,7 +72,6 @@ import {
 import type { WorkspaceSessionConfig } from '@shared/workspaceConfig';
 import type { RendererSleepReason } from '@shared/pty';
 import { sessionPtyId } from '@shared/ptyIds';
-import { jobKey } from '@shared/supervisor';
 import { caught, caughtAs, ExpectedError } from '@shared/caught';
 
 /** What a task with Dash access needs in its session (control/taskAccess builds it). */
@@ -532,7 +533,7 @@ export class TaskSessionService {
     const { settingsFile, permissionMode } = launch;
     if (settingsFile !== null && samePath(settingsFile, ours)) return null;
     const keep = (why: string) => {
-      const key = jobKey({ home: job.home.dir, jobId: job.id });
+      const key = keyOf(job);
       if (this.warnedJobs.has(key)) return null;
       this.warnedJobs.add(key);
       console.info(`[taskSessions] job ${job.id} keeps running without Dash's hooks: ${why}`);
@@ -1176,7 +1177,7 @@ export class TaskSessionService {
     sender?: WebContents;
   }): Promise<{ id: string }> {
     const { home, id: jobId } = options.job;
-    const id = sessionPtyId({ home: home.dir, jobId });
+    const id = sessionPtyId(refOf(options.job));
     const start = this.ptys.beginStart(id, options.sender);
     try {
       await this.ptys.remove(id);

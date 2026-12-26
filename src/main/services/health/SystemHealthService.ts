@@ -38,7 +38,7 @@ import { sessionsByJob, type SupervisorSession } from '@shared/supervisor';
 import { claudeVersionFor } from '@main/claudeContract/claudeVersions';
 import { reportDrift } from '@main/claudeContract/driftReporter';
 import { databaseService } from '@main/db';
-import { jobKeyOf, jobOf } from '@main/services/claude';
+import { jobOf, keyOf } from '@main/services/claude';
 import { isJobRunning, supervisorService } from '@main/services/session';
 import { telemetryService } from '@main/services/telemetry';
 import { ageBucket, countBucket, memoryBucket } from '@shared/telemetryBuckets';
@@ -186,6 +186,8 @@ interface Measurement extends SystemMemory {
   sessions: { taskId: string; name: string; pid: number; startedAt?: number }[];
   /** Whether Claude Code has told Dash its sessions yet: false makes `sessions` unknown, not empty. */
   sessionsListed: boolean;
+  /** Config folders that never told theirs, so their tasks are missing. */
+  unlistedHomes: number;
   /** Whether the metric holds well enough to call a process left running by it. */
   flagsProcesses: boolean;
   /** What each session, and Dash, holds of `rows`. */
@@ -788,10 +790,10 @@ class SystemHealthServiceImpl {
     owned: TaskOwned;
   } | null> {
     const task = databaseService.getTask(taskId);
-    const key = task && jobKeyOf(task);
-    if (!key) return null;
+    const job = jobOf(task);
+    if (!job) return null;
     const listed = await list();
-    const session = sessionsByJob(listed).get(key);
+    const session = sessionsByJob(listed).get(keyOf(job));
     if (session?.pid === undefined || !isJobRunning(session)) return null;
     const { pid } = session;
     const rows = await listProcessesToSignal();
@@ -990,7 +992,7 @@ class SystemHealthServiceImpl {
     const byJob = sessionsByJob(listed);
     const sessions: Measurement['sessions'] = [];
     for (const task of databaseService.getTasksWithSessions()) {
-      const job = byJob.get(jobKeyOf(task)!);
+      const job = byJob.get(keyOf(jobOf(task)!));
       if (job?.pid === undefined || !isJobRunning(job) || task.shelved) continue;
       sessions.push({ taskId: task.id, name: task.name, pid: job.pid, startedAt: job.startedAt });
     }
@@ -1040,6 +1042,7 @@ class SystemHealthServiceImpl {
     ]);
 
     const sessionsListed = supervisorService.hasListed();
+    const unlistedHomes = supervisorService.unlistedHomes();
     const listed = supervisorService.getSessions();
     const sessions = this.liveSessions(listed);
     const ownership = processOwnership(rows, {
@@ -1083,6 +1086,7 @@ class SystemHealthServiceImpl {
       machine,
       sessions,
       sessionsListed,
+      unlistedHomes,
       flagsProcesses: this.rssSamples === 0 || this.rssSamples >= LASTING_RSS_SAMPLES,
       ownership,
       detached,

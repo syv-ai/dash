@@ -12,11 +12,14 @@ const claude = vi.hoisted(() => ({
   /** The jobs each folder lists; Dash's own is ''. */
   jobs: new Map<string, unknown[]>(),
   calls: [] as { dir: string; args: string }[],
+  /** Folders whose supervisor answers nothing. */
+  broken: new Set<string>(),
 }));
 vi.mock('@main/utils/cliExec', () => ({
   execCli: async (_file: string, args: string[], opts: { env: Record<string, string> }) => {
     const dir = opts.env.CLAUDE_CONFIG_DIR ?? '';
     claude.calls.push({ dir, args: args.join(' ') });
+    if (claude.broken.has(dir)) throw new Error('EACCES');
     const rows = (claude.jobs.get(dir) ?? []) as Row[];
     if (args[0] === 'stop') {
       claude.jobs.set(
@@ -113,6 +116,7 @@ beforeEach(async () => {
   world.second.clear();
   claude.jobs.clear();
   claude.calls.length = 0;
+  claude.broken.clear();
   activity.states.clear();
   vi.resetModules();
   ({ supervisorService: service } = await import('../SupervisorService'));
@@ -221,4 +225,61 @@ it('goes on listing a second home only while a task or a session outside Dash is
   const after = listings(second);
   await passes(3);
   expect(listings(second)).toBe(after);
+});
+
+it('answers for its own home while another never tells its sessions, and says that one is missing', async () => {
+  claude.jobs.set('', [running('aaaa1111')]);
+  claude.broken.add(second.dir!);
+  expect(service.hasListed()).toBe(false);
+  await service.refresh('test');
+  expect([service.hasListed(), service.unlistedHomes()]).toEqual([true, 1]);
+  expect(named(service.getSessions())).toEqual([[null, 'aaaa1111']]);
+
+  claude.broken.clear();
+  await service.refresh('test');
+  expect([service.hasListed(), service.unlistedHomes()]).toEqual([true, 0]);
+});
+
+it('says nothing of its own home before that has answered', async () => {
+  claude.broken.add('');
+  await service.refresh('test');
+  expect(service.hasListed()).toBe(false);
+});
+
+it('leaves a home Dash no longer has, one with a session outside Dash too', async () => {
+  vi.useFakeTimers();
+  claude.jobs.set(second.dir!, [running('cccc3333')]);
+  service.startPolling();
+  await vi.advanceTimersByTimeAsync(2 * POLL_FOCUSED_MS);
+  world.homes = [DEFAULT_HOME];
+  await vi.advanceTimersByTimeAsync(POLL_FOCUSED_MS);
+  const before = listings(second);
+  await vi.advanceTimersByTimeAsync(4 * POLL_FOCUSED_MS);
+  expect(listings(second)).toBe(before);
+  expect(named(service.getSessions())).toEqual([]);
+});
+
+it('hears of a session started in a home left alone, whose jobs folder came later', async () => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+  service.startPolling();
+  await vi.advanceTimersByTimeAsync(3 * POLL_FOCUSED_MS);
+  expect(listings(second)).toBe(1);
+
+  claude.jobs.set(second.dir!, [running('cccc3333')]);
+  fs.mkdirSync(path.join(second.jobsDir(), 'cccc3333'), { recursive: true });
+  await vi.advanceTimersByTimeAsync(POLL_FOCUSED_MS);
+  expect(named(service.getSessions())).toEqual([[second.dir, 'cccc3333']]);
+
+  // Gone again: only the watch goes on, and hears of the next.
+  claude.jobs.set(second.dir!, []);
+  await vi.advanceTimersByTimeAsync(2 * POLL_FOCUSED_MS);
+  const before = listings(second);
+  await vi.advanceTimersByTimeAsync(2 * POLL_FOCUSED_MS);
+  expect(listings(second)).toBe(before);
+  claude.jobs.set(second.dir!, [running('dddd4444')]);
+  fs.mkdirSync(path.join(second.jobsDir(), 'dddd4444'));
+  vi.useRealTimers();
+  await vi.waitFor(() => expect(named(service.getSessions())).toEqual([[second.dir, 'dddd4444']]), {
+    timeout: 5_000,
+  });
 });

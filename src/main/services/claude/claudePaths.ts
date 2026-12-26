@@ -10,7 +10,7 @@ import * as path from 'path';
 import { promisify } from 'util';
 import { caught } from '@shared/caught';
 import { pathIn } from '@shared/paths';
-import { jobKey } from '@shared/supervisor';
+import { jobKey, type JobRef } from '@shared/supervisor';
 import type { Task } from '@shared/types';
 import { withinGitRepo } from '@main/services/git';
 import { claudeVersionFor } from '@main/claudeContract/claudeVersions';
@@ -140,11 +140,11 @@ export function jobOf(task: Pick<Task, 'id' | 'jobId'> | undefined): ClaudeJob |
   return task?.jobId ? { home: homeOf(task.id), id: task.jobId } : null;
 }
 
-/** The task's job as `sessionsByJob` keys it. */
-export function jobKeyOf(task: Pick<Task, 'id' | 'jobId'>): string | null {
-  const job = jobOf(task);
-  return job && jobKey({ home: job.home.dir, jobId: job.id });
-}
+/** The job as the renderer and a listing name it. */
+export const refOf = (job: ClaudeJob): JobRef => ({ home: job.home.dir, jobId: job.id });
+
+/** The job as `sessionsByJob` keys it. */
+export const keyOf = (job: ClaudeJob): string => jobKey(refOf(job));
 
 /** The main checkout of the repo `dir` is in (a linked worktree's too) in the platform's own spelling, else null. */
 export async function mainRepoRoot(dir: string): Promise<string | null> {

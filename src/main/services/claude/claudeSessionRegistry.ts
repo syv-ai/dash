@@ -134,12 +134,12 @@ export type LiveSessionOf = (task: Pick<Task, 'id' | 'jobId'>) => LiveSession | 
 
 /** The tasks' live sessions, for one look at them: each home is read at most once, and only for a task with a job. */
 export function liveSessions(): LiveSessionOf {
-  const read = new Map<ClaudeHome, Map<string, LiveSession>>();
+  const read = new Map<ClaudeHome['dir'], Map<string, LiveSession>>();
   return ({ id, jobId }) => {
     if (!jobId) return undefined;
     const home = homeOf(id);
-    let sessions = read.get(home);
-    if (!sessions) read.set(home, (sessions = readLiveSessions(home)));
+    let sessions = read.get(home.dir);
+    if (!sessions) read.set(home.dir, (sessions = readLiveSessions(home)));
     return sessions.get(jobId);
   };
 }

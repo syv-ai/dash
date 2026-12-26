@@ -1,7 +1,7 @@
 import { caught } from '@shared/caught';
 import { sessionsByJob, type SupervisorSession } from '@shared/supervisor';
 import { databaseService } from '@main/db';
-import { jobKeyOf } from '@main/services/claude';
+import { jobOf, keyOf } from '@main/services/claude';
 import { taskSessionService } from './TaskSessionService';
 import { supervisorService } from './SupervisorService';
 import { activityFromSupervisor } from './supervisorSession';
@@ -43,7 +43,7 @@ class SessionRolloverImpl {
     const byJob = sessionsByJob(rows);
     for (const task of tasks) {
       if (task.shelved || task.settingsGeneration >= TASK_SETTINGS_GENERATION) continue;
-      const row = byJob.get(jobKeyOf(task)!);
+      const row = byJob.get(keyOf(jobOf(task)!));
       // Not listed: its next start dispatches a new job, on the current file.
       if (!row) continue;
       if (row.state === 'stopped') {

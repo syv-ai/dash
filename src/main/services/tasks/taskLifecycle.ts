@@ -34,7 +34,7 @@ import {
 import { telemetryService } from '@main/services/telemetry';
 import { forgetPortsTask, portsConfigWatcher, setupTaskPorts } from '@main/services/ports';
 import { loadWorkspaceConfig } from '@main/services/projects';
-import { jobKeyOf, jobOf, scratchpadWatcher, sessionTranscriptPath } from '@main/services/claude';
+import { jobOf, keyOf, scratchpadWatcher, sessionTranscriptPath } from '@main/services/claude';
 import { systemHealthService, type StartedProcesses } from '@main/services/health';
 import type { WorkspaceTaskDefaults } from '@shared/workspaceConfig';
 import { normalizeAddDirs } from '@shared/addDirs';
@@ -671,7 +671,7 @@ export async function adoptSession(projectId: string, job: JobRef): Promise<Stor
   const key = jobKey(job);
   const row = sessionsByJob(await supervisorService.refresh('adopt')).get(key);
   if (!row) throw new IpcError(`Session ${jobId} is no longer listed`, 'NOT_FOUND');
-  if (databaseService.getTasksWithSessions().some((task) => jobKeyOf(task) === key)) {
+  if (databaseService.getTasksWithSessions().some((task) => keyOf(jobOf(task)!) === key)) {
     throw new IpcError('That session already belongs to a task', 'VALIDATION');
   }
   // A plain folder, or git that can't tell: in place, with no branch label.

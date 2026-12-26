@@ -26,7 +26,8 @@ export {
   homeOf,
   homeOfProject,
   isWorkspaceTrusted,
-  jobKeyOf,
+  keyOf,
+  refOf,
   jobOf,
   mainRepoRoot,
 } from './claudePaths';

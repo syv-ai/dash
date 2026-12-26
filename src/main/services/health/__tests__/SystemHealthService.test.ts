@@ -143,6 +143,7 @@ vi.mock('@main/services/session', () => ({
   supervisorService: {
     getSessions: () => (supervisor.listed ? inDefaultHome(supervisor.last) : []),
     hasListed: () => supervisor.listed,
+    unlistedHomes: () => 1,
     mayRun: (job: { id: string } | null) =>
       !supervisor.listed ||
       (supervisor.last as Array<{ id: string; state?: string }>).some(
@@ -1489,6 +1490,8 @@ describe.each(['darwin', 'linux'] as const)('SystemHealthService on %s', (os) =>
     supervisor.listed = true;
     await vi.advanceTimersByTimeAsync(SAMPLE_MS);
     expect(reports[0]!.tasks.map((t) => t.taskId)).toEqual(['t1']);
+    // Another config folder that never told its own holds nothing back.
+    expect(reports[0]!.unlistedHomes).toBe(1);
   });
 
   describe('with a sample in flight', () => {

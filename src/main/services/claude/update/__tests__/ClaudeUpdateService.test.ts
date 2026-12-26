@@ -24,7 +24,7 @@ vi.mock('@main/services/claude', () => ({
     home: { jobsDir: () => path.join(m.root, 'jobs') },
     id: task.jobId,
   }),
-  jobKeyOf: (task: { jobId: string }) => task.jobId,
+  keyOf: (job: { id: string }) => job.id,
 }));
 vi.mock('@main/services/session', async () => ({
   ...(await vi.importActual('@main/services/session/restartToast')),

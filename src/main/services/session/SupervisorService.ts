@@ -9,6 +9,7 @@ import type { SupervisorSession } from '@shared/supervisor';
 import { caught, ExpectedError } from '@shared/caught';
 import {
   claudeHomes,
+  DEFAULT_HOME,
   findClaudePath,
   homeOf,
   JobsWatcher,
@@ -93,7 +94,8 @@ function reportDispatchOutput(output: string): void {
 
 /** What each home's supervisor asks of the service that holds them. */
 interface SupervisorHost {
-  isPolling(): boolean;
+  /** Whether Dash polls, and still has the home. */
+  isFollowed(supervisor: HomeSupervisor): boolean;
   isFocused(): boolean;
   rowsChanged(): void;
   /** A listing of `home` ended, whatever came of it. */
@@ -111,6 +113,8 @@ class HomeSupervisor {
   private inflight: Promise<SupervisorSession[]> | null = null;
   private lastRows: SupervisorSession[] = [];
   private listed = false;
+  /** Its first listing has ended, whatever came of it. */
+  private asked = false;
   /**
    * Per job, when Dash last changed it (dispatch, stop, respawn, rm), on a
    * counter: a listing that began earlier can't speak for it.
@@ -409,19 +413,19 @@ class HomeSupervisor {
     return this.listed;
   }
 
+  wasAsked(): boolean {
+    return this.asked;
+  }
+
   mayRun(jobId: string): boolean {
     return !this.listed || isJobRunning(this.lastRows.find((r) => r.id === jobId));
   }
 
-  /** Whether its next listing is on its way or on the clock. */
-  isPolled(): boolean {
-    return this.timer !== null || this.inflight !== null;
-  }
-
   /**
-   * Whether to go on listing: Dash's own home always, another while a task's
-   * session can be in it or it lists one no task owns; and until it has
-   * answered once, as only a listing tells that.
+   * Whether to go on listing on a timer: Dash's own home always, another while
+   * a task's session can be in it or it lists one no task owns; and until it
+   * has answered once, as only a listing tells that. The watch goes on in any
+   * case, so a session started in one left alone is heard of.
    */
   isWanted(): boolean {
     if (this.home.dir === null || !this.listed) return true;
@@ -448,8 +452,17 @@ class HomeSupervisor {
     void this.refresh('start');
   }
 
+  /**
+   * Look at a home left alone again: a task may have been restored there, or
+   * its jobs folder made since, which nothing could watch until now.
+   */
+  lookAgain(): void {
+    if (this.timer || this.inflight) return;
+    if (this.armWatcher() || this.isWanted()) void this.refresh('look-again');
+  }
+
   /** Stop listing and watching; its last rows stay. */
-  rest(): void {
+  end(): void {
     if (this.timer) clearTimeout(this.timer);
     this.timer = null;
     if (this.watchPending) clearTimeout(this.watchPending);
@@ -458,13 +471,16 @@ class HomeSupervisor {
     this.watcher = null;
   }
 
-  /** The jobs dir is a trigger only: a change never reads its files. */
-  private armWatcher(): void {
-    // Only while polling: a refresh after stopPolling() (say, during quit) must
+  /**
+   * The jobs dir is a trigger only: a change never reads its files. Whether the
+   * watch began just now: a missing dir is tried again on every refresh.
+   */
+  private armWatcher(): boolean {
+    // Only while followed: a refresh after stopPolling() (say, during quit) must
     // not re-arm it, nor a unit test watch the real ~/.claude/jobs.
-    if (!this.host.isPolling()) return;
+    if (!this.host.isFollowed(this)) return false;
     this.watcher ??= new JobsWatcher(this.home.jobsDir(), this.onJobsChange);
-    if (!this.watcher.watching) this.watcher.start(); // a missing dir is retried on every refresh
+    return !this.watcher.watching && this.watcher.start();
   }
 
   /**
@@ -481,8 +497,9 @@ class HomeSupervisor {
   };
 
   private schedule(): void {
-    if (!this.host.isPolling()) return;
     if (this.timer) clearTimeout(this.timer);
+    this.timer = null;
+    if (!this.host.isFollowed(this) || !this.isWanted()) return;
     this.timer = setTimeout(() => void this.refresh('timer'), this.pollInterval());
   }
 
@@ -521,14 +538,11 @@ class HomeSupervisor {
         return this.lastRows;
       } finally {
         this.inflight = null;
+        this.asked = true;
         // No listing from now on began before these.
         for (const [jobId, at] of this.changedAt) if (at <= since) this.changedAt.delete(jobId);
-        if (this.isWanted()) {
-          this.armWatcher();
-          this.schedule();
-        } else {
-          this.rest();
-        }
+        this.armWatcher();
+        this.schedule();
         if (stale) void this.refresh('stale-listing');
         this.host.listingEnded(this.home);
       }
@@ -613,8 +627,16 @@ class SupervisorServiceImpl extends EventEmitter implements SupervisorHost {
     return supervisor;
   }
 
+  /** The supervisor of every home Dash has now; one of a home it no longer has is ended and forgotten. */
   private all(): HomeSupervisor[] {
-    return claudeHomes().map((home) => this.of(home));
+    const homes = claudeHomes();
+    const kept = new Set(homes.map((home) => home.dir));
+    for (const [dir, supervisor] of this.byHome) {
+      if (kept.has(dir)) continue;
+      this.byHome.delete(dir);
+      supervisor.end();
+    }
+    return homes.map((home) => this.of(home));
   }
 
   dispatch(
@@ -662,9 +684,18 @@ class SupervisorServiceImpl extends EventEmitter implements SupervisorHost {
     return this.all().flatMap((s) => s.getSessions());
   }
 
-  /** Whether every home's listing has answered yet: until then `getSessions` lacks some for want of one. */
+  /**
+   * Whether `getSessions` is worth reading yet: Dash's own home has answered,
+   * and every other has been asked. One that can't answer (its folder is
+   * unreadable) counts in `unlistedHomes` rather than hold back the rest.
+   */
   hasListed(): boolean {
-    return this.all().every((s) => s.hasListed());
+    return this.of(DEFAULT_HOME).hasListed() && this.all().every((s) => s.wasAsked());
+  }
+
+  /** How many homes were asked for their sessions and have never answered. */
+  unlistedHomes(): number {
+    return this.all().filter((s) => s.wasAsked() && !s.hasListed()).length;
   }
 
   /** Whether the job may run, by its home's last listing; before the first one, any may. */
@@ -705,7 +736,7 @@ class SupervisorServiceImpl extends EventEmitter implements SupervisorHost {
     } catch {
       // see startPolling()
     }
-    for (const supervisor of this.byHome.values()) supervisor.rest();
+    for (const supervisor of this.byHome.values()) supervisor.end();
   }
 
   private onFocus = (): void => {
@@ -721,8 +752,8 @@ class SupervisorServiceImpl extends EventEmitter implements SupervisorHost {
     void this.refresh('power-resume');
   };
 
-  isPolling(): boolean {
-    return this.running;
+  isFollowed(supervisor: HomeSupervisor): boolean {
+    return this.running && this.all().includes(supervisor);
   }
 
   isFocused(): boolean {
@@ -735,15 +766,10 @@ class SupervisorServiceImpl extends EventEmitter implements SupervisorHost {
     broadcast('session:list', rows);
   }
 
-  /**
-   * Dash's own home is always listed, so its listing is also the moment another,
-   * left alone while nothing was in it, is looked at again: a task restored there.
-   */
+  /** Dash's own home is always listed, so its listing is also when those left alone are looked at again. */
   listingEnded(home: ClaudeHome): void {
     if (!this.running || home.dir !== null) return;
-    for (const supervisor of this.all()) {
-      if (!supervisor.isPolled() && supervisor.isWanted()) void supervisor.refresh('followed');
-    }
+    for (const supervisor of this.all()) supervisor.lookAgain();
   }
 }
 
