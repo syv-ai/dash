@@ -23,7 +23,7 @@ interface TaskSidebarState {
   /** The view an ask or a link opened for this visit, tab hidden or not: until
    *  another view shows. Null when none is. */
   visiting: TabView | null;
-  /** Agent's pane: the session's scratchpad or the project's memory. */
+  /** Agent's pane: the session's scratchpad, the project's memory, or (as Context) its window. */
   agentPane: AgentPane;
   /** Each view's search query: kept as the view changes, cleared with the task. */
   search: Readonly<Record<SearchScope, string>>;

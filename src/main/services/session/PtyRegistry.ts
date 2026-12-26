@@ -9,7 +9,7 @@ import { TerminalMirror, type TerminalScreen } from './TerminalMirror';
 import { terminalSnapshotService } from './TerminalSnapshotService';
 
 /** `bridge`: the attach client behind a conversation, which main reads and no pane shows. */
-export type PtyKind = 'agent' | 'bridge' | 'shell' | 'service' | 'scaffold';
+export type PtyKind = 'agent' | 'bridge' | 'shell' | 'service' | 'scaffold' | 'signIn';
 export type PtyExit = { exitCode: number; signal?: number };
 
 interface KindRules {
@@ -50,6 +50,7 @@ const KINDS: Record<PtyKind, KindRules> = {
   shell: { end: 'SIGHUP', outlivesPage: true, mirror: 'kept', tail: true },
   service: { end: 'SIGTERM', outlivesPage: true, mirror: 'kept', tail: true },
   scaffold: { end: 'SIGTERM', outlivesPage: false, mirror: null, tail: true },
+  signIn: { end: 'SIGTERM', outlivesPage: false, mirror: null, tail: false },
 };
 
 export interface PtySpawn {
@@ -398,6 +399,7 @@ export class PtyRegistry {
       shell: 0,
       service: 0,
       scaffold: 0,
+      signIn: 0,
     };
     for (const record of this.ptys.values()) counts[record.kind] += 1;
     return counts;

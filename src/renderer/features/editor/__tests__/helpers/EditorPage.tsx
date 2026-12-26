@@ -23,7 +23,8 @@ import { editorWorkspaceModule } from '../../workspace';
 const TASK = { id: 't1', projectId: 'p1', path: '/wt/t1', archivedAt: null } as unknown as Task;
 
 /** In every version of the tree. */
-const FILES = ['a.html', 'a.md', 'b.html', 'b.md', 'b.ts', 'c.md', 'c.ts'];
+const SCRIPTED = ['scripted.html', 'scripted2.html', 'scripted.md'];
+const FILES = ['a.html', 'a.md', 'b.html', 'b.md', 'b.ts', 'c.md', 'c.ts', ...SCRIPTED];
 
 /** The task's workspace, its editor open. */
 export const usePageWorkspace = () =>
@@ -44,6 +45,8 @@ export const settle = () => act(() => new Promise<void>((done) => setTimeout(don
 
 /** Mounts the task's editor (or `ui` around it), open with no tabs; `stop` ends it. */
 export async function openEditorPage(ui: ReactElement = <Page />) {
+  /** The pages main was asked to run. */
+  const served: { html: string; version: string }[] = [];
   const text = (originalContent: string, workingContent = originalContent) =>
     Promise.resolve({
       success: true,
@@ -59,10 +62,20 @@ export async function openEditorPage(ui: ReactElement = <Page />) {
       },
     });
   window.electronAPI = makeElectronApiMock({
-    'editor:readWorking': () => text('# On disk'),
+    'editor:readWorking': ({ filePath }: { filePath: string }) =>
+      text(SCRIPTED.includes(filePath) ? `<script>go('${filePath}')</script>` : '# On disk'),
     'editor:blame': () => Promise.resolve({ success: true, data: [] }),
     'lsp:status': () => Promise.resolve({ success: true, data: null }),
-    'editor:readCommit': () => text('# In the commit'),
+    'editor:readCommit': ({ filePath, hash }: { filePath: string; hash: string }) =>
+      text(SCRIPTED.includes(filePath) ? `<script>go('${hash}')</script>` : '# In the commit'),
+    'editor:servePage': (asked: { html: string; version: string }) => {
+      served.push(asked);
+      return Promise.resolve({
+        success: true,
+        data: { address: `dash-page://${served.length}/` },
+      });
+    },
+    'editor:dropPage': () => {},
     'editor:listRepoFiles': () =>
       Promise.resolve({ success: true, data: { files: FILES, dirs: [] } }),
     'editor:listFilesInCommit': () => Promise.resolve({ success: true, data: [] }),
@@ -88,5 +101,5 @@ export async function openEditorPage(ui: ReactElement = <Page />) {
   useEditors.getState().open({ cwd: TASK.path, filePath: '' });
   render(<ClipboardWriteProvider value={() => {}}>{ui}</ClipboardWriteProvider>);
   await settle();
-  return { task: TASK, stop };
+  return { task: TASK, stop, served };
 }

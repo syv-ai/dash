@@ -19,11 +19,16 @@ export type EditorView =
 /** The working tree against HEAD: the view a task's editor opens on. */
 export const WORKING_VIEW: EditorView = { kind: 'working', ref: 'HEAD' };
 
+/** The commit a view's right side is of: a commit's, or a PR's head; null for
+ *  the working file, which a PR view that is `live` shows too. */
+export function shownRevision(view: EditorView): string | null {
+  if (view.kind === 'commit') return view.hash;
+  return view.kind === 'pr' && !view.live ? view.head : null;
+}
+
 /** The view's right side is read-only: a commit, or a PR's head that isn't
  *  the live working file. */
-export function readOnlyView(view: EditorView): boolean {
-  return view.kind === 'commit' || (view.kind === 'pr' && !view.live);
-}
+export const readOnlyView = (view: EditorView): boolean => shownRevision(view) !== null;
 
 /** The commit a view's files are listed at, and what it diffs against
  *  (undefined: its parent): a commit's, or a PR's head (a live PR view's

@@ -2,6 +2,7 @@ import { describe, it, expect, afterEach } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
+import { DEFAULT_HOME } from '../claudePaths';
 import {
   agentFromFile,
   commandFromFile,
@@ -181,7 +182,7 @@ describe('listAgents', () => {
     );
     write(path.join(user, 'settings.json'), JSON.stringify({ enabledPlugins: { 'p@m': true } }));
 
-    expect(await listAgents(repo)).toEqual([
+    expect(await listAgents(DEFAULT_HOME, repo)).toEqual([
       { name: 'p:auditor', description: 'Audits', source: 'plugin' },
       { name: 'p:deep:scan', description: 'Scans', source: 'plugin' },
       { name: 'reviewer', description: 'Project one', source: 'project' },
@@ -199,8 +200,8 @@ describe('listAgents', () => {
     write(path.join(root, 'teamwork/agents/lead.md'), agent('lead', 'Leads'));
     write(path.join(root, 'nameless/agents/x.md'), agent('x', 'No manifest'));
 
-    expect(await listAgents(repo, ['../teamwork', path.join(root, 'nameless')])).toEqual([
-      { name: 'tw:lead', description: 'Leads', source: 'plugin' },
-    ]);
+    expect(
+      await listAgents(DEFAULT_HOME, repo, ['../teamwork', path.join(root, 'nameless')]),
+    ).toEqual([{ name: 'tw:lead', description: 'Leads', source: 'plugin' }]);
   });
 });

@@ -11,6 +11,8 @@ export interface ConfirmOptions {
   title?: string;
   message: string;
   confirmLabel: string;
+  /** The way out's label, "Cancel" without. */
+  cancelLabel?: string;
   /** A confirm that throws work away (Discard). */
   destructive?: boolean;
   /** Cancel has the focus, so Enter says no: a confirm whose safe answer is

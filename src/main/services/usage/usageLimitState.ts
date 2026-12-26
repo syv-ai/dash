@@ -2,7 +2,7 @@ import type { AccountLimits, RateLimits, UsageLimitHit } from '@shared/rateLimit
 import { nearestLimit, resetClock } from '@shared/rateLimits';
 
 /*
- * The account's usage limit, one state for every task: a limit is
+ * A login's usage limit, one state for every task on it: a limit is
  * account-wide, so five busy tasks hitting it are one hit, not five.
  * Pure: UsageLimitService holds the state and acts on the transitions.
  */
@@ -65,9 +65,15 @@ export function hitLimit(
   return { state: { hit: { ...next, hitAt: nowMs }, tasks }, notify: true };
 }
 
-/** The limit is over: the tasks it turned red go back. */
-export function clearLimit(state: UsageLimitState): { state: UsageLimitState; revert: string[] } {
-  return { state: NO_LIMIT, revert: [...state.tasks] };
+/** The hit stands, but the tasks `isFree` names are on another login now: they go back. */
+export function freeTasks(
+  state: UsageLimitState,
+  isFree: (taskId: string) => boolean,
+): { state: UsageLimitState; revert: string[] } {
+  const revert = [...state.tasks].filter(isFree);
+  if (revert.length === 0) return { state, revert };
+  const tasks = new Set([...state.tasks].filter((id) => !revert.includes(id)));
+  return { state: { ...state, tasks }, revert };
 }
 
 /** Whether the held hit's reset time has passed at `nowMs`. */
@@ -76,11 +82,11 @@ export function limitExpired(state: UsageLimitState, nowMs: number): boolean {
   return resetsAt > 0 && resetsAt * 1000 <= nowMs;
 }
 
-/** The notification's words for `hit`: "5-hour limit reached", "Resets at 20:40". */
+/** The notification's words for `hit`: "5-hour limit reached", "Resets at 20:40"; "Work: …" with the account's name. */
 export function limitNotice(
   hit: UsageLimitHit,
   nowMs: number,
-  clock: { locale?: string; timeZone?: string } = {},
+  { account, ...clock }: { locale?: string; timeZone?: string; account?: string } = {},
 ): { title: string; body: string } {
   const name =
     hit.limit === 'fiveHour'
@@ -88,6 +94,7 @@ export function limitNotice(
       : hit.limit === 'sevenDay'
         ? 'Weekly limit'
         : 'Usage limit';
-  if (!hit.resetsAt) return { title: `${name} reached`, body: 'Tasks pause until it resets.' };
-  return { title: `${name} reached`, body: `Resets at ${resetClock(hit.resetsAt, nowMs, clock)}` };
+  const title = `${account ? `${account}: ` : ''}${name} reached`;
+  if (!hit.resetsAt) return { title, body: 'Tasks pause until it resets.' };
+  return { title, body: `Resets at ${resetClock(hit.resetsAt, nowMs, clock)}` };
 }

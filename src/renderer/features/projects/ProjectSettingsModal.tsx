@@ -18,7 +18,8 @@ import {
 } from './configureValues';
 import { LocalDefaultsForm } from './LocalDefaultsForm';
 import { problemOf, request, toast, useResource, type Problem } from '@renderer/platform';
-import { trackHiddenTabs } from '@renderer/features/tasks';
+import { setAccount, trackHiddenTabs } from '@renderer/features/tasks';
+import { AccountField, useAccountLevel } from '@renderer/features/tasks/views';
 import { knownBranches } from '@renderer/state/projects';
 import {
   nextOpening,
@@ -80,6 +81,9 @@ function ProjectSettingsForm({
   const known = useResource(knownBranches, project.isGitRepo ? project.path : null).data;
   const detected = loaded?.shared?.taskDefaults?.baseRef ? undefined : known?.defaultBranch?.ref;
   const [saving, setSaving] = useState(false);
+  const accountLevel = useAccountLevel({ scope: 'project', id: project.id });
+  /** The account as picked here; undefined until then. */
+  const [account, setProjectAccount] = useState<string | null>();
 
   async function save(next: ConfigureValues, own: LocalWorkspaceConfig) {
     setSaving(true);
@@ -109,6 +113,8 @@ function ProjectSettingsForm({
         projectSidebarTabs.set(project.path, own.sidebarTabs);
         trackHiddenTabs('project', loadedLocal?.sidebarTabs ?? {}, own.sidebarTabs);
       }
+      const scope = { scope: 'project', id: project.id } as const;
+      if (account !== undefined && !(await setAccount(scope, account))) return;
       toast.success('Project settings saved');
       close();
     } finally {
@@ -121,7 +127,16 @@ function ProjectSettingsForm({
       <DialogHeader title="Project settings" description={project.path} />
       <DialogBody>
         {value && <ConfigureForm value={value} onChange={setValue} baseRefPlaceholder={detected} />}
-        {local && <LocalDefaultsForm value={local} onChange={setLocal} ignored={ignored} />}
+        {local && (
+          <LocalDefaultsForm value={local} onChange={setLocal} ignored={ignored}>
+            <AccountField
+              level={accountLevel}
+              own={account}
+              hint="The Claude account this project's tasks start on, those with an account of their own aside. A task with a conversation stays on the account that is on. Kept in Dash, not in the project's folder."
+              onPick={setProjectAccount}
+            />
+          </LocalDefaultsForm>
+        )}
         {isAdoRemote(project.gitRemote) && (
           <FormSection title="Azure DevOps">
             <AdoConnectionForm projectId={project.id} />

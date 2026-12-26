@@ -6,6 +6,7 @@ import { removeDir } from '@shared/__tests__/helpers/removeDir';
 import type { Task } from '@shared/types';
 import { taskTag } from '@main/utils/taskTag';
 import type { DispatchCall } from '../SupervisorService';
+import { emptyHomeFolder } from './helpers/emptyHomeFolder';
 import { PtyRegistry } from '../PtyRegistry';
 import { TaskSessionService } from '../TaskSessionService';
 import { buildDispatchArgs } from '../supervisorSession';
@@ -44,6 +45,7 @@ vi.mock('@main/db/DatabaseService', () => ({
     isTaskShelved: () => false,
     setTaskSession: () => {},
     getPendingPrompt: () => null,
+    getOwedCopy: () => null,
     sharesTranscriptDir: () => false,
     setTaskSettingsGeneration: (id: string, generation: number) => generations.set(id, generation),
     getTaskSettingsGeneration: (id: string) => generations.get(id) ?? 0,
@@ -131,6 +133,8 @@ function seed(): void {
 /** A lifecycle main.ts has not connected yet. */
 const load = () => new TaskSessionService(new PtyRegistry());
 const noListChanges = () => {};
+
+emptyHomeFolder();
 
 beforeEach(() => {
   tasks.clear();

@@ -9,7 +9,8 @@ import {
 } from '@renderer/ui/primitives';
 import { useRuntime } from '@renderer/state/runtime';
 import { hasLiveSession } from './agentState';
-import { TaskMenuItems, useTaskMenuFocus, type MenuParts } from './TaskMenuItems';
+import type { MenuParts } from './menuParts';
+import { TaskMenuItems, useTaskMenuFocus } from './TaskMenuItems';
 
 const CONTEXT_PARTS: MenuParts = { Item: ContextMenuItem, Separator: ContextMenuSeparator };
 

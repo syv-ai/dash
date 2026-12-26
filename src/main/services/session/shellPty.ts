@@ -80,11 +80,11 @@ export async function startPty(options: {
 
 /**
  * Run a command in a PTY at `id` (a service in its drawer tab, a project
- * generator), or re-adopt the live one there.
+ * generator, an account's sign-in), or re-adopt the live one there.
  */
 export async function startCommandPty(options: {
   id: string;
-  kind: 'service' | 'scaffold';
+  kind: 'service' | 'scaffold' | 'signIn';
   command: string;
   /** A string is the raw Windows command line, which node-pty passes on unquoted. */
   args: string[] | string;

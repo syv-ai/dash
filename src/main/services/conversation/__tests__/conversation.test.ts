@@ -16,6 +16,7 @@ vi.mock('@main/services/claude', async (original) => ({
   taskTranscriptFolders: () => session.folders,
 }));
 vi.mock('@main/services/session', () => ({
+  hasConversation: () => false,
   onTaskSessionNoted: (listener: (taskId: string) => void) => {
     session.noted.add(listener);
     return () => session.noted.delete(listener);

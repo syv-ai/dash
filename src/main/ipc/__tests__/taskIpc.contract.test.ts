@@ -39,6 +39,7 @@ const control = vi.hoisted(() => ({ supported: true }));
 vi.mock('@main/utils/controlSupport', () => ({ isControlSupported: () => control.supported }));
 vi.mock('@main/services/forge', () => ({ readLinkedItems: mocks.readLinkedItems }));
 vi.mock('@main/services/claude/claudeSessionRegistry', () => ({
+  liveSessions: () => (task: { jobId: string }) => ({ sessionId: `live-${task.jobId}` }),
   messageAddresses: mocks.messageAddresses,
 }));
 vi.mock('@main/services/session', () => ({
@@ -193,8 +194,12 @@ describe('registerTaskIpc', () => {
 
   it('task:archive delegates to archiveTask', async () => {
     mocks.archive.mockResolvedValue(undefined);
-    expect(await invoke('task:archive', 't1')).toEqual({ success: true });
-    expect(mocks.archive).toHaveBeenCalledWith('t1');
+    const options = { tasksUnder: 'moveOut' };
+    expect(await invoke('task:archive', 't1', options)).toEqual({ success: true });
+    expect(mocks.archive).toHaveBeenCalledWith('t1', options);
+    mocks.archive.mockClear();
+    expect(await invoke('task:archive', 't1', { tasksUnder: 'delete' })).toMatchObject(validation);
+    expectNoServiceCall();
   });
 
   it('task:restore rejects a malformed argument', async () => {
@@ -253,7 +258,7 @@ describe('registerTaskIpc', () => {
       data: addresses,
     });
     expect(mocks.getTask).toHaveBeenCalledWith('t1');
-    expect(mocks.messageAddresses).toHaveBeenCalledWith('j1');
+    expect(mocks.messageAddresses).toHaveBeenCalledWith({ sessionId: 'live-j1' });
   });
 
   it("task:invocation reads a known task's command with the drafts given, and refuses another", async () => {

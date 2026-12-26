@@ -14,7 +14,7 @@ export function searchOf(text: string): string {
 }
 
 /** cmdk's filter: a substring of a row's keywords (a task's name and project,
- *  a command's label and category), never its value, an id a fuzzy match
+ *  a command's label, category and keywords), never its value, an id a fuzzy match
  *  would otherwise hit. */
 export function matchKeywords(_value: string, text: string, keywords?: string[]): number {
   const needle = searchOf(text);
@@ -26,6 +26,8 @@ export interface CommandRow {
   id: string;
   label: string;
   category: string;
+  /** What it is found by, its label and category among them. */
+  keywords: string[];
   keys: readonly string[] | null;
 }
 
@@ -45,6 +47,7 @@ export function commandRows(list: readonly Command[], from: string | null): Comm
         id: c.id,
         label: c.label,
         category: c.category,
+        keywords: [c.label, c.category, ...(c.keywords ?? [])],
         keys: chord ? chordKeys(chord) : null,
       };
     });

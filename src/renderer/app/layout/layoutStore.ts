@@ -3,10 +3,10 @@ import { create } from 'zustand';
 import type { PanelImperativeHandle } from '@renderer/ui/primitives';
 import { heldAcrossRail, type Held } from '@renderer/lib';
 import {
+  listLeastPx,
   setShellDrawerAnimating,
   SIDEBAR_GUTTER_PX,
   type SidebarMotion,
-  viewRowMinPx,
 } from '@renderer/features/inspector';
 import { LEFT_SIDEBAR_MIN_PX, leftSidebarMinPx } from '@renderer/features/sidebar';
 import {
@@ -19,6 +19,7 @@ import {
   useListFold,
 } from '@renderer/features/editor';
 import { anyOf, onSelect, shallowEqual, type StoreModule } from '@renderer/platform';
+import { modeOf, useReviewModes } from '@renderer/features/review';
 import { selectActiveTask, useProjects } from '@renderer/state/projects';
 import { useSettings } from '@renderer/state/settings';
 import { createPlannedMotion, type MotionPlan } from './plannedMotion';
@@ -177,6 +178,8 @@ export function createLayout() {
   // left it.
   let drag: { from: ShellState; last: ShellState } | null = null;
   let saved: KeptShell = INITIAL;
+  /** The task sidebar's view tabs at their least, px; null: not measured yet. */
+  let inspectorTabsPx: number | null = null;
 
   // The running motion: the widths it leaves, and what the task sidebar's
   // content holds through it, if it does.
@@ -246,6 +249,15 @@ export function createLayout() {
   const situate = (next: Parameters<typeof situated>[1]) => {
     shell = situated(shell, next);
     show();
+  };
+
+  const reviewing = () => {
+    const { activeTaskId } = useProjects.getState();
+    return activeTaskId !== null && !!modeOf(activeTaskId);
+  };
+  const situateInspector = () => {
+    if (inspectorTabsPx !== null)
+      situate({ inspectorMinPx: listLeastPx(inspectorTabsPx, reviewing()) });
   };
 
   const inspectorRailed = () => shownShell(shell).inspectorRailed;
@@ -397,7 +409,10 @@ export function createLayout() {
 
   const actions = {
     setSidebarTabsPx: (px: number) => situate({ leftMinPx: leftSidebarMinPx(px) }),
-    setInspectorTabsPx: (px: number) => situate({ inspectorMinPx: viewRowMinPx(px) }),
+    setInspectorTabsPx(px: number) {
+      inspectorTabsPx = px;
+      situateInspector();
+    },
     /** The list column took the landing's share, or the person set another
      *  (`setPct`, of the split as it is now). */
     releaseLandedList(setPct?: number) {
@@ -579,11 +594,11 @@ export function createLayout() {
       useEditors.getState().open({ cwd, filePath: '' });
     });
 
-  /** Watches the active task's editor, the window, and a shown file coming on
+  /** Watches the active task's editor and mode, the window, and a shown file coming on
    *  screen. */
   const module = (next: LayoutDeps): StoreModule => ({
     name: 'layout',
-    after: ['projects', 'editor'],
+    after: ['projects', 'editor', 'review'],
     init({ add }) {
       deps = next;
       // The shell fills the window.
@@ -604,6 +619,8 @@ export function createLayout() {
           immediate: true,
         }),
       );
+      // Review mode's column has a least of its own, its tabs as wide or not.
+      add(onSelect(anyOf(useProjects, useReviewModes), reviewing, situateInspector));
       const onResize = () => {
         if (window.innerWidth === shell.groupPx) return;
         // A window being dragged takes no ease.

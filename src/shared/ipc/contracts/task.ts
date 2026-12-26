@@ -5,12 +5,13 @@ import {
   taskEffortSchema,
   taskModelSchema,
 } from '../../schemas/task';
-import type {
-  CreateTaskResult,
-  LinkedItemsShortfall,
-  StoredTask,
-  Task,
-  TaskMessageAddresses,
+import {
+  TASKS_UNDER_CHOICES,
+  type CreateTaskResult,
+  type LinkedItemsShortfall,
+  type StoredTask,
+  type Task,
+  type TaskMessageAddresses,
 } from '../../types';
 import type { Orchestrator } from '../../orchestrator';
 import { invoke, returns, type DomainContract } from './define';
@@ -35,6 +36,7 @@ const updateTaskInputSchema = z.strictObject({
     favorite: z.boolean().optional(),
     protected: z.boolean().optional(),
     dashAccess: z.boolean().optional(),
+    parentTaskId: z.string().nullable().optional(),
     sidebarTabs: tabChoicesChangeSchema.optional(),
     launchOptions: launchOptionsSchema.optional(),
   }),
@@ -52,7 +54,11 @@ export const taskContract = {
     returns<CreateTaskResult & LinkedItemsShortfall>(),
   ),
   'task:delete': invoke([z.string(), deleteTaskOptionsSchema.optional()]),
-  'task:archive': invoke([z.string()]),
+  /** A main task with open tasks under it is refused without a choice for them. */
+  'task:archive': invoke([
+    z.string(),
+    z.object({ tasksUnder: z.enum(TASKS_UNDER_CHOICES) }).optional(),
+  ]),
   'task:restore': invoke([z.string()]),
   /** Change a task's flags and launch options; returns the updated task. A running
    *  session picks up Dash access and launch options when it restarts. */

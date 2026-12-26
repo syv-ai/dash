@@ -115,7 +115,6 @@ describe('DatabaseService task env, encrypted with the keychain', () => {
     expect(other.getTasks('p1').map((task) => task.env)).toEqual([unreadable]);
     expect(other.getTasksByPath(base.path).map((task) => task.env)).toEqual([unreadable]);
     expect(other.getTaskByPath(base.path)?.env).toEqual(unreadable);
-    expect(other.getTaskByJobId('j1')?.env).toEqual(unreadable);
     expect(other.getTasksWithSessions().map((task) => task.env)).toEqual([unreadable]);
   });
 

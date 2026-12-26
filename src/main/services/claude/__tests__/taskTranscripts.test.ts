@@ -8,10 +8,10 @@ const ledger = vi.hoisted(() => ({
 }));
 vi.mock('@main/db', () => ({ databaseService: { getTaskSessions: () => ledger.sessions } }));
 
-import { claudeProjectDir } from '../claudePaths';
+import { DEFAULT_HOME } from '../claudePaths';
 import {
   folderTranscripts,
-  latestTaskSession,
+  latestConversation,
   sessionsLastActiveMs,
   sessionTranscriptPath,
   taskTranscriptDirs,
@@ -19,11 +19,18 @@ import {
 
 let configDir: string;
 const ORIGINAL_CONFIG_DIR = process.env.CLAUDE_CONFIG_DIR;
-const task = { id: 't1', path: '/repo/wt-a', previousPath: null, jobId: null, sessionId: null };
+const task = {
+  id: 't1',
+  path: '/repo/wt-a',
+  previousPath: null,
+  jobId: null,
+  sessionHome: null,
+  sessionId: null,
+};
 
 /** Write a session's transcript in a folder's transcript dir, last changed at `mtime` (s). */
 function transcript(folder: string, sessionId: string, mtime: number): string {
-  const file = path.join(claudeProjectDir(folder), `${sessionId}.jsonl`);
+  const file = path.join(DEFAULT_HOME.projectDir(folder), `${sessionId}.jsonl`);
   fs.mkdirSync(path.dirname(file), { recursive: true });
   fs.writeFileSync(file, '{}\n');
   fs.utimesSync(file, mtime, mtime);
@@ -44,13 +51,13 @@ afterEach(() => {
 
 describe("a task's transcripts", () => {
   it("are looked for in its folders' dirs and wherever a session's hooks said one is", () => {
-    const moved = path.join(claudeProjectDir('/repo/wt-b'), 's2.jsonl');
+    const moved = path.join(DEFAULT_HOME.projectDir('/repo/wt-b'), 's2.jsonl');
     expect(
-      taskTranscriptDirs({ path: '/repo/wt-a', previousPath: '/old/wt-a' }, [
+      taskTranscriptDirs({ id: 't1', path: '/repo/wt-a', previousPath: '/old/wt-a' }, [
         { sessionId: 's1', transcriptPath: null },
         { sessionId: 's2', transcriptPath: moved },
       ]),
-    ).toEqual(['/repo/wt-b', '/repo/wt-a', '/old/wt-a'].map(claudeProjectDir));
+    ).toEqual(['/repo/wt-b', '/repo/wt-a', '/old/wt-a'].map((p) => DEFAULT_HOME.projectDir(p)));
   });
 
   it("finds the transcript of a session that entered another task's worktree", () => {
@@ -61,7 +68,7 @@ describe("a task's transcripts", () => {
 
   it("names the task's own folder for a session with no transcript yet, and nothing without a session", () => {
     expect(sessionTranscriptPath({ ...task, sessionId: 's1' })).toBe(
-      path.join(claudeProjectDir('/repo/wt-a'), 's1.jsonl'),
+      path.join(DEFAULT_HOME.projectDir('/repo/wt-a'), 's1.jsonl'),
     );
     expect(sessionTranscriptPath(task)).toBeNull();
   });
@@ -86,19 +93,25 @@ describe("a task's transcripts", () => {
       { sessionId: 'own-new', transcriptPath: moved },
       { sessionId: 'never-took-a-turn', transcriptPath: null },
     ];
-    expect(latestTaskSession(task, sessions)).toBe('own-new');
-    expect(
-      latestTaskSession(task, [{ sessionId: 'never-took-a-turn', transcriptPath: null }]),
-    ).toBe(null);
+    expect(latestConversation(sessions)).toMatchObject({
+      exists: 'yes',
+      sessionId: 'own-new',
+    });
+    expect(latestConversation([{ sessionId: 'never-took-a-turn', transcriptPath: null }])).toEqual({
+      exists: 'no',
+    });
   });
 
   it("lists where each of a folder's sessions keeps its transcript, one left with only subagents too", () => {
-    const dir = claudeProjectDir('/repo/wt-a');
+    const dir = DEFAULT_HOME.projectDir('/repo/wt-a');
     const a = transcript('/repo/wt-a', 's1', 100);
     fs.mkdirSync(path.join(dir, 's1', 'subagents'), { recursive: true });
     fs.mkdirSync(path.join(dir, 's2', 'subagents'), { recursive: true });
     fs.writeFileSync(path.join(dir, 'notes.txt'), '');
-    expect(folderTranscripts('/repo/wt-a').sort()).toEqual([a, path.join(dir, 's2.jsonl')]);
-    expect(folderTranscripts('/repo/none')).toEqual([]);
+    expect(folderTranscripts(DEFAULT_HOME, '/repo/wt-a').sort()).toEqual([
+      a,
+      path.join(dir, 's2.jsonl'),
+    ]);
+    expect(folderTranscripts(DEFAULT_HOME, '/repo/none')).toEqual([]);
   });
 });

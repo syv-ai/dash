@@ -4,12 +4,15 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import { execFileSync } from 'child_process';
-import { claudeProjectDir } from '@main/services/claude';
+import { DEFAULT_HOME } from '@main/services/claude';
 import { deleteMemory, readProjectMemory, resolveMemoryDir } from '../projectMemory';
 
 function git(cwd: string, ...args: string[]): void {
   execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...args], { cwd });
 }
+
+/** A project there. */
+const at = (folder: string) => ({ id: 'p', path: folder });
 
 /** No memory's date known. */
 const undated = () => new Map<string, number | null>();
@@ -39,29 +42,29 @@ afterEach(async () => {
 });
 
 describe('resolveMemoryDir', () => {
-  const memoryOf = (root: string) => path.join(claudeProjectDir(root), 'memory');
+  const memoryOf = (root: string) => path.join(DEFAULT_HOME.projectDir(root), 'memory');
 
   it("uses the repo root's Claude project dir for the repo itself", async () => {
-    expect(await resolveMemoryDir(repo)).toBe(memoryOf(repo));
+    expect(await resolveMemoryDir(at(repo))).toBe(memoryOf(repo));
   });
   it('uses the main checkout for a linked worktree', async () => {
-    expect(await resolveMemoryDir(worktree)).toBe(memoryOf(repo));
+    expect(await resolveMemoryDir(at(worktree))).toBe(memoryOf(repo));
   });
   it('uses the repo root for a subfolder project', async () => {
-    expect(await resolveMemoryDir(path.join(repo, 'packages', 'web'))).toBe(memoryOf(repo));
+    expect(await resolveMemoryDir(at(path.join(repo, 'packages', 'web')))).toBe(memoryOf(repo));
   });
   it('falls back to the path itself outside git', async () => {
     const plain = path.join(tmp, 'plain');
     fs.mkdirSync(plain);
-    expect(await resolveMemoryDir(plain)).toBe(memoryOf(plain));
+    expect(await resolveMemoryDir(at(plain))).toBe(memoryOf(plain));
   });
 });
 
 describe('readProjectMemory', () => {
   it('reports a missing folder without throwing', async () => {
-    const memory = await readProjectMemory(repo, undated);
+    const memory = await readProjectMemory(at(repo), undated);
     expect(memory).toEqual({
-      dir: await resolveMemoryDir(repo),
+      dir: await resolveMemoryDir(at(repo)),
       exists: false,
       index: null,
       entries: [],
@@ -70,20 +73,20 @@ describe('readProjectMemory', () => {
   });
 
   it('throws when the memory folder exists but cannot be read', async () => {
-    const dir = await resolveMemoryDir(repo);
+    const dir = await resolveMemoryDir(at(repo));
     fs.mkdirSync(path.dirname(dir), { recursive: true });
     fs.writeFileSync(dir, 'a file where the folder should be');
-    await expect(readProjectMemory(repo, undated)).rejects.toThrow(/ENOTDIR/);
+    await expect(readProjectMemory(at(repo), undated)).rejects.toThrow(/ENOTDIR/);
   });
 
   it('throws when MEMORY.md exists but cannot be read', async () => {
-    const dir = await resolveMemoryDir(repo);
+    const dir = await resolveMemoryDir(at(repo));
     fs.mkdirSync(path.join(dir, 'MEMORY.md'), { recursive: true });
-    await expect(readProjectMemory(repo, undated)).rejects.toThrow(/EISDIR/);
+    await expect(readProjectMemory(at(repo), undated)).rejects.toThrow(/EISDIR/);
   });
 
   it('reads entries, the index, and index membership, from a worktree path', async () => {
-    const dir = await resolveMemoryDir(repo);
+    const dir = await resolveMemoryDir(at(repo));
     fs.mkdirSync(dir, { recursive: true });
     fs.writeFileSync(
       path.join(dir, 'MEMORY.md'),
@@ -96,7 +99,7 @@ describe('readProjectMemory', () => {
     fs.writeFileSync(path.join(dir, 'orphan.md'), 'no frontmatter');
     fs.writeFileSync(path.join(dir, 'notes.txt'), 'ignored');
 
-    const memory = await readProjectMemory(worktree, undated);
+    const memory = await readProjectMemory(at(worktree), undated);
     expect(memory.exists).toBe(true);
     expect(memory.index).toMatchObject({ lines: 2 });
     expect(memory.dangling).toEqual(['old.md']);
@@ -120,7 +123,7 @@ describe('readProjectMemory', () => {
 
 describe('what Claude will not see', () => {
   it('flags a memory indexed only past the part of MEMORY.md Claude loads', async () => {
-    const dir = await resolveMemoryDir(repo);
+    const dir = await resolveMemoryDir(at(repo));
     fs.mkdirSync(dir, { recursive: true });
     const filler = Array.from({ length: 199 }, (_, i) => `- note ${i}`);
     fs.writeFileSync(
@@ -132,7 +135,7 @@ describe('what Claude will not see', () => {
     fs.writeFileSync(path.join(dir, 'loose.md'), 'loose');
 
     const byFile = Object.fromEntries(
-      (await readProjectMemory(repo, undated)).entries.map((e) => [e.file, e]),
+      (await readProjectMemory(at(repo), undated)).entries.map((e) => [e.file, e]),
     );
     expect(byFile['in.md']).toMatchObject({ inIndex: true, pastIndexLimit: false });
     expect(byFile['out.md']).toMatchObject({ inIndex: true, pastIndexLimit: true });
@@ -140,12 +143,14 @@ describe('what Claude will not see', () => {
   });
 
   it('lists only files a link can name', async () => {
-    const dir = await resolveMemoryDir(repo);
+    const dir = await resolveMemoryDir(at(repo));
     fs.mkdirSync(dir, { recursive: true });
     for (const name of ['ok.md', 'todo: later.md', 'notes.txt']) {
       fs.writeFileSync(path.join(dir, name), 'x');
     }
-    expect((await readProjectMemory(repo, undated)).entries.map((e) => e.file)).toEqual(['ok.md']);
+    expect((await readProjectMemory(at(repo), undated)).entries.map((e) => e.file)).toEqual([
+      'ok.md',
+    ]);
   });
 });
 
@@ -154,7 +159,7 @@ describe('removing a memory', () => {
 
   /** A memory folder holding `files`, each indexed on its own MEMORY.md line. */
   async function seed(...files: string[]): Promise<void> {
-    const dir = await resolveMemoryDir(repo);
+    const dir = await resolveMemoryDir(at(repo));
     fs.mkdirSync(dir, { recursive: true });
     for (const file of files) fs.writeFileSync(path.join(dir, file), 'x');
     fs.writeFileSync(
@@ -165,8 +170,8 @@ describe('removing a memory', () => {
 
   it('removes the memory and the index lines pointing at it alone', async () => {
     await seed('user_one.md', 'user_two.md');
-    await deleteMemory(repo, 'user_one.md', unlink);
-    const memory = await readProjectMemory(repo, undated);
+    await deleteMemory(at(repo), 'user_one.md', unlink);
+    const memory = await readProjectMemory(at(repo), undated);
     expect(memory.entries.map((e) => e.file)).toEqual(['user_two.md']);
     expect(memory.dangling).toEqual([]);
   });
@@ -176,7 +181,7 @@ describe('removing a memory', () => {
     const removed: string[] = [];
     const record = async (full: string) => void removed.push(full);
     for (const file of ['MEMORY.md', '../repo/README.md', 'sub/x.md', 'notes.txt']) {
-      await expect(deleteMemory(repo, file, record)).rejects.toThrow();
+      await expect(deleteMemory(at(repo), file, record)).rejects.toThrow();
     }
     expect(removed).toEqual([]);
   });

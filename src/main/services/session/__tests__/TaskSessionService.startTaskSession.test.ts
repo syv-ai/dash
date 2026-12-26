@@ -3,6 +3,7 @@ import type { Task } from '@shared/types';
 import type { DispatchCall } from '../SupervisorService';
 import { taskTag } from '@main/utils/taskTag';
 import { app } from './helpers/electronApp';
+import { emptyHomeFolder } from './helpers/emptyHomeFolder';
 
 // No windows under test (utils/__mocks__/broadcast.ts).
 vi.mock('@main/utils/broadcast');
@@ -72,6 +73,7 @@ vi.mock('@main/db/DatabaseService', () => ({
     },
     setPendingPrompt: (id: string, prompt: string) => pendingPrompts.set(id, prompt),
     getPendingPrompt: (id: string) => pendingPrompts.get(id) ?? null,
+    getOwedCopy: () => null,
     updateTask: (id: string, patch: unknown) => patches.push([id, patch]),
     sharesTranscriptDir: () => false,
     setTaskSettingsGeneration: (id: string, generation: number) => generations.set(id, generation),
@@ -109,7 +111,7 @@ vi.mock('@main/services/claude/claudeCli', () => ({
 const envCalls: Array<[boolean, string | undefined]> = [];
 const defaultEffort = vi.hoisted(() => ({ value: null as string | null }));
 vi.mock('@main/services/claude/claudeEnv', () => ({
-  buildClaudeEnv: (isDark: boolean, cwd?: string) => {
+  buildClaudeEnv: (_home: unknown, isDark: boolean, cwd?: string) => {
     envCalls.push([isDark, cwd]);
     return { DASH_TEST: '1' };
   },
@@ -190,6 +192,7 @@ function seed(over: Partial<Task> = {}): Task {
     previousPath: null,
     jobId: null,
     sessionId: 'sess-old',
+    totalTokens: 0,
     extraArgs: null,
     addDirs: [],
     effort: null,
@@ -202,7 +205,10 @@ function seed(over: Partial<Task> = {}): Task {
 }
 
 /** The job ids a supervisor verb was called with (its CLI-call options aside). */
-const jobsOf = (fn: { mock: { calls: unknown[][] } }) => fn.mock.calls.map((c) => c[0]);
+const jobsOf = (fn: { mock: { calls: unknown[][] } }) =>
+  fn.mock.calls.map(([job]) => (job as { id: string }).id);
+
+emptyHomeFolder();
 
 beforeEach(() => {
   fresh();

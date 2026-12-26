@@ -1,16 +1,27 @@
 /*
  * The Projects view as the shared tree's rows (`ui/Tree`), pure: each project,
- * its tasks while it is open, then its other sessions and archived tasks;
- * archived projects last.
+ * its tasks while it is open (those under a main task a level in, while that
+ * is open), then its other sessions and archived tasks; archived projects last.
  */
 import type { Project, Task } from '@shared/types';
+import { groupTasks } from '@shared/mainTask';
 import type { TreeNode } from '@renderer/lib';
 import { selectArchivedTasks, selectLiveTasks, selectTasksLoaded } from '@renderer/state/projects';
 
 export type ProjectTreeRow = TreeNode &
   (
     | { kind: 'project'; project: Project; tasks: Task[] }
-    | { kind: 'task'; task: Task; project: Project; siblings: Task[] }
+    | {
+        kind: 'task';
+        task: Task;
+        project: Project;
+        /** The main task it is under. */
+        main?: Task;
+        /** The open tasks under it; with some it is a branch (`open`). */
+        under: Task[];
+        /** What it is dragged among: the tasks under the same main task, or the top level's. */
+        siblings: Task[];
+      }
     /** "No tasks yet" under the active project, once its tasks have loaded. */
     | { kind: 'empty'; project: Project }
     /** The project's sessions no task owns (`ForeignSessionsSection`). */
@@ -31,12 +42,24 @@ export interface ProjectTreeInput {
   activeProjectId: string | null;
   /** Open projects. */
   openProjects: ReadonlySet<string>;
+  /** Main tasks folded shut. */
+  foldedMainTasks: ReadonlySet<string>;
   /** Projects whose archived tasks are open. */
   openArchived: ReadonlySet<string>;
   archivedProjects: Project[];
   archivedProjectsOpen: boolean;
   hasOtherSessions: (project: Project) => boolean;
 }
+
+const taskNode = (task: Task, depth: number) =>
+  ({
+    kind: 'task',
+    key: `t:${task.id}`,
+    depth,
+    focusable: true,
+    label: task.name,
+    task,
+  }) as const;
 
 /** The rows on show, in order. */
 export function projectTreeRows(input: ProjectTreeInput): ProjectTreeRow[] {
@@ -60,17 +83,23 @@ export function projectTreeRows(input: ProjectTreeInput): ProjectTreeRow[] {
       tasks,
     });
     if (!open) continue;
-    for (const task of tasks) {
+    const groups = groupTasks(tasks);
+    const topLevel = groups.map((g) => g.task);
+    for (const { task, under } of groups) {
+      const main = under.length > 0;
+      const unfolded = main && !input.foldedMainTasks.has(task.id);
       rows.push({
-        kind: 'task',
-        key: `t:${task.id}`,
-        depth: 1,
-        focusable: true,
-        label: task.name,
-        task,
+        ...taskNode(task, 1),
+        // A branch that is a task too: Enter opens it, only the arrows and its chevron fold it.
+        ...(main && { open: unfolded, showable: true }),
         project,
-        siblings: tasks,
+        under,
+        siblings: topLevel,
       });
+      if (!unfolded) continue;
+      for (const child of under) {
+        rows.push({ ...taskNode(child, 2), project, main: task, under: [], siblings: under });
+      }
     }
     if (tasks.length === 0 && id === input.activeProjectId && selectTasksLoaded(input, id)) {
       rows.push({ kind: 'empty', key: `e:${id}`, depth: 1, focusable: false, project });

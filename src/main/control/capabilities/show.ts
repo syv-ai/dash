@@ -73,7 +73,7 @@ export function registerShowCapabilities(registry: Registry, deps: ShowCapabilit
     defineCapability({
       name: 'show',
       summary:
-        "Show a file to the person in the task's editor: Markdown and HTML rendered, anything else as code. With --lines, the source scrolled to those lines and highlighting them. The tab is an ordinary one the person can edit; showing the file again reuses it. The file must be in the task's worktree, its scratchpad or its project's memory.",
+        "Show a file to the person in the task's editor: Markdown and HTML rendered, anything else as code. An HTML file's scripts run once the person allows it: inline ones only, and the page can't connect to the network or reach files beside it, so inline everything. With --lines, the source scrolled to those lines and highlighting them. The tab is an ordinary one the person can edit; showing the file again reuses it. The file must be in the task's worktree, its scratchpad or its project's memory.",
       input: z.object({
         path: z
           .string()

@@ -9,6 +9,8 @@ import {
   primaryKey,
 } from 'drizzle-orm/sqlite-core';
 import { sql } from 'drizzle-orm';
+import { DEFAULT_ACCOUNT_ID } from '@shared/accounts';
+import type { LeveledSetting } from '@shared/leveledSettings';
 
 export const projects = sqliteTable(
   'projects',
@@ -56,6 +58,13 @@ export const tasks = sqliteTable(
     // The first prompt no session has taken yet; null once one is recorded with
     // it. Left out of StoredTask: only the dispatch reads it (getPendingPrompt).
     pendingPrompt: text('pending_prompt'),
+    // The session whose conversation the task's own began as a copy of; null for
+    // none. Left out of StoredTask: the dispatch that copies it (getOwedCopy) and
+    // the token totals, which leave out what that session spent, read it.
+    forkedFrom: text('forked_from'),
+    // Whether that copy is still to be made: true until a session of the task's
+    // own is seen to have a transcript, and never again after that.
+    copyOwed: integer('copy_owed', { mode: 'boolean' }).notNull().default(false),
     branchCreatedByDash: integer('branch_created_by_dash', { mode: 'boolean' }).default(false),
     // The pre-0.16 worktree path of a moved task, or null. Resume and token totals
     // look in both transcript dirs.
@@ -67,13 +76,15 @@ export const tasks = sqliteTable(
     jobId: text('job_id'),
     sessionId: text('session_id'),
     sessionStoppedAt: text('session_stopped_at'),
+    // The account (accounts.id) the task's job and conversation are in; says
+    // nothing while it has neither.
+    sessionHome: text('session_home').notNull().default(DEFAULT_ACCOUNT_ID),
     // The generation of the task's settings file its job last started on
     // (TASK_SETTINGS_GENERATION): a job on an older one hasn't read what the
     // file holds now, its hooks among it.
     settingsGeneration: integer('settings_generation').notNull().default(0),
     archivedAt: text('archived_at'),
-    // Control API: whether the task's session can reach Dash with dashctl, and the
-    // task that created this one through the API (null if a person did).
+    // Control API: whether the task's session can reach Dash with dashctl.
     dashAccess: integer('dash_access', { mode: 'boolean' }).notNull().default(false),
     // The person's own `claude` flags for the task's session, as typed; null
     // when none (validateExtraArgs checks them at save and at dispatch).
@@ -97,7 +108,11 @@ export const tasks = sqliteTable(
     // 'off' (they turned it off). 'default' is no choice: the task had a link only as
     // their Claude Code turns it on everywhere. Null when it never had one.
     remoteControl: text('remote_control', { enum: ['on', 'lost', 'off', 'default'] }),
+    // The main task it is under (shared/mainTask); null at the top level.
     parentTaskId: text('parent_task_id'),
+    // The task that created it through the control API (null if a person did). It
+    // keeps its say over the task wherever that is moved (control/scope.ts).
+    createdByTaskId: text('created_by_task_id'),
     // Pinned to the top of the sidebar's task list.
     favorite: integer('favorite', { mode: 'boolean' }).notNull().default(false),
     // Agents (dashctl) can't archive or delete it; a person can.
@@ -124,6 +139,29 @@ export const tasks = sqliteTable(
   (table) => ({
     projectIdIdx: index('idx_tasks_project_id').on(table.projectId),
   }),
+);
+
+// Claude accounts (shared/accounts): a name for a Claude Code config folder.
+// The default account's row is made by the migration, with no folder.
+export const accounts = sqliteTable('accounts', {
+  id: text('id').primaryKey(),
+  name: text('name').notNull(),
+  configDir: text('config_dir'),
+});
+
+// What each level sets of the settings that have levels (shared/leveledSettings);
+// a level with no row inherits. `scope_id` is '' for the app. No foreign key, as
+// a row's parent is in one of two tables: DatabaseService deletes a task's and a
+// project's with them.
+export const levelValues = sqliteTable(
+  'level_values',
+  {
+    scope: text('scope', { enum: ['app', 'project', 'task'] }).notNull(),
+    scopeId: text('scope_id').notNull(),
+    key: text('key').$type<LeveledSetting>().notNull(),
+    value: text('value').notNull(),
+  },
+  (table) => ({ pk: primaryKey({ columns: [table.scope, table.scopeId, table.key] }) }),
 );
 
 // Drawer tabs per task, so main can change the tab list (add a service's tab)

@@ -346,6 +346,13 @@ describe('taskProcesses', () => {
     ]);
   });
 
+  it("names what runs under the shell Claude Code's grep function leaves titled `_`", () => {
+    const piped = [row(600, 1, 'claude'), row(610, 600, '_  '), row(611, 610, 'ugrep -m1 ready')];
+    expect(listed(piped, 600, new Map())).toMatchObject([
+      { pid: 610, command: 'ugrep -m1 ready', program: { name: 'ugrep' } },
+    ]);
+  });
+
   it('masks the secrets of a command, one the cut would split too', () => {
     const named = (command: string) =>
       listed([row(700, 1, 'claude'), row(701, 700, command)], 700, new Map())[0]!.command;

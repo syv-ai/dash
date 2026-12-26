@@ -47,7 +47,7 @@ import {
 import type { RailShow } from './rail';
 import { useTabLevels } from './tabLevels';
 import { ViewRow } from './ViewRow';
-import { viewRowMinPx } from './viewRowFit';
+import { listLeastPx } from './viewRowFit';
 import type { SidebarMotion } from './sidebarMotion';
 import { TaskDetails } from './TaskDetails';
 import { AgentView } from '@renderer/features/agent/views';
@@ -70,7 +70,7 @@ import {
   REVIEW_VIEWS,
   isNormalView,
   isReviewView,
-  viewOf,
+  lookOf,
   type NormalView,
   type SidebarView,
   type TabView,
@@ -148,7 +148,7 @@ interface RightInspectorProps {
   shellDrawerRef: RefObject<PanelImperativeHandle | null>;
   onTaskSettings: () => void;
   /** The view tabs' least width (px), as measured: the host keeps the sidebar
-   *  that wide (`viewRowMinPx`), so the labels read in full. */
+   *  wide enough for them (`listLeastPx`). */
   onTabsMinWidth?: (px: number) => void;
   /** Collapsed (and not mid-motion): the rest stays mounted out of sight and
    *  out of reach of the keyboard. */
@@ -157,10 +157,6 @@ interface RightInspectorProps {
    *  the active terminal focused once the show is over. */
   onShow: (opts: { terminal: boolean }) => void;
 }
-
-/** The list column's narrowest in review mode, in px: its rows' counts and
- *  actions, and its header, fit at that. */
-const REVIEW_LIST_MIN_PX = 320;
 
 /**
  * The task sidebar: its usage, the view switch and the list over the task's
@@ -247,7 +243,7 @@ export function RightInspector({
   // once; the user's own moves fade it themselves.
   const [landedSplit, setLandedSplit] = useState(() => split && !motion && !railed);
   if (landedSplit && (!split || motion)) setLandedSplit(false);
-  // Agent's pane: the session's scratchpad or the project's memory.
+  // Agent's pane: the session's scratchpad, the project's memory or its window.
   const agentPane = useTaskSidebar((s) => s.agentPane);
   const search = useTaskSidebar((s) => s.search);
   const include = useTaskSidebar((s) => s.include);
@@ -268,6 +264,9 @@ export function RightInspector({
   // Review mode's tabs are its own, whatever they share a name with.
   const tabOnShow = railed || reviewing || !isNormalView(sidebarView) ? null : sidebarView;
   useDailyReport(tabOnShow, (tab) => track('sidebar_tab_shown', { tab }));
+  const contextTab = useSettings((s) => s.contextTab);
+  const windowOnShow = contextTab && tabOnShow === 'agent' && agentPane === 'window';
+  useDailyReport(windowOnShow ? 'window' : null, () => track('context_window_shown'));
   const tally = useReviewTally(task.id, review.review);
 
   // The collapsed sidebar's rail: the pick, then show.
@@ -312,14 +311,10 @@ export function RightInspector({
     onPlannedWidthOver: onPlannedListOver,
   });
 
-  // The view tabs' labels, measured: the list column (narrow, the sidebar)
-  // never goes narrower than they and the row's chrome need.
+  // The view tabs at their least, measured: the list column (narrow, the
+  // sidebar) keeps room for them.
   const [tabsMinPx, setTabsMinPx] = useState<number>();
-  const listMinPx = tabsMinPx === undefined ? undefined : viewRowMinPx(tabsMinPx);
-  // Review mode's header and rows need room for their counts and actions beside
-  // their text (the tree and commits do with less), and the view tabs need
-  // theirs in full.
-  const listLeastPx = Math.max(listMinPx ?? 0, reviewing ? REVIEW_LIST_MIN_PX : 0);
+  const leastPx = listLeastPx(tabsMinPx ?? 0, reviewing);
   // Review mode's wider default needs more room.
   const listMostPct = reviewing ? 60 : 50;
   // Expanded, the list column folds to the collapsed sidebar's rail, never to
@@ -337,7 +332,7 @@ export function RightInspector({
     opening: (groupPx) =>
       listOpening({
         openPct: listColumn.openPct(),
-        leastPx: listLeastPx,
+        leastPx,
         mostPct: listMostPct,
         groupPx,
       }),
@@ -373,12 +368,16 @@ export function RightInspector({
 
   // The views' tabs, in order (Details is the row's end button, not a tab).
   const viewTabs: ViewTabsOption<SidebarView>[] = (reviewing ? REVIEW_VIEWS : normalTabs).map(
-    (id) => ({
-      value: id,
-      label: viewOf(id).label,
-      shortcut: viewChords[id],
-      ...counts[id],
-    }),
+    (id) => {
+      const { label, icon: Icon } = lookOf(id, contextTab);
+      return {
+        value: id,
+        label,
+        icon: <Icon size={14} strokeWidth={1.8} />,
+        shortcut: viewChords[id],
+        ...counts[id],
+      };
+    },
   );
 
   // The view commands and review mode's, from wherever focus is: a view shows
@@ -756,7 +755,7 @@ export function RightInspector({
                   // Where it splits (`listColumn.width`); the divider's double click
                   // goes back to the mode's default.
                   defaultSize={`${listColumn.width}%`}
-                  minSize={listLeastPx || '15%'}
+                  minSize={leastPx}
                   maxSize={`${listMostPct}%`}
                   {...treePanel}
                 >

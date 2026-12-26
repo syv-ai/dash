@@ -1,3 +1,4 @@
+export { AccountField, useAccountLevel } from './AccountField';
 export { DeleteTaskModal } from './DeleteTaskModal';
 export { DefaultEffortPicker } from './EffortPicker';
 export { TaskHeader } from './header/TaskHeader';
@@ -11,11 +12,11 @@ export { LinkedItemLinks } from './header/LinkedItemLinks';
 export { SleepTaskButton, TaskActions } from './TaskActions';
 export { TaskContextMenu } from './TaskContextMenu';
 export { TaskStateDot } from './TaskStateDot';
-export type { MenuParts } from './TaskMenuItems';
 export { TaskModal } from './TaskModal';
 // Browser-only: it restarts sessions through xterm's registry.
 export { TaskSettingsHost } from './TaskSettingsHost';
 export { DeleteTaskHost } from './DeleteTaskHost';
+export { MoveTaskHost } from './MoveTaskHost';
 export { FavoriteStar } from './FavoriteStar';
 export { SidebarTabRows } from './SidebarTabRows';
 export { SidebarToggle } from './SidebarToggle';

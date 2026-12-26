@@ -25,7 +25,8 @@ import {
   FileTree,
   RepoTree,
   TreeHeader,
-  TreeTally,
+  TreeTallyFitted,
+  TreeTallyLeast,
   type FileHitRow,
 } from '@renderer/features/files/views';
 import {
@@ -336,10 +337,16 @@ export function WorkingFiles({
           outOfSync ? (
             <SyncText status={gitStatus} links={syncLinks} />
           ) : (
-            tallyInRow && <TreeTally tally={tally} />
+            tallyInRow && <TreeTallyFitted tally={tally} />
           )
         }
-        startLeast={outOfSync ? <SyncTextLeast status={gitStatus} /> : undefined}
+        startLeast={
+          outOfSync ? (
+            <SyncTextLeast status={gitStatus} />
+          ) : (
+            tallyInRow && <TreeTallyLeast tally={tally} />
+          )
+        }
         end={
           !showingRun && (
             <AllFilesSwitch

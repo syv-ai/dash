@@ -49,15 +49,26 @@ describe('ViewTabs', () => {
 });
 
 describe('fitViewTabs', () => {
-  // Natural widths, the corner inset included in both: counts, labels alone.
-  const needs = [260, 219];
+  // Natural widths, the corner inset included: names and counts, names, icons
+  // and counts, icons.
+  const needs = [371, 321, 230, 180];
 
-  it('keeps the counts while they fit', () => {
-    expect(fitViewTabs(260, needs)).toBe('full');
+  it('drops the counts, then takes icons with their counts, then icons alone', () => {
+    const at = (px: number) => fitViewTabs(px, needs);
+    expect([371, 370, 321, 320, 230, 229, 180, 100].map(at)).toEqual([
+      'full',
+      'uncounted',
+      'uncounted',
+      'iconsCounted',
+      'iconsCounted',
+      'icons',
+      'icons',
+      'icons',
+    ]);
   });
 
-  it('then drops the counts, never the labels or the inset', () => {
-    expect(fitViewTabs(259, needs)).toBe('uncounted');
-    expect(fitViewTabs(100, needs)).toBe('uncounted');
+  it('passes over icons with counts where they need more than the names alone', () => {
+    expect(fitViewTabs(130, [160, 125, 140, 90])).toBe('uncounted');
+    expect(fitViewTabs(120, [160, 125, 140, 90])).toBe('icons');
   });
 });

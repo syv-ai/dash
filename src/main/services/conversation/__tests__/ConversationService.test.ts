@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Dock } from '@shared/dock';
+import { jobKey } from '@shared/supervisor';
 import { conversationService } from '../ConversationService';
 
 /* What reaches a dock from the sessions around it: listings, and clients taken away. */
@@ -12,7 +13,7 @@ interface Removed {
 const h = vi.hoisted(() => ({
   onRemoved: (_removed: Removed) => {},
   onSessions: () => {},
-  rows: [] as { id: string; name: string; pid?: number; state?: string }[],
+  rows: [] as { home: string; id: string; name: string; pid?: number; state?: string }[],
   shelved: false,
   attachBridge: vi.fn(async () => true),
 }));
@@ -34,15 +35,21 @@ vi.mock('@main/services/session', () => ({
 }));
 vi.mock('@main/db', () => ({
   databaseService: {
-    getTask: () => ({ id: 't1', name: 'T1', jobId: 'job-1' }),
+    getTask: () => ({ id: 't1', name: 'T1', jobId: 'job-1', sessionHome: 'work' }),
     isTaskShelved: () => h.shelved,
   },
+}));
+vi.mock('@main/services/claude', () => ({
+  jobOf: (task?: { jobId: string; sessionHome: string }) =>
+    task ? { home: { id: task.sessionHome }, id: task.jobId } : null,
+  keyOf: (job: { home: { id: string }; id: string }) =>
+    jobKey({ home: job.home.id, jobId: job.id }),
 }));
 vi.mock('@main/services/telemetry', () => ({ telemetryService: { capture: () => {} } }));
 vi.mock('@main/claudeContract/claudeVersions', () => ({ claudeVersionFor: () => null }));
 vi.mock('@main/claudeContract/driftReporter', () => ({ reportFindings: () => {} }));
 
-const RUNNING = { id: 'job-1', name: 'T1', pid: 7 };
+const RUNNING = { home: 'work', id: 'job-1', name: 'T1', pid: 7 };
 const settled = () => new Promise((resolve) => setTimeout(resolve));
 
 let dock: Dock;
@@ -75,6 +82,14 @@ describe('a session that waits to change over', () => {
     await settled();
     expect(h.attachBridge).not.toHaveBeenCalled();
     expect(dock).toEqual({ kind: 'detached', problem: null });
+  });
+
+  it("is not taken for another account's job of the same id", async () => {
+    h.rows = [{ ...RUNNING, home: 'default', state: 'stopped' }, RUNNING];
+    h.onSessions();
+    await settled();
+    expect(h.attachBridge).toHaveBeenCalledTimes(1);
+    expect(dock.kind).toBe('switching');
   });
 
   it('waits on while its job is being replaced', async () => {
