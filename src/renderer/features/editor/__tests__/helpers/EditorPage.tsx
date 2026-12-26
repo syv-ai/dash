@@ -23,7 +23,7 @@ import { editorWorkspaceModule } from '../../workspace';
 const TASK = { id: 't1', projectId: 'p1', path: '/wt/t1', archivedAt: null } as unknown as Task;
 
 /** In every version of the tree. */
-const FILES = ['a.html', 'a.md', 'b.html', 'b.md', 'b.ts', 'c.md', 'c.ts'];
+const FILES = ['a.html', 'a.md', 'b.html', 'b.md', 'b.ts', 'c.md', 'c.ts', 'scripted.html'];
 
 /** The task's workspace, its editor open. */
 export const usePageWorkspace = () =>
@@ -59,7 +59,8 @@ export async function openEditorPage(ui: ReactElement = <Page />) {
       },
     });
   window.electronAPI = makeElectronApiMock({
-    'editor:readWorking': () => text('# On disk'),
+    'editor:readWorking': ({ filePath }: { filePath: string }) =>
+      text(filePath === 'scripted.html' ? '<script>go()</script>' : '# On disk'),
     'editor:blame': () => Promise.resolve({ success: true, data: [] }),
     'lsp:status': () => Promise.resolve({ success: true, data: null }),
     'editor:readCommit': () => text('# In the commit'),

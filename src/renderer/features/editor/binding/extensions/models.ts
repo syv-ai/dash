@@ -38,9 +38,11 @@ export interface PaneModels {
   /** The working file's shared model, when the modified side is the working
    *  tree (editable); null for frozen views, deleted files, and before attaching. */
   working: Model | null;
+  /** The file they are of, by its absolute path: while the next one loads, still the last. */
+  file: string | null;
 }
 
-const NONE: PaneModels = { attachedLoadId: 0, working: null };
+const NONE: PaneModels = { attachedLoadId: 0, working: null, file: null };
 
 export interface ModelsExtension extends EditorExtension<ModelsContext> {
   attached: Signal<PaneModels>;
@@ -129,7 +131,7 @@ export function modelsExtension(): ModelsExtension {
           release(holder, original);
           release(holder, modified);
         };
-        attached.set({ attachedLoadId: loadId, working: isWorking ? modified : null });
+        attached.set({ attachedLoadId: loadId, working: isWorking ? modified : null, file: abs });
       };
 
       show(first);

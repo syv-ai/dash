@@ -23,6 +23,7 @@ import { EditorViewport } from './editor/EditorViewport';
 import { ReviewRail } from './editor/ReviewRail';
 import { EditorContextMenu } from './editor/EditorContextMenu';
 import { PreviewFrame } from './editor/PreviewFrame';
+import { offerScripts } from './editor/htmlScripts';
 import { useFilePreview } from './editor/useFilePreview';
 import './monaco-workers';
 import { Badge, Button, FailMark } from '@renderer/ui/primitives';
@@ -150,7 +151,7 @@ export function EditorPane({
   const [binding] = useState(() => createPaneBinding(bound.extensions));
   const editor = useSignal(binding.controller.editor);
   // The widget's models: the working file's shared one in the live views.
-  const { attachedLoadId, working } = useSignal(binding.models.attached);
+  const { attachedLoadId, working, file: attachedFile } = useSignal(binding.models.attached);
 
   // Commit views, and a PR's head that isn't the live file, are read-only.
   const isCommitView = readOnlyView(view);
@@ -272,7 +273,13 @@ export function EditorPane({
         onToggleBlame={() => setBlameEnabled(!blameEnabled)}
         canPreview={kind !== null}
         previewing={previewing}
-        onTogglePreview={setPreviewing}
+        onTogglePreview={(on) => {
+          setPreviewing(on);
+          // Here, not as the file shows: a dialog that opened as an agent showed the file, or gave
+          // it a script, would take the keys of whoever is typing.
+          if (on && kind === 'html' && attachedFile === absFile)
+            offerScripts(absFile, binding.buffer.text.get());
+        }}
         commentCount={layer.commentCount}
         reviewActions={layer.headerActions}
       />
@@ -370,6 +377,7 @@ export function EditorPane({
                 kind={kind}
                 cwd={cwd}
                 filePath={filePath}
+                textIsFiles={attachedFile === absFile}
                 isDark={isDark}
                 background={terminalTheme.background}
               />

@@ -4,6 +4,7 @@ import {
   previewDocument,
   previewImageSources,
   previewKind,
+  runningDocument,
   withSafeHead,
   type PreviewPalette,
 } from '../previewDocument';
@@ -102,5 +103,18 @@ describe('previewDocument', () => {
   it("keeps Markdown's raw HTML inside the same head", () => {
     const doc = previewDocument('markdown', '<img src="https://track.example/p.gif">', palette);
     expect(doc.indexOf(CSP_META)).toBeLessThan(doc.indexOf('<img'));
+  });
+});
+
+describe('runningDocument', () => {
+  it('keeps the doctype first, inlines its images, and leaves an image its script writes', () => {
+    const uri = 'data:image/png;base64,AA==';
+    const script = `<script>box.innerHTML = '<img src="' + name + '">';</script>`;
+    const page = `<!doctype html><img src="a.png">${script}`;
+    expect(previewImageSources('html', page)).toEqual(['a.png']);
+    const doc = runningDocument(page, () => ({ kind: 'data', uri }));
+    expect(doc.startsWith('<!doctype html><base target="_blank">')).toBe(true);
+    expect(doc.endsWith(`<img src="${uri}">${script}`)).toBe(true);
+    expect(doc).not.toContain('Content-Security-Policy');
   });
 });

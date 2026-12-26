@@ -103,8 +103,11 @@ The source of truth for what Dash sends to PostHog. Change this file in the same
 | `review_mode_exited`      | it leaves review mode                                                  |                                              |
 | `pr_review_submitted`     | a review is submitted to the forge                                     | `provider`, `verdict`, `comment_count`, `ok` |
 | `file_opened`             | a file opens in the editor (renderer)                                  |                                              |
+| `html_scripts_answered`   | the person answers whether an HTML file's scripts may run (renderer)   | `answer` (`file`, `always`, `not_now`)       |
 | `review_comments_offered` | the "new review comments" toast offers a task's PR comments (renderer) | `count`                                      |
 | `review_comments_sent`    | that toast's "Send to task" is used (renderer)                         | `count`                                      |
+
+`html_scripts_answered` is to answer whether to go on asking per file: mostly `always` says the question is in the way, mostly `not_now` that previews are fine without scripts. Escape counts as `not_now`. The switch in Settings isn't counted.
 
 `count` is how many new comments the toast announced, as a count bucket (`usage_snapshot`'s). Never the comments, their authors, or the PR.
 

@@ -1,0 +1,38 @@
+import { describe, expect, it } from 'vitest';
+import { HtmlPages } from '../HtmlPages';
+
+const status = (pages: HtmlPages, url: string) => pages.respond(url).status;
+
+describe('a served page', () => {
+  it('answers with its document, under a policy that lets nothing in from outside it', async () => {
+    const pages = new HtmlPages();
+    const answer = pages.respond(pages.serve('<script>go()</script>'));
+    expect(await answer.text()).toBe('<script>go()</script>');
+    const policy = answer.headers.get('content-security-policy')!;
+    expect(policy).toContain("default-src 'none'");
+    expect(policy).toContain("form-action 'none'");
+    // No source but the document itself: no host, no `*`, no scheme that reads one.
+    const sources = policy.split('; ').flatMap((directive) => directive.split(' ').slice(1));
+    expect(new Set(sources)).toEqual(
+      new Set(["'none'", "'unsafe-inline'", "'unsafe-eval'", 'data:', 'blob:']),
+    );
+  });
+
+  it('answers again at its own address, with a query too', () => {
+    const pages = new HtmlPages();
+    const address = pages.serve('<p>hi</p>');
+    expect(status(pages, address)).toBe(200);
+    expect(status(pages, `${address}?tab=2`)).toBe(200);
+  });
+
+  it('is at no other address: unknown, below its own, or once dropped', () => {
+    const pages = new HtmlPages();
+    const address = pages.serve('<p>hi</p>');
+    const other = pages.serve('<p>there</p>');
+    expect(status(pages, 'dash-page://nobody/')).toBe(404);
+    expect(status(pages, `${address}etc/hosts`)).toBe(404);
+    pages.drop(address);
+    expect(status(pages, address)).toBe(404);
+    expect(status(pages, other)).toBe(200);
+  });
+});

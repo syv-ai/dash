@@ -2,8 +2,9 @@
 import { act, fireEvent, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { commands, focus, paneCommands, TAB_CLOSE, TAB_NEXT } from '@renderer/state/keyboard';
-import type { Teardown } from '@renderer/platform';
+import { confirmQueue, type Teardown } from '@renderer/platform';
 import { editorCommands } from '../commands';
+import { forgetScripts } from '../editor/htmlScripts';
 import { useEditorTabs } from '../editorTabsStore';
 import { openTabAt } from '../openFileAt';
 import type { GroupIndex } from '../tabs/editorLayout';
@@ -268,5 +269,43 @@ describe('the keyboard', () => {
     await show('b.ts', false);
     expect(rendered()).toBe(false);
     expect(document.activeElement).toBe(document.body);
+  });
+});
+
+describe('an HTML file with scripts', () => {
+  const asked = () => confirmQueue.pending()?.title ?? null;
+  const bar = () => screen.queryByText('Scripts are off in this file.');
+  afterEach(() => {
+    confirmQueue.pending()?.close();
+    forgetScripts();
+  });
+
+  it('asks as the person shows it rendered, once, and has a bar that asks again', async () => {
+    await open('scripted.html');
+    expect(asked()).toBeNull();
+    await toggle();
+    expect(asked()).toContain('scripted.html');
+    expect(bar()).not.toBeNull();
+
+    await after(() => confirmQueue.pending()!.settle({ confirmed: false, checked: false }));
+    await after(() => confirmQueue.pending()!.close());
+    await toggle();
+    await toggle();
+    expect(asked()).toBeNull();
+    await after(() => void fireEvent.click(screen.getByRole('button', { name: 'Run scripts…' })));
+    expect(asked()).toContain('scripted.html');
+  });
+
+  it('only has the bar when dashctl show opened it', async () => {
+    await show('scripted.html', true);
+    expect(bar()).not.toBeNull();
+    expect(asked()).toBeNull();
+  });
+
+  it('is told from one without, which shows as it always has', async () => {
+    await open('a.html');
+    await toggle();
+    expect(rendered()).toBe(true);
+    expect([asked(), bar()]).toEqual([null, null]);
   });
 });

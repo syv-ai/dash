@@ -1,4 +1,4 @@
-import { app } from 'electron';
+import { app, session } from 'electron';
 import { bringToFront, isAppFocused, mainWindow } from '@main/utils/appWindow';
 import { createLinkOpener } from '@main/utils/linkOpener';
 import { realData } from '@main/utils/realData';
@@ -47,7 +47,8 @@ import { languageServers } from '@main/lsp';
 import { wizardHost } from '@main/wizard';
 import { cleanupWizardsAtBoot, registerAllIpc } from '@main/ipc';
 import { linkOpenerDeps } from './linkOpenerDeps';
-import { createWindow } from './window';
+import { createWindow, DEV_URL } from './window';
+import { declarePageScheme, limitSession } from './pageLimits';
 import { launchPathSettled } from './boot';
 import { installAppMenu, setAppMenu } from './menu';
 import { installQuit } from './quit';
@@ -57,6 +58,8 @@ import { caught, caughtAs } from '@shared/caught';
 // The single-instance lock is taken in entry.ts, before this loads. Every
 // module is imported here, before `ready`, so none may touch the app at load;
 // the control API stays dynamic, as its load may fail and must not stop boot.
+
+declarePageScheme();
 
 /** Main's one door from a link to the OS, which re-classifies every request: IPC's and every window's. */
 const links = app
@@ -198,6 +201,9 @@ const booted = app.whenReady().then(async () => {
   startProjectGitWatches();
   // Keep each live worktree task's ports in step with its .dash/ports.json.
   portsConfigWatcher.start();
+
+  // Before the window, whose session it is.
+  await limitSession(session.defaultSession, DEV_URL);
 
   // The app menu, until the renderer pushes its command items.
   installAppMenu();

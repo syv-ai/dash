@@ -34,7 +34,7 @@ The 17 service packages (`services/<pkg>/`):
 - `review`: PR review (loading, review mode, viewed files, summaries, CI reports).
 - `claude`: the Claude CLI and its detection, the hook server and hook settings, token stats, context usage, scratchpad, slash commands.
 - `memory`: Claude's memory files, their watches and badges.
-- `editor`: resolving editor paths inside a task's folder, the editor's file reads and saves, preview images.
+- `editor`: resolving editor paths inside a task's folder, the editor's file reads and saves, preview images, the HTML pages whose scripts run (`HtmlPages`; what they could still reach is closed in `pageLimits.ts`, beside `main.ts`).
 - `session`: every PTY Dash runs (`ptyRegistry`: agent attach clients, shells, services, New Project generators), task sessions under the supervisor (`taskSessionService`), activity, terminal snapshots, drawer tabs, task settings.
 - `worktree`: a task's git worktree.
 - `usage`: what the account has used of its limits (`LimitReadingsService`, the one owner: the sessions only report to it), the limit it is at, and the limit event log.

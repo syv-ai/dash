@@ -67,7 +67,9 @@ export function resolveImageSrc(docPath: string, src: string): ImageSrc {
   return { kind: 'file', path: docRoot + parts.join('/') };
 }
 
-const IMG_TAG = /<img\b(?:"[^"]*"|'[^']*'|[^'">])*>/gi;
+/** An `<img>` tag, or a whole script: an `<img>` in a script's strings is the script's to write. */
+const IMG_OR_SCRIPT = /<script\b[\s\S]*?<\/script\s*>|<img\b(?:"[^"]*"|'[^']*'|[^'">])*>/gi;
+const isScript = (match: string) => /^<script/i.test(match);
 const attrPattern = (name: string) =>
   new RegExp(`(\\s${name}\\s*=\\s*)("[^"]*"|'[^']*'|[^\\s"'>]+)`, 'i');
 const SRC = attrPattern('src');
@@ -98,8 +100,8 @@ function attrValue(tag: string, pattern: RegExp): string | null {
 /** Every `<img src>` in `html`, decoded, in order (duplicates kept). */
 export function imageSources(html: string): string[] {
   const out: string[] = [];
-  for (const [tag] of html.matchAll(IMG_TAG)) {
-    const src = attrValue(tag, SRC);
+  for (const [tag] of html.matchAll(IMG_OR_SCRIPT)) {
+    const src = isScript(tag) ? null : attrValue(tag, SRC);
     if (src !== null) out.push(src);
   }
   return out;
@@ -108,8 +110,8 @@ export function imageSources(html: string): string[] {
 /** `html` with each `<img src>` as `shown` says: inlined, or as its alt text
  *  (linked for a remote one), or gone while pending. A `data:` src stays. */
 export function inlineImages(html: string, shown: (src: string) => ImageShown | null): string {
-  return html.replace(IMG_TAG, (tag) => {
-    const src = attrValue(tag, SRC);
+  return html.replace(IMG_OR_SCRIPT, (tag) => {
+    const src = isScript(tag) ? null : attrValue(tag, SRC);
     if (src === null) return tag;
     const image = shown(src);
     if (!image) return tag;

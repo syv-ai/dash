@@ -20,6 +20,8 @@ vi.mock('electron', async () => {
     webContents = Object.assign(new EventEmitter(), {
       id: nextId++,
       setWindowOpenHandler: vi.fn(),
+      setWebRTCIPHandlingPolicy: vi.fn(),
+      getURL: () => 'file:///app/index.html',
       send: (...args: unknown[]) => void m.sent.push(args),
     });
     isDestroyed = () => false;
@@ -97,5 +99,31 @@ describe("the page's lifecycle", () => {
         `kill:${page.id}`,
       ]);
     }
+  });
+});
+
+describe('a frame about to navigate', () => {
+  /** Whether the window lets `initiator` move a frame that shows page `one` to `url`. */
+  const allowed = (url: string, initiator: { parent: unknown } | null) => {
+    const win = createWindow(
+      createLinkOpener(linkOpenerDeps({ getTask: () => undefined })),
+    ) as unknown as { webContents: EventEmitter };
+    const preventDefault = vi.fn();
+    const frame = { url: 'dash-page://one/', parent: {} };
+    win.webContents.emit('will-frame-navigate', {
+      url,
+      isMainFrame: false,
+      frame,
+      initiator,
+      preventDefault,
+    });
+    return preventDefault.mock.calls.length === 0;
+  };
+
+  it('goes to another page only when the window moves it, not the page or nobody known', () => {
+    expect(allowed('dash-page://two/', { parent: null })).toBe(true);
+    expect(allowed('dash-page://two/', { parent: {} })).toBe(false);
+    expect(allowed('dash-page://two/', null)).toBe(false);
+    expect(allowed('dash-page://one/', { parent: {} })).toBe(true);
   });
 });

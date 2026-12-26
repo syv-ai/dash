@@ -13,7 +13,7 @@ import type {
 } from '../../editor';
 import type { FileChange } from '../../git';
 import type { CommitSearch, FileContentSearch } from '../../search';
-import { invoke, returns, type DomainContract } from './define';
+import { invoke, returns, send, type DomainContract } from './define';
 import { searchQuery, shaSchema } from './schemas';
 
 const cwd = z.string();
@@ -82,6 +82,10 @@ export const editorContract = {
     [z.object({ cwd, paths: z.array(z.string()) })],
     returns<PreviewImage[]>(),
   ),
+  /** Serve an HTML document whose scripts may run, at an address of its own (`HtmlPages`), until
+   *  `editor:dropPage` or the end of the page that asked. */
+  'editor:servePage': invoke([z.object({ html: z.string() })], returns<{ address: string }>()),
+  'editor:dropPage': send([z.object({ address: z.url() })]),
   /** A file's text at `base` (left) and on disk (right): a live PR view. */
   'editor:readAgainstBase': invoke(
     [z.object({ cwd, filePath, base: shaSchema })],
