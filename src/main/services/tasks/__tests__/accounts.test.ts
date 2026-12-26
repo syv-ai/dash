@@ -61,7 +61,7 @@ import { databaseService as db } from '@main/db';
 import { accountsService, homeAt, homeOf } from '@main/services/claude';
 import { readLevel } from '@main/services/levels';
 import { memoryWatcher } from '@main/services/memory';
-import { startHomeOf, taskSessionService } from '@main/services/session';
+import { startHomeOf, supervisorService, taskSessionService } from '@main/services/session';
 import { telemetryService } from '@main/services/telemetry';
 import { chooseAccount, removeAccount } from '../accountChoice';
 import { adoptSession, createTask, deleteTask, updateTask } from '../taskLifecycle';
@@ -72,12 +72,22 @@ let root: string;
 let work: { id: string; dir: string };
 let projectId: string;
 let made: number;
+/** A job: the session it was started with, and the one it is in `now`, where /clear or /resume took it on. */
+type Job = { sessionId: string; now?: string; cwd: string; pid?: number };
 /** Each folder's jobs. */
-const jobs = new Map<string, Map<string, { sessionId: string; cwd: string; pid?: number }>>();
+const jobs = new Map<string, Map<string, Job>>();
 const jobsIn = (dir: string) => jobs.get(dir) ?? jobs.set(dir, new Map()).get(dir)!;
 /** Every folder a `claude --bg` was run in, and what it resumed. */
 let started: { dir: string; resumed: string | null }[];
 const own = () => path.join(root, 'claude');
+
+/** Have the job's state file name the session its next wake resumes. */
+function writeState(dir: string, jobId: string): void {
+  const { sessionId, now } = jobsIn(dir).get(jobId)!;
+  fs.mkdirSync(path.join(dir, 'jobs', jobId, 'tmp'), { recursive: true });
+  const state = { sessionId, resumeSessionId: now ?? sessionId };
+  fs.writeFileSync(path.join(dir, 'jobs', jobId, 'state.json'), JSON.stringify(state));
+}
 
 function claude(dir: string, args: string[], cwd = ''): string {
   const [verb = '', id = ''] = args;
@@ -86,16 +96,26 @@ function claude(dir: string, args: string[], cwd = ''): string {
     started.push({ dir, resumed });
     const sessionId = resumed ?? `${(++made).toString(16).padStart(8, '0')}-s`;
     jobsIn(dir).set(sessionId.slice(0, 8), { sessionId, cwd, pid: 1 });
-    fs.mkdirSync(path.join(dir, 'jobs', sessionId.slice(0, 8), 'tmp'), { recursive: true });
+    writeState(dir, sessionId.slice(0, 8));
     // Claude Code makes the project's memory folder as a session starts.
     fs.mkdirSync(path.join(dir, 'projects'), { recursive: true });
     return `backgrounded · ${sessionId.slice(0, 8)} · t`;
   }
   if (verb === 'agents') {
-    return JSON.stringify([...jobsIn(dir)].map(([job, j]) => ({ id: job, ...j, status: 'idle' })));
+    // Asleep, a job is listed by the session it was started with (verified live, 2.1.358).
+    const rows = [...jobsIn(dir)].map(([job, { now, ...j }]) => ({
+      id: job,
+      ...j,
+      ...(j.pid && now && { sessionId: now }),
+      status: 'idle',
+    }));
+    return JSON.stringify(rows);
   }
   if (verb === 'stop') delete jobsIn(dir).get(id)?.pid;
-  if (verb === 'rm') jobsIn(dir).delete(id);
+  if (verb === 'rm') {
+    jobsIn(dir).delete(id);
+    fs.rmSync(path.join(dir, 'jobs', id), { recursive: true, force: true });
+  }
   return '';
 }
 
@@ -107,6 +127,24 @@ function say(taskId: string): string {
   fs.writeFileSync(path.join(dir, `${task.sessionId}.jsonl`), '{}\n');
   return dir;
 }
+
+/** /clear, or /resume of an older one, and a message there; no hook of it reached Dash. */
+function goesOnIn(taskId: string, sessionId: string): void {
+  const task = db.getTask(taskId)!;
+  const home = homeOf(task);
+  jobsIn(home.configDir()).get(task.jobId!)!.now = sessionId;
+  writeState(home.configDir(), task.jobId!);
+  fs.mkdirSync(home.projectDir(task.path), { recursive: true });
+  fs.writeFileSync(path.join(home.projectDir(task.path), `${sessionId}.jsonl`), '{}\n');
+}
+
+/** As a read of the session's transcript counted them. */
+const spend = (taskId: string, sessionId: string, totalTokens = 100) =>
+  db.recordTokenRead(
+    taskId,
+    new Map([[sessionId, { totalTokens, totalCostUsd: 0, whole: true }]]),
+    null,
+  );
 
 const create = async (name: string, over: object = {}) =>
   (
@@ -275,6 +313,7 @@ describe("a conversation in an account's folder that can't be read", () => {
       const task = await running('a', { account: work.id });
       say(task.id);
       const { sessionId, jobId } = db.getTask(task.id)!;
+      spend(task.id, sessionId!);
       const projects = path.join(work.dir, 'projects');
       hide(projects);
       try {
@@ -300,6 +339,7 @@ describe("a conversation in an account's folder that can't be read", () => {
     fs.mkdirSync(disk);
     fs.symlinkSync(disk, projects, 'junction');
     say(task.id);
+    spend(task.id, db.getTask(task.id)!.sessionId!);
     fs.renameSync(disk, `${disk}-away`);
     await expect(chooseAccount(at(task.id), 'default')).rejects.toThrow(/can't read/);
     expect(isIn(task.id)).toBe(work.id);
@@ -312,9 +352,7 @@ describe("a conversation in an account's folder that can't be read", () => {
       const dir = say(task.id);
       const file = path.join(dir, `${sessionId}.jsonl`);
       db.noteTaskSession(task.id, sessionId!, file);
-      // As a read of its transcript counted them.
-      const read = { totalTokens: tokens, totalCostUsd: 0, whole: true };
-      db.recordTokenRead(task.id, new Map([[sessionId!, read]]), null);
+      spend(task.id, sessionId!, tokens);
       if (which === 'one recorded') db.setTaskSession(task.id, { jobId: null, sessionId: null });
       jobsIn(work.dir).clear();
       fs.renameSync(work.dir, `${work.dir}-away`);
@@ -341,6 +379,41 @@ describe("a conversation in an account's folder that can't be read", () => {
       await taskSessionService.restartAndStart(id, { fresh: true });
       expect(lastStart()?.resumed).toBeNull();
     });
+  });
+
+  it.each([
+    ['restarted', (id: string) => taskSessionService.restartAndStart(id), own],
+    ['moved', (id: string) => chooseAccount(at(id), work.id), () => work.dir],
+  ])('holds up no task that has none: it is %s', async (_, act, to) => {
+    const task = await running('a');
+    // One left by a `claude` run as another user.
+    const other = path.join(own(), 'projects', 'another');
+    fs.mkdirSync(other);
+    fs.chmodSync(other, 0o000);
+    try {
+      await act(task.id);
+    } finally {
+      fs.chmodSync(other, 0o700);
+    }
+    expect(lastStart()).toEqual({ dir: to(), resumed: null });
+  });
+
+  it('is not passed over for an older one that can be read', async () => {
+    const task = await running('a');
+    for (const [home, id] of [
+      ['default', 'aaaa1111-s'],
+      [work.id, 'bbbb2222-s'],
+    ] as const) {
+      const file = path.join(accountsService.home(home)!.projectDir(task.path), `${id}.jsonl`);
+      fs.mkdirSync(path.dirname(file), { recursive: true });
+      fs.writeFileSync(file, '{}\n');
+      db.noteTaskSession(task.id, id, file);
+      spend(task.id, id);
+    }
+    db.setTaskSession(task.id, { jobId: null, sessionId: null });
+    fs.renameSync(work.dir, `${work.dir}-away`);
+    await expect(taskSessionService.start(task.id)).rejects.toThrow(/account Work/);
+    fs.renameSync(`${work.dir}-away`, work.dir);
   });
 
   it('is told from one that is simply gone, and from an account no session has written in', async () => {
@@ -382,6 +455,83 @@ it('finds a conversation by its id in a folder Dash has not heard of, at every l
   await taskSessionService.start(task.id);
   await taskSessionService.restartAndStart(task.id);
   expect(lastStart()).toEqual({ dir: own(), resumed: sessionId });
+});
+
+describe('a session that /clear or /resume took on to another conversation', () => {
+  const NEXT = 'aaaa1111-s';
+  /** Asleep in it; `listed`: whether Dash listed the session while it ran in it. */
+  const asleepIn = async (listed: boolean) => {
+    const task = await running('a');
+    await supervisorService.refresh('test');
+    goesOnIn(task.id, NEXT);
+    if (listed) await supervisorService.refresh('test');
+    delete jobsIn(own()).get(db.getTask(task.id)!.jobId!)!.pid;
+    if (listed) await supervisorService.refresh('test');
+    return task;
+  };
+
+  describe.each([
+    ['listed there', true],
+    ['asleep before a listing saw it', false],
+  ])('%s', (_, listed) => {
+    it('stays on its account at a start, and is refused another', async () => {
+      const task = await asleepIn(listed);
+      await chooseAccount({ scope: 'project', id: projectId }, work.id);
+      await expect(chooseAccount(at(task.id), work.id)).rejects.toThrow(/has a conversation/);
+      await taskSessionService.start(task.id);
+      expect([isIn(task.id), started.length]).toEqual(['default', 1]);
+    });
+
+    it('goes on there after a restart, and after a delete that failed', async () => {
+      const task = await asleepIn(listed);
+      await taskSessionService.restartAndStart(task.id);
+      expect(lastStart()).toEqual({ dir: own(), resumed: NEXT });
+      goesOnIn(task.id, 'bbbb2222-s');
+      // The task is to go, and then doesn't: its session has by then.
+      const discard = () => Promise.reject(new Error('in use'));
+      const whileRunning = async () => {};
+      await expect(
+        taskSessionService.remove(task.id, { whileRunning, wouldNotStop: () => {}, discard }),
+      ).rejects.toThrow('in use');
+      await taskSessionService.start(task.id);
+      expect(lastStart()).toEqual({ dir: own(), resumed: 'bbbb2222-s' });
+    });
+
+    it('is what a task under it copies', async () => {
+      const main = await asleepIn(listed);
+      const copy = await create('b', { parentTaskId: main.id, copyConversation: true });
+      await taskSessionService.start(copy.id);
+      expect(lastStart()).toEqual({ dir: own(), resumed: NEXT });
+    });
+  });
+
+  it('is its session on record from the next listing on, asleep since when it was', async () => {
+    const task = await running('a');
+    goesOnIn(task.id, NEXT);
+    delete jobsIn(own()).get(db.getTask(task.id)!.jobId!)!.pid;
+    db.markTaskSessionStopped(task.id);
+    const { sessionStoppedAt } = db.getTask(task.id)!;
+    await supervisorService.refresh('test');
+    await supervisorService.refresh('test');
+    expect(db.getTask(task.id)).toMatchObject({ sessionId: NEXT, sessionStoppedAt });
+    expect(db.getTaskSessions(task.id).map((s) => s.sessionId)).toContain(NEXT);
+  });
+
+  it("is not forgotten for the one the listing names while the job's state can't be read", async () => {
+    const task = await asleepIn(true);
+    const { jobId } = db.getTask(task.id)!;
+    fs.rmSync(path.join(own(), 'jobs', jobId!, 'state.json'));
+    await supervisorService.refresh('test');
+    expect(db.getTask(task.id)!.sessionId).toBe(NEXT);
+  });
+
+  it('is found where its id was never looked up', async () => {
+    const task = await asleepIn(false);
+    db.setTaskSession(task.id, { jobId: db.getTask(task.id)!.jobId, sessionId: null });
+    db.setLevelValue('account', { scope: 'project', id: projectId }, work.id);
+    await taskSessionService.start(task.id);
+    expect(isIn(task.id)).toBe('default');
+  });
 });
 
 describe('a session nobody wrote to', () => {
@@ -606,6 +756,7 @@ describe('removing an account', () => {
 
 it('keeps an adopted session in the account it was started in', async () => {
   jobsIn(work.dir).set('cccc3333', { sessionId: 'cccc3333-s', cwd: path.join(root, 'wt', 'x') });
+  writeState(work.dir, 'cccc3333');
   const task = await adoptSession(projectId, { home: work.id, jobId: 'cccc3333' });
   say(task.id);
   expect(startHomeOf(task).id).toBe(work.id);

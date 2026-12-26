@@ -166,6 +166,13 @@ describe('internal files (loose)', () => {
     ]);
   });
 
+  it("checks a job state's resumeSessionId, which says what session a sleeping job is in", () => {
+    expect(checkJobState({ resumeSessionId: 's1' })).toEqual([]);
+    expect(checkJobState({ resumeSessionId: 7 })).toEqual([
+      { kind: 'wrong-type', path: 'resumeSessionId' },
+    ]);
+  });
+
   it("checks a job state's bridgeSessionId, which says remote control is on", () => {
     expect(checkJobState({ bridgeSessionId: 'cse_01Fg7zvdNgCrkbQxVGoxqVyk' })).toEqual([]);
     expect(checkJobState({ bridgeSessionId: 7 })).toEqual([

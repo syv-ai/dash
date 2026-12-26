@@ -1,7 +1,7 @@
 import * as path from 'path';
 import {
-  sessionConversation,
   conversationExists,
+  currentSessionId,
   claudeBillingService,
   contextUsageService,
   findClaudePath,
@@ -64,6 +64,7 @@ import { DEFAULT_ORCHESTRATOR_PROMPT, isOrchestratorTask } from '@shared/orchest
 import { dropTaskInbox } from './taskInbox';
 import {
   ConversationUnreadableError,
+  hasConversation,
   isFreshStart,
   owedCopy,
   setFreshStart,
@@ -317,21 +318,13 @@ function copyToMake(taskId: string): { of: string; lost: boolean } | null {
   return { of, lost: exists === 'no' };
 }
 
-/** Whether a restart of the task has `sessionId`'s conversation to resume. Refuses when that can't be told. */
-function hasConversation(task: StoredTask, sessionId: string): boolean {
-  const exists = sessionConversation(task, sessionId);
-  if (exists === 'unknown') throw new ConversationUnreadableError(homeOf(task));
-  return exists === 'yes';
-}
-
 /**
  * A new job would begin empty, or on a resume that fails, while the task's
- * conversation is in a folder that can't be read. Tokens say that there is
- * one: a task without has nothing to lose, and starts.
+ * conversation is in a folder that can't be read.
  */
 function refuseUnreadableConversation(taskId: string): void {
   const task = databaseService.getTask(taskId);
-  if (!task || task.totalTokens === 0) return;
+  if (!task) return;
   const conversation = taskConversation(task);
   if (conversation.exists === 'unknown') throw new ConversationUnreadableError(conversation.home);
 }
@@ -1340,6 +1333,8 @@ export class TaskSessionService {
     try {
       if (!task || !job) return;
       await whileRunning();
+      // Before the job goes, and with it what names the session it is in.
+      const sessionId = currentSessionId(task);
       const stopped = await supervisorService
         .stop(job)
         .then(() => true, caughtAs('taskSessions.removeStop', false));
@@ -1354,7 +1349,7 @@ export class TaskSessionService {
         );
         return;
       }
-      setTaskSession(taskId, { jobId: null, sessionId: task.sessionId });
+      setTaskSession(taskId, { jobId: null, sessionId });
     } finally {
       // Last: a listing during the stop or rm can make the entry again.
       activityMonitor.unregister(taskId);
@@ -1429,7 +1424,7 @@ export class TaskSessionService {
     const call = { signal: opts.signal };
     const before = databaseService.getTask(taskId);
     // Refused before anything of the session ends.
-    if (before?.jobId && before.sessionId && !opts.fresh) hasConversation(before, before.sessionId);
+    if (before?.jobId && !opts.fresh) hasConversation(before);
     // The next session reports its own inbox and mode at SessionStart, and its
     // model at its first status line: it may run another (a model change restarts).
     dropTaskInbox(taskId);
@@ -1449,11 +1444,11 @@ export class TaskSessionService {
       }
       return;
     }
-    let sessionId = task.sessionId;
+    let sessionId = currentSessionId(task);
     try {
       sessionId = (await supervisorService.find(job, call))?.sessionId ?? sessionId;
     } catch {
-      // Listing unavailable — the recorded id is the best we have.
+      // Listing unavailable — what the job's own files or Dash's record say is the best we have.
     }
     // Before the job goes, and its state with it.
     await supervisorService.noteRemoteControl(taskId, job);

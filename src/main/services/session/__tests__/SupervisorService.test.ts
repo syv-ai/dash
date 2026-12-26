@@ -35,7 +35,7 @@ vi.mock('@main/services/claude/claudeCli', () => ({
 }));
 /** The task rows the reconcile reads, as getTasksWithSessions returns them. */
 const taskRows = vi.hoisted(() => [] as Array<{ id: string; jobId: string; shelved: boolean }>);
-const db = vi.hoisted(() => ({ setTaskSession: vi.fn(), noteTaskSession: vi.fn() }));
+const db = vi.hoisted(() => ({ setTaskSessionId: vi.fn(), noteTaskSession: vi.fn() }));
 vi.mock('@main/db/DatabaseService', () => ({
   databaseService: {
     getTasksWithSessions: () => taskRows,
@@ -136,7 +136,9 @@ describe('SupervisorService.dispatch', () => {
     responses = [
       { stdout: 'backgrounded · cafebabe · t\n' },
       listing([]),
-      listing([{ id: 'cafebabe', sessionId: 'cafebabe-2', cwd: '/wt', kind: 'background' }]),
+      listing([
+        { id: 'cafebabe', sessionId: 'cafebabe-2', cwd: '/wt', kind: 'background', pid: 1 },
+      ]),
       listing([]),
     ];
     const result = await supervisorService.dispatch({
@@ -402,7 +404,7 @@ describe("a session start's signal", () => {
   it('reaches every CLI call a start makes', async () => {
     const start = new AbortController();
     const { signal } = start;
-    const row = { id: 'abcd1234', sessionId: 'abcd1234-s', cwd: '/wt', kind: 'background' };
+    const row = { id: 'abcd1234', sessionId: 'abcd1234-s', cwd: '/wt', kind: 'background', pid: 1 };
     responses = [{ stdout: 'backgrounded · abcd1234 · t\n' }, listing([row])];
     await supervisorService.dispatch(
       { home: DEFAULT_HOME, cwd: '/wt', name: 't', env: {} },

@@ -11,6 +11,8 @@ import * as fs from 'fs';
 import * as path from 'path';
 import type { ClaudeHome } from './claudePaths';
 import { homeOf } from './homes';
+import { JOB_STATE_FILE } from './jobsWatcher';
+import { caught } from '@shared/caught';
 import type { Task, TaskMessageAddresses } from '@shared/types';
 import { claudeVersionFor, parseClaudeVersion } from '@main/claudeContract/claudeVersions';
 import { reportFindings } from '@main/claudeContract/driftReporter';
@@ -130,6 +132,24 @@ export function readLiveSessions(home: ClaudeHome): Map<string, LiveSession> {
   return live;
 }
 
+/**
+ * The session `jobId`'s next wake resumes, from its state file; null when that
+ * can't say. Its own `sessionId`, and the listing's while the job sleeps, stay
+ * the one it was started with after /clear or /resume took it on to another
+ * (verified live, 2.1.358).
+ */
+export function resumedSession(home: ClaudeHome, jobId: string): string | null {
+  let raw: string;
+  try {
+    raw = fs.readFileSync(path.join(home.jobsDir(), jobId, JOB_STATE_FILE), 'utf8');
+  } catch (err) {
+    // The job is gone, or its folder is away.
+    caught('sessionRegistry.jobState', err);
+    return null;
+  }
+  return str((parseJson(raw) as { resumeSessionId?: unknown } | null)?.resumeSessionId) || null;
+}
+
 /** A task's live session; undefined when its job isn't running. */
 export type LiveSessionOf = (
   task: Pick<Task, 'id' | 'jobId' | 'sessionHome'>,
@@ -145,6 +165,16 @@ export function liveSessions(): LiveSessionOf {
     if (!sessions) read.set(home.id, (sessions = readLiveSessions(home)));
     return sessions.get(task.jobId);
   };
+}
+
+/** The session the task's job is in, running or asleep; without a job, the last one recorded. */
+export function currentSessionId(
+  task: Pick<Task, 'id' | 'jobId' | 'sessionId' | 'sessionHome'>,
+  liveOf: LiveSessionOf = liveSessions(),
+): string | null {
+  const live = liveOf(task)?.sessionId;
+  if (live) return live;
+  return (task.jobId && resumedSession(homeOf(task), task.jobId)) || task.sessionId;
 }
 
 /** Where SendMessage reaches a live session (`uds:<socket>`); null when it is not running. */
