@@ -108,6 +108,7 @@ describe('validateExtraArgs', () => {
       '-p',
       '--output-format json',
       '--max-turns 3',
+      '--allow-account-switch',
       '-v',
       '--effort high',
       '--agent x',

@@ -1,7 +1,14 @@
 import { taskContract } from '@shared/ipc/contracts';
 import { implement } from './implement';
 import { knownProject, knownTask } from './known';
-import { archiveTask, createTask, deleteTask, restoreTask, updateTask } from '@main/services/tasks';
+import {
+  archiveTask,
+  conversationMoves,
+  createTask,
+  deleteTask,
+  restoreTask,
+  updateTask,
+} from '@main/services/tasks';
 import { databaseService } from '@main/db';
 import { readLinkedItems } from '@main/services/forge';
 import { liveSessions, messageAddresses, sessionsLastActiveMs } from '@main/services/claude';
@@ -40,6 +47,8 @@ export function registerTaskIpc(): void {
     // When each task's conversation last changed: its transcript's mtime.
     'task:lastActive': (_event, ids) =>
       sessionsLastActiveMs(ids.flatMap((id) => databaseService.getTask(id) ?? [])),
+    'task:moveConversation': (_event, { taskId, accountId, from }) =>
+      conversationMoves.move(knownTask(taskId).id, accountId, from),
     // Read at the moment of copying: the socket changes whenever the session restarts.
     'task:messageAddresses': (_event, id) => messageAddresses(liveSessions()(knownTask(id))),
     'task:orchestrator': () => {

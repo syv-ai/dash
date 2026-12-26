@@ -140,6 +140,7 @@ const BLOCKED = new Map<string, Rule>([
       '--append-subagent-system-prompt',
       '--append-subagent-system-prompt-file',
       '--exclude-dynamic-system-prompt-sections',
+      '--allow-account-switch',
     ],
     { reason: "works only with --print, which a background session can't use." },
   ),

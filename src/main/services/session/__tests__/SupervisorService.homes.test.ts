@@ -237,7 +237,7 @@ it('answers for its own home while another never tells its sessions, and says th
   await service.refresh('test');
   expect([service.hasListed(), service.unlistedHomes()]).toEqual([true, 1]);
   expect(named(service.getSessions())).toEqual([['default', 'aaaa1111']]);
-  await expect(service.listAll()).rejects.toThrow(/sessions of the account Work/);
+  await expect(service.listAll()).rejects.toThrow(/sessions on Work;/);
 
   claude.broken.clear();
   await service.refresh('test');

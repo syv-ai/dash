@@ -5,7 +5,7 @@ import * as os from 'os';
 import * as path from 'path';
 import { getSystemErrorMap } from 'util';
 import { app } from 'electron';
-import { jobScratchDir, type ClaudeJob } from '@main/services/claude';
+import { accountsService, jobScratchDir, type ClaudeJob } from '@main/services/claude';
 import { telemetryService } from '@main/services/telemetry';
 import { IpcError } from '@main/utils/errors';
 import { removeTree } from '@main/utils/removeTree';
@@ -27,7 +27,7 @@ import { BESIDE, PARTIAL_NAME, partialName } from './scratchPartial';
  */
 
 /** Why a file operation failed, without the paths Node's message adds. */
-function reasonOf(cause: unknown): string {
+export function reasonOf(cause: unknown): string {
   const [, text] = getSystemErrorMap().get((cause as NodeJS.ErrnoException).errno ?? 0) ?? [];
   const reason = text ?? (cause instanceof Error ? cause.message : String(cause));
   return reason.charAt(0).toUpperCase() + reason.slice(1);
@@ -54,8 +54,17 @@ function keptDir(taskId: string): string {
   return path.join(app.getPath('userData'), 'scratchpads', taskId);
 }
 
-/** `<ms>-<jobId>`, so the newest sorts last. */
-const KEPT_NAME = /^\d+-([\w-]+)$/;
+/** `<ms>-<jobId>.<account>`, so the newest sorts last; from before there were accounts, without that one. */
+const KEPT_NAME = /^\d+-([\w-]+)(?:\.([\w-]+))?$/;
+
+const keptName = ({ home, id }: ClaudeJob): string => `${Date.now()}-${id}.${home.id}`;
+
+/** The scratch folder the files of `name` came from, which their links name; `now` is the task's job. */
+function cameFrom(name: string, now: ClaudeJob): string | null {
+  const [, jobId = '', account] = KEPT_NAME.exec(name) ?? [];
+  const home = account === undefined ? now.home : accountsService.home(account);
+  return home ? jobScratchDir(home, jobId) : null;
+}
 
 function codeOf(err: unknown): string | undefined {
   return (err as NodeJS.ErrnoException).code;
@@ -272,7 +281,7 @@ async function takeOut(taskId: string, job: ClaudeJob, scratch: string): Promise
     await fs.promises.mkdir(keptDir(taskId), { recursive: true, mode: 0o700 });
     // Its links go on naming the job's folder while it is aside.
     const links = new ScratchMove(scratch, scratch, scratch);
-    await move(scratch, path.join(keptDir(taskId), `${Date.now()}-${job.id}`), links);
+    await move(scratch, path.join(keptDir(taskId), keptName(job)), links);
     owed.set(taskId, 'uncounted');
   } catch (err) {
     throw new ScratchNotKeptError(scratch, err);
@@ -334,7 +343,7 @@ export function giveScratchBack(taskId: string, job: ClaudeJob): Promise<void> {
     // The newest first, so its files are the ones that keep their names.
     for (const name of kept.sort().reverse()) {
       const held = path.join(dir, name);
-      const named = jobScratchDir(job.home, KEPT_NAME.exec(name)?.[1] ?? '') ?? scratch;
+      const named = cameFrom(name, job) ?? scratch;
       await mergeInto(held, scratch, new ScratchMove(named, held, scratch)).catch(waits);
     }
     await removeIfEmpty(dir);

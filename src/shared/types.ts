@@ -262,6 +262,18 @@ export type TaskPatch = {
   launchOptions?: Partial<TaskLaunchOptions>;
 };
 
+/** What came of a request to have a task's conversation on an account. */
+export interface MoveAnswer {
+  /**
+   * `there`: it is on that one. `waits`: it moves once the turn that runs has
+   * ended. `calledOff`: a later request took this one's place. `tooLate`: asked
+   * to stay, it had moved already.
+   */
+  outcome: 'there' | 'waits' | 'calledOff' | 'tooLate';
+  /** The account it is on now. */
+  on: string;
+}
+
 /**
  * The ways another Claude Code session's SendMessage can reach a task's live
  * session. Both die with the session: a restart gets a new socket.

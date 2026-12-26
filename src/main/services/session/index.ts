@@ -34,6 +34,7 @@ export {
 export { startSignIn } from './signInPty';
 export {
   ConversationUnreadableError,
+  isMidTurn,
   noteHookSession,
   setTaskSession,
   startHomeOf,

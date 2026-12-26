@@ -36,6 +36,7 @@ export {
 export {
   folderTranscripts,
   conversationExists,
+  findConversation,
   latestConversation,
   sessionConversation,
   sessionsLastActiveMs,

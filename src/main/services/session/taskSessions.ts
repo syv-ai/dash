@@ -54,6 +54,26 @@ export function owedCopy(taskId: string): string | null {
   return null;
 }
 
+/**
+ * Tasks whose conversation this run moved to another account and whose session
+ * there has sent no hook yet: Claude Code may be asking whether it goes on on
+ * that account, before the session begins.
+ */
+const unheardSinceMove = new Set<string>();
+
+/** Whether the task's session has yet to speak after a move; `set` as one starts, or didn't after all. */
+export function setUnheardSinceMove(taskId: string, isUnheard: boolean): void {
+  if (isUnheard) unheardSinceMove.add(taskId);
+  else unheardSinceMove.delete(taskId);
+}
+
+export const isUnheardSinceMove = (taskId: string): boolean => unheardSinceMove.has(taskId);
+
+/** Whether a turn of the task's runs, or waits on the person. What Claude Code asks before the session begins is none. */
+export const isMidTurn = (taskId: string): boolean =>
+  activityMonitor.isAtWork(taskId) &&
+  !(isUnheardSinceMove(taskId) && activityMonitor.isWaiting(taskId));
+
 /** Tasks whose next dispatch starts a new conversation, whatever sessions are recorded. */
 const freshStarts = new Set<string>();
 
@@ -104,8 +124,8 @@ export function taskConversation(task: StoredTask): TaskConversation {
 }
 
 /**
- * Where the task's next job goes: to its conversation if it has one, as Dash
- * moves none between accounts, else where the levels say. Where its job is now
+ * Where the task's next job goes: to its conversation if it has one, as only
+ * the person's own move takes that elsewhere, else where the levels say. Where its job is now
  * is `homeOf`'s to say, and one that runs stays there: no change of a level
  * ends a session. Between them these two answer for every account a task is
  * shown on, held to or started in.
@@ -128,7 +148,7 @@ export class ConversationUnreadableError extends IpcError {
   constructor(home: ClaudeHome) {
     const folder = accountsService.isOnlyDefault()
       ? "Claude Code's folder"
-      : `the folder of the account ${accountsService.nameOf(home.id)}`;
+      : `${accountsService.nameOf(home.id)}'s folder`;
     super(
       `Dash can't read ${folder} now. The conversation is safe there: try again once the folder is back.`,
       'UNAVAILABLE',
@@ -165,6 +185,7 @@ export function followSession(task: StoredTask, sessionId: string): void {
 export function noteHookSession(taskId: string, payload: Record<string, unknown>): void {
   const { session_id: sessionId, transcript_path: transcriptPath } = payload;
   if (typeof sessionId !== 'string' || !sessionId) return;
+  setUnheardSinceMove(taskId, false);
   noteTaskSession(
     taskId,
     sessionId,

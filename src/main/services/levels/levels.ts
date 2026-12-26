@@ -68,5 +68,10 @@ export function readLevel(key: LeveledSetting, place: LevelPlace): LevelReading 
 /** Set `scope`'s own value; null leaves it to the wider levels. */
 export function setLevel(key: LeveledSetting, scope: LevelScope, value: string | null): void {
   databaseService.setLevelValue(key, scope, value);
+  tellLevelChanged(key);
+}
+
+/** For a value written together with something else, by the database's own method. */
+export function tellLevelChanged(key: LeveledSetting): void {
   broadcast('levels:changed', { key });
 }
