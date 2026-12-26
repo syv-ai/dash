@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import '../../../../../claude-mod/hooks/register.mjs';
-import { NOTHING_LIVE, takeUpdate, type Live, type LiveUpdate } from '@shared/live';
+import { livePostSchema } from '@main/claudeContract/modSchemas';
+import { NOTHING_LIVE, takeUpdate, type Live, type LivePost } from '@shared/live';
 
 /*
  * The mod as a session runs it: its hooks, called as Claude Code calls them (in
@@ -13,11 +14,13 @@ type Hook = ($: unknown, e: unknown, next: Next) => unknown;
 
 let hooks: Record<string, Hook>;
 let env: Record<string, string>;
-let dash: { live: Live; posts: LiveUpdate[]; answer: (body: string) => Promise<unknown> };
+let dash: { live: Live; posts: LivePost[]; answer: (body: string) => Promise<unknown> };
 let agents: Record<string, unknown>[];
+let commands: { name: string; description: string; source: string }[];
+let port: string;
 
 const dashTakes = async (body: string) => {
-  const update = JSON.parse(body) as LiveUpdate;
+  const update = livePostSchema.parse(JSON.parse(body));
   dash.posts.push(update);
   const live = takeUpdate(dash.live, update);
   dash.live = live ?? NOTHING_LIVE;
@@ -26,7 +29,7 @@ const dashTakes = async (body: string) => {
 
 const engine = {
   env: { get: async (name: string) => env[name] },
-  fs: { read: async () => '4321\n' },
+  fs: { read: async () => port },
   http: { fetch: vi.fn((_url: string, { body }: { body: string }) => dash.answer(body)) },
   clock: {
     sleep: (ms: number) => new Promise((resolve) => setTimeout(resolve, ms)),
@@ -36,6 +39,8 @@ const engine = {
     },
   },
   agent: { list: async () => agents },
+  command: { list: async () => commands },
+  ui: { invalidate: () => {} },
 };
 
 const emit = (name: string, e: unknown = {}) => hooks[name]!(engine, e, async () => ({}));
@@ -72,6 +77,8 @@ beforeEach(async () => {
   engine.http.fetch.mockClear();
   hooks = {};
   agents = [];
+  commands = [];
+  port = '4321\n';
   dash = { live: NOTHING_LIVE, posts: [], answer: dashTakes };
   env = { DASH_LIVE_PORT_FILE: '/port', DASH_LIVE_TASK: 't1', DASH_LIVE_TOKEN: 'secret' };
   // @ts-expect-error -- plain JavaScript, as Claude Code loads it
@@ -139,6 +146,7 @@ describe('the reply', () => {
 
   it('never waits for a Dash that does not answer', async () => {
     dash.answer = () => new Promise(() => {});
+    engine.http.fetch.mockClear();
     const chunks = [text('a'), text('b'), text('c')];
     await expect(respond(chunks)).resolves.toEqual(chunks);
     expect(engine.http.fetch.mock.calls.length).toBeLessThanOrEqual(2);
@@ -241,6 +249,48 @@ describe('subagents', () => {
     const posts = dash.posts.length;
     await vi.advanceTimersByTimeAsync(60_000);
     expect(dash.posts.length).toBe(posts);
+  });
+});
+
+describe('what the person can run', () => {
+  const listed = () => dash.posts.filter((post) => post.commands).at(-1)?.commands;
+  const describeIt = (command: string, menu: object) =>
+    hooks['command.describe']!(engine, { command }, async () => menu);
+
+  beforeEach(async () => {
+    commands = [
+      { name: 'model', description: 'Long words for Claude', source: 'builtin' },
+      { name: 'for-claude', description: 'Only Claude may', source: 'user' },
+    ];
+    const answer = { description: 'Switch model', argumentHint: '[model]', isHidden: false };
+    await expect(describeIt('model', answer)).resolves.toBe(answer);
+    await describeIt('for-claude', { description: 'Only Claude may', isHidden: true });
+    await start();
+  });
+
+  it('is told as the menu shows it, without what that hides', () => {
+    expect(listed()).toEqual([
+      { name: 'model', description: 'Switch model', argumentHint: '[model]', source: 'builtin' },
+    ]);
+  });
+
+  it("is told again when it changes, as with a server's prompts, and only then", async () => {
+    // Past the last look at the subagents.
+    await vi.advanceTimersByTimeAsync(5000);
+    const { length } = dash.posts;
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(dash.posts).toHaveLength(length);
+    commands = [{ name: 'srv:greet (MCP)', description: 'Greets', source: 'mcp' }];
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(listed()).toEqual([{ name: 'srv:greet (MCP)', description: 'Greets', source: 'mcp' }]);
+  });
+
+  it('is told to a Dash that started since', async () => {
+    const { length } = dash.posts;
+    port = '9876\n';
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(dash.posts.slice(length).some((post) => post.commands)).toBe(true);
+    expect(engine.http.fetch.mock.lastCall![0]).toContain(':9876/');
   });
 });
 

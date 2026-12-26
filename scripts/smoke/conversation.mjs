@@ -53,8 +53,8 @@ const shown = ({ until }, wanted) =>
     return { atEnd: pane.scrollHeight - pane.scrollTop - pane.clientHeight < 2 };
   }, wanted);
 
-/** Write a message in the box and press Enter there, as a person does. */
-async function say({ within, send }, text) {
+/** Write a message in the box and press Enter there, as a person does; not sent, it stays there. */
+async function say({ within, send }, text, { isSent = true } = {}) {
   const ready = await within(ATTACH_MS, () => {
     const box = document.querySelector(
       '[data-pane=agent] textarea[aria-label="Message to Claude"]',
@@ -64,6 +64,7 @@ async function say({ within, send }, text) {
   });
   if (!ready) return false;
   await send('Input.insertText', { text });
+  if (!isSent) return true;
   const enter = { key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13 };
   await send('Input.dispatchKeyEvent', { type: 'keyDown', text: '\r', ...enter });
   await send('Input.dispatchKeyEvent', { type: 'keyUp', ...enter });
@@ -112,11 +113,16 @@ async function liveChecks(ctx, { plan, task, record }) {
     ...{ status: 'running', startedAt: Date.now(), tokens: 1500 },
   };
   let recorded = 0;
-  const post = (part, agents = []) =>
+  const post = (part, agents = [], more = {}) =>
     fetch(`http://127.0.0.1:${port}/mod/live?ptyId=${env.DASH_LIVE_TASK}`, {
       method: 'POST',
       headers: { Authorization: `Bearer ${env.DASH_LIVE_TOKEN}` },
-      body: JSON.stringify({ blocks: [{ ...block, ...part }], agents, recorded: ++recorded }),
+      body: JSON.stringify({
+        blocks: [{ ...block, ...part }],
+        agents,
+        recorded: ++recorded,
+        ...more,
+      }),
     });
   /** How often the pane says `words`, once it does. */
   const times = (words) =>
@@ -133,6 +139,17 @@ async function liveChecks(ctx, { plan, task, record }) {
   await post({ from: 13, row: 'live' });
   await times('Recorded.');
   check((await times('Half a reply.')) === 1, 'once recorded it is there once');
+
+  const greet = { name: 'srv:greet (MCP)', description: 'Greets', source: 'mcp' };
+  await post({ from: 13, row: 'live' }, [], { commands: [{ ...greet, argumentHint: null }] });
+  await say(ctx, '/', { isSent: false });
+  const rows = await until(() =>
+    [...document.querySelectorAll('[role=option]')].map((row) => row.innerText.split('\n')[0]),
+  );
+  check(
+    rows?.length === 1 && rows[0].startsWith('/srv:greet (MCP)'),
+    `the / list is what the session said it has (${JSON.stringify(rows?.slice(0, 3))})`,
+  );
 }
 
 /** The box's text, and how far the conversation is from its end. */

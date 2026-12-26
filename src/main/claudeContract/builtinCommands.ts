@@ -87,10 +87,13 @@ const EVERYWHERE: Row[] = [
   ['workflows', 'Browse running and completed workflows'],
 ];
 
-/** Only where the account or its plan has them, which the recording has none of; their words are the docs' (code.claude.com/docs/en/commands). */
+/**
+ * Only where the account or its plan has them, which the recording has none of;
+ * their words are the docs' (code.claude.com/docs/en/commands). The docs' two
+ * artifact skills aren't here: a session has them only until its claude.ai
+ * artifacts connector is up, which takes their place (2.1.358).
+ */
 const BY_ACCOUNT: Row[] = [
-  ['artifact-capabilities', 'Load the reference for what a published artifact can use'],
-  ['artifact-diagramming', 'Load diagramming guidance for artifacts'],
   ['artifacts', 'List your artifacts, to attach, open or link one'],
   ['autofix-pr', "Watch this branch's PR in the cloud and push fixes", '[prompt]'],
   ['chrome', 'Configure Claude in Chrome'],
@@ -136,7 +139,8 @@ export const EVERY_SESSIONS = EVERYWHERE.map(read);
 
 /**
  * Claude Code's own commands and bundled skills, which it lists nowhere on
- * disk. One a session lacks answers "Unknown command" there, as it would typed.
+ * disk: for a session that hasn't said what it has. One it lacks answers
+ * "Unknown command" there, as it would typed.
  */
 export const BUILTIN_COMMANDS: SlashCommand[] = [...EVERY_SESSIONS, ...BY_ACCOUNT.map(read)];
 

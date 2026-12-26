@@ -39,7 +39,12 @@ export function registerConversationIpc(): void {
     'conversation:read': (_event, { taskId, range }) => readConversation(knownTask(taskId), range),
     'conversation:names': (_event, { taskId }) => {
       const task = knownTask(taskId);
-      return listSessionNames(homeOf(task), task.path, pluginDirsOf(task.extraArgs));
+      return listSessionNames(
+        homeOf(task),
+        task.path,
+        pluginDirsOf(task.extraArgs),
+        liveConversations.commandsOf(taskId),
+      );
     },
     'conversation:reopen': (_event, { taskId }) => conversationService.reopen(taskId),
     'conversation:send': (_event, { taskId, ...message }) =>

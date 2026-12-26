@@ -55,6 +55,16 @@ it('gives a task opened in the middle of a reply all of it, then each piece', ()
   expect(heard).toHaveBeenCalledTimes(2);
 });
 
+it("keeps what the session said it has, through posts without it, and none of its next job's", () => {
+  expect(live.commandsOf('t1')).toBeNull();
+  const commands = [{ name: 'model', description: 'Switch model', source: 'builtin' as const }];
+  live.take('t1', { ...post(), commands });
+  live.take('t1', post());
+  expect(live.commandsOf('t1')).toEqual(commands);
+  h.jobId = 'job-2';
+  expect(live.commandsOf('t1')).toBeNull();
+});
+
 it('asks for the whole of a reply whose beginning it never had, and shows none of it until then', () => {
   const heard = vi.fn();
   live.follow('t1', heard);

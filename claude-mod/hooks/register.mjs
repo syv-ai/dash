@@ -1,7 +1,7 @@
 // The mod Dash loads into a session it shows as a conversation. It posts what
-// Claude is writing and which subagents run to Dash (`/mod/live`), and takes
-// nothing back but how often to post. The turn never waits for it, and with
-// Dash closed it posts nothing.
+// Claude is writing, which subagents run and which commands the session has to
+// Dash (`/mod/live`), and takes nothing back but how often to post. The turn
+// never waits for it, and with Dash closed it posts nothing.
 //
 // `$` may only be written as `$.noun.call(...)`, so what other hooks need of it
 // is kept as functions made in `session.start`, which comes before any turn.
@@ -17,6 +17,10 @@ const TEXT_LIMIT = 200_000;
 /** Of a call's arguments only what names it shows before the call is recorded. */
 const ARGUMENTS_LIMIT = 2_000;
 const AGENTS_LIMIT = 50;
+/** Nothing says that the list changed: a server's prompts come once it has connected, which may also take commands away. */
+const COMMANDS_MS = 3000;
+const COMMANDS_LIMIT = 1000;
+const DESCRIPTION_LIMIT = 300;
 /** Recorded blocks kept until Dash has read them in the transcript file. */
 const RECORDED_KEPT = 8;
 
@@ -26,6 +30,12 @@ const RECORDED_KEPT = 8;
  */
 let blocks = [];
 let agents = [];
+/** What the person can run here; null until it was read. */
+let commands = null;
+/** Whether the Dash that runs now has them. */
+let isTold = false;
+/** How the `/` menu shows each command, by name, a server's prompts aside: the list itself doesn't say which are hidden. */
+const shown = new Map();
 let lastId = 0;
 let isStreaming = false;
 /** Goes up whenever the transcript file is about to have something new. */
@@ -57,7 +67,11 @@ async function postChanges() {
       const from = had.get(id) ?? 0;
       return { id, kind, name, callId, row, from, text: text.slice(from) };
     });
-    const answer = await deliver(JSON.stringify({ blocks: sending, agents, recorded }));
+    const telling = isTold ? null : commands;
+    const answer = await deliver(
+      JSON.stringify({ blocks: sending, agents, recorded, ...(telling && { commands: telling }) }),
+    );
+    if (answer && telling && telling === commands) isTold = true;
     // A Dash that started since has none of it.
     had = new Map(answer?.isTaken ? sending.map((b) => [b.id, b.from + b.text.length]) : []);
     if (answer && !answer.isTaken) isChanged = true;
@@ -213,8 +227,39 @@ export const register = (on) => {
         // Told apart from a refusal by nothing Dash could use.
       }
       port = null;
+      isTold = false;
       return null;
     };
+
+    const readCommands = async () => {
+      const listed = (await $.command.list())
+        .filter(({ name }) => !shown.get(name)?.isHidden)
+        .slice(0, COMMANDS_LIMIT)
+        .map(({ name, description, source }) => ({
+          name,
+          description: (shown.get(name)?.description ?? description).slice(0, DESCRIPTION_LIMIT),
+          argumentHint: shown.get(name)?.argumentHint ?? null,
+          source,
+        }));
+      if (JSON.stringify(listed) !== JSON.stringify(commands)) {
+        commands = listed;
+        isTold = false;
+      }
+      // Another port is a Dash that started since, which has none of it. With Dash closed there is no file.
+      const at = (await $.fs.read(portFile)).trim();
+      if (port !== null && at !== port) {
+        port = null;
+        isTold = false;
+      }
+      if (!isTold) changed();
+    };
+    const lookAtCommands = () => {
+      readCommands().catch(() => {});
+    };
+    // Asked once per command and then remembered, by a mod loaded before this one was too.
+    $.ui.invalidate('command.describe');
+    $.clock.every(COMMANDS_MS, lookAtCommands);
+    lookAtCommands();
 
     let reading = null;
     let empty = 0;
@@ -243,6 +288,12 @@ export const register = (on) => {
     // A mod loaded again mid-session has forgotten them.
     watchAgents();
     return started;
+  });
+
+  on('command.describe', async ($, e, next) => {
+    const answer = await next(e);
+    shown.set(e.command, answer);
+    return answer;
   });
 
   // A subagent's own words are no part of the conversation: `agentId` is set on all of its events.

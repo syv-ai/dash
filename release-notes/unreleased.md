@@ -21,3 +21,4 @@ Lengths count the text as shown, without inline code's backticks. `releaseNotes.
 - **Conversation:** The message box completes `/` commands and skills, and `@` files, folders and agents.
 - **Conversation:** Claude's reply shows as it is written, and the subagents that run show under the message box.
 - **Conversation:** Arrow keys work in every dialog Claude Code opens, and one that stays open says what your answer did.
+- **Conversation:** The `/` list has what the session really has, MCP prompts and mods' commands among them.

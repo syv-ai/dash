@@ -1,5 +1,5 @@
-/** Where a slash command, skill or agent comes from: a place Claude Code finds it, or Claude Code itself. */
-export type SlashCommandSource = 'user' | 'project' | 'plugin' | 'builtin';
+/** Where a slash command, skill or agent comes from: a place Claude Code finds it, an MCP server, or Claude Code itself. */
+export type SlashCommandSource = 'user' | 'project' | 'plugin' | 'mcp' | 'builtin';
 
 /**
  * A slash command or skill a person can run in a project's sessions: a skill

@@ -8,6 +8,22 @@ const shortText = z.string().transform((text) => text.slice(0, NAME_LIMIT));
 
 export const livePostSchema = z.object({
   recorded: z.number(),
+  commands: z
+    .array(
+      z
+        .object({
+          name: z.string().min(1).max(NAME_LIMIT),
+          description: shortText,
+          argumentHint: shortText.nullable(),
+          // A project's own reads as the user's: the session doesn't tell the two apart.
+          source: z.enum(['builtin', 'plugin', 'user', 'mcp']).catch('user'),
+        })
+        .transform(({ argumentHint, ...command }) => ({
+          ...command,
+          ...(argumentHint && { argumentHint }),
+        })),
+    )
+    .optional(),
   blocks: z.array(
     z.object({
       id: z.number().int().positive(),

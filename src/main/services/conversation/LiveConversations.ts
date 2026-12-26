@@ -7,6 +7,7 @@ import {
   type LivePost,
   type LiveUpdate,
 } from '@shared/live';
+import type { SlashCommand } from '@shared/slashCommands';
 import type { StoredTask } from '@shared/types';
 import { databaseService } from '@main/db';
 import { jobOf, keyOf } from '@main/services/claude';
@@ -36,6 +37,8 @@ export class LiveConversations {
   private readonly held = new Map<string, Live>();
   /** The job each held one is of, by task: its next may be without the mod, and never say the last one's ended. */
   private readonly heldOf = new Map<string, string | null>();
+  /** What each session last said the person can run in it, and the job that said so. */
+  private readonly commands = new Map<string, { job: string | null; listed: SlashCommand[] }>();
   private readonly followers = new Map<string, Set<Follower>>();
   private readonly recorded = new Map<string, number>();
   private readonly readers = new EventEmitter<Record<string, []>>().setMaxListeners(0);
@@ -68,12 +71,16 @@ export class LiveConversations {
   /** Take in what the mod posted (HookPorts.takeLive). */
   take(
     taskId: string,
-    { recorded, ...update }: LivePost,
+    { recorded, commands, ...update }: LivePost,
   ): { isTaken: boolean; isWatched: boolean } {
     const isWatched = this.followers.has(taskId);
     if (this.recorded.get(taskId) !== recorded) {
       this.recorded.set(taskId, recorded);
       this.readers.emit(taskId);
+    }
+    if (commands) {
+      const job = jobKeyOf(databaseService.getTask(taskId));
+      this.commands.set(taskId, { job, listed: commands });
     }
     const live = takeUpdate(this.held.get(taskId) ?? NOTHING_LIVE, update);
     if (!live) return { isTaken: false, isWatched };
@@ -84,6 +91,12 @@ export class LiveConversations {
     } else this.held.delete(taskId);
     this.tell(taskId, update);
     return { isTaken: true, isWatched };
+  }
+
+  /** What the person can run in the task's session, as it said itself; null when it hasn't. */
+  commandsOf(taskId: string): SlashCommand[] | null {
+    const told = this.commands.get(taskId);
+    return told && told.job === jobKeyOf(databaseService.getTask(taskId)) ? told.listed : null;
   }
 
   /**

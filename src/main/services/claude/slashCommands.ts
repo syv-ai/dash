@@ -410,22 +410,37 @@ function withBuiltin<T extends { name: string }>(own: T[], builtin: readonly T[]
   );
 }
 
+/** What the session itself says it has, in the menu's words: its own for a bundled skill are written for Claude, and long. */
+function inMenuWords(listed: readonly SlashCommand[]): SlashCommand[] {
+  const builtin = new Map(BUILTIN_COMMANDS.map((command) => [command.name, command]));
+  return listed
+    .map((command) => (command.source === 'builtin' && builtin.get(command.name)) || command)
+    .sort((a, b) => a.name.localeCompare(b.name));
+}
+
 /**
  * What `/` and `@` can name in a session of `home` in `folder`: the one source of the
- * message box's lists. A server's prompts (`/mcp__…`) and what a mod adds are
- * only the session's own to tell, and missing here.
+ * message box's lists. `told` is what the session said it has (`claude-mod`).
+ * Without that, what is on disk and what most sessions have: a server's prompts
+ * and what a mod adds are missing then, and one of Claude Code's own may be
+ * listed that this session lacks.
  */
 export async function listSessionNames(
   home: ClaudeHome,
   folder: string,
   pluginDirs: readonly string[] = [],
+  told: readonly SlashCommand[] | null = null,
 ): Promise<SessionNames> {
   const [commands, agents] = await Promise.all([
-    listSlashCommands(home, folder, pluginDirs),
+    told
+      ? inMenuWords(told)
+      : listSlashCommands(home, folder, pluginDirs).then((own) =>
+          withBuiltin(own, BUILTIN_COMMANDS),
+        ),
     listAgents(home, folder, pluginDirs),
   ]);
   return {
-    commands: withBuiltin(commands, BUILTIN_COMMANDS),
+    commands,
     agents: withBuiltin(agents, BUILTIN_AGENTS),
   };
 }

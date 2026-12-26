@@ -1,3 +1,5 @@
+import type { SlashCommand } from './slashCommands';
+
 /**
  * What a session does that its transcript file doesn't hold yet: the reply
  * Claude is writing, and the subagents that run. Dash's mod in the session
@@ -50,6 +52,8 @@ export interface LiveUpdate {
 export interface LivePost extends LiveUpdate {
   /** Another number than before says that the transcript file is about to have something new. */
   recorded: number;
+  /** All that the person can run in the session, when it isn't what the last post with them said. */
+  commands?: SlashCommand[];
 }
 
 export const NOTHING_LIVE: Live = { blocks: [], agents: [] };
