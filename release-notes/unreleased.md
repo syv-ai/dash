@@ -16,4 +16,7 @@ Lengths count the text as shown, without inline code's backticks. `releaseNotes.
 - **New task:** the Claude account comes first, a card each with its limits; the button names the one picked.
 - **Tasks:** a task's "…" menu, and "Switch account" in the palette, change its account until it has a conversation.
 - **Details:** sections fold and their headings stay in reach; account and sidebar tabs come before pull requests.
-- **Accounts:** the first account shows as "Main account" until you name it. Nothing to do.
+- **Accounts:** Claude accounts have a page of their own in Settings: who each is, what is on it and where new tasks start.
+- **Accounts:** Settings › Accounts lists every project with its account; pick another there, or Reset to follow the app's.
+- **Accounts:** a picker lists each account once; the one you never named is called Main account until you rename it.
+- **Usage:** with two or more accounts, the task sidebar can show a limit circle for every one: Settings › Accounts.

@@ -83,6 +83,24 @@ it('names the account it inherits with that one’s limits, and gives the task o
   tell('levels:changed', { key: 'account' });
   await waitFor(() => expect(row('Runs on')).toBe('Personal'));
   expect(row('Limits')).toBe('No figures yet');
+  expect((await picker()).textContent).toBe('Personal');
+});
+
+it('lists each account once, and Resets one of its own to what it inherits', async () => {
+  reading = { ...reading, own: 'default' };
+  show();
+  fireEvent.keyDown(await picker(), { key: 'Enter' });
+  const offered = await screen.findAllByRole('option');
+  expect(offered.map((o) => o.textContent)).toEqual(['Personal', 'Work']);
+  fireEvent.keyDown(offered[0]!, { key: 'Escape' });
+
+  fireEvent.click(await screen.findByRole('button', { name: 'Reset Account' }));
+  const scope = { scope: 'task', id: 't1' };
+  expect(set).toHaveBeenLastCalledWith('levels:set', { key: 'account', scope, value: null });
+  reading = { ...reading, own: null };
+  tell('levels:changed', { key: 'account' });
+  await waitFor(async () => expect((await picker()).textContent).toBe('Work'));
+  expect(screen.queryByRole('button', { name: 'Reset Account' })).toBeNull();
 });
 
 it('calls the first account the main one until it is given a name', async () => {
@@ -111,6 +129,7 @@ it('says where a running session is until it next starts, only where the levels 
   tell('levels:changed', { key: 'account' });
   await screen.findByText('Its session runs on Personal until it next starts.');
   expect(row('Runs on')).toBe('Personal');
+  expect((await picker()).textContent).toBe('Work');
 });
 
 it('goes on choosing for the tasks under a main task whose conversation stays', async () => {

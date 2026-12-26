@@ -1,16 +1,13 @@
 import { FileDiff, GitPullRequestArrow, Info, Terminal } from 'lucide-react';
 import type { GitStatus } from '@shared/git';
-import { useMinuteClock } from '@renderer/platform';
-import { useRuntime } from '@renderer/state/runtime';
-import { useSettings } from '@renderer/state/settings';
 import { useChordKeys } from '@renderer/state/keyboard';
 import { SyncArrowsStacked, syncSentence } from '@renderer/features/git/views';
 import { Badge } from '@renderer/ui/primitives';
 import { IconButton, Rail, RailItem } from '@renderer/ui/components';
-import { levelCells, showLimits, useTaskLimits } from '@renderer/features/usage';
+import { showLimits, useTaskLevels } from '@renderer/features/usage';
 import { LevelReading } from '@renderer/features/usage/views';
 import { RAIL_SHOW, railParts, type RailShow, type RailTarget } from './rail';
-import { plural } from '@renderer/lib';
+import { cn, plural } from '@renderer/lib';
 import type { SidebarView } from './sidebarViews';
 import { useViewKeys } from './useViewKeys';
 
@@ -42,21 +39,9 @@ export function TaskRail({
   tabs: readonly SidebarView[];
   onShow: (show: RailShow) => void;
 }) {
-  const showSession = useSettings((s) => s.showUsageInline);
-  const hasLimits = useSettings((s) => s.showRateLimits);
   const toggleKeys = useChordKeys('task.toggleSidebar');
   const viewKeys = useViewKeys();
-  const contextUsage = useRuntime((s) => s.contextUsage[taskId]);
-  const { rateLimits, account } = useTaskLimits(taskId);
-  const now = useMinuteClock();
-  const levels = levelCells({
-    contextUsage,
-    rateLimits,
-    account,
-    showSession,
-    showLimits: hasLimits,
-    now,
-  });
+  const { cells: levels } = useTaskLevels(taskId);
   const parts = railParts(status);
   const show = (target: RailTarget) => () => onShow(RAIL_SHOW[target]);
 
@@ -87,7 +72,14 @@ export function TaskRail({
           onClick={cell.pressName ? showLimits : undefined}
         >
           <LevelReading cell={cell} />
-          <span className="type-caption">{cell.label}</span>
+          <span
+            className={cn(
+              'max-w-full truncate',
+              cell.isCurrent ? 'type-subheading' : 'type-caption',
+            )}
+          >
+            {cell.label}
+          </span>
         </RailItem>
       ))}
       {parts.sync && (

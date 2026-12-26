@@ -24,4 +24,11 @@ describe('fitUsage', () => {
   it('starts compact, never overflowing, until measured', () => {
     expect(fitUsage(1000, [])).toBe('compact');
   });
+
+  it("keeps every account's rings a step longer, and only where that step is measured", () => {
+    const room = 208 + comfort / 2;
+    expect(fitUsage(room, [600, 500, 208])).toBe('rings');
+    expect(fitUsage(room - 1, [600, 500, 208])).toBe('compact');
+    expect(fitUsage(room, [600, 500])).toBe('compact');
+  });
 });

@@ -1,9 +1,11 @@
-import { DEFAULT_ACCOUNT_ID } from '@shared/accounts';
+import { accountName, DEFAULT_ACCOUNT_ID } from '@shared/accounts';
 import type { AccountLimits } from '@shared/rateLimits';
-import { useResource } from '@renderer/platform';
+import { useMinuteClock, useResource } from '@renderer/platform';
 import { levelReading, useAccounts } from '@renderer/state/accounts';
 import { selectTaskById, useProjects } from '@renderer/state/projects';
 import { useRuntime, type LimitPaces } from '@renderer/state/runtime';
+import { useSettings } from '@renderer/state/settings';
+import { levelCells, type LevelCell } from './levels';
 
 /**
  * The account a task is on: its conversation's, whatever a main task sets for
@@ -33,16 +35,47 @@ export function useTaskAccount(taskId: string | null): string | undefined {
 
 const NO_PACES: LimitPaces = {};
 
-/** The limits a task's circles show: its account's, and that account's name where there are several. */
-export function useTaskLimits(taskId: string): {
+/**
+ * The levels the usage row and the task rail show for a task, and how fast its
+ * account's limits are used, with that account's name where there are several.
+ * With every account's circles (a setting), theirs stand in the accounts' order,
+ * whichever task is in view.
+ */
+export function useTaskLevels(taskId: string): {
+  cells: LevelCell[];
   rateLimits: AccountLimits | undefined;
   paces: LimitPaces;
   account: string | undefined;
 } {
+  const contextUsage = useRuntime((s) => s.contextUsage[taskId]);
+  const limitUsage = useRuntime((s) => s.limitUsage);
+  const accounts = useAccounts((s) => s.accounts);
+  const showSession = useSettings((s) => s.showUsageInline);
+  const showLimits = useSettings((s) => s.showRateLimits);
+  const isEvery = useSettings((s) => s.limitCircles === 'every');
+  const now = useMinuteClock();
   const id = useTaskAccount(taskId);
-  const usage = useRuntime((s) => (id === undefined ? undefined : s.limitUsage[id]));
-  const account = useAccounts((s) =>
-    s.accounts.length > 1 ? s.accounts.find((a) => a.id === id)?.name : undefined,
-  );
-  return { rateLimits: usage?.shown, paces: usage?.paces ?? NO_PACES, account };
+  const usage = id === undefined ? undefined : limitUsage[id];
+  const hasSeveral = accounts.length > 1;
+  const own = hasSeveral ? accounts.find((a) => a.id === id) : undefined;
+  const account = own && accountName(own);
+  const rateLimits = usage?.shown;
+  const cells = levelCells({
+    contextUsage,
+    rateLimits,
+    account,
+    everyAccount:
+      isEvery && hasSeveral
+        ? accounts.map((a) => ({
+            id: a.id,
+            name: accountName(a),
+            limits: limitUsage[a.id]?.shown,
+            isCurrent: a.id === id,
+          }))
+        : undefined,
+    showSession,
+    showLimits,
+    now,
+  });
+  return { cells, rateLimits, paces: usage?.paces ?? NO_PACES, account };
 }

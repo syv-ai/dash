@@ -1,11 +1,5 @@
 import { TTR_MEANING, cn } from '@renderer/lib';
-import {
-  LOOK_BACK_MS,
-  type Pace,
-  type LimitPaces,
-  type LimitKey,
-  useRuntime,
-} from '@renderer/state/runtime';
+import { LOOK_BACK_MS, type Pace, type LimitPaces, type LimitKey } from '@renderer/state/runtime';
 import {
   CLOSE_AT_PCT,
   RATE_UNIT,
@@ -18,21 +12,21 @@ import {
   type PressingPace,
 } from './paceView';
 import { quietUsageColor, usageColor } from './usageColor';
-import { useMinuteClock } from '@renderer/platform';
 import { useSettings } from '@renderer/state/settings';
 import { LEVEL_FIGURE, LevelText, type LevelSize, ProgressRing } from '@renderer/ui/components';
 import { Button, Tooltip, type TooltipLine } from '@renderer/ui/primitives';
 import { useFittedDensity } from '@renderer/ui/hooks';
 import { fitUsage, USAGE_MEASURED, type UsageDensity } from './usageDensity';
-import { LIMIT_LABELS, levelCells, showLimits, type LevelCell, type UsageColumn } from './levels';
-import { useTaskLimits } from './taskLimits';
+import { LIMIT_LABELS, showLimits, type LevelCell, type UsageColumn } from './levels';
+import { useTaskLevels } from './taskLimits';
 
 /*
  * Fixed-width columns (`auto-cols-usage`), centred as a group with a fixed
  * gap, each a ring (or the pace's figure) over its label and a limit's time
  * to reset: an expanded sidebar leaves them where they are instead of
  * spreading them apart. The row never wraps or overflows: it gives way by its
- * measured width (`fitUsage`), dropping the pace, then the rings and TTRs.
+ * measured width (`fitUsage`), dropping the pace, then the rings and TTRs
+ * (every account's circles the TTRs first).
  * Details (the exact reset time) live in tooltips at every density.
  */
 /** One column's content: a level (the session's context, a limit), or the pace. */
@@ -51,11 +45,17 @@ const OUTLOOK_TEXT: Record<PaceOutlook, string> = {
  *  tooltip, and a limit's press, unless it is a measuring copy (`bare`). */
 function Column({ cell, density, bare }: { cell: Cell; density: UsageDensity; bare?: boolean }) {
   const column = (
-    <div className="flex min-w-0 flex-col items-center gap-2 py-1">
+    // As wide as a track at most (`auto-cols-usage`), so a long account name asks for no more.
+    <div
+      className={cn(
+        'flex min-w-0 flex-col items-center gap-2 py-1',
+        bare && density === 'rings' ? 'max-w-16' : 'max-w-24',
+      )}
+    >
       <Figure cell={cell} density={density} />
       <span className="flex w-full flex-col items-center">
-        <span className="max-w-full truncate type-label">{cell.label}</span>
-        {density !== 'compact' && (
+        <LevelLabel cell={cell} />
+        {(density === 'full' || density === 'noPace') && (
           // A column with none keeps its line: what is below the row would move as the only one comes or goes.
           <span className="max-w-full truncate type-caption tabular-nums">
             {cell.caption ?? '\u00a0'}
@@ -80,6 +80,18 @@ function Column({ cell, density, bare }: { cell: Cell; density: UsageDensity; ba
         column
       )}
     </Tooltip>
+  );
+}
+
+/** A column's name; the account the task in view is on stands out among the others'. */
+function LevelLabel({ cell }: { cell: UsageColumn & { isCurrent?: boolean } }) {
+  return (
+    <span
+      aria-current={cell.isCurrent || undefined}
+      className={cn('max-w-full truncate', cell.isCurrent ? 'type-body' : 'type-label')}
+    >
+      {cell.label}
+    </span>
   );
 }
 
@@ -171,7 +183,7 @@ function paceLines(limit: LimitKey, pace: Pace | undefined): TooltipLine[] {
 /** The most pressing limit's barometer, "+6%/h" over its look-back, its
  *  figure coloured by where its window's average pace leads (the unit stays
  *  quiet); both limits in the tooltip. */
-function paceCell(paces: LimitPaces, pressing: PressingPace): Cell {
+function paceCell(paces: LimitPaces, pressing: PressingPace, account: string | undefined): Cell {
   const keys = (Object.keys(LIMIT_LABELS) as LimitKey[]).filter((k) => k in paces);
   const legend =
     "The colour: where the window's average pace so far, idle time included, leads by the reset. " +
@@ -188,36 +200,31 @@ function paceCell(paces: LimitPaces, pressing: PressingPace): Cell {
     tooltip: {
       title: 'Pace',
       body: ttr ? `${legend} ${TTR_MEANING}` : legend,
-      lines: keys.flatMap((k) => paceLines(k, paces[k])),
+      lines: [
+        ...(account ? [{ label: 'Account', value: account }] : []),
+        ...keys.flatMap((k) => paceLines(k, paces[k])),
+      ],
     },
   };
 }
 
 /**
  * The top of the task sidebar: the session's context use, its account's
- * 5-hour and weekly limits as rings, and how fast the limits are being used
+ * 5-hour and weekly limits, or every account's fuller one, as rings, and how fast the limits are being used
  * (a setting, off by default, and only once there is a rate to show).
  */
 export function UsageSection({ taskId }: { taskId: string }) {
-  const contextUsage = useRuntime((s) => s.contextUsage[taskId]);
-  const { rateLimits, paces, account } = useTaskLimits(taskId);
-  const showSession = useSettings((s) => s.showUsageInline);
+  const { cells: levels, rateLimits, paces, account } = useTaskLevels(taskId);
   const hasLimits = useSettings((s) => s.showRateLimits);
   const showPace = useSettings((s) => s.showPace);
-  const now = useMinuteClock();
 
   const pressing = showPace && hasLimits && rateLimits ? pressingPace(paces) : null;
 
-  const cells: Cell[] = levelCells({
-    contextUsage,
-    rateLimits,
-    account,
-    showSession,
-    showLimits: hasLimits,
-    now,
-  });
-  if (pressing) cells.push(paceCell(paces, pressing));
+  const cells: Cell[] = [...levels];
+  if (pressing) cells.push(paceCell(paces, pressing, account));
 
+  const hasRingsStep = levels.some((c) => c.isCurrent !== undefined);
+  const measured = USAGE_MEASURED.filter((d) => d !== 'rings' || hasRingsStep);
   const { rootRef, sizerRef, density } = useFittedDensity<UsageDensity>(
     fitUsage,
     'full',
@@ -242,7 +249,7 @@ export function UsageSection({ taskId }: { taskId: string }) {
           aria-hidden
           className="invisible absolute inset-x-0 top-0 h-0 overflow-hidden"
         >
-          {USAGE_MEASURED.map((d) => (
+          {measured.map((d) => (
             <div key={d} className="grid w-max auto-cols-fr grid-flow-col gap-x-2">
               {shown(cells, d).map((cell) => (
                 <Column key={cell.key} cell={cell} density={d} bare />

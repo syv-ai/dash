@@ -1,10 +1,9 @@
 import { accountName } from '@shared/accounts';
 import type { Task } from '@shared/types';
 import { setAccount } from '@renderer/features/tasks';
-import { AccountField } from '@renderer/features/tasks/views';
+import { AccountField, useAccountLevel } from '@renderer/features/tasks/views';
 import { limitFigures, useTaskAccount } from '@renderer/features/usage';
-import { useResource } from '@renderer/platform';
-import { levelReading, useAccounts } from '@renderer/state/accounts';
+import { useAccounts } from '@renderer/state/accounts';
 import { useRuntime } from '@renderer/state/runtime';
 import { DetailItem, DetailList } from '@renderer/ui/blocks';
 import { Skeleton } from '@renderer/ui/primitives';
@@ -19,8 +18,8 @@ const UNDER_LABEL = 'Tasks under it start on';
 export function TaskAccount({ task }: { task: Task }) {
   const accounts = useAccounts((s) => s.accounts);
   const place = { scope: 'task', id: task.id } as const;
-  const { data: level, status } = useResource(levelReading, { key: 'account', place });
-  const isUnread = !level && status !== 'error';
+  const level = useAccountLevel(place);
+  const isUnread = level === undefined;
   const accountId = useTaskAccount(task.id);
   const usage = useRuntime((s) => (accountId ? s.limitUsage[accountId] : undefined));
   const account = accounts.find((a) => a.id === accountId);
@@ -48,14 +47,14 @@ export function TaskAccount({ task }: { task: Task }) {
           )}
         </DetailItem>
       </DetailList>
-      {/* Its place is the picker's, whichever it turns out to be. */}
-      {isUnread && <Skeleton className="h-7.5" />}
-      {level?.held && (
+      {/* As tall as the picker, whose place is kept while it is read which of them it is. */}
+      {level?.held ? (
         <p className="min-h-7.5 type-caption">
           Its conversation is on this account and stays there.
         </p>
+      ) : (
+        <AccountField bare level={level} onPick={pick} />
       )}
-      {level && !level.held && <AccountField bare level={level} onPick={pick} />}
       {level?.runsOn && account && (
         <p className="type-caption">
           Its session runs on {accountName(account)} until it next starts.

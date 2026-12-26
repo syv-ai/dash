@@ -32,6 +32,8 @@ import { decodeKeyOverrides, type KeyOverrides } from './keybindings';
 import { THEME_CHOICES, type ThemeChoice } from './theme';
 import { parseTabChoices, type TabChoices } from '@shared/sidebarTabs';
 
+export type LimitCircles = 'task' | 'every';
+
 /** Every setting settingsStore holds. */
 export interface SettingsState {
   /** System follows the OS's appearance (theme.ts; features/settings' useIsDark). */
@@ -40,6 +42,9 @@ export interface SettingsState {
   showTaskCost: boolean;
   showRateLimits: boolean;
   showUsageInline: boolean;
+  /** Whose limits the task sidebar and its rail show: the task's account's, a
+   *  circle per limit, or every account's, a circle each. */
+  limitCircles: LimitCircles;
   /** Pace beside the limits in the task sidebar's usage row; opt-in. */
   showPace: boolean;
   /** The left sidebar's view: the project tree (the default) or the
@@ -150,6 +155,7 @@ export const SETTINGS_REGISTRY: RegistryEntry[] = [
   entry('showTaskCost', 'showTaskCost', boolDefaultTrue()),
   entry('showRateLimits', 'showRateLimits', boolDefaultTrue()),
   entry('showUsageInline', 'showUsageInline', boolDefaultTrue()),
+  entry('limitCircles', 'limitCircles', strEnum(['task', 'every'] as const, 'task')),
   // Renamed from showBurnRate; the stored key stays, so the opt-in
   // carries over.
   entry('showPace', 'showBurnRate', boolDefaultFalse()),

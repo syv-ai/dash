@@ -58,6 +58,7 @@ vi.mock('@main/services/worktree/WorktreeService', () => ({
   },
 }));
 
+import { ORCHESTRATOR_TASK_ID } from '@shared/orchestrator';
 import { databaseService as db } from '@main/db';
 import {
   DEFAULT_HOME,
@@ -70,7 +71,8 @@ import { readLevel } from '@main/services/levels';
 import { memoryWatcher } from '@main/services/memory';
 import { startHomeOf, supervisorService, taskSessionService } from '@main/services/session';
 import { telemetryService } from '@main/services/telemetry';
-import { chooseAccount, placedAccount, removeAccount } from '../accountChoice';
+import { chooseAccount, countTasksByAccount, placedAccount, removeAccount } from '../accountChoice';
+import { ensureOrchestratorTask } from '../orchestratorTask';
 import { adoptSession, createTask, deleteTask, updateTask } from '../taskLifecycle';
 
 pinPlatform('linux');
@@ -275,7 +277,7 @@ describe('a task with a conversation', () => {
     expect(lastStart()).toEqual({ dir: own(), resumed: sessionId });
 
     await expect(chooseAccount({ scope: 'task', id: task.id }, work.id)).rejects.toThrow(
-      /has a conversation on the account Default/,
+      /has a conversation on the account Main account/,
     );
     expect(db.getLevelValue('account', { scope: 'task', id: task.id })).toBeNull();
   });
@@ -302,7 +304,7 @@ describe('a task with a conversation', () => {
     await chooseAccount({ scope: 'project', id: projectId }, work.id);
     expect(startHomeOf(task.id).id).toBe('default');
     expect(placedAccount(at(task.id)).held?.value).toBe('default');
-    await expect(chooseAccount(at(task.id), work.id)).rejects.toThrow(/account Default/);
+    await expect(chooseAccount(at(task.id), work.id)).rejects.toThrow(/account Main account/);
     await taskSessionService.start(task.id);
     expect(lastStart()).toEqual({ dir: own(), resumed: 'aaaa1111-s' });
   });
@@ -727,7 +729,9 @@ describe('a session nobody wrote to', () => {
     const start = taskSessionService.start(task.id);
     await startUnderWayIn('default');
     const choice = chooseAccount(at(task.id), work.id);
-    const refused = expect(choice).rejects.toThrow(/has a conversation on the account Default/);
+    const refused = expect(choice).rejects.toThrow(
+      /has a conversation on the account Main account/,
+    );
     void start.then(() => say(task.id));
     open();
     await refused;
@@ -780,7 +784,7 @@ describe("a copy of the main task's conversation", () => {
     say(main.id);
     const copy = { parentTaskId: main.id, copyConversation: true };
     await expect(create('b', { ...copy, account: work.id })).rejects.toThrow(
-      /is on the account Default/,
+      /is on the account Main account/,
     );
     const task = await create('c', copy);
     // The copy to come is in that account already: a change above moves it no more.
@@ -790,6 +794,27 @@ describe("a copy of the main task's conversation", () => {
       /has a conversation/,
     );
   });
+});
+
+it('counts the open tasks on each account: by their session, else by where they would start', async () => {
+  await running('here');
+  await create('asleep');
+  await create('own', { account: work.id });
+  expect(countTasksByAccount()).toEqual({ default: 2, [work.id]: 1 });
+  // What runs stays where it is; the other goes along.
+  await chooseAccount({ scope: 'project', id: projectId }, work.id);
+  expect(countTasksByAccount()).toEqual({ default: 1, [work.id]: 2 });
+
+  db.archiveTask((await create('done')).id);
+  expect(countTasksByAccount()).toEqual({ default: 1, [work.id]: 2 });
+  db.setProjectArchived(projectId, true);
+  expect(countTasksByAccount()).toEqual({});
+
+  // Its own task counts, as Remove refuses for it.
+  await ensureOrchestratorTask(m.userData);
+  await chooseAccount(at(ORCHESTRATOR_TASK_ID), work.id);
+  expect(countTasksByAccount()).toEqual({ [work.id]: 1 });
+  expect(() => removeAccount(work.id)).toThrow(/in use/);
 });
 
 describe('removing an account', () => {
