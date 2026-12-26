@@ -40,7 +40,9 @@ export {
   sessionTranscriptPath,
   transcriptExists,
 } from './taskTranscripts';
-export type { LiveSession, LiveSessionOf } from './claudeSessionRegistry';
+export type { LiveSessionOf } from './claudeSessionRegistry';
+/** @internal Test seam: other modules' tests make live sessions. */
+export type { LiveSession } from './claudeSessionRegistry';
 export { CLI_PROBE_TIMEOUT_MS, detectClaudeCli, redetectClaudeCli } from './cliDetection';
 export {
   readCommitAttribution,
