@@ -70,7 +70,7 @@ import {
   REVIEW_VIEWS,
   isNormalView,
   isReviewView,
-  viewOf,
+  lookOf,
   type NormalView,
   type SidebarView,
   type TabView,
@@ -243,7 +243,7 @@ export function RightInspector({
   // once; the user's own moves fade it themselves.
   const [landedSplit, setLandedSplit] = useState(() => split && !motion && !railed);
   if (landedSplit && (!split || motion)) setLandedSplit(false);
-  // Agent's pane: the session's scratchpad or the project's memory.
+  // Agent's pane: the session's scratchpad, the project's memory or its window.
   const agentPane = useTaskSidebar((s) => s.agentPane);
   const search = useTaskSidebar((s) => s.search);
   const include = useTaskSidebar((s) => s.include);
@@ -264,6 +264,9 @@ export function RightInspector({
   // Review mode's tabs are its own, whatever they share a name with.
   const tabOnShow = railed || reviewing || !isNormalView(sidebarView) ? null : sidebarView;
   useDailyReport(tabOnShow, (tab) => track('sidebar_tab_shown', { tab }));
+  const contextTab = useSettings((s) => s.contextTab);
+  const windowOnShow = contextTab && tabOnShow === 'agent' && agentPane === 'window';
+  useDailyReport(windowOnShow ? 'window' : null, () => track('context_window_shown'));
   const tally = useReviewTally(task.id, review.review);
 
   // The collapsed sidebar's rail: the pick, then show.
@@ -366,7 +369,7 @@ export function RightInspector({
   // The views' tabs, in order (Details is the row's end button, not a tab).
   const viewTabs: ViewTabsOption<SidebarView>[] = (reviewing ? REVIEW_VIEWS : normalTabs).map(
     (id) => {
-      const { label, icon: Icon } = viewOf(id);
+      const { label, icon: Icon } = lookOf(id, contextTab);
       return {
         value: id,
         label,

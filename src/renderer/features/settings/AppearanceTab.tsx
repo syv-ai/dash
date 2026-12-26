@@ -10,7 +10,7 @@ import { trackHiddenTabs } from '@renderer/features/tasks';
 import { SidebarTabRows } from '@renderer/features/tasks/views';
 import { useSettings } from '@renderer/state/settings';
 import { Select } from '@renderer/ui/primitives';
-import { FormSection, SettingRow } from '@renderer/ui/blocks';
+import { FormSection, SettingRow, SwitchField } from '@renderer/ui/blocks';
 import { Segmented } from '@renderer/ui/components';
 import { useIsDark } from './useIsDark';
 import { SwatchStrip } from './SwatchStrip';
@@ -24,6 +24,8 @@ export function AppearanceTab() {
   const setTerminalFontFamily = useSettings((s) => s.setTerminalFontFamily);
   const sidebarTabs = useSettings((s) => s.taskSidebarTabs);
   const setSidebarTabs = useSettings((s) => s.setTaskSidebarTabs);
+  const contextTab = useSettings((s) => s.contextTab);
+  const setContextTab = useSettings((s) => s.setContextTab);
   return (
     <>
       <FormSection>
@@ -58,6 +60,12 @@ export function AppearanceTab() {
             setSidebarTabs(next);
             trackHiddenTabs('app', sidebarTabs, next);
           }}
+        />
+        <SwitchField
+          label="Agent as Context"
+          hint="Calls the Agent tab Context and adds a Window part beside Scratchpad and Memory: how full the session's context window is, and what fills it."
+          checked={contextTab}
+          onCheckedChange={setContextTab}
         />
       </FormSection>
 

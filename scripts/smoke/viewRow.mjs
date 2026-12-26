@@ -106,6 +106,7 @@ export async function viewRowChecks(ctx) {
     `view row: dragged, it takes each step once a way, at one width (${JSON.stringify(seen.dragged)})`,
   );
   await leastChecks(ctx);
+  await partsChecks(ctx);
 }
 
 /** The sidebar at its least, on Files and on Agent, and back at the width it had. */
@@ -130,14 +131,72 @@ async function leastChecks({ inPage, check }) {
     const allFiles = inList('[role=switch]').length;
     runCommand('view.agent');
     await wait(600);
-    const strip = document.querySelector('[aria-label="Scratchpad or memory"]').getBoundingClientRect();
-    const copy = inList('[aria-label="Copy scratchpad path"]')[0]?.getBoundingClientRect();
+    const strip = () => document.querySelector('[aria-label="Scratchpad or memory"]');
+    // Each part's own control, and how far right of the parts it starts.
+    const beside = {};
+    const press = (el) => el.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true, button: 0 }));
+    const parts = [...strip().querySelectorAll('[role=tab]')];
+    const first = parts.findIndex((t) => t.getAttribute('aria-selected') === 'true');
+    for (const [i, label] of ['Copy scratchpad path', 'More'].entries()) {
+      press(parts[i]);
+      await wait(600);
+      const end = inList('[aria-label="' + label + '"]')[0];
+      beside[label] = end ? Math.round(end.getBoundingClientRect().left - strip().getBoundingClientRect().right) : null;
+    }
+    press(parts[first]);
+    await wait(300);
     runCommand(wasAll ? 'view.files' : 'view.changes');
     await to(before);
-    return { least, allFiles, beside: !!copy && copy.left >= strip.right, back: Math.abs(width() - before) < 1 };
+    return { least, allFiles, beside, back: Math.abs(width() - before) < 1 };
   }`);
   check(
-    seen.least === 240 && seen.allFiles === 1 && seen.beside && seen.back,
+    seen.least === 240 &&
+      seen.allFiles === 1 &&
+      Object.values(seen.beside).every((px) => px !== null && px >= 0) &&
+      seen.back,
     `view row: at its least, 240px, the sidebar keeps Files' switch and what is beside Agent's parts (${JSON.stringify(seen)})`,
+  );
+}
+
+/** The Context tab's three parts, at widths about where their names stop fitting: picking one never moves the others. */
+async function partsChecks({ inPage, check }) {
+  const seen = await inPage(`async () => {
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+    const { layout, useLayout, useSettings, runCommand } = window.__dashSmoke;
+    const press = (el) => el.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true, button: 0 }));
+    const parts = () => [...document.querySelectorAll('[aria-label^="Scratchpad"][role=tablist] [role=tab]')];
+    const to = async (px) => {
+      layout.actions.resizeSidebar('inspector', px);
+      layout.actions.resizeEnded();
+      await wait(500);
+    };
+    const before = useLayout.getState().shown.inspector;
+    const wasAll = document.querySelector('[data-pane=list] [role=switch]')?.getAttribute('aria-checked') === 'true';
+    useSettings.getState().setContextTab(true);
+    runCommand('view.agent');
+    await wait(500);
+    const first = Math.max(0, parts().findIndex((t) => t.getAttribute('aria-selected') === 'true'));
+    const out = {};
+    for (const px of [240, 270, 300, 330, 430]) {
+      await to(px);
+      out[px] = [];
+      for (const i of [0, 1, 2]) {
+        press(parts()[i]);
+        await wait(500);
+        out[px].push(parts().map((t) => Math.round(t.getBoundingClientRect().left)).join());
+      }
+    }
+    press(parts()[first]);
+    await wait(300);
+    useSettings.getState().setContextTab(false);
+    runCommand(wasAll ? 'view.files' : 'view.changes');
+    await to(before);
+    return out;
+  }`);
+  check(
+    Object.values(seen).every(
+      (lefts) => lefts[0].split(',').length === 3 && new Set(lefts).size === 1,
+    ),
+    `view row: the Context tab's parts keep their places whichever is picked (${JSON.stringify(seen)})`,
   );
 }

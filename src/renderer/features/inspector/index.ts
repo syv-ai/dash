@@ -7,7 +7,7 @@ export {
 export { listLeastPx } from './viewRowFit';
 export type { SidebarMotion } from './sidebarMotion';
 export { setShellDrawerAnimating } from './shellDrawer';
-export { SIDEBAR_PLACES } from './commands';
+export { sidebarPlaces } from './commands';
 /** @internal Test seam: the default chords test reads every default. */
 export { inspectorCommands } from './commands';
 /** @internal Test seam: Go to… lists the views the sidebar on screen offers. */
