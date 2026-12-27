@@ -173,7 +173,8 @@ export function Field({
 }
 
 /**
- * A setting, strictly one row. `note` is a short line under it that must stay
+ * A setting, strictly one row, whose name takes a second line where the row is
+ * too narrow for it. `note` is a short line under it that must stay
  * visible (a consequence); `children` go under the row at full width, for
  * what the setting reveals (a path to copy, a download's progress).
  */
@@ -198,13 +199,13 @@ export function SettingRow({
   const Name = htmlFor ? Label : 'span';
   return (
     <div className="grid grid-cols-1 gap-2 py-1">
-      <div className="flex min-h-7.5 items-center gap-6">
+      <div className="flex min-h-7.5 items-center gap-6 max-sm:gap-3">
         <div className="grid min-w-0 flex-1 gap-0.5">
           <div className="flex min-w-0 items-center gap-1.5">
             <Name
               htmlFor={htmlFor}
               className={cn(
-                'type-body min-w-0 truncate-control',
+                'type-body min-w-0 wrap-anywhere',
                 htmlFor && 'cursor-pointer',
                 disabled && 'opacity-50',
               )}

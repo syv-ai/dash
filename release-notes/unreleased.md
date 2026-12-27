@@ -60,3 +60,4 @@ Lengths count the text as shown, without inline code's backticks. `releaseNotes.
 - **Conversation:** "Version untested" shows by the message box where Claude Code is newer than Dash was checked with.
 - **Conversation:** A dialog Dash doesn't recognise has **Report this screen**: you see and edit the text first.
 - **Conversation:** What you add as you let Claude run something shows as your message.
+- **Settings:** In a narrow window a menu picks the page, so no setting is cut off.

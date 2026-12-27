@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { act, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Orchestrator } from '@shared/orchestrator';
 import { ORCHESTRATOR_PROJECT_ID, ORCHESTRATOR_TASK_ID } from '@shared/orchestrator';
@@ -67,5 +67,14 @@ describe("Settings' pages", () => {
       if (screen.queryByRole(role, { name })) on.push(candidate);
     }
     expect(on).toEqual([page]);
+  });
+
+  // A narrow window shows it in place of the nav column.
+  it('turns to the page picked in the menu', async () => {
+    useUi.getState().openSettings();
+    render(<SettingsModal onShowWhatsNew={() => {}} onClose={() => {}} />);
+    fireEvent.keyDown(screen.getByRole('combobox', { name: 'Settings' }), { key: 'Enter' });
+    fireEvent.keyDown(await screen.findByRole('option', { name: 'Performance' }), { key: 'Enter' });
+    expect(await screen.findByRole('heading', { name: 'Performance' })).toBeTruthy();
   });
 });
