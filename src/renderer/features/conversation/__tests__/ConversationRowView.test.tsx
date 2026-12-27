@@ -2,16 +2,23 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ConversationRow } from '@shared/conversation';
+import type { Task } from '@shared/types';
 import { ClipboardWriteProvider } from '@renderer/ui/blocks';
 
 /* What a row gives back: its text copied as it was written, or quoted in the next message. */
 
-const h = vi.hoisted(() => ({ write: vi.fn() }));
+const h = vi.hoisted(() => ({
+  write: vi.fn(),
+  request: vi.fn(
+    (channel: string, _asked: unknown): Promise<unknown> =>
+      Promise.resolve(channel === 'conversation:taskOfSession' ? 'main' : { found: 'nothing' }),
+  ),
+}));
 vi.mock('@renderer/platform', async (original) => ({
   ...(await original<object>()),
   writeClipboard: h.write,
   ipc: () => ({ getHomeDir: () => '/Users/me' }),
-  request: () => Promise.resolve({ found: 'nothing' }),
+  request: h.request,
 }));
 
 const { ConversationRowView } = await import('../ConversationRowView');
@@ -194,5 +201,17 @@ describe('what fills the context', () => {
   it('shows as it was written where Claude Code tells it another way', () => {
     context('## Context Usage\n\nAlmost full.');
     expect(screen.getByText('Almost full.')).toBeTruthy();
+  });
+});
+
+describe('where a copied conversation goes on', () => {
+  it('names the task it was copied from, and goes there', async () => {
+    const { useProjects } = await import('@renderer/state/projects');
+    const selectTask = vi.fn();
+    const main = { id: 'main', projectId: 'p1', name: 'The plan', archivedAt: null } as Task;
+    useProjects.setState({ tasksByProject: { p1: [main] }, selectTask });
+    show({ id: '1:copied', at: null, kind: 'copied', sessionId: 's1' });
+    fireEvent.click(await screen.findByRole('button', { name: 'The plan' }));
+    expect(selectTask).toHaveBeenCalledWith('p1', 'main');
   });
 });

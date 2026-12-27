@@ -28,6 +28,7 @@ import {
 import { CodeBlock, LineStats, Markdown } from '@renderer/ui/blocks';
 import { cn } from '@renderer/lib';
 import { ContextView } from './ContextView';
+import { CopiedFrom } from './CopiedFrom';
 import { Command, Cut, Patch } from './CallText';
 import { FileLink } from './FileLink';
 import { MessageMenu } from './MessageMenu';
@@ -79,6 +80,8 @@ export const ConversationRowView = memo(
         return <Notice row={row} taskId={taskId} />;
       case 'output':
         return row.of === 'command' ? <Told text={row.text} /> : <Printed text={row.text} />;
+      case 'copied':
+        return <CopiedFrom taskId={taskId} sessionId={row.sessionId} />;
       case 'context':
         return <ContextView text={row.text} cwd={cwd} />;
     }

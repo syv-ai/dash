@@ -24,7 +24,13 @@ describe('transcriptEntry', () => {
       parent: 'u1',
       message: 'msg_1',
       at: Date.UTC(2026, 11, 26, 10, 20, 44, 690),
+      copiedFrom: null,
       blocks: [{ kind: 'claude', text: whole('Done.') }],
+    });
+    expect(
+      read({ ...line({ type: 'text', text: 'Done.' }), requestSessionId: 's1' }),
+    ).toMatchObject({
+      copiedFrom: 's1',
     });
     expect(
       blocks(

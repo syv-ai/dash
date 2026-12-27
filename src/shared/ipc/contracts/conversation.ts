@@ -55,6 +55,11 @@ export const conversationContract = {
     ],
     returns<ConversationPage | null>(),
   ),
+  /** The task whose session it is; null for one Dash has none of. */
+  'conversation:taskOfSession': invoke(
+    [z.object({ sessionId: z.string().min(1) })],
+    returns<string | null>(),
+  ),
   /** What `/` and `@` can name in the message box, but for files (`editor:listRepoFiles`). */
   'conversation:names': invoke([z.object({ taskId })], returns<SessionNames>()),
   /** Attach again, after its session stopped or its client went. */

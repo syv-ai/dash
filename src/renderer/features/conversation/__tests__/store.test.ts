@@ -21,6 +21,7 @@ const page = (start: number, end: number): ConversationPage => ({
     parent: null,
     message: null,
     at: null,
+    copiedFrom: null,
     blocks: [],
   })),
 });

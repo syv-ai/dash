@@ -14,7 +14,7 @@ const block = (part: Partial<LiveBlockUpdate>): LiveBlockUpdate => ({
   ...part,
 });
 const entry = (id: string): ConversationEntry => ({
-  ...{ id, parent: null, message: null, at: null, blocks: [] },
+  ...{ id, parent: null, message: null, at: null, copiedFrom: null, blocks: [] },
 });
 const take = (blocks: LiveBlockUpdate[], agents: LiveAgent[] = []) =>
   act(() => takeLive('t1', { blocks, agents }));

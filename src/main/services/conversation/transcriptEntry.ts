@@ -41,6 +41,8 @@ const lineSchema = z.looseObject({
   isSidechain: z.boolean().optional(),
   isCompactSummary: z.boolean().optional(),
   origin: originSchema.optional(),
+  /** On a line of Claude's that `--fork-session` or `/branch` copied: the session it was written in. */
+  requestSessionId: z.string().optional().catch(undefined),
   message: z.looseObject({ id: z.string().optional(), content: contentSchema }).optional(),
   content: z.unknown().optional(),
   attachment: z
@@ -112,6 +114,7 @@ export function transcriptEntry(line: string): ConversationEntry | null {
     message: (data.type === 'assistant' && data.message?.id) || null,
     at: Date.parse(data.timestamp ?? '') || null,
     blocks: blocksOf(data),
+    copiedFrom: data.requestSessionId ?? null,
   };
 }
 

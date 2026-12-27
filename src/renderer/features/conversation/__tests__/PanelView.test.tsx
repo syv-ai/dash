@@ -118,6 +118,7 @@ describe('a prompt for a permission', () => {
         parent: null,
         message: null,
         at: null,
+        copiedFrom: null,
         blocks: [
           {
             kind: 'tool',

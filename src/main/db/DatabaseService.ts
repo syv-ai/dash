@@ -973,6 +973,16 @@ export class DatabaseService {
       .all();
   }
 
+  /** The task whose session it is, as far as Dash saw it; null for none, or one since deleted. */
+  getTaskOfSession(sessionId: string): string | null {
+    const row = this.db()
+      .select({ taskId: taskSessions.taskId })
+      .from(taskSessions)
+      .where(eq(taskSessions.sessionId, sessionId))
+      .get();
+    return row?.taskId ?? null;
+  }
+
   /** Record that the task's job started on generation `generation` of its settings file. */
   setTaskSettingsGeneration(id: string, generation: number): void {
     this.db().update(tasks).set({ settingsGeneration: generation }).where(eq(tasks.id, id)).run();

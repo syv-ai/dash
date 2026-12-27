@@ -34,14 +34,23 @@ const entry = (
   parent: string | null,
   block?: ConversationBlock,
   message: string | null = null,
-): ConversationEntry => ({ id, parent, message, at: null, blocks: block ? [block] : [] });
+): ConversationEntry => ({
+  id,
+  parent,
+  message,
+  at: null,
+  copiedFrom: null,
+  blocks: block ? [block] : [],
+});
 
 const says = (row: ConversationRow) =>
   row.kind === 'tool'
     ? `${row.callId}: ${row.result?.output.text ?? 'running'}`
     : row.kind === 'notice'
       ? row.text
-      : row.text.text;
+      : row.kind === 'copied'
+        ? `from ${row.sessionId}`
+        : row.text.text;
 
 describe('a background task', () => {
   const launch = [entry('1', null, call('a')), entry('2', '1', result('a', 'task1'))];
@@ -178,5 +187,23 @@ describe('what `/context` says', () => {
     const report = entry('3', '2', { kind: 'context', text: whole('## Context Usage') });
     expect(kinds(report)).toEqual(['you', 'context']);
     expect(kinds(entry('3', '2', claude('Hi.')))).toEqual(['you', 'output', 'claude']);
+  });
+});
+
+describe('a conversation that began as a copy', () => {
+  const copied = [
+    entry('1', null, you('Fix it')),
+    { ...entry('2', '1', claude('Fixed.')), copiedFrom: 's1' },
+  ];
+  const said = (...own: ConversationEntry[]) => toRows([...copied, ...own], false).map(says);
+
+  it('says where the copy ends, right before what is said next', () => {
+    expect(said()).toEqual(['Fix it', 'Fixed.', 'from s1']);
+    const own = [
+      entry('3', '2'),
+      entry('4', '3', you('Now test it')),
+      entry('5', '4', claude('OK')),
+    ];
+    expect(said(...own)).toEqual(['Fix it', 'Fixed.', 'from s1', 'Now test it', 'OK']);
   });
 });

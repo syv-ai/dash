@@ -426,6 +426,7 @@ describe('IPC channel set', () => {
           "conversation:reopen",
           "conversation:send",
           "conversation:takeBack",
+          "conversation:taskOfSession",
           "diffComments:delete",
           "diffComments:list",
           "diffComments:move",

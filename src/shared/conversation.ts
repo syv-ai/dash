@@ -78,6 +78,8 @@ export interface ConversationEntry {
   /** When it was written, in epoch milliseconds. */
   at: number | null;
   blocks: ConversationBlock[];
+  /** The session it was written in, where a new one began as a copy of that; only Claude's lines say so. */
+  copiedFrom: string | null;
 }
 
 /** A stretch of one session's transcript, by byte offsets in its file. */
@@ -101,6 +103,8 @@ type ToolResult = Extract<ConversationBlock, { kind: 'result' }>;
 
 export type ConversationRow = { id: string; at: number | null } & (
   | Drawn
+  /** Where the copy of another session's conversation ends, and this one's own begins. */
+  | { kind: 'copied'; sessionId: string }
   /**
    * `result` is null while the tool runs, and stays null where an interrupt or
    * the session's end cut it off: `isOver` once the conversation has gone on
@@ -176,7 +180,12 @@ export function toRows(
   const last = shown.filter(goesOn).at(-1);
   const isOver = ({ id, message }: ConversationEntry) =>
     last !== undefined && last.id !== id && (message === null || last.message !== message);
-  return shown.flatMap((entry, at) =>
+  const copied = shown.map(({ copiedFrom }) => copiedFrom !== null).lastIndexOf(true);
+  // What the person said marks where it goes on: what follows Claude's last copied line may be copied too.
+  const goesOnAt = shown.findIndex(
+    ({ blocks }, i) => i > copied && blocks.some(({ kind }) => kind === 'you'),
+  );
+  const rowsOf = (entry: ConversationEntry, at: number) =>
     entry.blocks.flatMap((block, i): ConversationRow[] => {
       const row = { id: `${entry.id}:${i}`, at: entry.at };
       if (block.kind === 'result' || block.kind === 'task') return [];
@@ -185,6 +194,13 @@ export function toRows(
       const result = results.get(block.callId) ?? null;
       const task = result?.taskId ? (tasks.get(result.taskId) ?? 'running') : null;
       return [{ ...row, ...block, result, isOver: result !== null || isOver(entry), task }];
-    }),
-  );
+    });
+  if (copied < 0) return shown.flatMap(rowsOf);
+  const { id, copiedFrom } = shown[copied]!;
+  const end = goesOnAt < 0 ? shown.length : goesOnAt;
+  return [
+    ...shown.slice(0, end).flatMap(rowsOf),
+    { id: `${id}:copied`, at: null, kind: 'copied', sessionId: copiedFrom! },
+    ...shown.slice(end).flatMap((entry, i) => rowsOf(entry, end + i)),
+  ];
 }
