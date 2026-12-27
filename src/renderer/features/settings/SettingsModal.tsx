@@ -9,6 +9,7 @@ import {
   Info,
   Keyboard,
   Link2,
+  MessagesSquare,
   Orbit,
   Palette,
   Sparkles,
@@ -18,6 +19,7 @@ import { useUi } from '@renderer/state/ui';
 import { Dialog } from '@renderer/ui/blocks';
 import { Dot } from '@renderer/ui/components';
 import { dashVersion, useAppUpdate } from '@renderer/features/appUpdate';
+import { ConversationTab } from '@renderer/features/conversation/views';
 import { UpdatesTab } from '@renderer/features/appUpdate/views';
 import { UsageTab } from '@renderer/features/usage/views';
 import { type NavDialogItem, NavDialogLayout } from './NavDialogLayout';
@@ -44,6 +46,7 @@ const ICONS: Record<SettingsTab, React.ReactNode> = {
   ide: icon(Code2),
   links: icon(Link2),
   'claude-code': icon(Sparkles),
+  conversation: icon(MessagesSquare),
   orchestrator: icon(Orbit),
   keybindings: icon(Keyboard),
   usage: icon(Activity),
@@ -55,7 +58,10 @@ const ICONS: Record<SettingsTab, React.ReactNode> = {
 
 const NAV_GROUPS: Array<{ label: string; ids: SettingsTab[] }> = [
   { label: 'Interface', ids: ['appearance', 'notifications', 'keybindings'] },
-  { label: 'Workflow', ids: ['claude-code', 'orchestrator', 'ide', 'links', 'usage'] },
+  {
+    label: 'Workflow',
+    ids: ['claude-code', 'conversation', 'orchestrator', 'ide', 'links', 'usage'],
+  },
   { label: 'System', ids: ['performance', 'updates', 'telemetry', 'about'] },
 ];
 
@@ -109,6 +115,7 @@ export function SettingsModal({
         {tab === 'ide' && <IdeTab />}
         {tab === 'links' && <LinksTab />}
         {tab === 'claude-code' && <ClaudeTab />}
+        {tab === 'conversation' && <ConversationTab />}
         {tab === 'orchestrator' && <OrchestratorTab />}
         {tab === 'keybindings' && <KeybindingsTab />}
         {tab === 'usage' && <UsageTab />}

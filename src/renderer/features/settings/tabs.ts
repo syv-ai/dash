@@ -5,6 +5,7 @@ export const SETTINGS_TABS = {
   ide: 'Editor',
   links: 'Links',
   'claude-code': 'Claude',
+  conversation: 'Conversation',
   orchestrator: 'Orchestrator',
   keybindings: 'Keybindings',
   usage: 'Usage',

@@ -35,9 +35,6 @@ export function ClaudeTab() {
   // Whose Claude Code settings name the default commit trailer.
   const activeProjectPath = useProjects((s) => selectActiveProject(s)?.path);
 
-  const showConversation = useSettings((s) => s.showConversation);
-  const setShowConversation = useSettings((s) => s.setShowConversation);
-
   return (
     <>
       <FormSection>
@@ -47,15 +44,6 @@ export function ClaudeTab() {
       <AccountsSection />
 
       <TaskDefaults />
-
-      <FormSection title="Conversation">
-        <SwitchField
-          label="Show sessions as conversations"
-          hint="An early look at Claude Code in Dash's own interface, in place of its terminal. A running session changes over between turns. Needs Claude Code 2.1.348 or later."
-          checked={showConversation}
-          onCheckedChange={setShowConversation}
-        />
-      </FormSection>
 
       <CommitsSection activeProjectPath={activeProjectPath} />
 
