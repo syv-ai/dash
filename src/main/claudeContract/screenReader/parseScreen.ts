@@ -1,4 +1,11 @@
-import type { ChatTurn, Hint, Panel, PanelInput, PanelItem } from '@shared/panel';
+import {
+  settingsPart,
+  type ChatTurn,
+  type Hint,
+  type Panel,
+  type PanelInput,
+  type PanelItem,
+} from '@shared/panel';
 import * as g from './grammar';
 import type { Compose, Frame, Screen } from './types';
 
@@ -211,15 +218,25 @@ function readPanel({ region, sure, said }: Region, { cursor: at, cols }: Screen)
   const { title, from, tabs, rest, over } = menuOver(body, head, hints) ?? { ...head, over: null };
   const isForm = body.some(({ text }) => g.FORM_HEAD.test(text));
   const onTabs = tabs.length > 0 && body[0]?.row === cursorRow;
+  const isConfig = settingsPart({ title, tabs }) === 'Config';
   const entry = readInput(rest, cursorRow, hints);
   const input =
     entry?.input ??
-    (onTabs ? inputBelowTabs(rest, hints) : null) ??
+    (onTabs ? inputBelowTabs(rest, hints, isConfig) : null) ??
     emptyList(rest, cursorRow, hints);
   const options = optionRows(rest, input);
-  const items = rest
+  const grouped = input ? new Set<number>() : groupedRows(rest);
+  const read = rest
     .filter(({ row }) => row !== entry?.row)
-    .map((line) => readItem(line, { cursorRow, isForm, isOption: options.has(line.row), input }));
+    .map((line) =>
+      readItem(line, {
+        cursorRow,
+        isForm,
+        isOption: options.has(line.row),
+        isGrouped: grouped.has(line.row),
+      }),
+    );
+  const items = grouped.size ? read : withWholeRows(read);
   const settled = input ?? inputOf(items);
   const cursor = region.findIndex(({ row }) => row === cursorRow);
   return {
@@ -231,7 +248,7 @@ function readPanel({ region, sure, said }: Region, { cursor: at, cols }: Screen)
     onTabs,
     isPrompt: region.some(({ text }) => matches(g.PROMPT_HEAD, text)),
     input: settled,
-    items,
+    items: isConfig ? settingsIn(items) : items,
     hints,
     announced,
     raw: region.map(({ text }) => text),
@@ -281,10 +298,35 @@ function detailIn(lines: string[], menu: string): string | null {
 function emptyList(rest: Line[], cursorRow: number, hints: Hint[]): PanelInput | null {
   const isSearched = rest.some(({ text, row }) => g.SEARCH.test(text) && row !== cursorRow);
   const canSearch = hints.some(({ chord, action }) => chord === '/' && action === 'search');
-  const hasRows = rest.some(({ text }) => g.ROW.test(text) || g.NUMBERED.test(text));
+  const hasRows =
+    groupedRows(rest).size > 0 ||
+    rest.some(({ text }) => g.ROW.test(text) || g.NUMBERED.test(text));
   return isSearched && canSearch && !hasRows
     ? { kind: 'number', min: 1, max: 0, several: false, typed: '' }
     : null;
+}
+
+/** The rows of a list with headings among them, which stands below its search; none in a list of another shape. */
+function groupedRows(rest: Line[]): Set<number> {
+  const searched = rest.findIndex(({ text }) => g.SEARCH.test(text));
+  const isOther = rest.some(({ text }) => g.ROW.test(text) || g.NUMBERED.test(text));
+  if (searched < 0 || isOther) return new Set();
+  const rows = rest
+    .slice(searched + 1)
+    .filter(({ text }) => g.GROUPED_ROW.test(text) && !matches([g.MORE, g.OPTION_MARK], text));
+  return new Set(rows.map(({ row }) => row));
+}
+
+/** Rows broken over lines, each whole again. */
+function withWholeRows(items: PanelItem[]): PanelItem[] {
+  const whole: PanelItem[] = [];
+  for (const item of items) {
+    const last = whole.at(-1);
+    if (item.kind === 'text' && last?.kind === 'row' && g.ROW_GOES_ON.test(item.text)) {
+      whole[whole.length - 1] = { ...last, label: `${last.label} ${item.text}` };
+    } else whole.push(item);
+  }
+  return whole;
 }
 
 /** What is said in a side chat. Lines broken only for the screen's width are whole again. */
@@ -431,11 +473,11 @@ function readInput(
     : null;
 }
 
-/** Options under tabs that have the keyboard: some panels ask for a number only once ↓ is on the options. */
-function inputBelowTabs(rest: Line[], hints: Hint[]): PanelInput | null {
+/** Options under tabs that have the keyboard: some panels ask for a number only once ↓ is on the options, which the settings don't say. */
+function inputBelowTabs(rest: Line[], hints: Hint[], isConfig: boolean): PanelInput | null {
   const max = listedKeys(rest).length;
   const input: PanelInput = { kind: 'number', min: 1, max, several: false, typed: '' };
-  const canEnter = hints.some(({ chord }) => chord === '↓');
+  const canEnter = isConfig || hints.some(({ chord }) => chord === '↓');
   return canEnter && optionRows(rest, input).size > 0 ? input : null;
 }
 
@@ -473,7 +515,7 @@ interface ItemContext {
   cursorRow: number;
   isForm: boolean;
   isOption: boolean;
-  input: PanelInput | null;
+  isGrouped: boolean;
 }
 
 function readItem({ text, row }: Line, context: ItemContext): PanelItem {
@@ -494,6 +536,10 @@ function readItem({ text, row }: Line, context: ItemContext): PanelItem {
         expanded: m[4] ? m[4] === 'expanded' : null,
       };
     }
+  }
+  if (context.isGrouped && (m = g.GROUPED_ROW.exec(text))) {
+    const label = [m[2], m[3]].filter(Boolean).join(', ');
+    return { kind: 'row', state: m[1]!, label, focused };
   }
   if ((m = g.ROW.exec(text))) return { kind: 'row', state: m[1]!, label: m[2]!, focused };
   if ((m = g.SEARCH.exec(text))) {
@@ -545,6 +591,21 @@ function readOption(text: string): PanelItem {
     disabled: g.OPTION_DISABLED.test(words),
     opens: g.OPTION_OPENS.test(words),
   };
+}
+
+/** Settings, each with what it is set to and the lines under it, which are about it. */
+function settingsIn(items: PanelItem[]): PanelItem[] {
+  const settings: PanelItem[] = [];
+  for (const item of items) {
+    const last = settings.at(-1);
+    if (item.kind === 'option') {
+      const [, label = item.label, value] = g.SETTING.exec(item.label) ?? [];
+      settings.push({ ...item, label, value });
+    } else if (item.kind === 'text' && last?.kind === 'option') {
+      last.description = [last.description, item.text].filter(Boolean).join(' ');
+    } else settings.push(item);
+  }
+  return settings;
 }
 
 /** How a panel without a line for the answer is worked, from what it holds. */

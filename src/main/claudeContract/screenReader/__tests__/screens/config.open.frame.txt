@@ -36,416 +36,453 @@
       {
         "kind": "option",
         "key": "1",
-        "label": "Auto-compact, on",
+        "label": "Auto-compact",
         "description": null,
         "detail": null,
         "selected": false,
         "disabled": false,
-        "opens": false
+        "opens": false,
+        "value": "on"
       },
       {
         "kind": "option",
         "key": "2",
-        "label": "Auto-compact window, auto (400k tokens)",
+        "label": "Auto-compact window",
         "description": null,
         "detail": null,
         "selected": false,
         "disabled": false,
-        "opens": true
+        "opens": true,
+        "value": "auto (400k tokens)"
       },
       {
         "kind": "option",
         "key": "3",
-        "label": "Idle compaction, on",
+        "label": "Idle compaction",
         "description": null,
         "detail": null,
         "selected": false,
         "disabled": false,
-        "opens": false
+        "opens": false,
+        "value": "on"
       },
       {
         "kind": "option",
         "key": "4",
-        "label": "Continue automatically at usage limit, on",
+        "label": "Continue automatically at usage limit",
         "description": null,
         "detail": null,
         "selected": false,
         "disabled": false,
-        "opens": false
+        "opens": false,
+        "value": "on"
       },
       {
         "kind": "option",
         "key": "5",
-        "label": "Unattended commands from cloud sessions on this computer, Allowed",
+        "label": "Unattended commands from cloud sessions on this computer",
         "description": null,
         "detail": null,
         "selected": false,
         "disabled": false,
-        "opens": true
+        "opens": true,
+        "value": "Allowed"
       },
       {
         "kind": "option",
         "key": "6",
-        "label": "Switch models when a message is flagged, Switch automatically",
+        "label": "Switch models when a message is flagged",
         "description": null,
         "detail": null,
         "selected": false,
         "disabled": false,
-        "opens": true
+        "opens": true,
+        "value": "Switch automatically"
       },
       {
         "kind": "option",
         "key": "7",
-        "label": "Show tips, on",
+        "label": "Show tips",
         "description": null,
         "detail": null,
         "selected": false,
         "disabled": false,
-        "opens": false
+        "opens": false,
+        "value": "on"
       },
       {
         "kind": "option",
         "key": "8",
-        "label": "Reduce motion, off",
+        "label": "Reduce motion",
         "description": null,
         "detail": null,
         "selected": false,
         "disabled": false,
-        "opens": false
+        "opens": false,
+        "value": "off"
       },
       {
         "kind": "option",
         "key": "9",
-        "label": "Thinking mode, on",
-        "description": null,
+        "label": "Thinking mode",
+        "description": "Thinking can't be turned off for Opus 5.6",
         "detail": null,
         "selected": false,
         "disabled": true,
-        "opens": false
-      },
-      {
-        "kind": "text",
-        "text": "Thinking can't be turned off for Opus 5.6"
+        "opens": false,
+        "value": "on"
       },
       {
         "kind": "option",
         "key": "10",
-        "label": "Session recap, on",
+        "label": "Session recap",
         "description": null,
         "detail": null,
         "selected": false,
         "disabled": false,
-        "opens": false
+        "opens": false,
+        "value": "on"
       },
       {
         "kind": "option",
         "key": "11",
-        "label": "Rewind code (checkpoints), on",
+        "label": "Rewind code (checkpoints)",
         "description": null,
         "detail": null,
         "selected": false,
         "disabled": false,
-        "opens": false
+        "opens": false,
+        "value": "on"
       },
       {
         "kind": "option",
         "key": "12",
-        "label": "Dynamic workflows, on",
+        "label": "Dynamic workflows",
         "description": null,
         "detail": null,
         "selected": false,
         "disabled": false,
-        "opens": false
+        "opens": false,
+        "value": "on"
       },
       {
         "kind": "option",
         "key": "13",
-        "label": "Ultracode keyword trigger, on",
+        "label": "Ultracode keyword trigger",
         "description": null,
         "detail": null,
         "selected": false,
         "disabled": false,
-        "opens": false
+        "opens": false,
+        "value": "on"
       },
       {
         "kind": "option",
         "key": "14",
-        "label": "Dynamic workflow size, medium (default)",
+        "label": "Dynamic workflow size",
         "description": null,
         "detail": null,
         "selected": false,
         "disabled": false,
-        "opens": false
+        "opens": false,
+        "value": "medium (default)"
       },
       {
         "kind": "option",
         "key": "15",
-        "label": "Verbose output, off",
+        "label": "Verbose output",
         "description": null,
         "detail": null,
         "selected": false,
         "disabled": false,
-        "opens": false
+        "opens": false,
+        "value": "off"
       },
       {
         "kind": "option",
         "key": "16",
-        "label": "Terminal progress bar, on",
+        "label": "Terminal progress bar",
         "description": null,
         "detail": null,
         "selected": false,
         "disabled": false,
-        "opens": false
+        "opens": false,
+        "value": "on"
       },
       {
         "kind": "option",
         "key": "17",
-        "label": "Show turn duration, on",
+        "label": "Show turn duration",
         "description": null,
         "detail": null,
         "selected": false,
         "disabled": false,
-        "opens": false
+        "opens": false,
+        "value": "on"
       },
       {
         "kind": "option",
         "key": "18",
-        "label": "Time format, auto",
+        "label": "Time format",
         "description": null,
         "detail": null,
         "selected": false,
         "disabled": false,
-        "opens": true
+        "opens": true,
+        "value": "auto"
       },
       {
         "kind": "option",
         "key": "19",
-        "label": "Default permission mode, Auto (default)",
+        "label": "Default permission mode",
         "description": null,
         "detail": null,
         "selected": false,
         "disabled": false,
-        "opens": false
+        "opens": false,
+        "value": "Auto (default)"
       },
       {
         "kind": "option",
         "key": "20",
-        "label": "Worktree base ref, fresh",
+        "label": "Worktree base ref",
         "description": null,
         "detail": null,
         "selected": false,
         "disabled": false,
-        "opens": false
+        "opens": false,
+        "value": "fresh"
       },
       {
         "kind": "option",
         "key": "21",
-        "label": "Use auto mode during plan, on",
+        "label": "Use auto mode during plan",
         "description": null,
         "detail": null,
         "selected": false,
         "disabled": false,
-        "opens": false
+        "opens": false,
+        "value": "on"
       },
       {
         "kind": "option",
         "key": "22",
-        "label": "Respect .gitignore in file picker, on",
+        "label": "Respect .gitignore in file picker",
         "description": null,
         "detail": null,
         "selected": false,
         "disabled": false,
-        "opens": false
+        "opens": false,
+        "value": "on"
       },
       {
         "kind": "option",
         "key": "23",
-        "label": "Skip the /copy picker, off",
+        "label": "Skip the /copy picker",
         "description": null,
         "detail": null,
         "selected": false,
         "disabled": false,
-        "opens": false
+        "opens": false,
+        "value": "off"
       },
       {
         "kind": "option",
         "key": "24",
-        "label": "Open agents view by default, off",
+        "label": "Open agents view by default",
         "description": null,
         "detail": null,
         "selected": false,
         "disabled": false,
-        "opens": false
+        "opens": false,
+        "value": "off"
       },
       {
         "kind": "option",
         "key": "25",
-        "label": "← opens agents, on",
+        "label": "← opens agents",
         "description": null,
         "detail": null,
         "selected": false,
         "disabled": false,
-        "opens": false
+        "opens": false,
+        "value": "on"
       },
       {
         "kind": "option",
         "key": "26",
-        "label": "Auto-update channel, disabled (set by env: DISABLE_AUTOUPDATER)",
+        "label": "Auto-update channel",
         "description": null,
         "detail": null,
         "selected": false,
         "disabled": false,
-        "opens": true
+        "opens": true,
+        "value": "disabled (set by env: DISABLE_AUTOUPDATER)"
       },
       {
         "kind": "option",
         "key": "27",
-        "label": "Theme, Dark mode",
+        "label": "Theme",
         "description": null,
         "detail": null,
         "selected": false,
         "disabled": false,
-        "opens": true
+        "opens": true,
+        "value": "Dark mode"
       },
       {
         "kind": "option",
         "key": "28",
-        "label": "Local notifications, Auto",
+        "label": "Local notifications",
         "description": null,
         "detail": null,
         "selected": false,
         "disabled": false,
-        "opens": false
+        "opens": false,
+        "value": "Auto"
       },
       {
         "kind": "option",
         "key": "29",
-        "label": "Output style, default",
+        "label": "Output style",
         "description": null,
         "detail": null,
         "selected": false,
         "disabled": false,
-        "opens": true
+        "opens": true,
+        "value": "default"
       },
       {
         "kind": "option",
         "key": "30",
-        "label": "Language, Default (English)",
+        "label": "Language",
         "description": null,
         "detail": null,
         "selected": false,
         "disabled": false,
-        "opens": true
+        "opens": true,
+        "value": "Default (English)"
       },
       {
         "kind": "option",
         "key": "31",
-        "label": "Editor mode, normal",
+        "label": "Editor mode",
         "description": null,
         "detail": null,
         "selected": false,
         "disabled": false,
-        "opens": false
+        "opens": false,
+        "value": "normal"
       },
       {
         "kind": "option",
         "key": "32",
-        "label": "Question auto-continue timeout, never",
+        "label": "Question auto-continue timeout",
         "description": null,
         "detail": null,
         "selected": false,
         "disabled": false,
-        "opens": false
+        "opens": false,
+        "value": "never"
       },
       {
         "kind": "option",
         "key": "33",
-        "label": "Show last response in external editor, off",
+        "label": "Show last response in external editor",
         "description": null,
         "detail": null,
         "selected": false,
         "disabled": false,
-        "opens": false
+        "opens": false,
+        "value": "off"
       },
       {
         "kind": "option",
         "key": "34",
-        "label": "Show PR status footer, on",
+        "label": "Show PR status footer",
         "description": null,
         "detail": null,
         "selected": false,
         "disabled": false,
-        "opens": false
+        "opens": false,
+        "value": "on"
       },
       {
         "kind": "option",
         "key": "35",
-        "label": "Model, Default (recommended)",
+        "label": "Model",
         "description": null,
         "detail": null,
         "selected": false,
         "disabled": false,
-        "opens": true
+        "opens": true,
+        "value": "Default (recommended)"
       },
       {
         "kind": "option",
         "key": "36",
-        "label": "Auto-connect to IDE (external terminal), off",
+        "label": "Auto-connect to IDE (external terminal)",
         "description": null,
         "detail": null,
         "selected": false,
         "disabled": false,
-        "opens": false
+        "opens": false,
+        "value": "off"
       },
       {
         "kind": "option",
         "key": "37",
-        "label": "Claude in Chrome enabled by default, off",
+        "label": "Claude in Chrome enabled by default",
         "description": null,
         "detail": null,
         "selected": false,
         "disabled": false,
-        "opens": false
+        "opens": false,
+        "value": "off"
       },
       {
         "kind": "option",
         "key": "38",
-        "label": "Dialog expiry, default",
+        "label": "Dialog expiry",
         "description": null,
         "detail": null,
         "selected": false,
         "disabled": false,
-        "opens": false
+        "opens": false,
+        "value": "default"
       },
       {
         "kind": "option",
         "key": "39",
-        "label": "Messaging, 2 settings",
+        "label": "Messaging",
         "description": null,
         "detail": null,
         "selected": false,
         "disabled": false,
-        "opens": true
+        "opens": true,
+        "value": "2 settings"
       },
       {
         "kind": "option",
         "key": "40",
-        "label": "Use custom API key: arity-fake-key-00000, on",
+        "label": "Use custom API key: arity-fake-key-00000",
         "description": null,
         "detail": null,
         "selected": false,
         "disabled": false,
-        "opens": false
+        "opens": false,
+        "value": "on"
       },
       {
         "kind": "option",
         "key": "41",
-        "label": "Project instructions · cc-plugin-agents-md, claude-md-or-agents-md",
+        "label": "Project instructions · cc-plugin-agents-md",
         "description": null,
         "detail": null,
         "selected": false,
         "disabled": false,
-        "opens": true
+        "opens": true,
+        "value": "claude-md-or-agents-md"
       }
     ],
     "hints": [

@@ -104,7 +104,7 @@ export {
   toastBody,
 } from './styles';
 export { SuggestionMenu, type Suggestion } from './suggestion-menu';
-export { Switch } from './switch';
+export { Switch, SwitchRow } from './switch';
 export { Tabs, TabsTrigger, useTabSelected } from './tabs';
 export { TextLink, type InkLinkSite } from './text-link';
 export { Textarea } from './textarea';

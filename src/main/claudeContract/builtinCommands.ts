@@ -54,7 +54,7 @@ const EVERYWHERE: Row[] = [
   ['output-style', 'List output styles or switch to one', '[style]'],
   ['permissions', 'Manage allow and deny tool permission rules', undefined, ['allowed-tools']],
   ['plan', 'Turn on plan mode or view the plan', '[open|description]'],
-  ['plugin', 'Manage Claude Code plugins', '[subcommand]'],
+  ['plugin', 'Manage Claude Code plugins', '[subcommand]', ['plugins']],
   ['plugin-authoring', 'Write a mod: a live pane, view or behaviour change'],
   ['powerup', 'Learn Claude Code features in short lessons'],
   ['radio', 'Listen to Claude FM lo-fi radio'],

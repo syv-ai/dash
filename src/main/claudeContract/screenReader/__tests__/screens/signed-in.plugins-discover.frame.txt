@@ -1,0 +1,108 @@
+{
+  "kind": "panel",
+  "panel": {
+    "fidelity": "parsed",
+    "title": "Plugins",
+    "from": null,
+    "tabs": [
+      {
+        "name": "Discover",
+        "selected": true
+      },
+      {
+        "name": "Installed",
+        "selected": false
+      },
+      {
+        "name": "Built-in",
+        "selected": false
+      },
+      {
+        "name": "Marketplaces",
+        "selected": false
+      },
+      {
+        "name": "Errors",
+        "selected": false
+      },
+      {
+        "name": "Stats",
+        "selected": false
+      }
+    ],
+    "over": null,
+    "onTabs": false,
+    "isPrompt": false,
+    "input": {
+      "kind": "rows"
+    },
+    "items": [
+      {
+        "kind": "search",
+        "value": "",
+        "placeholder": "Search plugins…",
+        "focused": false
+      },
+      {
+        "kind": "text",
+        "text": "All 311 · parity-market 311  (ctrl+s to filter by marketplace)"
+      },
+      {
+        "kind": "row",
+        "state": "not checked",
+        "label": "plugin-1, parity-market · 446.1K installs. Looks up documentation. Fetches it directly from source repositories into your context.",
+        "focused": true
+      },
+      {
+        "kind": "row",
+        "state": "not checked",
+        "label": "plugin-2, parity-market · 2K installs. About plugin-2",
+        "focused": false
+      },
+      {
+        "kind": "more",
+        "count": 309,
+        "where": "below"
+      }
+    ],
+    "hints": [
+      {
+        "chord": "↑/↓",
+        "action": "navigate"
+      },
+      {
+        "chord": "←/→",
+        "action": "switch"
+      },
+      {
+        "chord": "space",
+        "action": "toggle"
+      },
+      {
+        "chord": "/",
+        "action": "search"
+      },
+      {
+        "chord": "enter",
+        "action": "select"
+      },
+      {
+        "chord": "esc",
+        "action": "close"
+      }
+    ],
+    "announced": [],
+    "raw": [
+      "Plugins Discover (selected)  Installed   Built-in   Marketplaces   Errors   Stats",
+      "Discover tab",
+      "Search plugins…",
+      "All 311 · parity-market 311  (ctrl+s to filter by marketplace)",
+      "not checked: plugin-1, parity-market · 446.1K installs. Looks up documentation. Fetches it",
+      "directly from source repositories into your context.",
+      "not checked: plugin-2, parity-market · 2K installs. About plugin-2",
+      "309 more below",
+      "↑/↓ to navigate · ←/→ to switch · space to toggle · / to search · enter to select · esc to close"
+    ],
+    "cursor": 4
+  }
+}

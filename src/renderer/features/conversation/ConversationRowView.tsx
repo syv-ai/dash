@@ -19,7 +19,6 @@ import { ipc } from '@renderer/platform';
 import { isAbsolutePath } from '@shared/paths';
 import {
   Bubble,
-  FailMark,
   Marker,
   MarkerContent,
   Message,
@@ -156,16 +155,16 @@ const TOOL_ICONS: Record<string, LucideIcon> = {
 
 const MARK = { size: 14, strokeWidth: 1.8, 'aria-hidden': true } as const;
 
-/** How a call stands: a mark at its line's end where it isn't done, its words only where it isn't the usual. */
+/** How a call stands: a mark at its line's end where it hasn't ended by itself, its words only where it isn't the usual. */
 const CALL_STATES: Record<CallState, { mark?: ReactNode; label: string; quiet?: boolean }> = {
   running: {
     mark: <Loader2 {...MARK} className="animate-spin text-state-work" />,
     label: 'Running',
     quiet: true,
   },
-  // The tool's icon turns green instead.
+  // The tool's own icon turns green or red instead.
   done: { label: 'Completed', quiet: true },
-  failed: { mark: <FailMark />, label: 'Failed' },
+  failed: { label: 'Failed', quiet: true },
   declined: { mark: <Ban {...MARK} className="text-icon" />, label: 'Declined' },
   stopped: { mark: <CircleSlash {...MARK} className="text-icon" />, label: 'Stopped' },
 };
@@ -219,7 +218,11 @@ function Tool({
         <Icon
           size={14}
           strokeWidth={1.8}
-          className={cn('transition-colors', state === 'done' && 'text-state-idle')}
+          className={cn(
+            'transition-colors',
+            state === 'done' && 'text-state-idle',
+            state === 'failed' && 'text-state-fail',
+          )}
         />
       }
       title={toolName(name)}

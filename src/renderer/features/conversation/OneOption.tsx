@@ -1,5 +1,5 @@
 import { useRef, useState, type KeyboardEvent } from 'react';
-import { hintedChords, searchedFor, takesNote, type Panel, type PanelItem } from '@shared/panel';
+import { searchedFor, takesNote, type Panel, type PanelItem } from '@shared/panel';
 import { SearchField } from '@renderer/ui/blocks';
 import { OptionButton } from '@renderer/ui/components';
 import { useAskedFilter } from '@renderer/ui/hooks';
@@ -9,7 +9,7 @@ import { openCopied } from './dockStore';
 import { HintButtons } from './HintButtons';
 import { KeyArea } from './KeyArea';
 import { OptionText } from './OptionText';
-import { aroundOptions, optionsOf, type OptionItem } from './panelBody';
+import { aroundOptions, hintsBesideTabs, optionsOf, type OptionItem } from './panelBody';
 import { goesBack, LeaveButton, PanelFooter, type PanelProps } from './PanelFooter';
 import { PanelCaption } from './PanelText';
 
@@ -44,7 +44,7 @@ export function OneOption({ taskId, panel, disabled, act, run, send, outcome }: 
   const isOff = disabled || search.isPending;
   const isKeyedByNumber = options.length <= MOST_KEYED;
   const { list, after } = aroundOptions(panel);
-  const hints = hintedChords(panel);
+  const hints = hintsBesideTabs(panel);
 
   const pick = ({ key, label }: OptionItem) =>
     act({ do: 'pick', keys: [key], note: note.trim() || undefined, label });

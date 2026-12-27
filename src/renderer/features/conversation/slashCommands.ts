@@ -30,8 +30,12 @@ const inked = (text: string) => text.toLowerCase().replace(/[:_-]/g, '');
 const startsWord = (name: string, query: string) =>
   [...name.matchAll(/[^:_-]+/g)].some(({ index }) => inked(name.slice(index)).startsWith(query));
 
+const goesBy = ({ name, aliases = [] }: SlashCommand, typed: string) =>
+  [name, ...aliases].includes(typed);
+
 /** How well `typed` finds a command, best first. */
 const RANKS: readonly ((command: SlashCommand, typed: string) => boolean)[] = [
+  goesBy,
   ({ name }, typed) => name.toLowerCase().startsWith(typed.toLowerCase()),
   ({ name }, typed) => inked(name).startsWith(inked(typed)),
   ({ name }, typed) => startsWord(name, inked(typed)),
@@ -41,14 +45,14 @@ const RANKS: readonly ((command: SlashCommand, typed: string) => boolean)[] = [
     description.split(/[^\p{L}\p{N}]+/u).some((word) => inked(word).startsWith(inked(typed))),
 ];
 /** The ranks that find it by a name it goes by: the ones Claude Code's Enter runs. */
-const BY_NAME = 4;
+const BY_NAME = 5;
 
 const rankOf = (command: SlashCommand, typed: string) =>
   RANKS.findIndex((finds) => finds(command, typed));
 
 function matching(commands: readonly SlashCommand[], typed: string, start: number): SlashCommand[] {
   const ranked = commands.map((command) => ({ command, rank: rankOf(command, typed) }));
-  const ranks = start === 0 ? RANKS : RANKS.slice(0, 1);
+  const ranks = start === 0 ? RANKS : RANKS.slice(0, 2);
   return ranks.flatMap((_, at) =>
     ranked.flatMap(({ command, rank }) => (rank === at ? [command] : [])),
   );
@@ -59,7 +63,7 @@ export const SLASH: SuggestionTrigger<SlashCommand> = {
   at: slashCommandAt,
   filter: matching,
   leads: (command, { start, query }) => start === 0 && rankOf(command, query) < BY_NAME,
-  isWhole: ({ name, aliases = [] }, query) => [name, ...aliases].includes(query),
+  isWhole: goesBy,
   value: (command) => command.name,
   insert: (text, at, caret, name) =>
     replaceToken(text, { start: at.start, caret }, { sigil: '/', name, rest: NAME_REST }),

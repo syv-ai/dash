@@ -1,6 +1,6 @@
 import { useRef, useState, type KeyboardEvent } from 'react';
 import type { AnswerOutcome, PanelAction } from '@shared/dock';
-import { hintedChords, isKeyed, type Panel } from '@shared/panel';
+import { isKeyed, settingsPart, type Panel } from '@shared/panel';
 import { CheckboxField, StatusDot } from '@renderer/ui/components';
 import { useKeptFocus, useSettledKeys } from '@renderer/ui/hooks';
 import { Button, Fade, Textarea } from '@renderer/ui/primitives';
@@ -11,10 +11,11 @@ import { KeyArea } from './KeyArea';
 import { KeyedPanel } from './KeyedPanel';
 import { FEW_OPTIONS, OneOption } from './OneOption';
 import { OptionText } from './OptionText';
-import { aroundOptions, optionsOf } from './panelBody';
+import { aroundOptions, hintsBesideTabs, optionsOf } from './panelBody';
 import { LeaveButton, PanelFooter, type PanelProps } from './PanelFooter';
 import { PanelTabs } from './PanelTabs';
 import { PanelCaption, PanelText } from './PanelText';
+import { SettingOptions } from './SettingOptions';
 
 const OUTCOMES: Readonly<Record<AnswerOutcome, string>> = {
   changed: 'Claude Code took that. Close this when you are done.',
@@ -41,14 +42,20 @@ export function PanelView({
   const send = (action: PanelAction) => actOn(taskId, rev, action);
   const run = (work: () => Promise<boolean>) => {
     // The browser drops the focus of a button that is disabled, telling nobody.
-    if (section.current?.contains(document.activeElement)) focusDock(section.current);
+    const at = document.activeElement;
+    // A list's rows are only marked as off, and keep it.
+    const isLosing = section.current?.contains(at) && !at?.closest('[data-takes-keys]');
+    if (isLosing) focusDock(section.current);
     setActing(true);
     void work().then(() => setActing(false));
   };
   const act = (action: PanelAction) => run(() => send(action));
   const keepsFocus = useKeptFocus(section, panel, focusDock);
-  // In a list any key may change a row, which shows; only one without effect needs saying.
-  const showsOutcome = outcome && !acting && (!isKeyed(panel) || outcome === 'nothing');
+  // In a list any key may change a row, and a setting its value, which shows; only one without effect needs saying.
+  const part = settingsPart(panel);
+  const saysItself = isKeyed(panel) || part !== null;
+  const showsOutcome = outcome && !acting && (!saysItself || outcome === 'nothing');
+  const hasTabs = panel.tabs.length > 1 && part === null;
   /** The tab on its way, shown at once: the arrows go on from it. */
   const [nextTab, setNextTab] = useState<number | null>(null);
   const shownTab = nextTab ?? panel.tabs.findIndex(({ selected }) => selected);
@@ -62,7 +69,7 @@ export function PanelView({
   };
   const onKeyDown = (e: KeyboardEvent) => {
     const { length } = panel.tabs;
-    if (e.key !== 'Tab' || length < 2 || e.metaKey || e.ctrlKey || e.altKey) return;
+    if (e.key !== 'Tab' || !hasTabs || e.metaKey || e.ctrlKey || e.altKey) return;
     e.preventDefault();
     showTab((shownTab + (e.shiftKey ? length - 1 : 1)) % length);
   };
@@ -78,12 +85,12 @@ export function PanelView({
     >
       <header className="flex items-center gap-2">
         {!isReading(panel) && <StatusDot state="needs" />}
-        <h3 className="type-heading min-w-0 flex-1 wrap-anywhere">{panel.title}</h3>
+        <h3 className="type-heading min-w-0 flex-1 wrap-anywhere">{part ?? panel.title}</h3>
         {panel.over && <span className="type-caption shrink-0">{panel.over.title}</span>}
         {panel.from && <span className="type-caption shrink-0">from {panel.from}</span>}
       </header>
       {panel.over?.detail && <p className="type-caption -mt-2 shrink-0">{panel.over.detail}</p>}
-      {panel.tabs.length > 1 && (
+      {hasTabs && (
         <PanelTabs
           panel={panel}
           shown={shownTab}
@@ -95,7 +102,14 @@ export function PanelView({
         <Reading {...props} />
       ) : isKeyed(panel) ? (
         // Its keys go one after another: none waits for the last to be drawn.
-        <KeyedPanel panel={panel} disabled={!settled} act={(action) => void send(action)} />
+        <KeyedPanel
+          taskId={taskId}
+          panel={panel}
+          disabled={!settled}
+          act={(action) => void send(action)}
+        />
+      ) : part === 'Config' ? (
+        <SettingOptions {...props} />
       ) : (
         <>
           <PanelText taskId={taskId} items={textAbove(panel)} />
@@ -128,9 +142,8 @@ const SCROLLED: Readonly<Record<string, number>> = { ArrowDown: 40, ArrowUp: -40
 function Reading({ taskId, panel, disabled, act }: PanelProps) {
   const text = useRef<HTMLDivElement>(null);
   // `browse` goes to the answers of earlier questions, and the screen doesn't say to which.
-  const hints = hintedChords(panel).filter(
-    ({ chord, action }) =>
-      !['close', 'browse'].includes(action) && !(panel.tabs.length > 1 && /[←→]/.test(chord)),
+  const hints = hintsBesideTabs(panel).filter(
+    ({ action }) => !['close', 'browse'].includes(action),
   );
   const close = () => {
     if (!disabled) act({ do: 'cancel' });

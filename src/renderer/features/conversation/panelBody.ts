@@ -1,4 +1,4 @@
-import type { Panel, PanelItem } from '@shared/panel';
+import { hintedChords, type Hint, type Panel, type PanelItem } from '@shared/panel';
 
 export type OptionItem = Extract<PanelItem, { kind: 'option' }>;
 
@@ -81,3 +81,7 @@ export function aroundOptions({ items }: Panel): {
   const end = items.length - [...items].reverse().findIndex(isOption);
   return { before: items.slice(0, first), list: items.slice(first, end), after: items.slice(end) };
 }
+
+/** A panel's keys, but for the arrows that go through tabs: those stand over it. */
+export const hintsBesideTabs = (panel: Panel): Hint[] =>
+  hintedChords(panel).filter(({ chord }) => panel.tabs.length < 2 || !/[←→]/.test(chord));

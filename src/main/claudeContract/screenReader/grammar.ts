@@ -112,11 +112,21 @@ export const OPTION_DETAIL = /, ([^,·—]+ · (?:just now|\d+ ?\p{L}+ ago))$/u;
 /** A mark before a row's name, which says nothing. */
 export const OPTION_MARK = /^⧉ /;
 export const OPTION_OPENS = /, opens$/;
+/** A setting and its value: "Auto-compact, on". */
+export const SETTING = /^([^,]+), (.+)$/;
 
 export const SELECTED = / \(selected\)/;
 export const TAB_BODY = /^(.+) tab$/;
 export const SEARCH = /^(?:Search: (.*)|type to search|Search .+…)$/;
 export const ROW = /^(checked|not checked|on|off|name only|user only): (.*)$/;
+/**
+ * A row of a list that groups its rows under headings (`/plugin`'s installed
+ * items): its state or mark, its name, and what is said of it, which starts with
+ * a capital or a `/`. A heading starts with a capital itself.
+ */
+export const GROUPED_ROW = /^([^\p{Lu}\s]\S*) (?:└ )?(\S+(?: [^\p{Lu}/\s]\S*)*)(?: (.+))?$/u;
+/** The rest of a row that took more than a line. */
+export const ROW_GOES_ON = /^\p{Ll}/u;
 export const MORE = /^(\d+) more (above|below)$/;
 export const SLIDER = /^(.+): (.+), (\d+) of (\d+)$/;
 export const INLINE_SLIDER = /^(.+?) ←\/→ to adjust$/;

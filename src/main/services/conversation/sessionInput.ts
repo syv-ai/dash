@@ -16,8 +16,12 @@ import { IpcError } from '@main/utils/errors';
 
 /** A session's screen and keys. */
 export interface SessionTerminal {
-  /** What the screen shows once it has stopped changing. */
-  read(): Promise<Frame>;
+  /**
+   * What the screen shows once it has stopped changing; `soon`, once the keys
+   * just written show: for one that only turns a page, where a screen read
+   * half drawn is read again and does no harm.
+   */
+  read(options?: { soon?: boolean }): Promise<Frame>;
   write(keys: string): void;
 }
 
@@ -71,9 +75,10 @@ type Proof = { [proof]: true };
 async function shown<F extends Frame>(
   terminal: SessionTerminal,
   test: (frame: Frame) => frame is F,
+  options?: { soon?: boolean },
 ): Promise<{ frame: F; proof: Proof } | null> {
   for (let i = 0; i < TRIES; i++) {
-    const frame = await terminal.read();
+    const frame = await terminal.read(options);
     if (test(frame)) return { frame, proof: {} as Proof };
   }
   return null;
@@ -403,7 +408,7 @@ export async function showTab(
     const next = at + Math.sign(to - at);
     terminal.write(chordBytes(next > at ? '→' : '←')![0]!);
     const isNext = (frame: Frame): frame is Frame => shownTab(frame) === next;
-    if (!(await shown(terminal, isNext))) throw new InputRefused('NOT_TAKEN');
+    if (!(await shown(terminal, isNext, { soon: true }))) throw new InputRefused('NOT_TAKEN');
     at = next;
   }
 }

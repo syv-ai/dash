@@ -39,3 +39,7 @@ Lengths count the text as shown, without inline code's backticks. `releaseNotes.
 - **Conversation:** An artifact's menu shows who can see it and when it changed, and opens it in the browser.
 - **Conversation:** A tool call that completed turns its icon green, with no check mark beside it.
 - **Conversation:** An open tool call closes from its foot too, and groups of tool calls have more room around them.
+- **Conversation:** `/config` shows Claude Code's settings as switches and values, with a search over them.
+- **Conversation:** Skills, plugins and other lists are rows to press, with no key hints and no field for keys.
+- **Conversation:** A tool call that failed turns its icon red, with no alert mark beside it.
+- **Conversation:** A form an MCP server asks you to fill in is worked with the mouse too, each field a row to press.

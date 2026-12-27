@@ -29,6 +29,8 @@ interface DockState {
   attached: Readonly<Record<string, readonly AttachedFile[]>>;
   /** None while a task's box holds the unsent message. */
   recalls: Readonly<Record<string, Recall | undefined>>;
+  /** The setting whose choices were opened last in each task's open settings: the keyboard goes back to it. */
+  openedSettings: Readonly<Record<string, string | undefined>>;
 }
 
 export const useDocks = create<DockState>(() => ({
@@ -38,6 +40,7 @@ export const useDocks = create<DockState>(() => ({
   givenBack: {},
   attached: {},
   recalls: {},
+  openedSettings: {},
 }));
 
 export const draftOf = (taskId: string): string => useDocks.getState().drafts[taskId] ?? '';
@@ -77,10 +80,16 @@ export function quoteInDraft(taskId: string, text: string): void {
   setDraft(taskId, `${since && `${since}\n\n`}${quote}\n\n`, 'pasted');
 }
 
+export const noteSetting = (taskId: string, label: string | undefined): void =>
+  useDocks.setState(({ openedSettings }) => ({
+    openedSettings: { ...openedSettings, [taskId]: label },
+  }));
+
 /** Main's word on a dock. A message an interrupt gave back goes on in Dash's own box. */
 export function takeDock(taskId: string, dock: Dock): void {
   useDocks.setState(({ docks }) => ({ docks: { ...docks, [taskId]: dock } }));
   if (dock.kind !== 'compose') return;
+  noteSetting(taskId, undefined);
   const { givenBack } = useDocks.getState();
   if ((givenBack[taskId] ?? '') === dock.draft) return;
   useDocks.setState({ givenBack: { ...givenBack, [taskId]: dock.draft } });

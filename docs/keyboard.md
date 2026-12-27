@@ -97,9 +97,8 @@ from `LIST_KEYS` beside `treeKey`, whose test checks each listed key acts.
   its field, Enter or ↓ from there to what it found, and Escape clears it, then returns to the
   options. A menu that can copy a link has a row of Dash's own that opens it, on `o`. Escape on the
   options closes the panel or goes back, as its button says (in the note it
-  goes back to the options first), and a panel that is worked by its keys or unknown has a field
-  that passes on the arrows, Enter, Space, ⌫ and Escape while it is empty and
-  sends what is written in it on Enter. No key answers until none was pressed for 600 ms
+  goes back to the options first), and a panel that is worked by its keys or unknown passes on
+  every key and letter as it is pressed (`KeyedPanel`). No key answers until none was pressed for 600 ms
   (`useSettledKeys`), so what was being typed can't.
 - The side chat `/btw` opens takes the box's place too (`SideChat`): Enter asks, Shift+Enter
   starts a line, and Escape stops an answer that is being written, or else closes the chat.

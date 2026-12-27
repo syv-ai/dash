@@ -65,6 +65,8 @@ export type PanelItem =
       description: string | null;
       /** What a row in a list says at its end ("private · 11h ago"). */
       detail: string | null;
+      /** What a setting is set to, `on` or `off` for a switch. */
+      value?: string;
       selected: boolean;
       disabled: boolean;
       opens: boolean;
@@ -92,6 +94,14 @@ export type PanelItem =
  */
 export const isKeyed = ({ fidelity, input }: Panel): boolean =>
   fidelity === 'plain' || !(['number', 'confirm', 'text'] as const).some((k) => k === input.kind);
+
+/**
+ * Which part of Claude Code's settings a panel is (`Config`), by its tab; null
+ * for any other panel. Each has a command of its own, and the parts Dash has a
+ * page for are read there, so none is a tab of another here.
+ */
+export const settingsPart = ({ title, tabs }: Pick<Panel, 'title' | 'tabs'>): string | null =>
+  (title === 'Settings' && tabs.find(({ selected }) => selected)?.name) || null;
 
 /** What a list of options is filtered by now; null for a panel that isn't one that can be searched. */
 export function searchedFor({ input, items, hints, isPrompt }: Panel): string | null {

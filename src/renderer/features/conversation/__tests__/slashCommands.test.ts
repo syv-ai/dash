@@ -48,6 +48,11 @@ describe('SLASH', () => {
     ]);
   });
 
+  it('puts the one that goes by the whole word first, by another name too', () => {
+    const all = [cmd('reload-plugins'), { ...cmd('plugin'), aliases: ['plugins'] }];
+    expect(SLASH.filter(all, 'plugins', 0).map(SLASH.value)).toEqual(['plugin', 'reload-plugins']);
+  });
+
   it('lists what the letters or the description find too, but has only a name ready for Enter', () => {
     const model = { ...cmd('model'), description: 'Switch the AI' };
     const ready = (query: string, start = 0) =>

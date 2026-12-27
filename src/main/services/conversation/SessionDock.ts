@@ -41,6 +41,8 @@ import { TabCounts } from './tabCounts';
 
 /** A redraw's chunks come closer together than this. */
 const QUIET_MS = 120;
+/** The same where a screen read too early does no harm. */
+const BRIEFLY_QUIET_MS = 40;
 /** A screen Dash can't read may only be half drawn, so it stands this long before it shows. */
 const UNREAD_QUIET_MS = 800;
 /** A panel that is only on its way (half drawn, "Loading…") is waited for this long, and then shows as it is. */
@@ -92,6 +94,8 @@ export class SessionDock {
   private mustReopen = false;
   private closed = false;
   private changedAt = 0;
+  /** When keys were last written or the screen last read: what is looked for next takes a moment to show. */
+  private lookedAt = 0;
   private unreadSince: number | null = null;
   /** Since when what is on screen waits to be shown, for it to become the panel it is on its way to. */
   private heldSince: number | null = null;
@@ -235,8 +239,11 @@ export class SessionDock {
 
   private input(work: (terminal: SessionTerminal) => Promise<void>): Promise<void> {
     const terminal: SessionTerminal = {
-      read: () => this.settled(),
-      write: (keys) => this.session.write(keys),
+      read: ({ soon = false } = {}) => this.settled(soon),
+      write: (keys) => {
+        this.lookedAt = Date.now();
+        this.session.write(keys);
+      },
     };
     this.inputs++;
     const done = this.last
@@ -252,13 +259,25 @@ export class SessionDock {
 
   private async quiet(): Promise<void> {
     const until = Date.now() + READ_LIMIT_MS;
-    await pause(READ_PAUSE_MS);
+    // A screen nobody touched for that long is read at once: every press starts with that.
+    const since = Date.now() - this.lookedAt;
+    if (since < READ_PAUSE_MS) await pause(READ_PAUSE_MS - since);
     while (Date.now() - this.changedAt < QUIET_MS && Date.now() < until) await pause(20);
+    this.lookedAt = Date.now();
+  }
+
+  /** Waits for what the last keys changed, or as long as any other read where nothing does. */
+  private async drawn(): Promise<void> {
+    const until = this.lookedAt + READ_PAUSE_MS + QUIET_MS;
+    const isDrawing = () =>
+      this.changedAt < this.lookedAt || Date.now() - this.changedAt < BRIEFLY_QUIET_MS;
+    while (isDrawing() && Date.now() < until) await pause(10);
+    this.lookedAt = Date.now();
   }
 
   /** The screen once it has stopped changing. */
-  private async settled(): Promise<Frame> {
-    await this.quiet();
+  private async settled(soon: boolean): Promise<Frame> {
+    await (soon ? this.drawn() : this.quiet());
     const frame = await this.frame();
     if (!frame) throw new InputRefused('GONE');
     return frame;

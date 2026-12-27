@@ -7,6 +7,8 @@ interface OptionButtonProps extends Omit<React.ComponentProps<'button'>, 'childr
   shortcut?: string;
   /** A fact at the row's end ("private · 11h ago"). */
   detail?: string | null;
+  /** The keyboard is on it, though the focus isn't. */
+  isCurrent?: boolean;
   children: React.ReactNode;
 }
 
@@ -18,6 +20,7 @@ interface OptionButtonProps extends Omit<React.ComponentProps<'button'>, 'childr
 export function OptionButton({
   shortcut,
   detail,
+  isCurrent = false,
   disabled,
   onClick,
   children,
@@ -29,7 +32,9 @@ export function OptionButton({
       className={cn(
         rowFocus,
         'flex w-full shrink-0 items-baseline gap-2.5 rounded-lg px-2.5 py-1.5 text-left text-sm text-ink transition hover:bg-hover aria-disabled:pointer-events-none aria-disabled:opacity-40',
+        isCurrent && 'bg-select',
       )}
+      aria-current={isCurrent || undefined}
       aria-disabled={disabled || undefined}
       onClick={disabled ? undefined : onClick}
       {...props}

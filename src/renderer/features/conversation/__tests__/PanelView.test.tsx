@@ -10,10 +10,12 @@ const actOn = vi.hoisted(() =>
   vi.fn((_taskId: string, _rev: number, _action: unknown) => Promise.resolve(true)),
 );
 const openCopied = vi.hoisted(() => vi.fn(() => Promise.resolve(true)));
+const dockState = vi.hoisted(() => ({ drafts: {}, openedSettings: {} as Record<string, string> }));
 vi.mock('../dockStore', () => ({
   actOn,
   openCopied,
-  useDocks: (select: (state: unknown) => unknown) => select({ drafts: {} }),
+  useDocks: (select: (state: unknown) => unknown) => select(dockState),
+  noteSetting: (taskId: string, label: string) => void (dockState.openedSettings[taskId] = label),
 }));
 
 const { PanelView } = await import('../PanelView');
@@ -212,27 +214,183 @@ it('a text line submits what is written, from what stood on it', async () => {
   expect(actOn).toHaveBeenCalledWith('t1', 4, { do: 'enter', text: 'teal' });
 });
 
-it("one Dash can't read shows word for word, its keys as buttons", async () => {
-  show({ ...permission, fidelity: 'plain', raw: ['Something new', '> here'], cursor: 1 });
-  await settle();
-  expect(screen.getByLabelText('What Claude Code shows').textContent).toBe('Something new> here');
-  await press(/^↓$/);
-  expect(actOn).toHaveBeenLastCalledWith('t1', 4, { do: 'press', chord: '↓' });
-  // The arrows are the panel's from its buttons too, which keep Enter for themselves.
-  fireEvent.keyDown(button(/^↓$/), { key: 'ArrowUp' });
-  expect(actOn).toHaveBeenLastCalledWith('t1', 4, { do: 'press', chord: '↑' });
-  const calls = actOn.mock.calls.length;
-  fireEvent.keyDown(button(/^↓$/), { key: 'Enter' });
-  expect(actOn).toHaveBeenCalledTimes(calls);
-  // Its field passes keys on while it is empty; what is written there goes with Enter.
-  const field = screen.getByLabelText('Text to type into the panel');
-  fireEvent.keyDown(field, { key: 'ArrowUp' });
-  expect(actOn).toHaveBeenLastCalledWith('t1', 4, { do: 'press', chord: '↑' });
-  fireEvent.keyDown(field, { key: 'Enter' });
-  expect(actOn).toHaveBeenLastCalledWith('t1', 4, { do: 'press', chord: 'enter' });
-  fireEvent.change(field, { target: { value: 'plug' } });
-  fireEvent.keyDown(field, { key: 'Enter' });
-  expect(actOn).toHaveBeenLastCalledWith('t1', 4, { do: 'type', text: 'plug' });
+describe('a panel worked with keys', () => {
+  const sent = () => actOn.mock.calls.map(([, , action]) => action);
+  const field = () => screen.getByLabelText('Keys for Claude Code');
+  const row = (label: string, focused = false): PanelItem => ({
+    kind: 'row',
+    state: 'on',
+    label,
+    focused,
+  });
+  const rows: Panel = {
+    ...permission,
+    title: 'Skills',
+    isPrompt: false,
+    input: { kind: 'rows' },
+    items: [row('alpha, user', true), row('beta, user'), row('gamma, user')],
+    hints: [
+      { chord: '↑/↓', action: 'navigate' },
+      { chord: 'space', action: 'change' },
+      { chord: 't', action: 'sort' },
+      { chord: 'esc', action: 'close' },
+    ],
+  };
+  const open = async (panel: Panel) => {
+    const { rerender } = show(panel);
+    await settle();
+    act(() => void focusDock(document.body));
+    expect(document.activeElement).toBe(field());
+    return (next: Panel) => rerender(view(next));
+  };
+
+  it("one Dash can't read shows word for word, and takes every key and letter", async () => {
+    await open({
+      ...permission,
+      fidelity: 'plain',
+      raw: ['Something new', '> here'],
+      hints: [],
+      cursor: 1,
+    });
+    expect(screen.getByLabelText('What Claude Code shows').textContent).toBe('Something new> here');
+    fireEvent.keyDown(field(), { key: 'ArrowUp' });
+    fireEvent.keyDown(field(), { key: 'Enter' });
+    fireEvent.change(field(), { target: { value: 'p' } });
+    await press(/^Close$/);
+    expect(sent()).toEqual([
+      { do: 'press', chord: '↑' },
+      { do: 'press', chord: 'enter' },
+      { do: 'type', text: 'p' },
+      { do: 'press', chord: 'esc' },
+    ]);
+  });
+
+  it('changes the row that is pressed, from the one Claude Code is on', async () => {
+    await open(rows);
+    expect(button(/alpha/).getAttribute('aria-current')).toBe('true');
+    await press(/gamma/);
+    expect(sent()).toEqual([{ do: 'press', chord: '↓ ↓ space' }]);
+    expect(document.activeElement).toBe(field());
+  });
+
+  it('opens the row that is pressed where rows have something to open', async () => {
+    await open({ ...rows, hints: [...rows.hints, { chord: 'enter', action: 'select' }] });
+    await press(/beta/);
+    expect(sent()).toEqual([{ do: 'press', chord: '↓ enter' }]);
+  });
+
+  it('has buttons only for what nothing else on it does', async () => {
+    await open(rows);
+    expect(screen.getAllByRole('button').map((el) => el.textContent)).toEqual([
+      expect.stringContaining('alpha'),
+      expect.stringContaining('beta'),
+      expect.stringContaining('gamma'),
+      'tsort',
+      'Close',
+    ]);
+  });
+
+  it("goes to a form's field, opens its values, picks one of them, and flips one that is on or off", async () => {
+    const field = (label: string, value: string, expanded: boolean | null, focused = false) =>
+      ({ kind: 'field', label, required: false, value, focused, expanded }) as const;
+    const value = (label: string, focused = false) =>
+      ({ kind: 'fieldOption', label, checked: false, focused }) as const;
+    const form = (...items: PanelItem[]): Panel => ({ ...rows, input: { kind: 'form' }, items });
+    const [name, dry] = [field('Name', 'x', null), field('Dry run', 'Yes', null)];
+    const rerender = await open(
+      form({ ...name, focused: true }, field('Target', 'not set', null), dry),
+    );
+    await press(/Target/);
+    await press(/Dry run/);
+    rerender(form(name, field('Target', '', true, true), value('one'), value('two', true), dry));
+    await settle();
+    await press(/one/);
+    expect(sent()).toEqual(
+      ['↓ →', '↓ ↓ space', '↑ space'].map((chord) => ({ do: 'press', chord })),
+    );
+  });
+
+  it('answers a form by its buttons, wherever its keyboard is', async () => {
+    const name: PanelItem = {
+      kind: 'field',
+      label: 'Name',
+      required: true,
+      value: 'x',
+      focused: true,
+      expanded: null,
+    };
+    const buttons = [
+      { label: 'Accept', selected: false },
+      { label: 'Decline', selected: false },
+    ];
+    await open({
+      ...rows,
+      input: { kind: 'form' },
+      items: [name, { kind: 'choice', options: buttons }],
+      hints: [],
+    });
+    await press(/Decline/);
+    expect(sent()).toEqual([{ do: 'press', chord: '↓ → enter' }]);
+  });
+});
+
+describe("Claude Code's settings", () => {
+  const setting = (key: string, label: string, value: string): PanelItem => ({
+    ...(option(key, label) as Extract<PanelItem, { kind: 'option' }>),
+    value,
+  });
+  const config = (compact: string): Panel => ({
+    ...permission,
+    title: 'Settings',
+    isPrompt: false,
+    tabs: ['Status', 'Config', 'Usage'].map((name) => ({ name, selected: name === 'Config' })),
+    items: [setting('1', 'Auto-compact', compact), setting('2', 'Theme', 'Dark mode')],
+    hints: [{ chord: 'esc', action: 'save and close' }],
+  });
+  const toggle = () => screen.getByRole('switch', { name: 'Auto-compact' });
+
+  it('are switches and values under their own name, not tabs', async () => {
+    show(config('on'));
+    screen.getByRole('heading', { name: 'Config' });
+    expect(screen.queryByRole('radio')).toBeNull();
+    expect(toggle().getAttribute('aria-checked')).toBe('true');
+    expect(button(/Theme/).textContent).toContain('Dark mode');
+  });
+
+  it('flip at once, and stand as Claude Code says after', async () => {
+    let answered!: (ok: boolean) => void;
+    actOn.mockReturnValueOnce(new Promise((resolve) => (answered = resolve)));
+    const { rerender } = show(config('on'));
+    await settle();
+    await act(async () => void fireEvent.click(toggle()));
+    expect(actOn).toHaveBeenLastCalledWith('t1', 4, {
+      do: 'pick',
+      keys: ['1'],
+      label: 'Auto-compact',
+    });
+    expect(toggle().getAttribute('aria-checked')).toBe('false');
+    rerender(view(config('off')));
+    await act(async () => answered(true));
+    expect(toggle().getAttribute('aria-checked')).toBe('false');
+  });
+
+  it('are found by what they are named or set to', async () => {
+    show(config('on'));
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'dark' } });
+    expect(screen.queryByRole('switch')).toBeNull();
+    button(/Theme/);
+  });
+
+  it('give the keyboard back to the one whose choices were left', async () => {
+    const { unmount } = show(config('on'));
+    await settle();
+    await press(/Theme/);
+    // Its choices are another panel, and the settings after them another again.
+    unmount();
+    show(config('on'));
+    act(() => void focusDock(document.body));
+    expect(document.activeElement).toBe(button(/Theme/));
+  });
 });
 
 it('one with only something to read shows that, closes with its button or Escape, and takes its keys', async () => {
@@ -292,6 +450,7 @@ describe('a list', () => {
     ],
     hints: [
       { chord: '/', action: 'search' },
+      { chord: '←/→', action: 'switch' },
       { chord: 'r', action: 'refresh' },
       { chord: 'esc', action: 'close' },
     ],
@@ -324,8 +483,9 @@ describe('a list', () => {
     expect(last()).toEqual({ do: 'press', chord: 'r', option: '2' });
   });
 
-  it('shows another tab by a press or a sideways arrow', async () => {
+  it('shows another tab by a press or a sideways arrow, with no button for the arrows', async () => {
     await open(list(many));
+    expect(screen.queryByRole('button', { name: /switch/ })).toBeNull();
     await key('ArrowRight');
     expect(last()).toEqual({ do: 'tab', name: 'Shared' });
     await act(async () => void fireEvent.click(screen.getByText('All', { selector: 'button *' })));

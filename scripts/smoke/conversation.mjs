@@ -348,18 +348,25 @@ async function dockChecks(given) {
   check(back, `once answered the box is back${left && ` (it shows ${left})`}`);
 
   await say(ctx, '/things');
-  const marked = () =>
-    document.querySelector('[aria-label="What Claude Code shows"] .bg-select')?.innerText.trim();
-  await within(ATTACH_MS, () => !!document.querySelector('[aria-label="What Claude Code shows"]'));
-  const first = await inPage(marked);
-  await pressInDock(ctx, '↓');
-  const moved = await within(ATTACH_MS, () =>
-    document
-      .querySelector('[aria-label="What Claude Code shows"] .bg-select')
-      ?.innerText.includes('second'),
+  const isOn = (name) =>
+    within(
+      ATTACH_MS,
+      (want) => {
+        const row = document.querySelector('[aria-label="Claude Code asks"] [aria-current]');
+        // It takes no key while its rows are off, which they are until the typing has stopped.
+        const isReady = row && !row.disabled && row.ariaDisabled !== 'true';
+        const hasKeys = document.activeElement?.ariaLabel === 'Keys for Claude Code';
+        return isReady && hasKeys && row.innerText.startsWith(want);
+      },
+      name,
+    );
+  const opened = await isOn('first');
+  await ctx.press('ArrowDown', 40);
+  check(
+    opened && (await isOn('second')),
+    'a list is worked by its keys, which show where they are',
   );
-  check(first === 'on: first' && moved, `a list is worked by its keys (from ${first})`);
-  await pressInDock(ctx, 'close');
+  await pressInDock(ctx, 'Close');
   check(await boxIsEmpty(ctx), 'closed, the box is back');
 
   await settingChecks(ctx);
