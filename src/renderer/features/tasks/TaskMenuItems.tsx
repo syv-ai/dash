@@ -12,7 +12,15 @@ import {
   Flame,
   RotateCcw,
 } from 'lucide-react';
-import { DropdownMenuItem, DropdownMenuSeparator } from '@renderer/ui/primitives';
+import {
+  DropdownMenuItem,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuSeparator,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
+} from '@renderer/ui/primitives';
 import { IdeIcon } from '@renderer/features/ide/views';
 import { usePreferredIde } from '@renderer/features/ide';
 import { copyTaskMessageAddress } from '@renderer/features/control';
@@ -25,8 +33,9 @@ import { copyText, revealInFolder, revealLabel } from '@renderer/platform';
 import { showTaskMemory } from '@renderer/features/memory';
 import { applySessionSetting } from './applySessionSetting';
 import { MainTaskItems } from './MainTaskItems';
-import type { MenuParts } from './menuParts';
+import type { MenuParts, TaskMenuParts } from './menuParts';
 import { useBypassAvailability } from './resources';
+import { TaskAccountItem } from './TaskAccountItem';
 import { canRestartSession, restartSession } from './restartSession';
 import { focus } from '@renderer/state/keyboard';
 
@@ -79,7 +88,15 @@ function CopyBranchItem({ task, Item }: { task: Task; Item: MenuParts['Item'] })
   );
 }
 
-const DROPDOWN_PARTS: MenuParts = { Item: DropdownMenuItem, Separator: DropdownMenuSeparator };
+const DROPDOWN_PARTS: TaskMenuParts = {
+  Item: DropdownMenuItem,
+  Separator: DropdownMenuSeparator,
+  Sub: DropdownMenuSub,
+  SubTrigger: DropdownMenuSubTrigger,
+  SubContent: DropdownMenuSubContent,
+  RadioGroup: DropdownMenuRadioGroup,
+  RadioItem: DropdownMenuRadioItem,
+};
 
 export interface TaskMenuHandlers {
   taskId: string;
@@ -90,7 +107,7 @@ export interface TaskMenuHandlers {
   /** The menu's focus as it closes, from `useTaskMenuFocus`. */
   menuFocus: TaskMenuFocus;
   /** Defaults to the dropdown's. */
-  parts?: MenuParts;
+  parts?: TaskMenuParts;
 }
 
 /**
@@ -152,6 +169,7 @@ export function TaskMenuItems({
         </>
       )}
       <Separator />
+      {task && <TaskAccountItem task={task} parts={parts} />}
       <Item onSelect={onSettings}>
         <Settings size={13} strokeWidth={1.8} />
         Task settings

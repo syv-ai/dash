@@ -1,6 +1,7 @@
-import { useMemo } from 'react';
+import { useMemo, type ReactNode } from 'react';
 import type { EditorCommitListItem } from '@shared/editor';
 import type { GitStatus } from '@shared/git';
+import type { PullRequestInfo } from '@shared/pr';
 import { withTabChoice } from '@shared/sidebarTabs';
 import type { Task } from '@shared/types';
 import { linkedItemUrl, upstreamBranchUrl } from '@shared/urls';
@@ -15,12 +16,20 @@ import {
   selectTokenTotals,
   useProjects,
 } from '@renderer/state/projects';
+import { useAccounts } from '@renderer/state/accounts';
 import { useSettings } from '@renderer/state/settings';
-import { ipc, useNow, useResource } from '@renderer/platform';
-import { Badge, Tooltip, TextLink } from '@renderer/ui/primitives';
-import { DetailItem, DetailList, DetailSection, Markdown } from '@renderer/ui/blocks';
+import { ipc, useNow, useResource, type ShownState } from '@renderer/platform';
+import { Badge, Skeleton, Tooltip, TextLink } from '@renderer/ui/primitives';
+import {
+  DetailItem,
+  DetailList,
+  DetailSection,
+  Markdown,
+  StackClear,
+  StackList,
+} from '@renderer/ui/blocks';
 import { TruncatedText } from '@renderer/ui/components';
-import { unlinkPr, useBranchPrs } from '@renderer/features/review';
+import { unlinkPr, useBranchPrs, useBranchPrsPending } from '@renderer/features/review';
 import { trackHiddenTabs, useTaskModelName } from '@renderer/features/tasks';
 import { SidebarTabRows } from '@renderer/features/tasks/views';
 import { ConnectForgeNote, PrRow } from '@renderer/features/review/views';
@@ -32,6 +41,7 @@ import {
 } from '@renderer/features/git/views';
 import { useSectionOpen } from '@renderer/state/ui';
 import { taskDetailSections, type DetailRow } from './taskDetailRows';
+import { accountContentRef } from './accountSection';
 import { TaskAccount } from './TaskAccount';
 import { taskLastActive } from './lastActive';
 import { useTabLevels } from './tabLevels';
@@ -55,8 +65,9 @@ const AGE_TICK_MS = 30_000;
 function useLastActive(
   taskId: string,
   activity: string | null,
-): { ms: number | null; now: number } {
-  const ms = useResource(taskLastActive, { taskId, activity }, { keepPrevious: true }).data ?? null;
+): { ms: number | null | undefined; now: number } {
+  const read = useResource(taskLastActive, { taskId, activity }, { keepPrevious: true });
+  const ms = read.status === 'error' ? null : read.data;
   // A read can land between ticks: never older than what it read.
   const now = Math.max(useNow(AGE_TICK_MS), ms ?? 0);
   return { ms, now };
@@ -82,14 +93,14 @@ function Rows({ rows }: { rows: DetailRow[] }) {
             )
           }
         >
-          {r.value}
+          {r.pending ? <Skeleton className="h-3.5 w-24" /> : r.value}
         </DetailItem>
       ))}
     </DetailList>
   );
 }
 
-/** The Details tab: the task in calm sections, each shown only when it has something to say. */
+/** The Details tab: the task in sections that fold, their headings in reach, each there only when it has something to say. */
 export function TaskDetails({ task, onEditSettings, onOpenCommit, syncLinks }: TaskDetailsProps) {
   const project = useProjects((s) => selectProjectById(s, task.projectId) ?? null);
   const hasGit = useProjects((s) => selectProjectHasGit(s, task.projectId));
@@ -105,11 +116,13 @@ export function TaskDetails({ task, onEditSettings, onOpenCommit, syncLinks }: T
   const tokens = useProjects((s) => selectTokenTotals(s, task.id));
   const activity = useRuntime((s) => s.taskActivity[task.id]?.state ?? null);
   const livePermissionMode = useRuntime((s) => s.taskActivity[task.id]?.permissionMode ?? null);
-  const gitStatus = useGitStatus(hasGit ? task.path : null).data ?? null;
+  const hasAccountChoice = useAccounts((s) => s.accounts.length > 1);
+  const gitRead = useGitStatus(hasGit ? task.path : null);
+  const gitStatus = gitRead.data ?? null;
   const branchPrs = useBranchPrs(task.id);
-  const prs = branchPrs?.all;
-  const linkedPrs = branchPrs?.linked;
-  const lastCommit = useLastCommit(task.path, hasGit);
+  const prsPending = useBranchPrsPending(task.id);
+  const lastCommitRead = useLastCommit(task.path, hasGit);
+  const lastCommit = lastCommitRead.data;
   const { ms: lastActiveMs, now } = useLastActive(task.id, activity);
 
   const sections = useMemo(
@@ -149,118 +162,61 @@ export function TaskDetails({ task, onEditSettings, onOpenCommit, syncLinks }: T
 
   const branch = gitStatus?.branch || task.branch;
   const linked = task.linkedItems ?? [];
+  const linkedPrs = branchPrs?.linked ?? [];
+  const remote = project?.gitRemote ?? null;
+  // Its place is kept only for a branch that is pushed: any other has no PR to wait for.
+  const awaitsPrs = prsPending && !!gitStatus?.hasUpstream;
 
-  return (
-    <div className="scrollbar-thin-hover min-h-0 flex-1 overflow-y-auto pb-3 animate-fade-in">
-      <p className="type-caption px-2.5 pt-3">
-        Edit task settings <TextLink onClick={onEditSettings}>here</TextLink>
-      </p>
-
-      <DetailSection title="Task">
-        <Rows rows={sections.task} />
-      </DetailSection>
-
-      <DetailSection title="Session">
-        <Rows rows={sections.session} />
-      </DetailSection>
-
-      {sections.usage.length > 0 && (
-        <DetailSection title="Usage">
-          <Rows rows={sections.usage} />
-        </DetailSection>
-      )}
-
-      {hasGit && (
-        <DetailSection title="Git">
-          <DetailList>
-            {branch && (
-              <DetailItem label="Branch" copy={branch}>
-                <BranchLink
-                  branch={branch}
-                  status={gitStatus}
-                  remote={project?.gitRemote ?? null}
-                />
-              </DetailItem>
-            )}
-            {gitStatus && (
-              <UpstreamRows
-                status={gitStatus}
-                remote={project?.gitRemote ?? null}
-                links={syncLinks}
-              />
-            )}
-            {lastCommit && (
-              <DetailItem label="Last commit" copy={lastCommit.shortHash}>
-                <LastCommit commit={lastCommit} cwd={task.path} onOpen={onOpenCommit} now={now} />
-              </DetailItem>
-            )}
-            {task.useWorktree && (
-              <DetailItem label="Branch from">
-                {task.branchCreatedByDash ? 'Created by Dash' : 'An existing branch'}
-              </DetailItem>
-            )}
-          </DetailList>
-        </DetailSection>
-      )}
-
-      {branchPrs?.unreachable && (
-        <DetailSection title="Pull requests">
-          <ConnectForgeNote projectId={task.projectId} unreachable={branchPrs.unreachable} />
-        </DetailSection>
-      )}
-
-      {prs && prs.length > 0 && (
-        <DetailSection title="Pull requests">
-          <div className="-mx-1 grid">
-            {prs.map((pr) => (
-              <PrRow key={pr.number} pr={pr} taskId={task.id} />
-            ))}
-          </div>
-        </DetailSection>
-      )}
-
-      {linkedPrs && linkedPrs.length > 0 && (
-        <DetailSection title="PRs linked to this task">
-          <div className="-mx-1 grid">
-            {linkedPrs.map((pr) => (
-              <PrRow
-                key={pr.number}
-                pr={pr}
-                taskId={task.id}
-                onUnlink={() => unlinkPr(task.id, pr)}
-              />
-            ))}
-          </div>
-        </DetailSection>
-      )}
-
-      {linked.length > 0 && (
-        <DetailSection title="Linked items">
-          <DetailList>
-            {linked.map((item) => {
-              const url = linkedItemUrl(item, project?.gitRemote ?? null);
-              return (
-                <DetailItem
-                  key={`${item.provider}-${item.id}`}
-                  label={<span className="tabular-nums">#{item.id}</span>}
-                >
-                  {url ? (
-                    <TextLink href={url} title={item.title}>
-                      {item.title}
-                    </TextLink>
-                  ) : (
-                    item.title
-                  )}
-                </DetailItem>
-              );
-            })}
-          </DetailList>
-        </DetailSection>
-      )}
-
-      <TaskAccount task={task} />
-
-      <DetailSection title="Sidebar tabs">
+  const shown: (DetailsPart | false)[] = [
+    { id: 'task', title: 'Task', content: <Rows rows={sections.task} /> },
+    hasAccountChoice && {
+      id: 'account',
+      title: 'Account',
+      content: (
+        <div ref={accountContentRef} className="grid grid-cols-1 gap-1.5">
+          <TaskAccount task={task} />
+        </div>
+      ),
+    },
+    { id: 'session', title: 'Session', content: <Rows rows={sections.session} /> },
+    sections.usage.length > 0 && {
+      id: 'usage',
+      title: 'Usage',
+      content: <Rows rows={sections.usage} />,
+    },
+    hasGit && {
+      id: 'git',
+      title: 'Git',
+      content: (
+        <DetailList>
+          {branch && (
+            <DetailItem label="Branch" copy={branch}>
+              <BranchLink branch={branch} status={gitStatus} remote={remote} />
+            </DetailItem>
+          )}
+          {gitStatus ? (
+            <UpstreamRows status={gitStatus} remote={remote} links={syncLinks} />
+          ) : (
+            isPending(gitRead) && <PendingUpstreamRows hasRemote={remote !== null} />
+          )}
+          {isPending(lastCommitRead) && <PendingItem label="Last commit" />}
+          {lastCommit && (
+            <DetailItem label="Last commit" copy={lastCommit.shortHash}>
+              <LastCommit commit={lastCommit} cwd={task.path} onOpen={onOpenCommit} now={now} />
+            </DetailItem>
+          )}
+          {task.useWorktree && (
+            <DetailItem label="Branch from">
+              {task.branchCreatedByDash ? 'Created by Dash' : 'An existing branch'}
+            </DetailItem>
+          )}
+        </DetailList>
+      ),
+    },
+    {
+      id: 'sidebarTabs',
+      title: 'Sidebar tabs',
+      content: (
         <SidebarTabRows
           value={task.sidebarTabs}
           inherits={tabLevels}
@@ -270,25 +226,143 @@ export function TaskDetails({ task, onEditSettings, onOpenCommit, syncLinks }: T
             trackHiddenTabs('task', sidebarTabs, withTabChoice(sidebarTabs, tab, choice));
           }}
         />
-      </DetailSection>
+      ),
+    },
+    (awaitsPrs || !!branchPrs?.unreachable || !!branchPrs?.all.length) && {
+      id: 'prs',
+      title: 'Pull requests',
+      content: (
+        <>
+          {awaitsPrs && <Skeleton className="h-7" />}
+          {branchPrs?.unreachable && (
+            <ConnectForgeNote projectId={task.projectId} unreachable={branchPrs.unreachable} />
+          )}
+          <PrRows prs={branchPrs?.all ?? []} taskId={task.id} />
+        </>
+      ),
+    },
+    linkedPrs.length > 0 && {
+      id: 'linkedPrs',
+      title: 'PRs linked to this task',
+      content: <PrRows prs={linkedPrs} taskId={task.id} onUnlink={(pr) => unlinkPr(task.id, pr)} />,
+    },
+    linked.length > 0 && {
+      id: 'linkedItems',
+      title: 'Linked items',
+      content: (
+        <DetailList>
+          {linked.map((item) => {
+            const url = linkedItemUrl(item, remote);
+            return (
+              <DetailItem
+                key={`${item.provider}-${item.id}`}
+                label={<span className="tabular-nums">#{item.id}</span>}
+              >
+                {url ? (
+                  <TextLink href={url} title={item.title}>
+                    {item.title}
+                  </TextLink>
+                ) : (
+                  item.title
+                )}
+              </DetailItem>
+            );
+          })}
+        </DetailList>
+      ),
+    },
+    !!task.contextPrompt?.trim() && {
+      id: 'contextPrompt',
+      title: 'Context prompt',
+      folded: true,
+      content: (
+        <div className="type-body">
+          <Markdown text={task.contextPrompt} />
+        </div>
+      ),
+    },
+  ];
+  const parts = shown.filter((part) => part !== false);
 
-      {task.contextPrompt?.trim() && <ContextPrompt text={task.contextPrompt} />}
+  return (
+    <div className="flex min-h-0 flex-1 flex-col animate-fade-in">
+      <StackList count={parts.length}>
+        <StackClear above={0}>
+          <p className="px-3 pt-3 pb-1 type-caption">
+            Edit task settings <TextLink onClick={onEditSettings}>here</TextLink>
+          </p>
+        </StackClear>
+        {parts.map((part, at) => (
+          <DetailsSection key={part.id} part={part} stackIndex={at} />
+        ))}
+      </StackList>
     </div>
   );
 }
 
-/** The task's context prompt, a drawer folded until opened (kept for the
- *  session, like every drawer). */
-function ContextPrompt({ text }: { text: string }) {
-  const section = useSectionOpen('details.contextPrompt', false);
+/** One of Details' sections. */
+interface DetailsPart {
+  id: string;
+  title: string;
+  /** Folded until the person opens it. */
+  folded?: boolean;
+  content: ReactNode;
+}
+
+/** A section under a heading that stays in reach and folds; the fold is kept for the session, as every drawer's. */
+function DetailsSection({ part, stackIndex }: { part: DetailsPart; stackIndex: number }) {
+  const section = useSectionOpen(`details.${part.id}`, !part.folded);
   return (
-    <div className="pt-4">
-      <DetailSection title="Context prompt" collapsible {...section}>
-        <div className="type-body">
-          <Markdown text={text} />
-        </div>
-      </DetailSection>
+    <DetailSection title={part.title} collapsible stackIndex={stackIndex} {...section}>
+      {part.content}
+    </DetailSection>
+  );
+}
+
+function PrRows({
+  prs,
+  taskId,
+  onUnlink,
+}: {
+  prs: readonly PullRequestInfo[];
+  taskId: string;
+  onUnlink?: (pr: PullRequestInfo) => void;
+}) {
+  if (prs.length === 0) return null;
+  return (
+    <div className="-mx-1 grid">
+      {prs.map((pr) => (
+        <PrRow
+          key={pr.number}
+          pr={pr}
+          taskId={taskId}
+          onUnlink={onUnlink && (() => onUnlink(pr))}
+        />
+      ))}
     </div>
+  );
+}
+
+/** Whether a read is still out: one that failed is not, so nothing waits on it for good. */
+const isPending = ({ data, status }: ShownState<unknown>): boolean =>
+  data === undefined && status !== 'error';
+
+/** A row whose value is on its way. */
+function PendingItem({ label }: { label: string }) {
+  return (
+    <DetailItem label={label}>
+      <Skeleton className="h-3.5 w-32" />
+    </DetailItem>
+  );
+}
+
+/** The rows `UpstreamRows` will most likely show: with no remote a branch tracks nothing, one row. */
+function PendingUpstreamRows({ hasRemote }: { hasRemote: boolean }) {
+  return (
+    <>
+      <PendingItem label="Upstream" />
+      {hasRemote && <PendingItem label="Sync" />}
+    </>
   );
 }
 

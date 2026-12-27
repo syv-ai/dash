@@ -3,6 +3,7 @@ import {
   Activity,
   Bell,
   ChartLine,
+  CircleUser,
   Code2,
   Download,
   HeartPulse,
@@ -18,12 +19,15 @@ import { useResource } from '@renderer/platform';
 import { useUi } from '@renderer/state/ui';
 import { Dialog } from '@renderer/ui/blocks';
 import { Dot } from '@renderer/ui/components';
+import type { TooltipContent } from '@renderer/ui/primitives';
 import { dashVersion, useAppUpdate } from '@renderer/features/appUpdate';
 import { ConversationTab } from './ConversationTab';
 import { UpdatesTab } from '@renderer/features/appUpdate/views';
 import { UsageTab } from '@renderer/features/usage/views';
 import { type NavDialogItem, NavDialogLayout } from './NavDialogLayout';
 import { AboutTab } from './AboutTab';
+import { AddAccount } from './AccountDialogs';
+import { ACCOUNTS_HINT, AccountsTab } from './AccountsTab';
 import { AppearanceTab } from './AppearanceTab';
 import { ClaudeTab } from './ClaudeTab';
 import { IdeTab } from './IdeTab';
@@ -45,6 +49,7 @@ const ICONS: Record<SettingsTab, React.ReactNode> = {
   notifications: icon(Bell),
   ide: icon(Code2),
   links: icon(Link2),
+  accounts: icon(CircleUser),
   'claude-code': icon(Sparkles),
   conversation: icon(MessagesSquare),
   orchestrator: icon(Orbit),
@@ -60,10 +65,22 @@ const NAV_GROUPS: Array<{ label: string; ids: SettingsTab[] }> = [
   { label: 'Interface', ids: ['appearance', 'notifications', 'keybindings'] },
   {
     label: 'Workflow',
-    ids: ['claude-code', 'conversation', 'orchestrator', 'ide', 'links', 'usage'],
+    ids: ['accounts', 'claude-code', 'conversation', 'orchestrator', 'ide', 'links', 'usage'],
   },
   { label: 'System', ids: ['performance', 'updates', 'telemetry', 'about'] },
 ];
+
+/** What a page is for, behind the ⓘ beside its name. */
+const HINTS: Partial<Record<SettingsTab, TooltipContent>> = {
+  accounts: ACCOUNTS_HINT,
+  keybindings: KEYBINDINGS_HINT,
+};
+
+/** A page's own actions, beside its name. */
+const ACTIONS: Partial<Record<SettingsTab, React.ReactNode>> = {
+  accounts: <AddAccount />,
+  keybindings: <ResetAllKeybindings />,
+};
 
 const isTab = (v: string | undefined): v is SettingsTab => !!v && v in SETTINGS_TABS;
 
@@ -106,14 +123,15 @@ export function SettingsModal({
         value={tab}
         onChange={showTab}
         heading={SETTINGS_TABS[tab]}
-        hint={tab === 'keybindings' ? KEYBINDINGS_HINT : undefined}
-        actions={tab === 'keybindings' ? <ResetAllKeybindings /> : undefined}
+        hint={HINTS[tab]}
+        actions={ACTIONS[tab]}
         navFooter={appVersion ? `Dash ${appVersion}` : null}
       >
         {tab === 'appearance' && <AppearanceTab />}
         {tab === 'notifications' && <NotificationsTab />}
         {tab === 'ide' && <IdeTab />}
         {tab === 'links' && <LinksTab />}
+        {tab === 'accounts' && <AccountsTab />}
         {tab === 'claude-code' && <ClaudeTab />}
         {tab === 'conversation' && <ConversationTab />}
         {tab === 'orchestrator' && <OrchestratorTab />}

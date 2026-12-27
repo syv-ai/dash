@@ -55,9 +55,14 @@ export function formatCost(n: number): string {
 /** What "TTR" stands for, for a tooltip that shows one. */
 export const TTR_MEANING = 'TTR = Time To Reset.';
 
+/** The time to a reset `ms` ahead, bare: "2d 20h"; "now" once it is due. */
+export function formatTimeLeft(ms: number): string {
+  return ms <= 0 ? 'now' : span(ms);
+}
+
 /** The time to a reset `ms` ahead, "TTR 2d 20h"; "TTR now" once it is due. */
 export function formatTtr(ms: number): string {
-  return ms <= 0 ? 'TTR now' : `TTR ${span(ms)}`;
+  return `TTR ${formatTimeLeft(ms)}`;
 }
 
 /** Relative reset time from an epoch-seconds timestamp: `now`, `in 30m`, `in 2d 3h`. */

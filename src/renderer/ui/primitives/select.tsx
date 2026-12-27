@@ -37,7 +37,11 @@ function OptionLabel<T extends string>({ option }: { option: SelectOption<T> }) 
 }
 
 interface SelectProps<T extends string> {
+  /** The trigger's. */
+  ref?: React.Ref<HTMLButtonElement>;
   value: T;
+  /** The value is one from elsewhere, not set here: it shows quieter, and a pick of it is a change too. */
+  inherited?: boolean;
   onValueChange: (value: T) => void;
   options: SelectOption<T>[];
   renderOption?: (option: SelectOption<T>) => React.ReactNode;
@@ -56,7 +60,9 @@ interface SelectProps<T extends string> {
  * for (a restart) gives the focus back to the trigger, not to the gone row.
  */
 export function Select<T extends string>({
+  ref,
   value,
+  inherited = false,
   onValueChange,
   options,
   renderOption,
@@ -70,18 +76,24 @@ export function Select<T extends string>({
   const selected = options[index];
   const render = renderOption ?? ((o: SelectOption<T>) => <OptionLabel option={o} />);
   const trigger = React.useRef<HTMLButtonElement>(null);
+  React.useImperativeHandle(ref, () => trigger.current!, []);
   const layer = useLayerContent(undefined, trigger);
 
   return (
     <SelectPrimitive.Root
-      value={index < 0 ? '' : String(index)}
+      // Radix reports no pick of the value it holds, so it holds none while that is inherited.
+      value={index < 0 || inherited ? '' : String(index)}
       onValueChange={(i) => {
         const picked = optionAt(options, i);
         if (picked) onValueChange(picked.value);
       }}
     >
       <SelectPrimitive.Trigger ref={trigger} asChild onKeyDown={noTypeaheadWhileClosed}>
-        <SelectTrigger id={id} aria-label={ariaLabel} className={className}>
+        <SelectTrigger
+          id={id}
+          aria-label={ariaLabel}
+          className={cn(inherited && 'text-ink-2', className)}
+        >
           <span className="truncate text-left">
             {selected ? render(selected) : (placeholder ?? ' ')}
           </span>
@@ -127,6 +139,7 @@ export function Select<T extends string>({
                     </span>
                   </Tooltip>
                 )}
+                {inherited && i === index && <Check size={14} strokeWidth={1.8} aria-hidden />}
                 <SelectPrimitive.ItemIndicator>
                   <Check size={14} strokeWidth={1.8} />
                 </SelectPrimitive.ItemIndicator>

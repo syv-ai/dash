@@ -72,6 +72,15 @@ export const radixMenuItemStates =
 export const menuItemDestructive =
   'text-state-fail [&_svg]:text-state-fail data-highlighted:bg-state-fail/10';
 
+/** A menu row that opens a submenu: highlighted while it is open. */
+export const menuSubTrigger = 'data-[state=open]:bg-hover';
+
+/** A menu's rows of which one holds: a long list scrolls in a combobox list's height. */
+export const menuRadioGroup = 'scrollbar-thin-hover relative max-h-65 overflow-y-auto';
+
+/** A figure at the end of such a row, before its tick. */
+export const menuRadioDetail = 'type-caption ml-auto shrink-0 pl-4 tabular-nums';
+
 /** A section label inside a menu. */
 export const menuLabel = 'type-subheading px-3 pt-2 pb-1';
 

@@ -381,10 +381,12 @@ describe('IPC channel set', () => {
       {
         "invoke": [
           "accounts:add",
+          "accounts:countTasks",
           "accounts:list",
           "accounts:readSignIn",
           "accounts:remove",
           "accounts:rename",
+          "accounts:showFolder",
           "accounts:startSignIn",
           "ado:azTenant",
           "ado:checkConfigured",

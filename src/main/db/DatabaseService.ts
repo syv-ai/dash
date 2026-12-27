@@ -15,7 +15,7 @@ import {
   tasks,
   taskSessions,
 } from './schema';
-import type { Account } from '@shared/accounts';
+import { DEFAULT_ACCOUNT_ID, type Account } from '@shared/accounts';
 import type { LeveledSetting, LevelScope } from '@shared/leveledSettings';
 import { caught } from '@shared/caught';
 import type {
@@ -794,8 +794,13 @@ export class DatabaseService {
       .all();
   }
 
-  addAccount(account: Account): void {
-    this.db().insert(accounts).values(account).run();
+  /** Add an account and, with `firstName`, name the default one: both or neither. */
+  addAccount(account: Account, { firstName }: { firstName?: string } = {}): void {
+    // The rename writes through the service's one connection, the transaction's.
+    this.db().transaction(() => {
+      this.db().insert(accounts).values(account).run();
+      if (firstName !== undefined) this.renameAccount(DEFAULT_ACCOUNT_ID, firstName);
+    });
   }
 
   renameAccount(id: string, name: string): void {

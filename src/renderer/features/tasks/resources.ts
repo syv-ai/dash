@@ -3,6 +3,7 @@
  * for. Each is read again when a caller mounts (a dialog or menu opens),
  * showing the same key's last value meanwhile, never another key's.
  */
+import type { LevelPlace } from '@shared/leveledSettings';
 import type { AgentDefinition, SlashCommand } from '@shared/slashCommands';
 import type { BranchInfo } from '@shared/git';
 import type { BypassAvailability } from '@shared/types';
@@ -27,6 +28,17 @@ export const bypassAvailability = createResource<SessionOf, BypassAvailability>(
  */
 export function useBypassAvailability(of: SessionOf | null): BypassAvailability | null {
   return useResource(bypassAvailability, of).data ?? null;
+}
+
+/** The key (`levelReading`) of the account a new task inherits where it would go. */
+export function newTaskAccount(
+  projectId: string | undefined,
+  mainTaskId: string | null = null,
+): { key: 'account'; place: LevelPlace } {
+  return {
+    key: 'account',
+    place: projectId ? { scope: 'newTask', projectId, mainTaskId } : { scope: 'app' },
+  };
 }
 
 /** How this run keeps a task's env values. One key; it doesn't change while Dash runs. */

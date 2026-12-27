@@ -20,6 +20,27 @@ function isAway(heading: Element): boolean {
   return Math.abs(heading.getBoundingClientRect().top - place.getBoundingClientRect().top) >= 1;
 }
 
+/** Bring a heading's section into sight under the headings before it, once its fold, if it is opening, is done. */
+function scrollToSection(heading: Element): void {
+  const scroll = () =>
+    heading.previousElementSibling?.scrollIntoView({
+      block: 'start',
+      behavior: reducedMotion() ? 'instant' : 'smooth',
+    });
+  // Near the list's end it can only scroll as far as the section is tall, so
+  // the fold opens in full first. With no motion there is nothing to wait on.
+  const fold = heading.nextElementSibling?.querySelector('.collapse-grid');
+  const unfolding = fold?.getAnimations?.() ?? [];
+  if (unfolding.length === 0) return scroll();
+  void Promise.allSettled(unfolding.map((a) => a.finished)).then(scroll);
+}
+
+/** Bring the `StackList` section that `content` is in into sight, as a press on its held heading does. */
+export function showStackSection(content: Element): void {
+  const heading = content.closest('.stack-section')?.querySelector('.stack-heading');
+  if (heading) scrollToSection(heading);
+}
+
 /**
  * A scrolling list of `count` sections (`DetailSection`'s `stackIndex`) whose
  * headings stay in reach. With room for them all and some rows, those scrolled
@@ -120,19 +141,8 @@ export function StackedHeading({
     if (!el || !isAway(el)) return;
     // Radix folds on a click nothing prevented.
     e.preventDefault();
-    const scroll = () =>
-      el.previousElementSibling?.scrollIntoView({
-        block: 'start',
-        behavior: reducedMotion() ? 'instant' : 'smooth',
-      });
-    if (open) return scroll();
-    // Near the list's end it can only scroll as far as the section is tall, so
-    // the fold opens in full first. With no motion there is nothing to wait on.
-    flushSync(onOpen);
-    const fold = el.nextElementSibling?.querySelector('.collapse-grid');
-    const unfolding = fold?.getAnimations?.() ?? [];
-    if (unfolding.length === 0) return scroll();
-    void Promise.allSettled(unfolding.map((a) => a.finished)).then(scroll);
+    if (!open) flushSync(onOpen);
+    scrollToSection(el);
   };
   return (
     <>
