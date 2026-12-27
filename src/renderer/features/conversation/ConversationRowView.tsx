@@ -145,9 +145,7 @@ function You({ row, taskId }: { row: RowOf<'you'>; taskId: string }) {
   return (
     <Said row={row} taskId={taskId}>
       <Bubble variant="muted">
-        <p className="whitespace-pre-wrap wrap-anywhere">
-          <MessageText taskId={taskId} text={text.text} />
-        </p>
+        <MessageText taskId={taskId} text={text.text} />
         <Cut text={text} />
         {images > 0 && (
           <p className="type-caption">{images === 1 ? '1 image' : `${images} images`}</p>

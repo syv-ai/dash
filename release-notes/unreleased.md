@@ -73,5 +73,6 @@ Lengths count the text as shown, without inline code's backticks. `releaseNotes.
 - **Conversation:** Closing a dialog without choosing anything leaves no message behind.
 - **Conversation:** An artifact made in another session of the task shows its name, and a live one is green.
 - **Conversation:** An artifact under the message box has a menu: open it, copy its link, or detach it.
+- **Conversation:** Code you mark with backticks in a message shows as code, a block in its language's colours.
 - **Conversation:** There is more room to the left of the messages.
 - **Markdown:** Code blocks and diagrams have more room above and below.

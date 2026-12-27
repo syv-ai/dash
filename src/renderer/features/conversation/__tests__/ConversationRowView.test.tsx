@@ -65,6 +65,18 @@ describe('a message', () => {
     expect(draftOf('t1')).toBe(`> ${said}\n\n`);
   });
 
+  it('of yours shows its code as code, and all else as it was written', () => {
+    const text = 'Is **this** `right`?\n\n```python\ndef f(x: str): ...\n```\n\n# not a heading';
+    const { container } = show({ id: '1:0', at: 0, kind: 'you', text: whole(text), images: 0 });
+    expect([...container.querySelectorAll('p')].map((p) => p.textContent)).toEqual([
+      'Is **this** right?',
+      '# not a heading',
+    ]);
+    expect(screen.getByText('right').tagName).toBe('CODE');
+    expect(container.querySelector('pre')?.textContent).toBe('def f(x: str): ...');
+    expect(container.querySelector('pre span')?.textContent).toBe('def');
+  });
+
   it('is quoted by the text selected in it', () => {
     show(message);
     const word = screen.getByText('this');
