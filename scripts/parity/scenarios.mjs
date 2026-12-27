@@ -97,6 +97,11 @@ export const SCENARIOS = {
     ],
   },
   edit: { steps: [...say('please EDIT_FILE'), PROMPT, shot('open')] },
+  'permission-lines': { steps: [...say('please RUN_LINES'), PROMPT, shot('open')] },
+  overwrite: { steps: [...say('please OVERWRITE_FILE'), PROMPT, shot('open')] },
+  write: { steps: [...say('please WRITE_FILE'), PROMPT, shot('open')] },
+  fetch: { steps: [...say('please FETCH_PAGE'), PROMPT, shot('open')] },
+  'read-outside': { steps: [...say('please READ_OUTSIDE'), PROMPT, shot('open')] },
   question: {
     steps: [
       ...say('please ASK'),

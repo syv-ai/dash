@@ -38,9 +38,15 @@ const agent = (prompt) =>
 /** The block answering a prompt that holds the keyword. */
 const REPLIES = {
   RUN_TOOL: () => use('Bash', { command: 'touch made-by-tool.txt', description: 'Create a file' }),
+  RUN_LINES: () => use('Bash', { command: 'for n in 1 2; do\n  touch "file $n"\ndone' }),
+  WRITE_FILE: ({ project }) =>
+    use('Write', { file_path: join(project, 'new.txt'), content: 'one\ntwo\n' }),
+  FETCH_PAGE: () => use('WebFetch', { url: 'https://example.com/a', prompt: 'What is it?' }),
+  READ_OUTSIDE: () => use('Read', { file_path: '/etc/hosts' }),
   RUN_BACKGROUND: () =>
     use('Bash', { command: 'sleep 45', description: 'Wait a while', run_in_background: true }),
   EDIT_FILE: ({ project }) => use('Read', { file_path: join(project, 'a.txt') }),
+  OVERWRITE_FILE: ({ project }) => use('Read', { file_path: join(project, 'a.txt') }),
   ASK: () => use('AskUserQuestion', { questions: QUESTIONS }),
   // The plan has to be in the file Claude Code names before ExitPlanMode.
   MAKE_PLAN: ({ conversation }) => {
@@ -59,6 +65,12 @@ const REPLIES = {
 /** What follows a tool's result, where the prompt isn't done with one call. */
 const FOLLOW_UPS = {
   MAKE_PLAN: (last) => last.name === 'Write' && use('ExitPlanMode', {}),
+  OVERWRITE_FILE: (last, { project }) =>
+    last.name === 'Read' &&
+    use('Write', {
+      file_path: join(project, 'a.txt'),
+      content: `# one\n\n  - two  ${'and so on '.repeat(50)}\n\n1. three\n`,
+    }),
   EDIT_FILE: (last, { project }) =>
     last.name === 'Read' &&
     use('Edit', {

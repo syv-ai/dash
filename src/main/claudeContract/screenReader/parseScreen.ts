@@ -226,16 +226,16 @@ function readPanel({ region, sure, said }: Region, { cursor: at, cols }: Screen)
     emptyList(rest, cursorRow, hints);
   const options = optionRows(rest, input);
   const grouped = input ? new Set<number>() : groupedRows(rest);
+  const isPrompt = region.some(({ text }) => matches(g.PROMPT_HEAD, text));
+  const change = isPrompt ? changeIn(rest, g.NEW_FILE.test(title)) : null;
   const read = rest
     .filter(({ row }) => row !== entry?.row)
-    .map((line) =>
-      readItem(line, {
-        cursorRow,
-        isForm,
-        isOption: options.has(line.row),
-        isGrouped: grouped.has(line.row),
-      }),
-    );
+    .flatMap((line): PanelItem[] => {
+      if (change?.rows.has(line.row)) return line.row === change.row ? [change.item] : [];
+      const isOption = options.has(line.row);
+      const isGrouped = grouped.has(line.row);
+      return [readItem(line, { cursorRow, isForm, isOption, isGrouped })];
+    });
   const items = grouped.size ? read : withWholeRows(read);
   const settled = input ?? inputOf(items);
   const cursor = region.findIndex(({ row }) => row === cursorRow);
@@ -246,7 +246,7 @@ function readPanel({ region, sure, said }: Region, { cursor: at, cols }: Screen)
     tabs,
     over,
     onTabs,
-    isPrompt: region.some(({ text }) => matches(g.PROMPT_HEAD, text)),
+    isPrompt,
     input: settled,
     items: isConfig ? settingsIn(items) : items,
     hints,
@@ -315,6 +315,23 @@ function groupedRows(rest: Line[]): Set<number> {
     .slice(searched + 1)
     .filter(({ text }) => g.GROUPED_ROW.test(text) && !matches([g.MORE, g.OPTION_MARK], text));
   return new Set(rows.map(({ row }) => row));
+}
+
+/** The change a prompt asks about, its lines as one item, and the rows it stands on. */
+function changeIn(rest: Line[], isNew: boolean) {
+  const first = rest.findIndex(({ text }) => g.DIFF_START.test(text));
+  if (first < 0) return null;
+  const lines: string[] = [];
+  const rows = new Set<number>();
+  for (const { text, row } of rest.slice(first)) {
+    const goesOn = g.DIFF_GOES_ON.exec(text);
+    const line = isNew ? g.NEW_LINE.exec(text) : g.DIFF_LINE.exec(text);
+    if (line) lines.push(isNew ? `+${line[1] ?? ''}` : `${line[1] ?? ' '}${line[2] ?? ''}`);
+    else if (goesOn && lines.length) lines.push(lines.pop()!.trimEnd() + goesOn[2]!);
+    else break;
+    rows.add(row);
+  }
+  return { row: rest[first]!.row, rows, item: { kind: 'diff', lines } satisfies PanelItem };
 }
 
 /** Rows broken over lines, each whole again. */

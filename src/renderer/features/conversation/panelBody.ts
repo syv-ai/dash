@@ -13,13 +13,16 @@ export interface Fact {
 }
 
 /** Lines of one kind in a row: the panel's own words, facts, or what it quotes (a command, a diff). */
-export type Passage = { kind: 'text' | 'quote'; text: string } | { kind: 'facts'; facts: Fact[] };
+export type Passage =
+  | { kind: 'text' | 'quote'; text: string }
+  | { kind: 'facts'; facts: Fact[] }
+  | { kind: 'diff'; lines: string[] };
 
 /** A name of three words at most (a longer one is the start of a sentence), or one plain word (`cwd`). */
 const FACT = /^(\p{Lu}[^\s:]*(?: [^\s:]+){0,2}|\p{Ll}+):\s+(\S.*)$/u;
 
 /** An item's words, with what it is set to; null for one drawn as something else. */
-function wordsOf(item: PanelItem): string | null {
+export function wordsOf(item: PanelItem): string | null {
   switch (item.kind) {
     case 'text':
     case 'quote':
@@ -45,8 +48,12 @@ function factOn(item: PanelItem | undefined): Fact | null {
 /** What items that aren't options say. One line that looks like a fact may be a sentence; two in a row are facts. */
 export function passagesOf(items: readonly PanelItem[]): Passage[] {
   const passages: Passage[] = [];
-  const said = items.filter((item) => wordsOf(item) !== null);
+  const said = items.filter((item) => item.kind === 'diff' || wordsOf(item) !== null);
   for (const [i, item] of said.entries()) {
+    if (item.kind === 'diff') {
+      passages.push(item);
+      continue;
+    }
     const last = passages.at(-1);
     const fact = factOn(item);
     if (fact && (factOn(said[i - 1]) || factOn(said[i + 1]))) {

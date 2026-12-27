@@ -15,6 +15,8 @@ import { aroundOptions, hintsBesideTabs, optionsOf } from './panelBody';
 import { LeaveButton, PanelFooter, type PanelProps } from './PanelFooter';
 import { PanelTabs } from './PanelTabs';
 import { PanelCaption, PanelText } from './PanelText';
+import { permissionOf } from './permission';
+import { PermissionAsked } from './PermissionAsked';
 import { SettingOptions } from './SettingOptions';
 
 const OUTCOMES: Readonly<Record<AnswerOutcome, string>> = {
@@ -55,6 +57,8 @@ export function PanelView({
   const part = settingsPart(panel);
   const saysItself = isKeyed(panel) || part !== null;
   const showsOutcome = outcome && !acting && (!saysItself || outcome === 'nothing');
+  const permission = permissionOf(panel);
+  const Icon = permission?.icon;
   const hasTabs = panel.tabs.length > 1 && part === null;
   /** The tab on its way, shown at once: the arrows go on from it. */
   const [nextTab, setNextTab] = useState<number | null>(null);
@@ -84,8 +88,14 @@ export function PanelView({
       className="scrollbar-thin-hover relative mb-4 flex min-h-0 flex-col gap-3 overflow-y-auto rounded-xl border border-line bg-raised px-4 py-3"
     >
       <header className="flex items-center gap-2">
-        {!isReading(panel) && <StatusDot state="needs" />}
-        <h3 className="type-heading min-w-0 flex-1 wrap-anywhere">{part ?? panel.title}</h3>
+        {Icon ? (
+          <Icon size={14} strokeWidth={1.8} aria-hidden className="shrink-0 text-state-needs" />
+        ) : (
+          !isReading(panel) && <StatusDot state="needs" />
+        )}
+        <h3 className="type-heading min-w-0 flex-1 wrap-anywhere">
+          {permission?.question ?? part ?? panel.title}
+        </h3>
         {panel.over && <span className="type-caption shrink-0">{panel.over.title}</span>}
         {panel.from && <span className="type-caption shrink-0">from {panel.from}</span>}
       </header>
@@ -112,7 +122,11 @@ export function PanelView({
         <SettingOptions {...props} />
       ) : (
         <>
-          <PanelText taskId={taskId} items={textAbove(panel)} />
+          {permission && panel.input.kind !== 'text' ? (
+            <PermissionAsked taskId={taskId} permission={permission} />
+          ) : (
+            <PanelText taskId={taskId} items={textAbove(panel)} />
+          )}
           <Answers {...props} />
         </>
       )}

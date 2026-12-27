@@ -1,6 +1,7 @@
 import type { Ref } from 'react';
 import type { PanelItem } from '@shared/panel';
 import { DetailItem, DetailList } from '@renderer/ui/blocks';
+import { Patch } from './CallText';
 import { LinkedText } from './LinkedText';
 import { passagesOf, type Passage } from './panelBody';
 import { RemoteControlCode } from './RemoteControlCode';
@@ -41,6 +42,8 @@ function PassageView({ taskId, passage }: { taskId: string; passage: Passage }) 
           ))}
         </DetailList>
       );
+    case 'diff':
+      return <Patch lines={passage.lines} />;
     case 'quote':
       return (
         <pre className="rounded-lg bg-ground px-3 py-2 font-mono text-sm whitespace-pre-wrap text-ink-2 wrap-anywhere">
@@ -64,7 +67,9 @@ export function PanelCaption({ items }: { items: readonly PanelItem[] }) {
   const lines = passagesOf(items).flatMap((passage) =>
     passage.kind === 'facts'
       ? passage.facts.map(({ label, value }) => `${label}: ${value}`)
-      : [passage.text],
+      : passage.kind === 'diff'
+        ? passage.lines
+        : [passage.text],
   );
   if (!lines.length) return null;
   return (

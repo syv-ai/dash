@@ -27,6 +27,7 @@ The state colours also say a process's outcome, read the way an agent's is, and 
 - A commit hook's result (`features/git/CommitRunView`) shows in its mark alone, beside a hook's name and beside a count: Passed in `state-idle`, Failed in `state-fail`, Skipped neutral. The names and counts keep their ink.
 - A PR's checks (`ciText`, `checkLook` in `features/review/prStatus`) are the remote's hooks: failing `state-fail`, running `state-work`, passing `state-idle`; skipped and unread stay neutral.
 - A tool call in a conversation (`CallMark` in `features/conversation/ConversationRowView`) shows how it stands in one mark: completed, the tool's icon in `state-idle`, failed, in `state-fail`; else a mark at the line's end, running a spinner in `state-work`, declined and stopped (cut off with no result) neutral. The tool's name and words keep their ink.
+- What Claude asks leave for (`PanelView` in `features/conversation`): the icon of what it is, in `state-needs`, stands where another prompt has its dot. The question keeps its ink.
 - A failure's mark (Errors, below).
 
 ### Errors

@@ -57,6 +57,8 @@ export interface Hint {
 export type PanelItem =
   | { kind: 'text'; text: string }
   | { kind: 'quote'; text: string }
+  /** What an edit would change: `+`, `-` or a space, then the line. */
+  | { kind: 'diff'; lines: string[] }
   | {
       kind: 'option';
       /** What to type for it. */

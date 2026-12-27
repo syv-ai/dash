@@ -47,3 +47,4 @@ Lengths count the text as shown, without inline code's backticks. `releaseNotes.
 - **Conversation:** `/usage`, `/cost` and `/stats` open Dash's Usage page in Settings.
 - **Conversation:** `/help` lists the message box's shortcuts.
 - **Conversation:** `/context` shows what fills the context, part by part, and other commands' answers read as text.
+- **Conversation:** What Claude asks leave for reads at a glance: a short question, then the command, change or plan.

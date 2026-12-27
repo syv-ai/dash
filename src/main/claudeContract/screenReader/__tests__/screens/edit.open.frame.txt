@@ -21,21 +21,11 @@
         "text": "a.txt"
       },
       {
-        "kind": "choice",
-        "options": [
-          {
-            "label": "1",
-            "selected": false
-          },
-          {
-            "label": "hello",
-            "selected": false
-          }
+        "kind": "diff",
+        "lines": [
+          " hello",
+          "+world"
         ]
-      },
-      {
-        "kind": "text",
-        "text": " 2 + world"
       },
       {
         "kind": "text",

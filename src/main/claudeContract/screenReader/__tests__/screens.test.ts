@@ -66,6 +66,8 @@ describe('recorded screens', () => {
     const held = heldWords(frame.panel);
     const lost = frame.panel.raw
       .filter((line) => !NUMBER_PROMPT.test(line))
+      // The number of a line in a change, which nothing shows.
+      .map((line) => line.replace(/^ +\d+(?= |$)/, ''))
       .flatMap(words)
       .filter((w) => !held.has(w) && !MARKS.has(w));
     // An option's number is written with its full stop.

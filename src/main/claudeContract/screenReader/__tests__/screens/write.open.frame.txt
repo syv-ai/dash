@@ -1,0 +1,90 @@
+{
+  "kind": "panel",
+  "panel": {
+    "fidelity": "parsed",
+    "title": "Permission Required: Create file",
+    "from": null,
+    "tabs": [],
+    "over": null,
+    "onTabs": false,
+    "isPrompt": true,
+    "input": {
+      "kind": "number",
+      "min": 1,
+      "max": 3,
+      "several": false,
+      "typed": ""
+    },
+    "items": [
+      {
+        "kind": "text",
+        "text": "new.txt"
+      },
+      {
+        "kind": "diff",
+        "lines": [
+          "+one",
+          "+two"
+        ]
+      },
+      {
+        "kind": "text",
+        "text": "Do you want to create new.txt?"
+      },
+      {
+        "kind": "option",
+        "key": "1",
+        "label": "Yes",
+        "description": null,
+        "detail": null,
+        "selected": false,
+        "disabled": false,
+        "opens": false
+      },
+      {
+        "kind": "option",
+        "key": "2",
+        "label": "Yes, and switch to accept edits (auto-approve file edits and common file commands) for this session (shift+tab)",
+        "description": null,
+        "detail": null,
+        "selected": false,
+        "disabled": false,
+        "opens": false
+      },
+      {
+        "kind": "option",
+        "key": "3",
+        "label": "No",
+        "description": null,
+        "detail": null,
+        "selected": false,
+        "disabled": false,
+        "opens": false
+      }
+    ],
+    "hints": [
+      {
+        "chord": "tab",
+        "action": "amend"
+      },
+      {
+        "chord": "esc",
+        "action": "cancel"
+      }
+    ],
+    "announced": [],
+    "raw": [
+      "Permission Required: Create file",
+      "new.txt",
+      " 1 one",
+      " 2 two",
+      "Do you want to create new.txt?",
+      "1. Yes",
+      "2. Yes, and switch to accept edits (auto-approve file edits and common file commands) for this session (shift+tab)",
+      "3. No",
+      "Select with numbers [1-3]. Then Enter to submit or Escape to cancel:",
+      "tab to amend · esc to cancel"
+    ],
+    "cursor": 8
+  }
+}

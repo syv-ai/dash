@@ -28,11 +28,11 @@ import {
 import { CodeBlock, LineStats, Markdown } from '@renderer/ui/blocks';
 import { cn } from '@renderer/lib';
 import { ContextView } from './ContextView';
+import { Command, Cut, Patch } from './CallText';
 import { FileLink } from './FileLink';
 import { MessageMenu } from './MessageMenu';
 import { MessageText } from './MessageText';
 import { RemoteControlCode } from './RemoteControlCode';
-import { breakCommands } from './shellBreaks';
 import { callState, lineCounts, shownPath, toolName, type CallState } from './toolLook';
 import { LINKED, LinkedText } from './LinkedText';
 
@@ -280,23 +280,6 @@ function Tool({
   );
 }
 
-/** A shell command, a line for each it chains; copied as it was given. */
-function Command({ text, tool }: { text: CutText; tool: string }) {
-  const isBash = tool === 'Bash';
-  return (
-    <div>
-      <CodeBlock
-        code={isBash ? breakCommands(text.text) : text.text}
-        lang={isBash ? 'bash' : undefined}
-        copy={text.text}
-        size="prose"
-        capped
-      />
-      <Cut text={text} />
-    </div>
-  );
-}
-
 function Notice({ row: { text, detail }, taskId }: { row: RowOf<'notice'>; taskId: string }) {
   if (!detail) {
     return (
@@ -354,28 +337,4 @@ function Printed({ text }: { text: CutText }) {
       <Cut text={text} />
     </div>
   );
-}
-
-function Patch({ lines }: { lines: string[] }) {
-  return (
-    <pre className="max-h-96 overflow-y-auto rounded-lg bg-hover py-2 font-mono text-sm">
-      {lines.map((line, i) => (
-        <div
-          key={i}
-          className={cn(
-            'px-3 whitespace-pre-wrap wrap-anywhere',
-            line.startsWith('+') && 'bg-loc-add/15',
-            line.startsWith('-') && 'bg-loc-del/15',
-          )}
-        >
-          {line}
-        </div>
-      ))}
-    </pre>
-  );
-}
-
-function Cut({ text: { cut } }: { text: CutText }) {
-  if (!cut) return null;
-  return <p className="type-caption">{cut.toLocaleString()} more characters not shown</p>;
 }

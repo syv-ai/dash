@@ -102,6 +102,15 @@ export const EMPTY_ENTRY = /^>$/;
 /** All that a panel says while it reads or saves something. */
 export const PASSING = /^\p{Lu}[\p{L} ]{2,30}…$/u;
 export const QUOTE = /^> (.*)$/;
+/** A line of the change a prompt asks about, by its number: ` 12 + word`, ` 12   word` for one that stays. */
+export const DIFF_LINE = /^ *\d+(?: ([-+ ])(?: (.*))?)?$/;
+/** The first of them; an option has a dot after its number. */
+export const DIFF_START = /^ +\d+(?: |$)/;
+/** The rest of one that took more than a line, from the space it was broken at. */
+export const DIFF_GOES_ON = /^ +([-+ ]) ( \S.*)$/;
+/** A prompt for a new file, whose lines have a number and no sign: ` 1 word`. */
+export const NEW_FILE = /^Permission Required: Create /;
+export const NEW_LINE = /^ *\d+(?: (.*))?$/;
 
 export const NUMBERED = /^(\d+)\. (.*)$/;
 export const YES_NO = /^([yn])\. (.*)$/;

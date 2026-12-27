@@ -3,6 +3,7 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AnswerOutcome } from '@shared/dock';
 import type { Panel, PanelItem } from '@shared/panel';
+import { ClipboardWriteProvider } from '@renderer/ui/blocks';
 
 /* What Claude Code asks, as controls: what each sends, and that none answers by accident. */
 
@@ -19,6 +20,7 @@ vi.mock('../dockStore', () => ({
 }));
 
 const { PanelView } = await import('../PanelView');
+const { conversation } = await import('../store');
 const { focusDock } = await import('../dockFocus');
 const { useRuntime } = await import('@renderer/state/runtime');
 const { useUi } = await import('@renderer/state/ui');
@@ -35,14 +37,20 @@ const option = (key: string, label: string): PanelItem => ({
 });
 const permission: Panel = {
   fidelity: 'parsed',
-  title: 'Bash command',
+  title: 'Permission Required: Bash command',
   from: null,
   tabs: [],
   over: null,
   onTabs: false,
   isPrompt: true,
   input: { kind: 'number', min: 1, max: 2, several: false, typed: '' },
-  items: [{ kind: 'quote', text: 'npm test' }, option('1', 'Yes'), option('2', 'No')],
+  items: [
+    { kind: 'quote', text: 'Run the tests' },
+    { kind: 'quote', text: 'npm test' },
+    { kind: 'text', text: 'Do you want to proceed?' },
+    option('1', 'Yes'),
+    option('2', 'No'),
+  ],
   hints: [
     { chord: 'tab', action: 'amend' },
     { chord: 'esc', action: 'cancel' },
@@ -53,7 +61,9 @@ const permission: Panel = {
 };
 
 const view = (panel: Panel, outcome: AnswerOutcome | null = null) => (
-  <PanelView taskId="t1" rev={4} panel={panel} outcome={outcome} />
+  <ClipboardWriteProvider value={() => Promise.resolve()}>
+    <PanelView taskId="t1" rev={4} panel={panel} outcome={outcome} />
+  </ClipboardWriteProvider>
 );
 const show = (panel: Panel) => render(view(panel));
 /** Past the wait for keys still being typed. */
@@ -65,6 +75,7 @@ const press = (name: RegExp) => act(async () => void fireEvent.click(button(name
 
 beforeEach(() => {
   vi.useFakeTimers();
+  conversation.set('t1', null);
   actOn.mockClear();
   openCopied.mockClear();
 });
@@ -85,11 +96,108 @@ describe('a panel that opened while the person typed', () => {
   });
 });
 
+const shownCode = () => document.querySelector('pre')?.textContent;
+const asking = (title: string, ...said: PanelItem[]): Panel => ({
+  ...permission,
+  title: `Permission Required: ${title}`,
+  items: [...said, option('1', 'Yes'), option('2', 'No')],
+});
+const text = (words: string): PanelItem => ({ kind: 'text', text: words });
+const quote = (words: string): PanelItem => ({ kind: 'quote', text: words });
+
+describe('a prompt for a permission', () => {
+  const lines = ['Run shell command', 'npm test', 'rm -rf "$out"', 'A variable here is unknown'];
+  const prompt = asking('Bash command', ...lines.map(quote), text('Do you want to proceed?'));
+  const recorded = (...calls: { command: string; hasEnded: boolean }[]) =>
+    conversation.set('t1', {
+      sessionId: 's1',
+      start: 0,
+      end: 9,
+      entries: calls.map(({ command, hasEnded }, i) => ({
+        id: `${i}`,
+        parent: null,
+        message: null,
+        at: null,
+        blocks: [
+          {
+            kind: 'tool',
+            callId: `${i}`,
+            name: 'Bash',
+            input: { title: '', command: { text: command, cut: 0 }, text: { text: '', cut: 0 } },
+          },
+          ...(hasEnded
+            ? [
+                {
+                  kind: 'result' as const,
+                  callId: `${i}`,
+                  outcome: 'done' as const,
+                  output: { text: '', cut: 0 },
+                  patches: [],
+                  taskId: null,
+                },
+              ]
+            : []),
+        ],
+      })),
+    });
+
+  it('tells the command from what Claude Code says of it, by the call that waits', async () => {
+    recorded({ command: 'npm test\nrm -rf "$out"', hasEnded: false });
+    show(prompt);
+    await settle();
+    expect(shownCode()).toBe('npm test\nrm -rf "$out"');
+    expect(screen.getByText('A variable here is unknown').tagName).toBe('P');
+    expect(screen.queryByText('Run shell command')).toBeNull();
+  });
+
+  it('shows every line as the command while that call is not known', async () => {
+    recorded({ command: 'npm test', hasEnded: true });
+    show(prompt);
+    await settle();
+    expect(shownCode()).toBe(lines.slice(1).join('\n'));
+  });
+
+  it('asks about a file by its name, over the change itself', async () => {
+    show(
+      asking(
+        'Edit file',
+        text('src/a.txt'),
+        { kind: 'diff', lines: ['-hello', '+bye'] },
+        text('Do you want to make this edit to a.txt?'),
+      ),
+    );
+    await settle();
+    expect(screen.getByRole('heading').textContent).toBe('Edit a.txt?');
+    expect(screen.getByText('src/a.txt')).toBeTruthy();
+    expect(shownCode()).toBe('-hello+bye');
+  });
+
+  it('reads a plan as it was written', async () => {
+    const said = ["Here is Claude's plan:", 'heading level 1: Replay', '1. Park', '2. Route'];
+    show(asking('Ready to code?', ...said.map(text), text('Would you like to proceed?')));
+    await settle();
+    expect(screen.getByRole('heading', { name: 'Replay' })).toBeTruthy();
+    expect(screen.getAllByRole('listitem').map((item) => item.textContent)).toEqual([
+      'Park',
+      'Route',
+    ]);
+  });
+
+  it('keeps all that one of an unknown kind says', async () => {
+    show(asking('Use a gadget', text('gadget(3)'), text('Do you want to proceed?')));
+    await settle();
+    expect(screen.getByRole('heading').textContent).toBe('Use a gadget');
+    expect(screen.getByText(/gadget\(3\)\s+Do you want to proceed\?/)).toBeTruthy();
+  });
+});
+
 describe('a prompt with options', () => {
   it('shows what it is about, and sends the option with its note', async () => {
     show(permission);
     await settle();
-    expect(screen.getByText('npm test')).toBeTruthy();
+    expect(screen.getByRole('heading').textContent).toBe('Run this command?');
+    expect(screen.getByText('Run the tests')).toBeTruthy();
+    expect(shownCode()).toBe('npm test');
     fireEvent.change(screen.getByLabelText('Note to go with the answer'), {
       target: { value: ' use pnpm ' },
     });
@@ -633,6 +741,7 @@ it('says its facts as a list, and what follows the options under them', () => {
   const text = (words: string): PanelItem => ({ kind: 'text', text: words });
   show({
     ...permission,
+    title: 'Claude in Chrome',
     items: [
       text('Let Claude use your browser: open sites.'),
       text('Status: enabled'),
