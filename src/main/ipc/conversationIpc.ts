@@ -6,6 +6,7 @@ import {
   watchConversation,
 } from '@main/services/conversation';
 import { homeOf, listSessionNames, readPromptHistory } from '@main/services/claude';
+import { owedCopy } from '@main/services/session';
 import { pluginDirsOf } from '@shared/pluginDirs';
 import { databaseService } from '@main/db';
 import { sendTo } from '@main/utils/broadcast';
@@ -38,6 +39,7 @@ export const conversationWatch: WatchTopicDef<'conversation'> = {
 export function registerConversationIpc(): void {
   implement(conversationContract, {
     'conversation:read': (_event, { taskId, range }) => readConversation(knownTask(taskId), range),
+    'conversation:copyToCome': (_event, { taskId }) => owedCopy(taskId),
     'conversation:taskOfSession': (_event, { sessionId }) =>
       databaseService.getTaskOfSession(sessionId),
     'conversation:names': (_event, { taskId }) => {

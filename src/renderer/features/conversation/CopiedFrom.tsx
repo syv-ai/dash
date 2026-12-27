@@ -1,13 +1,7 @@
-import { createResource, request, useResource } from '@renderer/platform';
+import { useResource } from '@renderer/platform';
 import { selectTaskById, useProjects } from '@renderer/state/projects';
 import { Marker, MarkerContent, TextLink } from '@renderer/ui/primitives';
-
-/** The task a session is of; null for none Dash knows. */
-const taskOfSession = createResource<string, string | null>({
-  name: 'conversation.taskOfSession',
-  key: (sessionId) => sessionId,
-  fetch: (sessionId) => request('conversation:taskOfSession', { sessionId }),
-});
+import { taskOfSession } from './taskOfSession';
 
 /** Where a conversation goes on from the copy it began as, with the way to the task that was copied. */
 export function CopiedFrom({ taskId, sessionId }: { taskId: string; sessionId: string }) {

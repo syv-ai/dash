@@ -55,6 +55,8 @@ export const conversationContract = {
     ],
     returns<ConversationPage | null>(),
   ),
+  /** The session whose conversation the task's own is to begin as a copy of; null once it has it, or for none. */
+  'conversation:copyToCome': invoke([z.object({ taskId })], returns<string | null>()),
   /** The task whose session it is; null for one Dash has none of. */
   'conversation:taskOfSession': invoke(
     [z.object({ sessionId: z.string().min(1) })],

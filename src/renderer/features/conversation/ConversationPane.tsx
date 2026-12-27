@@ -1,8 +1,7 @@
 import { useMemo, useRef } from 'react';
-import { MessagesSquare } from 'lucide-react';
 import { toRows, type ConversationEntry, type ConversationRow } from '@shared/conversation';
 import { fullDay } from '@shared/time';
-import { Button, EmptyState, ErrorText, MessageScroller } from '@renderer/ui/primitives';
+import { Button, ErrorText, MessageScroller } from '@renderer/ui/primitives';
 import { usePane } from '@renderer/state/keyboard';
 import { useRuntime } from '@renderer/state/runtime';
 import { cn } from '@renderer/lib';
@@ -13,6 +12,7 @@ import { Dock } from './Dock';
 import { focusDock } from './dockFocus';
 import { ConversationRows } from './ConversationRows';
 import { FolderContext } from './FileLink';
+import { NothingYet } from './NothingYet';
 import { liveOf, useLive } from './liveStore';
 import { SubagentStrip } from './SubagentStrip';
 
@@ -99,11 +99,7 @@ export function ConversationPane({ taskId, cwd }: { taskId: string; cwd: string 
                 </Button>
               )}
               {page !== undefined && rows.length === 0 && !isWriting && (
-                <EmptyState
-                  icon={<MessagesSquare size={14} strokeWidth={1.8} />}
-                  title="Nothing said yet"
-                  description="What you and Claude say shows here."
-                />
+                <NothingYet taskId={taskId} />
               )}
             </div>
           }

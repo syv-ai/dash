@@ -38,6 +38,7 @@ export {
   noteHookSession,
   onTaskSessionMoved,
   onTaskSessionNoted,
+  owedCopy,
   setTaskSession,
   startHomeOf,
   taskConversation,

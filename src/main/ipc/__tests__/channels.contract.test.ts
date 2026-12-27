@@ -418,6 +418,7 @@ describe('IPC channel set', () => {
           "claudeUpdate:cancel",
           "claudeUpdate:restart",
           "conversation:act",
+          "conversation:copyToCome",
           "conversation:cycleMode",
           "conversation:history",
           "conversation:interrupt",
