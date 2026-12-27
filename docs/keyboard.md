@@ -83,7 +83,7 @@ from `LIST_KEYS` beside `treeKey`, whose test checks each listed key acts.
   Claude Code. ↑ on its first row, wrapped rows counted, goes back through what was sent in
   the task's folder (this session's first, `recall`) and ↓ on its last comes forward, down to
   the unsent message; while messages are queued ↑ takes those back instead. ↓ in an empty box
-  goes to what runs under it and its artifacts (`SessionStrip`, one list): Enter opens a row, and
+  goes to what runs under it and its artifacts (`SessionStrip`, one list): Enter opens a row, an artifact's its menu, and
   ↑ on the first or Escape goes back to the box. An open `/` or `@` list has ↑↓, Tab, Enter and Escape first
   (`useSuggestionField`), as in Claude Code: Tab fills in the highlighted row, or the
   first; Enter runs the command highlighted for the `/` that opens the message, arguments

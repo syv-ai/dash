@@ -58,8 +58,10 @@ export const conversationContract = {
     ],
     returns<ConversationPage | null>(),
   ),
-  /** The artifacts of the session's conversation, the latest first. */
+  /** The artifacts of the session's conversation, the latest first, the detached ones among them. */
   'conversation:artifacts': invoke([z.object({ taskId })], returns<Artifact[]>()),
+  /** Take an artifact off the conversation, until it is published or attached there again. */
+  'conversation:detachArtifact': invoke([z.object({ taskId, url: z.string().min(1) })]),
   /** What an artifact its conversation doesn't name is called, as another session of the task has it. */
   'conversation:artifactTitle': invoke(
     [z.object({ taskId, url: z.string() })],

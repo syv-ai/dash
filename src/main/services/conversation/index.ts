@@ -1,4 +1,4 @@
-export { readArtifacts, readArtifactTitle } from './artifacts';
+export { detachArtifact, readArtifacts, readArtifactTitle } from './artifacts';
 export { readConversation, watchConversation } from './conversation';
 export { conversationService } from './ConversationService';
 export { liveConversations } from './LiveConversations';

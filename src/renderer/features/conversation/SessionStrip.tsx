@@ -3,20 +3,23 @@ import { Shapes, Terminal } from 'lucide-react';
 import type { Artifact } from '@shared/conversation/artifact';
 import type { LiveAgent, LiveScript } from '@shared/conversation/live';
 import { runningTime } from '@shared/time';
-import { openLink, useNow } from '@renderer/platform';
+import { useNow } from '@renderer/platform';
 import { StatusDot } from '@renderer/ui/components';
 import { useRovingList, type RovingRow } from '@renderer/ui/hooks';
 import {
   Button,
   DropdownMenu,
   DropdownMenuContent,
-  DropdownMenuItem,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
   DropdownMenuTrigger,
   EasedHeight,
   Fade,
   TraceAction,
 } from '@renderer/ui/primitives';
 import { cn, formatTokens, plural } from '@renderer/lib';
+import { ArtifactItems } from './ArtifactItems';
 import { ArtifactName } from './ArtifactName';
 import { RUNNING } from './dockFocus';
 import { showRunning } from './dockStore';
@@ -25,11 +28,11 @@ import { useArtifacts } from './store';
 
 const TICK_MS = 1000;
 
-/** One line of the strip: a row of its list, which a press or Enter opens. */
+/** One line of the strip: a row of its list, which a press or Enter opens. An artifact's opens its menu, by itself. */
 interface Line {
   key: string;
   label: string;
-  open: () => void;
+  open?: () => void;
   draw: (row: RovingRow) => ReactNode;
 }
 
@@ -70,7 +73,6 @@ export function SessionStrip({ taskId, onLeave }: { taskId: string; onLeave: () 
           {
             key: latest.url,
             label: latest.title,
-            open: () => void openLink(latest.url),
             draw: (row: RovingRow) => (
               <Artifacts taskId={taskId} made={made} watched={watched} row={row} />
             ),
@@ -81,7 +83,7 @@ export function SessionStrip({ taskId, onLeave }: { taskId: string; onLeave: () 
   const list = useRovingList({
     nodes: lines.map(({ key, label }) => ({ key, label, depth: 0, focusable: true })),
     selectedIndex: 0,
-    onOpen: (index) => lines[index]?.open(),
+    onOpen: (index) => lines[index]?.open?.(),
   });
   const isEmpty = lines.length === 0;
   const onKeyDown = (e: KeyboardEvent) => {
@@ -114,15 +116,15 @@ export function SessionStrip({ taskId, onLeave }: { taskId: string; onLeave: () 
   );
 }
 
-/** With an artifact that is watched, though the conversation doesn't tell of it: a resumed session's, before its first turn. */
+/** The artifacts still attached, with one that is watched, though the conversation doesn't tell of it: a resumed session's, before its first turn. */
 const withWatched = (
   made: readonly Artifact[],
   watched: readonly string[],
 ): readonly Artifact[] => [
-  ...made,
+  ...made.filter(({ isDetached }) => !isDetached),
   ...watched
     .filter((url) => !made.some((artifact) => artifact.url === url))
-    .map((url) => ({ url, title: '' })),
+    .map((url) => ({ url, title: '', isDetached: false })),
 ];
 
 interface LineProps {
@@ -148,7 +150,7 @@ function Script({ script, open, row }: LineProps & { script: LiveScript }) {
   );
 }
 
-/** The artifact last made or changed, by its title, and the others in a menu: they stay as long as the conversation. One that is kept in step with the session says so. */
+/** The artifact last made or changed, by its title, and the others behind a count, each with its menu: they stay until they are detached. One that is kept in step with the session says so. */
 function Artifacts({
   taskId,
   made,
@@ -179,19 +181,26 @@ function Artifacts({
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">
                 {others.map((artifact) => (
-                  <DropdownMenuItem key={artifact.url} onSelect={() => void openLink(artifact.url)}>
-                    <ArtifactName taskId={taskId} artifact={artifact} />
-                    {watched.includes(artifact.url) && (
-                      <span className="ml-auto pl-3 text-state-idle">Live</span>
-                    )}
-                  </DropdownMenuItem>
+                  <DropdownMenuSub key={artifact.url}>
+                    <DropdownMenuSubTrigger>
+                      <span className="mr-auto">
+                        <ArtifactName taskId={taskId} artifact={artifact} />
+                      </span>
+                      {watched.includes(artifact.url) && (
+                        <span className="pl-3 text-state-idle">Live</span>
+                      )}
+                    </DropdownMenuSubTrigger>
+                    <DropdownMenuSubContent>
+                      <ArtifactItems taskId={taskId} artifact={artifact} />
+                    </DropdownMenuSubContent>
+                  </DropdownMenuSub>
                 ))}
               </DropdownMenuContent>
             </DropdownMenu>
           )}
         </>
       }
-      onPress={() => void openLink(latest.url)}
+      menu={<ArtifactItems taskId={taskId} artifact={latest} />}
       row={row}
     />
   );

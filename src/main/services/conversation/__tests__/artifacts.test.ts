@@ -2,6 +2,7 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import type { DetachedArtifacts } from '@main/db';
 import type { StoredTask } from '@shared/types';
 
 const transcript = vi.hoisted(() => ({ file: '' }));
@@ -10,16 +11,24 @@ vi.mock('@main/services/claude', () => ({
   sessionTranscriptPath: () => transcript.file,
 }));
 
-const sessions = vi.hoisted(() => ({ paths: [] as (string | null)[] }));
+const sessions = vi.hoisted(() => ({
+  paths: [] as (string | null)[],
+  detached: {} as DetachedArtifacts,
+}));
+vi.mock('@main/services/telemetry', () => ({ telemetryService: { capture: () => {} } }));
 vi.mock('@main/db', () => ({
   databaseService: {
     getTaskSessions: () => sessions.paths.map((transcriptPath) => ({ transcriptPath })),
+    getDetachedArtifacts: () => sessions.detached,
+    setDetachedArtifacts: (_id: string, detached: DetachedArtifacts) => {
+      sessions.detached = detached;
+    },
   },
 }));
 
-import { readArtifacts, readArtifactTitle } from '../artifacts';
+import { detachArtifact, readArtifacts, readArtifactTitle } from '../artifacts';
 
-const task = { id: 't1' } as StoredTask;
+const task = { id: 't1', sessionId: 's1' } as StoredTask;
 const read = async () => (await readArtifacts(task)).map(({ url, title }) => [url.at(-1), title]);
 const at = (n: number) => `https://claude.ai/artifact/${n}`;
 const write = (...lines: object[]) =>
@@ -31,6 +40,7 @@ let dir: string;
 beforeEach(() => {
   dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dash-artifacts-'));
   transcript.file = path.join(dir, 's1.jsonl');
+  sessions.detached = {};
 });
 afterEach(() => fs.rmSync(dir, { recursive: true }));
 
@@ -86,4 +96,19 @@ it("finds an artifact's title in the task's other sessions, the latest that has 
   sessions.paths = [older!, newer!, null, path.join(dir, 'gone.jsonl')];
   expect(await readArtifactTitle(task, at(1))).toBe('Map, again');
   expect(await readArtifactTitle(task, at(2))).toBeNull();
+});
+
+it('keeps an artifact detached until its session names it again, or a new one does', async () => {
+  const detached = async (of = task) =>
+    (await readArtifacts(of)).flatMap(({ url, isDetached }) => (isDetached ? [url.at(-1)] : []));
+  write(published(1, 'Map'), published(1, 'Map'), published(2, 'Deck'));
+  await detachArtifact(task, at(1));
+  // Only a watch from an earlier session names it.
+  await detachArtifact(task, at(3));
+  expect(await detached()).toEqual(['1', '3']);
+  write(published(2, 'Deck'));
+  expect(await detached()).toEqual(['1', '3']);
+  expect(await detached({ ...task, sessionId: 's2' })).toEqual(['3']);
+  write(published(1, 'Map, again'), published(3, 'Plan'));
+  expect(await detached()).toEqual([]);
 });

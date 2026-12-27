@@ -159,6 +159,7 @@ const EVENTS = {
   conversation_opened: nothing,
   conversation_message_sent: nothing,
   conversation_running_shown: nothing,
+  conversation_artifact_detached: nothing,
   conversation_input_refused: z.strictObject({
     do: z.enum([
       'send',

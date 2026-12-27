@@ -104,6 +104,11 @@ const scopeId = (scope: LevelScope): string => (scope.scope === 'app' ? '' : sco
 const levelRow = (scope: LevelScope) =>
   and(eq(levelValues.scope, scope.scope), eq(levelValues.scopeId, scopeId(scope)));
 
+/** How often a session had named each artifact when the person detached it, by address: named once more, it is back. */
+export type DetachedArtifacts = Readonly<
+  Record<string, { sessionId: string | null; mentions: number }>
+>;
+
 /** A `sidebar_tabs` column's choices; none for null or JSON that doesn't parse. */
 function tabChoicesOf(json: string | null): TabChoices {
   try {
@@ -635,6 +640,25 @@ export class DatabaseService {
     const db = this.db();
     db.update(tasks)
       .set({ linkedItems: JSON.stringify(items), updatedAt: new Date().toISOString() })
+      .where(eq(tasks.id, id))
+      .run();
+  }
+
+  /** The artifacts taken off a task's conversation. */
+  getDetachedArtifacts(id: string): DetachedArtifacts {
+    const row = this.db()
+      .select({ json: tasks.detachedArtifacts })
+      .from(tasks)
+      .where(eq(tasks.id, id))
+      .get();
+    return row?.json ? (JSON.parse(row.json) as DetachedArtifacts) : {};
+  }
+
+  /** How its conversation looks is no change to the task, so `updatedAt` stays. */
+  setDetachedArtifacts(id: string, detached: DetachedArtifacts): void {
+    this.db()
+      .update(tasks)
+      .set({ detachedArtifacts: JSON.stringify(detached) })
       .where(eq(tasks.id, id))
       .run();
   }

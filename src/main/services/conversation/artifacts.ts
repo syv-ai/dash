@@ -2,6 +2,7 @@ import * as fs from 'fs';
 import type { Artifact } from '@shared/conversation/artifact';
 import type { StoredTask } from '@shared/types';
 import { databaseService } from '@main/db';
+import { telemetryService } from '@main/services/telemetry';
 import { isMissing, sessionTranscriptPath } from '@main/services/claude';
 import { ArtifactLines, type ArtifactWord } from './artifactLines';
 
@@ -14,8 +15,11 @@ const FILES_KEPT = 8;
 interface ReadSoFar {
   end: number;
   lines: ArtifactLines;
-  artifacts: Map<string, Artifact>;
+  artifacts: Map<string, Named>;
 }
+
+/** An artifact as a transcript names it, and how often it did. */
+type Named = Pick<Artifact, 'url' | 'title'> & { mentions: number };
 
 const nothingRead = (): ReadSoFar => ({ end: 0, lines: new ArtifactLines(), artifacts: new Map() });
 
@@ -27,10 +31,39 @@ const reading = new Map<string, Promise<ReadSoFar>>();
  * The artifacts of the conversation in a task's session, the latest first: made,
  * changed or attached in it. Its whole transcript names them, of which the page
  * reads only the end, so this reads all of it once and then what is new.
+ * With those detached, which a watch may still name.
  */
 export async function readArtifacts(task: StoredTask): Promise<Artifact[]> {
+  const named = await artifactsOf(task);
+  const detached = databaseService.getDetachedArtifacts(task.id);
+  const unnamed = Object.keys(detached).filter((url) => !named.has(url));
+  return [
+    ...[...named.values()].reverse().map(({ url, title, mentions }) => {
+      const since = detached[url];
+      const before = since?.sessionId === task.sessionId ? since.mentions : 0;
+      return { url, title, isDetached: mentions <= before };
+    }),
+    ...unnamed.map((url) => ({ url, title: '', isDetached: true })),
+  ];
+}
+
+/**
+ * Takes an artifact off the task's conversation. In Dash alone: Claude Code's own
+ * "Dismiss" does no more to the session, and is forgotten once that restarts.
+ */
+export async function detachArtifact(task: StoredTask, url: string): Promise<void> {
+  const mentions = (await artifactsOf(task)).get(url)?.mentions ?? 0;
+  databaseService.setDetachedArtifacts(task.id, {
+    ...databaseService.getDetachedArtifacts(task.id),
+    [url]: { sessionId: task.sessionId, mentions },
+  });
+  telemetryService.capture('conversation_artifact_detached');
+}
+
+/** The artifacts the task's session names; none before it has written anything. */
+async function artifactsOf(task: StoredTask): Promise<ReadonlyMap<string, Named>> {
   const file = sessionTranscriptPath(task);
-  return file ? [...(await artifactsIn(file)).values()].reverse() : [];
+  return file ? artifactsIn(file) : new Map();
 }
 
 /**
@@ -45,7 +78,7 @@ export async function readArtifactTitle(task: StoredTask, url: string): Promise<
   return null;
 }
 
-async function artifactsIn(file: string): Promise<ReadonlyMap<string, Artifact>> {
+async function artifactsIn(file: string): Promise<ReadonlyMap<string, Named>> {
   const before = Promise.allSettled([reading.get(file)]);
   const next = before.then(() => readOn(file));
   reading.set(file, next);
@@ -96,8 +129,10 @@ async function readOn(file: string): Promise<ReadSoFar> {
   }
 }
 
-function take(artifacts: Map<string, Artifact>, { url, title, isGone }: ArtifactWord): void {
-  const known = artifacts.get(url)?.title;
+function take(artifacts: Map<string, Named>, { url, title, isGone }: ArtifactWord): void {
+  const known = artifacts.get(url);
   artifacts.delete(url);
-  if (!isGone) artifacts.set(url, { url, title: title || known || '' });
+  if (isGone) return;
+  const mentions = (known?.mentions ?? 0) + 1;
+  artifacts.set(url, { url, title: title || known?.title || '', mentions });
 }

@@ -14,6 +14,7 @@ import {
   isAbortError,
   problemOf,
   request,
+  toast,
   useResource,
   useWatch,
   type Resource,
@@ -69,8 +70,21 @@ const NO_ARTIFACTS: readonly Artifact[] = [];
 export const useArtifacts = (taskId: string): readonly Artifact[] =>
   useResource(artifacts, taskId).data ?? NO_ARTIFACTS;
 
+/** Takes an artifact off the conversation, until it is published or attached there again. */
+export async function detachArtifact(taskId: string, url: string): Promise<void> {
+  try {
+    await request('conversation:detachArtifact', { taskId, url });
+    artifacts.invalidate(taskId);
+  } catch (err) {
+    toast.failure('The artifact was not detached', err);
+  }
+}
+
 /** What an artifact is called: as its conversation has it, or else another session of the task. */
-export function useArtifactTitle(taskId: string, { url, title }: Artifact): string {
+export function useArtifactTitle(
+  taskId: string,
+  { url, title }: Pick<Artifact, 'url' | 'title'>,
+): string {
   const other = useResource(artifactTitle, title ? null : { taskId, url }).data;
   return title || other || 'Artifact';
 }

@@ -425,6 +425,7 @@ describe('IPC channel set', () => {
           "conversation:artifacts",
           "conversation:copyToCome",
           "conversation:cycleMode",
+          "conversation:detachArtifact",
           "conversation:history",
           "conversation:interrupt",
           "conversation:names",

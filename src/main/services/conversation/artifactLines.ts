@@ -36,7 +36,7 @@ const PUBLISHED_AT = /"url":"(https:\/\/[^"]+)"/;
 const MARKS = ['"frame-link"', '<artifact-attached ', '"artifact_delete"', '__claude-artifacts__'];
 
 /** What a transcript line says of an artifact; an empty title where it names none. */
-export type ArtifactWord = Artifact & { isGone: boolean };
+export type ArtifactWord = Pick<Artifact, 'url' | 'title'> & { isGone: boolean };
 
 /**
  * Reads a transcript's lines in order for its artifacts. It holds the calls that

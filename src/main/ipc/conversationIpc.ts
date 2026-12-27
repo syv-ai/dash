@@ -1,6 +1,7 @@
 import { conversationContract } from '@shared/ipc/contracts';
 import {
   conversationService,
+  detachArtifact,
   liveConversations,
   readArtifacts,
   readArtifactTitle,
@@ -42,6 +43,8 @@ export function registerConversationIpc(): void {
   implement(conversationContract, {
     'conversation:read': (_event, { taskId, range }) => readConversation(knownTask(taskId), range),
     'conversation:artifacts': (_event, { taskId }) => readArtifacts(knownTask(taskId)),
+    'conversation:detachArtifact': (_event, { taskId, url }) =>
+      detachArtifact(knownTask(taskId), url),
     'conversation:artifactTitle': (_event, { taskId, url }) =>
       readArtifactTitle(knownTask(taskId), url),
     'conversation:copyToCome': (_event, { taskId }) => owedCopy(taskId),

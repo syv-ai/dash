@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { toRows, type ConversationEntry } from '@shared/conversation/transcript';
 import type { LiveAgent, LiveScript, LiveBlockUpdate } from '@shared/conversation/live';
@@ -175,8 +175,8 @@ it('lists the scripts that run and the artifacts, and opens the output of the on
   vi.spyOn(Date, 'now').mockReturnValue(65_000);
   const showRunning = vi.fn(async () => ({ success: true, data: undefined }));
   const made = [
-    { url: 'https://claude.ai/artifact/1', title: 'A map' },
-    { url: 'https://claude.ai/artifact/2', title: 'A deck' },
+    { url: 'https://claude.ai/artifact/1', title: 'A map', isDetached: false },
+    { url: 'https://claude.ai/artifact/2', title: 'A deck', isDetached: false },
   ];
   Object.assign(window, {
     electronAPI: withChannels({
@@ -247,4 +247,37 @@ it('names a watched artifact its conversation says nothing of by what another se
     }),
   );
   await screen.findByRole('button', { name: 'How it works Live' });
+});
+
+it('detaches an artifact from its menu, though a watch on it goes on', async () => {
+  const url = 'https://claude.ai/artifact/8';
+  let isDetached = false;
+  const detach = vi.fn(async () => {
+    isDetached = true;
+    return { success: true, data: undefined };
+  });
+  Object.assign(window, {
+    electronAPI: withChannels({
+      'conversation:artifacts': async () => ({
+        success: true,
+        data: [{ url, title: 'A plan', isDetached }],
+      }),
+      'conversation:detachArtifact': detach,
+    }),
+  });
+  render(<SessionStrip taskId="t3" onLeave={onLeave} />);
+  act(() =>
+    takeLive('t3', {
+      blocks: [],
+      agents: [],
+      scripts: [{ id: 'w', description: 'live', command: '', startedAt: null, watches: url }],
+    }),
+  );
+  const row = await screen.findByRole('button', { name: 'A plan Live' });
+  fireEvent.keyDown(row, { key: 'ArrowDown' });
+  expect(screen.queryByRole('menu')).toBeNull();
+  fireEvent.keyDown(row, { key: 'Enter' });
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Detach from conversation' }));
+  await waitFor(() => expect(screen.queryByRole('listitem')).toBeNull());
+  expect(detach).toHaveBeenCalledWith({ taskId: 't3', url });
 });
