@@ -257,11 +257,13 @@ const presser =
     await send('Input.dispatchKeyEvent', { type: 'keyUp', ...stroke });
   };
 
-/** How far each part of the pane stands out past the column of the messages' text, by its name. */
+/** How far each part of the pane stands out past the messages' text, and what stands under them past their times too, by its name. */
 const overhang = () => {
   const text = document
     .querySelector('[aria-label=Conversation] [data-row=claude] .type-prose')
     .getBoundingClientRect();
+  const time = document.querySelector('[aria-label=Conversation] [data-row=claude] time');
+  const withTimes = Math.max(text.right, time.getBoundingClientRect().right);
   const parts = {
     box: 'textarea[aria-label="Message to Claude"]',
     panel: '[aria-label="Claude Code asks"]',
@@ -272,12 +274,13 @@ const overhang = () => {
       const found = document.querySelector(selector);
       const el = name === 'box' ? found?.closest('.border') : found;
       const { left, right } = el?.getBoundingClientRect() ?? {};
-      return el ? [[name, [Math.round(text.left - left), Math.round(right - text.right)]]] : [];
+      const end = name === 'printed' ? text.right : withTimes;
+      return el ? [[name, [Math.round(text.left - left), Math.round(right - end)]]] : [];
     }),
   );
 };
 
-/** What stands under the conversation lines up with its text, whatever the pane's width. */
+/** What stands under the conversation lines up with its text and times, whatever the pane's width. */
 async function widthChecks({ send, inPage, check }, what) {
   for (const width of [1800, 1280, 900]) {
     const metrics = { width, height: 900, deviceScaleFactor: 1, mobile: false };
@@ -285,7 +288,10 @@ async function widthChecks({ send, inPage, check }, what) {
     await inPage(() => new Promise((resolve) => setTimeout(resolve, 700)));
     const out = await inPage(overhang);
     const isInLine = what in out && Object.values(out).every((sides) => sides.every((px) => !px));
-    check(isInLine, `at ${width} px the ${what} is as wide as the text (${JSON.stringify(out)})`);
+    check(
+      isInLine,
+      `at ${width} px the ${what} is as wide as the text with its times (${JSON.stringify(out)})`,
+    );
   }
   await send('Emulation.clearDeviceMetricsOverride');
 }

@@ -159,16 +159,15 @@ const KEYS = [
 
 function KeyHelp() {
   return (
-    <div
-      aria-hidden
-      className="conversation-wide type-caption mr-auto flex items-center gap-3 self-center"
-    >
-      {KEYS.map(({ keys, does }) => (
-        <span key={does} className="flex items-center gap-1.5">
-          <Keys keys={keys} />
-          {does}
-        </span>
-      ))}
+    <div aria-hidden className="conversation-wide mr-auto self-center">
+      <div className="type-caption flex items-center gap-3">
+        {KEYS.map(({ keys, does }) => (
+          <span key={does} className="flex items-center gap-1.5">
+            <Keys keys={keys} />
+            {does}
+          </span>
+        ))}
+      </div>
     </div>
   );
 }
