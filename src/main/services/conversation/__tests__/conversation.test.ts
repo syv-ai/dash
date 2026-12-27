@@ -8,6 +8,7 @@ import type { StoredTask } from '@shared/types';
 const session = vi.hoisted(() => ({
   file: null as string | null,
   folders: [] as string[],
+  hasConversation: () => false,
   noted: new Set<(taskId: string) => void>(),
 }));
 vi.mock('@main/services/claude', async (original) => ({
@@ -16,7 +17,7 @@ vi.mock('@main/services/claude', async (original) => ({
   taskTranscriptFolders: () => session.folders,
 }));
 vi.mock('@main/services/session', () => ({
-  hasConversation: () => false,
+  hasConversation: () => session.hasConversation(),
   onTaskSessionNoted: (listener: (taskId: string) => void) => {
     session.noted.add(listener);
     return () => session.noted.delete(listener);
@@ -45,6 +46,14 @@ it('is null before the session has written any', async () => {
   expect(await read()).toBeNull();
   session.file = null;
   expect(await read()).toBeNull();
+});
+
+it("says in session's words that the account's folder can't be read, not that nothing was said", async () => {
+  const unreadable = vi.spyOn(session, 'hasConversation').mockImplementation(() => {
+    throw new Error("can't read the folder");
+  });
+  await expect(read()).rejects.toThrow(/can't read the folder/);
+  unreadable.mockRestore();
 });
 
 it('reads what was written since, a half-written line only once it is whole', async () => {

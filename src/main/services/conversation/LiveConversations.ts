@@ -68,7 +68,7 @@ export class LiveConversations {
     for (const follower of this.followers.get(taskId) ?? []) follower(update);
   }
 
-  /** Take in what the mod posted (HookPorts.takeLive). */
+  /** Take in what the mod posted (`livePosts`). */
   take(
     taskId: string,
     { recorded, commands, ...update }: LivePost,

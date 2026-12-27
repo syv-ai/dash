@@ -33,8 +33,11 @@ const SERVICE_TIERS = [
   ['review', 'claude'],
   ['memory'],
   ['editor', 'session'],
-  ['worktree', 'usage', 'health', 'conversation', 'claude/update'],
+  ['worktree', 'usage', 'health', 'claude/update'],
   ['tasks'],
+  // Sessions shown as conversations: a plugin, which no service may know of.
+  // What a lower one asks of it is a port main.ts connects.
+  ['conversation'],
 ];
 
 const S = 'src/main/services/';

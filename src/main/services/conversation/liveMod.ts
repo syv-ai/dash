@@ -2,10 +2,13 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { app } from 'electron';
 import { caught, caughtAs } from '@shared/caught';
-import { isClaudeVersionAtLeast } from './claudeCli';
-import type { ClaudeHome } from './claudePaths';
-import { readOrganizationPolicies, record } from './claudeSettingsSources';
-import { getHookPortFilePath } from './HookServer';
+import {
+  getHookPortFilePath,
+  isClaudeVersionAtLeast,
+  readOrganizationPolicies,
+  record,
+  type ClaudeHome,
+} from '@main/services/claude';
 import { liveModToken } from './liveModToken';
 
 /**

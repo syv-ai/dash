@@ -159,7 +159,7 @@ import { contextUsageService } from '@main/services/claude';
 const PORTS = {
   sessionAccess: () => null,
   taskListChanged: () => {},
-  runInConversation: async () => {},
+  conversation: { prepare: async () => {}, env: () => ({}), run: async () => {} },
 };
 const loadPty = () =>
   ({ spawn: (...a: unknown[]) => ptySpawn(...(a as [never, never, never])) }) as never;
@@ -437,15 +437,15 @@ describe("a conversation's client", () => {
 
   it('has /rc typed among its own input, once, and awaits a link only when it was taken', async () => {
     db.generation = -1;
-    const runInConversation = vi.fn(async () => {});
-    service.connect({ ...PORTS, runInConversation });
+    const run = vi.fn(async () => {});
+    service.connect({ ...PORTS, conversation: { ...PORTS.conversation, run } });
     const expectLink = vi.spyOn(remoteControlService, 'expectLink').mockReturnValue();
     await service.attachBridge('t1', bridge());
-    runInConversation.mockRejectedValueOnce(new Error('Answer what Claude asks first.'));
+    run.mockRejectedValueOnce(new Error('Answer what Claude asks first.'));
     await expect(service.enableRemoteControl('t1')).rejects.toThrow(/Answer/);
     expect(expectLink).not.toHaveBeenCalled();
     await Promise.all([service.enableRemoteControl('t1'), service.enableRemoteControl('t1')]);
-    expect(runInConversation.mock.calls).toEqual([
+    expect(run.mock.calls).toEqual([
       ['t1', '/rc'],
       ['t1', '/rc'],
     ]);

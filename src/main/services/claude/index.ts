@@ -22,8 +22,7 @@ export {
 } from './claudeEnv';
 export { readAccountSignIn } from './accountSignIn';
 export { accountsService } from './AccountsService';
-export { DEFAULT_HOME, isWorkspaceTrusted, mainRepoRoot } from './claudePaths';
-export type { ClaudeHome } from './claudePaths';
+export { ClaudeHome, DEFAULT_HOME, isWorkspaceTrusted, mainRepoRoot } from './claudePaths';
 export { appHome, claudeHomes, homeAt, homeOf, homeOfProject, jobOf, keyOf, refOf } from './homes';
 export type { ClaudeJob } from './homes';
 export {
@@ -52,15 +51,17 @@ export {
   sessionAttribution,
   setCommitAttributionValue,
 } from './commitAttribution';
+export { readOrganizationPolicies, record } from './claudeSettingsSources';
 export { claudeAccount } from './claudeAccount';
 export type { ClaudeAccount } from './claudeAccount';
 export { claudeBillingService } from './ClaudeBillingService';
 export { contextUsageService } from './ContextUsageService';
 export type { WaitKind } from './hookPayload';
-export { hookEvents, hookServer } from './HookServer';
+export { getHookPortFilePath, hookEvents, hookServer } from './HookServer';
 export type { HookEventMap } from './HookServer';
-export type { HookElicitation, HookToolCall } from './hookPorts';
-export { liveModEnv, prepareLiveMod } from './liveMod';
+/** @internal Test seam: the conversation's tests connect the hook server to nothing but themselves. */
+export { noopHookPorts } from './hookPorts';
+export type { HookElicitation, HookToolCall, ModPosts } from './hookPorts';
 export { removeLegacyFolderHooks } from './legacyFolderHooks';
 export { readPromptHistory } from './promptHistory';
 export { readRemoteControlDefault } from './remoteControlDefault';

@@ -18,8 +18,6 @@ import {
   buildSessionEnv,
   getDefaultEffort,
   isWorkspaceTrusted,
-  liveModEnv,
-  prepareLiveMod,
   removeLegacyFolderHooks,
   preGrantsProjectMcp,
   setCommitAttributionValue,
@@ -112,15 +110,28 @@ export interface TaskSessionPorts {
   sessionAccess(task: { id: string; dashAccess: boolean }): SessionAccess | null;
   /** Tells the task list a task's view changed (taskEvents). */
   taskListChanged(projectId: string): void;
-  /** Runs a command of Claude Code's in the task's conversation, among the person's own input to it. */
-  runInConversation(taskId: string, command: string): Promise<void>;
+  conversation: ConversationPort;
+}
+
+/** What a session shown as a conversation needs of the view that shows it. */
+interface ConversationPort {
+  /** Before a session of `home` starts: what `env` needs to know. Never rejects. */
+  prepare(home: ClaudeHome): Promise<void>;
+  /** What such a session's env gets, over the env it has. */
+  env(
+    home: ClaudeHome,
+    taskId: string,
+    sessionEnv: Readonly<Record<string, string>>,
+  ): Record<string, string>;
+  /** Runs a command of Claude Code's in the task's session, among the person's own input to it. */
+  run(taskId: string, command: string): Promise<void>;
 }
 
 /** Until main.ts connects: sessions start without Dash access. */
 const NO_PORTS: TaskSessionPorts = {
   sessionAccess: () => null,
   taskListChanged: () => {},
-  runInConversation: async () => {},
+  conversation: { prepare: async () => {}, env: () => ({}), run: async () => {} },
 };
 
 /**
@@ -578,7 +589,7 @@ export class TaskSessionService {
         // Dash's own last: a task's env never replaces its dashctl access or its tag.
         env: {
           ...sessionEnv,
-          ...(asConversation ? liveModEnv(task.home, task.id, sessionEnv) : {}),
+          ...(asConversation ? this.ports.conversation.env(task.home, task.id, sessionEnv) : {}),
           ...dash?.env,
           [TASK_TAG]: taskTag(app.getPath('userData'), task.id),
         },
@@ -704,7 +715,7 @@ export class TaskSessionService {
     // Before any respawn or dispatch: the job reads it on each. Not without
     // every env value: a live job keeps the file it has, which holds them.
     let settings: { path: string; generation: number } | { error: unknown } | null = null;
-    if (this.isConversation(opts.id)) await prepareLiveMod(opts.home);
+    if (this.isConversation(opts.id)) await this.ports.conversation.prepare(opts.home);
     if (opts.unreadableEnv.length === 0) {
       try {
         settings = this.writeSettingsFor(opts);
@@ -1737,7 +1748,7 @@ export class TaskSessionService {
 
   /** A conversation types it among the person's own input, checked against the screen as that is. */
   private async typeRc(taskId: string): Promise<void> {
-    if (this.ptys.isKind(taskId, 'bridge')) return this.ports.runInConversation(taskId, '/rc');
+    if (this.ptys.isKind(taskId, 'bridge')) return this.ports.conversation.run(taskId, '/rc');
     refuseWhileAsking(taskId);
     void this.typeAndSubmit(taskId, '/rc');
   }

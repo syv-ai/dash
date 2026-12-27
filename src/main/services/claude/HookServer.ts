@@ -36,12 +36,10 @@ import {
 import { answersReported, interruptsReported, type DashHookEndpoint } from './hookEndpoints';
 import type { ClaudeHome } from './claudePaths';
 import { homeOf } from './homes';
-import { isLiveModToken } from './liveModToken';
 import { checkShape } from '@main/claudeContract/check';
 import { claudeVersionFor, noteTaskClaudeVersion } from '@main/claudeContract/claudeVersions';
 import { reportFindings } from '@main/claudeContract/driftReporter';
 import { checkHookPayload, type NotificationType } from '@main/claudeContract/hookSchemas';
-import { livePostSchema } from '@main/claudeContract/modSchemas';
 import { statusLineSchema } from '@main/claudeContract/statusLineSchema';
 import { databaseService } from '@main/db';
 import type { UsageLimitHit } from '@shared/rateLimits';
@@ -647,21 +645,20 @@ class HookServerImpl {
    */
   private handleLive(req: http.IncomingMessage, res: http.ServerResponse, ptyId: string): void {
     const token = /^Bearer (.+)$/.exec(req.headers.authorization ?? '')?.[1] ?? '';
-    if (!this.ports.isHookTarget(ptyId) || !isLiveModToken(ptyId, token)) {
+    if (!this.ports.isHookTarget(ptyId) || !this.ports.mod.isFrom(ptyId, token)) {
       res.writeHead(401, { Connection: 'close' });
       res.end(() => req.destroy());
       return;
     }
     this.readJsonBody(req, res, MAX_HOOK_BODY_BYTES, (payload) => {
-      const post = livePostSchema.safeParse(payload);
-      if (!post.success) {
-        reportFindings('mod', checkShape(livePostSchema, payload), claudeVersionFor(ptyId));
+      const answer = this.ports.mod.take(ptyId, payload);
+      if (!answer) {
         res.writeHead(400);
         res.end();
         return;
       }
       res.writeHead(200, { 'Content-Type': 'application/json' });
-      res.end(JSON.stringify(this.ports.takeLive(ptyId, post.data)));
+      res.end(JSON.stringify(answer));
     });
   }
 

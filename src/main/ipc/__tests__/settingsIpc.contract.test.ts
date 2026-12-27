@@ -9,6 +9,7 @@ const m = vi.hoisted(() => ({
   setStopSessionsOnQuit: vi.fn(),
   setAppIsDark: vi.fn(),
   setConversations: vi.fn(),
+  reopenConversations: vi.fn(),
   setClaudeEnvVars: vi.fn(),
   setSyncShellEnv: vi.fn(),
   setDefaultEffort: vi.fn(),
@@ -49,9 +50,6 @@ vi.mock('@main/services/claude', () => ({
   setSyncShellEnv: m.setSyncShellEnv,
   setDefaultEffort: m.setDefaultEffort,
 }));
-vi.mock('@main/services/conversation', () => ({
-  conversationService: { reopenAll: () => {} },
-}));
 vi.mock('@main/services/health', () => ({
   systemHealthService: { configure: m.healthConfigure },
 }));
@@ -77,6 +75,7 @@ const services = () => [
   m.setStopSessionsOnQuit,
   m.setAppIsDark,
   m.setConversations,
+  m.reopenConversations,
   m.setClaudeEnvVars,
   m.setSyncShellEnv,
   m.setDefaultEffort,
@@ -96,6 +95,7 @@ beforeAll(() => {
       setOrchestratorEnabled: async (enabled) => m.setOrchestratorEnabled(enabled),
     },
     links: { setSettings: m.setLinkSettings },
+    conversations: { reopenAll: m.reopenConversations },
   });
   onCalls = [...vi.mocked(ipcMain.on).mock.calls];
 });
@@ -145,6 +145,13 @@ describe('settings:push', () => {
     await settle();
     expect(m.setSyncShellEnv).toHaveBeenCalledExactlyOnceWith(true);
     expect(m.setAppIsDark).not.toHaveBeenCalled();
+  });
+
+  it('conversations shown again are attached again, not ones turned off', () => {
+    push({ showConversation: false });
+    expect(m.reopenConversations).not.toHaveBeenCalled();
+    push({ showConversation: true });
+    expect(m.reopenConversations).toHaveBeenCalledOnce();
   });
 
   it('links reach the opener as sent, for its own sanitiser to judge each entry', () => {

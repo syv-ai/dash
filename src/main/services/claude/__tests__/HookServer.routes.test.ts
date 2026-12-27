@@ -33,7 +33,7 @@ function recordingPorts(): HookPorts {
   return {
     ...record('', { setTaskInbox: base.setTaskInbox, noteToolEnd: base.noteToolEnd }),
     noteHookSession: base.noteHookSession,
-    takeLive: base.takeLive,
+    mod: base.mod,
     isHookTarget: (id) => live(id),
     activity: record('activity', base.activity),
     usage: record('usage', base.usage),

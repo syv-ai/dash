@@ -154,6 +154,7 @@ async function registerMain() {
       setSettings: () => {},
     },
     menu: { setAppMenu: () => {} },
+    conversations: { reopenAll: () => {} },
   });
 }
 

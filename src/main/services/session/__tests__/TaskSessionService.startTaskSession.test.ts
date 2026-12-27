@@ -161,7 +161,7 @@ import { ExtraArgsError } from '../supervisorSession';
 const listChanges: string[] = [];
 const PORTS: TaskSessionPorts = {
   taskListChanged: (projectId) => void listChanges.push(projectId),
-  runInConversation: async () => {},
+  conversation: { prepare: async () => {}, env: () => ({}), run: async () => {} },
   sessionAccess: (task) =>
     task.dashAccess
       ? {

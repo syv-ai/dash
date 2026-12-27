@@ -1,3 +1,5 @@
 export { readConversation, watchConversation } from './conversation';
 export { conversationService } from './ConversationService';
 export { liveConversations } from './LiveConversations';
+export { liveModEnv, prepareLiveMod } from './liveMod';
+export { livePosts } from './livePosts';

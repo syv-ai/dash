@@ -12,20 +12,23 @@ vi.mock('electron', () => ({
   },
 }));
 
-import { hookServer } from '../HookServer';
-import { noopHookPorts } from '../hookPorts';
+import { hookServer, noopHookPorts } from '@main/services/claude';
+import { liveConversations } from '../LiveConversations';
 import { liveModToken } from '../liveModToken';
+import { livePosts } from '../livePosts';
 
 /* What the mod posts, over the real HTTP path. */
 
-const takeLive = vi.fn(() => ({ isTaken: true, isWatched: true }));
+const takeLive = vi
+  .spyOn(liveConversations, 'take')
+  .mockReturnValue({ isTaken: true, isWatched: true });
 const noteHookSession = vi.fn();
 let port = 0;
 beforeAll(async () => {
   h.userData = fs.mkdtempSync(path.join(os.tmpdir(), 'dash-hook-live-'));
   hookServer.connect({
     ...noopHookPorts(),
-    takeLive,
+    mod: livePosts,
     noteHookSession,
     isHookTarget: (id) => id !== 'gone',
   });

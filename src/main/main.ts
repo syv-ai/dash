@@ -17,7 +17,6 @@ import {
   folderTranscripts,
   hookEvents,
   hookServer,
-  prepareLiveMod,
   tokenStatsService,
 } from '@main/services/claude';
 import {
@@ -36,7 +35,12 @@ import {
   trackActivity,
 } from '@main/services/session';
 import type { TaskSessionPorts } from '@main/services/session';
-import { conversationService, liveConversations } from '@main/services/conversation';
+import {
+  conversationService,
+  liveModEnv,
+  livePosts,
+  prepareLiveMod,
+} from '@main/services/conversation';
 import {
   limitNotice,
   limitReadingsService,
@@ -133,7 +137,7 @@ const booted = app.whenReady().then(async () => {
     setTaskInbox,
     noteHookSession,
     noteToolEnd: appLinkCreatedPrs,
-    takeLive: (taskId, post) => liveConversations.take(taskId, post),
+    mod: livePosts,
     isHookTarget: (id) => taskSessionService.isHookTarget(id),
     usage: {
       noteLimits: (taskId, sessionId, limits, apiMs) =>
@@ -160,7 +164,11 @@ const booted = app.whenReady().then(async () => {
   taskSessionService.connect({
     sessionAccess: (task) => controlAccess?.sessionAccess(task) ?? null,
     taskListChanged: (projectId) => taskEvents.emitChanged(projectId),
-    runInConversation: (taskId, command) => conversationService.runCommand(taskId, command),
+    conversation: {
+      prepare: prepareLiveMod,
+      env: liveModEnv,
+      run: (taskId, command) => conversationService.runCommand(taskId, command),
+    },
   });
   onTaskSessionMoved((projectId) => taskEvents.emitChanged(projectId));
 
@@ -205,6 +213,7 @@ const booted = app.whenReady().then(async () => {
     },
     links: await links,
     menu: { setAppMenu },
+    conversations: conversationService,
   });
 
   // Watch every project's Claude memory for the project rows' "new memories" badge.

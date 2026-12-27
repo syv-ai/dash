@@ -64,12 +64,17 @@ import {
   accountsService,
   homeAt,
   homeOf,
+  sessionTranscriptPath,
   tokenStatsService,
 } from '@main/services/claude';
 import { readLevel } from '@main/services/levels';
-import { readConversation } from '@main/services/conversation';
 import { memoryWatcher } from '@main/services/memory';
-import { startHomeOf, supervisorService, taskSessionService } from '@main/services/session';
+import {
+  hasConversation,
+  startHomeOf,
+  supervisorService,
+  taskSessionService,
+} from '@main/services/session';
 import { telemetryService } from '@main/services/telemetry';
 import { chooseAccount, placedAccount, removeAccount } from '../accountChoice';
 import { adoptSession, createTask, deleteTask, updateTask } from '../taskLifecycle';
@@ -343,8 +348,7 @@ describe("a conversation in an account's folder that can't be read", () => {
         const words = /can't read the folder of the account Work .*conversation is safe there/;
         await expect(chooseAccount(at(task.id), 'default')).rejects.toThrow(words);
         await expect(taskSessionService.restartAndStart(task.id)).rejects.toThrow(words);
-        const read = readConversation(db.getTask(task.id)!, { at: 'newest' });
-        await expect(read).rejects.toThrow(words);
+        expect(() => hasConversation(db.getTask(task.id)!)).toThrow(words);
         expect(startHomeOf(task.id).id).toBe(work.id);
       } finally {
         await show();
@@ -858,16 +862,14 @@ it('keeps an adopted session in the account it was started in', async () => {
   expect(homeAt({ scope: 'task', id: task.id }).id).toBe('default');
 });
 
-it("reads a task's conversation in the account its session is in", async () => {
+it("finds a task's conversation in the account its session is in", async () => {
   const task = await running('a', { account: work.id });
-  const file = path.join(say(task.id), `${db.getTask(task.id)!.sessionId}.jsonl`);
-  const line = { uuid: 'u1', parentUuid: null, type: 'user', message: { content: 'hello' } };
-  fs.writeFileSync(file, `${JSON.stringify(line)}\n`);
+  const { sessionId } = db.getTask(task.id)!;
+  const file = path.join(say(task.id), `${sessionId}.jsonl`);
   expect(file.startsWith(work.dir)).toBe(true);
   // What a level says since moves no conversation.
   db.setLevelValue('account', { scope: 'task', id: task.id }, 'default');
-  const page = await readConversation(db.getTask(task.id)!, { at: 'newest' });
-  expect(page?.entries.map(({ id }) => id)).toEqual(['u1']);
+  expect(sessionTranscriptPath(db.getTask(task.id)!)).toBe(file);
 });
 
 it('tells the task list which account a start has put a task on', async () => {
@@ -876,7 +878,7 @@ it('tells the task list which account a start has put a task on', async () => {
   taskSessionService.connect({
     sessionAccess: () => null,
     taskListChanged: heard,
-    runInConversation: async () => {},
+    conversation: { prepare: async () => {}, env: () => ({}), run: async () => {} },
   });
   await taskSessionService.start(task.id);
   expect(heard).toHaveBeenCalledWith(projectId);

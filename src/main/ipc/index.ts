@@ -4,7 +4,7 @@ import { registerNames, telemetryService } from '@main/services/telemetry';
 import { instrumentIpcHandlers } from './instrumentIpc';
 import { reportKeys } from './reportKey';
 import { registerAppIpc } from './appIpc';
-import type { ControlPort, LinksPort, MenuPort } from './ports';
+import type { ControlPort, ConversationsPort, LinksPort, MenuPort } from './ports';
 import { registerProjectIpc } from './projectIpc';
 import { registerScaffoldIpc } from './scaffoldIpc';
 import { registerSettingsIpc } from './settingsIpc';
@@ -46,6 +46,7 @@ export function registerAllIpc(ports: {
   control: ControlPort;
   links: LinksPort;
   menu: MenuPort;
+  conversations: ConversationsPort;
 }): void {
   registerNames('channel', reportKeys(Object.keys(contract)));
   // First, so every handler below reports its failures (docs/telemetry.md).

@@ -5,9 +5,12 @@ import * as path from 'path';
 
 const h = vi.hoisted(() => ({ userData: '', isNewEnough: true }));
 vi.mock('electron', () => ({ app: { getPath: () => h.userData } }));
-vi.mock('../claudeCli', () => ({ isClaudeVersionAtLeast: () => h.isNewEnough }));
+vi.mock('@main/services/claude', async (original) => ({
+  ...(await original<object>()),
+  isClaudeVersionAtLeast: () => h.isNewEnough,
+}));
 
-import { ClaudeHome, DEFAULT_HOME } from '../claudePaths';
+import { ClaudeHome, DEFAULT_HOME } from '@main/services/claude';
 import { liveModEnv, prepareLiveMod } from '../liveMod';
 import { isLiveModToken } from '../liveModToken';
 
