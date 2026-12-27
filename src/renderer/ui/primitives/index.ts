@@ -136,5 +136,6 @@ export {
   TraceDetail,
   TraceIcon,
   TraceLine,
+  TraceText,
   TraceTitle,
 } from './trace';

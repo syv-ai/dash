@@ -2,7 +2,7 @@ import { Shapes, Terminal } from 'lucide-react';
 import type { Artifact } from '@shared/conversation/artifact';
 import type { LiveAgent, LiveScript } from '@shared/conversation/live';
 import { runningTime } from '@shared/time';
-import { openLink, useNow, useResource } from '@renderer/platform';
+import { openLink, useNow } from '@renderer/platform';
 import { StatusDot } from '@renderer/ui/components';
 import {
   Button,
@@ -23,7 +23,7 @@ import {
 import { formatTokens, plural } from '@renderer/lib';
 import { showScript } from './dockStore';
 import { liveOf, useLive } from './liveStore';
-import { artifacts } from './store';
+import { titleOf, useArtifacts } from './store';
 
 const TICK_MS = 1000;
 
@@ -33,8 +33,10 @@ const TICK_MS = 1000;
  */
 export function SessionStrip({ taskId }: { taskId: string }) {
   const agents = useLive((s) => liveOf(s, taskId).agents);
-  const scripts = useLive((s) => liveOf(s, taskId).scripts);
-  const made = useResource(artifacts, taskId).data ?? NO_ARTIFACTS;
+  const tasks = useLive((s) => liveOf(s, taskId).scripts);
+  const scripts = tasks.filter(({ watches }) => watches === null);
+  const watched = tasks.flatMap(({ watches }) => watches ?? []);
+  const made = withWatched(useArtifacts(taskId), watched);
   const isEmpty = agents.length + scripts.length + made.length === 0;
   return (
     <EasedHeight>
@@ -55,7 +57,7 @@ export function SessionStrip({ taskId }: { taskId: string }) {
                 ))}
               </ul>
             )}
-            <Artifacts made={made} />
+            <Artifacts made={made} watched={watched} />
           </div>
         </Fade>
       )}
@@ -63,7 +65,16 @@ export function SessionStrip({ taskId }: { taskId: string }) {
   );
 }
 
-const NO_ARTIFACTS: readonly Artifact[] = [];
+/** With an artifact that is watched, though the conversation doesn't tell of it: a resumed session's, before its first turn. */
+const withWatched = (
+  made: readonly Artifact[],
+  watched: readonly string[],
+): readonly Artifact[] => [
+  ...made,
+  ...watched
+    .filter((url) => !made.some((artifact) => artifact.url === url))
+    .map((url) => ({ url, title: '' })),
+];
 
 /** A script by what it is for, or by its command; pressed, it shows its output. */
 function Script({ taskId, script }: { taskId: string; script: LiveScript }) {
@@ -84,8 +95,14 @@ function Script({ taskId, script }: { taskId: string; script: LiveScript }) {
   );
 }
 
-/** The artifact last made or changed, by its title, and the others in a menu: they stay as long as the conversation. */
-function Artifacts({ made: [latest, ...others] }: { made: readonly Artifact[] }) {
+/** The artifact last made or changed, by its title, and the others in a menu: they stay as long as the conversation. One that is kept in step with the session says so. */
+function Artifacts({
+  made: [latest, ...others],
+  watched,
+}: {
+  made: readonly Artifact[];
+  watched: readonly string[];
+}) {
   if (!latest) return null;
   return (
     <TraceLine>
@@ -95,8 +112,9 @@ function Artifacts({ made: [latest, ...others] }: { made: readonly Artifact[] })
       <TraceDescription>
         <TextLink href={latest.url}>{titleOf(latest)}</TextLink>
       </TraceDescription>
-      {others.length > 0 && (
-        <TraceDetail>
+      <TraceDetail>
+        {watched.includes(latest.url) && 'Live'}
+        {others.length > 0 && (
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button variant="bare" aria-label={`${plural(others.length, 'more artifact')}`}>
@@ -107,17 +125,16 @@ function Artifacts({ made: [latest, ...others] }: { made: readonly Artifact[] })
               {others.map((artifact) => (
                 <DropdownMenuItem key={artifact.url} onSelect={() => void openLink(artifact.url)}>
                   {titleOf(artifact)}
+                  {watched.includes(artifact.url) && ' · Live'}
                 </DropdownMenuItem>
               ))}
             </DropdownMenuContent>
           </DropdownMenu>
-        </TraceDetail>
-      )}
+        )}
+      </TraceDetail>
     </TraceLine>
   );
 }
-
-const titleOf = ({ title }: Artifact) => title || 'Artifact';
 
 const STATE_WORDS: Record<LiveAgent['status'], string | null> = {
   pending: 'Starting',

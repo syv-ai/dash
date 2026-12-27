@@ -122,7 +122,7 @@ export function ConversationPane({ taskId, cwd }: { taskId: string; cwd: string 
         </MessageScroller>
       </FolderContext>
       <div ref={dock} className="scrollbar-thin-beside shrink-0">
-        <div className="conversation-column">
+        <div className="conversation-column conversation-foot">
           <Dock taskId={taskId} cwd={cwd} />
           <SessionStrip taskId={taskId} />
         </div>

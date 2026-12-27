@@ -15,5 +15,5 @@ export {
 export { livePostSchema } from './modSchemas';
 export { isDrawn, isPassing, parseScreen } from './parseScreen';
 export { contextReport, isContextReport } from './readers/contextReport';
-export { scriptIn, viewIn } from './readers/scripts';
+export { viewIn } from './readers/scripts';
 export type { Compose, Frame, Screen } from './types';

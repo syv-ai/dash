@@ -509,13 +509,22 @@
     margin-top: 0.6em;
   }
 }
+/* A table stands off the text around it, which its own lines crowd. */
+@utility markdown-table {
+  .markdown-flow > &:not(:first-child) {
+    margin-top: 1.4em;
+  }
+  .markdown-flow > &:not(:last-child) {
+    margin-bottom: 1.4em;
+  }
+}
 /* A task's checkbox stands where the list's marker would. */
 @utility markdown-task {
   list-style: none;
   margin-left: -1.6em;
 }
-/* A conversation's one measure, for its rows and for all that stands under them
-   (the message box, what Claude Code asks, the subagents): a column of text at
+/* A conversation's one measure, for its rows and, up to the edge of their times,
+   for all that stands under them (`conversation-foot`: the message box, what Claude Code asks, the subagents): a column of text at
    most 656px wide in the middle, and the messages' times hung in the margin at
    its right, which takes from the left one where the pane has no room for both.
    A pane narrower still (the editor open beside it) has no such margin, and a
@@ -531,6 +540,16 @@
   @container conversation (width < 480px) {
     padding-inline: 16px;
   }
+}
+/* What a narrow pane has no room for. */
+@utility conversation-wide {
+  @container conversation (width < 480px) {
+    display: none;
+  }
+}
+/* What stands under the rows is as wide as they are with their times. */
+@utility conversation-foot {
+  padding-right: 16px;
 }
 /* What takes the message box's place, at most this much of the pane: two thirds,
    and more of a low one, where what Claude asks comes before what was said. */

@@ -1,23 +1,14 @@
 import type { Panel, ShownScript } from '@shared/conversation/panel';
 import { optionsOf, wordsOf, type OptionItem } from '@shared/conversation/panelItems';
 
-/** A running task in the list of `/tasks`. A command that takes more than the line has lost its end, state and all. */
-const RUNNING = /^running: (.*?)(, running)?$/;
+/** The watch that keeps an artifact's page and the session in step. */
+const WATCH = /^live updates for artifact (https:\/\/\S+)/;
 
-const onOneLine = (command: string) => command.trim().split(/\s+/).join(' ');
+/** The artifact that a task in the background only watches, by its address; null for any other task. */
+export const watchedArtifact = (description: string): string | null =>
+  WATCH.exec(description)?.[1] ?? null;
 
-/** The option of `/tasks`' list that opens the script running `command`; null where none is surely it. */
-export function scriptIn(panel: Panel, command: string): OptionItem | null {
-  const wanted = onOneLine(command);
-  if (!wanted) return null;
-  const runs = (item: OptionItem) => {
-    const [, said = '', isWhole] = RUNNING.exec(item.label) ?? [];
-    return said !== '' && (isWhole ? said === wanted : wanted.startsWith(said.replace(/…$/, '')));
-  };
-  return optionsOf(panel).find(runs) ?? null;
-}
-
-/** What picking a script in the list asks next: to look at it, or to stop it. */
+/** What picking a task in the list asks next: to look at it, or to stop it. */
 export const viewIn = (panel: Panel): OptionItem | null =>
   optionsOf(panel).find(({ label }) => label === 'View') ?? null;
 

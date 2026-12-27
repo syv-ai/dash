@@ -56,6 +56,26 @@ export function TraceDescription({ id, children }: { id?: string; children: Reac
   );
 }
 
+/** Words in what a step holds, as large as its line; `isQuiet` for what is said of it. */
+export function TraceText({
+  isQuiet = false,
+  children,
+}: {
+  isQuiet?: boolean;
+  children: React.ReactNode;
+}) {
+  return (
+    <span
+      className={cn(
+        'block text-base whitespace-pre-wrap wrap-anywhere',
+        isQuiet ? 'text-ink-3' : 'text-ink',
+      )}
+    >
+      {children}
+    </span>
+  );
+}
+
 /** Figures and marks at the line's end, which never give way. */
 export function TraceDetail({ id, children }: { id?: string; children: React.ReactNode }) {
   return (

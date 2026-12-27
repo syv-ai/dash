@@ -1,3 +1,4 @@
+import type { BackgroundTask } from './backgroundTasks';
 /**
  * A prompt or panel Claude Code has open, as its screen says it: main reads it
  * (`claudeContract/screenReader`), and the conversation's dock draws it.
@@ -51,6 +52,8 @@ export interface Panel {
   settings?: { part: string; hasSwitches: boolean };
   /** The script it is about, one that runs in the background or did. */
   script?: ShownScript;
+  /** What runs in the background, of the panel that lists it. */
+  tasks?: BackgroundTask[];
   /** The link it says it copied. */
   copied?: string;
   /** Which of them the cursor is on: the row an arrow key moves; null for none. */

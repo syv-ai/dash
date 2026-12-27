@@ -1,5 +1,6 @@
 import type { Answer, CutText, Question } from '@shared/conversation/transcript';
 import { Markdown } from '@renderer/ui/blocks';
+import { TraceText } from '@renderer/ui/primitives';
 import { Cut } from './CallText';
 import { LINKED } from './LinkedText';
 
@@ -17,11 +18,13 @@ export function Answered({
         const answer = answers.find(({ question }) => question === text);
         return (
           <div key={i}>
-            <dt className="type-caption whitespace-pre-wrap wrap-anywhere">{text}</dt>
+            <dt className="whitespace-pre-wrap wrap-anywhere">
+              <TraceText isQuiet>{text}</TraceText>
+            </dt>
             {answer && (
-              <dd className="type-body whitespace-pre-wrap wrap-anywhere">
-                {answer.text}
-                {answer.note && <span className="type-caption block">{answer.note}</span>}
+              <dd className="whitespace-pre-wrap wrap-anywhere">
+                <TraceText>{answer.text}</TraceText>
+                {answer.note && <TraceText isQuiet>{answer.note}</TraceText>}
               </dd>
             )}
           </div>

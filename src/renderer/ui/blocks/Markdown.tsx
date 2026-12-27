@@ -3,6 +3,7 @@ import { marked, type Token, type Tokens } from 'marked';
 import { cn } from '@renderer/lib';
 import { CheckboxMark, Code, TextLink } from '@renderer/ui/primitives';
 import { CodeBlock } from './CodeBlock';
+import { Copyable } from './Copyable';
 import { Diagram } from './Diagram';
 
 /** Past this length the text shows as written, unparsed: marked's lexer is
@@ -223,16 +224,20 @@ function block(t: Token, key: number, style: Style, isGrowing: boolean): ReactNo
         );
       };
       return (
-        <table key={key} className="w-full table-fixed border-collapse">
-          <thead>
-            <tr>{tb.header.map((c, i) => cell(c, i, true))}</tr>
-          </thead>
-          <tbody>
-            {tb.rows.map((row, r) => (
-              <tr key={r}>{row.map((c, i) => cell(c, i, false))}</tr>
-            ))}
-          </tbody>
-        </table>
+        <div key={key} className="markdown-table">
+          <Copyable text={tb.raw.trim()}>
+            <table className="w-full table-fixed border-collapse">
+              <thead>
+                <tr>{tb.header.map((c, i) => cell(c, i, true))}</tr>
+              </thead>
+              <tbody>
+                {tb.rows.map((row, r) => (
+                  <tr key={r}>{row.map((c, i) => cell(c, i, false))}</tr>
+                ))}
+              </tbody>
+            </table>
+          </Copyable>
+        </div>
       );
     }
     case 'hr':

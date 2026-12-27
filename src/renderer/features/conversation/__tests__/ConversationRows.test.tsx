@@ -191,10 +191,26 @@ it('lists the scripts that run and the artifacts, and opens the output of the on
     [],
     [],
     [
-      { id: 's1', description: 'Dev server', command: 'pnpm dev\n--host', startedAt: 5000 },
-      { id: 's2', description: '', command: 'tsc -w', startedAt: null },
+      {
+        id: 's1',
+        description: 'Dev server',
+        command: 'pnpm dev\n--host',
+        startedAt: 5000,
+        watches: null,
+      },
+      { id: 's2', description: '', command: 'tsc -w', startedAt: null, watches: null },
+      {
+        id: 's3',
+        description: 'live updates',
+        command: '',
+        startedAt: null,
+        watches: 'https://claude.ai/artifact/1',
+      },
     ],
   );
+  // The watch on an artifact is a word on the artifact's own line.
+  expect(screen.getAllByRole('listitem')).toHaveLength(2);
+  screen.getByText('Live');
   screen.getByRole('button', { name: 'tsc -w Running' });
   fireEvent.click(screen.getByRole('button', { name: 'Dev server pnpm dev 1m 0s' }));
   expect(showScript).toHaveBeenCalledWith({ taskId: 't1', command: 'pnpm dev\n--host' });

@@ -8,6 +8,7 @@ export { useDraft } from './useDraft';
 export { firstFitting, useFittedDensity } from './useFittedDensity';
 export { useFlash } from './useFlash';
 export { useKeptFocus } from './useKeptFocus';
+export { useOpenedFocus } from './useOpenedFocus';
 export { useLatest } from './useLatest';
 export { type RovingRow, useRovingList } from './useRovingList';
 export { useMeasure, useOnResize } from './useMeasure';

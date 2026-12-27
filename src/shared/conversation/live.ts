@@ -46,6 +46,8 @@ export interface LiveScript {
   command: string;
   /** Milliseconds since the epoch; null for one first heard of while it ran. */
   startedAt: number | null;
+  /** The address of the artifact it keeps in step with the session, where that is all it does. */
+  watches: string | null;
 }
 
 export interface Live {

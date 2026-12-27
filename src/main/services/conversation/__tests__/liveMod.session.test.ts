@@ -276,6 +276,7 @@ describe('scripts in the background', () => {
       description: 'Dev server',
       command: 'pnpm dev',
       startedAt: at,
+      watches: null,
     });
     expect(shown()).toEqual([
       ['s1', 'Dev server'],
@@ -301,7 +302,7 @@ describe('scripts in the background', () => {
     );
     await settled();
     expect(dash.live.scripts).toEqual([
-      { id: 's2', description: 'Watch', command: 'tsc -w', startedAt: null },
+      { id: 's2', description: 'Watch', command: 'tsc -w', startedAt: null, watches: null },
     ]);
     await emit('classic.Stop', {});
     await settled();

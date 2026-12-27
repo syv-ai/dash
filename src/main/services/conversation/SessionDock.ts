@@ -18,6 +18,7 @@ import {
   type Frame,
   type Screen,
   ESCAPE,
+  viewIn,
 } from '@main/claudeContract/screenReader';
 import {
   answerPrompt,
@@ -425,6 +426,7 @@ const isSameOne = (panel: Panel, now: Panel): boolean =>
 /** Whether an action is meant to settle the panel, not to move about in it. */
 const isAnswer = (action: PanelAction): boolean =>
   action.do === 'pick' ||
+  action.do === 'open' ||
   action.do === 'enter' ||
   (action.do === 'press' && action.chord === ENTER);
 
@@ -435,6 +437,21 @@ const onOneLine = (text: string) =>
     .map((line) => line.trim())
     .filter(Boolean)
     .join(' ');
+
+/** Picks a task in the list of them, and to look at it in the menu that comes of that. */
+async function openTask(
+  terminal: SessionTerminal,
+  panel: Panel,
+  { key, label }: { key: string; label: string },
+): Promise<void> {
+  if (!panel.tasks?.some((task) => task.key === key && task.label === label)) {
+    throw new InputRefused('STALE');
+  }
+  await answerPrompt(terminal, panel, { keys: [key] });
+  const now = await terminal.read();
+  const view = now.kind === 'panel' && viewIn(now.panel);
+  if (view) await answerPrompt(terminal, now.panel, { keys: [view.key] });
+}
 
 function perform(terminal: SessionTerminal, panel: Panel, action: PanelAction): Promise<void> {
   switch (action.do) {
@@ -450,6 +467,8 @@ function perform(terminal: SessionTerminal, panel: Panel, action: PanelAction): 
         own: own && onOneLine(own),
       });
     }
+    case 'open':
+      return openTask(terminal, panel, action);
     case 'enter':
       return enterText(terminal, panel, onOneLine(action.text));
     case 'tab':

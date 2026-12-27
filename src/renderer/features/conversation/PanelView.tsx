@@ -3,7 +3,7 @@ import { useRef, useState, type KeyboardEvent } from 'react';
 import type { AnswerOutcome, PanelAction } from '@shared/conversation/dock';
 import { isKeyed, type AskedQuestions, type Panel } from '@shared/conversation/panel';
 import { CheckboxField } from '@renderer/ui/components';
-import { useKeptFocus, useSettledKeys } from '@renderer/ui/hooks';
+import { useKeptFocus, useOpenedFocus, useSettledKeys } from '@renderer/ui/hooks';
 import { Button, Fade, Textarea } from '@renderer/ui/primitives';
 import { actOn, useDocks } from './dockStore';
 import { HintButtons } from './HintButtons';
@@ -12,6 +12,7 @@ import { KeyArea } from './KeyArea';
 import { KeyedPanel } from './KeyedPanel';
 import { FEW_OPTIONS, OneOption } from './OneOption';
 import { OptionText } from './OptionText';
+import { BackgroundTasks } from './BackgroundTasks';
 import { hintsBesideTabs } from './panelBody';
 import { LeaveButton, PanelFooter, type PanelProps } from './PanelFooter';
 import { PanelHead } from './PanelHead';
@@ -57,6 +58,8 @@ export function PanelView({
     void work().then(() => setActing(false));
   };
   const act = (action: PanelAction) => run(() => send(action));
+  // What the person opened themselves, from wherever in the pane.
+  useOpenedFocus(section, !panel.isPrompt, focusDock);
   const keepsFocus = useKeptFocus(section, panel, focusDock);
   // In a list any key may change a row, and a setting its value, which shows; only one without effect needs saying.
   const { asks, settings } = panel;
@@ -73,9 +76,14 @@ export function PanelView({
   const head = (
     <PanelHead
       panel={panel}
-      isAsking={!isReading(panel)}
+      isAsking={!isReading(panel) && !panel.tasks}
       icon={asked?.icon}
-      title={asked?.question ?? askedIn(questions) ?? part ?? panel.title}
+      title={
+        asked?.question ??
+        askedIn(questions) ??
+        part ??
+        (panel.tasks ? 'Background tasks' : panel.title)
+      }
     />
   );
   const hasTabs = panel.tabs.length > 1 && part === null;
@@ -116,7 +124,9 @@ export function PanelView({
           onEscape={() => !disabled && act({ do: 'cancel' })}
         />
       )}
-      {isReading(panel) ? (
+      {panel.tasks ? (
+        <BackgroundTasks {...props} tasks={panel.tasks} />
+      ) : isReading(panel) ? (
         <Reading {...props} />
       ) : isKeyed(panel) ? (
         // Its keys go one after another: none waits for the last to be drawn.
@@ -177,7 +187,8 @@ function Reading({ taskId, panel, disabled, act }: PanelProps) {
   const press = (chord: string) => act({ do: 'press', chord });
   const onKeyDown = (e: KeyboardEvent) => {
     if (e.metaKey || e.ctrlKey || e.altKey) return;
-    const hint = hints.find(({ chord }) => chord === e.key);
+    const pressed = e.key === 'ArrowLeft' ? '←' : e.key;
+    const hint = hints.find(({ chord }) => chord === pressed);
     if (e.key === 'Escape') close();
     else if (e.key === 'ArrowUp' && !text.current?.scrollTop && focusTab(e.currentTarget)) {
       // Read up to its top: the tabs stand over it.

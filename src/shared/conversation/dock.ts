@@ -47,6 +47,8 @@ export type PanelAction =
    * for the option among `keys` that asks for it.
    */
   | { do: 'pick'; keys: string[]; note?: string; label?: string; own?: string }
+  /** Show a task of the list of them, past the menu Claude Code has for it. */
+  | { do: 'open'; key: string; label: string }
   | { do: 'enter'; text: string }
   | { do: 'cancel' }
   /** Show another of the panel's tabs. */

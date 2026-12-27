@@ -1,0 +1,58 @@
+{
+  "kind": "panel",
+  "panel": {
+    "fidelity": "parsed",
+    "title": "Background",
+    "from": null,
+    "tabs": [],
+    "over": null,
+    "onTabs": false,
+    "isPrompt": false,
+    "input": {
+      "kind": "number",
+      "min": 1,
+      "max": 2,
+      "several": false,
+      "typed": ""
+    },
+    "items": [
+      {
+        "kind": "option",
+        "key": "1",
+        "label": "System tasks, 1 hidden",
+        "description": null,
+        "detail": null,
+        "selected": false,
+        "disabled": false,
+        "opens": false
+      },
+      {
+        "kind": "option",
+        "key": "2",
+        "label": "Earlier in this session",
+        "description": null,
+        "detail": null,
+        "selected": false,
+        "disabled": false,
+        "opens": false
+      }
+    ],
+    "hints": [
+      {
+        "chord": "esc",
+        "action": "close",
+        "does": "close"
+      }
+    ],
+    "announced": [],
+    "raw": [
+      "Background",
+      "1. System tasks, 1 hidden",
+      "2. Earlier in this session",
+      "Select with numbers [1-2]. Then Enter to submit:",
+      "esc to close"
+    ],
+    "tasks": [],
+    "cursor": null
+  }
+}

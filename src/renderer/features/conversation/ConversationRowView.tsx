@@ -26,6 +26,7 @@ import {
   Message,
   Tooltip,
   TraceCollapsible,
+  TraceText,
 } from '@renderer/ui/primitives';
 import { CodeBlock, LineStats, Markdown } from '@renderer/ui/blocks';
 import { cn } from '@renderer/lib';
@@ -191,7 +192,7 @@ const CALL_STATES: Record<CallState, { mark?: ReactNode; label: string; quiet?: 
 function CallMark({ state }: { state: CallState }) {
   const { mark, label, quiet } = CALL_STATES[state];
   return (
-    <span className="type-caption flex items-center gap-1.5">
+    <span className="flex items-center gap-1.5">
       <span className={cn(quiet && 'sr-only')}>{label}</span>
       {mark}
     </span>
@@ -281,9 +282,7 @@ function Tool({
         <Plan text={plan} />
       ) : input.command ? (
         <>
-          {input.text.text && (
-            <p className="type-caption whitespace-pre-wrap wrap-anywhere">{input.text.text}</p>
-          )}
+          {input.text.text && <TraceText isQuiet>{input.text.text}</TraceText>}
           <Command text={input.command} tool={name} />
         </>
       ) : (
@@ -293,14 +292,16 @@ function Tool({
       {patches.map((patch) => (
         <div key={patch.file}>
           {patch.file && (
-            <p className="type-caption flex gap-3 pb-1">
-              <span className="min-w-0 wrap-anywhere">
-                <FileLink filePath={patch.file} line={patch.at ?? undefined}>
-                  {shownPath(patch.file, cwd, home)}
-                </FileLink>
+            <TraceText isQuiet>
+              <span className="flex gap-3 pb-1">
+                <span className="min-w-0 wrap-anywhere">
+                  <FileLink filePath={patch.file} line={patch.at ?? undefined}>
+                    {shownPath(patch.file, cwd, home)}
+                  </FileLink>
+                </span>
+                <LineStats add={patch.add} del={patch.del} />
               </span>
-              <LineStats add={patch.add} del={patch.del} />
-            </p>
+            </TraceText>
           )}
           <Patch lines={patch.lines} />
         </div>

@@ -1,5 +1,6 @@
 import type { CutText } from '@shared/conversation/transcript';
 import { CodeBlock } from '@renderer/ui/blocks';
+import { TraceText } from '@renderer/ui/primitives';
 import { cn } from '@renderer/lib';
 import { breakCommands } from './shellBreaks';
 
@@ -43,5 +44,5 @@ export function Patch({ lines }: { lines: string[] }) {
 /** How much of a text was left out, if any. */
 export function Cut({ text: { cut } }: { text: CutText }) {
   if (!cut) return null;
-  return <p className="type-caption">{cut.toLocaleString()} more characters not shown</p>;
+  return <TraceText isQuiet>{cut.toLocaleString()} more characters not shown</TraceText>;
 }

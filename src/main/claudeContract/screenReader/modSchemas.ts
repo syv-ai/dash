@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import type { LivePost } from '@shared/conversation/live';
+import { watchedArtifact } from './readers/scripts';
 
 /** What Dash's mod posts from a session (`claude-mod/hooks/register.mjs`); a subagent's fields are Claude Code's own. */
 
@@ -50,12 +51,14 @@ export const livePostSchema = z.object({
   ),
   scripts: z
     .array(
-      z.object({
-        id: z.string(),
-        description: shortText,
-        command: z.string().transform((text) => text.slice(0, COMMAND_LIMIT)),
-        startedAt: z.number().nullable(),
-      }),
+      z
+        .object({
+          id: z.string(),
+          description: shortText,
+          command: z.string().transform((text) => text.slice(0, COMMAND_LIMIT)),
+          startedAt: z.number().nullable(),
+        })
+        .transform((script) => ({ ...script, watches: watchedArtifact(script.description) })),
     )
     // A session started by an older Dash has a mod that doesn't say.
     .default([]),

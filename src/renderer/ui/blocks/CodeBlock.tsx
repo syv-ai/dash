@@ -1,6 +1,6 @@
 import { memo, useMemo } from 'react';
 import { cn } from '@renderer/lib';
-import { CopyButton } from './CopyButton';
+import { Copyable } from './Copyable';
 import { highlight, type CodePart } from './highlight';
 
 /**
@@ -26,7 +26,7 @@ export const CodeBlock = memo(function CodeBlock({
   isGrowing?: boolean;
 }) {
   return (
-    <div className="group/code relative">
+    <Copyable text={copy}>
       <pre
         className={cn(
           'rounded-lg bg-hover font-mono whitespace-pre-wrap wrap-anywhere',
@@ -40,10 +40,7 @@ export const CodeBlock = memo(function CodeBlock({
           ))}
         </code>
       </pre>
-      <div className="absolute top-1.5 right-1.5 rounded-md bg-raised opacity-0 transition-opacity group-focus-within/code:opacity-100 group-hover/code:opacity-100 has-data-copied:opacity-100">
-        <CopyButton text={copy} />
-      </div>
-    </div>
+    </Copyable>
   );
 });
 

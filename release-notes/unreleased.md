@@ -63,3 +63,7 @@ Lengths count the text as shown, without inline code's backticks. `releaseNotes.
 - **Settings:** In a narrow window a menu picks the page, so no setting is cut off.
 - **Conversation:** Claude's questions mark what you chose; the arrows choose, and Enter or Next goes on.
 - **Conversation:** Your own answer to a question is written right in its list, beside the others you pick.
+- **Conversation:** `/tasks` lists what runs in the background with its kind and time, worked with the arrows.
+- **Conversation:** An artifact that follows its page says "Live" on its own line, with no running script beside it.
+- **Conversation:** The message box is as wide as the conversation with its times.
+- **Markdown:** Tables have more room around them, and a button to copy them.

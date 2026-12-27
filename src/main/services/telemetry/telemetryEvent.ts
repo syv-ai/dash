@@ -166,6 +166,7 @@ const EVENTS = {
       'interrupt',
       'cycleMode',
       'pick',
+      'open',
       'enter',
       'cancel',
       'tab',

@@ -6,7 +6,7 @@ interface OptionButtonProps extends Omit<React.ComponentProps<'button'>, 'childr
   /** The key that picks it, before its label; none where the list is too long for one key each. */
   shortcut?: string;
   /** A fact at the row's end ("private · 11h ago"). */
-  detail?: string | null;
+  detail?: React.ReactNode;
   /** The keyboard is on it, though the focus isn't. */
   isCurrent?: boolean;
   children: React.ReactNode;

@@ -221,6 +221,24 @@ export const SCENARIOS = {
       shot('tasks'),
     ],
   },
+  // Of two kinds, each stands under its heading, and one has a menu before its view.
+  'background-mixed': {
+    steps: [
+      ...say('please RUN_BACKGROUND'),
+      DONE,
+      ...say('please START_SLOW_AGENT'),
+      until(/^◯ /),
+      ...say('/tasks'),
+      PROMPT,
+      shot('list'),
+      '2',
+      ENTER,
+      shot('menu'),
+      '1',
+      ENTER,
+      shot('view'),
+    ],
+  },
   'background-shell-stopped': {
     transcript: true,
     steps: [

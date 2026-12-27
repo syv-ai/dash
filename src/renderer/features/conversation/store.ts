@@ -56,6 +56,13 @@ export const artifacts: Resource<string, readonly Artifact[]> = createResource({
   keep: 4,
 });
 
+const NO_ARTIFACTS: readonly Artifact[] = [];
+
+export const useArtifacts = (taskId: string): readonly Artifact[] =>
+  useResource(artifacts, taskId).data ?? NO_ARTIFACTS;
+
+export const titleOf = (artifact: Artifact | undefined): string => artifact?.title || 'Artifact';
+
 /** Read the stretch before what is held; a change that lands meanwhile only makes it start over. */
 export async function showEarlier(taskId: string): Promise<void> {
   try {

@@ -1,12 +1,12 @@
 import { TASKS_COMMAND } from '@shared/conversation/commandNames';
 import type { Dock, PanelAction, SessionVersion } from '@shared/conversation/dock';
-import type { Panel } from '@shared/conversation/panel';
+import { isNamed } from '@shared/conversation/backgroundTasks';
 import { typedMessage, type Message } from '@shared/message';
 import { databaseService } from '@main/db';
 import { claudeVersionFor, isNewerVersion } from '@main/claudeContract/claudeVersions';
 import { reportFindings } from '@main/claudeContract/driftReporter';
 import type { DriftFinding } from '@main/claudeContract/types';
-import { CHECKED_VERSION, scriptIn, viewIn } from '@main/claudeContract/screenReader';
+import { CHECKED_VERSION } from '@main/claudeContract/screenReader';
 import {
   isJobRunning,
   ptyRegistry,
@@ -140,12 +140,10 @@ class ConversationService {
     const dock = this.dockOf(taskId);
     await dock.send(typedMessage(TASKS_COMMAND));
     telemetryService.capture('conversation_script_shown');
-    for (const find of [(panel: Panel) => scriptIn(panel, command), viewIn]) {
-      const open = dock.state;
-      const option = open.kind === 'panel' ? find(open.panel) : null;
-      if (open.kind !== 'panel' || !option) return;
-      await dock.act(open.rev, { do: 'pick', keys: [option.key], label: option.label });
-    }
+    const open = dock.state;
+    const task =
+      open.kind === 'panel' && open.panel.tasks?.find((listed) => isNamed(listed, command));
+    if (task) await dock.act(open.rev, { do: 'open', key: task.key, label: task.label });
   }
 
   async act(taskId: string, rev: number, action: PanelAction): Promise<void> {

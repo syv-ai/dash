@@ -4,6 +4,7 @@ import { hintOf } from './readers/hintActions';
 import { leaveIn } from './readers/leave';
 import { questionsIn } from './readers/questions';
 import { shownScriptIn } from './readers/scripts';
+import { tasksIn } from './readers/tasks';
 import { copiedIn, copyOf, heldIn, rowOf, settingsOf, switchOf } from './readers/values';
 import type { Compose, Frame, Screen } from './types';
 
@@ -256,6 +257,7 @@ function readPanel({ region, sure, said }: Region, { cursor: at, cols }: Screen)
   const settled = input ?? inputOf(items);
   const cursor = region.findIndex(({ row }) => row === cursorRow);
   const script = settled.kind === 'read' ? shownScriptIn({ items }) : null;
+  const tasks = tasksIn({ title, items });
   const asks = leaveIn({ title, items }) ?? questionsIn({ title, items, input: settled });
   return {
     fidelity: sure && isAnswerable(settled, options.size, hints) ? 'parsed' : 'plain',
@@ -275,6 +277,7 @@ function readPanel({ region, sure, said }: Region, { cursor: at, cols }: Screen)
     ...(asks && { asks }),
     ...(settings && { settings }),
     ...(script && { script }),
+    ...(tasks && { tasks }),
     ...copiedIn(items),
     cursor: cursor < 0 ? null : cursor,
   };
