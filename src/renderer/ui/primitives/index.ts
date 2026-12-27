@@ -68,7 +68,15 @@ export { Kbd, Keys } from './kbd';
 export { EasedHeight, Fade } from './fade';
 export { Label } from './label';
 export { Marker, MarkerContent } from './marker';
+export { Item, ItemActions, ItemContent, ItemDescription, ItemMedia, ItemTitle } from './item';
 export { Bubble, Message } from './message';
+export {
+  Questionnaire,
+  QuestionnaireChoice,
+  QuestionnaireChoices,
+  QuestionnaireItem,
+  QuestionnaireTitle,
+} from './questionnaire';
 export { MessageScroller, MessageScrollerItem } from './message-scroller';
 export {
   Popover,

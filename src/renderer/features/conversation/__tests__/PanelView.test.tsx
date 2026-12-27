@@ -233,6 +233,64 @@ describe("Claude's questions", () => {
     expect(steps()).toEqual(['Colour, answered', 'Sizesstep', 'Name, to come']);
   });
 
+  describe('with answers to choose from', () => {
+    const ask = async (several: boolean) => {
+      show({
+        ...permission,
+        input: { kind: 'number', min: 1, max: 2, several, typed: '' },
+        items: [option('1', 'Red'), option('2', 'Blue')],
+        asks: {
+          kind: 'questions',
+          steps: [{ name: 'Colour', state: 'now' }],
+          isReview: false,
+          question: 'Which colour?',
+          items: [],
+        },
+      });
+      await settle();
+      expect(screen.getByRole('group', { name: 'Which colour?' })).toBeTruthy();
+      const role = several ? 'checkbox' : 'radio';
+      return screen.getAllByRole<HTMLInputElement>(role);
+    };
+    const next = () => fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+    const sent = () => actOn.mock.calls.map(([, , action]) => action);
+
+    it('sends one as it is pressed, by its number, or with Enter', async () => {
+      const [red, blue] = await ask(false);
+      fireEvent.click(blue!, { detail: 1 });
+      await settle();
+      fireEvent.keyDown(red!, { key: '1' });
+      await settle();
+      red!.focus();
+      fireEvent.keyDown(red!, { key: 'Enter' });
+      expect(sent()).toEqual([
+        { do: 'pick', keys: ['2'] },
+        { do: 'pick', keys: ['1'] },
+        { do: 'pick', keys: ['1'] },
+      ]);
+    });
+
+    it('only chooses as the arrows go through them', async () => {
+      const [, blue] = await ask(false);
+      // What the browser does for an arrow key: a click that counts no press.
+      fireEvent.click(blue!, { detail: 0 });
+      expect(blue!.checked).toBe(true);
+      expect(sent()).toEqual([]);
+      next();
+      expect(sent()).toEqual([{ do: 'pick', keys: ['2'] }]);
+    });
+
+    it('sends several together, in their order', async () => {
+      const [red, blue] = await ask(true);
+      fireEvent.click(blue!, { detail: 1 });
+      fireEvent.keyDown(blue!, { key: '1' });
+      expect([red!.checked, blue!.checked]).toEqual([true, true]);
+      expect(sent()).toEqual([]);
+      next();
+      expect(sent()).toEqual([{ do: 'pick', keys: ['1', '2'] }]);
+    });
+  });
+
   it('show no steps where there is one, over the field for an answer', async () => {
     show({
       ...permission,

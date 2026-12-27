@@ -2,7 +2,7 @@ import { aroundOptions, optionsOf } from '@shared/conversation/panelItems';
 import { useRef, useState, type KeyboardEvent } from 'react';
 import type { AnswerOutcome, PanelAction } from '@shared/conversation/dock';
 import { isKeyed, type AskedQuestions, type Panel } from '@shared/conversation/panel';
-import { CheckboxField, StatusDot } from '@renderer/ui/components';
+import { CheckboxField } from '@renderer/ui/components';
 import { useKeptFocus, useSettledKeys } from '@renderer/ui/hooks';
 import { Button, Fade, Textarea } from '@renderer/ui/primitives';
 import { actOn, useDocks } from './dockStore';
@@ -14,10 +14,12 @@ import { FEW_OPTIONS, OneOption } from './OneOption';
 import { OptionText } from './OptionText';
 import { hintsBesideTabs } from './panelBody';
 import { LeaveButton, PanelFooter, type PanelProps } from './PanelFooter';
+import { PanelHead } from './PanelHead';
 import { PanelTabs } from './PanelTabs';
 import { PanelCaption, PanelText } from './PanelText';
 import { headOf } from './permission';
 import { PermissionAsked } from './PermissionAsked';
+import { QuestionAsked } from './QuestionAsked';
 import { QuestionSteps } from './QuestionSteps';
 import { ScriptShown } from './ScriptShown';
 import { SettingOptions } from './SettingOptions';
@@ -63,8 +65,19 @@ export function PanelView({
   const showsOutcome = outcome && !acting && (!saysItself || outcome === 'nothing');
   const leave = asks?.kind === 'leave' ? asks : null;
   const questions = asks?.kind === 'questions' ? asks : null;
-  const head = leave && headOf(leave);
-  const Icon = head?.icon;
+  const isAsked = questions !== null && panel.input.kind === 'number';
+  const isLeave = leave !== null && panel.input.kind !== 'text';
+  /** Whether what is asked draws the head itself, as part of it. */
+  const hasOwnHead = isAsked || isLeave;
+  const asked = leave && headOf(leave);
+  const head = (
+    <PanelHead
+      panel={panel}
+      isAsking={!isReading(panel)}
+      icon={asked?.icon}
+      title={asked?.question ?? askedIn(questions) ?? part ?? panel.title}
+    />
+  );
   const hasTabs = panel.tabs.length > 1 && part === null;
   /** The tab on its way, shown at once: the arrows go on from it. */
   const [nextTab, setNextTab] = useState<number | null>(null);
@@ -94,19 +107,7 @@ export function PanelView({
       className="scrollbar-thin-hover relative mb-4 flex min-h-0 flex-col gap-3 overflow-y-auto rounded-xl border border-line bg-raised px-4 py-3"
     >
       {questions && questions.steps.length > 1 && <QuestionSteps steps={questions.steps} />}
-      <header className="flex items-center gap-2">
-        {Icon ? (
-          <Icon size={14} strokeWidth={1.8} aria-hidden className="shrink-0 text-state-needs" />
-        ) : (
-          !isReading(panel) && <StatusDot state="needs" />
-        )}
-        <h3 className="type-heading min-w-0 flex-1 whitespace-pre-line wrap-anywhere">
-          {head?.question ?? askedIn(questions) ?? part ?? panel.title}
-        </h3>
-        {panel.over && <span className="type-caption shrink-0">{panel.over.title}</span>}
-        {panel.from && <span className="type-caption shrink-0">from {panel.from}</span>}
-      </header>
-      {panel.over?.detail && <p className="type-caption -mt-2 shrink-0">{panel.over.detail}</p>}
+      {!hasOwnHead && head}
       {hasTabs && (
         <PanelTabs
           panel={panel}
@@ -127,10 +128,12 @@ export function PanelView({
         />
       ) : settings?.hasSwitches ? (
         <SettingOptions {...props} />
+      ) : isAsked ? (
+        <QuestionAsked key={questions.question} {...props} head={head} />
       ) : (
         <>
-          {leave && panel.input.kind !== 'text' ? (
-            <PermissionAsked taskId={taskId} leave={leave} />
+          {isLeave ? (
+            <PermissionAsked taskId={taskId} panel={panel} leave={leave} />
           ) : (
             <PanelText taskId={taskId} items={questions?.items ?? textAbove(panel)} />
           )}
@@ -264,8 +267,7 @@ function SeveralOptions({ panel, disabled, act, outcome }: PanelProps) {
       <PanelFooter>
         <LeaveButton panel={panel} outcome={outcome} disabled={disabled} act={act} />
         <Button size="sm" disabled={disabled || !picked.length} onClick={submit}>
-          {/* The next question, or a look at the answers before they go. */}
-          {panel.asks?.kind === 'questions' ? 'Next' : 'Submit'}
+          Submit
         </Button>
       </PanelFooter>
     </KeyArea>
