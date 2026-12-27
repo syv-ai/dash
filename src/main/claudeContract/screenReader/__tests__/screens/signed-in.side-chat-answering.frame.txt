@@ -29,7 +29,8 @@
       },
       {
         "chord": "ctrl+x x",
-        "action": "close"
+        "action": "close",
+        "does": "close"
       }
     ],
     "announced": [],

@@ -25,7 +25,8 @@
     "hints": [
       {
         "chord": "esc",
-        "action": "go back"
+        "action": "go back",
+        "does": "back"
       },
       {
         "chord": "ctrl+x c",
@@ -33,7 +34,8 @@
       },
       {
         "chord": "ctrl+x f",
-        "action": "fork"
+        "action": "fork",
+        "does": "fork"
       },
       {
         "chord": "ctrl+x s",
@@ -41,7 +43,8 @@
       },
       {
         "chord": "ctrl+x x",
-        "action": "close"
+        "action": "close",
+        "does": "close"
       }
     ],
     "announced": [],

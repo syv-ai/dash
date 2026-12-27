@@ -24,11 +24,13 @@
       },
       {
         "chord": "f",
-        "action": "fork"
+        "action": "fork",
+        "does": "fork"
       },
       {
         "chord": "esc",
-        "action": "close"
+        "action": "close",
+        "does": "close"
       }
     ],
     "announced": [],

@@ -1,5 +1,6 @@
 import type { KeyboardEvent } from 'react';
 import { chord } from '@shared/keyChord';
+import { SIDE_QUESTION_COMMAND } from '@shared/conversation/commandNames';
 import { chordKeys } from '@renderer/lib';
 import { useUi } from '@renderer/state/ui';
 import { Button, Keys } from '@renderer/ui/primitives';
@@ -16,7 +17,7 @@ const SHORTCUTS: readonly { keys: readonly string[]; does: string }[] = [
   { keys: ['/'], does: 'Commands and skills' },
   { keys: ['@'], does: 'Files, folders and agents' },
   { keys: ['!'], does: 'Run a shell command' },
-  { keys: ['/btw'], does: 'Ask Claude on the side' },
+  { keys: [SIDE_QUESTION_COMMAND], does: 'Ask Claude on the side' },
   { keys: keysOf('ArrowUp'), does: 'Your earlier messages' },
   { keys: keysOf('Shift+Tab'), does: 'Next permission mode' },
   { keys: keysOf('Escape'), does: 'Stop Claude' },

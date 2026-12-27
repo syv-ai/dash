@@ -42,7 +42,8 @@
         "selected": false,
         "disabled": false,
         "opens": false,
-        "value": "on"
+        "value": "on",
+        "isOn": true
       },
       {
         "kind": "option",
@@ -64,7 +65,8 @@
         "selected": false,
         "disabled": false,
         "opens": false,
-        "value": "on"
+        "value": "on",
+        "isOn": true
       },
       {
         "kind": "option",
@@ -75,7 +77,8 @@
         "selected": false,
         "disabled": false,
         "opens": false,
-        "value": "on"
+        "value": "on",
+        "isOn": true
       },
       {
         "kind": "option",
@@ -108,7 +111,8 @@
         "selected": false,
         "disabled": false,
         "opens": false,
-        "value": "on"
+        "value": "on",
+        "isOn": true
       },
       {
         "kind": "option",
@@ -119,7 +123,8 @@
         "selected": false,
         "disabled": false,
         "opens": false,
-        "value": "off"
+        "value": "off",
+        "isOn": false
       },
       {
         "kind": "option",
@@ -130,7 +135,8 @@
         "selected": false,
         "disabled": true,
         "opens": false,
-        "value": "on"
+        "value": "on",
+        "isOn": true
       },
       {
         "kind": "option",
@@ -141,7 +147,8 @@
         "selected": false,
         "disabled": false,
         "opens": false,
-        "value": "on"
+        "value": "on",
+        "isOn": true
       },
       {
         "kind": "option",
@@ -152,7 +159,8 @@
         "selected": false,
         "disabled": false,
         "opens": false,
-        "value": "on"
+        "value": "on",
+        "isOn": true
       },
       {
         "kind": "option",
@@ -163,7 +171,8 @@
         "selected": false,
         "disabled": false,
         "opens": false,
-        "value": "on"
+        "value": "on",
+        "isOn": true
       },
       {
         "kind": "option",
@@ -174,7 +183,8 @@
         "selected": false,
         "disabled": false,
         "opens": false,
-        "value": "on"
+        "value": "on",
+        "isOn": true
       },
       {
         "kind": "option",
@@ -196,7 +206,8 @@
         "selected": false,
         "disabled": false,
         "opens": false,
-        "value": "off"
+        "value": "off",
+        "isOn": false
       },
       {
         "kind": "option",
@@ -207,7 +218,8 @@
         "selected": false,
         "disabled": false,
         "opens": false,
-        "value": "on"
+        "value": "on",
+        "isOn": true
       },
       {
         "kind": "option",
@@ -218,7 +230,8 @@
         "selected": false,
         "disabled": false,
         "opens": false,
-        "value": "on"
+        "value": "on",
+        "isOn": true
       },
       {
         "kind": "option",
@@ -262,7 +275,8 @@
         "selected": false,
         "disabled": false,
         "opens": false,
-        "value": "on"
+        "value": "on",
+        "isOn": true
       },
       {
         "kind": "option",
@@ -273,7 +287,8 @@
         "selected": false,
         "disabled": false,
         "opens": false,
-        "value": "on"
+        "value": "on",
+        "isOn": true
       },
       {
         "kind": "option",
@@ -284,7 +299,8 @@
         "selected": false,
         "disabled": false,
         "opens": false,
-        "value": "off"
+        "value": "off",
+        "isOn": false
       },
       {
         "kind": "option",
@@ -295,7 +311,8 @@
         "selected": false,
         "disabled": false,
         "opens": false,
-        "value": "off"
+        "value": "off",
+        "isOn": false
       },
       {
         "kind": "option",
@@ -306,7 +323,8 @@
         "selected": false,
         "disabled": false,
         "opens": false,
-        "value": "on"
+        "value": "on",
+        "isOn": true
       },
       {
         "kind": "option",
@@ -394,7 +412,8 @@
         "selected": false,
         "disabled": false,
         "opens": false,
-        "value": "off"
+        "value": "off",
+        "isOn": false
       },
       {
         "kind": "option",
@@ -405,7 +424,8 @@
         "selected": false,
         "disabled": false,
         "opens": false,
-        "value": "on"
+        "value": "on",
+        "isOn": true
       },
       {
         "kind": "option",
@@ -427,7 +447,8 @@
         "selected": false,
         "disabled": false,
         "opens": false,
-        "value": "off"
+        "value": "off",
+        "isOn": false
       },
       {
         "kind": "option",
@@ -438,7 +459,8 @@
         "selected": false,
         "disabled": false,
         "opens": false,
-        "value": "off"
+        "value": "off",
+        "isOn": false
       },
       {
         "kind": "option",
@@ -471,7 +493,8 @@
         "selected": false,
         "disabled": false,
         "opens": false,
-        "value": "on"
+        "value": "on",
+        "isOn": true
       },
       {
         "kind": "option",
@@ -488,7 +511,8 @@
     "hints": [
       {
         "chord": "esc",
-        "action": "save and close"
+        "action": "save and close",
+        "does": "close"
       }
     ],
     "announced": [],
@@ -540,6 +564,10 @@
       "Select with numbers [1-41]. Then Enter to submit:",
       "esc to save and close"
     ],
+    "settings": {
+      "part": "Config",
+      "hasSwitches": true
+    },
     "cursor": 44
   }
 }

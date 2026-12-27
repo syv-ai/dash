@@ -51,18 +51,24 @@
         "kind": "row",
         "state": "on",
         "label": "Easel, Charts in the transcript",
+        "name": "Easel",
+        "about": "Charts in the transcript",
         "focused": true
       },
       {
         "kind": "row",
         "state": "connected",
         "label": "easel, MCP",
+        "name": "easel",
+        "about": "MCP",
         "focused": false
       },
       {
         "kind": "row",
         "state": "on",
         "label": "Example prompts, The example in an empty prompt",
+        "name": "Example prompts",
+        "about": "The example in an empty prompt",
         "focused": false
       },
       {
@@ -73,12 +79,16 @@
         "kind": "row",
         "state": "on",
         "label": "btw, /btw beside the chat",
+        "name": "btw",
+        "about": "/btw beside the chat",
         "focused": false
       },
       {
         "kind": "row",
         "state": "on",
         "label": "Diff, /diff, changed files and hunks",
+        "name": "Diff",
+        "about": "/diff, changed files and hunks",
         "focused": false
       },
       {
@@ -106,15 +116,18 @@
       },
       {
         "chord": "/",
-        "action": "search"
+        "action": "search",
+        "does": "search"
       },
       {
         "chord": "enter",
-        "action": "select"
+        "action": "select",
+        "does": "open"
       },
       {
         "chord": "esc",
-        "action": "close"
+        "action": "close",
+        "does": "close"
       }
     ],
     "announced": [],

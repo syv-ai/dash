@@ -2,7 +2,7 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AnswerOutcome } from '@shared/conversation/dock';
-import type { Panel, PanelItem } from '@shared/conversation/panel';
+import type { AskedLeave, Panel, PanelItem } from '@shared/conversation/panel';
 import { ClipboardWriteProvider } from '@renderer/ui/blocks';
 
 /* What Claude Code asks, as controls: what each sends, and that none answers by accident. */
@@ -35,6 +35,17 @@ const option = (key: string, label: string): PanelItem => ({
   disabled: false,
   opens: false,
 });
+const leave = (to: AskedLeave['to'], asked: Partial<AskedLeave> = {}): AskedLeave => ({
+  kind: 'leave',
+  to,
+  question: null,
+  file: null,
+  about: null,
+  command: null,
+  plan: null,
+  items: [],
+  ...asked,
+});
 const permission: Panel = {
   fidelity: 'parsed',
   title: 'Permission Required: Bash command',
@@ -52,7 +63,7 @@ const permission: Panel = {
     option('2', 'No'),
   ],
   hints: [
-    { chord: 'tab', action: 'amend' },
+    { chord: 'tab', action: 'amend', does: 'note' },
     { chord: 'esc', action: 'cancel' },
   ],
   announced: [],
@@ -97,17 +108,12 @@ describe('a panel that opened while the person typed', () => {
 });
 
 const shownCode = () => document.querySelector('pre')?.textContent;
-const asking = (title: string, ...said: PanelItem[]): Panel => ({
-  ...permission,
-  title: `Permission Required: ${title}`,
-  items: [...said, option('1', 'Yes'), option('2', 'No')],
-});
+const asking = (asks: Panel['asks']): Panel => ({ ...permission, asks });
 const text = (words: string): PanelItem => ({ kind: 'text', text: words });
-const quote = (words: string): PanelItem => ({ kind: 'quote', text: words });
 
 describe('a prompt for a permission', () => {
-  const lines = ['Run shell command', 'npm test', 'rm -rf "$out"', 'A variable here is unknown'];
-  const prompt = asking('Bash command', ...lines.map(quote), text('Do you want to proceed?'));
+  const lines = ['npm test', 'rm -rf "$out"', 'A variable here is unknown'];
+  const prompt = asking(leave('run', { command: lines }));
   const recorded = (...calls: { command: string; hasEnded: boolean }[]) =>
     conversation.set('t1', {
       sessionId: 's1',
@@ -148,23 +154,31 @@ describe('a prompt for a permission', () => {
     await settle();
     expect(shownCode()).toBe('npm test\nrm -rf "$out"');
     expect(screen.getByText('A variable here is unknown').tagName).toBe('P');
-    expect(screen.queryByText('Run shell command')).toBeNull();
   });
 
   it('shows every line as the command while that call is not known', async () => {
     recorded({ command: 'npm test', hasEnded: true });
     show(prompt);
     await settle();
-    expect(shownCode()).toBe(lines.slice(1).join('\n'));
+    expect(shownCode()).toBe(lines.join('\n'));
+  });
+
+  it('takes no line of the command for its reason', async () => {
+    recorded({ command: 'cd app\nnpm test', hasEnded: false });
+    show(asking(leave('run', { about: 'cd app', command: ['npm test'] })));
+    await settle();
+    expect(shownCode()).toBe('cd app\nnpm test');
+    expect(screen.queryByText('cd app')).toBeNull();
   });
 
   it('asks about a file by its name, over the change itself', async () => {
     show(
       asking(
-        'Edit file',
-        text('src/a.txt'),
-        { kind: 'diff', lines: ['-hello', '+bye'] },
-        text('Do you want to make this edit to a.txt?'),
+        leave('edit', {
+          file: 'a.txt',
+          about: 'src/a.txt',
+          items: [{ kind: 'diff', lines: ['-hello', '+bye'] }],
+        }),
       ),
     );
     await settle();
@@ -174,8 +188,8 @@ describe('a prompt for a permission', () => {
   });
 
   it('reads a plan as it was written', async () => {
-    const said = ["Here is Claude's plan:", 'heading level 1: Replay', '1. Park', '2. Route'];
-    show(asking('Ready to code?', ...said.map(text), text('Would you like to proceed?')));
+    const plan = '# Replay\n1. Park\n2. Route';
+    show(asking(leave('plan', { question: 'Ready to code?', plan })));
     await settle();
     expect(screen.getByRole('heading', { name: 'Replay' })).toBeTruthy();
     expect(screen.getAllByRole('listitem').map((item) => item.textContent)).toEqual([
@@ -185,7 +199,8 @@ describe('a prompt for a permission', () => {
   });
 
   it('keeps all that one of an unknown kind says', async () => {
-    show(asking('Use a gadget', text('gadget(3)'), text('Do you want to proceed?')));
+    const items = [text('gadget(3)'), text('Do you want to proceed?')];
+    show(asking(leave('other', { question: 'Use a gadget', items })));
     await settle();
     expect(screen.getByRole('heading').textContent).toBe('Use a gadget');
     expect(screen.getByText(/gadget\(3\)\s+Do you want to proceed\?/)).toBeTruthy();
@@ -201,34 +216,55 @@ describe("Claude's questions", () => {
   it('are asked one at a time, with what is answered and what is to come', async () => {
     show({
       ...permission,
-      title: 'Questions: Colour (answered), Sizes, Name',
-      items: [quote('Which sizes?'), option('1', 'Small'), option('2', 'Large')],
+      asks: {
+        kind: 'questions',
+        steps: [
+          { name: 'Colour', state: 'answered' },
+          { name: 'Sizes', state: 'now' },
+          { name: 'Name', state: 'next' },
+        ],
+        isReview: false,
+        question: 'Which sizes?',
+        items: [],
+      },
     });
     await settle();
     expect(screen.getByRole('heading').textContent).toBe('Which sizes?');
     expect(steps()).toEqual(['Colour, answered', 'Sizesstep', 'Name, to come']);
   });
 
-  it('show no steps where there is one, and only the question over the field for an answer', async () => {
-    const help = 'Enter text for option 3 (Other), or Escape for the list.';
+  it('show no steps where there is one, over the field for an answer', async () => {
     show({
       ...permission,
-      title: 'Questions: Colour',
       input: { kind: 'text', value: '' },
-      items: [quote('Which colour?'), option('3', 'Other'), text(help)],
+      asks: {
+        kind: 'questions',
+        steps: [{ name: 'Colour', state: 'now' }],
+        isReview: false,
+        question: 'Which colour?',
+        items: [],
+      },
     });
     await settle();
     expect(screen.getByRole('heading').textContent).toBe('Which colour?');
     expect(steps()).toEqual([]);
-    expect(screen.queryByText(help)).toBeNull();
   });
 
   it('show the answers before they are sent', async () => {
     show({
       ...permission,
-      title: 'Questions: Colour (answered), Sizes (answered)',
       input: { kind: 'confirm', typed: '' },
-      items: [text('Colour: teal'), text('Sizes: Small'), option('y', 'Submit answers')],
+      items: [option('y', 'Submit answers')],
+      asks: {
+        kind: 'questions',
+        steps: [
+          { name: 'Colour', state: 'answered' },
+          { name: 'Sizes', state: 'answered' },
+        ],
+        isReview: true,
+        question: null,
+        items: [text('Colour: teal'), text('Sizes: Small')],
+      },
     });
     await settle();
     expect(screen.getByRole('heading').textContent).toBe('Send these answers?');
@@ -241,7 +277,7 @@ describe("Claude's questions", () => {
 
 describe('a prompt with options', () => {
   it('shows what it is about, and sends the option with its note', async () => {
-    show(permission);
+    show(asking(leave('run', { about: 'Run the tests', command: ['npm test'] })));
     await settle();
     expect(screen.getByRole('heading').textContent).toBe('Run this command?');
     expect(screen.getByText('Run the tests')).toBeTruthy();
@@ -377,6 +413,8 @@ describe('a panel worked with keys', () => {
     kind: 'row',
     state: 'on',
     label,
+    name: label.split(', ')[0]!,
+    about: label.split(', ')[1] ?? null,
     focused,
   });
   const rows: Panel = {
@@ -389,7 +427,7 @@ describe('a panel worked with keys', () => {
       { chord: '↑/↓', action: 'navigate' },
       { chord: 'space', action: 'change' },
       { chord: 't', action: 'sort' },
-      { chord: 'esc', action: 'close' },
+      { chord: 'esc', action: 'close', does: 'close' },
     ],
   };
   const open = async (panel: Panel) => {
@@ -430,7 +468,10 @@ describe('a panel worked with keys', () => {
   });
 
   it('opens the row that is pressed where rows have something to open', async () => {
-    await open({ ...rows, hints: [...rows.hints, { chord: 'enter', action: 'select' }] });
+    await open({
+      ...rows,
+      hints: [...rows.hints, { chord: 'enter', action: 'select', does: 'open' }],
+    });
     await press(/beta/);
     expect(sent()).toEqual([{ do: 'press', chord: '↓ enter' }]);
   });
@@ -447,18 +488,33 @@ describe('a panel worked with keys', () => {
   });
 
   it("goes to a form's field, opens its values, picks one of them, and flips one that is on or off", async () => {
-    const field = (label: string, value: string, expanded: boolean | null, focused = false) =>
-      ({ kind: 'field', label, required: false, value, focused, expanded }) as const;
+    type Field = Extract<PanelItem, { kind: 'field' }>;
+    const field = (label: string, holds: Field['holds'], value: string): Field => ({
+      kind: 'field',
+      label,
+      required: false,
+      value,
+      holds,
+      focused: false,
+      expanded: null,
+    });
     const value = (label: string, focused = false) =>
       ({ kind: 'fieldOption', label, checked: false, focused }) as const;
     const form = (...items: PanelItem[]): Panel => ({ ...rows, input: { kind: 'form' }, items });
-    const [name, dry] = [field('Name', 'x', null), field('Dry run', 'Yes', null)];
-    const rerender = await open(
-      form({ ...name, focused: true }, field('Target', 'not set', null), dry),
-    );
+    const [name, dry] = [field('Name', 'value', 'x'), field('Dry run', 'yesNo', 'Yes')];
+    const target = field('Target', 'nothing', 'not set');
+    const rerender = await open(form({ ...name, focused: true }, target, dry));
     await press(/Target/);
     await press(/Dry run/);
-    rerender(form(name, field('Target', '', true, true), value('one'), value('two', true), dry));
+    rerender(
+      form(
+        name,
+        { ...target, value: '', focused: true, expanded: true },
+        value('one'),
+        value('two', true),
+        dry,
+      ),
+    );
     await settle();
     await press(/one/);
     expect(sent()).toEqual(
@@ -472,6 +528,7 @@ describe('a panel worked with keys', () => {
       label: 'Name',
       required: true,
       value: 'x',
+      holds: 'value',
       focused: true,
       expanded: null,
     };
@@ -494,14 +551,16 @@ describe("Claude Code's settings", () => {
   const setting = (key: string, label: string, value: string): PanelItem => ({
     ...(option(key, label) as Extract<PanelItem, { kind: 'option' }>),
     value,
+    ...((value === 'on' || value === 'off') && { isOn: value === 'on' }),
   });
   const config = (compact: string): Panel => ({
     ...permission,
     title: 'Settings',
     isPrompt: false,
     tabs: ['Status', 'Config', 'Usage'].map((name) => ({ name, selected: name === 'Config' })),
+    settings: { part: 'Config', hasSwitches: true },
     items: [setting('1', 'Auto-compact', compact), setting('2', 'Theme', 'Dark mode')],
-    hints: [{ chord: 'esc', action: 'save and close' }],
+    hints: [{ chord: 'esc', action: 'save and close', does: 'close' }],
   });
   const toggle = () => screen.getByRole('switch', { name: 'Auto-compact' });
 
@@ -558,7 +617,7 @@ it('one with only something to read shows that, closes with its button or Escape
     items: [{ kind: 'text', text: 'A repository.' }],
     hints: [
       { chord: 'c', action: 'copy' },
-      { chord: 'esc', action: 'close' },
+      { chord: 'esc', action: 'close', does: 'close' },
     ],
   });
   fireEvent.click(button(/^Close$/));
@@ -584,7 +643,7 @@ it("the Remote Control panel shows its link's QR code, which answers nothing", a
       option('1', 'Disconnect this session'),
       option('2', 'Copy session link'),
     ],
-    hints: [{ chord: 'esc', action: 'close' }],
+    hints: [{ chord: 'esc', action: 'close', does: 'close' }],
   });
   await settle();
   await press(/^Show QR code$/);
@@ -605,10 +664,10 @@ describe('a list', () => {
       ...titles.map((title, i) => option(String(i + 1), title)),
     ],
     hints: [
-      { chord: '/', action: 'search' },
+      { chord: '/', action: 'search', does: 'search' },
       { chord: '←/→', action: 'switch' },
       { chord: 'r', action: 'refresh' },
-      { chord: 'esc', action: 'close' },
+      { chord: 'esc', action: 'close', does: 'close' },
     ],
   });
   const many = Array.from({ length: 12 }, (_, i) => `Note ${i + 1}`);
@@ -740,7 +799,7 @@ it('a menu over a list names its row, and goes back by its button, Escape or ←
     isPrompt: false,
     over: { title: 'Artifacts', lines: [], detail: 'private · 1d ago' },
     items: [option('1', 'Copy link')],
-    hints: [{ chord: 'esc', action: 'go back' }],
+    hints: [{ chord: 'esc', action: 'go back', does: 'back' }],
   });
   await settle();
   screen.getByRole('heading', { name: 'Actions for The plan' });
@@ -755,7 +814,11 @@ it('a menu over a list names its row, and goes back by its button, Escape or ←
 });
 
 it('a menu that copies a link opens it too, by its row or `o`', async () => {
-  show({ ...permission, isPrompt: false, items: [option('1', 'Pin'), option('2', 'Copy link')] });
+  show({
+    ...permission,
+    isPrompt: false,
+    items: [option('1', 'Pin'), { ...option('2', 'Copy link'), copiesLink: true } as PanelItem],
+  });
   await settle();
   await press(/Open in browser/);
   await act(async () => void fireEvent.keyDown(button(/Pin/), { key: 'o' }));
@@ -775,7 +838,7 @@ it('text with tabs scrolls by the arrows, and gives the keyboard to its tabs fro
     tabs: ['Status', 'Usage'].map((name, i) => ({ name, selected: i === 0 })),
     input: { kind: 'read' },
     items: [{ kind: 'text', text: 'Version: 2.1.358' }],
-    hints: [{ chord: 'esc', action: 'close' }],
+    hints: [{ chord: 'esc', action: 'close', does: 'close' }],
   });
   await settle();
   act(() => void focusDock(document.body));

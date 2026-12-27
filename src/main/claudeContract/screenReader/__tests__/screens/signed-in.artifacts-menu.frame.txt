@@ -45,7 +45,8 @@
         "detail": null,
         "selected": false,
         "disabled": false,
-        "opens": false
+        "opens": false,
+        "copiesLink": true
       },
       {
         "kind": "option",
@@ -85,11 +86,13 @@
       },
       {
         "chord": "enter",
-        "action": "select"
+        "action": "select",
+        "does": "open"
       },
       {
         "chord": "esc",
-        "action": "go back"
+        "action": "go back",
+        "does": "back"
       }
     ],
     "announced": [],

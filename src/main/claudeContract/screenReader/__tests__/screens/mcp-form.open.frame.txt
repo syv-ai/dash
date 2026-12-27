@@ -21,6 +21,7 @@
         "label": "Environment",
         "required": true,
         "value": "not set",
+        "holds": "nothing",
         "focused": true,
         "expanded": false
       },
@@ -29,6 +30,7 @@
         "label": "Release name",
         "required": true,
         "value": "not set",
+        "holds": "nothing",
         "focused": false,
         "expanded": null
       },
@@ -41,6 +43,7 @@
         "label": "Replicas",
         "required": true,
         "value": "2",
+        "holds": "value",
         "focused": false,
         "expanded": null
       },
@@ -49,6 +52,7 @@
         "label": "Dry run",
         "required": false,
         "value": "Yes",
+        "holds": "yesNo",
         "focused": false,
         "expanded": null
       },
@@ -57,6 +61,7 @@
         "label": "Tags",
         "required": false,
         "value": "not set",
+        "holds": "nothing",
         "focused": false,
         "expanded": null
       },

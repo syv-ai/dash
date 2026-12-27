@@ -84,7 +84,8 @@
       },
       {
         "chord": "esc",
-        "action": "go back"
+        "action": "go back",
+        "does": "back"
       }
     ],
     "announced": [],

@@ -55,6 +55,25 @@
       "2. Never mind — You can always enable it later with /remote-control.",
       "Select with numbers [1-2]. Then Enter to submit or Escape to cancel:"
     ],
+    "asks": {
+      "kind": "leave",
+      "to": "other",
+      "question": "Remote Control",
+      "file": null,
+      "about": null,
+      "command": null,
+      "plan": null,
+      "items": [
+        {
+          "kind": "text",
+          "text": "Take this session with you and pick up right where you left off on any device. Open the Code tab in the Claude mobile app, or visit claude.ai/code in a browser."
+        },
+        {
+          "kind": "text",
+          "text": "The session keeps running on this machine. Use your other devices as a remote control. Disconnect anytime with /remote-control."
+        }
+      ]
+    },
     "cursor": 5
   }
 }

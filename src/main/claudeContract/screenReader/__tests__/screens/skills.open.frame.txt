@@ -26,12 +26,16 @@
         "kind": "row",
         "state": "on",
         "label": "alpha, user · < 20 tokens",
+        "name": "alpha",
+        "about": "user · < 20 tokens",
         "focused": true
       },
       {
         "kind": "row",
         "state": "on",
         "label": "beta, user · < 20 tokens",
+        "name": "beta",
+        "about": "user · < 20 tokens",
         "focused": false
       }
     ],
@@ -46,7 +50,8 @@
       },
       {
         "chord": "/",
-        "action": "search"
+        "action": "search",
+        "does": "search"
       },
       {
         "chord": "t",
@@ -54,7 +59,8 @@
       },
       {
         "chord": "esc",
-        "action": "close"
+        "action": "close",
+        "does": "close"
       }
     ],
     "announced": [],

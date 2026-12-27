@@ -1,4 +1,18 @@
-import type { Compose, Frame } from '@main/claudeContract/screenReader';
+import {
+  asPaste,
+  BACKSPACE,
+  CLEAR_LINE,
+  CLEAR_REST,
+  ENTER,
+  ESCAPE,
+  IMAGE,
+  PLACEHOLDER,
+  SHIFT_TAB,
+  TAB,
+  UP,
+  type Compose,
+  type Frame,
+} from '@main/claudeContract/screenReader';
 import type { AnswerOutcome } from '@shared/conversation/dock';
 import type { IpcErrorCode } from '@shared/ipcResponse';
 import { withoutControlChars } from '@shared/controlText';
@@ -55,14 +69,6 @@ export class InputRefused extends IpcError {
   }
 }
 
-const ENTER = '\r';
-const ESCAPE = '\x1b';
-const TAB = '\t';
-const CLEAR_LINE = '\x15';
-const CLEAR_REST = '\x0b';
-const BACKSPACE = '\x7f';
-const SHIFT_TAB = '\x1b[Z';
-const UP = '\x1b[A';
 /** Reads to wait through for a change; each one waits for the screen to settle. */
 const TRIES = 40;
 /** One press clears a line, or a line break. */
@@ -157,11 +163,8 @@ function piecesOf(message: Message): Piece[] {
 }
 
 /** Only ever pasted: a bare line break could answer a prompt that opens meanwhile. */
-const keysOf = (pieces: readonly Piece[]) =>
-  pieces.map(({ text }) => `\x1b[200~${text}\x1b[201~`).join('');
+const keysOf = (pieces: readonly Piece[]) => pieces.map(({ text }) => asPaste(text)).join('');
 
-const PLACEHOLDER = /^\[Pastedtext#\d+(?:\+(\d+)lines?)?\]/;
-const IMAGE = /\[Image#\d+\]/g;
 /** A line Claude Code takes for a picture, which it shows as `[Image #1]` ahead of the rest. */
 const IMAGE_PATH = /^['"]?(?:[/~]|[a-z]:\\|file:).*\.(?:png|jpe?g|gif|webp)['"]?$/gim;
 

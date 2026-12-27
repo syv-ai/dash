@@ -1,7 +1,7 @@
 import { useState, type KeyboardEvent } from 'react';
 import { ArrowUp, GitFork, Square, X } from 'lucide-react';
 import type { PanelAction } from '@shared/conversation/dock';
-import { hintedChords, type ChatTurn, type Panel } from '@shared/conversation/panel';
+import { hintedChords, type ChatTurn, type HintDoes, type Panel } from '@shared/conversation/panel';
 import { CopyButton } from '@renderer/ui/blocks';
 import { IconButton, StatusDot } from '@renderer/ui/components';
 import { useOnResize } from '@renderer/ui/hooks';
@@ -50,8 +50,8 @@ export function SideChat({
   });
 
   const act = (action: PanelAction) => actOn(taskId, rev, action);
-  const chordFor = (does: string) =>
-    hintedChords(panel).find(({ action }) => action === does)?.chord;
+  const chordFor = (wanted: HintDoes) =>
+    hintedChords(panel).find(({ does }) => does === wanted)?.chord;
   const press = (chord: string) => void act({ do: 'press', chord });
   const fork = chordFor('fork');
   const isAnswering = turns.at(-1)?.answer === null;

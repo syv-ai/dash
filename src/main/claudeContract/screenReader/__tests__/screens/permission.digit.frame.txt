@@ -72,7 +72,8 @@
     "hints": [
       {
         "chord": "tab",
-        "action": "amend"
+        "action": "amend",
+        "does": "note"
       },
       {
         "chord": "esc",
@@ -92,6 +93,18 @@
       "Select with numbers [1-4]. Then Enter to submit or Escape to cancel: 1",
       "tab to amend · esc to cancel"
     ],
+    "asks": {
+      "kind": "leave",
+      "to": "run",
+      "question": null,
+      "file": null,
+      "about": "Create a file",
+      "command": [
+        "touch made-by-tool.txt"
+      ],
+      "plan": null,
+      "items": []
+    },
     "cursor": 8
   }
 }

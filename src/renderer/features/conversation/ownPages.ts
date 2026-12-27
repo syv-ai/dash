@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { HELP_COMMAND, USAGE_COMMANDS } from '@shared/conversation/commandNames';
 import { useUi } from '@renderer/state/ui';
 
 /** The tasks whose message box shows its shortcuts in its place. */
@@ -15,10 +16,8 @@ const openUsage = () => useUi.getState().openSettings('usage');
 
 /** Claude Code's commands that Dash has a page of its own for, by every name they go by. */
 const PAGES: ReadonlyMap<string, (taskId: string) => void> = new Map([
-  ['/usage', openUsage],
-  ['/cost', openUsage],
-  ['/stats', openUsage],
-  ['/help', (taskId: string) => showHelp(taskId, true)],
+  ...USAGE_COMMANDS.map((name) => [name, openUsage] as const),
+  [HELP_COMMAND, (taskId: string) => showHelp(taskId, true)] as const,
 ]);
 
 /** Opens Dash's page for a message that is such a command and no more; false for any other. */

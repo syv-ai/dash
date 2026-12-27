@@ -31,13 +31,12 @@ export function PanelFooter({ children }: { children: ReactNode }) {
 }
 
 /** Whether Escape goes back to the panel this one was opened from. */
-export const goesBack = ({ hints }: Panel): boolean =>
-  hints.some(({ chord, action }) => chord === 'esc' && action === 'go back');
+export const goesBack = ({ hints }: Panel): boolean => hints.some(({ does }) => does === 'back');
 
 /** What Escape does to the panel, in a word. */
 function leaveWord(panel: Panel, outcome: AnswerOutcome | null): string {
   if (goesBack(panel)) return 'Back';
-  const closes = panel.hints.some(({ action }) => ['close', 'save and close'].includes(action));
+  const closes = panel.hints.some(({ does }) => does === 'close');
   return closes || outcome === 'changed' ? 'Close' : 'Cancel';
 }
 

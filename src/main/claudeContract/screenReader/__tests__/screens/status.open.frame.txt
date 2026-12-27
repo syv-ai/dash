@@ -117,7 +117,8 @@
       },
       {
         "chord": "esc",
-        "action": "close"
+        "action": "close",
+        "does": "close"
       }
     ],
     "announced": [],
@@ -146,6 +147,10 @@
       "Run `claude install` to update configuration",
       "←/→ to switch · esc to close"
     ],
+    "settings": {
+      "part": "Status",
+      "hasSwitches": false
+    },
     "cursor": 0
   }
 }

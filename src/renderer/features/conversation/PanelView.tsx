@@ -1,6 +1,7 @@
+import { aroundOptions, optionsOf } from '@shared/conversation/panelItems';
 import { useRef, useState, type KeyboardEvent } from 'react';
 import type { AnswerOutcome, PanelAction } from '@shared/conversation/dock';
-import { isKeyed, settingsPart, type Panel } from '@shared/conversation/panel';
+import { isKeyed, type AskedQuestions, type Panel } from '@shared/conversation/panel';
 import { CheckboxField, StatusDot } from '@renderer/ui/components';
 import { useKeptFocus, useSettledKeys } from '@renderer/ui/hooks';
 import { Button, Fade, Textarea } from '@renderer/ui/primitives';
@@ -11,13 +12,12 @@ import { KeyArea } from './KeyArea';
 import { KeyedPanel } from './KeyedPanel';
 import { FEW_OPTIONS, OneOption } from './OneOption';
 import { OptionText } from './OptionText';
-import { aroundOptions, hintsBesideTabs, optionsOf } from './panelBody';
+import { hintsBesideTabs } from './panelBody';
 import { LeaveButton, PanelFooter, type PanelProps } from './PanelFooter';
 import { PanelTabs } from './PanelTabs';
 import { PanelCaption, PanelText } from './PanelText';
-import { permissionOf } from './permission';
+import { headOf } from './permission';
 import { PermissionAsked } from './PermissionAsked';
-import { questionsOf } from './questions';
 import { QuestionSteps } from './QuestionSteps';
 import { SettingOptions } from './SettingOptions';
 
@@ -56,12 +56,14 @@ export function PanelView({
   const act = (action: PanelAction) => run(() => send(action));
   const keepsFocus = useKeptFocus(section, panel, focusDock);
   // In a list any key may change a row, and a setting its value, which shows; only one without effect needs saying.
-  const part = settingsPart(panel);
+  const { asks, settings } = panel;
+  const part = settings?.part ?? null;
   const saysItself = isKeyed(panel) || part !== null;
   const showsOutcome = outcome && !acting && (!saysItself || outcome === 'nothing');
-  const permission = permissionOf(panel);
-  const questions = questionsOf(panel);
-  const Icon = permission?.icon;
+  const leave = asks?.kind === 'leave' ? asks : null;
+  const questions = asks?.kind === 'questions' ? asks : null;
+  const head = leave && headOf(leave);
+  const Icon = head?.icon;
   const hasTabs = panel.tabs.length > 1 && part === null;
   /** The tab on its way, shown at once: the arrows go on from it. */
   const [nextTab, setNextTab] = useState<number | null>(null);
@@ -98,7 +100,7 @@ export function PanelView({
           !isReading(panel) && <StatusDot state="needs" />
         )}
         <h3 className="type-heading min-w-0 flex-1 whitespace-pre-line wrap-anywhere">
-          {permission?.question ?? questions?.question ?? part ?? panel.title}
+          {head?.question ?? askedIn(questions) ?? part ?? panel.title}
         </h3>
         {panel.over && <span className="type-caption shrink-0">{panel.over.title}</span>}
         {panel.from && <span className="type-caption shrink-0">from {panel.from}</span>}
@@ -122,12 +124,12 @@ export function PanelView({
           disabled={!settled}
           act={(action) => void send(action)}
         />
-      ) : part === 'Config' ? (
+      ) : settings?.hasSwitches ? (
         <SettingOptions {...props} />
       ) : (
         <>
-          {permission && panel.input.kind !== 'text' ? (
-            <PermissionAsked taskId={taskId} permission={permission} />
+          {leave && panel.input.kind !== 'text' ? (
+            <PermissionAsked taskId={taskId} leave={leave} />
           ) : (
             <PanelText taskId={taskId} items={questions?.items ?? textAbove(panel)} />
           )}
@@ -146,6 +148,10 @@ export function PanelView({
   );
 }
 
+/** The question on screen, or Dash's words for whether to send the answers. */
+const askedIn = (asks: AskedQuestions | null) =>
+  asks?.isReview ? 'Send these answers?' : asks?.question;
+
 /** Whether there is only something to read, all of it on screen. */
 const isReading = ({ fidelity, input, items, hints }: Panel) =>
   fidelity === 'parsed' &&
@@ -160,9 +166,7 @@ const SCROLLED: Readonly<Record<string, number>> = { ArrowDown: 40, ArrowUp: -40
 function Reading({ taskId, panel, disabled, act }: PanelProps) {
   const text = useRef<HTMLDivElement>(null);
   // `browse` goes to the answers of earlier questions, and the screen doesn't say to which.
-  const hints = hintsBesideTabs(panel).filter(
-    ({ action }) => !['close', 'browse'].includes(action),
-  );
+  const hints = hintsBesideTabs(panel).filter(({ does }) => does !== 'close' && does !== 'browse');
   const close = () => {
     if (!disabled) act({ do: 'cancel' });
   };
@@ -256,7 +260,7 @@ function SeveralOptions({ panel, disabled, act, outcome }: PanelProps) {
         <LeaveButton panel={panel} outcome={outcome} disabled={disabled} act={act} />
         <Button size="sm" disabled={disabled || !picked.length} onClick={submit}>
           {/* The next question, or a look at the answers before they go. */}
-          {questionsOf(panel) ? 'Next' : 'Submit'}
+          {panel.asks?.kind === 'questions' ? 'Next' : 'Submit'}
         </Button>
       </PanelFooter>
     </KeyArea>

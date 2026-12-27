@@ -1,5 +1,12 @@
+import { aroundOptions, optionsOf, type OptionItem } from '@shared/conversation/panelItems';
 import { useRef, useState, type KeyboardEvent } from 'react';
-import { searchedFor, takesNote, type Panel, type PanelItem } from '@shared/conversation/panel';
+import {
+  searchedFor,
+  takesNote,
+  type Hint,
+  type Panel,
+  type PanelItem,
+} from '@shared/conversation/panel';
 import { SearchField } from '@renderer/ui/blocks';
 import { OptionButton } from '@renderer/ui/components';
 import { useAskedFilter } from '@renderer/ui/hooks';
@@ -9,7 +16,7 @@ import { openCopied } from './dockStore';
 import { HintButtons } from './HintButtons';
 import { KeyArea } from './KeyArea';
 import { OptionText } from './OptionText';
-import { aroundOptions, hintsBesideTabs, optionsOf, type OptionItem } from './panelBody';
+import { hintsBesideTabs } from './panelBody';
 import { goesBack, LeaveButton, PanelFooter, type PanelProps } from './PanelFooter';
 import { PanelCaption } from './PanelText';
 
@@ -28,8 +35,8 @@ const SIDEWAYS: Readonly<Record<string, { chord: string; by: number }>> = {
 };
 
 /** Whether a hinted key has a control of its own here: the way out, the note, the search, the options, which submit as they are picked. */
-const hasControl = (chord: string, action: string) =>
-  ['esc', 'enter', '↑', '↓'].includes(chord) || ['amend', 'search'].includes(action);
+const hasControl = ({ chord, does }: Hint) =>
+  ['esc', 'enter', '↑', '↓'].includes(chord) || does === 'note' || does === 'search';
 
 /** A panel answered with one of its options: a list to go through with the arrows, and to search where Claude Code can. */
 export function OneOption({ taskId, panel, disabled, act, run, send, outcome }: PanelProps) {
@@ -51,7 +58,7 @@ export function OneOption({ taskId, panel, disabled, act, run, send, outcome }: 
   const press = (chord: string) =>
     act({ do: 'press', chord, option: isLetter(chord) && hasOption(panel, at) ? at : undefined });
 
-  const copies = options.find(({ label }) => /^Copy (?:link|url)$/i.test(label));
+  const copies = options.find(({ copiesLink }) => copiesLink);
   const open = () => copies && run(() => openCopied(taskId, copies));
 
   const goSideways = (key: string): boolean => {
@@ -160,8 +167,7 @@ export function OneOption({ taskId, panel, disabled, act, run, send, outcome }: 
         <HintButtons
           // Enter alone is worth a try where a pick, which submits, came to nothing.
           hints={hints.filter(
-            ({ chord, action }) =>
-              !hasControl(chord, action) || (chord === 'enter' && outcome === 'nothing'),
+            (hint) => !hasControl(hint) || (hint.chord === 'enter' && outcome === 'nothing'),
           )}
           disabled={isOff}
           press={press}

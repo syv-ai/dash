@@ -48,11 +48,13 @@
       },
       {
         "chord": "enter/space",
-        "action": "close"
+        "action": "close",
+        "does": "close"
       },
       {
         "chord": "esc",
-        "action": "close"
+        "action": "close",
+        "does": "close"
       }
     ],
     "announced": [],

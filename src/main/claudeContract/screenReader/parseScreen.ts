@@ -1,12 +1,9 @@
-import {
-  settingsPart,
-  type ChatTurn,
-  type Hint,
-  type Panel,
-  type PanelInput,
-  type PanelItem,
-} from '@shared/conversation/panel';
+import type { ChatTurn, Hint, Panel, PanelInput, PanelItem } from '@shared/conversation/panel';
 import * as g from './grammar';
+import { hintOf } from './readers/hintActions';
+import { leaveIn } from './readers/leave';
+import { questionsIn } from './readers/questions';
+import { copiedIn, copyOf, heldIn, rowOf, settingsOf, switchOf } from './readers/values';
 import type { Compose, Frame, Screen } from './types';
 
 /** A line of the live region and the row it is on. */
@@ -218,7 +215,8 @@ function readPanel({ region, sure, said }: Region, { cursor: at, cols }: Screen)
   const { title, from, tabs, rest, over } = menuOver(body, head, hints) ?? { ...head, over: null };
   const isForm = body.some(({ text }) => g.FORM_HEAD.test(text));
   const onTabs = tabs.length > 0 && body[0]?.row === cursorRow;
-  const isConfig = settingsPart({ title, tabs }) === 'Config';
+  const settings = settingsOf({ title, tabs });
+  const isConfig = !!settings?.hasSwitches;
   const entry = readInput(rest, cursorRow, hints);
   const input =
     entry?.input ??
@@ -236,9 +234,11 @@ function readPanel({ region, sure, said }: Region, { cursor: at, cols }: Screen)
       const isGrouped = grouped.has(line.row);
       return [readItem(line, { cursorRow, isForm, isOption, isGrouped })];
     });
-  const items = grouped.size ? read : withWholeRows(read);
+  const whole = grouped.size ? read : withWholeRows(read);
+  const items = isConfig ? settingsIn(whole) : whole;
   const settled = input ?? inputOf(items);
   const cursor = region.findIndex(({ row }) => row === cursorRow);
+  const asks = leaveIn({ title, items }) ?? questionsIn({ title, items, input: settled });
   return {
     fidelity: sure && isAnswerable(settled, options.size, hints) ? 'parsed' : 'plain',
     title,
@@ -248,12 +248,15 @@ function readPanel({ region, sure, said }: Region, { cursor: at, cols }: Screen)
     onTabs,
     isPrompt,
     input: settled,
-    items: isConfig ? settingsIn(items) : items,
+    items,
     hints,
     announced,
     raw: region.map(({ text }) => text),
     ...(said &&
       entry && { chat: { turns: turnsIn(said, cols), notice: noticeIn(rest, entry.row) } }),
+    ...(asks && { asks }),
+    ...(settings && { settings }),
+    ...copiedIn(items),
     cursor: cursor < 0 ? null : cursor,
   };
 }
@@ -269,7 +272,7 @@ function menuOver(
   { title, from, rest }: Head,
   hints: Hint[],
 ): (Head & Pick<Panel, 'over'>) | null {
-  const goesBack = hints.some(({ chord, action }) => chord === 'esc' && action === 'go back');
+  const goesBack = hints.some(({ does }) => does === 'back');
   const searched = rest.findIndex(({ text }) => g.SEARCH.test(text));
   const first = rest.findIndex(({ text }) => g.NUMBERED.test(text));
   if (!goesBack || searched < 0 || first - 1 <= searched) return null;
@@ -297,7 +300,7 @@ function detailIn(lines: string[], menu: string): string | null {
 /** A list whose search found nothing: it has no option to ask for, and can be searched again. */
 function emptyList(rest: Line[], cursorRow: number, hints: Hint[]): PanelInput | null {
   const isSearched = rest.some(({ text, row }) => g.SEARCH.test(text) && row !== cursorRow);
-  const canSearch = hints.some(({ chord, action }) => chord === '/' && action === 'search');
+  const canSearch = hints.some(({ does }) => does === 'search');
   const hasRows =
     groupedRows(rest).size > 0 ||
     rest.some(({ text }) => g.ROW.test(text) || g.NUMBERED.test(text));
@@ -340,7 +343,7 @@ function withWholeRows(items: PanelItem[]): PanelItem[] {
   for (const item of items) {
     const last = whole.at(-1);
     if (item.kind === 'text' && last?.kind === 'row' && g.ROW_GOES_ON.test(item.text)) {
-      whole[whole.length - 1] = { ...last, label: `${last.label} ${item.text}` };
+      whole[whole.length - 1] = rowOf(last.state, `${last.label} ${item.text}`, last.focused);
     } else whole.push(item);
   }
   return whole;
@@ -420,7 +423,7 @@ function hintsOn(text: string): { hints: Hint[]; others: string[] } {
   for (const words of text.split(g.HINT_SEPARATOR)) {
     const part = words.trim();
     const [, chord, action] = g.HINT.exec(part) ?? [];
-    if (chord && action) hints.push({ chord, action });
+    if (chord && action) hints.push(hintOf(chord, action));
     else if (!g.ELSEWHERE.test(part)) others.push(part);
   }
   return { hints, others };
@@ -549,6 +552,7 @@ function readItem({ text, row }: Line, context: ItemContext): PanelItem {
         label: m[2]!.trim(),
         required: m[3] === '*',
         value: m[5]!.trim(),
+        holds: heldIn(m[5]!.trim()),
         focused: m[1] === '❯',
         expanded: m[4] ? m[4] === 'expanded' : null,
       };
@@ -556,9 +560,9 @@ function readItem({ text, row }: Line, context: ItemContext): PanelItem {
   }
   if (context.isGrouped && (m = g.GROUPED_ROW.exec(text))) {
     const label = [m[2], m[3]].filter(Boolean).join(', ');
-    return { kind: 'row', state: m[1]!, label, focused };
+    return rowOf(m[1]!, label, focused);
   }
-  if ((m = g.ROW.exec(text))) return { kind: 'row', state: m[1]!, label: m[2]!, focused };
+  if ((m = g.ROW.exec(text))) return rowOf(m[1]!, m[2]!, focused);
   if ((m = g.SEARCH.exec(text))) {
     const placeholder = m[1] === undefined ? text : null;
     return { kind: 'search', value: m[1] ?? '', placeholder, focused };
@@ -607,6 +611,7 @@ function readOption(text: string): PanelItem {
     selected: g.OPTION_SELECTED.test(words),
     disabled: g.OPTION_DISABLED.test(words),
     opens: g.OPTION_OPENS.test(words),
+    ...copyOf(label),
   };
 }
 
@@ -617,7 +622,7 @@ function settingsIn(items: PanelItem[]): PanelItem[] {
     const last = settings.at(-1);
     if (item.kind === 'option') {
       const [, label = item.label, value] = g.SETTING.exec(item.label) ?? [];
-      settings.push({ ...item, label, value });
+      settings.push({ ...item, label, value, ...switchOf(value) });
     } else if (item.kind === 'text' && last?.kind === 'option') {
       last.description = [last.description, item.text].filter(Boolean).join(' ');
     } else settings.push(item);

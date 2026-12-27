@@ -74,7 +74,8 @@
     "hints": [
       {
         "chord": "tab",
-        "action": "amend"
+        "action": "amend",
+        "does": "note"
       },
       {
         "chord": "esc",
@@ -96,6 +97,21 @@
       "Select with numbers [1-3]. Then Enter to submit or Escape to cancel:",
       "tab to amend · esc to cancel"
     ],
+    "asks": {
+      "kind": "leave",
+      "to": "run",
+      "question": null,
+      "file": null,
+      "about": null,
+      "command": [
+        "for n in 1 2; do",
+        "  touch \"file $n\"",
+        "done",
+        "A variable in this command can't be checked before it runs"
+      ],
+      "plan": null,
+      "items": []
+    },
     "cursor": 10
   }
 }

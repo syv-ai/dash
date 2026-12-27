@@ -66,6 +66,22 @@
       "Nothing was chosen. Enter numbers between 1 and 3, comma- or space-separated.",
       "Select with numbers [1-3] (comma- or space-separated for several). Then Enter to Next or Escape to cancel: "
     ],
+    "asks": {
+      "kind": "questions",
+      "steps": [
+        {
+          "name": "Colour",
+          "state": "answered"
+        },
+        {
+          "name": "Sizes",
+          "state": "now"
+        }
+      ],
+      "isReview": false,
+      "question": "Which sizes?",
+      "items": []
+    },
     "cursor": 6
   }
 }

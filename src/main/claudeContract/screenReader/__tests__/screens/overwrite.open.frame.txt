@@ -69,7 +69,8 @@
     "hints": [
       {
         "chord": "tab",
-        "action": "amend"
+        "action": "amend",
+        "does": "note"
       },
       {
         "chord": "esc",
@@ -94,6 +95,28 @@
       "Select with numbers [1-3]. Then Enter to submit or Escape to cancel:",
       "tab to amend · esc to cancel"
     ],
+    "asks": {
+      "kind": "leave",
+      "to": "overwrite",
+      "question": null,
+      "file": "a.txt",
+      "about": null,
+      "command": null,
+      "plan": null,
+      "items": [
+        {
+          "kind": "diff",
+          "lines": [
+            "-hello",
+            "+# one",
+            "+",
+            "+  - two  and so on and so on and so on and so on and so on and so on and so on and so on and so on and so on and so on and so on and so on and so on and so on and so on and so on and so on and so on and so on and so on and so on and so on and so on and so on and so on and so on and so on and so on and so on and so on and so on and so on and so on and so on and so on and so on and so on and so on and so on and so on and so on and so on and so on and so on and so on and so on and so on and so on and so on",
+            "+",
+            "+1. three"
+          ]
+        }
+      ]
+    },
     "cursor": 13
   }
 }

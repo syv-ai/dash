@@ -17,6 +17,7 @@ import {
   parseScreen,
   type Frame,
   type Screen,
+  ESCAPE,
 } from '@main/claudeContract/screenReader';
 import {
   answerPrompt,
@@ -453,7 +454,7 @@ function perform(terminal: SessionTerminal, panel: Panel, action: PanelAction): 
       return searchList(terminal, panel, onOneLine(action.text));
     case 'cancel':
       return isKeyed(panel)
-        ? pressKeys(terminal, panel, ['\x1b'], () => true)
+        ? pressKeys(terminal, panel, [ESCAPE], () => true)
         : cancelPanel(terminal, panel);
     case 'press': {
       const keys = chordBytes(action.chord);

@@ -321,8 +321,8 @@ export default tseslint.config(
       },
     },
   },
-  ...Object.entries(RENDERER_RULES).map(([name, { rule, ignores }]) => ({
-    files: ['src/renderer/**/*.{ts,tsx}'],
+  ...Object.entries(RENDERER_RULES).map(([name, { rule, ignores, files }]) => ({
+    files: files ?? ['src/renderer/**/*.{ts,tsx}'],
     ignores,
     rules: { [`${GUARD}/${name}`]: ['error', rule] },
   })),

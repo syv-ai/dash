@@ -392,6 +392,23 @@ export const SANCTIONED_EFFECT_FILES = [
 export const PLATFORM_FILES = ['src/renderer/platform/**'];
 
 /** Where each guarded rule applies: the renderer minus its allowed files and tests. */
+const PANEL_WORDS = 'property.name=/^(action|title|label)$/';
+/**
+ * Claude Code's own words, tested in the conversation view. What they mean is
+ * read once, by the screen's readers, which the recorded screens hold to each
+ * new version; a test here would go wrong with nobody told.
+ */
+export const CLAUDE_WORDS_RULE = {
+  selector: [
+    `BinaryExpression[operator=/^[!=]==$/]:has(> MemberExpression[${PANEL_WORDS}]):has(> Literal)`,
+    "BinaryExpression[operator=/^[!=]==$/]:has(> Identifier[name='action']):has(> Literal)",
+    `CallExpression[callee.property.name=/^(test|exec)$/] > MemberExpression.arguments[${PANEL_WORDS}]`,
+    `CallExpression[callee.property.name=/^(match|replace|split|startsWith|endsWith|includes)$/] > MemberExpression.callee > MemberExpression.object[${PANEL_WORDS}]`,
+  ].join(', '),
+  message:
+    "The view tests no words of Claude Code's: read them in claudeContract/screenReader/readers and put what they mean on the panel.",
+};
+
 export const RENDERER_RULES = {
   effect: { rule: EFFECT_RULE, ignores: [...SANCTIONED_EFFECT_FILES, ...TESTS] },
   ipc: { rule: IPC_RULE, ignores: [...PLATFORM_FILES, ...TESTS] },
@@ -411,4 +428,9 @@ export const RENDERER_RULES = {
   'click-target': { rule: CLICK_TARGET_RULE, ignores: TESTS },
   'key-target': { rule: KEY_TARGET_RULE, ignores: TESTS },
   'native-title': { rule: NATIVE_TITLE_RULE, ignores: TESTS },
+  'claude-words': {
+    rule: CLAUDE_WORDS_RULE,
+    files: ['src/renderer/features/conversation/**/*.{ts,tsx}'],
+    ignores: TESTS,
+  },
 };

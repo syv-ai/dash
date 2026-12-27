@@ -1,4 +1,4 @@
-import type { OptionItem } from './panelBody';
+import type { OptionItem } from '@shared/conversation/panelItems';
 
 /** An option's words: its label, whether it is the one in use, and what it says of itself. */
 export function OptionText({ option: { label, description, selected } }: { option: OptionItem }) {

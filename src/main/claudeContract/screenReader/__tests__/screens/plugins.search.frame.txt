@@ -50,7 +50,10 @@
       {
         "kind": "row",
         "state": "not checked",
+        "isChecked": false,
         "label": "plugin-7, parity-market. About plugin-7",
+        "name": "plugin-7",
+        "about": "parity-market. About plugin-7",
         "focused": false
       }
     ],

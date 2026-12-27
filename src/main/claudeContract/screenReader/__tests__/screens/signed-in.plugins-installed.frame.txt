@@ -51,6 +51,8 @@
         "kind": "row",
         "state": "on",
         "label": "plugin-1, Plugin parity-market · 1 skill · 34 uses · not used in 29 days",
+        "name": "plugin-1",
+        "about": "Plugin parity-market · 1 skill · 34 uses · not used in 29 days",
         "focused": false
       },
       {
@@ -61,6 +63,8 @@
         "kind": "row",
         "state": "connected",
         "label": "tracker, MCP",
+        "name": "tracker",
+        "about": "MCP",
         "focused": true
       },
       {
@@ -71,12 +75,16 @@
         "kind": "row",
         "state": "●",
         "label": "fix-issue, Skill name-only · user · ~7 tok",
+        "name": "fix-issue",
+        "about": "Skill name-only · user · ~7 tok",
         "focused": false
       },
       {
         "kind": "row",
         "state": "off",
         "label": "plugin-2, Plugin parity-market · 3 skills · 6 uses",
+        "name": "plugin-2",
+        "about": "Plugin parity-market · 3 skills · 6 uses",
         "focused": false
       },
       {
@@ -104,15 +112,18 @@
       },
       {
         "chord": "/",
-        "action": "search"
+        "action": "search",
+        "does": "search"
       },
       {
         "chord": "enter",
-        "action": "select"
+        "action": "select",
+        "does": "open"
       },
       {
         "chord": "esc",
-        "action": "close"
+        "action": "close",
+        "does": "close"
       }
     ],
     "announced": [],

@@ -75,7 +75,8 @@
     "hints": [
       {
         "chord": "ctrl+g",
-        "action": "edit in Editor"
+        "action": "edit in Editor",
+        "does": "edit"
       },
       {
         "chord": "esc",
@@ -97,6 +98,16 @@
       "Text: needs tests",
       "ctrl+g to edit in Editor · /fixture/config/plans/a-plan.md · esc to cancel"
     ],
+    "asks": {
+      "kind": "leave",
+      "to": "plan",
+      "question": "Ready to code?",
+      "file": null,
+      "about": null,
+      "command": null,
+      "plan": "# Replay plan\n1. Add a parked state\n2. Add a replay route",
+      "items": []
+    },
     "cursor": 10
   }
 }

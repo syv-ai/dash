@@ -1,6 +1,6 @@
 import { Check } from 'lucide-react';
+import type { QuestionStep } from '@shared/conversation/panel';
 import { cn } from '@renderer/lib';
-import type { QuestionStep } from './questions';
 
 /** Said of a step to who can't see how it is drawn. */
 const STATES: Readonly<Record<QuestionStep['state'], string | null>> = {

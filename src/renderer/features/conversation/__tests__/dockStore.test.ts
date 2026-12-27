@@ -250,7 +250,7 @@ describe('a link Claude Code only copies', () => {
     disabled: false,
     opens: false,
   };
-  const panel = (...said: string[]): Dock => ({
+  const panel = (copied?: string): Dock => ({
     kind: 'panel',
     rev: 4,
     outcome: null,
@@ -263,7 +263,8 @@ describe('a link Claude Code only copies', () => {
       onTabs: false,
       isPrompt: false,
       input: { kind: 'number', min: 1, max: 2, several: false, typed: '' },
-      items: [...said.map((text) => ({ kind: 'text' as const, text })), copies],
+      items: [copies],
+      copied,
       hints: [],
       announced: [],
       raw: [],
@@ -271,15 +272,15 @@ describe('a link Claude Code only copies', () => {
     },
   });
   /** Claude Code takes the pick, and its screen then says this. */
-  const says = (...said: string[]) =>
+  const says = (copied?: string) =>
     h.request.mockImplementationOnce(() => {
-      takeDock('t1', panel(...said));
+      takeDock('t1', panel(copied));
       return Promise.resolve();
     });
 
   it('opens once Claude Code says it', async () => {
     takeDock('t1', panel());
-    says('Copied https://claude.ai/artifact/1');
+    says('https://claude.ai/artifact/1');
     expect(await openCopied('t1', copies)).toBe(true);
     expect(h.request).toHaveBeenCalledWith('conversation:act', {
       taskId: 't1',
@@ -291,7 +292,7 @@ describe('a link Claude Code only copies', () => {
 
   it('says so when Claude Code did not say it, or did not take the pick', async () => {
     takeDock('t1', panel());
-    says('Copied');
+    says();
     expect(await openCopied('t1', copies)).toBe(false);
     h.request.mockRejectedValueOnce(new Error('gone'));
     expect(await openCopied('t1', copies)).toBe(false);

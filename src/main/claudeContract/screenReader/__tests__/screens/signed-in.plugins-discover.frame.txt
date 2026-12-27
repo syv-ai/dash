@@ -50,13 +50,19 @@
       {
         "kind": "row",
         "state": "not checked",
+        "isChecked": false,
         "label": "plugin-1, parity-market · 446.1K installs. Looks up documentation. Fetches it directly from source repositories into your context.",
+        "name": "plugin-1",
+        "about": "parity-market · 446.1K installs. Looks up documentation. Fetches it directly from source repositories into your context.",
         "focused": true
       },
       {
         "kind": "row",
         "state": "not checked",
+        "isChecked": false,
         "label": "plugin-2, parity-market · 2K installs. About plugin-2",
+        "name": "plugin-2",
+        "about": "parity-market · 2K installs. About plugin-2",
         "focused": false
       },
       {
@@ -80,15 +86,18 @@
       },
       {
         "chord": "/",
-        "action": "search"
+        "action": "search",
+        "does": "search"
       },
       {
         "chord": "enter",
-        "action": "select"
+        "action": "select",
+        "does": "open"
       },
       {
         "chord": "esc",
-        "action": "close"
+        "action": "close",
+        "does": "close"
       }
     ],
     "announced": [],

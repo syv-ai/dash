@@ -11,9 +11,9 @@ vi.mock('../dockStore', () => ({ actOn }));
 
 const { SideChat } = await import('../SideChat');
 
-const HINTS = [
-  { chord: 'ctrl+x f', action: 'fork' },
-  { chord: 'ctrl+x x', action: 'close' },
+const HINTS: Panel['hints'] = [
+  { chord: 'ctrl+x f', action: 'fork', does: 'fork' },
+  { chord: 'ctrl+x x', action: 'close', does: 'close' },
 ];
 const view = (...turns: ChatTurn[]) => {
   const panel: Panel = {

@@ -69,7 +69,8 @@
     "hints": [
       {
         "chord": "/",
-        "action": "search"
+        "action": "search",
+        "does": "search"
       },
       {
         "chord": "r",
@@ -77,7 +78,8 @@
       },
       {
         "chord": "esc",
-        "action": "close"
+        "action": "close",
+        "does": "close"
       }
     ],
     "announced": [],

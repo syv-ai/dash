@@ -50,37 +50,55 @@
       {
         "kind": "row",
         "state": "not checked",
+        "isChecked": false,
         "label": "plugin-1, parity-market. About plugin-1",
+        "name": "plugin-1",
+        "about": "parity-market. About plugin-1",
         "focused": true
       },
       {
         "kind": "row",
         "state": "not checked",
+        "isChecked": false,
         "label": "plugin-2, parity-market. About plugin-2",
+        "name": "plugin-2",
+        "about": "parity-market. About plugin-2",
         "focused": false
       },
       {
         "kind": "row",
         "state": "not checked",
+        "isChecked": false,
         "label": "plugin-3, parity-market. About plugin-3",
+        "name": "plugin-3",
+        "about": "parity-market. About plugin-3",
         "focused": false
       },
       {
         "kind": "row",
         "state": "not checked",
+        "isChecked": false,
         "label": "plugin-4, parity-market. About plugin-4",
+        "name": "plugin-4",
+        "about": "parity-market. About plugin-4",
         "focused": false
       },
       {
         "kind": "row",
         "state": "not checked",
+        "isChecked": false,
         "label": "plugin-5, parity-market. About plugin-5",
+        "name": "plugin-5",
+        "about": "parity-market. About plugin-5",
         "focused": false
       },
       {
         "kind": "row",
         "state": "not checked",
+        "isChecked": false,
         "label": "plugin-6, parity-market. About plugin-6",
+        "name": "plugin-6",
+        "about": "parity-market. About plugin-6",
         "focused": false
       },
       {
@@ -104,15 +122,18 @@
       },
       {
         "chord": "/",
-        "action": "search"
+        "action": "search",
+        "does": "search"
       },
       {
         "chord": "enter",
-        "action": "select"
+        "action": "select",
+        "does": "open"
       },
       {
         "chord": "esc",
-        "action": "close"
+        "action": "close",
+        "does": "close"
       }
     ],
     "announced": [],

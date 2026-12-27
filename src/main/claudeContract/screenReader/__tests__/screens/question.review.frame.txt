@@ -58,6 +58,31 @@
       "Enter y/n:",
       "esc to cancel"
     ],
+    "asks": {
+      "kind": "questions",
+      "steps": [
+        {
+          "name": "Colour",
+          "state": "answered"
+        },
+        {
+          "name": "Sizes",
+          "state": "answered"
+        }
+      ],
+      "isReview": true,
+      "question": null,
+      "items": [
+        {
+          "kind": "text",
+          "text": "Colour: teal"
+        },
+        {
+          "kind": "text",
+          "text": "Sizes: Small, Large"
+        }
+      ]
+    },
     "cursor": 5
   }
 }

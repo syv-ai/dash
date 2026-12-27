@@ -1,3 +1,4 @@
+import { optionsOf, type OptionItem } from '@shared/conversation/panelItems';
 import { useState } from 'react';
 import { SearchField } from '@renderer/ui/blocks';
 import { OptionButton } from '@renderer/ui/components';
@@ -6,10 +7,7 @@ import { noteSetting, useDocks } from './dockStore';
 import { CHOSEN, focusDock, TAKES_KEYS } from './dockFocus';
 import { KeyArea } from './KeyArea';
 import { OptionText } from './OptionText';
-import { optionsOf, type OptionItem } from './panelBody';
 import { LeaveButton, PanelFooter, type PanelProps } from './PanelFooter';
-
-const isSwitch = ({ value }: OptionItem) => value === 'on' || value === 'off';
 
 const holds = ({ label, description, value }: OptionItem, words: string) =>
   [label, description, value].some((said) => said?.toLowerCase().includes(words));
@@ -74,11 +72,11 @@ export function SettingOptions({ taskId, panel, disabled, act, send, outcome }: 
       >
         {options.map((option) => {
           const mark = option.label === opened && CHOSEN;
-          return isSwitch(option) ? (
+          return option.isOn !== undefined ? (
             <SwitchRow
               key={option.label}
               {...mark}
-              checked={(option.value === 'on') !== flipped.has(option.label)}
+              checked={option.isOn !== flipped.has(option.label)}
               disabled={disabled || option.disabled}
               onCheckedChange={() => void flip(option)}
             >

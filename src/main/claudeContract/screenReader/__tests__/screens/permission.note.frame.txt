@@ -73,7 +73,8 @@
     "hints": [
       {
         "chord": "esc",
-        "action": "go back"
+        "action": "go back",
+        "does": "back"
       }
     ],
     "announced": [],
@@ -90,6 +91,18 @@
       "Text: use a better name",
       "esc to go back"
     ],
+    "asks": {
+      "kind": "leave",
+      "to": "run",
+      "question": null,
+      "file": null,
+      "about": "Create a file",
+      "command": [
+        "touch made-by-tool.txt"
+      ],
+      "plan": null,
+      "items": []
+    },
     "cursor": 9
   }
 }

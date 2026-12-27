@@ -19,7 +19,7 @@ export function KeyedItems({ taskId, panel, disabled, press }: ItemsProps) {
   const { items } = panel;
   const stops = stopsIn(panel);
   // What a row opens has its switch too, and says what else can be done with it.
-  const opens = panel.hints.some(({ chord, action }) => chord === 'enter' && action === 'select');
+  const opens = panel.hints.some(({ does }) => does === 'open');
   const isAt = (item: PanelItem) => stops.at !== null && stops.items[stops.at] === item;
 
   const draw = (item: PanelItem, i: number) => {
@@ -42,8 +42,9 @@ export function KeyedItems({ taskId, panel, disabled, press }: ItemsProps) {
             key={i}
             isAt={isAt(item)}
             disabled={disabled}
-            detail={item.required && isUnset(item) ? 'required' : item.value}
-            onPress={() => goAnd(YES_NO.test(item.value) ? 'space' : '→')}
+            detail={item.required && item.holds === 'nothing' ? 'required' : item.value}
+            // → opens the values of one that isn't flipped, and does nothing where it has none.
+            onPress={() => goAnd(item.holds === 'yesNo' ? 'space' : '→')}
           >
             {item.label}
           </KeyedRow>
@@ -103,11 +104,6 @@ export function KeyedItems({ taskId, panel, disabled, press }: ItemsProps) {
   );
 }
 
-const isUnset = ({ value }: ItemOf<'field'>) => !value || value === 'not set';
-
-/** What a field that is on or off is set to; → opens the values of another, and does nothing where it has none. */
-const YES_NO = /^(?:Yes|No)$/;
-
 const keepInView = (row: HTMLElement | null) => row?.scrollIntoView({ block: 'nearest' });
 
 function KeyedRow({
@@ -138,25 +134,27 @@ function KeyedRow({
   );
 }
 
-/** What a row says of itself: "plugin-1, parity-market. About plugin-1". */
-function RowWords({ row: { state, label } }: { row: ItemOf<'row'> }) {
-  const [, name = label, about] = /^(.+?)(?:, | · )(.+)$/.exec(label) ?? [];
+/** Stands before a row and says nothing. */
+const BULLET = '●';
+
+/** What a row's state is, in words. */
+function stateWords({ state, isChecked }: ItemOf<'row'>): string {
+  if (isChecked !== undefined) return isChecked ? 'selected' : '';
+  return state === BULLET ? '' : state;
+}
+
+function RowWords({ row }: { row: ItemOf<'row'> }) {
+  const { name, about } = row;
   return (
     <span className="flex items-baseline gap-2.5">
       <span className="min-w-0 flex-1">
         {name}
         {about && <span className="type-caption block">{about}</span>}
       </span>
-      <span className="type-caption shrink-0">{STATES[state] ?? state}</span>
+      <span className="type-caption shrink-0">{stateWords(row)}</span>
     </span>
   );
 }
-
-const STATES: Readonly<Record<string, string>> = {
-  checked: 'selected',
-  'not checked': '',
-  '●': '',
-};
 
 function SliderItem({
   slider: { label, value, at, of },

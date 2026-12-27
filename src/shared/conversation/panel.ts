@@ -45,14 +45,71 @@ export interface Panel {
    * is said in it: the last of its turns, and what it says of the last key.
    */
   chat?: { turns: ChatTurn[]; notice: string | null };
+  /** What a prompt asks, where it is one of a known kind. */
+  asks?: Asked;
+  /** Which part of Claude Code's settings it is. Each has a command of its own, so none is a tab of another here. */
+  settings?: { part: string; hasSwitches: boolean };
+  /** The link it says it copied. */
+  copied?: string;
   /** Which of them the cursor is on: the row an arrow key moves; null for none. */
   cursor: number | null;
 }
 
+/** What a key does that Dash has a control of its own for, or puts in its own words. */
+export type HintDoes =
+  | 'search'
+  | 'note'
+  | 'edit'
+  | 'back'
+  | 'close'
+  | 'open'
+  | 'browse'
+  | 'fork'
+  | 'adjust';
+
 export interface Hint {
   chord: string;
+  /** In Claude Code's words. */
   action: string;
+  does?: HintDoes;
 }
+
+/** Leave Claude asks for, and what there is to judge it by. */
+export interface AskedLeave {
+  kind: 'leave';
+  /** `other`: a kind not known here, which keeps all its words. */
+  to: 'run' | 'edit' | 'create' | 'overwrite' | 'read' | 'fetch' | 'plan' | 'other';
+  /** Claude Code's own question, for a plan and a kind not known. */
+  question: string | null;
+  /** The file to edit, create or overwrite. */
+  file: string | null;
+  /** What it is about, or what Claude says it is for. */
+  about: string | null;
+  /** The lines that hold a shell command, with what Claude Code has to say of it under it. */
+  command: string[] | null;
+  /** The plan, as Markdown. */
+  plan: string | null;
+  items: PanelItem[];
+}
+
+/** One of the questions Claude asks together. */
+export interface QuestionStep {
+  name: string;
+  state: 'answered' | 'now' | 'next';
+}
+
+/** The questions Claude asks, at the one on screen. */
+export interface AskedQuestions {
+  kind: 'questions';
+  steps: QuestionStep[];
+  /** Each has an answer, and it asks whether to send them. */
+  isReview: boolean;
+  question: string | null;
+  /** What else stands over the options: the answers, before they are sent. */
+  items: PanelItem[];
+}
+
+export type Asked = AskedLeave | AskedQuestions;
 
 export type PanelItem =
   | { kind: 'text'; text: string }
@@ -67,13 +124,27 @@ export type PanelItem =
       description: string | null;
       /** What a row in a list says at its end ("private · 11h ago"). */
       detail: string | null;
-      /** What a setting is set to, `on` or `off` for a switch. */
+      /** What a setting is set to. */
       value?: string;
+      /** The same for one that is a switch. */
+      isOn?: boolean;
+      /** Picking it copies a link, which the panel then says. */
+      copiesLink?: boolean;
       selected: boolean;
       disabled: boolean;
       opens: boolean;
     }
-  | { kind: 'row'; state: string; label: string; focused: boolean }
+  | {
+      kind: 'row';
+      state: string;
+      /** For a row whose state is that alone. */
+      isChecked?: boolean;
+      label: string;
+      name: string;
+      /** What the label says after the name. */
+      about: string | null;
+      focused: boolean;
+    }
   /** `placeholder` is what stands there while it is empty ("Search artifacts…"). */
   | { kind: 'search'; value: string; placeholder: string | null; focused: boolean }
   | { kind: 'more'; count: number; where: 'above' | 'below' }
@@ -84,6 +155,8 @@ export type PanelItem =
       label: string;
       required: boolean;
       value: string;
+      /** `yesNo`: it is flipped; the others have a list of values, or are typed in. */
+      holds: 'nothing' | 'yesNo' | 'value';
       focused: boolean;
       /** Whether its list of values is open; null for a field without one. */
       expanded: boolean | null;
@@ -97,17 +170,9 @@ export type PanelItem =
 export const isKeyed = ({ fidelity, input }: Panel): boolean =>
   fidelity === 'plain' || !(['number', 'confirm', 'text'] as const).some((k) => k === input.kind);
 
-/**
- * Which part of Claude Code's settings a panel is (`Config`), by its tab; null
- * for any other panel. Each has a command of its own, and the parts Dash has a
- * page for are read there, so none is a tab of another here.
- */
-export const settingsPart = ({ title, tabs }: Pick<Panel, 'title' | 'tabs'>): string | null =>
-  (title === 'Settings' && tabs.find(({ selected }) => selected)?.name) || null;
-
 /** What a list of options is filtered by now; null for a panel that isn't one that can be searched. */
 export function searchedFor({ input, items, hints, isPrompt }: Panel): string | null {
-  const canSearch = hints.some(({ chord, action }) => chord === '/' && action === 'search');
+  const canSearch = hints.some(({ does }) => does === 'search');
   if (isPrompt || input.kind !== 'number' || !canSearch) return null;
   return items.find((item) => item.kind === 'search')?.value ?? null;
 }
@@ -138,8 +203,7 @@ export function listed(panel: Panel): number | null {
 }
 
 /** Whether an answer to the panel can carry a note, as its hints say. */
-export const takesNote = ({ hints }: Panel): boolean =>
-  hints.some(({ chord, action }) => chord === 'tab' && action === 'amend');
+export const takesNote = ({ hints }: Panel): boolean => hints.some(({ does }) => does === 'note');
 
 const NAMED_KEYS: Readonly<Record<string, string>> = {
   esc: '\x1b',
@@ -168,8 +232,7 @@ function keyBytes(key: string): string | null {
  * hints again (2.1.358), so its options are open but not on screen.
  */
 export const isLeftByEditor = ({ hints, items }: Panel): boolean =>
-  hints.some(({ action }) => action.startsWith('edit in ')) &&
-  !items.some(({ kind }) => kind === 'option');
+  hints.some(({ does }) => does === 'edit') && !items.some(({ kind }) => kind === 'option');
 
 /** The key presses a hint's chord names, `twice` counted; null for a key a terminal has no bytes for. */
 export function chordBytes(chord: string): string[] | null {
@@ -188,13 +251,13 @@ const chordsIn = ({ chord }: Hint): string[] =>
 /** The keys of a slider beside the options, which its own line names and no hint does. */
 const sliderHints = ({ hints, items }: Panel): Hint[] =>
   items.some(({ kind }) => kind === 'slider') && !hints.some((hint) => hint.chord.includes('←'))
-    ? [{ chord: '←/→', action: 'adjust' }]
+    ? [{ chord: '←/→', action: 'adjust', does: 'adjust' }]
     : [];
 
 /** Each hint as one button's worth: a chord and what it does. */
 export const hintedChords = (panel: Panel): Hint[] =>
   [...sliderHints(panel), ...panel.hints].flatMap((hint) =>
-    chordsIn(hint).map((chord) => ({ chord, action: hint.action })),
+    chordsIn(hint).map((chord) => ({ ...hint, chord })),
   );
 
 /** Whether the person may press `chord` on the panel: any on one worked with keys, elsewhere only what it hints at. */
