@@ -1,7 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { withChannels } from '@renderer/platform/__tests__/helpers/electronApiMock';
 import type { ConversationPage, ConversationRange } from '@shared/conversation';
-import '../store';
+import '../module';
+
+const disposeTaskAgents = vi.hoisted(() => vi.fn());
+vi.mock('@renderer/features/terminal/browser', () => ({
+  sessionRegistry: { disposeTaskAgents },
+  setTaskTyper: vi.fn(),
+}));
 
 /* A task's conversation as it is read: the newest stretch, what follows it, and what a person asks for before it. */
 
@@ -43,13 +49,14 @@ const read = vi.fn(async (arg: Parameters<typeof readFile>[0]) => {
 beforeEach(async () => {
   vi.resetModules();
   read.mockClear();
+  disposeTaskAgents.mockClear();
   file = { sessionId: 's1', length: 5 };
   (globalThis as unknown as { window: unknown }).window = {
     electronAPI: withChannels({ 'conversation:read': read, on: vi.fn(() => () => {}) }),
   };
   platform = await import('@renderer/platform');
   store = await import('../store');
-  stops.push(platform.runInit(store.conversationModule.init));
+  stops.push(platform.runInit((await import('../module')).conversationModule.init));
   stops.push(store.conversation.subscribe('t1', () => {}));
   await settle();
 });
@@ -102,4 +109,12 @@ describe('conversation store', () => {
     await changed('t2');
     expect(read).not.toHaveBeenCalled();
   });
+});
+
+it("lets the agents' terminals go once sessions show as conversations", async () => {
+  const { useSettings } = await import('@renderer/state/settings');
+  useSettings.setState({ showConversation: true });
+  expect(disposeTaskAgents).toHaveBeenCalledOnce();
+  useSettings.setState({ showConversation: false });
+  expect(disposeTaskAgents).toHaveBeenCalledOnce();
 });

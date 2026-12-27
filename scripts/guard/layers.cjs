@@ -44,9 +44,18 @@ const files = (dir, names) => names.map((n) => dir + n);
 const FEATURE_TIERS = [
   // "Open in IDE": what any feature that names a folder or a file offers.
   ['ide'],
-  ['terminal', 'files', 'memory', 'usage', 'claudeUpdate', 'appUpdate', 'control', 'ports'],
-  // A task's session in place of its terminal, which it falls to where that shows instead.
-  ['conversation'],
+  // prompt: the grammar of a message to Claude, for any box one is written in.
+  [
+    'terminal',
+    'prompt',
+    'files',
+    'memory',
+    'usage',
+    'claudeUpdate',
+    'appUpdate',
+    'control',
+    'ports',
+  ],
   // Each shows what a leaf holds: the agent's files and memory, health beside usage.
   ['agent', 'systemHealth'],
   ['editor'],
@@ -60,6 +69,9 @@ const FEATURE_TIERS = [
   ['inspector', 'sidebar', 'notifications', 'settings'],
   // ⌘K: finds the sidebar's tasks, every feature's commands and the editor's files.
   ['palette'],
+  // A task's session in place of its terminal: a plugin, which no feature may know
+  // of. What it takes over, a lower feature offers (terminal's setTaskTyper).
+  ['conversation'],
 ];
 
 const R = 'src/renderer/';

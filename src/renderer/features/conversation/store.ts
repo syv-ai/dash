@@ -7,7 +7,6 @@
 import { caught } from '@shared/caught';
 import type { ConversationPage } from '@shared/conversation';
 import {
-  bus,
   createResource,
   createWatch,
   ipc,
@@ -17,16 +16,14 @@ import {
   useResource,
   useWatch,
   type Resource,
-  type StoreModule,
 } from '@renderer/platform';
-import { takeDock } from './dockStore';
 import { lookAgainForFiles } from './filePlaces';
-import { dropLive, takeLive } from './liveStore';
+import { dropLive } from './liveStore';
 
 /** How long a conversation left is kept attached. */
 const LINGER_MS = 60_000;
 
-/** @internal Test seam: the store's tests run without React; components read it through `useConversation`. */
+/** Components read it through `useConversation`. */
 export const conversation: Resource<string, ConversationPage | null> = createResource({
   name: 'conversation.read',
   key: (taskId: string) => taskId,
@@ -102,13 +99,3 @@ export function useConversation(taskId: string): {
     error: state.status === 'error' ? problemOf(state.error).message : null,
   };
 }
-
-export const conversationModule: StoreModule = {
-  name: 'conversation',
-  after: ['projects'],
-  init({ add }) {
-    add(bus.on('conversation:changed', ({ taskId }) => conversation.invalidate(taskId)));
-    add(bus.on('conversation:dock', ({ taskId, dock }) => takeDock(taskId, dock)));
-    add(bus.on('conversation:live', ({ taskId, update }) => takeLive(taskId, update)));
-  },
-};

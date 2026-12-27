@@ -34,7 +34,7 @@ import { WizardScreen } from '@renderer/features/ports/views';
 import { expandShellDrawer } from '@renderer/features/terminal/views';
 import { shellCommandsModule } from './commands';
 import { menuModule } from './menuModel';
-import { conversationModule } from '@renderer/features/conversation';
+import { conversationModule } from '@renderer/features/conversation/browser';
 import { commentsModule } from '@renderer/features/comments';
 import { commentRangesModule } from '@renderer/features/comments/browser';
 import { reviewModule } from '@renderer/features/review';

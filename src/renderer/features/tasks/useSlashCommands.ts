@@ -1,7 +1,7 @@
 import type { RefObject } from 'react';
 import { useResource } from '@renderer/platform';
 import { useSuggestionField } from '@renderer/ui/hooks';
-import { SLASH } from '@renderer/features/conversation';
+import { SLASH } from '@renderer/features/prompt';
 import { slashCommands } from './resources';
 
 /** `/` completion for the context prompt, over the project's slash commands

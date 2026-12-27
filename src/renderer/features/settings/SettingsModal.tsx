@@ -19,7 +19,7 @@ import { useUi } from '@renderer/state/ui';
 import { Dialog } from '@renderer/ui/blocks';
 import { Dot } from '@renderer/ui/components';
 import { dashVersion, useAppUpdate } from '@renderer/features/appUpdate';
-import { ConversationTab } from '@renderer/features/conversation/views';
+import { ConversationTab } from './ConversationTab';
 import { UpdatesTab } from '@renderer/features/appUpdate/views';
 import { UsageTab } from '@renderer/features/usage/views';
 import { type NavDialogItem, NavDialogLayout } from './NavDialogLayout';

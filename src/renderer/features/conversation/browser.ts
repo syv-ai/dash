@@ -1,2 +1,2 @@
-// Reaches the terminal's engine, which needs a browser.
-export { typeIntoTask } from './typeIntoTask';
+// The module holds the terminal's registry, which needs a browser.
+export { conversationModule } from './module';

@@ -39,7 +39,7 @@ import {
 } from '@renderer/ui/blocks';
 import { useScrollKeptHidden, useTruncated } from '@renderer/ui/hooks';
 import { cn, isGlobQuery, searchFiles, tildePath, type TextRange } from '@renderer/lib';
-import { typeIntoTask } from '@renderer/features/conversation/browser';
+import { typeIntoTask } from '@renderer/features/terminal/browser';
 import { basename, pathIn } from '@shared/paths';
 
 /**
