@@ -125,6 +125,7 @@ export function QuestionAsked({
                 value={item.key}
                 shortcut={item.key}
                 label={item.label}
+                placeholder="Something else: write your own answer"
                 checked={picked.includes(item.key)}
                 disabled={item.disabled}
                 text={own}

@@ -113,6 +113,7 @@ export function QuestionnaireOwnChoice({
   disabled,
   shortcut,
   label,
+  placeholder,
   text,
   onChoose,
   onWrite,
@@ -122,8 +123,9 @@ export function QuestionnaireOwnChoice({
   checked: boolean;
   disabled?: boolean;
   shortcut?: string;
-  /** Names the choice and its field, and stands in the field while it is empty. */
+  /** Names the choice and its field. */
   label: string;
+  placeholder: string;
   text: string;
   /** Chosen or taken back by its row, not by writing in it. */
   onChoose: () => void;
@@ -149,15 +151,14 @@ export function QuestionnaireOwnChoice({
       </span>
       <Textarea
         ref={ref}
-        variant="bare"
         autoGrow={{ minRows: 1, maxRows: 6 }}
         aria-label={label}
-        placeholder={label}
+        placeholder={placeholder}
         disabled={disabled}
         value={text}
         onChange={(e) => onWrite(e.target.value)}
         // Over the control that covers the row.
-        className="relative flex-1 text-sm leading-normal"
+        className="relative -my-1.5 flex-1"
       />
       {shortcut && (
         <span aria-hidden className="flex h-lh items-center">
