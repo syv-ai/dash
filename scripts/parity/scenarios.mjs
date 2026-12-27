@@ -26,6 +26,13 @@ const panel = (command, ready = /\bto (save and )?(close|cancel)( · |$)/) => ({
   steps: [...say(command), until(ready), shot('open')],
 });
 
+const inTurn = (command) => [
+  ...say('please TALK_SLOWLY'),
+  until(/^claude: word1 /),
+  ...say(command),
+  shot('open'),
+];
+
 export const SCENARIOS = {
   compose: {
     steps: [
@@ -158,6 +165,29 @@ export const SCENARIOS = {
       shot('tasks'),
     ],
   },
+  'background-shell-in-turn': {
+    steps: [
+      ...say('please RUN_BACKGROUND'),
+      DONE,
+      ...say('please TALK_SLOWLY'),
+      until(/^claude: word1 /),
+      ...say('/tasks'),
+      shot('task'),
+      'x',
+      shot('stopped'),
+    ],
+  },
+  'background-shells-in-turn': {
+    steps: [
+      ...say('please RUN_BACKGROUND'),
+      DONE,
+      ...say('please RUN_BACKGROUND'),
+      turns(3),
+      ...inTurn('/tasks'),
+    ],
+  },
+  // Over a turn that runs, a command's panel stands above the message box, which stays.
+  'model-in-turn': { steps: inTurn('/model') },
   'mcp-form': {
     steps: [
       ...say('please FILL_FORM'),

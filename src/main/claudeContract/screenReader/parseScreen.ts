@@ -89,7 +89,8 @@ function byName(over: Line[], below: Line[]): Box | Region {
 /** The view a command opened over the turn that runs, though the message box still stands below. */
 function viewAbove(over: Line[]): Region | null {
   const last = over.slice(lastTranscript(over) + 1);
-  const start = last.findIndex(({ text }) => matches(g.VIEW_HEAD, text));
+  const headed = last.findIndex(({ text }) => matches(g.VIEW_HEAD, text));
+  const start = headed < 0 ? belowProgress(last) : headed;
   const isChatHead = g.CHAT_HEAD.test(last[start]?.text ?? '');
   // A chat's hints come and go (a notice takes their place), its last line doesn't.
   const end = isChatHead
@@ -103,6 +104,15 @@ function viewAbove(over: Line[]): Region | null {
     sure: true,
     ...(entry > 0 && { said: region.slice(1, entry) }),
   };
+}
+
+/** Where a view that names no command starts, below what the turn says of its progress; -1 where none is open. */
+function belowProgress(last: Line[]): number {
+  // A view takes Escape, and the hint that it interrupts goes.
+  if (last.some(({ text }) => g.BUSY.test(text))) return -1;
+  const tip = lastIndex(last, (text) => g.TIP.test(text));
+  const progress = tip < 0 ? last.findIndex(({ text }) => g.SPINNER.test(text)) : tip;
+  return progress < 0 ? -1 : progress + 1;
 }
 
 /** The lines with a chat's entry on one of them, however many it takes on screen. */

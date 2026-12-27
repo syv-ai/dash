@@ -68,6 +68,9 @@ export const CHAT_HEAD = /^Side chat: /;
 export const REWIND_INTRO = /^Restore the code and\/or conversation to the point before/;
 /** The first line of a view that is drawn over the message box, which stays below it yet takes no key. */
 export const VIEW_HEAD: readonly RegExp[] = [COMMAND_HEAD, CHAT_HEAD];
+/** What a turn that runs says last, the first in a word that changes: a view with no head of its own (`/tasks`) starts below. */
+export const SPINNER = /^\p{Lu}[\p{L}-]+…(?=$| )/u;
+export const TIP = /^Tip: /;
 /** The chat's own line, where the next question is typed; a long one goes on over the next lines, up to its mark. */
 export const CHAT_ENTRY = /^Side question:(.*)⏎$/;
 export const CHAT_ENTRY_HEAD = /^Side question:/;
