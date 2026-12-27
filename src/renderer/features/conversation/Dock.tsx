@@ -130,7 +130,7 @@ function Now({ taskId, promptComing }: { taskId: string; promptComing: boolean }
     ? 'Claude is about to ask you something'
     : (doing ?? (thinks ? 'Thinking' : 'Working'));
   return (
-    <div className="relative pb-2">
+    <div className="relative px-3 pb-2">
       <Marker role="status">
         <StatusDot state={promptComing ? 'needs' : 'work'} />
         <Fade key={words} className="min-w-0">

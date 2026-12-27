@@ -257,13 +257,11 @@ const presser =
     await send('Input.dispatchKeyEvent', { type: 'keyUp', ...stroke });
   };
 
-/** How far each part of the pane stands out past the messages' text, and what stands under them past their times too, by its name. */
+/** How far each part of the pane stands out past the messages' text, by its name. */
 const overhang = () => {
   const text = document
     .querySelector('[aria-label=Conversation] [data-row=claude] .type-prose')
     .getBoundingClientRect();
-  // Hung in the margin (`conversation-time`), where the fixture's messages have none.
-  const TIMES_PX = 64;
   const parts = {
     box: 'textarea[aria-label="Message to Claude"]',
     panel: '[aria-label="Claude Code asks"]',
@@ -274,24 +272,27 @@ const overhang = () => {
       const found = document.querySelector(selector);
       const el = name === 'box' ? found?.closest('.border') : found;
       const { left, right } = el?.getBoundingClientRect() ?? {};
-      const end = name === 'printed' ? text.right : text.right + TIMES_PX;
-      return el ? [[name, [Math.round(text.left - left), Math.round(right - end)]]] : [];
+      return el ? [[name, [Math.round(text.left - left), Math.round(right - text.right)]]] : [];
     }),
   );
 };
 
-/** What stands under the conversation lines up with its text and times, whatever the pane's width. */
+/** How far a box's edge stands out, as a message's highlight does (`message.tsx`): the words in both line up. */
+const BOX_EDGE_PX = 12;
+
+/** What stands under the conversation lines up with its text, whatever the pane's width. */
 async function widthChecks({ send, inPage, check }, what) {
   for (const width of [1800, 1280, 900]) {
     const metrics = { width, height: 900, deviceScaleFactor: 1, mobile: false };
     await send('Emulation.setDeviceMetricsOverride', metrics);
     await inPage(() => new Promise((resolve) => setTimeout(resolve, 700)));
     const out = await inPage(overhang);
-    const isInLine = what in out && Object.values(out).every((sides) => sides.every((px) => !px));
-    check(
-      isInLine,
-      `at ${width} px the ${what} is as wide as the text with its times (${JSON.stringify(out)})`,
-    );
+    const isInLine =
+      what in out &&
+      Object.entries(out).every(([name, sides]) =>
+        sides.every((px) => px === (name === 'printed' ? 0 : BOX_EDGE_PX)),
+      );
+    check(isInLine, `at ${width} px the ${what} is in line with the text (${JSON.stringify(out)})`);
   }
   await send('Emulation.clearDeviceMetricsOverride');
 }

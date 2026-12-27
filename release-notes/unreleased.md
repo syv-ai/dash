@@ -65,5 +65,5 @@ Lengths count the text as shown, without inline code's backticks. `releaseNotes.
 - **Conversation:** Your own answer to a question is written right in its list, beside the others you pick.
 - **Conversation:** `/tasks` lists what runs in the background with its kind and time, worked with the arrows.
 - **Conversation:** An artifact that follows its page says "Live" on its own line, with no running script beside it.
-- **Conversation:** The message box is as wide as the conversation with its times.
+- **Conversation:** The message box is as wide as a message's highlight, and its text lines up with Claude's.
 - **Markdown:** Tables have more room around them, and a button to copy them.

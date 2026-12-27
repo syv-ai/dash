@@ -122,8 +122,11 @@ export function ConversationPane({ taskId, cwd }: { taskId: string; cwd: string 
         </MessageScroller>
       </FolderContext>
       <div ref={dock} className="scrollbar-thin-beside shrink-0">
-        <div className="conversation-column conversation-foot">
-          <Dock taskId={taskId} cwd={cwd} />
+        <div className="conversation-column">
+          {/* A box's edge is where a message's highlight ends, so the words in both line up. */}
+          <div className="-mx-3">
+            <Dock taskId={taskId} cwd={cwd} />
+          </div>
           <SessionStrip taskId={taskId} />
         </div>
       </div>

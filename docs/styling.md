@@ -68,7 +68,7 @@ Text that names something takes a type role (`index.css`): `type-title` (dialog/
 
 Rendered Markdown (`ui/blocks/Markdown`) has one vertical rhythm, `markdown-flow` in `index.css`, in `em` so it goes by the text's size; its caller gives the type (`type-body`, or `type-prose` with `size="prose"`) and no spacing. A `mermaid` block is drawn (`ui/blocks/Diagram`) in the ink and surface roles, as a picture; one that would be read at under 70% of its size stays text, with the width it needs.
 
-A conversation has one measure, `conversation-column` in `index.css`: its rows and all that stands under them (the message box, a panel, the working line, the subagents) take it from there, so no part is wider than the text. The messages' times hang in its margin (`conversation-time`), or stand over the message in a pane too narrow for one.
+A conversation has one measure, `conversation-column` in `index.css`: its rows and all that stands under them (the message box, a panel, the working line, the subagents) take it from there. A box's edge (the message box, a panel) stands 12px out on both sides, where a message's highlight ends, so the words in it line up with the text. The messages' times hang in its margin (`conversation-time`), or stand over the message in a pane too narrow for one.
 
 ## Shape and icons
 
