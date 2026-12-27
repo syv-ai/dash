@@ -5,6 +5,7 @@
     "title": "Skills",
     "from": null,
     "tabs": [],
+    "over": null,
     "onTabs": false,
     "isPrompt": false,
     "input": {
@@ -18,6 +19,7 @@
       {
         "kind": "search",
         "value": "",
+        "placeholder": "Search skills…",
         "focused": false
       },
       {

@@ -5,6 +5,7 @@
     "title": "Add allow permission rule",
     "from": null,
     "tabs": [],
+    "over": null,
     "onTabs": false,
     "isPrompt": false,
     "input": {

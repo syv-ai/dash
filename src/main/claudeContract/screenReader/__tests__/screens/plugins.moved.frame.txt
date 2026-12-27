@@ -26,6 +26,7 @@
         "selected": false
       }
     ],
+    "over": null,
     "onTabs": false,
     "isPrompt": false,
     "input": {
@@ -39,6 +40,7 @@
       {
         "kind": "search",
         "value": "",
+        "placeholder": "Search plugins…",
         "focused": false
       },
       {

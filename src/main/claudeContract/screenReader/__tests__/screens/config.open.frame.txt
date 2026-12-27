@@ -22,6 +22,7 @@
         "selected": false
       }
     ],
+    "over": null,
     "onTabs": false,
     "isPrompt": false,
     "input": {
@@ -37,6 +38,7 @@
         "key": "1",
         "label": "Auto-compact, on",
         "description": null,
+        "detail": null,
         "selected": false,
         "disabled": false,
         "opens": false
@@ -46,6 +48,7 @@
         "key": "2",
         "label": "Auto-compact window, auto (400k tokens)",
         "description": null,
+        "detail": null,
         "selected": false,
         "disabled": false,
         "opens": true
@@ -55,6 +58,7 @@
         "key": "3",
         "label": "Idle compaction, on",
         "description": null,
+        "detail": null,
         "selected": false,
         "disabled": false,
         "opens": false
@@ -64,6 +68,7 @@
         "key": "4",
         "label": "Continue automatically at usage limit, on",
         "description": null,
+        "detail": null,
         "selected": false,
         "disabled": false,
         "opens": false
@@ -73,6 +78,7 @@
         "key": "5",
         "label": "Unattended commands from cloud sessions on this computer, Allowed",
         "description": null,
+        "detail": null,
         "selected": false,
         "disabled": false,
         "opens": true
@@ -82,6 +88,7 @@
         "key": "6",
         "label": "Switch models when a message is flagged, Switch automatically",
         "description": null,
+        "detail": null,
         "selected": false,
         "disabled": false,
         "opens": true
@@ -91,6 +98,7 @@
         "key": "7",
         "label": "Show tips, on",
         "description": null,
+        "detail": null,
         "selected": false,
         "disabled": false,
         "opens": false
@@ -100,6 +108,7 @@
         "key": "8",
         "label": "Reduce motion, off",
         "description": null,
+        "detail": null,
         "selected": false,
         "disabled": false,
         "opens": false
@@ -109,6 +118,7 @@
         "key": "9",
         "label": "Thinking mode, on",
         "description": null,
+        "detail": null,
         "selected": false,
         "disabled": true,
         "opens": false
@@ -122,6 +132,7 @@
         "key": "10",
         "label": "Session recap, on",
         "description": null,
+        "detail": null,
         "selected": false,
         "disabled": false,
         "opens": false
@@ -131,6 +142,7 @@
         "key": "11",
         "label": "Rewind code (checkpoints), on",
         "description": null,
+        "detail": null,
         "selected": false,
         "disabled": false,
         "opens": false
@@ -140,6 +152,7 @@
         "key": "12",
         "label": "Dynamic workflows, on",
         "description": null,
+        "detail": null,
         "selected": false,
         "disabled": false,
         "opens": false
@@ -149,6 +162,7 @@
         "key": "13",
         "label": "Ultracode keyword trigger, on",
         "description": null,
+        "detail": null,
         "selected": false,
         "disabled": false,
         "opens": false
@@ -158,6 +172,7 @@
         "key": "14",
         "label": "Dynamic workflow size, medium (default)",
         "description": null,
+        "detail": null,
         "selected": false,
         "disabled": false,
         "opens": false
@@ -167,6 +182,7 @@
         "key": "15",
         "label": "Verbose output, off",
         "description": null,
+        "detail": null,
         "selected": false,
         "disabled": false,
         "opens": false
@@ -176,6 +192,7 @@
         "key": "16",
         "label": "Terminal progress bar, on",
         "description": null,
+        "detail": null,
         "selected": false,
         "disabled": false,
         "opens": false
@@ -185,6 +202,7 @@
         "key": "17",
         "label": "Show turn duration, on",
         "description": null,
+        "detail": null,
         "selected": false,
         "disabled": false,
         "opens": false
@@ -194,6 +212,7 @@
         "key": "18",
         "label": "Time format, auto",
         "description": null,
+        "detail": null,
         "selected": false,
         "disabled": false,
         "opens": true
@@ -203,6 +222,7 @@
         "key": "19",
         "label": "Default permission mode, Auto (default)",
         "description": null,
+        "detail": null,
         "selected": false,
         "disabled": false,
         "opens": false
@@ -212,6 +232,7 @@
         "key": "20",
         "label": "Worktree base ref, fresh",
         "description": null,
+        "detail": null,
         "selected": false,
         "disabled": false,
         "opens": false
@@ -221,6 +242,7 @@
         "key": "21",
         "label": "Use auto mode during plan, on",
         "description": null,
+        "detail": null,
         "selected": false,
         "disabled": false,
         "opens": false
@@ -230,6 +252,7 @@
         "key": "22",
         "label": "Respect .gitignore in file picker, on",
         "description": null,
+        "detail": null,
         "selected": false,
         "disabled": false,
         "opens": false
@@ -239,6 +262,7 @@
         "key": "23",
         "label": "Skip the /copy picker, off",
         "description": null,
+        "detail": null,
         "selected": false,
         "disabled": false,
         "opens": false
@@ -248,6 +272,7 @@
         "key": "24",
         "label": "Open agents view by default, off",
         "description": null,
+        "detail": null,
         "selected": false,
         "disabled": false,
         "opens": false
@@ -257,6 +282,7 @@
         "key": "25",
         "label": "← opens agents, on",
         "description": null,
+        "detail": null,
         "selected": false,
         "disabled": false,
         "opens": false
@@ -266,6 +292,7 @@
         "key": "26",
         "label": "Auto-update channel, disabled (set by env: DISABLE_AUTOUPDATER)",
         "description": null,
+        "detail": null,
         "selected": false,
         "disabled": false,
         "opens": true
@@ -275,6 +302,7 @@
         "key": "27",
         "label": "Theme, Dark mode",
         "description": null,
+        "detail": null,
         "selected": false,
         "disabled": false,
         "opens": true
@@ -284,6 +312,7 @@
         "key": "28",
         "label": "Local notifications, Auto",
         "description": null,
+        "detail": null,
         "selected": false,
         "disabled": false,
         "opens": false
@@ -293,6 +322,7 @@
         "key": "29",
         "label": "Output style, default",
         "description": null,
+        "detail": null,
         "selected": false,
         "disabled": false,
         "opens": true
@@ -302,6 +332,7 @@
         "key": "30",
         "label": "Language, Default (English)",
         "description": null,
+        "detail": null,
         "selected": false,
         "disabled": false,
         "opens": true
@@ -311,6 +342,7 @@
         "key": "31",
         "label": "Editor mode, normal",
         "description": null,
+        "detail": null,
         "selected": false,
         "disabled": false,
         "opens": false
@@ -320,6 +352,7 @@
         "key": "32",
         "label": "Question auto-continue timeout, never",
         "description": null,
+        "detail": null,
         "selected": false,
         "disabled": false,
         "opens": false
@@ -329,6 +362,7 @@
         "key": "33",
         "label": "Show last response in external editor, off",
         "description": null,
+        "detail": null,
         "selected": false,
         "disabled": false,
         "opens": false
@@ -338,6 +372,7 @@
         "key": "34",
         "label": "Show PR status footer, on",
         "description": null,
+        "detail": null,
         "selected": false,
         "disabled": false,
         "opens": false
@@ -347,6 +382,7 @@
         "key": "35",
         "label": "Model, Default (recommended)",
         "description": null,
+        "detail": null,
         "selected": false,
         "disabled": false,
         "opens": true
@@ -356,6 +392,7 @@
         "key": "36",
         "label": "Auto-connect to IDE (external terminal), off",
         "description": null,
+        "detail": null,
         "selected": false,
         "disabled": false,
         "opens": false
@@ -365,6 +402,7 @@
         "key": "37",
         "label": "Claude in Chrome enabled by default, off",
         "description": null,
+        "detail": null,
         "selected": false,
         "disabled": false,
         "opens": false
@@ -374,6 +412,7 @@
         "key": "38",
         "label": "Dialog expiry, default",
         "description": null,
+        "detail": null,
         "selected": false,
         "disabled": false,
         "opens": false
@@ -383,6 +422,7 @@
         "key": "39",
         "label": "Messaging, 2 settings",
         "description": null,
+        "detail": null,
         "selected": false,
         "disabled": false,
         "opens": true
@@ -392,6 +432,7 @@
         "key": "40",
         "label": "Use custom API key: arity-fake-key-00000, on",
         "description": null,
+        "detail": null,
         "selected": false,
         "disabled": false,
         "opens": false
@@ -401,6 +442,7 @@
         "key": "41",
         "label": "Project instructions · cc-plugin-agents-md, claude-md-or-agents-md",
         "description": null,
+        "detail": null,
         "selected": false,
         "disabled": false,
         "opens": true

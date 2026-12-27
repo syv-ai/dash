@@ -26,6 +26,8 @@ export interface Panel {
   /** Who asks, when it isn't the main conversation ("the general-purpose agent"). */
   from: string | null;
   tabs: { name: string; selected: boolean }[];
+  /** The list a menu for one of its rows was opened over, which is still on screen behind it. */
+  over: { title: string; lines: string[] } | null;
   /** The keyboard is on the tabs: what is typed goes to them, not to the options, until ↓ leaves them. */
   onTabs: boolean;
   /** Something is asked, and an answer closes it; a command's panel may stay open after one. */
@@ -60,12 +62,15 @@ export type PanelItem =
       key: string;
       label: string;
       description: string | null;
+      /** What a row in a list says at its end ("private · 11h ago"). */
+      detail: string | null;
       selected: boolean;
       disabled: boolean;
       opens: boolean;
     }
   | { kind: 'row'; state: string; label: string; focused: boolean }
-  | { kind: 'search'; value: string; focused: boolean }
+  /** `placeholder` is what stands there while it is empty ("Search artifacts…"). */
+  | { kind: 'search'; value: string; placeholder: string | null; focused: boolean }
   | { kind: 'more'; count: number; where: 'above' | 'below' }
   | { kind: 'slider'; label: string | null; value: string; at: number | null; of: number | null }
   | { kind: 'choice'; options: { label: string; selected: boolean }[] }
@@ -86,6 +91,17 @@ export type PanelItem =
  */
 export const isKeyed = ({ fidelity, input }: Panel): boolean =>
   fidelity === 'plain' || !(['number', 'confirm', 'text'] as const).some((k) => k === input.kind);
+
+/** What a list of options is filtered by now; null for a panel that isn't one that can be searched. */
+export function searchedFor({ input, items, hints, isPrompt }: Panel): string | null {
+  const canSearch = hints.some(({ chord, action }) => chord === '/' && action === 'search');
+  if (isPrompt || input.kind !== 'number' || !canSearch) return null;
+  return items.find((item) => item.kind === 'search')?.value ?? null;
+}
+
+/** Whether `now` is the list `panel` is, whatever each is filtered to. */
+export const isSameList = (panel: Panel, now: Panel): boolean =>
+  searchedFor(panel) !== null && searchedFor(now) !== null && now.title === panel.title;
 
 /** Whether an answer to the panel can carry a note, as its hints say. */
 export const takesNote = ({ hints }: Panel): boolean =>

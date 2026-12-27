@@ -1,0 +1,67 @@
+{
+  "kind": "panel",
+  "panel": {
+    "fidelity": "parsed",
+    "title": "Artifacts",
+    "from": null,
+    "tabs": [
+      {
+        "name": "All",
+        "selected": true
+      },
+      {
+        "name": "Mine",
+        "selected": false
+      },
+      {
+        "name": "Shared",
+        "selected": false
+      }
+    ],
+    "over": null,
+    "onTabs": true,
+    "isPrompt": false,
+    "input": {
+      "kind": "number",
+      "min": 1,
+      "max": 0,
+      "several": false,
+      "typed": ""
+    },
+    "items": [
+      {
+        "kind": "search",
+        "value": "zzz",
+        "placeholder": null,
+        "focused": false
+      },
+      {
+        "kind": "text",
+        "text": "No artifacts match \"zzz\""
+      }
+    ],
+    "hints": [
+      {
+        "chord": "/",
+        "action": "search"
+      },
+      {
+        "chord": "r",
+        "action": "refresh"
+      },
+      {
+        "chord": "esc",
+        "action": "close"
+      }
+    ],
+    "announced": [],
+    "raw": [
+      "Artifacts All (selected)  Mine   Shared",
+      "All tab",
+      "Search: zzz",
+      "No artifacts match \"zzz\"",
+      "/ to search · r to refresh · esc to close"
+    ],
+    "cursor": 0
+  }
+}

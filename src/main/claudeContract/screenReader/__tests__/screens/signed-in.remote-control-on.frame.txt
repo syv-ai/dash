@@ -5,6 +5,7 @@
     "title": "Remote Control",
     "from": null,
     "tabs": [],
+    "over": null,
     "onTabs": false,
     "isPrompt": false,
     "input": {
@@ -24,6 +25,7 @@
         "key": "1",
         "label": "Disconnect this session",
         "description": null,
+        "detail": null,
         "selected": false,
         "disabled": false,
         "opens": false
@@ -33,6 +35,7 @@
         "key": "2",
         "label": "Copy session link",
         "description": null,
+        "detail": null,
         "selected": false,
         "disabled": false,
         "opens": false
@@ -42,6 +45,7 @@
         "key": "3",
         "label": "Continue",
         "description": null,
+        "detail": null,
         "selected": false,
         "disabled": false,
         "opens": false

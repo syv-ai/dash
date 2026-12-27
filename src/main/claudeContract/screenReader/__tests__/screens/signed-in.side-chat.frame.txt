@@ -5,6 +5,7 @@
     "title": "Side chat: many Rs in berry",
     "from": null,
     "tabs": [],
+    "over": null,
     "onTabs": false,
     "isPrompt": false,
     "input": {

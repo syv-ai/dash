@@ -5,6 +5,7 @@
     "title": "Permission Required: Remote Control",
     "from": null,
     "tabs": [],
+    "over": null,
     "onTabs": false,
     "isPrompt": true,
     "input": {
@@ -28,6 +29,7 @@
         "key": "1",
         "label": "Enable Remote Control",
         "description": "Opens a secure connection to claude.ai.",
+        "detail": null,
         "selected": false,
         "disabled": false,
         "opens": false
@@ -37,6 +39,7 @@
         "key": "2",
         "label": "Never mind",
         "description": "You can always enable it later with /remote-control.",
+        "detail": null,
         "selected": false,
         "disabled": false,
         "opens": false

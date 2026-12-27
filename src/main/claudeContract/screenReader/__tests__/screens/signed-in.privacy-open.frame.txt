@@ -5,6 +5,7 @@
     "title": "Data privacy",
     "from": null,
     "tabs": [],
+    "over": null,
     "onTabs": false,
     "isPrompt": false,
     "input": {
@@ -28,6 +29,7 @@
         "key": "1",
         "label": "Help improve our AI models: ON",
         "description": null,
+        "detail": null,
         "selected": true,
         "disabled": false,
         "opens": false
@@ -37,6 +39,7 @@
         "key": "2",
         "label": "Help improve our AI models: OFF",
         "description": null,
+        "detail": null,
         "selected": false,
         "disabled": false,
         "opens": false

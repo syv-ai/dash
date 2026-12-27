@@ -87,10 +87,14 @@ from `LIST_KEYS` beside `treeKey`, whose test checks each listed key acts.
   first; Enter runs the command highlighted for the `/` that opens the message, arguments
   or not. Any other list (`@`, a `/` further on, a `/` that finds nothing by name)
   highlights no row until ↓ or ↑ does, and until then Enter sends what is typed. What Claude Code asks takes the box's place and the keyboard
-  with it (`KeyArea`): an option's key picks it, ↑↓, Home and End move among the
-  options from the one chosen now and Enter picks that one, ← and → are the
-  panel's where it has tabs or a slider, Escape cancels (in the note it
-  goes back to the options first), and a list or an unknown panel has a field
+  with it (`KeyArea`): ↑↓, Home and End move among the options from the one chosen now
+  and Enter picks that one; in a list of nine or fewer an option's key picks it too. A
+  letter the panel names (`r` to refresh) is pressed for the option the keyboard is on.
+  ← and → show the next tab, or are the panel's where it has a slider; ← also leaves a menu
+  that goes back. Where the list can be searched `/` goes to its field, Enter or ↓ from
+  there to what it found, and Escape clears it, then returns to the options. Escape on the
+  options closes the panel or goes back, as its button says (in the note it
+  goes back to the options first), and a panel that is worked by its keys or unknown has a field
   that passes on the arrows, Enter, Space, ⌫ and Escape while it is empty and
   sends what is written in it on Enter. No key answers until none was pressed for 600 ms
   (`useSettledKeys`), so what was being typed can't.

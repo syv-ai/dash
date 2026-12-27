@@ -106,6 +106,9 @@ describe('transcriptEntry', () => {
     expect(user('<bash-stdout>a.js</bash-stdout><bash-stderr></bash-stderr>')).toEqual([
       { kind: 'output', text: whole('a.js') },
     ]);
+    for (const nothing of ['(no content)', 'Artifacts panel closed', 'Status dialog dismissed']) {
+      expect(user(`<local-command-stdout>${nothing}</local-command-stdout>`)).toEqual([]);
+    }
   });
 
   it("shows another session's message, and nothing Claude Code tells Claude on its own", () => {

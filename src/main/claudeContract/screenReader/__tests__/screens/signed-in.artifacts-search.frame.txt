@@ -1,0 +1,63 @@
+{
+  "kind": "panel",
+  "panel": {
+    "fidelity": "parsed",
+    "title": "Artifacts",
+    "from": null,
+    "tabs": [
+      {
+        "name": "All",
+        "selected": true
+      },
+      {
+        "name": "Mine",
+        "selected": false
+      },
+      {
+        "name": "Shared",
+        "selected": false
+      }
+    ],
+    "over": null,
+    "onTabs": false,
+    "isPrompt": false,
+    "input": {
+      "kind": "rows"
+    },
+    "items": [
+      {
+        "kind": "search",
+        "value": "rel",
+        "placeholder": null,
+        "focused": true
+      },
+      {
+        "kind": "text",
+        "text": "⧉ Release notes, first draft, private · 11h ago"
+      },
+      {
+        "kind": "text",
+        "text": "Type to filter"
+      }
+    ],
+    "hints": [
+      {
+        "chord": "enter/↓",
+        "action": "list"
+      },
+      {
+        "chord": "esc",
+        "action": "clear"
+      }
+    ],
+    "announced": [],
+    "raw": [
+      "Artifacts All (selected)  Mine   Shared",
+      "All tab",
+      "Search: rel",
+      "⧉ Release notes, first draft, private · 11h ago",
+      "Type to filter · enter/↓ to list · esc to clear"
+    ],
+    "cursor": 2
+  }
+}

@@ -5,6 +5,7 @@
     "title": "MCP server “parity” wants to open a URL",
     "from": null,
     "tabs": [],
+    "over": null,
     "onTabs": false,
     "isPrompt": true,
     "input": {

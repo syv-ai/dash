@@ -6,6 +6,7 @@ const panel = (input: Panel['input'], hints: Hint[] = []): Panel => ({
   title: 'A panel',
   from: null,
   tabs: [],
+  over: null,
   onTabs: false,
   isPrompt: false,
   input,

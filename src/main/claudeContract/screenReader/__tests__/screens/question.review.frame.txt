@@ -5,6 +5,7 @@
     "title": "Questions: Colour (answered), Sizes (answered)",
     "from": null,
     "tabs": [],
+    "over": null,
     "onTabs": false,
     "isPrompt": true,
     "input": {
@@ -25,6 +26,7 @@
         "key": "y",
         "label": "Submit answers",
         "description": null,
+        "detail": null,
         "selected": false,
         "disabled": false,
         "opens": false
@@ -34,6 +36,7 @@
         "key": "n",
         "label": "Cancel",
         "description": null,
+        "detail": null,
         "selected": false,
         "disabled": false,
         "opens": false

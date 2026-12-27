@@ -5,6 +5,7 @@
     "title": "parity",
     "from": null,
     "tabs": [],
+    "over": null,
     "onTabs": false,
     "isPrompt": false,
     "input": {
@@ -40,6 +41,7 @@
         "key": "1",
         "label": "View tools",
         "description": null,
+        "detail": null,
         "selected": false,
         "disabled": false,
         "opens": false
@@ -49,6 +51,7 @@
         "key": "2",
         "label": "Reconnect",
         "description": null,
+        "detail": null,
         "selected": false,
         "disabled": false,
         "opens": false
@@ -58,6 +61,7 @@
         "key": "3",
         "label": "Disable in this project",
         "description": null,
+        "detail": null,
         "selected": false,
         "disabled": false,
         "opens": false
@@ -67,6 +71,7 @@
         "key": "4",
         "label": "Back",
         "description": null,
+        "detail": null,
         "selected": false,
         "disabled": false,
         "opens": false

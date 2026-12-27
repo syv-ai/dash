@@ -19,7 +19,7 @@ const view = (...turns: ChatTurn[]) => {
   const panel: Panel = {
     ...{ fidelity: 'parsed', title: 'Side chat: rivers', from: null, tabs: [], onTabs: false },
     ...{ isPrompt: false, input: { kind: 'text', value: '' }, items: [], hints: HINTS },
-    ...{ announced: [], raw: [], cursor: null },
+    ...{ announced: [], raw: [], cursor: null, over: null },
   };
   return (
     <ClipboardWriteProvider value={() => {}}>

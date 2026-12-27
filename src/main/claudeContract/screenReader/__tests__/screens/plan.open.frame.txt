@@ -5,6 +5,7 @@
     "title": "Permission Required: Ready to code?",
     "from": null,
     "tabs": [],
+    "over": null,
     "onTabs": false,
     "isPrompt": true,
     "input": {
@@ -40,6 +41,7 @@
         "key": "1",
         "label": "Yes, and use auto mode",
         "description": null,
+        "detail": null,
         "selected": false,
         "disabled": false,
         "opens": false
@@ -49,6 +51,7 @@
         "key": "2",
         "label": "Yes, manually approve edits",
         "description": null,
+        "detail": null,
         "selected": false,
         "disabled": false,
         "opens": false
@@ -58,6 +61,7 @@
         "key": "3",
         "label": "No, keep planning",
         "description": "shift+tab to approve with this feedback",
+        "detail": null,
         "selected": false,
         "disabled": false,
         "opens": false

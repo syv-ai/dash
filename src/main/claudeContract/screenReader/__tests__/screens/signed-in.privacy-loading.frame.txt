@@ -5,6 +5,7 @@
     "title": "Data privacy",
     "from": null,
     "tabs": [],
+    "over": null,
     "onTabs": false,
     "isPrompt": false,
     "input": {

@@ -3,7 +3,7 @@ import type { AnswerOutcome } from '@shared/dock';
 import type { IpcErrorCode } from '@shared/ipcResponse';
 import { withoutControlChars } from '@shared/controlText';
 import { partsOf, type Message } from '@shared/message';
-import { chordBytes, isKeyed, type Panel } from '@shared/panel';
+import { chordBytes, isKeyed, isSameList, searchedFor, type Panel } from '@shared/panel';
 import { IpcError } from '@main/utils/errors';
 
 /*
@@ -300,6 +300,17 @@ export async function answerPrompt(
   panel: Panel,
   { keys, note }: Answer,
 ): Promise<void> {
+  let picked = await typeKeys(terminal, panel, keys);
+  if (note) {
+    terminal.write(TAB);
+    if (!(await shown(terminal, isEntering('')))) return giveUp(terminal);
+    picked = (await typeEntry(terminal, note)) ?? (await giveUp(terminal));
+  }
+  await submitAnswer(terminal, picked);
+}
+
+/** Types options' keys on the panel's answer line, which goes to the last of them, and submits nothing. */
+async function typeKeys(terminal: SessionTerminal, panel: Panel, keys: string[]): Promise<Entered> {
   const before = await terminal.read();
   if (!isSamePanel(panel, before) || typedOn(before.panel) === null) {
     throw new InputRefused('STALE');
@@ -320,14 +331,18 @@ export async function answerPrompt(
     );
     if (!picked) break;
   }
-  if (!picked) return giveUp(terminal);
-  if (note) {
-    terminal.write(TAB);
-    if (!(await shown(terminal, isEntering('')))) return giveUp(terminal);
-    picked = await typeEntry(terminal, note);
-    if (!picked) return giveUp(terminal);
-  }
-  await submitAnswer(terminal, picked);
+  return picked ?? giveUp(terminal);
+}
+
+/** Presses `keys` for one of the panel's options: Claude Code takes them for the one whose number is typed. */
+export async function pressOnOption(
+  terminal: SessionTerminal,
+  panel: Panel,
+  option: string,
+  keys: string[],
+): Promise<void> {
+  await typeKeys(terminal, panel, [option]);
+  for (const key of keys) terminal.write(key);
 }
 
 /** Goes from a panel's tabs to its options, where a number is taken. */
@@ -336,6 +351,61 @@ async function leaveTabs(terminal: SessionTerminal, panel: Panel): Promise<void>
   const isOnOptions = (frame: Frame): frame is Frame & { kind: 'panel' } =>
     isSamePanel(panel, frame) && !frame.panel.onTabs;
   if (!(await shown(terminal, isOnOptions))) throw new InputRefused('NOT_TAKEN');
+}
+
+/** Whether a list's own search has the keyboard, with `text` in it. */
+const isSearching =
+  (panel: Panel, text: string) =>
+  (frame: Frame): frame is Frame & { kind: 'panel' } =>
+    frame.kind === 'panel' &&
+    frame.panel.title === panel.title &&
+    frame.panel.items.some(
+      (item) => item.kind === 'search' && item.focused && inked(item.value) === inked(text),
+    );
+
+/** Filters the list to `text`, and gives its options the keyboard back. */
+export async function searchList(
+  terminal: SessionTerminal,
+  panel: Panel,
+  text: string,
+): Promise<void> {
+  const before = await terminal.read();
+  if (before.kind !== 'panel' || !isSameList(panel, before.panel)) throw new InputRefused('STALE');
+  const was = searchedFor(before.panel) ?? '';
+  const steps = [['/', was], ...(was ? [[CLEAR_LINE, '']] : []), ...(text ? [[text, text]] : [])];
+  for (const [keys, then] of steps) {
+    terminal.write(keys!);
+    if (!(await shown(terminal, isSearching(panel, then!)))) throw new InputRefused('NOT_TAKEN');
+  }
+  terminal.write(ENTER);
+  const isBack = (frame: Frame): frame is Frame & { kind: 'panel' } =>
+    frame.kind === 'panel' && isSameList(panel, frame.panel);
+  if (!(await shown(terminal, isBack))) throw new InputRefused('NOT_TAKEN');
+}
+
+/** Goes to the panel's tab of that name, one arrow at a time. */
+export async function showTab(
+  terminal: SessionTerminal,
+  panel: Panel,
+  name: string,
+): Promise<void> {
+  const names = panel.tabs.map((tab) => tab.name);
+  const to = names.indexOf(name);
+  /** Which tab is shown, while it is still that panel; -1 for none. */
+  const shownTab = (frame: Frame) =>
+    frame.kind === 'panel' &&
+    JSON.stringify(frame.panel.tabs.map((t) => t.name)) === JSON.stringify(names)
+      ? frame.panel.tabs.findIndex(({ selected }) => selected)
+      : -1;
+  let at = shownTab(await terminal.read());
+  if (to < 0 || at < 0) throw new InputRefused('STALE');
+  while (at !== to) {
+    const next = at + Math.sign(to - at);
+    terminal.write(chordBytes(next > at ? '→' : '←')![0]!);
+    const isNext = (frame: Frame): frame is Frame => shownTab(frame) === next;
+    if (!(await shown(terminal, isNext))) throw new InputRefused('NOT_TAKEN');
+    at = next;
+  }
 }
 
 /** Submits `text` on the text line the panel has open. */

@@ -30,6 +30,7 @@
         "selected": false
       }
     ],
+    "over": null,
     "onTabs": true,
     "isPrompt": false,
     "input": {
@@ -47,6 +48,7 @@
       {
         "kind": "search",
         "value": "",
+        "placeholder": "type to search",
         "focused": false
       },
       {
@@ -54,6 +56,7 @@
         "key": "1",
         "label": "Add a new rule…",
         "description": null,
+        "detail": null,
         "selected": false,
         "disabled": false,
         "opens": false

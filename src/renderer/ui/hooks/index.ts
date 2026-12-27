@@ -1,11 +1,13 @@
 // The React and DOM hooks something outside ui/hooks imports.
 export { caretRow } from './caretRow';
 export { observeSize } from './observeSize';
+export { useAskedFilter } from './useAskedFilter';
 export { useDomEvent } from './useDomEvent';
 export { type DragHandlers, useDragReorder } from './useDragReorder';
 export { useDraft } from './useDraft';
 export { firstFitting, useFittedDensity } from './useFittedDensity';
 export { useFlash } from './useFlash';
+export { useKeptFocus } from './useKeptFocus';
 export { useLatest } from './useLatest';
 export { type RovingRow, useRovingList } from './useRovingList';
 export { useMeasure, useOnResize } from './useMeasure';

@@ -31,3 +31,5 @@ Lengths count the text as shown, without inline code's backticks. `releaseNotes.
 - **Conversation:** `/btw` opens a side chat, also while Claude works, where you read the answer and ask more.
 - **Conversation:** Arrow up and down in the message box go through your earlier messages, or take back a queued one.
 - **Conversation:** Tool calls are quieter lines that open beside a rail, and what still runs shimmers.
+- **Conversation:** Claude Code's dialogs read as lists: arrows, tabs, a search on `/`, and Back where Escape goes back.
+- **Conversation:** Tool calls line up at the right edge, and a message under the pointer stands out.

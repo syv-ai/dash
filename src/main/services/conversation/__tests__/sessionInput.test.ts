@@ -4,13 +4,17 @@ import {
   enterText,
   interruptTurn,
   pressKeys,
+  pressOnOption,
+  searchList,
   sendMessage,
+  showTab,
   type RefusalReason,
   type SessionTerminal,
 } from '../sessionInput';
 import { typedMessage, type Message } from '@shared/message';
 import type { Panel } from '@shared/panel';
 import type { Frame } from '@main/claudeContract/screenReader';
+import { FakeList } from './helpers/fakeList';
 import { FakeSession } from './helpers/fakeSession';
 
 const refused = (reason: RefusalReason) => expect.objectContaining({ reason });
@@ -209,6 +213,7 @@ describe('a prompt Dash cannot read', () => {
     title: 'Permission Required: Bash command',
     from: null,
     tabs: [],
+    over: null,
     onTabs: false,
     isPrompt: false,
     input: { kind: 'read' },
@@ -255,4 +260,33 @@ it('interrupts only a turn that runs', async () => {
   session.busy = true;
   await interruptTurn(terminal);
   expect(session.busy).toBe(false);
+});
+
+describe('a list', () => {
+  const titles = ['Release notes', 'Limits plan', 'Order plan'];
+
+  it('is searched, in place of the last search, and has its options back after', async () => {
+    const list = new FakeList(titles);
+    for (const text of ['plan', 'Limits', 'zzz', '']) {
+      await searchList(list, await list.panel(), text);
+      expect(list).toMatchObject({ filter: text, isSearching: false });
+    }
+  });
+
+  it('shows the tab asked for, however far it is', async () => {
+    const list = new FakeList(titles);
+    await showTab(list, await list.panel(), 'Shared');
+    expect(list.tab).toBe(2);
+    await showTab(list, await list.panel(), 'All');
+    expect(list.tab).toBe(0);
+    await expect(showTab(list, await list.panel(), 'Gone')).rejects.toEqual(refused('STALE'));
+  });
+
+  it('takes a letter key for the option it is pressed on, over what was typed', async () => {
+    const list = new FakeList(titles);
+    const panel = await list.panel();
+    list.typed = '1';
+    await pressOnOption(list, panel, '3', ['r']);
+    expect(list.done).toEqual(['r on 3']);
+  });
 });

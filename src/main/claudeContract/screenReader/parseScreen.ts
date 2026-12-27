@@ -121,7 +121,10 @@ function withWholeEntry(region: Line[]): Line[] {
 function promptAbove(lines: Line[]): Region {
   const turn = lines.slice(lastIndex(lines, (text) => g.SAID.test(text)) + 1);
   const heads = turn.flatMap(({ text }, i) => (matches(g.PROMPT_HEAD, text) ? [i] : []));
-  if (!heads.length) return { region: lines.slice(lastTranscript(lines) + 1), sure: true };
+  if (!heads.length) {
+    const rewind = lastIndex(lines, (text) => g.REWIND_INTRO.test(text)) - 1;
+    return { region: lines.slice(Math.max(rewind, lastTranscript(lines) + 1)), sure: true };
+  }
   const between = turn.slice(heads[0], heads.at(-1));
   const sure = !between.some(({ text }) => matches(g.TRANSCRIPT, text));
   return { region: turn.slice(sure ? heads[0] : heads.at(-1)), sure };
@@ -204,11 +207,15 @@ function splitAtCursor(box: Line[], cursor: Screen['cursor'], shell: boolean) {
 function readPanel({ region, sure, said }: Region, { cursor: at, cols }: Screen): Panel {
   const cursorRow = at.y;
   const { body, hints, announced } = splitHints(region);
-  const { title, from, tabs, rest } = readHead(body);
+  const head = readHead(body);
+  const { title, from, tabs, rest, over } = menuOver(body, head, hints) ?? { ...head, over: null };
   const isForm = body.some(({ text }) => g.FORM_HEAD.test(text));
   const onTabs = tabs.length > 0 && body[0]?.row === cursorRow;
   const entry = readInput(rest, cursorRow, hints);
-  const input = entry?.input ?? (onTabs ? inputBelowTabs(rest, hints) : null);
+  const input =
+    entry?.input ??
+    (onTabs ? inputBelowTabs(rest, hints) : null) ??
+    emptyList(rest, cursorRow, hints);
   const options = optionRows(rest, input);
   const items = rest
     .filter(({ row }) => row !== entry?.row)
@@ -220,6 +227,7 @@ function readPanel({ region, sure, said }: Region, { cursor: at, cols }: Screen)
     title,
     from,
     tabs,
+    over,
     onTabs,
     isPrompt: region.some(({ text }) => matches(g.PROMPT_HEAD, text)),
     input: settled,
@@ -231,6 +239,41 @@ function readPanel({ region, sure, said }: Region, { cursor: at, cols }: Screen)
       entry && { chat: { turns: turnsIn(said, cols), notice: noticeIn(rest, entry.row) } }),
     cursor: cursor < 0 ? null : cursor,
   };
+}
+
+type Head = Pick<Panel, 'title' | 'from' | 'tabs'> & { rest: Line[] };
+
+/**
+ * The menu for one row of a list, which stays on screen above it: the line right
+ * over its options names it, and only what follows is its own.
+ */
+function menuOver(
+  body: Line[],
+  { title, from, rest }: Head,
+  hints: Hint[],
+): (Head & Pick<Panel, 'over'>) | null {
+  const goesBack = hints.some(({ chord, action }) => chord === 'esc' && action === 'go back');
+  const searched = rest.findIndex(({ text }) => g.SEARCH.test(text));
+  const first = rest.findIndex(({ text }) => g.NUMBERED.test(text));
+  if (!goesBack || searched < 0 || first - 1 <= searched) return null;
+  const named = rest[first - 1]!;
+  return {
+    title: named.text,
+    from,
+    tabs: [],
+    rest: rest.slice(first),
+    over: { title, lines: body.slice(0, body.indexOf(named)).map(({ text }) => text) },
+  };
+}
+
+/** A list whose search found nothing: it has no option to ask for, and can be searched again. */
+function emptyList(rest: Line[], cursorRow: number, hints: Hint[]): PanelInput | null {
+  const isSearched = rest.some(({ text, row }) => g.SEARCH.test(text) && row !== cursorRow);
+  const canSearch = hints.some(({ chord, action }) => chord === '/' && action === 'search');
+  const hasRows = rest.some(({ text }) => g.ROW.test(text) || g.NUMBERED.test(text));
+  return isSearched && canSearch && !hasRows
+    ? { kind: 'number', min: 1, max: 0, several: false, typed: '' }
+    : null;
 }
 
 /** What is said in a side chat. Lines broken only for the screen's width are whole again. */
@@ -314,7 +357,7 @@ function hintsOn(text: string): { hints: Hint[]; others: string[] } {
 }
 
 /** The title, and the tabs beside it, whose selected one the next line names. */
-function readHead(body: Line[]): Pick<Panel, 'title' | 'from' | 'tabs'> & { rest: Line[] } {
+function readHead(body: Line[]): Head {
   const [first, second] = body;
   const text = first?.text.trim() ?? '';
   const selected = g.TAB_BODY.exec(second?.text ?? '')?.[1];
@@ -442,7 +485,10 @@ function readItem({ text, row }: Line, context: ItemContext): PanelItem {
     }
   }
   if ((m = g.ROW.exec(text))) return { kind: 'row', state: m[1]!, label: m[2]!, focused };
-  if ((m = g.SEARCH.exec(text))) return { kind: 'search', value: m[1] ?? '', focused };
+  if ((m = g.SEARCH.exec(text))) {
+    const placeholder = m[1] === undefined ? text : null;
+    return { kind: 'search', value: m[1] ?? '', placeholder, focused };
+  }
   if ((m = g.MORE.exec(text))) {
     return { kind: 'more', count: Number(m[1]), where: m[2] === 'above' ? 'above' : 'below' };
   }
@@ -468,16 +514,22 @@ function readItem({ text, row }: Line, context: ItemContext): PanelItem {
 
 function readOption(text: string): PanelItem {
   const [, key = '', words = ''] = g.NUMBERED.exec(text) ?? g.YES_NO.exec(text) ?? [];
-  const [label = '', ...description] = words
+  const said = words
     .replace(g.OPTION_SELECTED, '')
     .replace(g.OPTION_DISABLED, '')
     .replace(g.OPTION_OPENS, '')
-    .split(' — ');
+    .replace(g.OPTION_MARK, '');
+  const detail = g.OPTION_DETAIL.exec(said)?.[1] ?? null;
+  // One with a detail is named by its title, which may hold a dash of its own.
+  const [label = '', ...description] = detail
+    ? [said.replace(g.OPTION_DETAIL, '')]
+    : said.split(' — ');
   return {
     kind: 'option',
     key,
     label,
     description: description.join(' — ').replace(/^· /, '') || null,
+    detail,
     selected: g.OPTION_SELECTED.test(words),
     disabled: g.OPTION_DISABLED.test(words),
     opens: g.OPTION_OPENS.test(words),
@@ -495,6 +547,7 @@ function inputOf(items: PanelItem[]): PanelInput {
 }
 
 function isAnswerable(input: PanelInput, options: number, hints: Hint[]): boolean {
-  if (input.kind === 'number' || input.kind === 'confirm') return options > 0;
+  if (input.kind === 'number' || input.kind === 'confirm')
+    return options > 0 || (input.kind === 'number' && input.max === 0);
   return input.kind === 'text' || hints.length > 0;
 }

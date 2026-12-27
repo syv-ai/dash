@@ -228,6 +228,10 @@ export const SCENARIOS = {
   rewind: {
     steps: [...say('second message'), ...panel('/rewind').steps, '2', ENTER, shot('restore')],
   },
+  // Not named in the transcript, so its panel follows what the last command printed.
+  'rewind-after-command': {
+    steps: [...say('/model'), PROMPT, ESC, until(/^Kept model /), ...panel('/rewind').steps],
+  },
   sandbox: { steps: [...panel('/sandbox').steps, RIGHT, shot('tab')] },
   skills: { extras: true, ...panel('/skills') },
   status: panel('/status'),

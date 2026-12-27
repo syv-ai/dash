@@ -5,6 +5,7 @@
     "title": "Wait a while",
     "from": null,
     "tabs": [],
+    "over": null,
     "onTabs": false,
     "isPrompt": false,
     "input": {

@@ -10,7 +10,8 @@ import {
 
 /*
  * What Claude does, a line for each step (shadcn's Trace). Its lines are as wide
- * as their words, and one that opens shows what it holds beside a rail under it.
+ * as the column, unlike shadcn's, so what stands at their end lines up from one
+ * to the next; one that opens shows what it holds beside a rail under it.
  */
 
 const line = 'flex min-h-6 min-w-0 items-center gap-2 text-base text-ink-3';
@@ -53,10 +54,10 @@ export function TraceDescription({ id, children }: { id?: string; children: Reac
   );
 }
 
-/** Figures and marks at its end, which never give way. */
+/** Figures and marks at the line's end, which never give way. */
 export function TraceDetail({ id, children }: { id?: string; children: React.ReactNode }) {
   return (
-    <span id={id} className="flex shrink-0 items-center gap-2 tabular-nums">
+    <span id={id} className="ml-auto flex shrink-0 items-center gap-3 pl-2 tabular-nums">
       {children}
     </span>
   );
@@ -86,7 +87,7 @@ export function TraceCollapsible({
   const [titleId, descriptionId, detailId] = [`${id}title`, `${id}description`, `${id}detail`];
   return (
     <Collapsible className="group/disclosure min-w-0">
-      <div className={cn(line, 'stretch-host w-fit max-w-full rounded-md')}>
+      <div className={cn(line, 'stretch-host rounded-md')}>
         {icon && <TraceIcon>{icon}</TraceIcon>}
         <CollapsibleTrigger asChild>
           <Button

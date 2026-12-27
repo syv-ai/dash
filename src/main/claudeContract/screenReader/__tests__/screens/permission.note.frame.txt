@@ -5,6 +5,7 @@
     "title": "Permission Required: Bash command",
     "from": null,
     "tabs": [],
+    "over": null,
     "onTabs": false,
     "isPrompt": true,
     "input": {
@@ -29,6 +30,7 @@
         "key": "1",
         "label": "Yes",
         "description": null,
+        "detail": null,
         "selected": false,
         "disabled": false,
         "opens": false
@@ -38,6 +40,7 @@
         "key": "2",
         "label": "Yes, and always allow access to /fixture/project from this project",
         "description": null,
+        "detail": null,
         "selected": false,
         "disabled": false,
         "opens": false
@@ -47,6 +50,7 @@
         "key": "3",
         "label": "Yes, and switch to auto mode",
         "description": "auto mode handles these prompts for you",
+        "detail": null,
         "selected": false,
         "disabled": false,
         "opens": false
@@ -56,6 +60,7 @@
         "key": "4",
         "label": "No",
         "description": null,
+        "detail": null,
         "selected": false,
         "disabled": false,
         "opens": false

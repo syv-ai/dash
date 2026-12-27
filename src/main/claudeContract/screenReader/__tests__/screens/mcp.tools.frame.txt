@@ -5,6 +5,7 @@
     "title": "Tools for parity",
     "from": null,
     "tabs": [],
+    "over": null,
     "onTabs": false,
     "isPrompt": false,
     "input": {
@@ -24,6 +25,7 @@
         "key": "1",
         "label": "form",
         "description": null,
+        "detail": null,
         "selected": false,
         "disabled": false,
         "opens": false
@@ -33,6 +35,7 @@
         "key": "2",
         "label": "url",
         "description": null,
+        "detail": null,
         "selected": false,
         "disabled": false,
         "opens": false

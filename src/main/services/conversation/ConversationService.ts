@@ -113,7 +113,7 @@ class ConversationService {
 
   async act(taskId: string, rev: number, action: PanelAction): Promise<void> {
     await this.dockOf(taskId).act(rev, action);
-    if (action.do !== 'press' && action.do !== 'type') {
+    if (action.do === 'pick' || action.do === 'enter' || action.do === 'cancel') {
       telemetryService.capture('conversation_prompt_answered', { how: action.do });
     }
   }

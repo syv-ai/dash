@@ -5,6 +5,7 @@
     "title": "Effort",
     "from": null,
     "tabs": [],
+    "over": null,
     "onTabs": false,
     "isPrompt": false,
     "input": {
@@ -20,6 +21,7 @@
         "key": "1",
         "label": "low",
         "description": null,
+        "detail": null,
         "selected": false,
         "disabled": false,
         "opens": false
@@ -29,6 +31,7 @@
         "key": "2",
         "label": "medium",
         "description": null,
+        "detail": null,
         "selected": true,
         "disabled": false,
         "opens": false
@@ -38,6 +41,7 @@
         "key": "3",
         "label": "high",
         "description": null,
+        "detail": null,
         "selected": false,
         "disabled": false,
         "opens": false
@@ -47,6 +51,7 @@
         "key": "4",
         "label": "xhigh",
         "description": null,
+        "detail": null,
         "selected": false,
         "disabled": false,
         "opens": false
@@ -56,6 +61,7 @@
         "key": "5",
         "label": "max (May use excessive tokens resulting in long response times or overthinking. Use sparingly for the hardest tasks.)",
         "description": null,
+        "detail": null,
         "selected": false,
         "disabled": false,
         "opens": false
@@ -65,6 +71,7 @@
         "key": "6",
         "label": "Ultracode: off (select to turn it on; dynamic workflows on every task)",
         "description": null,
+        "detail": null,
         "selected": false,
         "disabled": false,
         "opens": false

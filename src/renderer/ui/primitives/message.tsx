@@ -10,7 +10,13 @@ export function Message({
     <div
       data-slot="message"
       data-align={align}
-      className="group/message relative flex w-full min-w-0 flex-col wrap-break-word"
+      className={cn(
+        'group/message relative flex w-full min-w-0 flex-col wrap-break-word',
+        // Under the pointer a message without a surface of its own shows how far it goes.
+        align === 'start' &&
+          'before:pointer-events-none before:absolute before:-inset-x-3 before:-inset-y-2 before:-z-10 before:rounded-xl before:bg-hover before:opacity-0 before:transition-opacity hover:before:opacity-60',
+        align === 'start' && 'isolate',
+      )}
       {...props}
     />
   );
@@ -27,7 +33,9 @@ export function Bubble({
       data-variant={variant}
       className={cn(
         'type-prose flex min-w-0 flex-col gap-1 group-data-[align=end]/message:self-end',
-        variant === 'muted' ? 'w-fit max-w-4/5 rounded-xl bg-hover px-3 py-2' : 'w-full',
+        variant === 'muted'
+          ? 'w-fit max-w-4/5 rounded-xl bg-hover px-3 py-2 transition-colors group-hover/message:bg-select'
+          : 'w-full',
       )}
       {...props}
     />

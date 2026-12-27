@@ -5,6 +5,7 @@
     "title": "Theme",
     "from": null,
     "tabs": [],
+    "over": null,
     "onTabs": false,
     "isPrompt": false,
     "input": {
@@ -24,6 +25,7 @@
         "key": "1",
         "label": "Auto (match terminal)",
         "description": null,
+        "detail": null,
         "selected": false,
         "disabled": false,
         "opens": false
@@ -33,6 +35,7 @@
         "key": "2",
         "label": "Dark mode",
         "description": null,
+        "detail": null,
         "selected": true,
         "disabled": false,
         "opens": false
@@ -42,6 +45,7 @@
         "key": "3",
         "label": "Light mode",
         "description": null,
+        "detail": null,
         "selected": false,
         "disabled": false,
         "opens": false
@@ -51,6 +55,7 @@
         "key": "4",
         "label": "Dark mode (colorblind-friendly)",
         "description": null,
+        "detail": null,
         "selected": false,
         "disabled": false,
         "opens": false
@@ -60,6 +65,7 @@
         "key": "5",
         "label": "Light mode (colorblind-friendly)",
         "description": null,
+        "detail": null,
         "selected": false,
         "disabled": false,
         "opens": false
@@ -69,6 +75,7 @@
         "key": "6",
         "label": "Dark mode (ANSI colors only)",
         "description": null,
+        "detail": null,
         "selected": false,
         "disabled": false,
         "opens": false
@@ -78,6 +85,7 @@
         "key": "7",
         "label": "Light mode (ANSI colors only)",
         "description": null,
+        "detail": null,
         "selected": false,
         "disabled": false,
         "opens": false
@@ -87,6 +95,7 @@
         "key": "8",
         "label": "New custom theme…",
         "description": null,
+        "detail": null,
         "selected": false,
         "disabled": false,
         "opens": false

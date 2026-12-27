@@ -20,10 +20,17 @@ const panelActionSchema = z.discriminatedUnion('do', [
     do: z.literal('pick'),
     keys: z.array(z.string()).min(1),
     note: z.string().optional(),
+    label: z.string().optional(),
   }),
   z.object({ do: z.literal('enter'), text: z.string() }),
   z.object({ do: z.literal('cancel') }),
-  z.object({ do: z.literal('press'), chord: z.string().min(1) }),
+  z.object({ do: z.literal('tab'), name: z.string().min(1) }),
+  z.object({ do: z.literal('search'), text: z.string() }),
+  z.object({
+    do: z.literal('press'),
+    chord: z.string().min(1),
+    option: z.string().optional(),
+  }),
   z.object({ do: z.literal('type'), text: z.string().min(1) }),
 ]) satisfies z.ZodType<PanelAction>;
 

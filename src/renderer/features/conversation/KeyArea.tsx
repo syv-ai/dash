@@ -1,4 +1,4 @@
-import type { KeyboardEvent, ReactNode } from 'react';
+import type { KeyboardEvent, ReactNode, Ref } from 'react';
 import { cn } from '@renderer/lib';
 import { focusDock, moveAmongAnswers } from './dockFocus';
 
@@ -8,13 +8,14 @@ interface KeyAreaProps {
   /** A key pressed on one of the answers. True when it took it. */
   onKey: (key: string) => boolean;
   onEscape: () => void;
+  ref?: Ref<HTMLDivElement>;
   children: ReactNode;
 }
 
 const isField = (target: Element) => target.matches('input, textarea');
 
 /** The answers to a prompt, picked by Claude Code's own keys from whichever of them has focus; the arrow keys move among them. */
-export function KeyArea({ long, onKey, onEscape, children }: KeyAreaProps) {
+export function KeyArea({ long, onKey, onEscape, ref, children }: KeyAreaProps) {
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
     const target = e.target as Element;
     if (e.metaKey || e.ctrlKey || e.altKey || e.nativeEvent.isComposing) return;
@@ -29,6 +30,7 @@ export function KeyArea({ long, onKey, onEscape, children }: KeyAreaProps) {
   };
   return (
     <div
+      ref={ref}
       onKeyDown={onKeyDown}
       className={cn('flex flex-col gap-3', long ? 'min-h-60 shrink-99' : 'shrink-0')}
     >

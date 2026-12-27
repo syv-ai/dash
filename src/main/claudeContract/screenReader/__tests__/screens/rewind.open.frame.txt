@@ -5,6 +5,7 @@
     "title": "Rewind",
     "from": null,
     "tabs": [],
+    "over": null,
     "onTabs": false,
     "isPrompt": false,
     "input": {
@@ -24,6 +25,7 @@
         "key": "1",
         "label": "say hi",
         "description": null,
+        "detail": null,
         "selected": false,
         "disabled": false,
         "opens": false
@@ -37,6 +39,7 @@
         "key": "2",
         "label": "second message",
         "description": null,
+        "detail": null,
         "selected": false,
         "disabled": false,
         "opens": false
@@ -50,6 +53,7 @@
         "key": "3",
         "label": "(current)",
         "description": null,
+        "detail": null,
         "selected": false,
         "disabled": false,
         "opens": false

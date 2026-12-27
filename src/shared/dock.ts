@@ -31,9 +31,14 @@ export type AnswerOutcome = 'changed' | 'already' | 'nothing';
 
 /** What the person does with an open panel. */
 export type PanelAction =
-  | { do: 'pick'; keys: string[]; note?: string }
+  /** `label` is the option's, where the key alone may be another's by then: a list that is searched. */
+  | { do: 'pick'; keys: string[]; note?: string; label?: string }
   | { do: 'enter'; text: string }
   | { do: 'cancel' }
-  /** A key of theirs, on a panel worked with keys. */
-  | { do: 'press'; chord: string }
+  /** Show another of the panel's tabs. */
+  | { do: 'tab'; name: string }
+  /** Filter a list; all of it for an empty text. */
+  | { do: 'search'; text: string }
+  /** A key the panel takes; `option` is the key of the option it is for, where it may be for one. */
+  | { do: 'press'; chord: string; option?: string }
   | { do: 'type'; text: string };

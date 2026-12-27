@@ -5,6 +5,7 @@
     "title": "MCP server “parity” requests your input",
     "from": null,
     "tabs": [],
+    "over": null,
     "onTabs": false,
     "isPrompt": true,
     "input": {

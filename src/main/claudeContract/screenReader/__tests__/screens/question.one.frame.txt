@@ -5,6 +5,7 @@
     "title": "Questions: Colour, Sizes",
     "from": null,
     "tabs": [],
+    "over": null,
     "onTabs": false,
     "isPrompt": true,
     "input": {
@@ -24,6 +25,7 @@
         "key": "1",
         "label": "Red",
         "description": "Warm",
+        "detail": null,
         "selected": false,
         "disabled": false,
         "opens": false
@@ -33,6 +35,7 @@
         "key": "2",
         "label": "Blue",
         "description": "Cool",
+        "detail": null,
         "selected": false,
         "disabled": false,
         "opens": false
@@ -42,6 +45,7 @@
         "key": "3",
         "label": "Other",
         "description": null,
+        "detail": null,
         "selected": false,
         "disabled": false,
         "opens": false

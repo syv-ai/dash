@@ -61,6 +61,11 @@ export const ANSWERABLE: readonly RegExp[] = [
 export const COMMAND_HEAD = /^\/[\w.:-]+(?: |$)/;
 /** The chat `/btw` opens for an account that has side chats; for others its view has the command's head. */
 export const CHAT_HEAD = /^Side chat: /;
+/**
+ * The line under the head of `/rewind`, the one command the transcript doesn't
+ * name above its panel: what the last command printed stands there.
+ */
+export const REWIND_INTRO = /^Restore the code and\/or conversation to the point before/;
 /** The first line of a view that is drawn over the message box, which stays below it yet takes no key. */
 export const VIEW_HEAD: readonly RegExp[] = [COMMAND_HEAD, CHAT_HEAD];
 /** The chat's own line, where the next question is typed; a long one goes on over the next lines, up to its mark. */
@@ -102,6 +107,10 @@ export const NUMBERED = /^(\d+)\. (.*)$/;
 export const YES_NO = /^([yn])\. (.*)$/;
 export const OPTION_SELECTED = /^(?:\(selected\)|current:) /;
 export const OPTION_DISABLED = /^\(disabled\) |, unavailable$/;
+/** What a row in a list says after its name: ", private · 11h ago". */
+export const OPTION_DETAIL = /, ([^,·—]+ · (?:just now|\d+ ?\p{L}+ ago))$/u;
+/** A mark before a row's name, which says nothing. */
+export const OPTION_MARK = /^⧉ /;
 export const OPTION_OPENS = /, opens$/;
 
 export const SELECTED = / \(selected\)/;

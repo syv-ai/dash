@@ -5,6 +5,7 @@
     "title": "Memory",
     "from": null,
     "tabs": [],
+    "over": null,
     "onTabs": false,
     "isPrompt": false,
     "input": {
@@ -20,6 +21,7 @@
         "key": "1",
         "label": "Auto-memory, on",
         "description": null,
+        "detail": null,
         "selected": false,
         "disabled": false,
         "opens": false
@@ -29,6 +31,7 @@
         "key": "2",
         "label": "User instructions. Saved in /fixture/config/CLAUDE.md",
         "description": null,
+        "detail": null,
         "selected": false,
         "disabled": false,
         "opens": false
@@ -38,6 +41,7 @@
         "key": "3",
         "label": "Project instructions, Checked in at ./CLAUDE.md",
         "description": null,
+        "detail": null,
         "selected": false,
         "disabled": false,
         "opens": false
@@ -47,6 +51,7 @@
         "key": "4",
         "label": "Open auto-memory folder",
         "description": null,
+        "detail": null,
         "selected": false,
         "disabled": false,
         "opens": false

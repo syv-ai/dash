@@ -1,0 +1,75 @@
+import type { Ref } from 'react';
+import type { PanelItem } from '@shared/panel';
+import { DetailItem, DetailList } from '@renderer/ui/blocks';
+import { LinkedText } from './LinkedText';
+import { passagesOf, type Passage } from './panelBody';
+import { RemoteControlCode } from './RemoteControlCode';
+
+/** What a panel says beside its options: words, facts, and what it quotes. */
+export function PanelText({
+  taskId,
+  items,
+  ref,
+}: {
+  taskId: string;
+  items: readonly PanelItem[];
+  ref?: Ref<HTMLDivElement>;
+}) {
+  const passages = passagesOf(items);
+  if (!passages.length) return null;
+  return (
+    <div
+      ref={ref}
+      className="scrollbar-thin-hover flex min-h-0 flex-col gap-2 overflow-y-auto select-text"
+    >
+      {passages.map((passage, i) => (
+        <PassageView key={i} taskId={taskId} passage={passage} />
+      ))}
+    </div>
+  );
+}
+
+function PassageView({ taskId, passage }: { taskId: string; passage: Passage }) {
+  switch (passage.kind) {
+    case 'facts':
+      return (
+        <DetailList>
+          {passage.facts.map(({ label, value }, i) => (
+            <DetailItem key={i} label={label} text={value}>
+              <LinkedText text={value} />
+            </DetailItem>
+          ))}
+        </DetailList>
+      );
+    case 'quote':
+      return (
+        <pre className="rounded-lg bg-ground px-3 py-2 font-mono text-sm whitespace-pre-wrap text-ink-2 wrap-anywhere">
+          {passage.text}
+        </pre>
+      );
+    case 'text':
+      return (
+        <div className="flex flex-col items-start gap-2">
+          <p className="type-body whitespace-pre-wrap wrap-anywhere">
+            <LinkedText text={passage.text} />
+          </p>
+          <RemoteControlCode taskId={taskId} text={passage.text} />
+        </div>
+      );
+  }
+}
+
+/** What a panel adds under or between its options, quieter than they are. */
+export function PanelCaption({ items }: { items: readonly PanelItem[] }) {
+  const lines = passagesOf(items).flatMap((passage) =>
+    passage.kind === 'facts'
+      ? passage.facts.map(({ label, value }) => `${label}: ${value}`)
+      : [passage.text],
+  );
+  if (!lines.length) return null;
+  return (
+    <p className="type-caption shrink-0 whitespace-pre-wrap wrap-anywhere select-text">
+      <LinkedText text={lines.join('\n')} />
+    </p>
+  );
+}

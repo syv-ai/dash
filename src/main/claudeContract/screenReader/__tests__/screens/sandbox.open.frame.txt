@@ -18,6 +18,7 @@
         "selected": false
       }
     ],
+    "over": null,
     "onTabs": true,
     "isPrompt": false,
     "input": {
@@ -33,6 +34,7 @@
         "key": "1",
         "label": "Sandbox commands, with auto-allow",
         "description": null,
+        "detail": null,
         "selected": false,
         "disabled": false,
         "opens": false
@@ -42,6 +44,7 @@
         "key": "2",
         "label": "Sandbox commands, with regular permissions",
         "description": null,
+        "detail": null,
         "selected": false,
         "disabled": false,
         "opens": false
@@ -51,6 +54,7 @@
         "key": "3",
         "label": "No sandbox",
         "description": null,
+        "detail": null,
         "selected": true,
         "disabled": false,
         "opens": false

@@ -2,7 +2,14 @@ import { caught } from '@shared/caught';
 import { withoutControlChars } from '@shared/controlText';
 import type { Dock, PanelAction } from '@shared/dock';
 import { joined, typedMessage, type Message } from '@shared/message';
-import { chordBytes, isKeyed, isLeftByEditor, takesChord, type Panel } from '@shared/panel';
+import {
+  chordBytes,
+  isKeyed,
+  isLeftByEditor,
+  isSameList,
+  takesChord,
+  type Panel,
+} from '@shared/panel';
 import {
   isDrawn,
   isPassing,
@@ -21,8 +28,11 @@ import {
   isStillOpen,
   outcomeOf,
   pressKeys,
+  pressOnOption,
+  searchList,
   sendMessage,
   showsMessage,
+  showTab,
   takeBackQueued,
   type SessionTerminal,
 } from './sessionInput';
@@ -328,7 +338,7 @@ export class SessionDock {
     const { panel } = frame;
     const { dock } = this;
     if (dock.kind === 'panel' && dock.rev === this.rev) {
-      if (isStillOpen(dock.panel, panel)) {
+      if (isStillOpen(dock.panel, panel) || isSameList(dock.panel, panel)) {
         const outcome = answered && outcomeOf(answered.panel, answered.keys, panel);
         return { ...dock, panel, outcome };
       }
@@ -378,13 +388,19 @@ const onOneLine = (text: string) =>
 function perform(terminal: SessionTerminal, panel: Panel, action: PanelAction): Promise<void> {
   switch (action.do) {
     case 'pick': {
-      const { keys, note } = action;
-      const offered = panel.items.flatMap((item) => (item.kind === 'option' ? [item.key] : []));
+      const { keys, note, label } = action;
+      const offered = panel.items.flatMap((item) =>
+        item.kind === 'option' && (label === undefined || item.label === label) ? [item.key] : [],
+      );
       if (!keys.every((key) => offered.includes(key))) throw new InputRefused('STALE');
       return answerPrompt(terminal, panel, { keys, note: note && onOneLine(note) });
     }
     case 'enter':
       return enterText(terminal, panel, onOneLine(action.text));
+    case 'tab':
+      return showTab(terminal, panel, action.name);
+    case 'search':
+      return searchList(terminal, panel, onOneLine(action.text));
     case 'cancel':
       return isKeyed(panel)
         ? pressKeys(terminal, panel, ['\x1b'], () => true)
@@ -392,7 +408,11 @@ function perform(terminal: SessionTerminal, panel: Panel, action: PanelAction): 
     case 'press': {
       const keys = chordBytes(action.chord);
       if (!keys) throw new InputRefused('NOT_TAKEN');
-      return pressKeys(terminal, panel, keys, (now) => takesChord(now, action.chord));
+      if (action.option === undefined || isKeyed(panel)) {
+        return pressKeys(terminal, panel, keys, (now) => takesChord(now, action.chord));
+      }
+      if (!takesChord(panel, action.chord)) throw new InputRefused('STALE');
+      return pressOnOption(terminal, panel, action.option, keys);
     }
     case 'type':
       return pressKeys(terminal, panel, [onOneLine(action.text)]);

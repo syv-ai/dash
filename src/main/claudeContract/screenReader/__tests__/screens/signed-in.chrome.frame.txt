@@ -1,0 +1,113 @@
+{
+  "kind": "panel",
+  "panel": {
+    "fidelity": "parsed",
+    "title": "Claude in Chrome",
+    "from": null,
+    "tabs": [],
+    "over": null,
+    "onTabs": false,
+    "isPrompt": false,
+    "input": {
+      "kind": "number",
+      "min": 1,
+      "max": 4,
+      "several": false,
+      "typed": ""
+    },
+    "items": [
+      {
+        "kind": "text",
+        "text": "Let Claude use your Chrome browser: open sites, fill forms, take screenshots, and read console logs and network requests."
+      },
+      {
+        "kind": "text",
+        "text": "Status: enabled"
+      },
+      {
+        "kind": "text",
+        "text": "Extension: installed"
+      },
+      {
+        "kind": "text",
+        "text": "Browser: Browser 1"
+      },
+      {
+        "kind": "text",
+        "text": "By default:  on"
+      },
+      {
+        "kind": "option",
+        "key": "1",
+        "label": "Choose browser",
+        "description": null,
+        "detail": null,
+        "selected": false,
+        "disabled": false,
+        "opens": false
+      },
+      {
+        "kind": "option",
+        "key": "2",
+        "label": "Manage permissions",
+        "description": null,
+        "detail": null,
+        "selected": false,
+        "disabled": false,
+        "opens": false
+      },
+      {
+        "kind": "option",
+        "key": "3",
+        "label": "Reconnect extension",
+        "description": null,
+        "detail": null,
+        "selected": false,
+        "disabled": false,
+        "opens": false
+      },
+      {
+        "kind": "option",
+        "key": "4",
+        "label": "Turn off by default",
+        "description": null,
+        "detail": null,
+        "selected": false,
+        "disabled": false,
+        "opens": false
+      },
+      {
+        "kind": "text",
+        "text": "For one session, start with claude --chrome or claude --no-chrome. Claude Code asks before Claude acts on a site, unless your permission mode or a rule in /permissions answers for you."
+      },
+      {
+        "kind": "text",
+        "text": "Learn more: https://code.claude.com/docs/en/chrome"
+      }
+    ],
+    "hints": [
+      {
+        "chord": "esc",
+        "action": "close"
+      }
+    ],
+    "announced": [],
+    "raw": [
+      "Claude in Chrome",
+      "Let Claude use your Chrome browser: open sites, fill forms, take screenshots, and read console logs and network requests.",
+      "Status: enabled",
+      "Extension: installed",
+      "Browser: Browser 1",
+      "By default:  on",
+      "1. Choose browser",
+      "2. Manage permissions",
+      "3. Reconnect extension",
+      "4. Turn off by default",
+      "Select with numbers [1-4]. Then Enter to submit:",
+      "For one session, start with claude --chrome or claude --no-chrome. Claude Code asks before Claude acts on a site, unless your permission mode or a rule in /permissions answers for you.",
+      "Learn more: https://code.claude.com/docs/en/chrome",
+      "esc to close"
+    ],
+    "cursor": 10
+  }
+}

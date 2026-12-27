@@ -5,6 +5,7 @@
     "title": "Rewind",
     "from": null,
     "tabs": [],
+    "over": null,
     "onTabs": false,
     "isPrompt": false,
     "input": {
@@ -40,6 +41,7 @@
         "key": "1",
         "label": "Restore conversation",
         "description": null,
+        "detail": null,
         "selected": false,
         "disabled": false,
         "opens": false
@@ -49,6 +51,7 @@
         "key": "2",
         "label": "Summarize from here",
         "description": null,
+        "detail": null,
         "selected": false,
         "disabled": false,
         "opens": false
@@ -58,6 +61,7 @@
         "key": "3",
         "label": "Summarize up to here",
         "description": null,
+        "detail": null,
         "selected": false,
         "disabled": false,
         "opens": false
@@ -67,6 +71,7 @@
         "key": "4",
         "label": "Never mind",
         "description": null,
+        "detail": null,
         "selected": false,
         "disabled": false,
         "opens": false

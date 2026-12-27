@@ -5,6 +5,7 @@
     "title": "Background",
     "from": null,
     "tabs": [],
+    "over": null,
     "onTabs": false,
     "isPrompt": false,
     "input": {
@@ -24,6 +25,7 @@
         "key": "1",
         "label": "running: sleep 45, running",
         "description": null,
+        "detail": null,
         "selected": false,
         "disabled": false,
         "opens": false
@@ -33,6 +35,7 @@
         "key": "2",
         "label": "running: sleep 45, running",
         "description": null,
+        "detail": null,
         "selected": false,
         "disabled": false,
         "opens": false
@@ -42,6 +45,7 @@
         "key": "3",
         "label": "Earlier in this session",
         "description": null,
+        "detail": null,
         "selected": false,
         "disabled": false,
         "opens": false

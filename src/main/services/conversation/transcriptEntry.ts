@@ -304,7 +304,10 @@ function saidBlocks(
   const shell = tagged(text, 'bash-input');
   if (shell !== undefined) return you(`! ${shell}`);
   const printed = printedText(text);
-  if (printed !== null) return printed ? [{ kind: 'output', text: cutText(printed) }] : [];
+  if (printed !== null)
+    return printed && !SAYS_NOTHING.test(printed.trim())
+      ? [{ kind: 'output', text: cutText(printed) }]
+      : [];
   const images =
     typeof content === 'string' ? 0 : content.filter(({ type }) => type === 'image').length;
   const said = withoutPasteTags(text);
@@ -326,6 +329,10 @@ function printedText(text: string): string | null {
       .join('\n'),
   );
 }
+
+/** All that some commands print: that there was nothing, or that the panel the person closed is closed. */
+const SAYS_NOTHING =
+  /^(?:\(no content\)|\p{Lu}[\p{L} ]{0,40} (?:dialog dismissed|panel closed))\.?$/u;
 
 /** `bridge_status`: Remote Control is on, and where; all that `/remote-control` prints. */
 const NOTICES = new Set(['compact_boundary', 'informational', 'bridge_status']);

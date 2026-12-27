@@ -5,6 +5,7 @@
     "title": "Add allow permission rule",
     "from": null,
     "tabs": [],
+    "over": null,
     "onTabs": false,
     "isPrompt": false,
     "input": {
@@ -32,6 +33,7 @@
         "key": "1",
         "label": "Project settings (local)",
         "description": "Saved in .claude/settings.local.json",
+        "detail": null,
         "selected": false,
         "disabled": false,
         "opens": false
@@ -41,6 +43,7 @@
         "key": "2",
         "label": "Project settings",
         "description": "Checked in at .claude/settings.json",
+        "detail": null,
         "selected": false,
         "disabled": false,
         "opens": false
@@ -50,6 +53,7 @@
         "key": "3",
         "label": "User settings",
         "description": "Saved in /fixture/config/settings.json",
+        "detail": null,
         "selected": false,
         "disabled": false,
         "opens": false

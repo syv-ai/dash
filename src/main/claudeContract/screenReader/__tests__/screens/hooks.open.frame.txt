@@ -5,6 +5,7 @@
     "title": "Hooks",
     "from": null,
     "tabs": [],
+    "over": null,
     "onTabs": false,
     "isPrompt": false,
     "input": {
@@ -28,6 +29,7 @@
         "key": "1",
         "label": "All events",
         "description": null,
+        "detail": null,
         "selected": false,
         "disabled": false,
         "opens": false

@@ -83,11 +83,16 @@ function belowCommand(name: string): string[] | null {
 }
 
 describe('where a panel begins', () => {
-  const opened = names.filter((name) => belowCommand(name));
+  // `/rewind` is not named above its panel, so the command there is the one before.
+  const opened = names.filter((name) => belowCommand(name) && name !== 'rewind-after-command.open');
 
   it.each(opened)('%s: right below its command', (name) => {
     const frame = frameOf(name);
     if (frame.kind === 'panel') expect(frame.panel.raw).toEqual(belowCommand(name));
+  });
+
+  it("leaves out what the last command printed, which stands over /rewind's", () => {
+    expect(panelOf('rewind-after-command.open').title).toBe('Rewind');
   });
 });
 

@@ -18,6 +18,7 @@
         "selected": false
       }
     ],
+    "over": null,
     "onTabs": true,
     "isPrompt": false,
     "input": {

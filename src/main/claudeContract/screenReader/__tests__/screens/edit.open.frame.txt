@@ -5,6 +5,7 @@
     "title": "Permission Required: Edit file",
     "from": null,
     "tabs": [],
+    "over": null,
     "onTabs": false,
     "isPrompt": true,
     "input": {
@@ -45,6 +46,7 @@
         "key": "1",
         "label": "Yes",
         "description": null,
+        "detail": null,
         "selected": false,
         "disabled": false,
         "opens": false
@@ -54,6 +56,7 @@
         "key": "2",
         "label": "Yes, and switch to accept edits (auto-approve file edits and common file commands) for this session (shift+tab)",
         "description": null,
+        "detail": null,
         "selected": false,
         "disabled": false,
         "opens": false
@@ -63,6 +66,7 @@
         "key": "3",
         "label": "No",
         "description": null,
+        "detail": null,
         "selected": false,
         "disabled": false,
         "opens": false
