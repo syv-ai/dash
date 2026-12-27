@@ -132,9 +132,7 @@ export type { RichTooltip, TooltipContent, TooltipLine } from './tooltip';
 export {
   TraceAction,
   TraceCollapsible,
-  TraceDescription,
   TraceDetail,
-  TraceIcon,
   TraceLine,
   TraceText,
   TraceTitle,

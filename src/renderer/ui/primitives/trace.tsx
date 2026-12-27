@@ -25,7 +25,7 @@ export function TraceLine({ children }: { children: React.ReactNode }) {
 }
 
 /** What kind of step it is, or how it stands. */
-export function TraceIcon({ children }: { children: React.ReactNode }) {
+function TraceIcon({ children }: { children: React.ReactNode }) {
   return (
     <span className="flex size-3.5 shrink-0 items-center justify-center text-icon">{children}</span>
   );
@@ -49,7 +49,7 @@ export function TraceTitle({
 }
 
 /** What it is about, after its title: it gives way first where the line is short. It may hold a link. */
-export function TraceDescription({ id, children }: { id?: string; children: React.ReactNode }) {
+function TraceDescription({ id, children }: { id?: string; children: React.ReactNode }) {
   return (
     <span id={id} className="min-w-0 truncate-control">
       {children}
