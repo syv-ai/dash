@@ -52,6 +52,6 @@ export {
 export type { TreeKeyAction, TreeNode } from './treeNav';
 export { matchRange } from './textRange';
 export type { TextRange } from './textRange';
-export { hslChannelsToHex } from './color';
+export { hslChannelsToHex, roleColor } from './color';
 export { heldAcrossRail } from './railCrossing';
 export type { Held } from './railCrossing';

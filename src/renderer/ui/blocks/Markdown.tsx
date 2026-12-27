@@ -3,6 +3,7 @@ import { marked, type Token, type Tokens } from 'marked';
 import { cn } from '@renderer/lib';
 import { CheckboxMark, Code, TextLink } from '@renderer/ui/primitives';
 import { CodeBlock } from './CodeBlock';
+import { Diagram } from './Diagram';
 
 /** Past this length the text shows as written, unparsed: marked's lexer is
  *  quadratic on some input (a long run of `[](`), so text that long, from
@@ -161,6 +162,10 @@ function block(t: Token, key: number, style: Style, isGrowing: boolean): ReactNo
     }
     case 'code': {
       const c = t as Tokens.Code;
+      // Half a diagram is a syntax error.
+      if (c.lang === 'mermaid' && !isGrowing) {
+        return <Diagram key={key} source={c.text} size={size} />;
+      }
       return (
         <div key={key}>
           {c.lang === 'suggestion' && <div className="type-caption">Suggested change</div>}

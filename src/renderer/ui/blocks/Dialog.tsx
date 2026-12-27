@@ -40,6 +40,8 @@ const SIZES = {
   /** 760 × 680: a showcase with a drawing over its text (What's new), tall
    *  enough that a short note doesn't shrink it. */
   showcase: 'w-190 h-170',
+  /** All the window gives: a picture to look around in (a diagram). */
+  page: 'w-(--dialog-max-w) h-(--dialog-max-h)',
 } as const;
 
 export type DialogSize = keyof typeof SIZES;

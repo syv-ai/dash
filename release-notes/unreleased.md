@@ -33,3 +33,4 @@ Lengths count the text as shown, without inline code's backticks. `releaseNotes.
 - **Conversation:** Tool calls are quieter lines that open beside a rail, and what still runs shimmers.
 - **Conversation:** Claude Code's dialogs read as lists: arrows, tabs, a search on `/`, and Back where Escape goes back.
 - **Conversation:** Tool calls line up at the right edge, and a message under the pointer stands out.
+- **Markdown:** Mermaid diagrams are drawn, open large, and say what width they need where there is too little.

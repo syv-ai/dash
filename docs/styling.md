@@ -65,7 +65,7 @@ Six text sizes: `text-xs` 11 · `sm` 12 · `base` 13 · `md` 14 · `lg` 16 · `x
 
 Text that names something takes a type role (`index.css`): `type-title` (dialog/page titles), `type-heading` (section headings), `type-subheading` (group labels), `type-label` (key columns, field labels), `type-body`, `type-prose` (a conversation's words) and `type-prose-heading` (a heading inside them), `type-caption`. Each fixes size, weight and ink, so don't hand-assemble `text-sm font-medium text-ink-2` or add a colour beside one. A figure (a number read as a value) isn't a name: it takes a named figure style from `ui/components/LevelText` (`LEVEL_FIGURE` for a level, `LEAD_FIGURE` for a popover's lead number).
 
-Rendered Markdown (`ui/blocks/Markdown`) has one vertical rhythm, `markdown-flow` in `index.css`, in `em` so it goes by the text's size; its caller gives the type (`type-body`, or `type-prose` with `size="prose"`) and no spacing.
+Rendered Markdown (`ui/blocks/Markdown`) has one vertical rhythm, `markdown-flow` in `index.css`, in `em` so it goes by the text's size; its caller gives the type (`type-body`, or `type-prose` with `size="prose"`) and no spacing. A `mermaid` block is drawn (`ui/blocks/Diagram`) in the ink and surface roles, as a picture; one that would be read at under 70% of its size stays text, with the width it needs.
 
 A conversation has one measure, `conversation-column` in `index.css`: its rows and all that stands under them (the message box, a panel, the working line, the subagents) take it from there, so no part is wider than the text. The messages' times hang in its margin (`conversation-time`), or stand over the message in a pane too narrow for one.
 

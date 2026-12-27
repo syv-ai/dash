@@ -11,6 +11,7 @@ export { useKeptFocus } from './useKeptFocus';
 export { useLatest } from './useLatest';
 export { type RovingRow, useRovingList } from './useRovingList';
 export { useMeasure, useOnResize } from './useMeasure';
+export { usePageTheme } from './usePageTheme';
 export { usePresence } from './usePresence';
 export { type Reveal, useReveal } from './useReveal';
 export { scrollIntoSight } from './scrollIntoSight';

@@ -1,4 +1,4 @@
-import { hslChannelsToHex } from '@renderer/lib';
+import { roleColor } from '@renderer/lib';
 import type { ITheme as XtermTheme } from '@xterm/xterm';
 
 // Bump the version suffix whenever defineMonacoThemeFromTerminal's output
@@ -6,14 +6,6 @@ import type { ITheme as XtermTheme } from '@xterm/xterm';
 // new name.
 const MONACO_THEME_DARK = 'dash-terminal-dark-v11';
 const MONACO_THEME_LIGHT = 'dash-terminal-light-v11';
-
-/** A role token (`--ink-3`, `--select`, …) as Monaco wants a colour, from the
- *  theme now on the page; `fallback` when it can't be read. */
-export function roleColor(token: string, fallback: string, alpha = 1): string {
-  if (typeof document === 'undefined') return fallback;
-  const value = getComputedStyle(document.documentElement).getPropertyValue(token);
-  return hslChannelsToHex(value, alpha) ?? fallback;
-}
 
 /** Define a Monaco theme that mirrors the terminal palette the user picked. */
 export function defineMonacoThemeFromTerminal(
