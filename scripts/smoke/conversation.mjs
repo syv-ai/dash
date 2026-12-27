@@ -262,7 +262,7 @@ const overhang = () => {
   const text = document
     .querySelector('[aria-label=Conversation] [data-row=claude] .type-prose')
     .getBoundingClientRect();
-  const time = document.querySelector('[aria-label=Conversation] [data-row=claude] time');
+  const time = document.querySelector('[aria-label=Conversation] .conversation-time');
   const withTimes = Math.max(text.right, time.getBoundingClientRect().right);
   const parts = {
     box: 'textarea[aria-label="Message to Claude"]',
