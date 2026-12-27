@@ -310,18 +310,19 @@ async function wheel({ send, inPage }, deltaY) {
 /** Turned up, the conversation lets go of its end; turned down at the end it keeps hold; and the button goes back there. */
 async function endChecks(ctx, write) {
   const { inPage, within, check } = ctx;
-  /** Within 2 px of the end, for good: it follows a frame or two after what is added. */
-  const isAtEnd = async () => {
+  /** How far from the end it comes to rest: a new row takes a moment to get its room, and the scroller to follow. */
+  const restsFromEnd = async () => {
     await inPage(() => new Promise((resolve) => setTimeout(resolve, 300)));
-    return (await inPage(boxState)).fromEnd < 2;
+    return (await inPage(boxState)).fromEnd;
   };
+  const isAtEnd = async () => (await restsFromEnd()) < 2;
   await wheel(ctx, 60);
   await write('One more.');
   check(await isAtEnd(), 'turned down at its end, it still follows');
   await wheel(ctx, -200);
   const { fromEnd } = await inPage(boxState);
   await write('And another.');
-  const after = (await inPage(boxState)).fromEnd;
+  const after = await restsFromEnd();
   check(fromEnd > 50 && after > fromEnd, `turned up, it stays there (${fromEnd}, then ${after})`);
   await inPage(() => document.querySelector('[aria-label="Jump to the end"]').click());
   check(await isAtEnd(), 'the button goes back to the end');
