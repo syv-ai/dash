@@ -556,6 +556,8 @@ describe('IPC channel set', () => {
           "telemetry:getStatus",
           "telemetry:setEnabled",
           "tokenStats:getGlobal",
+          "usage:readDrivers",
+          "usage:readHistory",
           "watch:hold",
           "watch:release",
           "wizard:completed",

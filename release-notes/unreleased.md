@@ -43,3 +43,5 @@ Lengths count the text as shown, without inline code's backticks. `releaseNotes.
 - **Conversation:** Skills, plugins and other lists are rows to press, with no key hints and no field for keys.
 - **Conversation:** A tool call that failed turns its icon red, with no alert mark beside it.
 - **Conversation:** A form an MCP server asks you to fill in is worked with the mouse too, each field a row to press.
+- **Usage:** Settings → Usage shows a year of activity, streaks, all-time totals and what drives your usage.
+- **Conversation:** `/usage`, `/cost` and `/stats` open Dash's Usage page in Settings.

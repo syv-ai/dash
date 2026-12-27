@@ -72,6 +72,7 @@ export { JobsWatcher, JOB_STATE_FILE } from './jobsWatcher';
 export { jobScratchDir } from './scratchpad';
 export { scratchpadWatcher } from './ScratchpadWatcher';
 export { listAgents, listSessionNames, listSlashCommands } from './slashCommands';
+export { usagePeriods } from './usageReport';
 export { tokenStatsService } from './TokenStatsService';
 
 /** Stop the hook server, the watches and the token-stats recomputes (quit). */

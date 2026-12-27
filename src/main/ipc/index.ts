@@ -24,6 +24,7 @@ import { registerDiffCommentsIpc } from './diffCommentsIpc';
 import { registerPrIpc } from './prIpc';
 import { registerPrReviewIpc } from './prReviewIpc';
 import { registerTokenStatsIpc } from './tokenStatsIpc';
+import { registerUsageIpc } from './usageIpc';
 import { portsWatch, registerPortsIpc } from './portsIpc';
 import { drawerTabsWatch, registerDrawerTabsIpc } from './drawerTabsIpc';
 import { registerWorkspaceConfigIpc } from './workspaceConfigIpc';
@@ -72,6 +73,7 @@ export function registerAllIpc(ports: {
   registerPrIpc();
   registerPrReviewIpc();
   registerTokenStatsIpc();
+  registerUsageIpc();
   registerPortsIpc(ports.links);
   registerDrawerTabsIpc();
   registerWorkspaceConfigIpc();

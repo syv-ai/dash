@@ -6,6 +6,7 @@ import { create } from 'zustand';
 import type { Dock, PanelAction } from '@shared/dock';
 import { edited, joined, typedMessage, type Message, type Stretch } from '@shared/message';
 import { confirm, openLink, request, toast, track } from '@renderer/platform';
+import { openOwnPage } from './ownPages';
 import type { OptionItem } from './panelBody';
 import { mentionOf, withFiles, type AttachedFile } from './attachments';
 
@@ -188,6 +189,7 @@ export async function sendDraft(taskId: string): Promise<void> {
   const written = messageOf(taskId);
   const files = attachedTo(taskId);
   if (!written.text.trim() && !files.length) return;
+  if (!files.length && openOwnPage(written.text)) return setMessage(taskId, typedMessage(''));
   const message = withFiles(written, files);
   setMessage(taskId, typedMessage(''));
   setAttached(taskId, []);

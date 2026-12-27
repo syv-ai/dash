@@ -1,9 +1,10 @@
 import { exitCodeDrift } from '@main/claudeContract/cliSchemas';
 import { claudeVersionFor } from '@main/claudeContract/claudeVersions';
 import { reportFindings } from '@main/claudeContract/driftReporter';
-import { execCli, type CliExecError } from '@main/utils/cliExec';
+import type { CliExecError } from '@main/utils/cliExec';
 import { findClaudePath } from './claudeCli';
 import { CLI_PROBE_TIMEOUT_MS } from './cliDetection';
+import { execClaude } from './execClaude';
 
 /**
  * What `claude auth status` prints in `cwd` under `env`; null when it couldn't
@@ -14,15 +15,13 @@ export async function runAuthStatus(
   cwd: string,
   env: Record<string, string | undefined>,
 ): Promise<string | null> {
-  const claudePath = await findClaudePath();
-  if (!claudePath) return null;
-  const isWin = process.platform === 'win32';
+  if (!(await findClaudePath())) return null;
   try {
-    const { stdout } = await execCli(
-      isWin ? 'cmd.exe' : claudePath,
-      isWin ? ['/c', claudePath, 'auth', 'status'] : ['auth', 'status'],
-      { cwd, env, timeout: CLI_PROBE_TIMEOUT_MS },
-    );
+    const { stdout } = await execClaude(['auth', 'status'], {
+      cwd,
+      env,
+      timeout: CLI_PROBE_TIMEOUT_MS,
+    });
     return stdout;
   } catch (err) {
     const failed = err as CliExecError & { code?: unknown };

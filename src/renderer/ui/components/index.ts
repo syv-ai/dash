@@ -37,6 +37,7 @@ export { Tab, useTabActive } from './Tab';
 export type { TabProps } from './Tab';
 export { TabIndicator } from './TabIndicator';
 export { useSlideIn } from './tabMotion';
+export { ActivityCalendar } from './ActivityCalendar';
 export { TimelineChart } from './TimelineChart';
 export { TruncatedText } from './TruncatedText';
 export type { TimelinePoint } from './TimelineChart';

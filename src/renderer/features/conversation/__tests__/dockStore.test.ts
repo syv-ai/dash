@@ -8,6 +8,10 @@ const h = vi.hoisted(() => ({
   confirm: vi.fn(() => Promise.resolve(true)),
   failure: vi.fn(),
   openLink: vi.fn(() => Promise.resolve()),
+  openSettings: vi.fn(),
+}));
+vi.mock('@renderer/state/ui', () => ({
+  useUi: { getState: () => ({ openSettings: h.openSettings }) },
 }));
 vi.mock('@renderer/platform', () => ({
   request: h.request,
@@ -49,6 +53,18 @@ beforeEach(() => {
     attached: {},
     recalls: {},
   });
+});
+
+it("a command Dash has a page for opens that, not Claude Code's screen", async () => {
+  setDraft('t1', '/usage ');
+  await sendDraft('t1');
+  expect(h.openSettings).toHaveBeenCalledExactlyOnceWith('usage');
+  expect(draftOf('t1')).toBe('');
+  expect(h.request).not.toHaveBeenCalled();
+
+  setDraft('t1', '/usage-credits');
+  await sendDraft('t1');
+  expect(h.request).toHaveBeenCalledOnce();
 });
 
 describe('a quote', () => {

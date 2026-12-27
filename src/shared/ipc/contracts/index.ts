@@ -32,6 +32,7 @@ import { systemHealthContract } from './systemHealth';
 import { taskContract } from './task';
 import { telemetryContract } from './telemetry';
 import { tokenStatsContract } from './tokenStats';
+import { usageContract } from './usage';
 import { watchContract } from './watch';
 import { wizardContract } from './wizard';
 import { workspaceConfigContract } from './workspaceConfig';
@@ -74,6 +75,7 @@ export const contract = {
   ...taskContract,
   ...telemetryContract,
   ...tokenStatsContract,
+  ...usageContract,
   ...watchContract,
   ...wizardContract,
   ...workspaceConfigContract,
@@ -123,6 +125,7 @@ export {
   taskContract,
   telemetryContract,
   tokenStatsContract,
+  usageContract,
   watchContract,
   wizardContract,
   workspaceConfigContract,
