@@ -104,7 +104,10 @@ describe('transcriptEntry', () => {
     ).toMatchObject([{ text: whole('look:\nrow 1\nrow 2') }]);
     expect(user('<bash-input>ls</bash-input>')).toMatchObject([{ text: whole('! ls') }]);
     expect(user('<bash-stdout>a.js</bash-stdout><bash-stderr></bash-stderr>')).toEqual([
-      { kind: 'output', text: whole('a.js') },
+      { kind: 'output', of: 'shell', text: whole('a.js') },
+    ]);
+    expect(user('<local-command-stdout>Turned on plan mode</local-command-stdout>')).toEqual([
+      { kind: 'output', of: 'command', text: whole('Turned on plan mode') },
     ]);
     for (const nothing of ['(no content)', 'Artifacts panel closed', 'Status dialog dismissed']) {
       expect(user(`<local-command-stdout>${nothing}</local-command-stdout>`)).toEqual([]);
@@ -113,6 +116,8 @@ describe('transcriptEntry', () => {
 
   it("shows another session's message, and nothing Claude Code tells Claude on its own", () => {
     expect(user('Caveat: …', { isMeta: true })).toEqual([]);
+    const report = '## Context Usage\n\n**Tokens:** 44.3k / 400k (11%)';
+    expect(user(report, { isMeta: true })).toEqual([{ kind: 'context', text: whole(report) }]);
     const origin = { kind: 'peer', name: 'lead', body: 'Rebase first' };
     expect(user('<message>Rebase first</message>', { isMeta: true, origin })).toEqual([
       { kind: 'notice', text: 'Message from lead', detail: whole('Rebase first') },

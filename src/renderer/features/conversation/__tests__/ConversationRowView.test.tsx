@@ -11,6 +11,7 @@ vi.mock('@renderer/platform', async (original) => ({
   ...(await original<object>()),
   writeClipboard: h.write,
   ipc: () => ({ getHomeDir: () => '/Users/me' }),
+  request: () => Promise.resolve({ found: 'nothing' }),
 }));
 
 const { ConversationRowView } = await import('../ConversationRowView');
@@ -123,5 +124,75 @@ describe('word that Remote Control is on', () => {
     useRuntime.setState({ remoteControlStates: { t1: { url: link } } });
     show(notice('https://claude.ai/code/session_before'));
     expect(code()).toBeNull();
+  });
+});
+
+describe('what a command answered', () => {
+  const answer = (text: string) =>
+    show({ id: '1:0', at: null, kind: 'output', of: 'command', text: whole(text) });
+
+  it('reads as text, but for what lines up only in the terminal', () => {
+    const { container } = answer('Available styles:\n- default\n- Concise');
+    expect(screen.getAllByRole('listitem').map((item) => item.textContent)).toEqual([
+      'default',
+      'Concise',
+    ]);
+    expect(container.querySelector('pre')).toBeNull();
+    answer('Usage: /style <style>, or `/style <name>`');
+    expect(screen.getByText(/^Usage/).textContent).toBe('Usage: /style <style>, or /style <name>');
+    const tree = '├ one\n└ two';
+    expect(answer(tree).container.querySelector('pre')?.textContent).toBe(tree);
+  });
+});
+
+describe('what fills the context', () => {
+  const context = (text: string) =>
+    show({ id: '1:0', at: null, kind: 'context', text: whole(text) });
+  const REPORT = `## Context Usage
+
+**Model:** claude-haiku-5-5
+**Tokens:** 40k / 400k (10%)
+
+### Estimated usage by category
+
+| Category | Tokens | Percentage |
+|----------|--------|------------|
+| System prompt | 6k | 1.5% |
+| MCP tools (deferred) | 36.5k | 9.1% |
+| Memory files | 34k | 8.5% |
+| Free space | 327k | 81.7% |
+| Autocompact buffer | 33k | 8.3% |
+
+### Other MCP tools, by server
+
+| Server | Tools | Tokens if all were loaded |
+|--------|-------|---------------------------|
+| github | 35 | 20.8k |
+
+### Memory Files
+
+| Type | Path | Tokens |
+|------|------|--------|
+| Project | /repo/CLAUDE.md | 34k |
+`;
+
+  it('is a line for each part, the largest first, which opens to what is in it', () => {
+    context(REPORT);
+    expect(screen.getByRole('meter', { name: '40k of 400k tokens in the context' })).toBeTruthy();
+    expect(screen.getByText('327k free · 33k kept for auto-compact')).toBeTruthy();
+    const text = screen.getByRole('region', { name: 'Context' }).textContent!;
+    expect(text.indexOf('Memory files')).toBeLessThan(text.indexOf('System prompt'));
+    fireEvent.click(screen.getByRole('button', { name: /^Memory files/ }));
+    expect(screen.getByText('CLAUDE.md')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /^MCP tools/ }));
+    expect(screen.getAllByRole('listitem').map((item) => item.textContent)).toEqual([
+      'CLAUDE.mdProject34k',
+      'github35 tools20.8k',
+    ]);
+  });
+
+  it('shows as it was written where Claude Code tells it another way', () => {
+    context('## Context Usage\n\nAlmost full.');
+    expect(screen.getByText('Almost full.')).toBeTruthy();
   });
 });

@@ -168,3 +168,15 @@ describe('toRows', () => {
     expect(rows.map(says)).toEqual(['first', 'instead']);
   });
 });
+
+describe('what `/context` says', () => {
+  const printed = entry('2', '1', { kind: 'output', of: 'command', text: whole('drawn') });
+  const kinds = (...entries: ConversationEntry[]) =>
+    toRows([entry('1', null, you('/context')), printed, ...entries], false).map(({ kind }) => kind);
+
+  it('shows once, in place of what the terminal drew', () => {
+    const report = entry('3', '2', { kind: 'context', text: whole('## Context Usage') });
+    expect(kinds(report)).toEqual(['you', 'context']);
+    expect(kinds(entry('3', '2', claude('Hi.')))).toEqual(['you', 'output', 'claude']);
+  });
+});

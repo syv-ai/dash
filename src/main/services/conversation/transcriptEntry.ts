@@ -195,10 +195,16 @@ function userBlocks(line: Line): ConversationBlock[] {
       ...taskWord(line.toolUseResult),
     ];
   }
+  if (line.isMeta && CONTEXT_REPORT.test(plain(content))) {
+    return [{ kind: 'context', text: cutText(plain(content).trim()) }];
+  }
   // What Claude Code tells Claude on its own; another agent's message is the exception.
   if (line.isMeta && line.origin?.kind !== 'peer') return [];
   return saidBlocks(content, line.origin);
 }
+
+/** How what `/context` tells Claude begins. */
+const CONTEXT_REPORT = /^\s*## Context Usage\n/;
 
 const outcomeOf = (isError: boolean, denial: string | undefined): CallOutcome =>
   denial === 'user-rejected' ? 'declined' : isError ? 'failed' : 'done';
@@ -304,10 +310,12 @@ function saidBlocks(
   const shell = tagged(text, 'bash-input');
   if (shell !== undefined) return you(`! ${shell}`);
   const printed = printedText(text);
-  if (printed !== null)
+  if (printed !== null) {
+    const of = text.startsWith('<bash') ? 'shell' : 'command';
     return printed && !SAYS_NOTHING.test(printed.trim())
-      ? [{ kind: 'output', text: cutText(printed) }]
+      ? [{ kind: 'output', of, text: cutText(printed) }]
       : [];
+  }
   const images =
     typeof content === 'string' ? 0 : content.filter(({ type }) => type === 'image').length;
   const said = withoutPasteTags(text);

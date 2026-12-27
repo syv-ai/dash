@@ -27,6 +27,7 @@ import {
 } from '@renderer/ui/primitives';
 import { CodeBlock, LineStats, Markdown } from '@renderer/ui/blocks';
 import { cn } from '@renderer/lib';
+import { ContextView } from './ContextView';
 import { FileLink } from './FileLink';
 import { MessageMenu } from './MessageMenu';
 import { MessageText } from './MessageText';
@@ -77,7 +78,9 @@ export const ConversationRowView = memo(
       case 'notice':
         return <Notice row={row} taskId={taskId} />;
       case 'output':
-        return <Printed text={row.text} />;
+        return row.of === 'command' ? <Told text={row.text} /> : <Printed text={row.text} />;
+      case 'context':
+        return <ContextView text={row.text} cwd={cwd} />;
     }
   },
   (a, b) =>
@@ -315,7 +318,35 @@ function Notice({ row: { text, detail }, taskId }: { row: RowOf<'notice'>; taskI
   );
 }
 
-/** Text as a tool or a command took or gave it. */
+/** What lines up only in the terminal's font: a drawing, a tree, columns. */
+const DRAWN = /[\u2500-\u259f\u26c0-\u26c3]|\S {3,}\S/;
+
+/** `text` for Markdown, its `<name>`s kept: a command means a placeholder by one, never HTML. */
+const withPlaceholders = (text: string) =>
+  text.replace(/`[^`]*`|<(?=[A-Za-z/!])/g, (found) => (found === '<' ? '\\<' : found));
+
+/** What one of Claude Code's own commands answered: a note, or text where it has more to say. */
+function Told({ text }: { text: CutText }) {
+  const words = text.text.trim();
+  if (DRAWN.test(words)) return <Printed text={text} />;
+  if (!words.includes('\n')) {
+    return (
+      <Marker>
+        <MarkerContent>
+          <Markdown text={withPlaceholders(words)} parts={LINKED} />
+        </MarkerContent>
+      </Marker>
+    );
+  }
+  return (
+    <div className="type-prose">
+      <Markdown text={withPlaceholders(words)} size="prose" parts={LINKED} />
+      <Cut text={text} />
+    </div>
+  );
+}
+
+/** Text as a tool or a shell command took or gave it. */
 function Printed({ text }: { text: CutText }) {
   return (
     <div>

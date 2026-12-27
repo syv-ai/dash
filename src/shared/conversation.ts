@@ -55,8 +55,10 @@ export type ConversationBlock =
   | { kind: 'task'; taskId: string; state: TaskState }
   /** Something that happened beside the talk; `detail` is what it holds in full. */
   | { kind: 'notice'; text: string; detail: CutText | null }
-  /** What a command the person ran printed. */
-  | { kind: 'output'; text: CutText };
+  /** What a command the person ran printed: words from one of Claude Code's own, anything from a shell's. */
+  | { kind: 'output'; of: 'command' | 'shell'; text: CutText }
+  /** What fills the context, as Markdown: `/context` writes it for Claude, beside what it prints. */
+  | { kind: 'context'; text: CutText };
 
 /** A tool call's arguments: the one that names it, and all of them as text. */
 export interface ToolInput {
@@ -169,13 +171,16 @@ export function toRows(
   for (const { blocks } of entries) {
     for (const block of blocks) if (block.kind === 'task') tasks.set(block.taskId, block.state);
   }
+  // The same told twice: what the terminal draws, then as Markdown.
+  const isRetold = (i: number) => !!shown[i + 1]?.blocks.some((b) => b.kind === 'context');
   const last = shown.filter(goesOn).at(-1);
   const isOver = ({ id, message }: ConversationEntry) =>
     last !== undefined && last.id !== id && (message === null || last.message !== message);
-  return shown.flatMap((entry) =>
+  return shown.flatMap((entry, at) =>
     entry.blocks.flatMap((block, i): ConversationRow[] => {
       const row = { id: `${entry.id}:${i}`, at: entry.at };
       if (block.kind === 'result' || block.kind === 'task') return [];
+      if (block.kind === 'output' && isRetold(at)) return [];
       if (block.kind !== 'tool') return [{ ...row, ...block }];
       const result = results.get(block.callId) ?? null;
       const task = result?.taskId ? (tasks.get(result.taskId) ?? 'running') : null;
