@@ -547,11 +547,15 @@
   }
 }
 /* A conversation's rows: Claude's words and yours set apart, a run of tool
-   calls held together, and each message of yours opening a turn, as the first
+   calls held together with more room around it, and each message of yours opening a turn, as the first
    row of a day does under the day's name. */
 @utility conversation-flow {
   & > * + * {
     margin-top: 20px;
+  }
+  & > * + [data-row='tool'],
+  & > [data-row='tool'] + * {
+    margin-top: 28px;
   }
   & > [data-row='tool'] + [data-row='tool'] {
     margin-top: 4px;

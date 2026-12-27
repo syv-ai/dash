@@ -38,3 +38,4 @@ Lengths count the text as shown, without inline code's backticks. `releaseNotes.
 - **Conversation:** In a dialog, Tab switches tabs and ↑ reaches the search and the tabs, which show their counts.
 - **Conversation:** An artifact's menu shows who can see it and when it changed, and opens it in the browser.
 - **Conversation:** A tool call that completed turns its icon green, with no check mark beside it.
+- **Conversation:** An open tool call closes from its foot too, and groups of tool calls have more room around them.

@@ -1,4 +1,6 @@
 import * as React from 'react';
+import { ChevronUp } from 'lucide-react';
+import { flushSync } from 'react-dom';
 import { cn } from '@renderer/lib';
 import { Button } from './button';
 import {
@@ -63,10 +65,21 @@ export function TraceDetail({ id, children }: { id?: string; children: React.Rea
   );
 }
 
+/** What `el` scrolls in. */
+function scrollerOf(el: Element): Element | null {
+  let at = el.parentElement;
+  while (at && !/auto|scroll/.test(getComputedStyle(at).overflowY)) at = at.parentElement;
+  return at;
+}
+
+const isTopIn = (scroller: Element, el: Element) =>
+  el.getBoundingClientRect().top >= scroller.getBoundingClientRect().top;
+
 /**
  * A step that opens, pressed anywhere on its line but a link in its
  * `description`. A link can't be in a button, so the title alone is the button,
- * named by all the line says.
+ * named by all the line says. What it holds may be long, so it closes from its
+ * foot as well.
  */
 export function TraceCollapsible({
   icon,
@@ -84,13 +97,30 @@ export function TraceCollapsible({
   children: React.ReactNode;
 }) {
   const id = React.useId();
+  const [open, setOpen] = React.useState(false);
+  const root = React.useRef<HTMLDivElement>(null);
+  const trigger = React.useRef<HTMLButtonElement>(null);
   const [titleId, descriptionId, detailId] = [`${id}title`, `${id}description`, `${id}detail`];
+  const closeFrom = (foot: HTMLElement) => {
+    // The foot is about to go, and the keyboard with it.
+    trigger.current?.focus({ preventScroll: true });
+    const scroller = scrollerOf(foot);
+    const line = root.current;
+    if (!scroller || !line || isTopIn(scroller, line)) return setOpen(false);
+    // Folding what is out of view calmly would run the scroller into its end, where a
+    // conversation then stays. So at once, its line where the foot was.
+    const at = foot.getBoundingClientRect().top;
+    flushSync(() => setOpen(false));
+    for (const animation of line.getAnimations({ subtree: true })) animation.finish();
+    scroller.scrollTop += line.getBoundingClientRect().top - at;
+  };
   return (
-    <Collapsible className="group/disclosure min-w-0">
+    <Collapsible ref={root} open={open} onOpenChange={setOpen} className="group/disclosure min-w-0">
       <div className={cn(line, 'stretch-host rounded-md')}>
         {icon && <TraceIcon>{icon}</TraceIcon>}
         <CollapsibleTrigger asChild>
           <Button
+            ref={trigger}
             variant="bare"
             stretched
             aria-labelledby={`${titleId} ${descriptionId} ${detailId}`}
@@ -108,6 +138,16 @@ export function TraceCollapsible({
       <CollapsibleContent lazy fades>
         <div className="mt-2 mb-1 ml-1.75 flex min-w-0 flex-col gap-2 border-l border-line pl-4">
           {children}
+          <Button
+            variant="ghost"
+            size="sm"
+            aria-describedby={titleId}
+            className="-ml-2.5 self-start"
+            onClick={(e) => closeFrom(e.currentTarget)}
+          >
+            <ChevronUp size={14} strokeWidth={1.8} />
+            Close
+          </Button>
         </div>
       </CollapsibleContent>
     </Collapsible>

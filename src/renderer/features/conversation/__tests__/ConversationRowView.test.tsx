@@ -77,6 +77,15 @@ describe('a shell command', () => {
     expect(h.write).toHaveBeenCalledWith('cd app && pnpm test');
   });
 
+  it('closes from its foot too, which gives the keyboard back to its line', () => {
+    show(bash('pnpm test'));
+    const line = screen.getByRole('button', { name: /Bash/ });
+    fireEvent.click(line);
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    expect(line.getAttribute('aria-expanded')).toBe('false');
+    expect(document.activeElement).toBe(line);
+  });
+
   it('says it runs only while Claude is in its turn', () => {
     const { unmount } = show(bash('sleep 9'), true);
     screen.getByRole('button', { name: 'Bash sleep 9 Running' });
