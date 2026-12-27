@@ -191,6 +191,53 @@ describe('a prompt for a permission', () => {
   });
 });
 
+describe("Claude's questions", () => {
+  const steps = () =>
+    screen
+      .queryAllByRole('listitem')
+      .map((step) => step.textContent + (step.getAttribute('aria-current') ?? ''));
+
+  it('are asked one at a time, with what is answered and what is to come', async () => {
+    show({
+      ...permission,
+      title: 'Questions: Colour (answered), Sizes, Name',
+      items: [quote('Which sizes?'), option('1', 'Small'), option('2', 'Large')],
+    });
+    await settle();
+    expect(screen.getByRole('heading').textContent).toBe('Which sizes?');
+    expect(steps()).toEqual(['Colour, answered', 'Sizesstep', 'Name, to come']);
+  });
+
+  it('show no steps where there is one, and only the question over the field for an answer', async () => {
+    const help = 'Enter text for option 3 (Other), or Escape for the list.';
+    show({
+      ...permission,
+      title: 'Questions: Colour',
+      input: { kind: 'text', value: '' },
+      items: [quote('Which colour?'), option('3', 'Other'), text(help)],
+    });
+    await settle();
+    expect(screen.getByRole('heading').textContent).toBe('Which colour?');
+    expect(steps()).toEqual([]);
+    expect(screen.queryByText(help)).toBeNull();
+  });
+
+  it('show the answers before they are sent', async () => {
+    show({
+      ...permission,
+      title: 'Questions: Colour (answered), Sizes (answered)',
+      input: { kind: 'confirm', typed: '' },
+      items: [text('Colour: teal'), text('Sizes: Small'), option('y', 'Submit answers')],
+    });
+    await settle();
+    expect(screen.getByRole('heading').textContent).toBe('Send these answers?');
+    expect(screen.getAllByRole('term').map((name) => name.textContent)).toEqual([
+      'Colour',
+      'Sizes',
+    ]);
+  });
+});
+
 describe('a prompt with options', () => {
   it('shows what it is about, and sends the option with its note', async () => {
     show(permission);

@@ -17,6 +17,8 @@ import { PanelTabs } from './PanelTabs';
 import { PanelCaption, PanelText } from './PanelText';
 import { permissionOf } from './permission';
 import { PermissionAsked } from './PermissionAsked';
+import { questionsOf } from './questions';
+import { QuestionSteps } from './QuestionSteps';
 import { SettingOptions } from './SettingOptions';
 
 const OUTCOMES: Readonly<Record<AnswerOutcome, string>> = {
@@ -58,6 +60,7 @@ export function PanelView({
   const saysItself = isKeyed(panel) || part !== null;
   const showsOutcome = outcome && !acting && (!saysItself || outcome === 'nothing');
   const permission = permissionOf(panel);
+  const questions = questionsOf(panel);
   const Icon = permission?.icon;
   const hasTabs = panel.tabs.length > 1 && part === null;
   /** The tab on its way, shown at once: the arrows go on from it. */
@@ -87,14 +90,15 @@ export function PanelView({
       onKeyDown={onKeyDown}
       className="scrollbar-thin-hover relative mb-4 flex min-h-0 flex-col gap-3 overflow-y-auto rounded-xl border border-line bg-raised px-4 py-3"
     >
+      {questions && questions.steps.length > 1 && <QuestionSteps steps={questions.steps} />}
       <header className="flex items-center gap-2">
         {Icon ? (
           <Icon size={14} strokeWidth={1.8} aria-hidden className="shrink-0 text-state-needs" />
         ) : (
           !isReading(panel) && <StatusDot state="needs" />
         )}
-        <h3 className="type-heading min-w-0 flex-1 wrap-anywhere">
-          {permission?.question ?? part ?? panel.title}
+        <h3 className="type-heading min-w-0 flex-1 whitespace-pre-line wrap-anywhere">
+          {permission?.question ?? questions?.question ?? part ?? panel.title}
         </h3>
         {panel.over && <span className="type-caption shrink-0">{panel.over.title}</span>}
         {panel.from && <span className="type-caption shrink-0">from {panel.from}</span>}
@@ -125,7 +129,7 @@ export function PanelView({
           {permission && panel.input.kind !== 'text' ? (
             <PermissionAsked taskId={taskId} permission={permission} />
           ) : (
-            <PanelText taskId={taskId} items={textAbove(panel)} />
+            <PanelText taskId={taskId} items={questions?.items ?? textAbove(panel)} />
           )}
           <Answers {...props} />
         </>
@@ -251,7 +255,8 @@ function SeveralOptions({ panel, disabled, act, outcome }: PanelProps) {
       <PanelFooter>
         <LeaveButton panel={panel} outcome={outcome} disabled={disabled} act={act} />
         <Button size="sm" disabled={disabled || !picked.length} onClick={submit}>
-          Submit
+          {/* The next question, or a look at the answers before they go. */}
+          {questionsOf(panel) ? 'Next' : 'Submit'}
         </Button>
       </PanelFooter>
     </KeyArea>
