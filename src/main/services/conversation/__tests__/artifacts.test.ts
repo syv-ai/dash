@@ -2,7 +2,6 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import type { DetachedArtifacts } from '@main/db';
 import type { StoredTask } from '@shared/types';
 
 const transcript = vi.hoisted(() => ({ file: '' }));
@@ -13,14 +12,14 @@ vi.mock('@main/services/claude', () => ({
 
 const sessions = vi.hoisted(() => ({
   paths: [] as (string | null)[],
-  detached: {} as DetachedArtifacts,
+  detached: {} as Record<string, unknown>,
 }));
 vi.mock('@main/services/telemetry', () => ({ telemetryService: { capture: () => {} } }));
 vi.mock('@main/db', () => ({
   databaseService: {
     getTaskSessions: () => sessions.paths.map((transcriptPath) => ({ transcriptPath })),
     getDetachedArtifacts: () => sessions.detached,
-    setDetachedArtifacts: (_id: string, detached: DetachedArtifacts) => {
+    setDetachedArtifacts: (_id: string, detached: Record<string, unknown>) => {
       sessions.detached = detached;
     },
   },

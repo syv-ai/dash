@@ -1,7 +1,6 @@
 export { FolderOccupiedError } from './FolderOccupiedError';
 export {
   databaseService,
-  type DetachedArtifacts,
   type SessionTokenRead,
   type TaskRemoteControl,
   type TaskSession,

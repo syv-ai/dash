@@ -105,9 +105,7 @@ const levelRow = (scope: LevelScope) =>
   and(eq(levelValues.scope, scope.scope), eq(levelValues.scopeId, scopeId(scope)));
 
 /** How often a session had named each artifact when the person detached it, by address: named once more, it is back. */
-export type DetachedArtifacts = Readonly<
-  Record<string, { sessionId: string | null; mentions: number }>
->;
+type DetachedArtifacts = Readonly<Record<string, { sessionId: string | null; mentions: number }>>;
 
 /** A `sidebar_tabs` column's choices; none for null or JSON that doesn't parse. */
 function tabChoicesOf(json: string | null): TabChoices {
