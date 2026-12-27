@@ -19,6 +19,7 @@ import { PanelCaption, PanelText } from './PanelText';
 import { headOf } from './permission';
 import { PermissionAsked } from './PermissionAsked';
 import { QuestionSteps } from './QuestionSteps';
+import { ScriptShown } from './ScriptShown';
 import { SettingOptions } from './SettingOptions';
 
 const OUTCOMES: Readonly<Record<AnswerOutcome, string>> = {
@@ -185,7 +186,11 @@ function Reading({ taskId, panel, disabled, act }: PanelProps) {
   };
   return (
     <>
-      <PanelText taskId={taskId} items={panel.items} ref={text} />
+      {panel.script ? (
+        <ScriptShown script={panel.script} ref={text} />
+      ) : (
+        <PanelText taskId={taskId} items={panel.items} ref={text} />
+      )}
       <div className="flex shrink-0 items-end gap-2" onKeyDown={onKeyDown}>
         <HintButtons hints={hints} disabled={disabled} press={press} />
         <Button {...TAKES_KEYS} variant="ghost" size="sm" className="ml-auto" onClick={close}>

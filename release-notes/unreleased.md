@@ -54,4 +54,6 @@ Lengths count the text as shown, without inline code's backticks. `releaseNotes.
 - **Conversation:** Before its first message, a task that begins as a copy says whose conversation it starts with.
 - **Conversation:** Claude's questions show what you answered, and a plan unfolds as it was approved.
 - **Conversation:** In a low or narrow window, what Claude asks takes more room and its plan or change stays readable.
-- **Conversation:** `/tasks`, `/model` and other lists that open while Claude works can be answered; before, the session then took no more messages.
+- **Conversation:** `/tasks`, `/model` and other lists that open while Claude works show, and no longer block it.
+- **Conversation:** Scripts that run in the background show under the message box; press one to read or stop it.
+- **Conversation:** Artifacts Claude made, or you attached, show under the message box by their title.

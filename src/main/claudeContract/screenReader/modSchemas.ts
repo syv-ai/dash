@@ -4,6 +4,7 @@ import type { LivePost } from '@shared/conversation/live';
 /** What Dash's mod posts from a session (`claude-mod/hooks/register.mjs`); a subagent's fields are Claude Code's own. */
 
 const NAME_LIMIT = 300;
+const COMMAND_LIMIT = 2000;
 const shortText = z.string().transform((text) => text.slice(0, NAME_LIMIT));
 
 export const livePostSchema = z.object({
@@ -47,4 +48,15 @@ export const livePostSchema = z.object({
       tokens: z.number().nonnegative(),
     }),
   ),
+  scripts: z
+    .array(
+      z.object({
+        id: z.string(),
+        description: shortText,
+        command: z.string().transform((text) => text.slice(0, COMMAND_LIMIT)),
+        startedAt: z.number().nullable(),
+      }),
+    )
+    // A session started by an older Dash has a mod that doesn't say.
+    .default([]),
 }) satisfies z.ZodType<LivePost>;

@@ -32,7 +32,7 @@ const block = (from: number, text: string): LiveBlockUpdate => ({
   ...{ id: 1, kind: 'text', name: null, callId: null, row: null },
   ...{ from, text },
 });
-const update = (...blocks: LiveBlockUpdate[]): LiveUpdate => ({ blocks, agents: [] });
+const update = (...blocks: LiveBlockUpdate[]): LiveUpdate => ({ blocks, agents: [], scripts: [] });
 const post = (...blocks: LiveBlockUpdate[]): LivePost => ({ ...update(...blocks), recorded: 1 });
 
 const RUNNING = { home: 'work', id: 'job-1', pid: 7 };

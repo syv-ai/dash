@@ -18,7 +18,7 @@ import { ConversationRows } from './ConversationRows';
 import { FolderContext } from './FileLink';
 import { NothingYet } from './NothingYet';
 import { liveOf, useLive } from './liveStore';
-import { SubagentStrip } from './SubagentStrip';
+import { SessionStrip } from './SessionStrip';
 
 /** Before the session has written its transcript. */
 const NONE: readonly ConversationEntry[] = [];
@@ -124,7 +124,7 @@ export function ConversationPane({ taskId, cwd }: { taskId: string; cwd: string 
       <div ref={dock} className="scrollbar-thin-beside shrink-0">
         <div className="conversation-column">
           <Dock taskId={taskId} cwd={cwd} />
-          <SubagentStrip taskId={taskId} />
+          <SessionStrip taskId={taskId} />
         </div>
       </div>
     </div>

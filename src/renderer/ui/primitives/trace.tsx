@@ -65,6 +65,44 @@ export function TraceDetail({ id, children }: { id?: string; children: React.Rea
   );
 }
 
+/** A step to press anywhere on its line, named by all the line says. */
+export function TraceAction({
+  icon,
+  title,
+  isRunning,
+  description,
+  detail,
+  onPress,
+}: {
+  icon: React.ReactNode;
+  title: React.ReactNode;
+  isRunning?: boolean;
+  description?: React.ReactNode;
+  detail?: React.ReactNode;
+  onPress: () => void;
+}) {
+  const id = React.useId();
+  const [titleId, descriptionId, detailId] = [`${id}title`, `${id}description`, `${id}detail`];
+  return (
+    <div className={cn(line, 'stretch-host rounded-md')}>
+      <TraceIcon>{icon}</TraceIcon>
+      <Button
+        variant="bare"
+        stretched
+        aria-labelledby={`${titleId} ${descriptionId} ${detailId}`}
+        className={cn('text-left', description ? 'shrink-0' : 'min-w-0')}
+        onClick={onPress}
+      >
+        <TraceTitle id={titleId} isRunning={isRunning}>
+          {title}
+        </TraceTitle>
+      </Button>
+      <TraceDescription id={descriptionId}>{description}</TraceDescription>
+      <TraceDetail id={detailId}>{detail}</TraceDetail>
+    </div>
+  );
+}
+
 /** What `el` scrolls in. */
 function scrollerOf(el: Element): Element | null {
   let at = el.parentElement;

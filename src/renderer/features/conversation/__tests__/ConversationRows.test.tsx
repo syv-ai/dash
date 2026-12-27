@@ -1,13 +1,13 @@
 // @vitest-environment happy-dom
-import { act, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { toRows, type ConversationEntry } from '@shared/conversation/transcript';
-import type { LiveAgent, LiveBlockUpdate } from '@shared/conversation/live';
+import type { LiveAgent, LiveScript, LiveBlockUpdate } from '@shared/conversation/live';
 import { withChannels } from '@renderer/platform/__tests__/helpers/electronApiMock';
 import { MessageScroller } from '@renderer/ui/primitives';
 import { ConversationRows } from '../ConversationRows';
 import { dropLive, takeLive } from '../liveStore';
-import { SubagentStrip } from '../SubagentStrip';
+import { SessionStrip } from '../SessionStrip';
 
 const block = (part: Partial<LiveBlockUpdate>): LiveBlockUpdate => ({
   ...{ id: 1, kind: 'text', name: null, callId: null, row: null, from: 0, text: '' },
@@ -16,8 +16,8 @@ const block = (part: Partial<LiveBlockUpdate>): LiveBlockUpdate => ({
 const entry = (id: string): ConversationEntry => ({
   ...{ id, parent: null, message: null, at: null, copiedFrom: null, blocks: [] },
 });
-const take = (blocks: LiveBlockUpdate[], agents: LiveAgent[] = []) =>
-  act(() => takeLive('t1', { blocks, agents }));
+const take = (blocks: LiveBlockUpdate[], agents: LiveAgent[] = [], scripts: LiveScript[] = []) =>
+  act(() => takeLive('t1', { blocks, agents, scripts }));
 
 beforeEach(() => {
   Object.assign(window, { electronAPI: withChannels({ getHomeDir: () => '/home/me' }) });
@@ -152,7 +152,7 @@ it('takes no call to run in a session that is gone', () => {
 
 it('lists the subagents that run with their state, time and tokens', () => {
   vi.spyOn(Date, 'now').mockReturnValue(65_000);
-  render(<SubagentStrip taskId="t1" />);
+  render(<SessionStrip taskId="t1" />);
   const agent = { name: null, type: 'Explore', description: 'Look around', startedAt: 5000 };
   take(
     [],
@@ -166,5 +166,37 @@ it('lists the subagents that run with their state, time and tokens', () => {
   expect(second!.textContent).toBe('scoutLook aroundWaiting for its own subagents · 1m 0s');
   take([]);
   expect(screen.queryAllByRole('listitem')).toEqual([]);
+  vi.restoreAllMocks();
+});
+
+it('lists the scripts that run and the artifacts, and opens the output of the one pressed', async () => {
+  vi.spyOn(Date, 'now').mockReturnValue(65_000);
+  const showScript = vi.fn(async () => ({ success: true, data: undefined }));
+  const made = [
+    { url: 'https://claude.ai/artifact/1', title: 'A map' },
+    { url: 'https://claude.ai/artifact/2', title: 'A deck' },
+  ];
+  Object.assign(window, {
+    electronAPI: withChannels({
+      'conversation:artifacts': async () => ({ success: true, data: made }),
+      'conversation:showScript': showScript,
+    }),
+  });
+  render(<SessionStrip taskId="t1" />);
+  expect((await screen.findByRole('link', { name: 'A map' })).getAttribute('href')).toBe(
+    'https://claude.ai/artifact/1',
+  );
+  screen.getByRole('button', { name: '1 more artifact' });
+  take(
+    [],
+    [],
+    [
+      { id: 's1', description: 'Dev server', command: 'pnpm dev\n--host', startedAt: 5000 },
+      { id: 's2', description: '', command: 'tsc -w', startedAt: null },
+    ],
+  );
+  screen.getByRole('button', { name: 'tsc -w Running' });
+  fireEvent.click(screen.getByRole('button', { name: 'Dev server pnpm dev 1m 0s' }));
+  expect(showScript).toHaveBeenCalledWith({ taskId: 't1', command: 'pnpm dev\n--host' });
   vi.restoreAllMocks();
 });

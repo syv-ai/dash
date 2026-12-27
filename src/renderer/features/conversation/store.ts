@@ -5,6 +5,7 @@
  * before it.
  */
 import { caught } from '@shared/caught';
+import type { Artifact } from '@shared/conversation/artifact';
 import type { ConversationPage } from '@shared/conversation/transcript';
 import {
   createResource,
@@ -47,6 +48,14 @@ export const conversation: Resource<string, ConversationPage | null> = createRes
   keep: 4,
 });
 
+/** The artifacts of each task's conversation, which its first lines may name: main reads all of it for them. */
+export const artifacts: Resource<string, readonly Artifact[]> = createResource({
+  name: 'conversation.artifacts',
+  key: (taskId: string) => taskId,
+  fetch: (taskId: string) => request('conversation:artifacts', { taskId }),
+  keep: 4,
+});
+
 /** Read the stretch before what is held; a change that lands meanwhile only makes it start over. */
 export async function showEarlier(taskId: string): Promise<void> {
   try {
@@ -78,6 +87,7 @@ const conversationWatch = createWatch<string>({
     await request('watch:hold', { kind: 'conversation', taskId });
     // What was written before main was watching.
     conversation.invalidate(taskId);
+    artifacts.invalidate(taskId);
     return () => {
       dropLive(taskId);
       void ipc()

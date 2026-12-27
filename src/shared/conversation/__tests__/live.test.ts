@@ -4,35 +4,31 @@ import { NOTHING_LIVE, takeUpdate, wholeOf, type LiveBlockUpdate } from '../live
 
 const block = (id: number, from: number, text: string, row: string | null = null) =>
   ({ id, kind: 'text', name: null, callId: null, row, from, text }) satisfies LiveBlockUpdate;
+const update = (...blocks: LiveBlockUpdate[]) => ({ blocks, agents: [], scripts: [] });
 const texts = (live: ReturnType<typeof takeUpdate>) => live?.blocks.map(({ text }) => text);
 
 describe('takeUpdate', () => {
   it('adds each piece where it goes, and drops a block that is no longer sent', () => {
-    const one = takeUpdate(NOTHING_LIVE, { blocks: [block(1, 0, 'Hel')], agents: [] })!;
-    const two = takeUpdate(one, { blocks: [block(1, 3, 'lo'), block(2, 0, 'And')], agents: [] })!;
+    const one = takeUpdate(NOTHING_LIVE, update(block(1, 0, 'Hel')))!;
+    const two = takeUpdate(one, update(block(1, 3, 'lo'), block(2, 0, 'And')))!;
     expect(texts(two)).toEqual(['Hello', 'And']);
     // Sent twice, as after an answer that was lost.
-    expect(
-      texts(takeUpdate(two, { blocks: [block(1, 3, 'lo'), block(2, 3, '')], agents: [] })),
-    ).toEqual(['Hello', 'And']);
-    expect(texts(takeUpdate(two, { blocks: [block(2, 3, '')], agents: [] }))).toEqual(['And']);
+    expect(texts(takeUpdate(two, update(block(1, 3, 'lo'), block(2, 3, ''))))).toEqual([
+      'Hello',
+      'And',
+    ]);
+    expect(texts(takeUpdate(two, update(block(2, 3, ''))))).toEqual(['And']);
   });
 
   it('refuses an update that follows one it never had, and takes the whole after it', () => {
-    expect(takeUpdate(NOTHING_LIVE, { blocks: [block(1, 3, 'lo')], agents: [] })).toBeNull();
-    const held = takeUpdate(NOTHING_LIVE, { blocks: [block(1, 0, 'Hello')], agents: [] })!;
+    expect(takeUpdate(NOTHING_LIVE, update(block(1, 3, 'lo')))).toBeNull();
+    const held = takeUpdate(NOTHING_LIVE, update(block(1, 0, 'Hello')))!;
     expect(takeUpdate(NOTHING_LIVE, wholeOf(held))).toEqual(held);
   });
 
   it('keeps an unchanged block as it is, so only what changed is drawn again', () => {
-    const held = takeUpdate(NOTHING_LIVE, {
-      blocks: [block(1, 0, 'a', 'r1'), block(2, 0, 'b')],
-      agents: [],
-    })!;
-    const next = takeUpdate(held, {
-      blocks: [block(1, 1, '', 'r1'), block(2, 1, '', 'r2')],
-      agents: [],
-    });
+    const held = takeUpdate(NOTHING_LIVE, update(block(1, 0, 'a', 'r1'), block(2, 0, 'b')))!;
+    const next = takeUpdate(held, update(block(1, 1, '', 'r1'), block(2, 1, '', 'r2')));
     expect(next!.blocks[0]).toBe(held.blocks[0]);
     expect(next!.blocks[1]).toEqual({ ...held.blocks[1], row: 'r2' });
   });

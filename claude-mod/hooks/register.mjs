@@ -1,6 +1,6 @@
 // The mod Dash loads into a session it shows as a conversation. It posts what
-// Claude is writing, which subagents run and which commands the session has to
-// Dash (`/mod/live`), and takes nothing back but how often to post. The turn
+// Claude is writing, which subagents and scripts run and which commands the
+// session has to Dash (`/mod/live`), and takes nothing back but how often to post. The turn
 // never waits for it, and with Dash closed it posts nothing.
 //
 // `$` may only be written as `$.noun.call(...)`, so what other hooks need of it
@@ -17,6 +17,8 @@ const TEXT_LIMIT = 200_000;
 /** Of a call's arguments only what names it shows before the call is recorded. */
 const ARGUMENTS_LIMIT = 2_000;
 const AGENTS_LIMIT = 50;
+const SCRIPTS_LIMIT = 50;
+const COMMAND_LIMIT = 2000;
 /** Nothing says that the list changed: a server's prompts come once it has connected, which may also take commands away. */
 const COMMANDS_MS = 3000;
 const COMMANDS_LIMIT = 1000;
@@ -30,6 +32,8 @@ const RECORDED_KEPT = 8;
  */
 let blocks = [];
 let agents = [];
+/** The scripts that run in the background, a subagent's too, by their task's id. No call lists them. */
+const scripts = new Map();
 /** What the person can run here; null until it was read. */
 let commands = null;
 /** Whether the Dash that runs now has them. */
@@ -69,7 +73,13 @@ async function postChanges() {
     });
     const telling = isTold ? null : commands;
     const answer = await deliver(
-      JSON.stringify({ blocks: sending, agents, recorded, ...(telling && { commands: telling }) }),
+      JSON.stringify({
+        blocks: sending,
+        agents,
+        scripts: [...scripts.values()].slice(0, SCRIPTS_LIMIT),
+        recorded,
+        ...(telling && { commands: telling }),
+      }),
     );
     if (answer && telling && telling === commands) isTold = true;
     // A Dash that started since has none of it.
@@ -173,6 +183,54 @@ function heed(work, ...given) {
     blocks = [];
     noteRecorded();
   }
+}
+
+/** As `heed`, for the scripts: one not known here costs a line of theirs. */
+function heedScripts(work, ...given) {
+  try {
+    if (work(...given)) changed();
+  } catch {
+    // The next turn's end lists them all.
+  }
+}
+
+const scriptOf = ({ id, description, command }, startedAt) => ({
+  id,
+  description: (description ?? '').slice(0, DESCRIPTION_LIMIT),
+  command: (command ?? '').slice(0, COMMAND_LIMIT),
+  startedAt,
+});
+
+/** A call that left a script running, or stopped one. */
+function noteCall({ tool, description, command }, { result }, startedAt) {
+  if (tool === 'TaskStop') return scripts.delete(result?.task_id);
+  const id = tool === 'Monitor' ? result?.taskId : result?.backgroundTaskId;
+  if (!id) return false;
+  scripts.set(id, scriptOf({ id, description, command }, startedAt));
+  return true;
+}
+
+/** The word on a task that Claude Code queues for Claude. One with no status is of a task that goes on. */
+function noteQueued({ message }) {
+  const [text = ''] = message.content.map((block) => block.text);
+  if (!text.startsWith('<task-notification>')) return false;
+  // What follows is the task's own words, which may hold anything.
+  const [head] = text.split('<summary>');
+  if (!head.includes('<status>')) return false;
+  const ended = [...head.matchAll(/<task-id>([^<]*)<\/task-id>/g)].map(([, id]) => id);
+  return ended.filter((id) => scripts.delete(id)).length > 0;
+}
+
+/** All that runs as a turn ends, which sets right what was missed: a mod loaded again has forgotten them. */
+function noteAll({ background_tasks: tasks }) {
+  if (!tasks) return false;
+  const running = tasks.filter(({ type }) => type === 'shell' || type === 'monitor');
+  const ids = new Set(running.map(({ id }) => id));
+  const ended = [...scripts.keys()].filter((id) => !ids.has(id));
+  const missed = running.filter(({ id }) => !scripts.has(id));
+  for (const id of ended) scripts.delete(id);
+  for (const task of missed) scripts.set(task.id, scriptOf(task, null));
+  return ended.length + missed.length > 0;
 }
 
 const isRunning = ({ status }) => !['completed', 'failed', 'killed'].includes(status);
@@ -311,8 +369,21 @@ export const register = (on) => {
     return step.value;
   });
 
-  on('session.append', { door: ['response', 'notice', 'note'] }, ($, e, next) => {
-    if (e.agentId === undefined) heed(noteRow, e);
+  on('session.append', { door: ['response', 'notice', 'note', 'queue'] }, ($, e, next) => {
+    if (e.door === 'queue') heedScripts(noteQueued, e);
+    else if (e.agentId === undefined) heed(noteRow, e);
+    return next(e);
+  });
+
+  on('tool.call', { tool: ['Bash', 'PowerShell', 'Monitor', 'TaskStop'] }, async ($, e, next) => {
+    const startedAt = Date.now();
+    const answer = await next(e);
+    heedScripts(noteCall, e, answer, startedAt);
+    return answer;
+  });
+
+  on('classic.Stop', ($, e, next) => {
+    heedScripts(noteAll, e);
     return next(e);
   });
 

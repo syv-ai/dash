@@ -252,6 +252,69 @@ describe('subagents', () => {
   });
 });
 
+describe('scripts in the background', () => {
+  beforeEach(start);
+  const shown = () => dash.live.scripts.map(({ id, description }) => [id, description]);
+  const call = async (e: object, result: unknown) => {
+    const answer = { result };
+    await expect(hooks['tool.call']!(engine, e, async () => answer)).resolves.toBe(answer);
+    await settled();
+  };
+  const bash = { tool: 'Bash', description: 'Dev server', command: 'pnpm dev' };
+  const queue = async (words: string) => {
+    await append('queue', 'q1', { content: [{ type: 'text', text: words }] });
+    await settled();
+  };
+
+  it('are listed from when they started until the word that they ended', async () => {
+    const at = Date.now();
+    await call(bash, { stdout: '', backgroundTaskId: 's1' });
+    await call({ tool: 'Monitor', description: 'CI', command: 'gh run watch' }, { taskId: 'm1' });
+    await call(bash, { stdout: 'ran to its end' });
+    expect(dash.live.scripts[0]).toEqual({
+      id: 's1',
+      description: 'Dev server',
+      command: 'pnpm dev',
+      startedAt: at,
+    });
+    expect(shown()).toEqual([
+      ['s1', 'Dev server'],
+      ['m1', 'CI'],
+    ]);
+    await queue('<task-notification>\n<task-id>m1</task-id>\n<summary>a line of it</summary>');
+    await queue('about <task-id>s1</task-id><status>completed</status>');
+    expect(shown()).toHaveLength(2);
+    await queue(
+      '<task-notification>\n<task-id>s1</task-id>\n<status>killed</status>\n<summary>x</summary>',
+    );
+    expect(shown()).toEqual([['m1', 'CI']]);
+    await call({ tool: 'TaskStop', task_id: 'm1' }, { task_id: 'm1', task_type: 'monitor' });
+    expect(shown()).toEqual([]);
+  });
+
+  it('are set right as a turn ends, with no start for one first heard of there', async () => {
+    await call(bash, { backgroundTaskId: 's1' });
+    const running = (...tasks: object[]) => emit('classic.Stop', { background_tasks: tasks });
+    await running(
+      { id: 's2', type: 'shell', status: 'running', description: 'Watch', command: 'tsc -w' },
+      { id: 'a1', type: 'subagent', status: 'running', description: 'Look around' },
+    );
+    await settled();
+    expect(dash.live.scripts).toEqual([
+      { id: 's2', description: 'Watch', command: 'tsc -w', startedAt: null },
+    ]);
+    await emit('classic.Stop', {});
+    await settled();
+    expect(shown()).toHaveLength(1);
+  });
+
+  it('never keep a call from its answer', async () => {
+    for (const result of [undefined, null, 'denied']) await call(bash, result);
+    await call(bash, { backgroundTaskId: 's1' });
+    expect(shown()).toHaveLength(1);
+  });
+});
+
 describe('what the person can run', () => {
   const listed = () => dash.posts.filter((post) => post.commands).at(-1)?.commands;
   const describeIt = (command: string, menu: object) =>

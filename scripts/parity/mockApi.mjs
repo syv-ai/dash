@@ -45,6 +45,12 @@ const REPLIES = {
   READ_OUTSIDE: () => use('Read', { file_path: '/etc/hosts' }),
   RUN_BACKGROUND: () =>
     use('Bash', { command: 'sleep 45', description: 'Wait a while', run_in_background: true }),
+  RUN_LOOP: () =>
+    use('Bash', {
+      command: `until [ -f /nowhere/ready ]; do\n  echo "still waiting for the file"; sleep 5\ndone # ${'and on '.repeat(20)}`,
+      description: 'Wait for the file',
+      run_in_background: true,
+    }),
   EDIT_FILE: ({ project }) => use('Read', { file_path: join(project, 'a.txt') }),
   OVERWRITE_FILE: ({ project }) => use('Read', { file_path: join(project, 'a.txt') }),
   ASK: () => use('AskUserQuestion', { questions: QUESTIONS }),

@@ -49,6 +49,8 @@ export interface Panel {
   asks?: Asked;
   /** Which part of Claude Code's settings it is. Each has a command of its own, so none is a tab of another here. */
   settings?: { part: string; hasSwitches: boolean };
+  /** The script it is about, one that runs in the background or did. */
+  script?: ShownScript;
   /** The link it says it copied. */
   copied?: string;
   /** Which of them the cursor is on: the row an arrow key moves; null for none. */
@@ -72,6 +74,17 @@ export interface Hint {
   /** In Claude Code's words. */
   action: string;
   does?: HintDoes;
+}
+
+/** A script in the background as `/tasks` shows it. */
+export interface ShownScript {
+  /** How it stands, in Claude Code's words ("running", "under a minute"). */
+  facts: string[];
+  command: string;
+  /** Null before it wrote any. */
+  output: string | null;
+  /** How much of the output that is. */
+  extent: string | null;
 }
 
 /** Leave Claude asks for, and what there is to judge it by. */

@@ -181,7 +181,7 @@ export const SCENARIOS = {
     steps: [
       ...say('please RUN_BACKGROUND'),
       DONE,
-      ...say('please RUN_BACKGROUND'),
+      ...say('please RUN_LOOP'),
       turns(3),
       ...inTurn('/tasks'),
     ],

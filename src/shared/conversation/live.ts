@@ -2,7 +2,7 @@ import type { SlashCommand } from '../slashCommands';
 
 /**
  * What a session does that its transcript file doesn't hold yet: the reply
- * Claude is writing, and the subagents that run. Dash's mod in the session
+ * Claude is writing, and the subagents and scripts that run. Dash's mod in the session
  * sends it to main as updates, which main passes to the pages that show the
  * conversation; both hold it by `takeUpdate`.
  */
@@ -37,15 +37,26 @@ export interface LiveAgent {
   tokens: number;
 }
 
+/** A shell command that runs in the background, or a watch Claude set on one. */
+export interface LiveScript {
+  id: string;
+  /** What Claude says it is for; may be empty. */
+  description: string;
+  /** Empty where it watches something else than a command. */
+  command: string;
+  /** Milliseconds since the epoch; null for one first heard of while it ran. */
+  startedAt: number | null;
+}
+
 export interface Live {
   blocks: LiveBlock[];
   agents: LiveAgent[];
+  scripts: LiveScript[];
 }
 
-/** Every block there is, in order, each with its new text, and every subagent. */
-export interface LiveUpdate {
+/** Every block there is, in order, each with its new text, and every subagent and script. */
+export interface LiveUpdate extends Omit<Live, 'blocks'> {
   blocks: LiveBlockUpdate[];
-  agents: LiveAgent[];
 }
 
 /** An update as the mod posts it. */
@@ -56,10 +67,10 @@ export interface LivePost extends LiveUpdate {
   commands?: SlashCommand[];
 }
 
-export const NOTHING_LIVE: Live = { blocks: [], agents: [] };
+export const NOTHING_LIVE: Live = { blocks: [], agents: [], scripts: [] };
 
 /** `held` with an update taken in; null when text between the two was missed. An unchanged block stays the same object. */
-export function takeUpdate(held: Live, { blocks, agents }: LiveUpdate): Live | null {
+export function takeUpdate(held: Live, { blocks, ...running }: LiveUpdate): Live | null {
   const before = new Map(held.blocks.map((block) => [block.id, block]));
   const next: LiveBlock[] = [];
   for (const { from, ...sent } of blocks) {
@@ -68,11 +79,12 @@ export function takeUpdate(held: Live, { blocks, agents }: LiveUpdate): Live | n
     if (old && !sent.text && old.text.length === from && old.row === sent.row) next.push(old);
     else next.push({ ...sent, text: (old?.text.slice(0, from) ?? '') + sent.text });
   }
-  return { blocks: next, agents };
+  return { blocks: next, ...running };
 }
 
 /** The update that gives one who holds nothing all of it. */
-export const wholeOf = ({ blocks, agents }: Live): LiveUpdate => ({
+export const wholeOf = ({ blocks, agents, scripts }: Live): LiveUpdate => ({
   blocks: blocks.map((block) => ({ ...block, from: 0 })),
   agents,
+  scripts,
 });

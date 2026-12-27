@@ -1,8 +1,11 @@
+import { TASKS_COMMAND } from '@shared/conversation/commandNames';
 import type { Dock, PanelAction } from '@shared/conversation/dock';
+import type { Panel } from '@shared/conversation/panel';
 import { typedMessage, type Message } from '@shared/message';
 import { databaseService } from '@main/db';
 import { claudeVersionFor } from '@main/claudeContract/claudeVersions';
 import { reportFindings } from '@main/claudeContract/driftReporter';
+import { scriptIn, viewIn } from '@main/claudeContract/screenReader';
 import {
   isJobRunning,
   ptyRegistry,
@@ -109,6 +112,19 @@ class ConversationService {
   /** Run one of Claude Code's own commands (`/rc`) for the person. */
   async runCommand(taskId: string, command: string): Promise<void> {
     await this.dockOf(taskId).send(typedMessage(command));
+  }
+
+  /** Open what Claude Code shows of a script that runs: its output, and how to stop it. Of several, their list stays open where none is surely it. */
+  async showScript(taskId: string, command: string): Promise<void> {
+    const dock = this.dockOf(taskId);
+    await dock.send(typedMessage(TASKS_COMMAND));
+    telemetryService.capture('conversation_script_shown');
+    for (const find of [(panel: Panel) => scriptIn(panel, command), viewIn]) {
+      const open = dock.state;
+      const option = open.kind === 'panel' ? find(open.panel) : null;
+      if (open.kind !== 'panel' || !option) return;
+      await dock.act(open.rev, { do: 'pick', keys: [option.key], label: option.label });
+    }
   }
 
   async act(taskId: string, rev: number, action: PanelAction): Promise<void> {

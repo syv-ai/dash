@@ -84,7 +84,7 @@ export class LiveConversations {
     }
     const live = takeUpdate(this.held.get(taskId) ?? NOTHING_LIVE, update);
     if (!live) return { isTaken: false, isWatched };
-    if (live.blocks.length || live.agents.length) {
+    if (live.blocks.length || live.agents.length || live.scripts.length) {
       if (!this.held.has(taskId))
         this.heldOf.set(taskId, jobKeyOf(databaseService.getTask(taskId)));
       this.held.set(taskId, live);

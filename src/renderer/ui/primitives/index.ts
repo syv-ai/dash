@@ -113,6 +113,7 @@ export { ShortcutHints } from './shortcut-hints';
 export { Tooltip } from './tooltip';
 export type { RichTooltip, TooltipContent, TooltipLine } from './tooltip';
 export {
+  TraceAction,
   TraceCollapsible,
   TraceDescription,
   TraceDetail,

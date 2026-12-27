@@ -60,7 +60,12 @@ const post = (taskId: string, token: string | null, body: unknown) =>
 it('takes an update from the task’s own session and answers what became of it', async () => {
   const res = await post('t1', liveModToken('t1'), { blocks: [], agents: [agent], recorded: 1 });
   expect(await res.json()).toEqual({ isTaken: true, isWatched: true });
-  expect(takeLive).toHaveBeenCalledWith('t1', { blocks: [], agents: [agent], recorded: 1 });
+  expect(takeLive).toHaveBeenCalledWith('t1', {
+    blocks: [],
+    agents: [agent],
+    scripts: [],
+    recorded: 1,
+  });
   expect(noteHookSession).not.toHaveBeenCalled();
 });
 
@@ -70,7 +75,12 @@ it('takes a status Claude Code adds as a subagent that runs', async () => {
     agents: [{ ...agent, status: 'napping' }],
     recorded: 1,
   });
-  expect(takeLive).toHaveBeenCalledWith('t1', { blocks: [], agents: [agent], recorded: 1 });
+  expect(takeLive).toHaveBeenCalledWith('t1', {
+    blocks: [],
+    agents: [agent],
+    scripts: [],
+    recorded: 1,
+  });
 });
 
 it.each([

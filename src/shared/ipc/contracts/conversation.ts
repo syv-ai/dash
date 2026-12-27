@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import type { Artifact } from '../../conversation/artifact';
 import type { ConversationPage } from '../../conversation/transcript';
 import type { PanelAction } from '../../conversation/dock';
 import type { Message } from '../../message';
@@ -55,6 +56,8 @@ export const conversationContract = {
     ],
     returns<ConversationPage | null>(),
   ),
+  /** The artifacts of the session's conversation, the latest first. */
+  'conversation:artifacts': invoke([z.object({ taskId })], returns<Artifact[]>()),
   /** The session whose conversation the task's own is to begin as a copy of; null once it has it, or for none. */
   'conversation:copyToCome': invoke([z.object({ taskId })], returns<string | null>()),
   /** The task whose session it is; null for one Dash has none of. */
@@ -76,6 +79,8 @@ export const conversationContract = {
   'conversation:act': invoke([
     z.object({ taskId, rev: z.number().int(), action: panelActionSchema }),
   ]),
+  /** Open the panel of the script that runs `command` in the background; their list where several could be it. */
+  'conversation:showScript': invoke([z.object({ taskId, command: z.string() })]),
   /** Stop the turn that runs; nothing when none does. */
   'conversation:interrupt': invoke([z.object({ taskId })]),
   /** Go on to the next permission mode. */

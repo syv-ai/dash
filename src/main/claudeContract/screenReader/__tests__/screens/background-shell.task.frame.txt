@@ -68,6 +68,15 @@
       "No output yet",
       "← to go back · x to stop · enter/space to close · esc to close"
     ],
+    "script": {
+      "facts": [
+        "running",
+        "under a minute"
+      ],
+      "command": "sleep 45",
+      "output": null,
+      "extent": null
+    },
     "cursor": 7
   }
 }
