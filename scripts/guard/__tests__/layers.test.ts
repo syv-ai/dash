@@ -169,6 +169,27 @@ describe('allowed', () => {
     ).toBe('no-renderer-to-main');
   });
 
+  it('keeps the conversation view apart: only the app, main.ts and the ipc name it', () => {
+    const parts = [
+      'src/renderer/features/conversation/index.ts',
+      'src/main/services/conversation/index.ts',
+      'src/main/claudeContract/screenReader/index.ts',
+      'src/shared/conversation/panel.ts',
+    ];
+    const others = [
+      'src/renderer/features/palette/store.ts',
+      'src/main/services/tasks/taskLifecycle.ts',
+      'src/main/claudeContract/check.ts',
+      'src/shared/tasks.ts',
+    ];
+    for (const from of others) {
+      expect(parts.filter((to) => allowed(from, to).ok)).toEqual([]);
+    }
+    expect(allowed('src/renderer/app/boot.ts', parts[0]!).ok).toBe(true);
+    expect(allowed('src/main/main.ts', parts[1]!).ok).toBe(true);
+    expect(allowed(parts[1]!, parts[2]!).ok).toBe(true);
+  });
+
   it('keeps production code off tests', () => {
     expect(notOk(allowed('src/main/main.ts', 'src/main/__tests__/preload.test.ts')).rule).toBe(
       'not-to-test',

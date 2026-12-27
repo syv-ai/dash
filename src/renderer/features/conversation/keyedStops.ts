@@ -1,4 +1,4 @@
-import type { Panel, PanelItem } from '@shared/panel';
+import type { Panel, PanelItem } from '@shared/conversation/panel';
 
 const STOPS = new Set<PanelItem['kind']>(['row', 'field', 'fieldOption', 'choice']);
 

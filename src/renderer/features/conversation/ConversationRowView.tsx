@@ -15,7 +15,7 @@ import {
   Wrench,
   type LucideIcon,
 } from 'lucide-react';
-import type { ConversationRow, CutText } from '@shared/conversation';
+import type { ConversationRow, CutText } from '@shared/conversation/transcript';
 import { dateTime, timeOfDay } from '@shared/time';
 import { ipc } from '@renderer/platform';
 import { isAbsolutePath } from '@shared/paths';

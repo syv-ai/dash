@@ -1,6 +1,6 @@
 import { useRef, type ReactNode } from 'react';
-import type { PanelAction } from '@shared/dock';
-import { hintedChords, type Hint, type Panel } from '@shared/panel';
+import type { PanelAction } from '@shared/conversation/dock';
+import { hintedChords, type Hint, type Panel } from '@shared/conversation/panel';
 import { Button, Input } from '@renderer/ui/primitives';
 import { cn } from '@renderer/lib';
 import { TAKES_KEYS } from './dockFocus';

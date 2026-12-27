@@ -1,6 +1,6 @@
 import { caught } from '@shared/caught';
 import { withoutControlChars } from '@shared/controlText';
-import type { Dock, PanelAction } from '@shared/dock';
+import type { Dock, PanelAction } from '@shared/conversation/dock';
 import { joined, typedMessage, type Message } from '@shared/message';
 import {
   chordBytes,
@@ -10,7 +10,7 @@ import {
   isSameList,
   takesChord,
   type Panel,
-} from '@shared/panel';
+} from '@shared/conversation/panel';
 import {
   isDrawn,
   isPassing,

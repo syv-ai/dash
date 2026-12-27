@@ -1,6 +1,6 @@
 import { useRef, useState, type KeyboardEvent } from 'react';
-import type { AnswerOutcome, PanelAction } from '@shared/dock';
-import { isKeyed, settingsPart, type Panel } from '@shared/panel';
+import type { AnswerOutcome, PanelAction } from '@shared/conversation/dock';
+import { isKeyed, settingsPart, type Panel } from '@shared/conversation/panel';
 import { CheckboxField, StatusDot } from '@renderer/ui/components';
 import { useKeptFocus, useSettledKeys } from '@renderer/ui/hooks';
 import { Button, Fade, Textarea } from '@renderer/ui/primitives';

@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import type { ConversationEntry, ConversationRow } from '@shared/conversation';
+import type { ConversationEntry, ConversationRow } from '@shared/conversation/transcript';
 import { Marker, MarkerContent, MessageScrollerItem } from '@renderer/ui/primitives';
 import { ConversationRowView } from './ConversationRowView';
 import { liveOf, rowOf, useLive, type LiveOutline } from './liveStore';

@@ -1,4 +1,4 @@
-import type { Panel, PanelItem } from '@shared/panel';
+import type { Panel, PanelItem } from '@shared/conversation/panel';
 import { aroundOptions } from './panelBody';
 
 /** One of the questions Claude asks together. */

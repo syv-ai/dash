@@ -3,10 +3,16 @@
  * (`conversation:live`): the reply Claude is writing and the subagents that run.
  */
 import { create } from 'zustand';
-import { callTitle, shellCommand, textArgumentsSoFar } from '@shared/callTitle';
-import { cutText, type ConversationRow } from '@shared/conversation';
+import { callTitle, shellCommand, textArgumentsSoFar } from '@shared/conversation/callTitle';
+import { cutText, type ConversationRow } from '@shared/conversation/transcript';
 import { replaceEqualDeep } from '@renderer/lib';
-import { NOTHING_LIVE, takeUpdate, type Live, type LiveBlock, type LiveUpdate } from '@shared/live';
+import {
+  NOTHING_LIVE,
+  takeUpdate,
+  type Live,
+  type LiveBlock,
+  type LiveUpdate,
+} from '@shared/conversation/live';
 
 /** A block but for its text: what a list of them goes by, the same while one is written on. */
 export type LiveOutline = Omit<LiveBlock, 'text'> & {

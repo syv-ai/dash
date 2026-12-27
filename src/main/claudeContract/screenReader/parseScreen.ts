@@ -5,7 +5,7 @@ import {
   type Panel,
   type PanelInput,
   type PanelItem,
-} from '@shared/panel';
+} from '@shared/conversation/panel';
 import * as g from './grammar';
 import type { Compose, Frame, Screen } from './types';
 

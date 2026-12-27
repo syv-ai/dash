@@ -1,4 +1,4 @@
-import type { Answer, CutText, Question } from '@shared/conversation';
+import type { Answer, CutText, Question } from '@shared/conversation/transcript';
 import { Markdown } from '@renderer/ui/blocks';
 import { Cut } from './CallText';
 import { LINKED } from './LinkedText';

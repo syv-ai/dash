@@ -5,7 +5,7 @@
  * before it.
  */
 import { caught } from '@shared/caught';
-import type { ConversationPage } from '@shared/conversation';
+import type { ConversationPage } from '@shared/conversation/transcript';
 import {
   createResource,
   createWatch,

@@ -1,6 +1,6 @@
 import { beforeEach, expect, it, vi } from 'vitest';
 import { jobKey } from '@shared/supervisor';
-import type { LiveBlockUpdate, LivePost, LiveUpdate } from '@shared/live';
+import type { LiveBlockUpdate, LivePost, LiveUpdate } from '@shared/conversation/live';
 
 const h = vi.hoisted(() => ({
   onSessions: () => {},

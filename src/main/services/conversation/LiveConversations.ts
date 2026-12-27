@@ -6,7 +6,7 @@ import {
   type Live,
   type LivePost,
   type LiveUpdate,
-} from '@shared/live';
+} from '@shared/conversation/live';
 import type { SlashCommand } from '@shared/slashCommands';
 import type { StoredTask } from '@shared/types';
 import { databaseService } from '@main/db';

@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Dock } from '@shared/dock';
+import type { Dock } from '@shared/conversation/dock';
 
 /* What a task's dock keeps of the person's own: the message being written, while main sends and Claude Code gives back. */
 

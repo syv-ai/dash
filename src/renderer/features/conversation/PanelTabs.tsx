@@ -1,5 +1,5 @@
 import type { KeyboardEvent } from 'react';
-import type { Panel } from '@shared/panel';
+import type { Panel } from '@shared/conversation/panel';
 import { Segmented } from '@renderer/ui/components';
 import { focusDock, focusTab, PANEL_TABS } from './dockFocus';
 

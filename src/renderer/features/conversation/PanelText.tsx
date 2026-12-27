@@ -1,5 +1,5 @@
 import type { Ref } from 'react';
-import type { PanelItem } from '@shared/panel';
+import type { PanelItem } from '@shared/conversation/panel';
 import { DetailItem, DetailList } from '@renderer/ui/blocks';
 import { Patch } from './CallText';
 import { LinkedText } from './LinkedText';

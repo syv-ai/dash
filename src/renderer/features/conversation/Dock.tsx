@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import type { Dock as DockState } from '@shared/dock';
+import type { Dock as DockState } from '@shared/conversation/dock';
 import { useRuntime } from '@renderer/state/runtime';
 import {
   Button,

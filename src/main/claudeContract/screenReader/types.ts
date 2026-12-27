@@ -1,4 +1,4 @@
-import type { Panel } from '@shared/panel';
+import type { Panel } from '@shared/conversation/panel';
 
 /** A session's screen in screen-reader mode, as a headless terminal holds it. */
 export interface Screen {

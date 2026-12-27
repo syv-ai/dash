@@ -1,4 +1,4 @@
-import type { ChatTurn } from '@shared/panel';
+import type { ChatTurn } from '@shared/conversation/panel';
 
 /**
  * A side chat's turns with the ones on screen now. Claude Code shows only the

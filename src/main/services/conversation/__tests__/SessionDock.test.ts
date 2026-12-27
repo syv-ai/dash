@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { typedMessage, type Message } from '@shared/message';
-import type { Dock } from '@shared/dock';
-import type { Panel } from '@shared/panel';
+import type { Dock } from '@shared/conversation/dock';
+import type { Panel } from '@shared/conversation/panel';
 import { SessionDock, type DockSession } from '../SessionDock';
 import { FakeList } from './helpers/fakeList';
 import { FakeSession, NAME } from './helpers/fakeSession';

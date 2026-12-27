@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, expect, it, vi } from 'vitest';
-import type { ChatTurn, Panel } from '@shared/panel';
+import type { ChatTurn, Panel } from '@shared/conversation/panel';
 import { ClipboardWriteProvider } from '@renderer/ui/blocks';
 
 const actOn = vi.hoisted(() =>

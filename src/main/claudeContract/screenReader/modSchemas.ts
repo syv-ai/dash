@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { LivePost } from '@shared/live';
+import type { LivePost } from '@shared/conversation/live';
 
 /** What Dash's mod posts from a session (`claude-mod/hooks/register.mjs`); a subagent's fields are Claude Code's own. */
 

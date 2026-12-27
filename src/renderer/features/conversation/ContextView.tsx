@@ -1,5 +1,5 @@
 import { useMemo, type ReactNode } from 'react';
-import type { CutText } from '@shared/conversation';
+import type { CutText } from '@shared/conversation/transcript';
 import { isAbsolutePath } from '@shared/paths';
 import { ipc } from '@renderer/platform';
 import {

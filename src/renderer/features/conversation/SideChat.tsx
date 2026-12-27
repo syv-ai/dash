@@ -1,7 +1,7 @@
 import { useState, type KeyboardEvent } from 'react';
 import { ArrowUp, GitFork, Square, X } from 'lucide-react';
-import type { PanelAction } from '@shared/dock';
-import { hintedChords, type ChatTurn, type Panel } from '@shared/panel';
+import type { PanelAction } from '@shared/conversation/dock';
+import { hintedChords, type ChatTurn, type Panel } from '@shared/conversation/panel';
 import { CopyButton } from '@renderer/ui/blocks';
 import { IconButton, StatusDot } from '@renderer/ui/components';
 import { useOnResize } from '@renderer/ui/hooks';

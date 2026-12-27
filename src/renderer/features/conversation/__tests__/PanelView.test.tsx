@@ -1,8 +1,8 @@
 // @vitest-environment happy-dom
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { AnswerOutcome } from '@shared/dock';
-import type { Panel, PanelItem } from '@shared/panel';
+import type { AnswerOutcome } from '@shared/conversation/dock';
+import type { Panel, PanelItem } from '@shared/conversation/panel';
 import { ClipboardWriteProvider } from '@renderer/ui/blocks';
 
 /* What Claude Code asks, as controls: what each sends, and that none answers by accident. */

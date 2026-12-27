@@ -1,6 +1,6 @@
 import { z } from 'zod';
-import type { ConversationPage } from '../../conversation';
-import type { PanelAction } from '../../dock';
+import type { ConversationPage } from '../../conversation/transcript';
+import type { PanelAction } from '../../conversation/dock';
 import type { Message } from '../../message';
 import type { SessionNames } from '../../slashCommands';
 import { invoke, returns, type DomainContract } from './define';

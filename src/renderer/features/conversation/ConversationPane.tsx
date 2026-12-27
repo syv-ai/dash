@@ -1,5 +1,9 @@
 import { useMemo, useRef } from 'react';
-import { toRows, type ConversationEntry, type ConversationRow } from '@shared/conversation';
+import {
+  toRows,
+  type ConversationEntry,
+  type ConversationRow,
+} from '@shared/conversation/transcript';
 import { fullDay } from '@shared/time';
 import { Button, ErrorText, MessageScroller } from '@renderer/ui/primitives';
 import { usePane } from '@renderer/state/keyboard';

@@ -1,4 +1,4 @@
-import type { SlashCommand } from './slashCommands';
+import type { SlashCommand } from '../slashCommands';
 
 /**
  * What a session does that its transcript file doesn't hold yet: the reply

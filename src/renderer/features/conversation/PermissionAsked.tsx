@@ -1,5 +1,5 @@
 import { useResource } from '@renderer/platform';
-import { cutText } from '@shared/conversation';
+import { cutText } from '@shared/conversation/transcript';
 import { Markdown } from '@renderer/ui/blocks';
 import { Command } from './CallText';
 import { LINKED, LinkedText } from './LinkedText';

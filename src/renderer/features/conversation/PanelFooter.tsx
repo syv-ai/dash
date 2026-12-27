@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
-import type { AnswerOutcome, PanelAction } from '@shared/dock';
-import type { Panel } from '@shared/panel';
+import type { AnswerOutcome, PanelAction } from '@shared/conversation/dock';
+import type { Panel } from '@shared/conversation/panel';
 import { Button } from '@renderer/ui/primitives';
 
 /** What the views of a panel's answers take. */

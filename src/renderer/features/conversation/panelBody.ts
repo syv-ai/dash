@@ -1,4 +1,4 @@
-import { hintedChords, type Hint, type Panel, type PanelItem } from '@shared/panel';
+import { hintedChords, type Hint, type Panel, type PanelItem } from '@shared/conversation/panel';
 
 export type OptionItem = Extract<PanelItem, { kind: 'option' }>;
 

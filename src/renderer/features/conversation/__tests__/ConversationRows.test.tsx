@@ -1,8 +1,8 @@
 // @vitest-environment happy-dom
 import { act, render, screen } from '@testing-library/react';
 import { beforeEach, expect, it, vi } from 'vitest';
-import { toRows, type ConversationEntry } from '@shared/conversation';
-import type { LiveAgent, LiveBlockUpdate } from '@shared/live';
+import { toRows, type ConversationEntry } from '@shared/conversation/transcript';
+import type { LiveAgent, LiveBlockUpdate } from '@shared/conversation/live';
 import { withChannels } from '@renderer/platform/__tests__/helpers/electronApiMock';
 import { MessageScroller } from '@renderer/ui/primitives';
 import { ConversationRows } from '../ConversationRows';

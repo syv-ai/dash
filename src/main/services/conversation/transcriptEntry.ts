@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { callTitle, shellCommand } from '@shared/callTitle';
+import { callTitle, shellCommand } from '@shared/conversation/callTitle';
 import {
   cutText,
   type CallOutcome,
@@ -10,7 +10,7 @@ import {
   type Answer,
   type CutText,
   type ToolInput,
-} from '@shared/conversation';
+} from '@shared/conversation/transcript';
 
 /*
  * One line of a session's transcript file, read for what it says. The file is

@@ -1,4 +1,4 @@
-import type { Hint } from '@shared/panel';
+import type { Hint } from '@shared/conversation/panel';
 import { Button, Kbd } from '@renderer/ui/primitives';
 
 /** The keys a panel says it takes, as buttons named for what they do. */

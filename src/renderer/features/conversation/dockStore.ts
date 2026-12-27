@@ -3,7 +3,7 @@
  * the message being written there, and what the person does with either.
  */
 import { create } from 'zustand';
-import type { Dock, PanelAction } from '@shared/dock';
+import type { Dock, PanelAction } from '@shared/conversation/dock';
 import { edited, joined, typedMessage, type Message, type Stretch } from '@shared/message';
 import { confirm, openLink, request, toast, track } from '@renderer/platform';
 import { openOwnPage } from './ownPages';

@@ -1,5 +1,5 @@
 import { parseScreen, type Screen } from '@main/claudeContract/screenReader';
-import type { Panel } from '@shared/panel';
+import type { Panel } from '@shared/conversation/panel';
 import type { SessionTerminal } from '../../sessionInput';
 import { NAME } from './fakeSession';
 

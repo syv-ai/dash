@@ -100,15 +100,21 @@ const LAYERS = [
     hint: 'shared is the bottom layer: pure types and logic, npm only.',
   },
   {
+    name: 'shared-conversation',
+    path: ['src/shared/conversation/'],
+    mayImport: ['shared'],
+    hint: 'What both halves of the conversation view share: pure types and logic over shared.',
+  },
+  {
     name: 'shared-ipc',
     path: ['src/shared/ipc/'],
-    mayImport: ['shared', typeOnly('shared-ipc:contracts')],
+    mayImport: ['shared', typeOnly('shared-conversation'), typeOnly('shared-ipc:contracts')],
     hint: 'shared/ipc is types over shared, and the contract’s types (`import type`), so no zod reaches what imports it.',
   },
   {
     name: 'shared-ipc:contracts',
     path: ['src/shared/ipc/contracts/'],
-    mayImport: ['shared', 'shared-ipc'],
+    mayImport: ['shared', typeOnly('shared-conversation'), 'shared-ipc'],
     hint: 'The contract declares channels with zod over shared and shared/ipc; only main imports its values, everything else `import type`.',
   },
   {
@@ -124,6 +130,12 @@ const LAYERS = [
     hint: 'claudeContract is a leaf: move the pure parser it needs into the contract (parsing what Claude Code prints is its job), never import a service.',
   },
   {
+    name: 'main-contract:screenReader',
+    path: ['src/main/claudeContract/screenReader/'],
+    mayImport: ['main-contract', 'main-utils', 'shared', 'shared-conversation'],
+    hint: 'How Claude Code draws and posts a session shown as a conversation: read by that service alone.',
+  },
+  {
     name: 'main-db',
     path: ['src/main/db/'],
     mayImport: ['main-utils', 'shared'],
@@ -136,6 +148,7 @@ const LAYERS = [
       ...below(SERVICE_TIERS, pkg).map((p) => idx(`main-service:${p}`)),
       idx('main-db'),
       'main-contract',
+      ...(pkg === 'conversation' ? [idx('main-contract:screenReader'), 'shared-conversation'] : []),
       'main-utils',
       'shared',
       'shared-ipc',
@@ -305,6 +318,7 @@ const LAYERS = [
       ...UI_LAYERS.map(idx),
       idx('r-platform'),
       idx('r-lib'),
+      ...(f === 'conversation' ? ['shared-conversation'] : []),
       'shared',
     ],
     hint: 'A feature imports the index of a feature to its left (terminal … settings, in FEATURE_TIERS order), state, ui, platform and lib indexes, and shared; a call the other way is a callback on the lower feature’s interface.',

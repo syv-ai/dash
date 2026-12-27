@@ -1,4 +1,4 @@
-import type { Stretch } from './message';
+import type { Stretch } from '../message';
 import type { Panel } from './panel';
 
 /** What the foot of a conversation is: the message box, or what Claude Code asks. */

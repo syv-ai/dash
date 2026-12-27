@@ -1,7 +1,11 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import { caught } from '@shared/caught';
-import type { ConversationEntry, ConversationPage, ConversationRange } from '@shared/conversation';
+import type {
+  ConversationEntry,
+  ConversationPage,
+  ConversationRange,
+} from '@shared/conversation/transcript';
 import type { StoredTask } from '@shared/types';
 import { isMissing, sessionTranscriptPath, taskTranscriptFolders } from '@main/services/claude';
 import { hasConversation, onTaskSessionNoted } from '@main/services/session';

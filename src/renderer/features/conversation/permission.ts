@@ -8,8 +8,8 @@ import {
   Terminal,
   type LucideIcon,
 } from 'lucide-react';
-import type { ConversationPage } from '@shared/conversation';
-import type { Panel, PanelItem } from '@shared/panel';
+import type { ConversationPage } from '@shared/conversation/transcript';
+import type { Panel, PanelItem } from '@shared/conversation/panel';
 import { aroundOptions, wordsOf } from './panelBody';
 
 /** What Claude asks leave for, in a few words, and what there is to judge it by. */

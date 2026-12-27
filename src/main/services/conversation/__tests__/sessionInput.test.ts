@@ -12,7 +12,7 @@ import {
   type SessionTerminal,
 } from '../sessionInput';
 import { typedMessage, type Message } from '@shared/message';
-import type { Panel } from '@shared/panel';
+import type { Panel } from '@shared/conversation/panel';
 import type { Frame } from '@main/claudeContract/screenReader';
 import { FakeList } from './helpers/fakeList';
 import { FakeSession } from './helpers/fakeSession';

@@ -1,5 +1,5 @@
 import { useRef, useState, type KeyboardEvent } from 'react';
-import { searchedFor, takesNote, type Panel, type PanelItem } from '@shared/panel';
+import { searchedFor, takesNote, type Panel, type PanelItem } from '@shared/conversation/panel';
 import { SearchField } from '@renderer/ui/blocks';
 import { OptionButton } from '@renderer/ui/components';
 import { useAskedFilter } from '@renderer/ui/hooks';

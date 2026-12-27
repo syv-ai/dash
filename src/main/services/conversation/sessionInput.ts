@@ -1,9 +1,15 @@
 import type { Compose, Frame } from '@main/claudeContract/screenReader';
-import type { AnswerOutcome } from '@shared/dock';
+import type { AnswerOutcome } from '@shared/conversation/dock';
 import type { IpcErrorCode } from '@shared/ipcResponse';
 import { withoutControlChars } from '@shared/controlText';
 import { partsOf, type Message } from '@shared/message';
-import { chordBytes, isKeyed, isSameList, searchedFor, type Panel } from '@shared/panel';
+import {
+  chordBytes,
+  isKeyed,
+  isSameList,
+  searchedFor,
+  type Panel,
+} from '@shared/conversation/panel';
 import { IpcError } from '@main/utils/errors';
 
 /*

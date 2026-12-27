@@ -1,4 +1,4 @@
-import type { Dock, PanelAction } from '@shared/dock';
+import type { Dock, PanelAction } from '@shared/conversation/dock';
 import { typedMessage, type Message } from '@shared/message';
 import { databaseService } from '@main/db';
 import { claudeVersionFor } from '@main/claudeContract/claudeVersions';

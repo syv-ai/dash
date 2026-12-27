@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { withChannels } from '@renderer/platform/__tests__/helpers/electronApiMock';
-import type { ConversationPage, ConversationRange } from '@shared/conversation';
+import type { ConversationPage, ConversationRange } from '@shared/conversation/transcript';
 import '../module';
 
 const disposeTaskAgents = vi.hoisted(() => vi.fn());

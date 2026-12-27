@@ -5,7 +5,7 @@ import {
   type ConversationEntry,
   type ConversationRow,
   type TaskState,
-} from '../conversation';
+} from '../transcript';
 
 const whole = (text: string) => ({ text, cut: 0 });
 const you = (text: string): ConversationBlock => ({ kind: 'you', text: whole(text), images: 0 });

@@ -1,8 +1,8 @@
 import type { ActivityInfo } from '../activity';
 import type { AutoUpdateStatus } from '../autoUpdate';
 import type { ClaudeBilling } from '../claudeBilling';
-import type { Dock } from '../dock';
-import type { LiveUpdate } from '../live';
+import type { Dock } from '../conversation/dock';
+import type { LiveUpdate } from '../conversation/live';
 import type { ClaudeUpdateState } from '../claudeUpdate';
 import type { LeveledSetting } from '../leveledSettings';
 import type { HeldTaskNotice } from '../types';

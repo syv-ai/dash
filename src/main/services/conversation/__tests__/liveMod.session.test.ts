@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import '../../../../../claude-mod/hooks/register.mjs';
-import { livePostSchema } from '@main/claudeContract/modSchemas';
-import { NOTHING_LIVE, takeUpdate, type Live, type LivePost } from '@shared/live';
+import { livePostSchema } from '@main/claudeContract/screenReader';
+import { NOTHING_LIVE, takeUpdate, type Live, type LivePost } from '@shared/conversation/live';
 
 /*
  * The mod as a session runs it: its hooks, called as Claude Code calls them (in

@@ -1,4 +1,4 @@
-import type { LiveAgent } from '@shared/live';
+import type { LiveAgent } from '@shared/conversation/live';
 import { runningTime } from '@shared/time';
 import { useNow } from '@renderer/platform';
 import { StatusDot } from '@renderer/ui/components';

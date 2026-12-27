@@ -1,4 +1,4 @@
-import type { Panel, PanelItem } from '@shared/panel';
+import type { Panel, PanelItem } from '@shared/conversation/panel';
 import { OptionButton } from '@renderer/ui/components';
 import { Button, Slider } from '@renderer/ui/primitives';
 import { keysTo, stopsIn } from './keyedStops';

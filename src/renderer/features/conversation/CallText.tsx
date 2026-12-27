@@ -1,4 +1,4 @@
-import type { CutText } from '@shared/conversation';
+import type { CutText } from '@shared/conversation/transcript';
 import { CodeBlock } from '@renderer/ui/blocks';
 import { cn } from '@renderer/lib';
 import { breakCommands } from './shellBreaks';

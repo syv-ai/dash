@@ -5,7 +5,7 @@ import type {
   FilePatch,
   Question,
   TaskState,
-} from '@shared/conversation';
+} from '@shared/conversation/transcript';
 import { tildePath } from '@renderer/lib';
 
 /** Claude Code's tools whose names say little of what they do. */

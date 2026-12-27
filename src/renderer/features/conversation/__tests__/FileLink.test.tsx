@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, expect, it, vi } from 'vitest';
-import type { ConversationRow } from '@shared/conversation';
+import type { ConversationRow } from '@shared/conversation/transcript';
 import { ClipboardWriteProvider } from '@renderer/ui/blocks';
 
 /* A path is a link where its file is, opened by the terminal's own route. */

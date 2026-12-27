@@ -3,7 +3,7 @@ import path from 'path';
 import { describe, expect, it } from 'vitest';
 import { NUMBER_PROMPT } from '../grammar';
 import { isDrawn, isPassing, parseScreen } from '../parseScreen';
-import type { Panel, PanelItem } from '@shared/panel';
+import type { Panel, PanelItem } from '@shared/conversation/panel';
 import type { Screen } from '../types';
 
 // The screens `pnpm parity` recorded from Claude Code, and what the parser makes

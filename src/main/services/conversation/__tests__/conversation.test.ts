@@ -2,7 +2,7 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import type { ConversationEntry } from '@shared/conversation';
+import type { ConversationEntry } from '@shared/conversation/transcript';
 import type { StoredTask } from '@shared/types';
 
 const session = vi.hoisted(() => ({

@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Dock } from '@shared/dock';
+import type { Dock } from '@shared/conversation/dock';
 import { jobKey } from '@shared/supervisor';
 import { conversationService } from '../ConversationService';
 

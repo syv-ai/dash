@@ -1,7 +1,7 @@
 import { checkShape } from '@main/claudeContract/check';
 import { claudeVersionFor } from '@main/claudeContract/claudeVersions';
 import { reportFindings } from '@main/claudeContract/driftReporter';
-import { livePostSchema } from '@main/claudeContract/modSchemas';
+import { livePostSchema } from '@main/claudeContract/screenReader';
 import type { ModPosts } from '@main/services/claude';
 import { liveConversations } from './LiveConversations';
 import { isLiveModToken } from './liveModToken';
