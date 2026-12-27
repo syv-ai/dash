@@ -49,4 +49,5 @@ Lengths count the text as shown, without inline code's backticks. `releaseNotes.
 - **Conversation:** `/context` shows what fills the context, part by part, and other commands' answers read as text.
 - **Conversation:** What Claude asks leave for reads at a glance: a short question, then the command, change or plan.
 - **Conversation:** Claude's questions show which are answered and which are to come, over the one asked now.
+- **Tasks:** **Copy its conversation** is offered as soon as the main task has a session.
 - **Conversation:** A task that began as a copy says where the copy ends, with a link to the task it came from.

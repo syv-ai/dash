@@ -26,6 +26,7 @@ import {
   commandPriorityService,
   cpuBudgetService,
   noteHookSession,
+  onTaskSessionMoved,
   ptyRegistry,
   sessionCounts,
   sessionRollover,
@@ -161,6 +162,7 @@ const booted = app.whenReady().then(async () => {
     taskListChanged: (projectId) => taskEvents.emitChanged(projectId),
     runInConversation: (taskId, command) => conversationService.runCommand(taskId, command),
   });
+  onTaskSessionMoved((projectId) => taskEvents.emitChanged(projectId));
 
   // Before any session starts: its commands read the files these write.
   cpuBudgetService.start();

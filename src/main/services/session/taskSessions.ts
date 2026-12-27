@@ -26,6 +26,20 @@ export function onTaskSessionNoted(listener: (taskId: string) => void): () => vo
   return () => void listeners.delete(listener);
 }
 
+const movedListeners = new Set<(projectId: string) => void>();
+
+/** Calls `listener` with the project of a task whose current session became another; returns its stop. */
+export function onTaskSessionMoved(listener: (projectId: string) => void): () => void {
+  movedListeners.add(listener);
+  return () => void movedListeners.delete(listener);
+}
+
+/** Its row names the session, so whoever lists the task reads it again. */
+function tellMoved(task: StoredTask | undefined, sessionId: string | null): void {
+  if (!task || task.sessionId === sessionId) return;
+  for (const listener of movedListeners) listener(task.projectId);
+}
+
 /**
  * Record a session as one of the task's (schema.taskSessions), and where its
  * transcript is when the caller knows; a session or path new to the task has
@@ -155,16 +169,20 @@ export function setTaskSession(
   taskId: string,
   session: NonNullable<Parameters<typeof databaseService.setTaskSession>[1]>,
 ): void {
+  const before = databaseService.getTask(taskId);
   if (databaseService.setTaskSession(taskId, session)) {
     void tokenStatsService.recomputeForTask(taskId);
   }
+  tellMoved(before, session.sessionId);
 }
 
 /** Keep the task's session the one its job is in: /clear and /resume take it on to another. */
 export function followSession(task: StoredTask, sessionId: string): void {
-  if (task.sessionId !== sessionId && databaseService.setTaskSessionId(task.id, sessionId)) {
+  if (task.sessionId === sessionId) return;
+  if (databaseService.setTaskSessionId(task.id, sessionId)) {
     void tokenStatsService.recomputeForTask(task.id);
   }
+  tellMoved(task, sessionId);
 }
 
 /**

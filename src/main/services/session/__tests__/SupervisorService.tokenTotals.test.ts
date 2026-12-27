@@ -89,6 +89,16 @@ async function bootWithUnknownSession({ current = 'a' as string | null } = {}) {
 }
 
 describe('a session the listing names first', () => {
+  it('has the task list read again, once', async () => {
+    const { dash } = await bootWithUnknownSession({ current: null });
+    const { onTaskSessionMoved } = await import('../taskSessions');
+    const heard: string[] = [];
+    onTaskSessionMoved((projectId) => heard.push(projectId));
+    await dash.supervisorService.refresh('test');
+    await dash.supervisorService.refresh('test');
+    expect(heard).toEqual(['p1']);
+  });
+
   it.each([
     ['', 'a'],
     [', in a task with no current session', null],

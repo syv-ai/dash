@@ -36,6 +36,7 @@ export {
   ConversationUnreadableError,
   hasConversation,
   noteHookSession,
+  onTaskSessionMoved,
   onTaskSessionNoted,
   setTaskSession,
   startHomeOf,
