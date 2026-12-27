@@ -189,7 +189,8 @@ export async function sendDraft(taskId: string): Promise<void> {
   const written = messageOf(taskId);
   const files = attachedTo(taskId);
   if (!written.text.trim() && !files.length) return;
-  if (!files.length && openOwnPage(written.text)) return setMessage(taskId, typedMessage(''));
+  if (!files.length && openOwnPage(taskId, written.text))
+    return setMessage(taskId, typedMessage(''));
   const message = withFiles(written, files);
   setMessage(taskId, typedMessage(''));
   setAttached(taskId, []);

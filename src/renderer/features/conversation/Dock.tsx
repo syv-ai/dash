@@ -14,16 +14,19 @@ import { Composer } from './Composer';
 import { reopen, switchNow, useDocks } from './dockStore';
 import { isThinking, liveOf, useLive } from './liveStore';
 import { FolderContext } from './FileLink';
+import { Help } from './Help';
+import { useHelp } from './ownPages';
 import { PanelView } from './PanelView';
 import { SideChat } from './SideChat';
 
 /**
  * The foot of a conversation, the one place to talk to its session: the message
- * box, or what Claude Code asks in its place. One gives way to the other in a fade.
+ * box, or what Claude Code asks in its place, or the box's own shortcuts. One gives way to the other in a fade.
  */
 export function Dock({ taskId, cwd }: { taskId: string; cwd: string }) {
   const dock = useDocks((s) => s.docks[taskId]);
-  const kind = dock?.kind ?? 'starting';
+  const hasHelp = useHelp((s) => s.shownIn.has(taskId)) && dock?.kind === 'compose';
+  const kind = hasHelp ? 'help' : (dock?.kind ?? 'starting');
   return (
     <FolderContext value={cwd}>
       <EasedHeight>
@@ -36,7 +39,7 @@ export function Dock({ taskId, cwd }: { taskId: string; cwd: string }) {
       <EasedHeight>
         {/* Another panel starts over: what was typed or ticked was for the last. */}
         <Fade key={dock?.kind === 'panel' ? dock.rev : kind} className="conversation-cap">
-          <Foot taskId={taskId} cwd={cwd} dock={dock} />
+          {hasHelp ? <Help taskId={taskId} /> : <Foot taskId={taskId} cwd={cwd} dock={dock} />}
         </Fade>
       </EasedHeight>
     </FolderContext>

@@ -100,6 +100,7 @@ from `LIST_KEYS` beside `treeKey`, whose test checks each listed key acts.
   goes back to the options first), and a panel that is worked by its keys or unknown passes on
   every key and letter as it is pressed (`KeyedPanel`). No key answers until none was pressed for 600 ms
   (`useSettledKeys`), so what was being typed can't.
+- `/help` shows the box's own shortcuts in its place (`Help`), until Escape or its Close.
 - The side chat `/btw` opens takes the box's place too (`SideChat`): Enter asks, Shift+Enter
   starts a line, and Escape stops an answer that is being written, or else closes the chat.
 - The conversation above it is a stop of its own in the Tab order: the arrows, Page Up, Page

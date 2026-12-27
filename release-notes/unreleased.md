@@ -45,3 +45,4 @@ Lengths count the text as shown, without inline code's backticks. `releaseNotes.
 - **Conversation:** A form an MCP server asks you to fill in is worked with the mouse too, each field a row to press.
 - **Usage:** Settings → Usage shows a year of activity, streaks, all-time totals and what drives your usage.
 - **Conversation:** `/usage`, `/cost` and `/stats` open Dash's Usage page in Settings.
+- **Conversation:** `/help` lists the message box's shortcuts.
