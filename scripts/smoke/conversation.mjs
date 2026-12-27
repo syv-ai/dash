@@ -262,8 +262,8 @@ const overhang = () => {
   const text = document
     .querySelector('[aria-label=Conversation] [data-row=claude] .type-prose')
     .getBoundingClientRect();
-  const time = document.querySelector('[aria-label=Conversation] .conversation-time');
-  const withTimes = Math.max(text.right, time.getBoundingClientRect().right);
+  // Hung in the margin (`conversation-time`), where the fixture's messages have none.
+  const TIMES_PX = 64;
   const parts = {
     box: 'textarea[aria-label="Message to Claude"]',
     panel: '[aria-label="Claude Code asks"]',
@@ -274,7 +274,7 @@ const overhang = () => {
       const found = document.querySelector(selector);
       const el = name === 'box' ? found?.closest('.border') : found;
       const { left, right } = el?.getBoundingClientRect() ?? {};
-      const end = name === 'printed' ? text.right : withTimes;
+      const end = name === 'printed' ? text.right : text.right + TIMES_PX;
       return el ? [[name, [Math.round(text.left - left), Math.round(right - end)]]] : [];
     }),
   );
