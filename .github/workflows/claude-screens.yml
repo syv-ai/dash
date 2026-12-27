@@ -105,12 +105,13 @@ jobs:
           VERSION: ${{ steps.claude.outputs.version }}
           CHECKED: ${{ steps.claude.outputs.checked }}
           RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          README: ${{ github.server_url }}/${{ github.repository }}/blob/${{ github.sha }}/src/main/claudeContract/screenReader/README.md
         run: |
           BODY="$RUNNER_TEMP/body.md"
           {
             echo "Claude Code $VERSION against $CHECKED, the version the committed screens are from. [The run]($RUN) holds the log and the whole diff."
             echo
-            echo "To take it in: \`pnpm parity\` on $VERSION, \`pnpm parity:read\`, read the diff, fix the parser where it misreads."
+            echo "How to take it in: [screenReader/README.md]($README)."
             echo
             cat "$RUNNER_TEMP/report/issue.md"
           } > "$BODY"
