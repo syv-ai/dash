@@ -4,7 +4,7 @@ import type { OptionItem } from '@shared/conversation/panelItems';
  * the message being written there, and what the person does with either.
  */
 import { create } from 'zustand';
-import type { Dock, PanelAction } from '@shared/conversation/dock';
+import type { Dock, PanelAction, SessionVersion } from '@shared/conversation/dock';
 import { edited, joined, typedMessage, type Message, type Stretch } from '@shared/message';
 import { confirm, openLink, request, toast, track } from '@renderer/platform';
 import { openOwnPage } from './ownPages';
@@ -20,6 +20,8 @@ interface Recall {
 
 interface DockState {
   docks: Readonly<Record<string, Dock>>;
+  /** The Claude Code each task's session runs. */
+  versions: Readonly<Record<string, SessionVersion>>;
   /** The message each task has unsent. Dash's own: Claude Code's box holds one only as it is sent. */
   drafts: Readonly<Record<string, string>>;
   /** Which stretches of each draft were pasted. */
@@ -36,6 +38,7 @@ interface DockState {
 
 export const useDocks = create<DockState>(() => ({
   docks: {},
+  versions: {},
   drafts: {},
   pasted: {},
   givenBack: {},
@@ -95,6 +98,12 @@ export function takeDock(taskId: string, dock: Dock): void {
   if ((givenBack[taskId] ?? '') === dock.draft) return;
   useDocks.setState({ givenBack: { ...givenBack, [taskId]: dock.draft } });
   if (dock.draft) putBack(taskId, { text: dock.draft, pasted: dock.pasted });
+}
+
+/** Main says it with each dock: a session's version is known only once it has said it. */
+export function takeVersion(taskId: string, claude: SessionVersion): void {
+  if (useDocks.getState().versions[taskId]?.version === claude.version) return;
+  useDocks.setState(({ versions }) => ({ versions: { ...versions, [taskId]: claude } }));
 }
 
 /** Runs an input; what the session refused shows as a toast. False when it was. */

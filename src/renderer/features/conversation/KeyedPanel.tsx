@@ -7,6 +7,7 @@ import { TAKES_KEYS } from './dockFocus';
 import { HintButtons } from './HintButtons';
 import { KeyedItems } from './KeyedItems';
 import { PanelFooter } from './PanelFooter';
+import { ReportScreen } from './ReportScreen';
 
 /** The keys passed on, as Claude Code names them. */
 const PRESSED: Readonly<Record<string, string>> = {
@@ -60,6 +61,7 @@ export function KeyedPanel({
         <p className="type-caption">{panel.announced.join(' · ')}</p>
       )}
       <PanelFooter>
+        {panel.fidelity === 'plain' && <ReportScreen taskId={taskId} panel={panel} />}
         <HintButtons hints={hints} disabled={disabled} press={press} />
         <Button variant="ghost" size="sm" disabled={disabled} onClick={() => press('esc')}>
           Close

@@ -26,6 +26,16 @@ export type Dock =
   /** `rev` names the panel to an action, so one meant for another is refused. */
   | { kind: 'panel'; rev: number; panel: Panel; outcome: AnswerOutcome | null };
 
+/** The Claude Code a session runs. */
+export interface SessionVersion {
+  /** `M.m.p`, or `unknown`. */
+  version: string;
+  /** The one Dash's reading of its screens was last checked with. */
+  checked: string;
+  /** It is newer than that. */
+  isUntested: boolean;
+}
+
 /** What the last answer did to a panel that stayed open: its options changed, it was the choice already, or nothing came of it. */
 export type AnswerOutcome = 'changed' | 'already' | 'nothing';
 

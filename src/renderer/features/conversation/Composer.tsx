@@ -28,6 +28,7 @@ import {
 import { TAKES_KEYS } from './dockFocus';
 import { useCompletion } from './useCompletion';
 import { useNamed } from './useNamed';
+import { VersionUntested } from './VersionUntested';
 
 interface ComposerProps {
   taskId: string;
@@ -169,6 +170,7 @@ export function Composer({ taskId, cwd, busy, queued, mode }: ComposerProps) {
               {mode}
             </Button>
           )}
+          <VersionUntested taskId={taskId} />
           <span className="flex-1" />
           {isRecalled && (
             <span role="status" className="type-caption tabular-nums">

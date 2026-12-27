@@ -1,7 +1,7 @@
 import type { ActivityInfo } from '../activity';
 import type { AutoUpdateStatus } from '../autoUpdate';
 import type { ClaudeBilling } from '../claudeBilling';
-import type { Dock } from '../conversation/dock';
+import type { Dock, SessionVersion } from '../conversation/dock';
 import type { LiveUpdate } from '../conversation/live';
 import type { ClaudeUpdateState } from '../claudeUpdate';
 import type { LeveledSetting } from '../leveledSettings';
@@ -72,7 +72,7 @@ export interface MainEvents {
   /** A transcript of a watched task's sessions was written. */
   'conversation:changed': { taskId: string };
   /** The foot of a watched task's conversation: the message box, or what its session asks. */
-  'conversation:dock': { taskId: string; dock: Dock };
+  'conversation:dock': { taskId: string; dock: Dock; claude: SessionVersion };
   /** What a watched task's session does that its transcript doesn't hold yet; the first has all of it. */
   'conversation:live': { taskId: string; update: LiveUpdate };
 

@@ -22,8 +22,8 @@ export const conversationWatch: WatchTopicDef<'conversation'> = {
     const changed = () => sendTo(sender, 'conversation:changed', { taskId });
     const stopReading = watchConversation(knownTask(taskId), changed);
     const stopHearing = liveConversations.onWritten(taskId, changed);
-    const stopDock = conversationService.show(taskId, (dock) =>
-      sendTo(sender, 'conversation:dock', { taskId, dock }),
+    const stopDock = conversationService.show(taskId, (dock, claude) =>
+      sendTo(sender, 'conversation:dock', { taskId, dock, claude }),
     );
     const stopLive = liveConversations.follow(taskId, (update) =>
       sendTo(sender, 'conversation:live', { taskId, update }),

@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Dock } from '@shared/conversation/dock';
+import type { Dock, SessionVersion } from '@shared/conversation/dock';
 import { jobKey } from '@shared/supervisor';
 import { conversationService } from '../ConversationService';
 
@@ -16,6 +16,10 @@ const h = vi.hoisted(() => ({
   rows: [] as { home: string; id: string; name: string; pid?: number; state?: string }[],
   shelved: false,
   attachBridge: vi.fn(async () => true),
+  capture: vi.fn(),
+  reportFindings: vi.fn(),
+  commands: null as object[] | null,
+  screen: null as { lines: string[]; cursor: { x: number; y: number } } | null,
 }));
 
 vi.mock('@main/services/session', () => ({
@@ -24,7 +28,7 @@ vi.mock('@main/services/session', () => ({
     row.pid !== undefined && row.state !== 'stopped',
   ptyRegistry: {
     onRemoved: (heard: (removed: Removed) => void) => (h.onRemoved = heard),
-    readScreen: async () => null,
+    readScreen: async () => h.screen,
     write: () => {},
   },
   supervisorService: {
@@ -45,19 +49,29 @@ vi.mock('@main/services/claude', () => ({
   keyOf: (job: { home: { id: string }; id: string }) =>
     jobKey({ home: job.home.id, jobId: job.id }),
 }));
-vi.mock('@main/services/telemetry', () => ({ telemetryService: { capture: () => {} } }));
-vi.mock('@main/claudeContract/claudeVersions', () => ({ claudeVersionFor: () => null }));
-vi.mock('@main/claudeContract/driftReporter', () => ({ reportFindings: () => {} }));
+vi.mock('@main/services/telemetry', () => ({ telemetryService: { capture: h.capture } }));
+vi.mock('@main/claudeContract/claudeVersions', async (original) => ({
+  ...(await original<object>()),
+  claudeVersionFor: () => '99.1.0',
+}));
+vi.mock('@main/claudeContract/driftReporter', () => ({ reportFindings: h.reportFindings }));
+vi.mock('../LiveConversations', () => ({
+  liveConversations: { commandsOf: () => h.commands },
+}));
 
 const RUNNING = { home: 'work', id: 'job-1', name: 'T1', pid: 7 };
 const settled = () => new Promise((resolve) => setTimeout(resolve));
 
 let dock: Dock;
+let claude: SessionVersion;
 beforeEach(async () => {
   h.rows = [RUNNING];
   h.shelved = false;
   h.attachBridge.mockReset().mockResolvedValue(false);
-  const stop = conversationService.show('t1', (next) => (dock = next));
+  const stop = conversationService.show('t1', (next, version) => {
+    dock = next;
+    claude = version;
+  });
   await settled();
   h.attachBridge.mockClear();
   return stop;
@@ -110,3 +124,45 @@ it('is attached again after a restart, even one that takes its client mid-attach
   await settled();
   expect(h.attachBridge).toHaveBeenCalledTimes(2);
 });
+
+it('says that a session runs a Claude Code its reading was not checked with', () => {
+  expect(claude).toMatchObject({ version: '99.1.0', isUntested: true });
+});
+
+describe('what the person sends', () => {
+  const shown = async (...lines: string[]) => {
+    h.screen = { lines: [...lines, ' T1', '$'], cursor: { x: 1, y: lines.length + 1 } };
+    h.attachBridge.mockResolvedValue(true);
+    await conversationService.reopen('t1');
+    await conversationService.interrupt('t1');
+    h.reportFindings.mockClear();
+    h.capture.mockClear();
+  };
+  const send = () => conversationService.send('t1', { text: 'hi', pasted: [] });
+  const reported = () =>
+    h.reportFindings.mock.calls.map(([source, [finding], version]) => [
+      source,
+      (finding as { path: string }).path,
+      version,
+    ]);
+
+  it('is counted where it is not taken, and tells of a mode in words Dash does not know', async () => {
+    await shown('Worked for 1s · done 1:00 AM', 'calm mode is on');
+    // Keys go nowhere here, so nothing typed ever shows.
+    await expect(send()).rejects.toThrow("didn't take that");
+    expect(h.capture.mock.calls).toEqual([['conversation_input_refused', { do: 'send' }]]);
+    expect(reported()).toEqual([['screen', 'compose.mode', '99.1.0']]);
+  });
+
+  it('tells of a mod that never spoke, once it had the time to', async () => {
+    await shown('manual mode on');
+    await expect(send()).rejects.toThrow();
+    expect(reported()).toEqual([]);
+    const later = Date.now() + 60_000;
+    const now = vi.spyOn(Date, 'now').mockReturnValue(later);
+    const sent = send();
+    now.mockRestore();
+    await expect(sent).rejects.toThrow();
+    expect(reported()).toEqual([['mod', 'commands', '99.1.0']]);
+  });
+}, 20_000);

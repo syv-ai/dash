@@ -57,3 +57,5 @@ Lengths count the text as shown, without inline code's backticks. `releaseNotes.
 - **Conversation:** `/tasks`, `/model` and other lists that open while Claude works show, and no longer block it.
 - **Conversation:** Scripts that run in the background show under the message box; press one to read or stop it.
 - **Conversation:** Artifacts Claude made, or you attached, show under the message box by their title.
+- **Conversation:** "Version untested" shows by the message box where Claude Code is newer than Dash was checked with.
+- **Conversation:** A dialog Dash doesn't recognise has **Report this screen**: you see and edit the text first.

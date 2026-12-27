@@ -9,7 +9,7 @@
 // macOS, as the committed screens are: Claude Code names keys by OS.
 
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
@@ -20,6 +20,7 @@ import { SCENARIOS } from './scenarios.mjs';
 import { attach } from './screen.mjs';
 
 const SCREENS = join(ROOT, 'src/main/claudeContract/screenReader/__tests__/screens');
+const CHECKED_VERSION = join(ROOT, 'src/main/claudeContract/screenReader/checkedVersion.ts');
 const AT_ONCE = 8;
 
 const { values } = parseArgs({
@@ -107,8 +108,8 @@ await Promise.all(
 await Promise.all(closing);
 // Written last, and only by a full run: the version every screen here is from.
 if (!failed.size && !values.only) {
-  write('version.txt', [
-    execFileSync(values.claude, ['--version'], { encoding: 'utf8' }).split(' ')[0],
-  ]);
+  const version = execFileSync(values.claude, ['--version'], { encoding: 'utf8' }).split(' ')[0];
+  const said = readFileSync(CHECKED_VERSION, 'utf8');
+  writeFileSync(CHECKED_VERSION, said.replace(/'[^']*';/, `'${version}';`));
 }
 process.exit(failed.size ? 1 : 0);

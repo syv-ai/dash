@@ -1,3 +1,4 @@
+export { CHECKED_VERSION } from './checkedVersion';
 export {
   asPaste,
   BACKSPACE,

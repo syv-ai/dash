@@ -1,11 +1,12 @@
 import { TASKS_COMMAND } from '@shared/conversation/commandNames';
-import type { Dock, PanelAction } from '@shared/conversation/dock';
+import type { Dock, PanelAction, SessionVersion } from '@shared/conversation/dock';
 import type { Panel } from '@shared/conversation/panel';
 import { typedMessage, type Message } from '@shared/message';
 import { databaseService } from '@main/db';
-import { claudeVersionFor } from '@main/claudeContract/claudeVersions';
+import { claudeVersionFor, isNewerVersion } from '@main/claudeContract/claudeVersions';
 import { reportFindings } from '@main/claudeContract/driftReporter';
-import { scriptIn, viewIn } from '@main/claudeContract/screenReader';
+import type { DriftFinding } from '@main/claudeContract/types';
+import { CHECKED_VERSION, scriptIn, viewIn } from '@main/claudeContract/screenReader';
 import {
   isJobRunning,
   ptyRegistry,
@@ -14,6 +15,7 @@ import {
   UntrustedWorkspaceError,
 } from '@main/services/session';
 import { telemetryService } from '@main/services/telemetry';
+import { liveConversations } from './LiveConversations';
 import { listedRow } from './listedRow';
 import { InputRefused } from './sessionInput';
 import { SessionDock, type DockSession } from './SessionDock';
@@ -44,9 +46,28 @@ function sessionOf(taskId: string): DockSession {
   };
 }
 
+/** The mod posts as a session starts and again to a Dash that restarted, both within this. */
+const MOD_SPOKEN_MS = 30_000;
+
+/** Tells of what Dash couldn't make out of a session, never what it said. */
+const reportUnread = (taskId: string, ...[source, finding]: Unread) =>
+  reportFindings(source, [finding], claudeVersionFor(taskId));
+type Unread = [source: 'screen' | 'mod', finding: DriftFinding];
+
+/** The Claude Code a task's session runs, against the one Dash's reading was checked with. */
+function versionOf(taskId: string): SessionVersion {
+  const version = claudeVersionFor(taskId);
+  const checked = CHECKED_VERSION;
+  return { version, checked, isUntested: isNewerVersion(version, checked) };
+}
+
+/** What the person did, as telemetry names it. */
+type Input = 'send' | 'takeBack' | 'interrupt' | 'cycleMode' | PanelAction['do'];
+
 /** The docks of the conversations on screen, one per task. */
 class ConversationService {
   private readonly docks = new Map<string, SessionDock>();
+  private readonly shownAt = new Map<string, number>();
 
   constructor() {
     ptyRegistry.onRemoved(({ id, kind, reattach }) => {
@@ -72,16 +93,14 @@ class ConversationService {
   }
 
   /** Attach to the task's session and hear its dock, from what it is now; returns its end. */
-  show(taskId: string, onDock: (dock: Dock) => void): () => void {
-    const dock = new SessionDock(sessionOf(taskId), onDock, ({ input }) =>
-      reportFindings(
-        'screen',
-        [{ kind: 'unparseable-output', path: input.kind }],
-        claudeVersionFor(),
-      ),
+  show(taskId: string, onDock: (dock: Dock, claude: SessionVersion) => void): () => void {
+    const publish = (dock: Dock) => onDock(dock, versionOf(taskId));
+    const dock = new SessionDock(sessionOf(taskId), publish, ({ input }) =>
+      reportUnread(taskId, 'screen', { kind: 'unparseable-output', path: input.kind }),
     );
     this.docks.set(taskId, dock);
-    onDock(dock.state);
+    this.shownAt.set(taskId, Date.now());
+    publish(dock.state);
     void dock.open();
     telemetryService.capture('conversation_opened');
     return () => {
@@ -101,12 +120,14 @@ class ConversationService {
   }
 
   async send(taskId: string, message: Message): Promise<void> {
-    await this.dockOf(taskId).send(message);
+    const dock = this.dockOf(taskId);
+    this.checkReading(taskId, dock.state);
+    await this.counted('send', dock.send(message));
     telemetryService.capture('conversation_message_sent');
   }
 
   async takeBack(taskId: string): Promise<void> {
-    await this.dockOf(taskId).takeBack();
+    await this.counted('takeBack', this.dockOf(taskId).takeBack());
   }
 
   /** Run one of Claude Code's own commands (`/rc`) for the person. */
@@ -128,18 +149,44 @@ class ConversationService {
   }
 
   async act(taskId: string, rev: number, action: PanelAction): Promise<void> {
-    await this.dockOf(taskId).act(rev, action);
+    await this.counted(action.do, this.dockOf(taskId).act(rev, action));
     if (action.do === 'pick' || action.do === 'enter' || action.do === 'cancel') {
       telemetryService.capture('conversation_prompt_answered', { how: action.do });
     }
   }
 
   async interrupt(taskId: string): Promise<void> {
-    await this.dockOf(taskId).interrupt();
+    await this.counted('interrupt', this.dockOf(taskId).interrupt());
   }
 
   async cycleMode(taskId: string): Promise<void> {
-    await this.dockOf(taskId).cycleMode();
+    await this.counted('cycleMode', this.dockOf(taskId).cycleMode());
+  }
+
+  /**
+   * What fails without a word, looked at as the person sends a message: then the
+   * box stands still and empty. It always says the mode, and the mod has spoken.
+   */
+  private checkReading(taskId: string, dock: Dock): void {
+    if (dock.kind === 'compose' && dock.mode === null) {
+      reportUnread(taskId, 'screen', { kind: 'unparseable-output', path: 'compose.mode' });
+    }
+    const isSettled = Date.now() - (this.shownAt.get(taskId) ?? Date.now()) > MOD_SPOKEN_MS;
+    if (isSettled && !liveConversations.commandsOf(taskId)) {
+      reportUnread(taskId, 'mod', { kind: 'missing-field', path: 'commands' });
+    }
+  }
+
+  /** `input`, counted where the session didn't take it: more of those after a Claude Code release is a key that changed. */
+  private async counted(what: Input, input: Promise<void>): Promise<void> {
+    try {
+      await input;
+    } catch (err) {
+      if (err instanceof InputRefused && err.reason === 'NOT_TAKEN') {
+        telemetryService.capture('conversation_input_refused', { do: what });
+      }
+      throw err;
+    }
   }
 
   private dockOf(taskId: string): SessionDock {

@@ -41,7 +41,7 @@ jobs:
           WANTED: ${{ inputs.version || 'latest' }}
         run: |
           VERSION=$(npm view "@anthropic-ai/claude-code@$WANTED" version)
-          CHECKED=$(cat "$SCREENS/version.txt")
+          CHECKED=$(sed -n "s/^export const CHECKED_VERSION = '\(.*\)';$/\1/p" src/main/claudeContract/screenReader/checkedVersion.ts)
           echo "Claude Code $VERSION; the screens are from $CHECKED"
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           echo "checked=$CHECKED" >> "$GITHUB_OUTPUT"
@@ -69,7 +69,7 @@ jobs:
         run: |
           pnpm parity --claude "$RUNNER_TEMP/checked/node_modules/.bin/claude"
           pnpm test screenReader -u
-          git add "$SCREENS"
+          git add "$SCREENS" src/main/claudeContract/screenReader/checkedVersion.ts
           git -c user.name=runner -c user.email=runner@localhost -c core.hooksPath=/dev/null \
             commit --allow-empty --quiet -m 'The checked version, as recorded here'
 

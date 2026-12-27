@@ -159,6 +159,21 @@ const EVENTS = {
   conversation_opened: nothing,
   conversation_message_sent: nothing,
   conversation_script_shown: nothing,
+  conversation_input_refused: z.strictObject({
+    do: z.enum([
+      'send',
+      'takeBack',
+      'interrupt',
+      'cycleMode',
+      'pick',
+      'enter',
+      'cancel',
+      'tab',
+      'search',
+      'press',
+      'type',
+    ]),
+  }),
   conversation_prompt_answered: z.strictObject({ how: z.enum(['pick', 'enter', 'cancel']) }),
   scratchpad_carried: z.strictObject({ outcome: z.enum(['kept', 'waited', 'lost']) }),
   remote_control_restored: z.strictObject({
