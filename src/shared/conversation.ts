@@ -50,6 +50,10 @@ export type ConversationBlock =
       patches: FilePatch[];
       /** The background task the call only started (a subagent, a shell command). */
       taskId: string | null;
+      /** What the person answered, where the call asked them. */
+      answers?: Answer[];
+      /** The plan as it was approved, with what the person changed in it. */
+      plan?: CutText;
     }
   /** Word on a background task after its start, which draws nothing itself. */
   | { kind: 'task'; taskId: string; state: TaskState }
@@ -60,12 +64,30 @@ export type ConversationBlock =
   /** What fills the context, as Markdown: `/context` writes it for Claude, beside what it prints. */
   | { kind: 'context'; text: CutText };
 
+/** One of Claude's questions to the person, and the short name it goes by. */
+export interface Question {
+  name: string;
+  text: string;
+}
+
+export interface Answer {
+  /** The question's text. */
+  question: string;
+  text: string;
+  /** What the person added to it. */
+  note: string | null;
+}
+
 /** A tool call's arguments: the one that names it, and all of them as text. */
 export interface ToolInput {
   title: string;
   /** The shell command it runs, as it was given; `text` then holds the other arguments. */
   command: CutText | null;
   text: CutText;
+  /** What it asks the person, where it does. */
+  questions?: Question[];
+  /** The plan it asks leave for, as Markdown. */
+  plan?: CutText;
 }
 
 /** One line of the transcript. One with nothing to draw is kept for its link. */

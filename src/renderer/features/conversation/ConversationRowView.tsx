@@ -6,7 +6,9 @@ import {
   FilePen,
   FileText,
   Globe,
+  ListChecks,
   Loader2,
+  MessageCircleQuestion,
   Search,
   Sparkles,
   Terminal,
@@ -27,6 +29,7 @@ import {
 } from '@renderer/ui/primitives';
 import { CodeBlock, LineStats, Markdown } from '@renderer/ui/blocks';
 import { cn } from '@renderer/lib';
+import { Answered, Plan } from './Asked';
 import { ContextView } from './ContextView';
 import { CopiedFrom } from './CopiedFrom';
 import { Command, Cut, Patch } from './CallText';
@@ -34,7 +37,15 @@ import { FileLink } from './FileLink';
 import { MessageMenu } from './MessageMenu';
 import { MessageText } from './MessageText';
 import { RemoteControlCode } from './RemoteControlCode';
-import { callState, lineCounts, shownPath, toolName, type CallState } from './toolLook';
+import {
+  answersLine,
+  callState,
+  lineCounts,
+  planTitle,
+  shownPath,
+  toolName,
+  type CallState,
+} from './toolLook';
 import { LINKED, LinkedText } from './LinkedText';
 
 type RowOf<K extends ConversationRow['kind']> = Extract<ConversationRow, { kind: K }>;
@@ -147,8 +158,10 @@ function You({ row, taskId }: { row: RowOf<'you'>; taskId: string }) {
 
 const TOOL_ICONS: Record<string, LucideIcon> = {
   Agent: Bot,
+  AskUserQuestion: MessageCircleQuestion,
   Bash: Terminal,
   Edit: FilePen,
+  ExitPlanMode: ListChecks,
   Glob: Search,
   Grep: Search,
   NotebookEdit: FilePen,
@@ -215,7 +228,16 @@ function Tool({
   const patches = result?.patches ?? [];
   const isEdit = patches.some(({ file }) => file === null);
   const { add, del } = lineCounts(patches);
-  const title = shownPath(input.title, cwd, home);
+  const { questions } = input;
+  const answers = result?.answers ?? [];
+  const plan = result?.plan ?? input.plan;
+  const title = questions
+    ? answersLine(questions, answers)
+    : plan
+      ? planTitle(plan.text)
+      : shownPath(input.title, cwd, home);
+  // What Claude was told of an answer or a yes, in Claude Code's words; a no may hold the person's own.
+  const isToldAbove = answers.length > 0 || (plan !== undefined && state === 'done');
   // A path half written may name another file, and a command's first word a program.
   const isPath = !isGrowing && !input.command && isAbsolutePath(input.title);
   return (
@@ -253,7 +275,11 @@ function Tool({
         </>
       }
     >
-      {input.command ? (
+      {questions ? (
+        <Answered questions={questions} answers={answers} />
+      ) : plan ? (
+        <Plan text={plan} />
+      ) : input.command ? (
         <>
           {input.text.text && (
             <p className="type-caption whitespace-pre-wrap wrap-anywhere">{input.text.text}</p>
@@ -263,7 +289,7 @@ function Tool({
       ) : (
         !isEdit && <Printed text={input.text} />
       )}
-      {!isEdit && result?.output.text && <Printed text={result.output} />}
+      {!isEdit && !isToldAbove && result?.output.text && <Printed text={result.output} />}
       {patches.map((patch) => (
         <div key={patch.file}>
           {patch.file && (

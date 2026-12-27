@@ -7,6 +7,8 @@ import {
   type ConversationEntry,
   type FilePatch,
   type TaskState,
+  type Answer,
+  type CutText,
   type ToolInput,
 } from '@shared/conversation';
 
@@ -82,6 +84,20 @@ const startedSchema = z.union([
 const resumedSchema = z.looseObject({ resumedAgentId: z.string() });
 /** What TaskStop reports. A shell command stopped by it is told of nowhere else. */
 const stoppedSchema = z.looseObject({ task_id: z.string(), task_type: z.string() });
+
+/** What Claude asks the person, and what a call that did reports: the answers by question, and what was added to one. */
+const questionsSchema = z.looseObject({
+  questions: z.array(z.looseObject({ question: z.string(), header: z.string() })),
+});
+const answersSchema = z.looseObject({
+  answers: z.record(z.string(), z.string()),
+  annotations: z
+    .record(z.string(), z.looseObject({ notes: z.string().optional() }))
+    .optional()
+    .catch(undefined),
+});
+/** A plan, as it is asked leave for and as it was approved. */
+const planSchema = z.looseObject({ plan: z.string() });
 
 const textBlock = z.looseObject({ type: z.literal('text'), text: z.string() });
 const toolUseBlock = z.looseObject({
@@ -165,7 +181,39 @@ function toolInput(tool: string, input: Record<string, unknown>): ToolInput {
           return shown.includes('\n') ? `${key}:\n${shown}` : `${key}: ${shown}`;
         })
         .join('\n');
-  return { title: callTitle(strings), command, text: cutText(text) };
+  return { title: callTitle(strings), command, text: cutText(text), ...askedOf(tool, input) };
+}
+
+/** What a call puts to the person, for the two tools that do. */
+function askedOf(tool: string, input: unknown): Pick<ToolInput, 'questions' | 'plan'> {
+  if (tool === 'AskUserQuestion') {
+    const { data } = questionsSchema.safeParse(input);
+    return data
+      ? {
+          questions: data.questions.map(({ header, question }) => ({
+            name: header,
+            text: question,
+          })),
+        }
+      : {};
+  }
+  return tool === 'ExitPlanMode' ? planOf(input) : {};
+}
+
+function planOf(from: unknown): { plan?: CutText } {
+  const plan = planSchema.safeParse(from).data?.plan;
+  return plan ? { plan: cutText(plan) } : {};
+}
+
+function answersOf(result: unknown): { answers?: Answer[] } {
+  const { data } = answersSchema.safeParse(result);
+  if (!data) return {};
+  const answers = Object.entries(data.answers).map(([question, text]) => ({
+    question,
+    text,
+    note: data.annotations?.[question]?.notes || null,
+  }));
+  return { answers };
 }
 
 function userBlocks(line: Line): ConversationBlock[] {
@@ -193,6 +241,8 @@ function userBlocks(line: Line): ConversationBlock[] {
           output: cutText(withoutAnsi(plain(result.content ?? ''))),
           patches: patchesOf(line.toolUseResult),
           taskId: startedTask(line.toolUseResult),
+          ...answersOf(line.toolUseResult),
+          ...planOf(line.toolUseResult),
         }),
       ),
       ...taskWord(line.toolUseResult),

@@ -204,6 +204,39 @@ describe('what fills the context', () => {
   });
 });
 
+describe('what Claude put to the person', () => {
+  const ended = { kind: 'result', callId: 'a', taskId: null, outcome: 'done' } as const;
+  const call = (name: string, input: object, result: object) =>
+    ({
+      ...bash(''),
+      name,
+      input: { title: '', command: null, text: whole('the arguments'), ...input },
+      result: { ...ended, output: whole('told to Claude'), patches: [], ...result },
+    }) as ConversationRow;
+
+  it('shows the answers on its line, and each under its question', () => {
+    const questions = [{ name: 'Colour', text: 'Which colour?' }];
+    const answers = [{ question: 'Which colour?', text: 'Red', note: 'a dark one' }];
+    show(call('AskUserQuestion', { questions }, { answers }));
+    fireEvent.click(screen.getByRole('button', { name: /Question.*Colour: Red/ }));
+    expect(screen.getByRole('term').textContent).toBe('Which colour?');
+    expect(screen.getByRole('definition').textContent).toBe('Reda dark one');
+    expect(screen.queryByText('told to Claude')).toBeNull();
+  });
+
+  it('shows the plan as it was approved, and what a no came with', () => {
+    const plan = whole('# Replay\n\nDo it');
+    const { unmount } = show(call('ExitPlanMode', { plan }, { plan: whole('# Replay\n\nMine') }));
+    fireEvent.click(screen.getByRole('button', { name: /Plan.*Replay/ }));
+    expect(screen.getByText('Mine')).toBeTruthy();
+    expect(screen.queryByText('told to Claude')).toBeNull();
+    unmount();
+    show(call('ExitPlanMode', { plan }, { outcome: 'declined' }));
+    fireEvent.click(screen.getByRole('button', { name: /Plan.*Replay/ }));
+    expect(screen.getByText('told to Claude')).toBeTruthy();
+  });
+});
+
 describe('where a copied conversation goes on', () => {
   it('names the task it was copied from, and goes there', async () => {
     const { useProjects } = await import('@renderer/state/projects');

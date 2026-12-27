@@ -52,3 +52,4 @@ Lengths count the text as shown, without inline code's backticks. `releaseNotes.
 - **Tasks:** **Copy its conversation** is offered as soon as the main task has a session.
 - **Conversation:** A task that began as a copy says where the copy ends, with a link to the task it came from.
 - **Conversation:** Before its first message, a task that begins as a copy says whose conversation it starts with.
+- **Conversation:** Claude's questions show what you answered, and a plan unfolds as it was approved.

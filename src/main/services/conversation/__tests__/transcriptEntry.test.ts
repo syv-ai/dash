@@ -9,16 +9,16 @@ const user = (content: unknown, rest: object = {}) =>
   blocks({ type: 'user', parentUuid: 'u1', message: { role: 'user', content }, ...rest });
 const toolResult = (content: string, rest: object = {}, isError = false) =>
   user([{ type: 'tool_result', tool_use_id: 'toolu_1', content, is_error: isError }], rest);
+const line = (content: object) => ({
+  type: 'assistant',
+  timestamp: '2026-12-26T10:20:44.690Z',
+  parentUuid: 'u1',
+  message: { id: 'msg_1', role: 'assistant', content: [content] },
+});
 const whole = (text: string) => ({ text, cut: 0 });
 
 describe('transcriptEntry', () => {
   it("reads Claude's words and calls, and the message they share", () => {
-    const line = (content: object) => ({
-      type: 'assistant',
-      timestamp: '2026-12-26T10:20:44.690Z',
-      parentUuid: 'u1',
-      message: { id: 'msg_1', role: 'assistant', content: [content] },
-    });
     expect(read(line({ type: 'text', text: 'Done.' }))).toEqual({
       id: 'u2',
       parent: 'u1',
@@ -68,6 +68,30 @@ describe('transcriptEntry', () => {
     const denied = { toolUseResult: 'User rejected tool use', toolDenialKind: 'user-rejected' };
     expect(toolResult("The user doesn't want to proceed", denied, true)).toMatchObject([
       { outcome: 'declined' },
+    ]);
+  });
+
+  it('reads what the person was asked and answered', () => {
+    const input = { questions: [{ question: 'Which colour?', header: 'Colour', options: [] }] };
+    expect(
+      blocks(line({ type: 'tool_use', id: 'a', name: 'AskUserQuestion', input })),
+    ).toMatchObject([{ input: { questions: [{ name: 'Colour', text: 'Which colour?' }] } }]);
+    const toolUseResult = {
+      answers: { 'Which colour?': 'Red' },
+      annotations: { 'Which colour?': { notes: 'dark' } },
+    };
+    expect(toolResult('Your questions have been answered', { toolUseResult })).toMatchObject([
+      { answers: [{ question: 'Which colour?', text: 'Red', note: 'dark' }] },
+    ]);
+  });
+
+  it('reads a plan as it was asked leave for, and as it was approved', () => {
+    const input = { plan: '# Plan', planFilePath: '/p.md' };
+    expect(blocks(line({ type: 'tool_use', id: 'a', name: 'ExitPlanMode', input }))).toMatchObject([
+      { input: { plan: whole('# Plan') } },
+    ]);
+    expect(toolResult('Approved', { toolUseResult: { plan: '# Mine' } })).toMatchObject([
+      { plan: whole('# Mine') },
     ]);
   });
 

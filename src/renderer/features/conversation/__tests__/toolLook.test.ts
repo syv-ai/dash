@@ -1,9 +1,24 @@
 import { describe, expect, it } from 'vitest';
-import { callState, lineCounts, shownPath, toolName } from '../toolLook';
+import { answersLine, callState, lineCounts, planTitle, shownPath, toolName } from '../toolLook';
 
 it("names an MCP server's tool by its server", () => {
   expect(toolName('mcp__github__create_issue')).toBe('github: create issue');
   expect(toolName('Bash')).toBe('Bash');
+});
+
+it('puts what was asked on one line, with each answer once there is one', () => {
+  const questions = [
+    { name: 'Colour', text: 'Which colour?' },
+    { name: 'Sizes', text: 'Which sizes?' },
+  ];
+  expect(answersLine(questions, [])).toBe('Colour · Sizes');
+  const answer = { question: 'Which colour?', text: 'Red', note: null };
+  expect(answersLine(questions, [answer])).toBe('Colour: Red · Sizes');
+});
+
+it('calls a plan by its first heading, or its first line', () => {
+  expect(planTitle('Some words\n\n## Replay plan\n1. Do it')).toBe('Replay plan');
+  expect(planTitle('\nJust do it\nthen test')).toBe('Just do it');
 });
 
 it("shows a path from the task's folder, else from home, and a command as it is", () => {
