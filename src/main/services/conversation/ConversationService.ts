@@ -135,14 +135,14 @@ class ConversationService {
     await this.dockOf(taskId).send(typedMessage(command));
   }
 
-  /** Open what Claude Code shows of a script that runs: its output, and how to stop it. Of several, their list stays open where none is surely it. */
-  async showScript(taskId: string, command: string): Promise<void> {
+  /** Open what Claude Code shows of a script or subagent that runs: its output, and how to stop it. Of several, their list stays open where none is surely it. */
+  async showRunning(taskId: string, words: string): Promise<void> {
     const dock = this.dockOf(taskId);
     await dock.send(typedMessage(TASKS_COMMAND));
-    telemetryService.capture('conversation_script_shown');
+    telemetryService.capture('conversation_running_shown');
     const open = dock.state;
     const task =
-      open.kind === 'panel' && open.panel.tasks?.find((listed) => isNamed(listed, command));
+      open.kind === 'panel' && open.panel.tasks?.find((listed) => isNamed(listed, words));
     if (task) await dock.act(open.rev, { do: 'open', key: task.key, label: task.label });
   }
 

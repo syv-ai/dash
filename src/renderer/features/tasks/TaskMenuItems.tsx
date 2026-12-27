@@ -32,6 +32,7 @@ import { useTaskBranch } from '@renderer/features/git';
 import { copyText, revealInFolder, revealLabel } from '@renderer/platform';
 import { showTaskMemory } from '@renderer/features/memory';
 import { applySessionSetting } from './applySessionSetting';
+import { ConversationItem } from './ConversationItem';
 import { MainTaskItems } from './MainTaskItems';
 import type { MenuParts, TaskMenuParts } from './menuParts';
 import { useBypassAvailability } from './resources';
@@ -169,6 +170,7 @@ export function TaskMenuItems({
         </>
       )}
       <Separator />
+      {task && !builtin && <ConversationItem task={task} Item={Item} />}
       {task && <TaskAccountItem task={task} parts={parts} />}
       <Item onSelect={onSettings}>
         <Settings size={13} strokeWidth={1.8} />

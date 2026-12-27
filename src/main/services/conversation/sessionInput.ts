@@ -21,6 +21,7 @@ import {
   chordBytes,
   isKeyed,
   isSameList,
+  isSearchedByTyping,
   searchedFor,
   type Panel,
 } from '@shared/conversation/panel';
@@ -401,7 +402,13 @@ export async function searchList(
   const before = await terminal.read();
   if (before.kind !== 'panel' || !isSameList(panel, before.panel)) throw new InputRefused('STALE');
   const was = searchedFor(before.panel) ?? '';
-  const steps = [['/', was], ...(was ? [[CLEAR_LINE, '']] : []), ...(text ? [[text, text]] : [])];
+  // Any letter starts a new search in place of the last; the text itself could begin with a digit, which picks a row.
+  const [key, opened] = isSearchedByTyping(panel) ? ['a', 'a'] : ['/', was];
+  const steps = [
+    [key, opened],
+    ...(opened ? [[CLEAR_LINE, '']] : []),
+    ...(text ? [[text, text]] : []),
+  ];
   for (const [keys, then] of steps) {
     terminal.write(keys!);
     if (!(await shown(terminal, isSearching(panel, then!)))) throw new InputRefused('NOT_TAKEN');

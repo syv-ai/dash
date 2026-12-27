@@ -150,9 +150,11 @@ it('takes no call to run in a session that is gone', () => {
   screen.getByText('Stopped');
 });
 
+const onLeave = vi.fn();
+
 it('lists the subagents that run with their state, time and tokens', () => {
   vi.spyOn(Date, 'now').mockReturnValue(65_000);
-  render(<SessionStrip taskId="t1" />);
+  render(<SessionStrip taskId="t1" onLeave={onLeave} />);
   const agent = { name: null, type: 'Explore', description: 'Look around', startedAt: 5000 };
   take(
     [],
@@ -171,7 +173,7 @@ it('lists the subagents that run with their state, time and tokens', () => {
 
 it('lists the scripts that run and the artifacts, and opens the output of the one pressed', async () => {
   vi.spyOn(Date, 'now').mockReturnValue(65_000);
-  const showScript = vi.fn(async () => ({ success: true, data: undefined }));
+  const showRunning = vi.fn(async () => ({ success: true, data: undefined }));
   const made = [
     { url: 'https://claude.ai/artifact/1', title: 'A map' },
     { url: 'https://claude.ai/artifact/2', title: 'A deck' },
@@ -179,13 +181,11 @@ it('lists the scripts that run and the artifacts, and opens the output of the on
   Object.assign(window, {
     electronAPI: withChannels({
       'conversation:artifacts': async () => ({ success: true, data: made }),
-      'conversation:showScript': showScript,
+      'conversation:showRunning': showRunning,
     }),
   });
-  render(<SessionStrip taskId="t1" />);
-  expect((await screen.findByRole('link', { name: 'A map' })).getAttribute('href')).toBe(
-    'https://claude.ai/artifact/1',
-  );
+  render(<SessionStrip taskId="t1" onLeave={onLeave} />);
+  await screen.findByRole('button', { name: /^A map/ });
   screen.getByRole('button', { name: '1 more artifact' });
   take(
     [],
@@ -209,10 +209,40 @@ it('lists the scripts that run and the artifacts, and opens the output of the on
     ],
   );
   // The watch on an artifact is a word on the artifact's own line.
-  expect(screen.getAllByRole('listitem')).toHaveLength(2);
+  expect(screen.getAllByRole('listitem')).toHaveLength(3);
   screen.getByText('Live');
   screen.getByRole('button', { name: 'tsc -w Running' });
   fireEvent.click(screen.getByRole('button', { name: 'Dev server pnpm dev 1m 0s' }));
-  expect(showScript).toHaveBeenCalledWith({ taskId: 't1', command: 'pnpm dev\n--host' });
+  expect(showRunning).toHaveBeenCalledWith({ taskId: 't1', words: 'pnpm dev\n--host' });
+  const dev = screen.getByRole('button', { name: 'Dev server pnpm dev 1m 0s' });
+  dev.focus();
+  fireEvent.keyDown(dev, { key: 'ArrowDown' });
+  const watch = screen.getByRole('button', { name: 'tsc -w Running' });
+  expect(document.activeElement).toBe(watch);
+  fireEvent.keyDown(watch, { key: 'Enter' });
+  expect(showRunning).toHaveBeenLastCalledWith({ taskId: 't1', words: 'tsc -w' });
+  fireEvent.keyDown(watch, { key: 'ArrowUp' });
+  expect(onLeave).not.toHaveBeenCalled();
+  fireEvent.keyDown(dev, { key: 'ArrowUp' });
+  expect(onLeave).toHaveBeenCalledOnce();
   vi.restoreAllMocks();
+});
+
+it('names a watched artifact its conversation says nothing of by what another session called it', async () => {
+  const url = 'https://claude.ai/artifact/7';
+  Object.assign(window, {
+    electronAPI: withChannels({
+      'conversation:artifacts': async () => ({ success: true, data: [] }),
+      'conversation:artifactTitle': async () => ({ success: true, data: 'How it works' }),
+    }),
+  });
+  render(<SessionStrip taskId="t2" onLeave={onLeave} />);
+  act(() =>
+    takeLive('t2', {
+      blocks: [],
+      agents: [],
+      scripts: [{ id: 'w', description: 'live', command: '', startedAt: null, watches: url }],
+    }),
+  );
+  await screen.findByRole('button', { name: 'How it works Live' });
 });

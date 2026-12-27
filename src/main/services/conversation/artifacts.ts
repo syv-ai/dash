@@ -1,6 +1,7 @@
 import * as fs from 'fs';
 import type { Artifact } from '@shared/conversation/artifact';
 import type { StoredTask } from '@shared/types';
+import { databaseService } from '@main/db';
 import { isMissing, sessionTranscriptPath } from '@main/services/claude';
 import { ArtifactLines, type ArtifactWord } from './artifactLines';
 
@@ -29,12 +30,27 @@ const reading = new Map<string, Promise<ReadSoFar>>();
  */
 export async function readArtifacts(task: StoredTask): Promise<Artifact[]> {
   const file = sessionTranscriptPath(task);
-  if (!file) return [];
+  return file ? [...(await artifactsIn(file)).values()].reverse() : [];
+}
+
+/**
+ * The title of an artifact the task's conversation doesn't name, from the task's
+ * other sessions, the latest first: a watch on it goes on in the next one. Null where none names it.
+ */
+export async function readArtifactTitle(task: StoredTask, url: string): Promise<string | null> {
+  for (const { transcriptPath } of databaseService.getTaskSessions(task.id).reverse()) {
+    const title = transcriptPath && (await artifactsIn(transcriptPath)).get(url)?.title;
+    if (title) return title;
+  }
+  return null;
+}
+
+async function artifactsIn(file: string): Promise<ReadonlyMap<string, Artifact>> {
   const before = Promise.allSettled([reading.get(file)]);
   const next = before.then(() => readOn(file));
   reading.set(file, next);
   try {
-    return [...(await next).artifacts.values()].reverse();
+    return (await next).artifacts;
   } finally {
     if (reading.get(file) === next) reading.delete(file);
   }

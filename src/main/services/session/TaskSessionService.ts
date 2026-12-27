@@ -67,6 +67,7 @@ import { tellRestartFailures, type RestartFailure } from './restartToast';
 import { tellCopyLost } from './copyToast';
 import { syncTaskSkills } from './taskSkills';
 import { DEFAULT_ORCHESTRATOR_PROMPT, isOrchestratorTask } from '@shared/orchestrator';
+import { showsConversation } from '@shared/showsConversation';
 import { dropTaskInbox } from './taskInbox';
 import {
   ConversationUnreadableError,
@@ -473,7 +474,7 @@ export class TaskSessionService {
     return true;
   }
 
-  /** The `showConversation` setting. A running session changes over at its next idle moment. */
+  /** The `showConversation` setting, for each task without a choice of its own. A running session changes over at its next idle moment. */
   setConversations(shown: boolean): void {
     this.conversations = shown;
   }
@@ -484,8 +485,9 @@ export class TaskSessionService {
    * Never the orchestrator's, which the terminal shows.
    */
   private isConversation(taskId: string): boolean {
-    if (isOrchestratorTask(taskId)) return false;
-    return this.conversations ?? databaseService.getTaskSettingsGeneration(taskId) < 0;
+    const byDefault = this.conversations ?? databaseService.getTaskSettingsGeneration(taskId) < 0;
+    const own = databaseService.getTask(taskId)?.showConversation ?? null;
+    return showsConversation({ id: taskId, showConversation: own }, byDefault);
   }
 
   /** Whether the task's job started on what its settings file is to hold now. */

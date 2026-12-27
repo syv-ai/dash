@@ -17,7 +17,7 @@ const live = {
 vi.mock('../liveStore', () => ({ useLive: () => live, liveOf: () => live }));
 vi.mock('../store', () => ({
   useArtifacts: () => [{ url: URL, title: 'A map' }],
-  titleOf: (artifact?: { title: string }) => artifact?.title,
+  useArtifactTitle: (_taskId: string, artifact: { title: string }) => artifact.title,
 }));
 const openLink = vi.hoisted(() => vi.fn());
 vi.mock('@renderer/platform', () => ({ openLink, useNow: () => NOW }));

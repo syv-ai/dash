@@ -232,9 +232,9 @@ export async function openCopied(taskId: string, { key, label }: OptionItem): Pr
   return !!link;
 }
 
-/** Opens the panel of a script that runs in the background, by its command. */
-export const showScript = (taskId: string, command: string): Promise<boolean> =>
-  tell('The script was not opened', request('conversation:showScript', { taskId, command }));
+/** Opens the panel of what runs in the background, by a script's command or what a subagent is for. */
+export const showRunning = (taskId: string, words: string): Promise<boolean> =>
+  tell('It was not opened', request('conversation:showRunning', { taskId, words }));
 
 export const interrupt = (taskId: string): Promise<boolean> =>
   tell('Not stopped', request('conversation:interrupt', { taskId }));

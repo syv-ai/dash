@@ -3,6 +3,7 @@ import {
   conversationService,
   liveConversations,
   readArtifacts,
+  readArtifactTitle,
   readConversation,
   watchConversation,
 } from '@main/services/conversation';
@@ -41,6 +42,8 @@ export function registerConversationIpc(): void {
   implement(conversationContract, {
     'conversation:read': (_event, { taskId, range }) => readConversation(knownTask(taskId), range),
     'conversation:artifacts': (_event, { taskId }) => readArtifacts(knownTask(taskId)),
+    'conversation:artifactTitle': (_event, { taskId, url }) =>
+      readArtifactTitle(knownTask(taskId), url),
     'conversation:copyToCome': (_event, { taskId }) => owedCopy(taskId),
     'conversation:taskOfSession': (_event, { sessionId }) =>
       databaseService.getTaskOfSession(sessionId),
@@ -60,8 +63,8 @@ export function registerConversationIpc(): void {
     'conversation:takeBack': (_event, { taskId }) => conversationService.takeBack(taskId),
     'conversation:act': (_event, { taskId, rev, action }) =>
       conversationService.act(taskId, rev, action),
-    'conversation:showScript': (_event, { taskId, command }) =>
-      conversationService.showScript(taskId, command),
+    'conversation:showRunning': (_event, { taskId, words }) =>
+      conversationService.showRunning(taskId, words),
     'conversation:interrupt': (_event, { taskId }) => conversationService.interrupt(taskId),
     'conversation:cycleMode': (_event, { taskId }) => conversationService.cycleMode(taskId),
   });

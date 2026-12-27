@@ -7,6 +7,9 @@ export const CHOSEN = { 'data-chosen': '' };
 /** Marks the strip of a panel's tabs. */
 export const PANEL_TABS = { 'data-panel-tabs': '' };
 
+/** Marks the list of what runs, under the message box. */
+export const RUNNING = { 'data-running': '' };
+
 const CONTROL = 'button:not(:disabled), input, textarea';
 
 /**
@@ -38,6 +41,15 @@ export function focusTab(within: Element | null, at?: number): boolean {
   );
   tab?.focus();
   return !!tab;
+}
+
+/** Gives the keyboard to the first of what runs under the message box `box`; false where nothing does. */
+export function focusRunning(box: Element): boolean {
+  const first = box
+    .closest('[data-conversation-dock]')
+    ?.querySelector<HTMLElement>('[data-running] [data-key]');
+  first?.focus();
+  return !!first;
 }
 
 const answersIn = (area: Element) => [

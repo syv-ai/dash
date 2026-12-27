@@ -158,6 +158,7 @@ function mapTask(
     favorite: row.favorite ?? false,
     protected: row.protected ?? false,
     sidebarTabs: tabChoicesOf(row.sidebarTabs),
+    showConversation: row.showConversation ?? null,
     sortOrder: row.sortOrder,
     totalTokens: row.totalTokens ?? 0,
     totalCostUsd: row.totalCostUsd ?? 0,
@@ -648,6 +649,7 @@ export class DatabaseService {
       if (patch.name !== undefined) settings.name = patch.name;
       if (patch.permissionMode !== undefined) settings.permissionMode = patch.permissionMode;
       if (patch.model !== undefined) settings.model = patch.model;
+      if (patch.showConversation !== undefined) settings.showConversation = patch.showConversation;
       if (Object.keys(settings).length > 0) {
         this.db()
           .update(tasks)

@@ -30,6 +30,7 @@ const task = (over: Partial<Task> = {}) =>
     addDirs: [],
     env: {},
     sidebarTabs: {},
+    showConversation: null,
     ...over,
   }) as Task;
 

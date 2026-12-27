@@ -509,8 +509,8 @@
     margin-top: 0.6em;
   }
 }
-/* A table stands off the text around it, which its own lines crowd. */
-@utility markdown-table {
+/* A table, code or a diagram stands off the text around it, which its lines or its surface crowd. */
+@utility markdown-apart {
   .markdown-flow > &:not(:first-child) {
     margin-top: 1.4em;
   }
@@ -536,9 +536,9 @@
   width: 100%;
   max-width: 816px;
   margin-inline: auto;
-  padding-inline: clamp(24px, 100% - 736px, 80px) 80px;
+  padding-inline: clamp(40px, 100% - 736px, 80px) 80px;
   @container conversation (width < 480px) {
-    padding-inline: 16px;
+    padding-inline: 24px;
   }
 }
 /* What a narrow pane has no room for. */

@@ -56,12 +56,24 @@ export const artifacts: Resource<string, readonly Artifact[]> = createResource({
   keep: 4,
 });
 
+/** The title of an artifact the conversation itself doesn't name. */
+const artifactTitle = createResource({
+  name: 'conversation.artifactTitle',
+  key: ({ taskId, url }: { taskId: string; url: string }) => `${taskId} ${url}`,
+  fetch: (of: { taskId: string; url: string }) => request('conversation:artifactTitle', of),
+  keep: 16,
+});
+
 const NO_ARTIFACTS: readonly Artifact[] = [];
 
 export const useArtifacts = (taskId: string): readonly Artifact[] =>
   useResource(artifacts, taskId).data ?? NO_ARTIFACTS;
 
-export const titleOf = (artifact: Artifact | undefined): string => artifact?.title || 'Artifact';
+/** What an artifact is called: as its conversation has it, or else another session of the task. */
+export function useArtifactTitle(taskId: string, { url, title }: Artifact): string {
+  const other = useResource(artifactTitle, title ? null : { taskId, url }).data;
+  return title || other || 'Artifact';
+}
 
 /** Read the stretch before what is held; a change that lands meanwhile only makes it start over. */
 export async function showEarlier(taskId: string): Promise<void> {

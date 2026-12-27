@@ -20,6 +20,8 @@ export class FakeList implements SessionTerminal {
   constructor(
     private readonly titles: string[],
     private readonly shared = titles,
+    /** Its search opens with any letter, as the list of sessions' does, and starts anew. */
+    private readonly isSearchedByTyping = false,
   ) {}
 
   private rows(): string[] {
@@ -35,11 +37,18 @@ export class FakeList implements SessionTerminal {
       ` ${NAME}`,
       `Artifacts ${TABS.map((tab, i) => (i === this.tab ? `${tab} (selected)` : ` ${tab} `)).join(' ')}`,
       `${TABS[this.tab]} tab`,
-      this.filter || this.isSearching ? `Search: ${this.filter}` : 'Search artifacts…',
+      this.filter || this.isSearching
+        ? `Search: ${this.filter}`
+        : this.isSearchedByTyping
+          ? 'type to search'
+          : 'Search artifacts…',
       ...rows.map((title, i) => `${this.isSearching ? '' : `${i + 1}. `}${title}`),
       ...(rows.length || this.isSearching ? [] : [`No artifacts match "${this.filter}"`]),
       ...(rows.length && !this.isSearching ? [asks] : []),
-      '/ to search · r to refresh · esc to close',
+      ...(!rows.length && !this.isSearching && this.isSearchedByTyping
+        ? ['Nothing to select. Escape to cancel:']
+        : []),
+      this.isSearchedByTyping ? 'esc to close' : '/ to search · r to refresh · esc to close',
     ];
   }
 
@@ -77,6 +86,9 @@ export class FakeList implements SessionTerminal {
     } else if (this.isSearching) {
       if (keys === '\r') this.isSearching = false;
       else this.filter = keys === '\x15' ? '' : this.filter + keys;
+    } else if (this.isSearchedByTyping && /^\p{L}/u.test(keys)) {
+      this.isSearching = true;
+      this.filter = keys;
     } else if (keys === '/') this.isSearching = true;
     else if (keys === '\x1b[C') this.tab = Math.min(this.tab + 1, TABS.length - 1);
     else if (keys === '\x1b[D') this.tab = Math.max(this.tab - 1, 0);

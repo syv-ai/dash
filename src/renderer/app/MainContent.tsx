@@ -1,7 +1,7 @@
 import type { CSSProperties, ReactNode } from 'react';
 import { FolderOpen } from 'lucide-react';
 import { TerminalPane, ClaudeCliGate } from '@renderer/features/terminal/views';
-import { showsConversation } from '@renderer/features/conversation';
+import { useShowsConversation } from '@renderer/features/conversation';
 import { ConversationPane } from '@renderer/features/conversation/views';
 import { ProjectOverview } from '@renderer/features/projects/views';
 import { SidebarToggle, TaskHeader } from '@renderer/features/tasks/views';
@@ -24,7 +24,6 @@ import {
   selectActiveTask,
   useProjects,
 } from '@renderer/state/projects';
-import { useSettings } from '@renderer/state/settings';
 import { useUi } from '@renderer/state/ui';
 import { cn } from '@renderer/lib';
 import { layout, useLayout } from './layout/layoutStore';
@@ -51,7 +50,7 @@ export function MainContent() {
   // terminal sits flush (the default palette's is the well).
   const terminalTheme = useResolvedTerminalTheme();
   const terminalBg = terminalTheme.background || undefined;
-  const showConversation = useSettings((s) => !!activeTask && showsConversation(activeTask.id, s));
+  const showConversation = useShowsConversation(activeTask);
   const claudeCliInfo = useResource(claudeCli, 'cli').data;
 
   // Without a task header the strip still drags the window and holds the

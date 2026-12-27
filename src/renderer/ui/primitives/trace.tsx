@@ -2,6 +2,7 @@ import * as React from 'react';
 import { ChevronUp } from 'lucide-react';
 import { flushSync } from 'react-dom';
 import { cn } from '@renderer/lib';
+import type { RovingRow } from '@renderer/ui/hooks';
 import { Button } from './button';
 import {
   Collapsible,
@@ -85,7 +86,7 @@ export function TraceDetail({ id, children }: { id?: string; children: React.Rea
   );
 }
 
-/** A step to press anywhere on its line, named by all the line says. */
+/** A step to press anywhere on its line, named by all the line says. It has room at its ends for its highlight. */
 export function TraceAction({
   icon,
   title,
@@ -93,6 +94,7 @@ export function TraceAction({
   description,
   detail,
   onPress,
+  row,
 }: {
   icon: React.ReactNode;
   title: React.ReactNode;
@@ -100,11 +102,13 @@ export function TraceAction({
   description?: React.ReactNode;
   detail?: React.ReactNode;
   onPress: () => void;
+  /** A roving list's row (`useRovingList`'s `rowProps`): the keys move between them. */
+  row?: RovingRow;
 }) {
   const id = React.useId();
   const [titleId, descriptionId, detailId] = [`${id}title`, `${id}description`, `${id}detail`];
   return (
-    <div className={cn(line, 'stretch-host rounded-md')}>
+    <div className={cn(line, 'stretch-host rounded-md px-3 py-0.5')}>
       <TraceIcon>{icon}</TraceIcon>
       <Button
         variant="bare"
@@ -112,6 +116,7 @@ export function TraceAction({
         aria-labelledby={`${titleId} ${descriptionId} ${detailId}`}
         className={cn('text-left', description ? 'shrink-0' : 'min-w-0')}
         onClick={onPress}
+        {...row}
       >
         <TraceTitle id={titleId} isRunning={isRunning}>
           {title}

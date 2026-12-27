@@ -60,6 +60,11 @@ export const conversationContract = {
   ),
   /** The artifacts of the session's conversation, the latest first. */
   'conversation:artifacts': invoke([z.object({ taskId })], returns<Artifact[]>()),
+  /** What an artifact its conversation doesn't name is called, as another session of the task has it. */
+  'conversation:artifactTitle': invoke(
+    [z.object({ taskId, url: z.string() })],
+    returns<string | null>(),
+  ),
   /** The session whose conversation the task's own is to begin as a copy of; null once it has it, or for none. */
   'conversation:copyToCome': invoke([z.object({ taskId })], returns<string | null>()),
   /** The task whose session it is; null for one Dash has none of. */
@@ -81,8 +86,8 @@ export const conversationContract = {
   'conversation:act': invoke([
     z.object({ taskId, rev: z.number().int(), action: panelActionSchema }),
   ]),
-  /** Open the panel of the script that runs `command` in the background; their list where several could be it. */
-  'conversation:showScript': invoke([z.object({ taskId, command: z.string() })]),
+  /** Open the panel of what runs in the background and goes by `words` (a script's command, what a subagent is for); their list where several could be it. */
+  'conversation:showRunning': invoke([z.object({ taskId, words: z.string() })]),
   /** Stop the turn that runs; nothing when none does. */
   'conversation:interrupt': invoke([z.object({ taskId })]),
   /** Go on to the next permission mode. */

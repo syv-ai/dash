@@ -40,6 +40,7 @@ export function makeTask(
     createdByTaskId: null,
     favorite: false,
     sidebarTabs: {},
+    showConversation: null,
     protected: false,
     sortOrder: 0,
     totalTokens: 0,

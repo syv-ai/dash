@@ -97,6 +97,8 @@ export const BUSY = /\besc to interrupt\b/;
 export const QUEUED = /^Queued +· /;
 export const PROMPT_COMING = /^Waiting for permission…$/;
 
+/** Stands in the place of that line where a list is empty. */
+export const NOTHING_TO_SELECT = /^Nothing to select\. /;
 export const NUMBER_PROMPT =
   /^Select with numbers \[(\d+)-(\d+)\]( \(comma- or space-separated for several\))?\. Then [^:]*:(.*)$/;
 export const CONFIRM_PROMPT = /^Enter y\/n: ?(.*)$/;

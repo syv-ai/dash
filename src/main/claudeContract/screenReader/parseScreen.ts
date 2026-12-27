@@ -319,6 +319,8 @@ function detailIn(lines: string[], menu: string): string | null {
   return new Set(said).size === 1 ? said[0]! : null;
 }
 
+const NO_OPTIONS: PanelInput = { kind: 'number', min: 1, max: 0, several: false, typed: '' };
+
 /** A list whose search found nothing: it has no option to ask for, and can be searched again. */
 function emptyList(rest: Line[], cursorRow: number, hints: Hint[]): PanelInput | null {
   const isSearched = rest.some(({ text, row }) => g.SEARCH.test(text) && row !== cursorRow);
@@ -326,9 +328,7 @@ function emptyList(rest: Line[], cursorRow: number, hints: Hint[]): PanelInput |
   const hasRows =
     groupedRows(rest).size > 0 ||
     rest.some(({ text }) => g.ROW.test(text) || g.NUMBERED.test(text));
-  return isSearched && canSearch && !hasRows
-    ? { kind: 'number', min: 1, max: 0, several: false, typed: '' }
-    : null;
+  return isSearched && canSearch && !hasRows ? NO_OPTIONS : null;
 }
 
 /** The rows of a list with headings among them, which stands below its search; none in a list of another shape. */
@@ -502,6 +502,7 @@ function readInput(
         row,
       };
     }
+    if (g.NOTHING_TO_SELECT.test(text)) return { input: NO_OPTIONS, row };
     const confirm = g.CONFIRM_PROMPT.exec(text);
     if (confirm) return { input: { kind: 'confirm', typed: confirm[1]!.trim() }, row };
     const asked = g.CHAT_ENTRY.exec(text);

@@ -395,9 +395,24 @@ function printedText(text: string): string | null {
   );
 }
 
-/** All that some commands print: that there was nothing, or that the panel the person closed is closed. */
-const SAYS_NOTHING =
-  /^(?:\(no content\)|\p{Lu}[\p{L} ]{0,40} (?:dialog dismissed|panel closed))\.?$/u;
+/**
+ * All that some commands print: that there was nothing, or that the person closed
+ * their dialog and changed nothing. Each closes in words of its own (2.1.358).
+ */
+const SAYS_NOTHING = new RegExp(
+  `^(?:${[
+    '\\(no content\\)',
+    'Cancelled',
+    'No changes',
+    'Closed memory',
+    'Login interrupted',
+    'Did not add a working directory',
+    'Kept model as .{1,80}',
+    'Auto-compact window .{1,80} unchanged: .{1,80}',
+    '\\p{Lu}[\\p{L} ]{0,40} (?:dismissed|cancelled|panel closed)',
+  ].join('|')})\\.?$`,
+  'u',
+);
 
 /** `bridge_status`: Remote Control is on, and where; all that `/remote-control` prints. */
 const NOTICES = new Set(['compact_boundary', 'informational', 'bridge_status']);

@@ -806,6 +806,17 @@ describe('a list', () => {
     expect(last()).toEqual({ do: 'press', chord: 'r', option: '2' });
   });
 
+  it('takes a Ctrl key it names from anywhere in it, and leaves the others alone', async () => {
+    await open({ ...list(many), hints: [{ chord: 'ctrl+a', action: 'show all projects' }] });
+    const press = (key: string, held: object) =>
+      act(async () => void fireEvent.keyDown(document.activeElement!, { key, ...held }));
+    await press('b', { ctrlKey: true });
+    await press('a', { ctrlKey: true, metaKey: true });
+    expect(actOn).not.toHaveBeenCalled();
+    await press('a', { ctrlKey: true });
+    expect(last()).toEqual({ do: 'press', chord: 'ctrl+a' });
+  });
+
   it('shows another tab by a press or a sideways arrow, with no button for the arrows', async () => {
     await open(list(many));
     expect(screen.queryByRole('button', { name: /switch/ })).toBeNull();

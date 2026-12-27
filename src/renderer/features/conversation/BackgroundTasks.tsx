@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { isNamed, type BackgroundTask } from '@shared/conversation/backgroundTasks';
 import type { Artifact } from '@shared/conversation/artifact';
 import type { LiveAgent, LiveScript } from '@shared/conversation/live';
@@ -9,13 +10,14 @@ import { TAKES_KEYS } from './dockFocus';
 import { KeyArea } from './KeyArea';
 import { liveOf, useLive } from './liveStore';
 import { PanelFooter, type PanelProps } from './PanelFooter';
-import { titleOf, useArtifacts } from './store';
+import { ArtifactName } from './ArtifactName';
+import { useArtifacts } from './store';
 
 const TICK_MS = 1000;
 
 interface Row {
   id: string;
-  name: string;
+  name: ReactNode;
   /** Said under its name. */
   about: string | null;
   type: string;
@@ -48,6 +50,7 @@ function known(
 }
 
 function rowsOf(
+  taskId: string,
   tasks: readonly BackgroundTask[],
   live: { agents: LiveAgent[]; scripts: LiveScript[] },
   artifacts: readonly Artifact[],
@@ -66,7 +69,8 @@ function rowsOf(
   // Claude Code only counts these, as system tasks.
   const watches = live.scripts.flatMap(({ id, watches: url, startedAt }) => {
     if (url === null) return [];
-    const name = titleOf(artifacts.find((artifact) => artifact.url === url));
+    const artifact = artifacts.find((one) => one.url === url) ?? { url, title: '' };
+    const name = <ArtifactName taskId={taskId} artifact={artifact} />;
     const about = 'Follows the page, and opens it';
     return [
       {
@@ -93,7 +97,9 @@ export function BackgroundTasks({
   const live = useLive((s) => liveOf(s, taskId));
   const artifacts = useArtifacts(taskId);
   const now = useNow(TICK_MS);
-  const rows = rowsOf(tasks, live, artifacts, ({ key, label }) => act({ do: 'open', key, label }));
+  const rows = rowsOf(taskId, tasks, live, artifacts, ({ key, label }) =>
+    act({ do: 'open', key, label }),
+  );
   const close = () => !disabled && act({ do: 'cancel' });
   const onKey = (key: string): boolean => {
     if (key === 'ArrowLeft') close();

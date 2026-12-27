@@ -7,10 +7,11 @@ import { readLinkedItems } from '@main/services/forge';
 import { liveSessions, messageAddresses, sessionsLastActiveMs } from '@main/services/claude';
 import { ORCHESTRATOR_PROJECT_ID, ORCHESTRATOR_TASK_ID } from '@shared/orchestrator';
 import { isControlSupported } from '@main/utils/controlSupport';
-import { taskSessionService } from '@main/services/session';
+import { sessionRollover, taskSessionService } from '@main/services/session';
+import type { ConversationsPort } from './ports';
 
 /** A project's tasks from the task dialog and sidebar; taskLifecycle does the lifecycle. */
-export function registerTaskIpc(): void {
+export function registerTaskIpc({ conversations }: { conversations: ConversationsPort }): void {
   implement(taskContract, {
     'task:list': (_event, projectId) => databaseService.getTasks(projectId),
     'task:reorder': (_event, projectId, orderedTaskIds) =>
@@ -36,7 +37,14 @@ export function registerTaskIpc(): void {
       await archiveTask(id, options);
     },
     'task:restore': (_event, id) => restoreTask(id),
-    'task:update': (_event, { taskId, patch }) => updateTask(taskId, patch),
+    'task:update': (_event, { taskId, patch }) => {
+      const updated = updateTask(taskId, patch);
+      if (patch.showConversation !== undefined) {
+        sessionRollover.check();
+        conversations.reopenAll();
+      }
+      return updated;
+    },
     // When each task's conversation last changed: its transcript's mtime.
     'task:lastActive': (_event, ids) =>
       sessionsLastActiveMs(ids.flatMap((id) => databaseService.getTask(id) ?? [])),

@@ -58,7 +58,7 @@ export function registerAllIpc(ports: {
   registerSettingsIpc(ports);
   registerProjectIpc();
   registerScaffoldIpc();
-  registerTaskIpc();
+  registerTaskIpc(ports);
   registerPtyIpc();
   registerGitIpc();
   registerGithubIpc();

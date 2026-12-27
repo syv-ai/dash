@@ -273,13 +273,16 @@ it('interrupts only a turn that runs', async () => {
 describe('a list', () => {
   const titles = ['Release notes', 'Limits plan', 'Order plan'];
 
-  it('is searched, in place of the last search, and has its options back after', async () => {
-    const list = new FakeList(titles);
-    for (const text of ['plan', 'Limits', 'zzz', '']) {
-      await searchList(list, await list.panel(), text);
-      expect(list).toMatchObject({ filter: text, isSearching: false });
-    }
-  });
+  it.each([false, true])(
+    'is searched, in place of the last search, and has its options back after (by typing: %s)',
+    async (byTyping) => {
+      const list = new FakeList(titles, titles, byTyping);
+      for (const text of byTyping ? ['plan', '1 plan', ''] : ['plan', 'Limits', 'zzz', '']) {
+        await searchList(list, await list.panel(), text);
+        expect(list).toMatchObject({ filter: text, isSearching: false });
+      }
+    },
+  );
 
   it('shows the tab asked for, however far it is', async () => {
     const list = new FakeList(titles);

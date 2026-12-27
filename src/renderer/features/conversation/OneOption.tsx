@@ -1,6 +1,7 @@
 import { aroundOptions, optionsOf, type OptionItem } from '@shared/conversation/panelItems';
 import { useRef, useState, type KeyboardEvent } from 'react';
 import {
+  isSearchedByTyping,
   searchedFor,
   takesNote,
   type Hint,
@@ -81,6 +82,12 @@ export function OneOption({ taskId, panel, disabled, act, run, send, outcome }: 
     if (pressed === '/' && filter !== null) {
       field.current?.focus();
       return true;
+    }
+    const isHinted = hints.some(({ chord }) => chord === pressed);
+    if (isSearchedByTyping(panel) && isLetter(pressed) && !isHinted) {
+      // The key goes on into the field that has the keyboard now.
+      field.current?.focus();
+      return false;
     }
     const option =
       isKeyedByNumber && options.find(({ key, disabled: no }) => key === pressed && !no);

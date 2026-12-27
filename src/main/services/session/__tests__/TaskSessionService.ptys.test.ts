@@ -361,6 +361,15 @@ describe("a conversation's client", () => {
     sup.find.mockResolvedValue({ cwd: '/wt/t1', sessionId: 's1', pid: 7 });
   });
 
+  it("goes by the task's own choice before the setting", () => {
+    db.generation = -1;
+    expect(service.isOnCurrentSettings('t1')).toBe(true);
+    const task = tasks.get('t1')!;
+    tasks.set('t1', { ...task, showConversation: false });
+    expect(service.isOnCurrentSettings('t1')).toBe(false);
+    tasks.set('t1', task);
+  });
+
   it('is attached to a session that runs as one, and main reads its screen', async () => {
     db.generation = -1;
     const hooks = bridge();

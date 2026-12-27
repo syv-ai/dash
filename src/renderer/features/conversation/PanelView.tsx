@@ -1,7 +1,7 @@
 import { aroundOptions, optionsOf } from '@shared/conversation/panelItems';
 import { useRef, useState, type KeyboardEvent } from 'react';
 import type { AnswerOutcome, PanelAction } from '@shared/conversation/dock';
-import { isKeyed, type AskedQuestions, type Panel } from '@shared/conversation/panel';
+import { hintedChords, isKeyed, type AskedQuestions, type Panel } from '@shared/conversation/panel';
 import { CheckboxField } from '@renderer/ui/components';
 import { useKeptFocus, useOpenedFocus, useSettledKeys } from '@renderer/ui/hooks';
 import { Button, Fade, Textarea } from '@renderer/ui/primitives';
@@ -100,11 +100,18 @@ export function PanelView({
   };
   const onKeyDown = (e: KeyboardEvent) => {
     const { length } = panel.tabs;
+    const chord = ctrlChord(e);
+    if (chord && hintedChords(panel).some((hint) => hint.chord === chord)) {
+      e.preventDefault();
+      if (!disabled) press(chord);
+      return;
+    }
     if (e.key !== 'Tab' || !hasTabs || e.metaKey || e.ctrlKey || e.altKey) return;
     e.preventDefault();
     showTab((shownTab + (e.shiftKey ? length - 1 : 1)) % length);
   };
   const disabled = acting || nextTab !== null || !settled;
+  const press = (chord: string) => act({ do: 'press', chord });
   const props = { taskId, panel, act, send, run, outcome, disabled };
   return (
     <section
@@ -161,6 +168,12 @@ export function PanelView({
     </section>
   );
 }
+
+/** Ctrl and a letter, as a panel's hints name it: a field in the panel leaves it to the panel, as in the terminal. */
+const ctrlChord = (e: KeyboardEvent): string | null =>
+  e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey && /^[a-z]$/i.test(e.key)
+    ? `ctrl+${e.key.toLowerCase()}`
+    : null;
 
 /** The question on screen, or Dash's words for whether to send the answers. */
 const askedIn = (asks: AskedQuestions | null) =>

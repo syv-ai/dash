@@ -1,1 +1,1 @@
-export { showsConversation } from './showsConversation';
+export { useShowsConversation } from './showsConversation';

@@ -1,9 +1,11 @@
 import { bus, onSelect, type StoreModule } from '@renderer/platform';
+import { useProjects } from '@renderer/state/projects';
 import { useSettings } from '@renderer/state/settings';
 import { sessionRegistry, setTaskTyper } from '@renderer/features/terminal/browser';
 import { takeDock, takeVersion } from './dockStore';
 import { takeLive } from './liveStore';
 import { artifacts, conversation } from './store';
+import { showsConversation } from './showsConversation';
 import { typeIntoBox } from './typeIntoBox';
 
 /** Keeps the conversations up with their sessions, and takes the agents' terminals'
@@ -28,14 +30,8 @@ export const conversationModule: StoreModule = {
     add(bus.on('conversation:live', ({ taskId, update }) => takeLive(taskId, update)));
     setTaskTyper(typeIntoBox);
     add(() => setTaskTyper(null));
-    add(
-      onSelect(
-        useSettings,
-        (s) => s.showConversation,
-        (shown) => {
-          if (shown) sessionRegistry.disposeTaskAgents();
-        },
-      ),
-    );
+    const letGo = () => sessionRegistry.disposeAgents(showsConversation);
+    add(onSelect(useSettings, (s) => s.showConversation, letGo));
+    add(onSelect(useProjects, (s) => s.tasksByProject, letGo));
   },
 };

@@ -189,11 +189,14 @@ export const isKeyed = ({ fidelity, input }: Panel): boolean =>
   fidelity === 'plain' || !(['number', 'confirm', 'text'] as const).some((k) => k === input.kind);
 
 /** What a list of options is filtered by now; null for a panel that isn't one that can be searched. */
-export function searchedFor({ input, items, hints, isPrompt }: Panel): string | null {
-  const canSearch = hints.some(({ does }) => does === 'search');
-  if (isPrompt || input.kind !== 'number' || !canSearch) return null;
+export function searchedFor({ input, items, isPrompt }: Panel): string | null {
+  if (isPrompt || input.kind !== 'number') return null;
   return items.find((item) => item.kind === 'search')?.value ?? null;
 }
+
+/** Whether a list's search opens with whatever is typed, not with a key of its own. */
+export const isSearchedByTyping = (panel: Panel): boolean =>
+  searchedFor(panel) !== null && !panel.hints.some(({ does }) => does === 'search');
 
 /** Whether `now` is the list `panel` is, whatever each is filtered to. */
 export const isSameList = (panel: Panel, now: Panel): boolean =>

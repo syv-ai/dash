@@ -10,7 +10,14 @@ vi.mock('@main/services/claude', () => ({
   sessionTranscriptPath: () => transcript.file,
 }));
 
-import { readArtifacts } from '../artifacts';
+const sessions = vi.hoisted(() => ({ paths: [] as (string | null)[] }));
+vi.mock('@main/db', () => ({
+  databaseService: {
+    getTaskSessions: () => sessions.paths.map((transcriptPath) => ({ transcriptPath })),
+  },
+}));
+
+import { readArtifacts, readArtifactTitle } from '../artifacts';
 
 const task = { id: 't1' } as StoredTask;
 const read = async () => (await readArtifacts(task)).map(({ url, title }) => [url.at(-1), title]);
@@ -70,4 +77,13 @@ it('waits for the end of a line that is being written, and starts over in a file
   fs.writeFileSync(transcript.file, '');
   write({ type: 'x' });
   expect(await read()).toEqual([]);
+});
+
+it("finds an artifact's title in the task's other sessions, the latest that has one", async () => {
+  const [older, newer] = ['old.jsonl', 'new.jsonl'].map((name) => path.join(dir, name));
+  fs.writeFileSync(older!, `${JSON.stringify(published(1, 'Map'))}\n`);
+  fs.writeFileSync(newer!, `${JSON.stringify(published(1, 'Map, again'))}\n`);
+  sessions.paths = [older!, newer!, null, path.join(dir, 'gone.jsonl')];
+  expect(await readArtifactTitle(task, at(1))).toBe('Map, again');
+  expect(await readArtifactTitle(task, at(2))).toBeNull();
 });

@@ -1,11 +1,12 @@
+import type { Task } from '@shared/types';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { withChannels } from '@renderer/platform/__tests__/helpers/electronApiMock';
 import type { ConversationPage, ConversationRange } from '@shared/conversation/transcript';
 import '../module';
 
-const disposeTaskAgents = vi.hoisted(() => vi.fn());
+const disposeAgents = vi.hoisted(() => vi.fn<(isGone: (taskId: string) => boolean) => void>());
 vi.mock('@renderer/features/terminal/browser', () => ({
-  sessionRegistry: { disposeTaskAgents },
+  sessionRegistry: { disposeAgents },
   setTaskTyper: vi.fn(),
 }));
 
@@ -49,7 +50,7 @@ const read = vi.fn(async (arg: Parameters<typeof readFile>[0]) => {
 beforeEach(async () => {
   vi.resetModules();
   read.mockClear();
-  disposeTaskAgents.mockClear();
+  disposeAgents.mockClear();
   file = { sessionId: 's1', length: 5 };
   (globalThis as unknown as { window: unknown }).window = {
     electronAPI: withChannels({ 'conversation:read': read, on: vi.fn(() => () => {}) }),
@@ -111,10 +112,18 @@ describe('conversation store', () => {
   });
 });
 
-it("lets the agents' terminals go once sessions show as conversations", async () => {
+it("lets the terminals of the agents that show as conversations go, by the task's choice or the setting", async () => {
   const { useSettings } = await import('@renderer/state/settings');
+  const { useProjects } = await import('@renderer/state/projects');
+  const task = (id: string, showConversation: boolean | null) => ({ id, showConversation }) as Task;
+  const gone = () => {
+    const isGone = disposeAgents.mock.lastCall![0];
+    return ['own', 'by setting', 'terminal'].filter(isGone);
+  };
+  useProjects.setState({
+    tasksByProject: { p1: [task('own', true), task('by setting', null), task('terminal', false)] },
+  });
+  expect(gone()).toEqual(['own']);
   useSettings.setState({ showConversation: true });
-  expect(disposeTaskAgents).toHaveBeenCalledOnce();
-  useSettings.setState({ showConversation: false });
-  expect(disposeTaskAgents).toHaveBeenCalledOnce();
+  expect(gone()).toEqual(['own', 'by setting']);
 });

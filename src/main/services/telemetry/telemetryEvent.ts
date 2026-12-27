@@ -158,7 +158,7 @@ const EVENTS = {
   terminal_started: nothing,
   conversation_opened: nothing,
   conversation_message_sent: nothing,
-  conversation_script_shown: nothing,
+  conversation_running_shown: nothing,
   conversation_input_refused: z.strictObject({
     do: z.enum([
       'send',

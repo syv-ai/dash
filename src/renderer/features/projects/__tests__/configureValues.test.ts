@@ -90,6 +90,7 @@ describe('local-only settings', () => {
       taskDefaults: { extraArgs: undefined, addDirs: undefined },
       session: { autoCompactWindow: undefined },
       sidebarTabs: {},
+      showConversation: null,
     });
   });
 

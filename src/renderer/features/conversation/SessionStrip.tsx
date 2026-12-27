@@ -1,9 +1,11 @@
+import type { KeyboardEvent, ReactNode } from 'react';
 import { Shapes, Terminal } from 'lucide-react';
 import type { Artifact } from '@shared/conversation/artifact';
 import type { LiveAgent, LiveScript } from '@shared/conversation/live';
 import { runningTime } from '@shared/time';
 import { openLink, useNow } from '@renderer/platform';
 import { StatusDot } from '@renderer/ui/components';
+import { useRovingList, type RovingRow } from '@renderer/ui/hooks';
 import {
   Button,
   DropdownMenu,
@@ -12,53 +14,98 @@ import {
   DropdownMenuTrigger,
   EasedHeight,
   Fade,
-  TextLink,
   TraceAction,
-  TraceDescription,
-  TraceDetail,
-  TraceIcon,
-  TraceLine,
-  TraceTitle,
 } from '@renderer/ui/primitives';
-import { formatTokens, plural } from '@renderer/lib';
-import { showScript } from './dockStore';
+import { cn, formatTokens, plural } from '@renderer/lib';
+import { ArtifactName } from './ArtifactName';
+import { RUNNING } from './dockFocus';
+import { showRunning } from './dockStore';
 import { liveOf, useLive } from './liveStore';
-import { titleOf, useArtifacts } from './store';
+import { useArtifacts } from './store';
 
 const TICK_MS = 1000;
 
+/** One line of the strip: a row of its list, which a press or Enter opens. */
+interface Line {
+  key: string;
+  label: string;
+  open: () => void;
+  draw: (row: RovingRow) => ReactNode;
+}
+
 /**
  * What goes with the conversation, under the message box: the subagents and
- * scripts that run, each gone once it ends, and the artifacts made in it.
+ * scripts that run, each gone once it ends, and the artifacts made in it. One
+ * list to the keyboard, which `onLeave` takes back to the box, above the first line.
  */
-export function SessionStrip({ taskId }: { taskId: string }) {
+export function SessionStrip({ taskId, onLeave }: { taskId: string; onLeave: () => void }) {
   const agents = useLive((s) => liveOf(s, taskId).agents);
   const tasks = useLive((s) => liveOf(s, taskId).scripts);
-  const scripts = tasks.filter(({ watches }) => watches === null);
   const watched = tasks.flatMap(({ watches }) => watches ?? []);
   const made = withWatched(useArtifacts(taskId), watched);
-  const isEmpty = agents.length + scripts.length + made.length === 0;
+  const [latest] = made;
+  const lines: Line[] = [
+    ...agents.map((agent) => {
+      const open = () => void showRunning(taskId, agent.description);
+      return {
+        key: agent.id,
+        label: agent.name ?? agent.type,
+        open,
+        draw: (row: RovingRow) => <Subagent agent={agent} open={open} row={row} />,
+      };
+    }),
+    ...tasks
+      .filter(({ watches }) => watches === null)
+      .map((script) => {
+        const open = () => void showRunning(taskId, script.command);
+        return {
+          key: script.id,
+          label: script.description || script.command,
+          open,
+          draw: (row: RovingRow) => <Script script={script} open={open} row={row} />,
+        };
+      }),
+    ...(latest
+      ? [
+          {
+            key: latest.url,
+            label: latest.title,
+            open: () => void openLink(latest.url),
+            draw: (row: RovingRow) => (
+              <Artifacts taskId={taskId} made={made} watched={watched} row={row} />
+            ),
+          },
+        ]
+      : []),
+  ];
+  const list = useRovingList({
+    nodes: lines.map(({ key, label }) => ({ key, label, depth: 0, focusable: true })),
+    selectedIndex: 0,
+    onOpen: (index) => lines[index]?.open(),
+  });
+  const isEmpty = lines.length === 0;
+  const onKeyDown = (e: KeyboardEvent) => {
+    const at = (e.target as HTMLElement).dataset.key;
+    if (at && (e.key === 'Escape' || (e.key === 'ArrowUp' && at === lines[0]?.key))) {
+      e.preventDefault();
+      onLeave();
+    } else list.onKeyDown(e);
+  };
   return (
     <EasedHeight>
       {!isEmpty && (
         <Fade>
-          <div className="scrollbar-thin-hover mb-3 max-h-40 overflow-y-auto">
-            {agents.length > 0 && (
-              <ul aria-label="Subagents">
-                {agents.map((agent) => (
-                  <Subagent key={agent.id} agent={agent} />
-                ))}
-              </ul>
-            )}
-            {scripts.length > 0 && (
-              <ul aria-label="Running scripts">
-                {scripts.map((script) => (
-                  <Script key={script.id} taskId={taskId} script={script} />
-                ))}
-              </ul>
-            )}
-            <Artifacts made={made} watched={watched} />
-          </div>
+          <ul
+            {...RUNNING}
+            ref={list.listRef}
+            aria-label="Under way in this session"
+            onKeyDown={onKeyDown}
+            className="scrollbar-thin-hover -mx-3 mb-3 max-h-40 overflow-y-auto"
+          >
+            {lines.map(({ key, draw }) => (
+              <li key={key}>{draw(list.rowProps(key))}</li>
+            ))}
+          </ul>
         </Fade>
       )}
     </EasedHeight>
@@ -76,63 +123,75 @@ const withWatched = (
     .map((url) => ({ url, title: '' })),
 ];
 
-/** A script by what it is for, or by its command; pressed, it shows its output. */
-function Script({ taskId, script }: { taskId: string; script: LiveScript }) {
+interface LineProps {
+  open: () => void;
+  row: RovingRow;
+}
+
+/** A script by what it is for, or by its command. */
+function Script({ script, open, row }: LineProps & { script: LiveScript }) {
   const { description, command, startedAt } = script;
   const now = useNow(TICK_MS);
   const line = command.trim().split('\n')[0]!;
   return (
-    <li>
-      <TraceAction
-        icon={<Terminal size={14} strokeWidth={1.8} />}
-        title={description || line || 'Watching'}
-        isRunning
-        description={description && line}
-        detail={startedAt === null ? 'Running' : runningTime(now - startedAt)}
-        onPress={() => void showScript(taskId, command)}
-      />
-    </li>
+    <TraceAction
+      icon={<Terminal size={14} strokeWidth={1.8} />}
+      title={description || line || 'Watching'}
+      isRunning
+      description={description && line}
+      detail={startedAt === null ? 'Running' : runningTime(now - startedAt)}
+      onPress={open}
+      row={row}
+    />
   );
 }
 
 /** The artifact last made or changed, by its title, and the others in a menu: they stay as long as the conversation. One that is kept in step with the session says so. */
 function Artifacts({
-  made: [latest, ...others],
+  taskId,
+  made,
   watched,
+  row,
 }: {
+  taskId: string;
   made: readonly Artifact[];
   watched: readonly string[];
+  row: RovingRow;
 }) {
+  const [latest, ...others] = made;
   if (!latest) return null;
+  const isLive = watched.includes(latest.url);
   return (
-    <TraceLine>
-      <TraceIcon>
-        <Shapes size={14} strokeWidth={1.8} />
-      </TraceIcon>
-      <TraceDescription>
-        <TextLink href={latest.url}>{titleOf(latest)}</TextLink>
-      </TraceDescription>
-      <TraceDetail>
-        {watched.includes(latest.url) && 'Live'}
-        {others.length > 0 && (
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button variant="bare" aria-label={`${plural(others.length, 'more artifact')}`}>
-                {others.length} more
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-              {others.map((artifact) => (
-                <DropdownMenuItem key={artifact.url} onSelect={() => void openLink(artifact.url)}>
-                  {titleOf(artifact)}
-                  {watched.includes(artifact.url) && ' · Live'}
-                </DropdownMenuItem>
-              ))}
-            </DropdownMenuContent>
-          </DropdownMenu>
-        )}
-      </TraceDetail>
-    </TraceLine>
+    <TraceAction
+      icon={<Shapes size={14} strokeWidth={1.8} className={cn(isLive && 'text-state-idle')} />}
+      title={<ArtifactName taskId={taskId} artifact={latest} />}
+      detail={
+        <>
+          {isLive && <span className="text-state-idle">Live</span>}
+          {others.length > 0 && (
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="bare" aria-label={`${plural(others.length, 'more artifact')}`}>
+                  {others.length} more
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                {others.map((artifact) => (
+                  <DropdownMenuItem key={artifact.url} onSelect={() => void openLink(artifact.url)}>
+                    <ArtifactName taskId={taskId} artifact={artifact} />
+                    {watched.includes(artifact.url) && (
+                      <span className="ml-auto pl-3 text-state-idle">Live</span>
+                    )}
+                  </DropdownMenuItem>
+                ))}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          )}
+        </>
+      }
+      onPress={() => void openLink(latest.url)}
+      row={row}
+    />
   );
 }
 
@@ -143,7 +202,7 @@ const STATE_WORDS: Record<LiveAgent['status'], string | null> = {
   idle: 'Idle',
 };
 
-function Subagent({ agent }: { agent: LiveAgent }) {
+function Subagent({ agent, open, row }: LineProps & { agent: LiveAgent }) {
   const { status, tokens } = agent;
   const now = useNow(TICK_MS);
   const facts = [
@@ -152,18 +211,19 @@ function Subagent({ agent }: { agent: LiveAgent }) {
     tokens > 0 && `${formatTokens(tokens)} tokens`,
   ].filter(Boolean);
   return (
-    <li>
-      <TraceLine>
-        <TraceIcon>
-          <StatusDot
-            state={status === 'idle' ? 'idle' : 'work'}
-            label={STATE_WORDS[status] ?? 'Running'}
-          />
-        </TraceIcon>
-        <TraceTitle isRunning={status === 'running'}>{agent.name ?? agent.type}</TraceTitle>
-        <TraceDescription>{agent.description}</TraceDescription>
-        <TraceDetail>{facts.join(' · ')}</TraceDetail>
-      </TraceLine>
-    </li>
+    <TraceAction
+      icon={
+        <StatusDot
+          state={status === 'idle' ? 'idle' : 'work'}
+          label={STATE_WORDS[status] ?? 'Running'}
+        />
+      }
+      title={agent.name ?? agent.type}
+      isRunning={status === 'running'}
+      description={agent.description}
+      detail={facts.join(' · ')}
+      onPress={open}
+      row={row}
+    />
   );
 }

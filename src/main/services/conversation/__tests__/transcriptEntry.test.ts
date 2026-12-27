@@ -147,9 +147,33 @@ describe('transcriptEntry', () => {
     expect(user('<local-command-stdout>Turned on plan mode</local-command-stdout>')).toEqual([
       { kind: 'output', of: 'command', text: whole('Turned on plan mode') },
     ]);
-    for (const nothing of ['(no content)', 'Artifacts panel closed', 'Status dialog dismissed']) {
-      expect(user(`<local-command-stdout>${nothing}</local-command-stdout>`)).toEqual([]);
-    }
+  });
+
+  // Each as Claude Code 2.1.358 printed it when its dialog was closed.
+  it.each([
+    '(no content)',
+    'Artifacts panel closed',
+    'Status dialog dismissed',
+    'MCP dialog dismissed',
+    'Theme picker dismissed',
+    'Resume cancelled',
+    'Export cancelled',
+    'Cancelled',
+    'No changes',
+    'Closed memory',
+    'Login interrupted',
+    'Did not add a working directory.',
+    'Kept model as `Opus 5.6`',
+    'Auto-compact window for Opus 5.6 unchanged: auto (400k tokens)',
+  ])('shows nothing for a dialog closed without a choice: %s', (nothing) => {
+    expect(user(`<local-command-stdout>${nothing}</local-command-stdout>`)).toEqual([]);
+  });
+
+  it('shows what a choice in a dialog did', () => {
+    const did = 'Set model to `Opus 5.6 (default)` and saved as your default for new sessions';
+    expect(user(`<local-command-stdout>${did}</local-command-stdout>`)).toEqual([
+      { kind: 'output', of: 'command', text: whole(did) },
+    ]);
   });
 
   it("shows another session's message, and nothing Claude Code tells Claude on its own", () => {

@@ -165,10 +165,14 @@ function block(t: Token, key: number, style: Style, isGrowing: boolean): ReactNo
       const c = t as Tokens.Code;
       // Half a diagram is a syntax error.
       if (c.lang === 'mermaid' && !isGrowing) {
-        return <Diagram key={key} source={c.text} size={size} />;
+        return (
+          <div key={key} className="markdown-apart">
+            <Diagram source={c.text} size={size} />
+          </div>
+        );
       }
       return (
-        <div key={key}>
+        <div key={key} className="markdown-apart">
           {c.lang === 'suggestion' && <div className="type-caption">Suggested change</div>}
           <CodeBlock code={c.text} lang={c.lang} size={size} isGrowing={isGrowing} />
         </div>
@@ -224,7 +228,7 @@ function block(t: Token, key: number, style: Style, isGrowing: boolean): ReactNo
         );
       };
       return (
-        <div key={key} className="markdown-table">
+        <div key={key} className="markdown-apart">
           <Copyable text={tb.raw.trim()}>
             <table className="w-full table-fixed border-collapse">
               <thead>

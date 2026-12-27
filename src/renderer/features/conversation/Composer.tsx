@@ -25,7 +25,7 @@ import {
   takeBack,
   useDocks,
 } from './dockStore';
-import { TAKES_KEYS } from './dockFocus';
+import { focusRunning, TAKES_KEYS } from './dockFocus';
 import { useCompletion } from './useCompletion';
 import { useNamed } from './useNamed';
 import { VersionUntested } from './VersionUntested';
@@ -62,7 +62,7 @@ const isPlain = (e: React.KeyboardEvent<HTMLTextAreaElement>) =>
   !(e.shiftKey || e.altKey || e.metaKey || e.ctrlKey) &&
   e.currentTarget.selectionStart === e.currentTarget.selectionEnd;
 
-/** The message box. Enter sends, Shift+Enter starts a line, Escape stops the turn, ↑ and ↓ at its edges go through what was sent before; an open `/` or `@` list has them first. */
+/** The message box. Enter sends, Shift+Enter starts a line, Escape stops the turn, ↑ and ↓ at its edges go through what was sent before, and ↓ from an empty one to what runs under it; an open `/` or `@` list has them first. */
 export function Composer({ taskId, cwd, busy, queued, mode }: ComposerProps) {
   const draft = useDocks((s) => s.drafts[taskId] ?? '');
 
@@ -112,6 +112,7 @@ export function Composer({ taskId, cwd, busy, queued, mode }: ComposerProps) {
     } else if ((e.key === 'ArrowUp' || e.key === 'ArrowDown') && isPlain(e)) {
       const { isFirst, isLast } = caretRow(e.currentTarget);
       const isUp = e.key === 'ArrowUp';
+      if (!isUp && !draft && !recalled && focusRunning(e.currentTarget)) return e.preventDefault();
       if (!(isUp ? isFirst : isLast && recalled)) return;
       e.preventDefault();
       void goThroughSent(isUp ? 1 : -1);

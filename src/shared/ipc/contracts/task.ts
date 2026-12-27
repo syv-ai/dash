@@ -38,6 +38,7 @@ const updateTaskInputSchema = z.strictObject({
     dashAccess: z.boolean().optional(),
     parentTaskId: z.string().nullable().optional(),
     sidebarTabs: tabChoicesChangeSchema.optional(),
+    showConversation: z.boolean().nullable().optional(),
     launchOptions: launchOptionsSchema.optional(),
   }),
 });

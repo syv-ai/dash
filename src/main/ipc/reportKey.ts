@@ -102,6 +102,7 @@ const ROWS: ReportKeyRows = {
       dashAccess: true,
       parentTaskId: true,
       sidebarTabs: true,
+      showConversation: true,
       launchOptions: true,
     }),
   },

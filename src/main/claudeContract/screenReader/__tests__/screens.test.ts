@@ -21,7 +21,7 @@ const words = (text: string) => text.match(/[\p{L}\d][\p{L}\d./+-]*/gu) ?? [];
 const MARKS = new Set(
   words(`selected current disabled unavailable opens checked not collapsed expanded y n
     Search plugins type to search more above below of tab from Text adjust Enter y/n
-    for agents Side question`),
+    for agents Side question Nothing select. Escape cancel`),
 );
 
 /** Every word in the frame but in `raw`, which holds the lines as they are. */

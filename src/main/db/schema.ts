@@ -120,6 +120,8 @@ export const tasks = sqliteTable(
     // The sidebar tabs the person shows or hides for this task (TabChoices), as
     // JSON; null when it inherits them all.
     sidebarTabs: text('sidebar_tabs'),
+    // Whether its session shows as a conversation; null goes by the setting.
+    showConversation: integer('show_conversation', { mode: 'boolean' }),
     sortOrder: integer('sort_order').notNull().default(0),
     // The sum of the task's sessions' totals (taskSessions) and the earlier_*
     // pair below, written with them (DatabaseService.recordTokenRead).

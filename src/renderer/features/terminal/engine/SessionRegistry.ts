@@ -2,7 +2,6 @@ import { TerminalSessionManager } from './TerminalSessionManager';
 import type { TerminalActivity } from './resizeVeil';
 import { clampKeptReady, KEPT_READY_DEFAULT } from '@renderer/state/settings';
 import { markViewed, pickEvictions } from './keptTerminals';
-import { isOrchestratorTask } from '@shared/orchestrator';
 import { parsePtyId, type PtyId } from '@shared/ptyIds';
 import { clock, devMemoryEvent, ipc } from '@renderer/platform';
 
@@ -184,9 +183,9 @@ class SessionRegistryImpl {
     this.disposeWhere((pty) => pty.kind === 'service' && pty.taskId === taskId);
   }
 
-  /** Dispose every task's agent terminal: their sessions show as conversations now. */
-  disposeTaskAgents(): void {
-    this.disposeWhere((pty) => pty.kind === 'agent' && !isOrchestratorTask(pty.taskId));
+  /** Dispose the agent terminals of the tasks that have gone over to another view. */
+  disposeAgents(isGone: (taskId: string) => boolean): void {
+    this.disposeWhere((pty) => pty.kind === 'agent' && isGone(pty.taskId));
   }
 
   private disposeWhere(matches: (pty: PtyId) => boolean): void {
