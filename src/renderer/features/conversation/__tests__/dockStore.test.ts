@@ -30,7 +30,14 @@ const compose = (draft = ''): Dock => ({
 
 beforeEach(() => {
   vi.clearAllMocks();
-  useDocks.setState({ docks: {}, drafts: {}, pasted: {}, givenBack: {}, recalls: {} });
+  useDocks.setState({
+    docks: {},
+    drafts: {},
+    pasted: {},
+    givenBack: {},
+    attached: {},
+    recalls: {},
+  });
 });
 
 describe('a quote', () => {

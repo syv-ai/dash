@@ -103,6 +103,18 @@ describe('app IPC handle channels', () => {
     expect(await invoke('app:showOpenDialog')).toEqual({ success: true, data: [] });
   });
 
+  it('app:pickFiles gives the files picked, the dialog opening in the folder', async () => {
+    m.showOpenDialog.mockResolvedValue({ canceled: false, filePaths: ['/w/a', '/w/b'] });
+    const picked = await invoke('app:pickFiles', { folder: '/w' });
+    expect(picked).toEqual({ success: true, data: ['/w/a', '/w/b'] });
+    expect(m.showOpenDialog.mock.lastCall?.at(-1)).toEqual({
+      defaultPath: '/w',
+      properties: ['openFile', 'multiSelections'],
+    });
+    m.showOpenDialog.mockResolvedValue({ canceled: true, filePaths: [] });
+    expect(await invoke('app:pickFiles', { folder: '/w' })).toEqual({ success: true, data: [] });
+  });
+
   // app:pickExecutable takes no arguments.
   it('app:pickExecutable delegates to dialog.showOpenDialog', async () => {
     m.showOpenDialog.mockResolvedValue({ canceled: false, filePaths: ['/bin/a', '/bin/b'] });

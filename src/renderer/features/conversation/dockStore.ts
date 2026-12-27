@@ -6,6 +6,7 @@ import { create } from 'zustand';
 import type { Dock, PanelAction } from '@shared/dock';
 import { edited, joined, typedMessage, type Message, type Stretch } from '@shared/message';
 import { confirm, request, toast, track } from '@renderer/platform';
+import { mentionOf, withFiles, type AttachedFile } from './attachments';
 
 /** The person going back through what they sent before. */
 interface Recall {
@@ -23,6 +24,8 @@ interface DockState {
   pasted: Readonly<Record<string, readonly Stretch[]>>;
   /** What each task's box in Claude Code last held of the person's, which has come over here already. */
   givenBack: Readonly<Record<string, string>>;
+  /** The files that go with each task's draft. */
+  attached: Readonly<Record<string, readonly AttachedFile[]>>;
   /** None while a task's box holds the unsent message. */
   recalls: Readonly<Record<string, Recall | undefined>>;
 }
@@ -32,6 +35,7 @@ export const useDocks = create<DockState>(() => ({
   drafts: {},
   pasted: {},
   givenBack: {},
+  attached: {},
   recalls: {},
 }));
 
@@ -136,17 +140,55 @@ export function takeBack(taskId: string): Promise<boolean> {
   );
 }
 
-/** Send the task's draft. The box is free for the next message at once; one that was refused comes back to it. */
+const attachedTo = (taskId: string): readonly AttachedFile[] =>
+  useDocks.getState().attached[taskId] ?? [];
+
+/** One picked twice goes along once. */
+const setAttached = (taskId: string, files: readonly AttachedFile[]): void =>
+  useDocks.setState(({ attached }) => ({
+    attached: {
+      ...attached,
+      [taskId]: [...new Map(files.map((file) => [file.path, file])).values()],
+    },
+  }));
+
+/** Has the person pick files to go with the task's draft, the dialog opening in its folder. */
+export async function attachFiles(taskId: string, cwd: string): Promise<void> {
+  try {
+    const paths = await request('app:pickFiles', { folder: cwd });
+    if (!paths.length) return;
+    setAttached(taskId, [
+      ...attachedTo(taskId),
+      ...paths.map((path) => ({ path, mention: mentionOf(path, cwd) })),
+    ]);
+    track('conversation_files_attached', { count: paths.length });
+  } catch (err) {
+    toast.failure('No file was attached', err);
+  }
+}
+
+export const detachFile = (taskId: string, path: string): void =>
+  setAttached(
+    taskId,
+    attachedTo(taskId).filter((file) => file.path !== path),
+  );
+
+/** Send the task's draft and its files. The box is free for the next message at once; one that was refused comes back to it. */
 export async function sendDraft(taskId: string): Promise<void> {
-  const message = messageOf(taskId);
-  if (!message.text.trim()) return;
+  const written = messageOf(taskId);
+  const files = attachedTo(taskId);
+  if (!written.text.trim() && !files.length) return;
+  const message = withFiles(written, files);
   setMessage(taskId, typedMessage(''));
+  setAttached(taskId, []);
   setRecall(taskId, undefined);
   const sent = await tell(
     'The message was not sent',
     request('conversation:send', { taskId, ...message }),
   );
-  if (!sent) putBack(taskId, message);
+  if (sent) return;
+  putBack(taskId, written);
+  setAttached(taskId, [...files, ...attachedTo(taskId)]);
 }
 
 export const actOn = (taskId: string, rev: number, action: PanelAction): Promise<boolean> =>

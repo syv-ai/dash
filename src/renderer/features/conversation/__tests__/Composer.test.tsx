@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { beforeEach, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const request = vi.hoisted(() => vi.fn());
 vi.mock('@renderer/platform', async (actual) => ({
@@ -48,7 +48,7 @@ beforeEach(() => {
       }
       return undefined;
     });
-  useDocks.setState({ recalls: {} });
+  useDocks.setState({ recalls: {}, attached: {} });
   setDraft('t', '');
   view = render(composer());
 });
@@ -190,4 +190,51 @@ it('takes back what is queued rather than going through what was sent', () => {
   view.rerender(composer(true));
   press('ArrowUp');
   expect(request.mock.calls).toEqual([['conversation:takeBack', { taskId: 't' }]]);
+});
+
+describe('attached files', () => {
+  const attach = async (...paths: string[]) => {
+    request.mockResolvedValueOnce(paths);
+    fireEvent.click(screen.getByRole('button', { name: 'Attach files' }));
+    await waitFor(() => expect(names()).toContain(paths.at(-1)!.split(/[\\/]/).at(-1)));
+  };
+  const names = () => screen.queryAllByRole('listitem').map((chip) => chip.textContent);
+
+  it('go with the message, named as Claude Code reads them, and are off the next one', async () => {
+    await attach('/w/src/app.ts', '/tmp/my shot.png');
+    expect(request).toHaveBeenLastCalledWith('app:pickFiles', { folder: '/w' });
+    await attach('/w/src/app.ts');
+    expect(names()).toEqual(['app.ts', 'my shot.png']);
+    type('look at these');
+    press('Enter');
+    expect(sent()).toEqual([
+      [
+        'conversation:send',
+        {
+          taskId: 't',
+          text: 'look at these\n@src/app.ts @"/tmp/my shot.png"',
+          pasted: [],
+        },
+      ],
+    ]);
+    expect(names()).toEqual([]);
+  });
+
+  it('can be taken off, and go without a word', async () => {
+    await attach('/w/a.txt', '/w/b.txt');
+    fireEvent.click(screen.getByRole('button', { name: 'Remove a.txt' }));
+    expect(names()).toEqual(['b.txt']);
+    expect(document.activeElement).toBe(box());
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+    expect(sent()[0]![1]).toMatchObject({ text: '@b.txt' });
+  });
+
+  it('come back with a message that was refused', async () => {
+    await attach('/w/a.txt');
+    type('look');
+    request.mockRejectedValueOnce(new Error('A prompt is open'));
+    press('Enter');
+    await waitFor(() => expect(names()).toEqual(['a.txt']));
+    expect(draftOf('t')).toBe('look');
+  });
 });

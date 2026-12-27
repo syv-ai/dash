@@ -403,6 +403,7 @@ describe('IPC channel set', () => {
           "app:openInEditor",
           "app:openInIDE",
           "app:pickExecutable",
+          "app:pickFiles",
           "app:secretStorage",
           "app:showOpenDialog",
           "autoUpdate:check",

@@ -72,11 +72,13 @@ function matching({ paths, folders, agents }: Mentionable, typed: string): Menti
   ];
 }
 
+/** A path as it follows an `@`. */
+export const mentionedPath = (path: string): string => (/\s/.test(path) ? `"${path}"` : path);
+
 /** What follows the `@`. */
 function written(mention: Mention): string {
   if (mention.kind === 'agent') return `"${mention.agent.name} (agent)"`;
-  const path = mention.kind === 'folder' ? `${mention.path}/` : mention.path;
-  return /\s/.test(path) ? `"${path}"` : path;
+  return mentionedPath(mention.kind === 'folder' ? `${mention.path}/` : mention.path);
 }
 
 /**

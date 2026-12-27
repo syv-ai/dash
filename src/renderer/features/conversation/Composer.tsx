@@ -1,7 +1,7 @@
 import { useCallback, useRef, type ChangeEvent } from 'react';
 import { flushSync } from 'react-dom';
 import type { Stretch } from '@shared/message';
-import { ArrowUp, Square } from 'lucide-react';
+import { ArrowUp, Plus, Square } from 'lucide-react';
 import {
   Button,
   InputGroup,
@@ -13,7 +13,18 @@ import {
 } from '@renderer/ui/primitives';
 import { IconButton } from '@renderer/ui/components';
 import { caretRow } from '@renderer/ui/hooks';
-import { cycleMode, interrupt, recall, sendDraft, setDraft, takeBack, useDocks } from './dockStore';
+import { AttachedFiles } from './AttachedFiles';
+import {
+  attachFiles,
+  cycleMode,
+  detachFile,
+  interrupt,
+  recall,
+  sendDraft,
+  setDraft,
+  takeBack,
+  useDocks,
+} from './dockStore';
 import { TAKES_KEYS } from './dockFocus';
 import { useCompletion } from './useCompletion';
 import { useNamed } from './useNamed';
@@ -54,6 +65,7 @@ const isPlain = (e: React.KeyboardEvent<HTMLTextAreaElement>) =>
 export function Composer({ taskId, cwd, busy, queued, mode }: ComposerProps) {
   const draft = useDocks((s) => s.drafts[taskId] ?? '');
 
+  const files = useDocks((s) => s.attached[taskId]);
   const recalled = useDocks((s) => s.recalls[taskId]);
   /** As it was sent: once changed it is a message like any other. */
   const isRecalled = !!recalled && recalled.messages[recalled.at]?.text === draft;
@@ -108,6 +120,16 @@ export function Composer({ taskId, cwd, busy, queued, mode }: ComposerProps) {
   return (
     <div className="mb-4">
       <InputGroup>
+        {!!files?.length && (
+          <AttachedFiles
+            files={files}
+            onRemove={(path) => {
+              detachFile(taskId, path);
+              // Its button goes with it.
+              field.current?.focus();
+            }}
+          />
+        )}
         <InputGroupField>
           <SuggestionMenu {...completion.menu} side="top" size="field">
             <Textarea
@@ -135,6 +157,13 @@ export function Composer({ taskId, cwd, busy, queued, mode }: ComposerProps) {
           </SuggestionMenu>
         </InputGroupField>
         <InputGroupAddon>
+          <IconButton
+            title="Attach files"
+            size="sm"
+            onClick={() => void attachFiles(taskId, cwd).then(() => field.current?.focus())}
+          >
+            <Plus size={14} strokeWidth={1.8} />
+          </IconButton>
           {mode && (
             <Button variant="ghost" size="xs" onClick={() => void cycleMode(taskId)}>
               {mode}
@@ -151,7 +180,7 @@ export function Composer({ taskId, cwd, busy, queued, mode }: ComposerProps) {
               <Square size={14} strokeWidth={1.8} />
             </IconButton>
           )}
-          <InputGroupSend title="Send" disabled={!draft.trim()} onClick={send}>
+          <InputGroupSend title="Send" disabled={!draft.trim() && !files?.length} onClick={send}>
             <ArrowUp size={14} strokeWidth={1.8} />
           </InputGroupSend>
         </InputGroupAddon>

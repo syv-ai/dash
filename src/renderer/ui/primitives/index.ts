@@ -9,6 +9,13 @@ export {
   AlertDialogDescription,
   AlertDialogTitle,
 } from './alert-dialog';
+export {
+  Attachment,
+  AttachmentAction,
+  AttachmentGroup,
+  AttachmentMedia,
+  AttachmentTitle,
+} from './attachment';
 export { Avatar } from './avatar';
 export { Badge, BadgeButton, badgeVariants } from './badge';
 export { Button } from './button';
