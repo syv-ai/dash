@@ -112,6 +112,9 @@ describe('toRows', () => {
     expect(over(entry('2', '1', claude('on'), 'm2'))).toBe(true);
     expect(over(entry('2', '1', you('never mind')))).toBe(true);
     expect(over(entry('2', '1', result('a')))).toBe(true);
+    // Said as another call of the same message was let run.
+    const noted = { ...entry('3', '2'), blocks: [result('b'), you('mind the name')] };
+    expect(over(entry('2', '1', call('b'), 'm1'), noted)).toBe(false);
   });
 
   it('drops what a rewind took back', () => {
@@ -184,7 +187,7 @@ describe('what `/context` says', () => {
     toRows([entry('1', null, you('/context')), printed, ...entries], false).map(({ kind }) => kind);
 
   it('shows once, in place of what the terminal drew', () => {
-    const report = entry('3', '2', { kind: 'context', text: whole('## Context Usage') });
+    const report = entry('3', '2', { kind: 'context', text: whole(''), report: null });
     expect(kinds(report)).toEqual(['you', 'context']);
     expect(kinds(entry('3', '2', claude('Hi.')))).toEqual(['you', 'output', 'claude']);
   });

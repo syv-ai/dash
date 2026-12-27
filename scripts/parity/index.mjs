@@ -1,11 +1,11 @@
-// Records what Claude Code shows in screen-reader mode, as the files the
-// parser's test reads:
+// Records what Claude Code shows in screen-reader mode, and of some sessions the
+// transcript and what Dash's mod posts, as the files the tests read:
 //
 //   pnpm parity [--only <scenario,…>] [--claude <path>]
 //
 // Each scenario runs in its own throwaway fixture against a mock API, so it
 // needs no account. `git diff` afterwards is what a Claude Code version changed;
-// `pnpm test screenReader -u` writes what the parser makes of the new screens.
+// `pnpm parity:read` writes what Dash makes of it.
 // macOS, as the committed screens are: Claude Code names keys by OS.
 
 import { execFileSync } from 'node:child_process';
@@ -15,9 +15,11 @@ import { join } from 'node:path';
 import { parseArgs } from 'node:util';
 import { ROOT } from '../instance/process.mjs';
 import { closeAll, startFixture } from './fixture.mjs';
+import { shapeOfPosts } from './modPosts.mjs';
 import { lastDrawn, normalise } from './normalise.mjs';
 import { SCENARIOS } from './scenarios.mjs';
 import { attach } from './screen.mjs';
+import { readTranscript } from './transcript.mjs';
 
 const SCREENS = join(ROOT, 'src/main/claudeContract/screenReader/__tests__/screens');
 const CHECKED_VERSION = join(ROOT, 'src/main/claudeContract/screenReader/checkedVersion.ts');
@@ -48,8 +50,14 @@ function writeLists({ commands, settings }) {
 }
 
 async function record(name) {
-  const { steps, ...world } = SCENARIOS[name];
+  const { steps, transcript, ...world } = SCENARIOS[name];
   const fixture = await startFixture({ claude: values.claude, ...world, onLists: writeLists });
+  const places = [
+    [fixture.root, '/fixture'],
+    [ROOT, '/dash'],
+    [process.execPath, 'node'],
+    [homedir(), '/home'],
+  ];
   const screen = attach({ claude: values.claude, fixture });
   try {
     await screen.until(/^claude: Hello from the mock\.$/);
@@ -64,15 +72,14 @@ async function record(name) {
         const { lines, cursor } = lastDrawn(screen.read());
         write(`${name}.${step.shot}.screen.txt`, [
           `cursor ${cursor.x},${cursor.y}`,
-          ...normalise(lines, [
-            [fixture.root, '/fixture'],
-            [ROOT, '/dash'],
-            [process.execPath, 'node'],
-            [homedir(), '/home'],
-          ]),
+          ...normalise(lines, places),
         ]);
       }
     }
+    if (transcript) {
+      write(`${name}.transcript.jsonl`, normalise(await readTranscript(fixture.config), places));
+    }
+    if (world.dashMod) write(`${name}.post.txt`, shapeOfPosts(fixture.posts));
   } finally {
     screen.close();
     closing.push(

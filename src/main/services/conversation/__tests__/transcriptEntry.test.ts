@@ -71,6 +71,14 @@ describe('transcriptEntry', () => {
     ]);
   });
 
+  it('shows what the person added as they let a call run', () => {
+    const result = { type: 'tool_result', tool_use_id: 'toolu_1', content: 'ok' };
+    expect(user([result, { type: 'text', text: 'use a better name' }])).toMatchObject([
+      { kind: 'result', outcome: 'done' },
+      { kind: 'you', text: whole('use a better name') },
+    ]);
+  });
+
   it('reads what the person was asked and answered', () => {
     const input = { questions: [{ question: 'Which colour?', header: 'Colour', options: [] }] };
     expect(
@@ -147,7 +155,9 @@ describe('transcriptEntry', () => {
   it("shows another session's message, and nothing Claude Code tells Claude on its own", () => {
     expect(user('Caveat: …', { isMeta: true })).toEqual([]);
     const report = '## Context Usage\n\n**Tokens:** 44.3k / 400k (11%)';
-    expect(user(report, { isMeta: true })).toEqual([{ kind: 'context', text: whole(report) }]);
+    expect(user(report, { isMeta: true })).toEqual([
+      { kind: 'context', text: whole(report), report: null },
+    ]);
     const origin = { kind: 'peer', name: 'lead', body: 'Rebase first' };
     expect(user('<message>Rebase first</message>', { isMeta: true, origin })).toEqual([
       { kind: 'notice', text: 'Message from lead', detail: whole('Rebase first') },

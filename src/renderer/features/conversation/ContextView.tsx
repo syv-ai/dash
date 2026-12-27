@@ -1,5 +1,10 @@
-import { useMemo, type ReactNode } from 'react';
-import type { CutText } from '@shared/conversation/transcript';
+import type { ReactNode } from 'react';
+import type {
+  ContextItem,
+  ContextPart,
+  ContextReport,
+  CutText,
+} from '@shared/conversation/transcript';
 import { isAbsolutePath } from '@shared/paths';
 import { ipc } from '@renderer/platform';
 import {
@@ -10,14 +15,20 @@ import {
   TraceTitle,
 } from '@renderer/ui/primitives';
 import { Markdown } from '@renderer/ui/blocks';
-import { contextReport, type ContextItem, type ContextPart } from './contextReport';
 import { FileLink } from './FileLink';
 import { LINKED } from './LinkedText';
 import { shownPath, toolName } from './toolLook';
 
 /** What fills the session's context, as `/context` told it: a line for each part, which opens to what is in it. */
-export function ContextView({ text: { text }, cwd }: { text: CutText; cwd: string }) {
-  const report = useMemo(() => contextReport(text), [text]);
+export function ContextView({
+  report,
+  text: { text },
+  cwd,
+}: {
+  report: ContextReport | null;
+  text: CutText;
+  cwd: string;
+}) {
   if (!report) {
     return (
       <div className="type-prose">

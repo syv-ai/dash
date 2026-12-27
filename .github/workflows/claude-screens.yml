@@ -68,7 +68,7 @@ jobs:
         if: steps.claude.outputs.record
         run: |
           pnpm parity --claude "$RUNNER_TEMP/checked/node_modules/.bin/claude"
-          pnpm test screenReader -u
+          pnpm parity:read
           git add "$SCREENS" src/main/claudeContract/screenReader/checkedVersion.ts
           git -c user.name=runner -c user.email=runner@localhost -c core.hooksPath=/dev/null \
             commit --allow-empty --quiet -m 'The checked version, as recorded here'
@@ -81,7 +81,7 @@ jobs:
           mkdir "$RUNNER_TEMP/report"
           pnpm parity --claude "$RUNNER_TEMP/claude/node_modules/.bin/claude" 2>&1 \
             | tee "$RUNNER_TEMP/report/record.log" || true
-          pnpm test screenReader -u --reporter=default --reporter=json \
+          pnpm parity:read --reporter=default --reporter=json \
             --outputFile.json="$RUNNER_TEMP/tests.json" || true
           node scripts/parity/report.mjs --log "$RUNNER_TEMP/report/record.log" \
             --tests "$RUNNER_TEMP/tests.json" --out "$RUNNER_TEMP/report"
@@ -110,7 +110,7 @@ jobs:
           {
             echo "Claude Code $VERSION against $CHECKED, the version the committed screens are from. [The run]($RUN) holds the log and the whole diff."
             echo
-            echo "To take it in: \`pnpm parity\` on $VERSION, \`pnpm test screenReader -u\`, read the diff, fix the parser where it misreads."
+            echo "To take it in: \`pnpm parity\` on $VERSION, \`pnpm parity:read\`, read the diff, fix the parser where it misreads."
             echo
             cat "$RUNNER_TEMP/report/issue.md"
           } > "$BODY"

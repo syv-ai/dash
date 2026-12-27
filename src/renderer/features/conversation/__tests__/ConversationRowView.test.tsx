@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { ConversationRow } from '@shared/conversation/transcript';
+import type { ContextReport, ConversationRow } from '@shared/conversation/transcript';
 import type { Task } from '@shared/types';
 import { ClipboardWriteProvider } from '@renderer/ui/blocks';
 
@@ -153,42 +153,36 @@ describe('what a command answered', () => {
 });
 
 describe('what fills the context', () => {
-  const context = (text: string) =>
-    show({ id: '1:0', at: null, kind: 'context', text: whole(text) });
-  const REPORT = `## Context Usage
+  const part = { name: 'System prompt', tokens: '6k', share: 15, items: [] };
+  const context = (report: ContextReport | null) =>
+    show({ id: '1:0', at: null, kind: 'context', text: whole('Almost **full**.'), report });
 
-**Model:** claude-haiku-5-5
-**Tokens:** 40k / 400k (10%)
-
-### Estimated usage by category
-
-| Category | Tokens | Percentage |
-|----------|--------|------------|
-| System prompt | 6k | 1.5% |
-| MCP tools (deferred) | 36.5k | 9.1% |
-| Memory files | 34k | 8.5% |
-| Free space | 327k | 81.7% |
-| Autocompact buffer | 33k | 8.3% |
-
-### Other MCP tools, by server
-
-| Server | Tools | Tokens if all were loaded |
-|--------|-------|---------------------------|
-| github | 35 | 20.8k |
-
-### Memory Files
-
-| Type | Path | Tokens |
-|------|------|--------|
-| Project | /repo/CLAUDE.md | 34k |
-`;
-
-  it('is a line for each part, the largest first, which opens to what is in it', () => {
-    context(REPORT);
+  it('is a line for each part, which opens to what is in it', () => {
+    context({
+      used: '40k',
+      total: '400k',
+      share: 10,
+      parts: [
+        {
+          ...part,
+          name: 'Memory files',
+          items: [{ name: '/repo/CLAUDE.md', source: 'Project', tokens: '34k' }],
+        },
+        part,
+      ],
+      onDemand: [
+        {
+          ...part,
+          name: 'MCP tools',
+          items: [{ name: 'github', source: '35 tools', tokens: '20.8k' }],
+        },
+      ],
+      free: '327k',
+      buffer: '33k',
+    });
     expect(screen.getByRole('meter', { name: '40k of 400k tokens in the context' })).toBeTruthy();
     expect(screen.getByText('327k free · 33k kept for auto-compact')).toBeTruthy();
-    const text = screen.getByRole('region', { name: 'Context' }).textContent!;
-    expect(text.indexOf('Memory files')).toBeLessThan(text.indexOf('System prompt'));
+    expect(screen.getByText('System prompt')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: /^Memory files/ }));
     expect(screen.getByText('CLAUDE.md')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: /^MCP tools/ }));
@@ -199,8 +193,8 @@ describe('what fills the context', () => {
   });
 
   it('shows as it was written where Claude Code tells it another way', () => {
-    context('## Context Usage\n\nAlmost full.');
-    expect(screen.getByText('Almost full.')).toBeTruthy();
+    context(null);
+    expect(screen.getByText('full').tagName).toBe('STRONG');
   });
 });
 

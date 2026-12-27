@@ -1,6 +1,8 @@
 // What is recorded: per scenario the keys sent and the screens kept. A string is
 // sent as it is, `until` waits for a line, `shot` keeps the screen under a name.
 // Nothing waits on a fixed time: a slower machine must record the same.
+// With `transcript` the session's file is kept too, as it is after the last step;
+// with `dashMod` the session runs Dash's own mod, and the shape of its posts is kept.
 
 const ENTER = '\r';
 const ESC = '\x1b';
@@ -50,12 +52,16 @@ export const SCENARIOS = {
     ],
   },
   mode: { steps: [SHIFT_TAB, shot('accept-edits'), SHIFT_TAB, shot('plan')] },
-  shell: { steps: ['!', shot('empty'), 'echo hi', shot('draft'), ENTER, turns(2), shot('ran')] },
+  shell: {
+    transcript: true,
+    steps: ['!', shot('empty'), 'echo hi', shot('draft'), ENTER, turns(2), shot('ran')],
+  },
   suggestions: {
     steps: ['/', 'mo', shot('slash'), DOWN, shot('slash-rows')],
   },
   mentions: { steps: ['@', 'a', DOWN, shot('rows')] },
   busy: {
+    transcript: true,
     steps: [
       ...say('please TALK_SLOWLY'),
       until(/^claude: word1 /),
@@ -80,6 +86,7 @@ export const SCENARIOS = {
     ],
   },
   permission: {
+    transcript: true,
     steps: [
       ...say('please RUN_TOOL'),
       PROMPT,
@@ -103,13 +110,21 @@ export const SCENARIOS = {
       shot('open'),
     ],
   },
-  edit: { steps: [...say('please EDIT_FILE'), PROMPT, shot('open')] },
+  'permission-refused': {
+    transcript: true,
+    steps: [...say('please RUN_TOOL'), PROMPT, ESC, until(/^\$/)],
+  },
+  edit: {
+    transcript: true,
+    steps: [...say('please EDIT_FILE'), PROMPT, shot('open'), '1', ENTER, DONE],
+  },
   'permission-lines': { steps: [...say('please RUN_LINES'), PROMPT, shot('open')] },
   overwrite: { steps: [...say('please OVERWRITE_FILE'), PROMPT, shot('open')] },
   write: { steps: [...say('please WRITE_FILE'), PROMPT, shot('open')] },
   fetch: { steps: [...say('please FETCH_PAGE'), PROMPT, shot('open')] },
   'read-outside': { steps: [...say('please READ_OUTSIDE'), PROMPT, shot('open')] },
   question: {
+    transcript: true,
     steps: [
       ...say('please ASK'),
       PROMPT,
@@ -130,9 +145,13 @@ export const SCENARIOS = {
       '2',
       ENTER,
       shot('review'),
+      'y',
+      ENTER,
+      DONE,
     ],
   },
   plan: {
+    transcript: true,
     mode: 'plan',
     steps: [
       ...say('please MAKE_PLAN'),
@@ -142,9 +161,27 @@ export const SCENARIOS = {
       ENTER,
       'needs tests',
       shot('feedback'),
+      ENTER,
+      DONE,
     ],
   },
-  subagent: { steps: [...say('please START_AGENT'), PROMPT, shot('permission')] },
+  'plan-approved': {
+    transcript: true,
+    mode: 'plan',
+    steps: [...say('please MAKE_PLAN'), PROMPT, '2', ENTER, DONE],
+  },
+  subagent: {
+    transcript: true,
+    steps: [
+      ...say('please START_AGENT'),
+      PROMPT,
+      shot('permission'),
+      '1',
+      ENTER,
+      // The first greeting, and the answer to word that it ended.
+      until(/^claude: Hello from the mock\.$/, 2),
+    ],
+  },
   'subagent-running': {
     steps: [...say('please START_SLOW_AGENT'), DONE, DOWN, DOWN, shot('list'), ENTER, shot('view')],
   },
@@ -163,6 +200,19 @@ export const SCENARIOS = {
       ...say('/tasks'),
       until(/esc to close$/),
       shot('tasks'),
+    ],
+  },
+  'background-shell-stopped': {
+    transcript: true,
+    steps: [
+      ...say('please RUN_BACKGROUND'),
+      DONE,
+      ...say('/tasks'),
+      until(/esc to close$/),
+      'x',
+      // Claude is told of it with the next message.
+      ...say('second message'),
+      turns(3),
     ],
   },
   'background-shell-in-turn': {
@@ -222,6 +272,17 @@ export const SCENARIOS = {
     ],
   },
   'mod-pane': { steps: [...say('/parity-pane'), shot('open')] },
+  context: { transcript: true, steps: [...say('/context'), until(/Free space/)] },
+  'dash-mod': {
+    dashMod: true,
+    extras: true,
+    steps: [
+      ...say('please RUN_BACKGROUND'),
+      DONE,
+      ...say('please START_SLOW_AGENT'),
+      until(/^◯ .* running$/),
+    ],
+  },
   lists: { steps: [...say('/parity-lists'), until(/Listed\.$/)] },
   autocompact: { steps: [...panel('/autocompact').steps, RIGHT, shot('moved')] },
   config: panel('/config'),

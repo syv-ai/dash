@@ -1,0 +1,62 @@
+{
+  "blocks": [
+    {
+      "id": 1,
+      "kind": "text",
+      "name": null,
+      "callId": null,
+      "row": "text",
+      "from": 1,
+      "text": "text"
+    },
+    {
+      "id": 1,
+      "kind": "tool",
+      "name": "text",
+      "callId": "text",
+      "row": "text",
+      "from": 1,
+      "text": "text"
+    }
+  ],
+  "agents": [
+    {
+      "id": "text",
+      "name": null,
+      "type": "text",
+      "description": "text",
+      "status": "running",
+      "startedAt": 1,
+      "tokens": 1
+    }
+  ],
+  "scripts": [
+    {
+      "id": "text",
+      "description": "text",
+      "command": "text",
+      "startedAt": 1
+    }
+  ],
+  "recorded": 1,
+  "commands": [
+    {
+      "name": "text",
+      "description": "text",
+      "argumentHint": "text",
+      "source": "builtin"
+    },
+    {
+      "name": "text",
+      "description": "text",
+      "argumentHint": null,
+      "source": "plugin"
+    },
+    {
+      "name": "text",
+      "description": "text",
+      "argumentHint": null,
+      "source": "user"
+    }
+  ]
+}

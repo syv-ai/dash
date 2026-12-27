@@ -45,9 +45,10 @@ const REPLIES = {
   READ_OUTSIDE: () => use('Read', { file_path: '/etc/hosts' }),
   RUN_BACKGROUND: () =>
     use('Bash', { command: 'sleep 45', description: 'Wait a while', run_in_background: true }),
+  // Ends by itself: a script may outlive its session.
   RUN_LOOP: () =>
     use('Bash', {
-      command: `until [ -f /nowhere/ready ]; do\n  echo "still waiting for the file"; sleep 5\ndone # ${'and on '.repeat(20)}`,
+      command: `for n in 1 2 3 4 5 6 7 8 9 10 11 12; do\n  echo "still waiting for the file"; sleep 5\ndone # ${'and on '.repeat(20)}`,
       description: 'Wait for the file',
       run_in_background: true,
     }),
@@ -138,8 +139,8 @@ async function stream(res, message, { slowly, ...block }) {
   res.end();
 }
 
-/** Serve the API for one fixture; `onLists` gets what the mod reports. */
-export async function startMockApi({ project, onLists }) {
+/** Serve the API for one fixture; `onLists` gets what the mod reports, `onPost` what Dash's own mod posts. */
+export async function startMockApi({ project, onLists, onPost }) {
   const server = createServer((req, res) => {
     let body = '';
     req.on('data', (chunk) => (body += chunk));
@@ -151,6 +152,10 @@ export async function startMockApi({ project, onLists }) {
       if (req.url === '/lists') {
         onLists(JSON.parse(body));
         return json({});
+      }
+      if (req.url.startsWith('/mod/live')) {
+        onPost(JSON.parse(body));
+        return json({ isTaken: true, isWatched: true });
       }
       if (req.url.includes('count_tokens')) return json({ input_tokens: 10 });
       if (!req.url.startsWith('/v1/messages')) return json({}, 404);

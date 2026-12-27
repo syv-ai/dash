@@ -1,0 +1,119 @@
+[
+  {
+    "id": "uuid-1",
+    "parent": null,
+    "message": null,
+    "at": 1767225600000,
+    "blocks": [
+      {
+        "kind": "you",
+        "text": {
+          "text": "say hi",
+          "cut": 0
+        },
+        "images": 0
+      }
+    ],
+    "copiedFrom": null
+  },
+  {
+    "id": "uuid-2",
+    "parent": "uuid-3",
+    "message": "msg-1",
+    "at": 1767225600000,
+    "blocks": [
+      {
+        "kind": "claude",
+        "text": {
+          "text": "Hello from the mock.",
+          "cut": 0
+        }
+      }
+    ],
+    "copiedFrom": null
+  },
+  {
+    "id": "uuid-4",
+    "parent": "uuid-5",
+    "message": null,
+    "at": 1767225600000,
+    "blocks": [],
+    "copiedFrom": null
+  },
+  {
+    "id": "uuid-6",
+    "parent": "uuid-4",
+    "message": null,
+    "at": 1767225600000,
+    "blocks": [
+      {
+        "kind": "you",
+        "text": {
+          "text": "please RUN_TOOL",
+          "cut": 0
+        },
+        "images": 0
+      }
+    ],
+    "copiedFrom": null
+  },
+  {
+    "id": "uuid-7",
+    "parent": "uuid-8",
+    "message": "msg-2",
+    "at": 1767225600000,
+    "blocks": [
+      {
+        "kind": "tool",
+        "callId": "toolu-1",
+        "name": "Bash",
+        "input": {
+          "title": "touch made-by-tool.txt",
+          "command": {
+            "text": "touch made-by-tool.txt",
+            "cut": 0
+          },
+          "text": {
+            "text": "description: Create a file",
+            "cut": 0
+          }
+        }
+      }
+    ],
+    "copiedFrom": null
+  },
+  {
+    "id": "uuid-9",
+    "parent": "uuid-7",
+    "message": null,
+    "at": 1767225600000,
+    "blocks": [
+      {
+        "kind": "result",
+        "callId": "toolu-1",
+        "outcome": "declined",
+        "output": {
+          "text": "The user doesn't want to proceed with this tool use. The tool use was rejected (eg. if it was a file edit, the new_string was NOT written to the file). STOP what you are doing and wait for the user to tell you how to proceed.",
+          "cut": 0
+        },
+        "patches": [],
+        "taskId": null
+      }
+    ],
+    "copiedFrom": null
+  },
+  {
+    "id": "uuid-10",
+    "parent": "uuid-9",
+    "message": null,
+    "at": 1767225600000,
+    "blocks": [
+      {
+        "kind": "notice",
+        "text": "You interrupted Claude",
+        "detail": null
+      }
+    ],
+    "copiedFrom": null
+  }
+]

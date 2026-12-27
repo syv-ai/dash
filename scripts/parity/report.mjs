@@ -2,7 +2,7 @@
 //
 //   node scripts/parity/report.mjs --log <pnpm parity's output> --tests <vitest's JSON> --out <dir>
 //
-// Run after `pnpm parity` and `pnpm test screenReader -u`, with nothing
+// Run after `pnpm parity` and `pnpm parity:read`, with nothing
 // committed since. Writes `issue.md` and `screens.diff` to <dir>, or nothing
 // when the recording equals the committed one. The daily workflow runs it
 // (.github/workflows/claude-screens.yml).
@@ -45,6 +45,9 @@ const text = issueText({
   lists: diffOf(`${SCREENS}/commands.txt`, `${SCREENS}/settings.txt`),
   screens: diffOf(`${SCREENS}/*.screen.txt`),
   frames: diffOf(`${SCREENS}/*.frame.txt`),
+  transcripts: diffOf(`${SCREENS}/*.transcript.jsonl`),
+  entries: diffOf(`${SCREENS}/*.entries.txt`),
+  posts: diffOf(`${SCREENS}/*.post.txt`),
 });
 if (text) {
   mkdirSync(values.out, { recursive: true });

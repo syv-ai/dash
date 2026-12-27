@@ -61,8 +61,42 @@ export type ConversationBlock =
   | { kind: 'notice'; text: string; detail: CutText | null }
   /** What a command the person ran printed: words from one of Claude Code's own, anything from a shell's. */
   | { kind: 'output'; of: 'command' | 'shell'; text: CutText }
-  /** What fills the context, as Markdown: `/context` writes it for Claude, beside what it prints. */
-  | { kind: 'context'; text: CutText };
+  /**
+   * What fills the context: `/context` writes it for Claude as Markdown, beside
+   * what it prints. `report` is null where that isn't in the shape Dash knows.
+   */
+  | { kind: 'context'; text: CutText; report: ContextReport | null };
+
+/** One thing that takes room in the context: a tool, a memory file, a skill. */
+export interface ContextItem {
+  name: string;
+  /** Where it comes from ("Plugin", "Project"), or what else is said of it. */
+  source: string;
+  tokens: string;
+}
+
+/** What one kind of thing takes. */
+export interface ContextPart {
+  name: string;
+  tokens: string;
+  /** Of all that is in the context, 0 to 100. */
+  share: number;
+  items: ContextItem[];
+}
+
+/** What `/context` says, the largest part first. */
+export interface ContextReport {
+  used: string;
+  total: string;
+  /** Of the window, 0 to 100. */
+  share: number;
+  parts: ContextPart[];
+  /** What comes into the context only once Claude needs it. */
+  onDemand: ContextPart[];
+  free: string | null;
+  /** Kept free for auto-compact. */
+  buffer: string | null;
+}
 
 /** One of Claude's questions to the person, and the short name it goes by. */
 export interface Question {
@@ -172,9 +206,11 @@ function current(entries: readonly ConversationEntry[], hasEarlier: boolean): Co
 /**
  * Whether an entry says the calls before it have ended: Claude writes its next
  * message only with their results in. A command the person ran (`/status`)
- * works beside a running call, so it says nothing.
+ * works beside a running call, so it says nothing; nor does what they added to
+ * one of several calls as they let it run.
  */
 const goesOn = ({ blocks }: ConversationEntry): boolean =>
+  !blocks.some((b) => b.kind === 'result') &&
   blocks.some(
     (b) =>
       b.kind === 'claude' ||

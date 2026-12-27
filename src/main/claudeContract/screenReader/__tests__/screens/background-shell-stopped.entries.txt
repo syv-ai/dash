@@ -1,0 +1,189 @@
+[
+  {
+    "id": "uuid-1",
+    "parent": null,
+    "message": null,
+    "at": 1767225600000,
+    "blocks": [
+      {
+        "kind": "you",
+        "text": {
+          "text": "say hi",
+          "cut": 0
+        },
+        "images": 0
+      }
+    ],
+    "copiedFrom": null
+  },
+  {
+    "id": "uuid-2",
+    "parent": "uuid-3",
+    "message": "msg-1",
+    "at": 1767225600000,
+    "blocks": [
+      {
+        "kind": "claude",
+        "text": {
+          "text": "Hello from the mock.",
+          "cut": 0
+        }
+      }
+    ],
+    "copiedFrom": null
+  },
+  {
+    "id": "uuid-4",
+    "parent": "uuid-5",
+    "message": null,
+    "at": 1767225600000,
+    "blocks": [],
+    "copiedFrom": null
+  },
+  {
+    "id": "uuid-6",
+    "parent": "uuid-4",
+    "message": null,
+    "at": 1767225600000,
+    "blocks": [
+      {
+        "kind": "you",
+        "text": {
+          "text": "please RUN_BACKGROUND",
+          "cut": 0
+        },
+        "images": 0
+      }
+    ],
+    "copiedFrom": null
+  },
+  {
+    "id": "uuid-7",
+    "parent": "uuid-8",
+    "message": "msg-2",
+    "at": 1767225600000,
+    "blocks": [
+      {
+        "kind": "tool",
+        "callId": "toolu-1",
+        "name": "Bash",
+        "input": {
+          "title": "sleep 45",
+          "command": {
+            "text": "sleep 45",
+            "cut": 0
+          },
+          "text": {
+            "text": "description: Wait a while\nrun_in_background: true",
+            "cut": 0
+          }
+        }
+      }
+    ],
+    "copiedFrom": null
+  },
+  {
+    "id": "uuid-9",
+    "parent": "uuid-7",
+    "message": null,
+    "at": 1767225600000,
+    "blocks": [
+      {
+        "kind": "result",
+        "callId": "toolu-1",
+        "outcome": "done",
+        "output": {
+          "text": "Command running in background with ID: task-1. Output is being written to: /outputs/uuid-10/tasks/task-1.output. You will be notified when it completes — do not poll that file or sleep while waiting. Read the file only if the user asks for progress, or if you need a line it prints before you can go on, such as a server's ready line or port.",
+          "cut": 0
+        },
+        "patches": [],
+        "taskId": "task-1"
+      }
+    ],
+    "copiedFrom": null
+  },
+  {
+    "id": "uuid-11",
+    "parent": "uuid-9",
+    "message": "msg-3",
+    "at": 1767225600000,
+    "blocks": [
+      {
+        "kind": "claude",
+        "text": {
+          "text": "Done, the tool ran.",
+          "cut": 0
+        }
+      }
+    ],
+    "copiedFrom": null
+  },
+  {
+    "id": "uuid-12",
+    "parent": "uuid-11",
+    "message": null,
+    "at": 1767225600000,
+    "blocks": [],
+    "copiedFrom": null
+  },
+  {
+    "id": "uuid-13",
+    "parent": "uuid-12",
+    "message": null,
+    "at": 1767225600000,
+    "blocks": [
+      {
+        "kind": "you",
+        "text": {
+          "text": "second message",
+          "cut": 0
+        },
+        "images": 0
+      }
+    ],
+    "copiedFrom": null
+  },
+  {
+    "id": "uuid-14",
+    "parent": "uuid-13",
+    "message": null,
+    "at": 1767225600000,
+    "blocks": [
+      {
+        "kind": "notice",
+        "text": "Task \"Wait a while\" was stopped by the user",
+        "detail": null
+      },
+      {
+        "kind": "task",
+        "taskId": "task-1",
+        "state": "stopped"
+      }
+    ],
+    "copiedFrom": null
+  },
+  {
+    "id": "uuid-17",
+    "parent": "uuid-14",
+    "message": "msg-4",
+    "at": 1767225600000,
+    "blocks": [
+      {
+        "kind": "claude",
+        "text": {
+          "text": "Hello from the mock.",
+          "cut": 0
+        }
+      }
+    ],
+    "copiedFrom": null
+  },
+  {
+    "id": "uuid-18",
+    "parent": "uuid-17",
+    "message": null,
+    "at": 1767225600000,
+    "blocks": [],
+    "copiedFrom": null
+  }
+]

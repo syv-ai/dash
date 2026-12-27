@@ -1,15 +1,9 @@
-import * as fs from 'fs';
-import * as path from 'path';
 import { expect, it } from 'vitest';
-import type { Panel } from '@shared/conversation/panel';
 import { scriptIn, shownScriptIn } from '../readers/scripts';
+import { panelOf } from './recorded';
 
-const frame = fs.readFileSync(
-  path.join(__dirname, 'screens/background-shells-in-turn.open.frame.txt'),
-  'utf8',
-);
-const { panel } = JSON.parse(frame) as { panel: Panel };
-const LOOP = `until [ -f /nowhere/ready ]; do\n  echo "still waiting for the file"; sleep 5\ndone # ${'and on '.repeat(20)}`;
+const panel = panelOf('background-shells-in-turn.open');
+const LOOP = `for n in 1 2 3 4 5 6 7 8 9 10 11 12; do\n  echo "still waiting for the file"; sleep 5\ndone # ${'and on '.repeat(20)}`;
 
 it('finds a script in the list by its command, over however many lines that is', () => {
   expect(scriptIn(panel, 'sleep 45')?.key).toBe('2');
@@ -19,7 +13,7 @@ it('finds a script in the list by its command, over however many lines that is',
 it('finds none that only begins alike, and one the line cut short', () => {
   for (const command of ['sleep 4', 'sleep 450', '', 'Earlier in this session'])
     expect(scriptIn(panel, command)).toBeNull();
-  const label = 'running: until [ -f /nowhere/ready ]; do echo';
+  const label = 'running: for n in 1 2 3 4 5 6 7 8 9 10 11 12; do echo';
   const cut = panel.items.map((item) => (item.kind === 'option' ? { ...item, label } : item));
   expect(scriptIn({ ...panel, items: cut }, LOOP)?.key).toBe('1');
 });

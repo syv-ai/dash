@@ -1,0 +1,179 @@
+[
+  {
+    "id": "uuid-1",
+    "parent": null,
+    "message": null,
+    "at": 1767225600000,
+    "blocks": [
+      {
+        "kind": "you",
+        "text": {
+          "text": "say hi",
+          "cut": 0
+        },
+        "images": 0
+      }
+    ],
+    "copiedFrom": null
+  },
+  {
+    "id": "uuid-2",
+    "parent": "uuid-3",
+    "message": "msg-1",
+    "at": 1767225600000,
+    "blocks": [
+      {
+        "kind": "claude",
+        "text": {
+          "text": "Hello from the mock.",
+          "cut": 0
+        }
+      }
+    ],
+    "copiedFrom": null
+  },
+  {
+    "id": "uuid-4",
+    "parent": "uuid-5",
+    "message": null,
+    "at": 1767225600000,
+    "blocks": [],
+    "copiedFrom": null
+  },
+  {
+    "id": "uuid-6",
+    "parent": "uuid-4",
+    "message": null,
+    "at": 1767225600000,
+    "blocks": [
+      {
+        "kind": "you",
+        "text": {
+          "text": "please EDIT_FILE",
+          "cut": 0
+        },
+        "images": 0
+      }
+    ],
+    "copiedFrom": null
+  },
+  {
+    "id": "uuid-7",
+    "parent": "uuid-8",
+    "message": "msg-2",
+    "at": 1767225600000,
+    "blocks": [
+      {
+        "kind": "tool",
+        "callId": "toolu-1",
+        "name": "Read",
+        "input": {
+          "title": "/fixture/project/a.txt",
+          "command": null,
+          "text": {
+            "text": "/fixture/project/a.txt",
+            "cut": 0
+          }
+        }
+      }
+    ],
+    "copiedFrom": null
+  },
+  {
+    "id": "uuid-9",
+    "parent": "uuid-7",
+    "message": null,
+    "at": 1767225600000,
+    "blocks": [
+      {
+        "kind": "result",
+        "callId": "toolu-1",
+        "outcome": "done",
+        "output": {
+          "text": "1\thello\n2\t",
+          "cut": 0
+        },
+        "patches": [],
+        "taskId": null
+      }
+    ],
+    "copiedFrom": null
+  },
+  {
+    "id": "uuid-10",
+    "parent": "uuid-9",
+    "message": "msg-3",
+    "at": 1767225600000,
+    "blocks": [
+      {
+        "kind": "tool",
+        "callId": "toolu-2",
+        "name": "Edit",
+        "input": {
+          "title": "/fixture/project/a.txt",
+          "command": null,
+          "text": {
+            "text": "replace_all: false\nfile_path: /fixture/project/a.txt\nold_string: hello\nnew_string:\nhello\nworld",
+            "cut": 0
+          }
+        }
+      }
+    ],
+    "copiedFrom": null
+  },
+  {
+    "id": "uuid-11",
+    "parent": "uuid-10",
+    "message": null,
+    "at": 1767225600000,
+    "blocks": [
+      {
+        "kind": "result",
+        "callId": "toolu-2",
+        "outcome": "done",
+        "output": {
+          "text": "The file /fixture/project/a.txt has been updated successfully. (file state is current in your context — no need to Read it back)",
+          "cut": 0
+        },
+        "patches": [
+          {
+            "file": null,
+            "lines": [
+              " hello",
+              "+world"
+            ],
+            "add": 1,
+            "del": 0,
+            "at": 2
+          }
+        ],
+        "taskId": null
+      }
+    ],
+    "copiedFrom": null
+  },
+  {
+    "id": "uuid-12",
+    "parent": "uuid-11",
+    "message": "msg-4",
+    "at": 1767225600000,
+    "blocks": [
+      {
+        "kind": "claude",
+        "text": {
+          "text": "Done, the tool ran.",
+          "cut": 0
+        }
+      }
+    ],
+    "copiedFrom": null
+  },
+  {
+    "id": "uuid-13",
+    "parent": "uuid-12",
+    "message": null,
+    "at": 1767225600000,
+    "blocks": [],
+    "copiedFrom": null
+  }
+]

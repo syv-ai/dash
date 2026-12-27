@@ -14,7 +14,7 @@ import {
 } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { sleep } from '../instance/process.mjs';
+import { ROOT, sleep } from '../instance/process.mjs';
 import { startMockApi } from './mockApi.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -28,7 +28,21 @@ const SERVICE_EXIT_MS = 20_000;
 
 const writeJson = (file, value) => writeFileSync(file, JSON.stringify(value));
 
-function writeWorld(root, apiUrl) {
+/** Dash's own mod, given to a session as Dash gives it (`liveMod.ts`), the mock API in Dash's place. */
+function dashModEnv(root, apiUrl) {
+  const mod = join(root, 'claude-mod');
+  cpSync(join(ROOT, 'claude-mod'), mod, { recursive: true });
+  const portFile = join(root, 'port');
+  writeFileSync(portFile, new URL(apiUrl).port);
+  return {
+    CLAUDE_CODE_PLUGIN_DIRS: mod,
+    DASH_LIVE_PORT_FILE: portFile,
+    DASH_LIVE_TASK: 'parity',
+    DASH_LIVE_TOKEN: 'parity',
+  };
+}
+
+function writeWorld(root, apiUrl, dashMod) {
   const at = { root, project: join(root, 'project'), config: join(root, 'config') };
   const stubs = join(root, 'stubs');
   for (const dir of [at.project, at.config, stubs]) mkdirSync(dir);
@@ -66,7 +80,7 @@ function writeWorld(root, apiUrl) {
   const settings = join(root, 'task-settings.json');
   writeJson(settings, {
     axScreenReader: true,
-    env: network,
+    env: { ...network, ...(dashMod && dashModEnv(root, apiUrl)) },
     worktree: { bgIsolation: 'none' },
   });
   const inherited = Object.entries(process.env).filter(
@@ -83,6 +97,7 @@ function writeWorld(root, apiUrl) {
     VISUAL: join(stubs, 'editor'),
     PATH: `${stubs}:${process.env.PATH}`,
     TERM: 'xterm-256color',
+    COLORTERM: 'truecolor',
   };
   return { ...at, settings, mod, env };
 }
@@ -126,10 +141,21 @@ const open = new Set();
 export const closeAll = () => Promise.allSettled([...open].map((close) => close()));
 
 /** Start a session in a new world; `close` stops it and removes the folder. */
-export async function startFixture({ claude, mode = 'manual', extras = false, onLists }) {
+export async function startFixture({
+  claude,
+  mode = 'manual',
+  extras = false,
+  dashMod = false,
+  onLists,
+}) {
   const root = realpathSync(mkdtempSync('/tmp/dash-parity-'));
-  const api = await startMockApi({ project: join(root, 'project'), onLists });
-  const world = writeWorld(root, api.url);
+  const posts = [];
+  const api = await startMockApi({
+    project: join(root, 'project'),
+    onLists,
+    onPost: (post) => posts.push(post),
+  });
+  const world = writeWorld(root, api.url, dashMod);
   const run = (...args) =>
     execFileSync(claude, args, { cwd: world.project, env: world.env, encoding: 'utf8' });
   const end = async () => {
@@ -151,7 +177,7 @@ export async function startFixture({ claude, mode = 'manual', extras = false, on
     );
     const id = printed.match(/backgrounded · ([0-9a-f]{8})/)?.[1];
     if (!id) throw new Error(`No session started: ${printed}`);
-    return { ...world, id, close };
+    return { ...world, id, posts, close };
   } catch (error) {
     await close();
     throw error;

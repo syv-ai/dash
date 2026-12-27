@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { contextReport, isContextReport } from '@main/claudeContract/screenReader';
 import { callTitle, shellCommand } from '@shared/conversation/callTitle';
 import {
   cutText,
@@ -246,18 +247,21 @@ function userBlocks(line: Line): ConversationBlock[] {
         }),
       ),
       ...taskWord(line.toolUseResult),
+      // What the person added as they let the call run.
+      ...saidBlocks(besideResults(content), line.origin),
     ];
   }
-  if (line.isMeta && CONTEXT_REPORT.test(plain(content))) {
-    return [{ kind: 'context', text: cutText(plain(content).trim()) }];
+  if (line.isMeta && isContextReport(plain(content))) {
+    const text = plain(content).trim();
+    return [{ kind: 'context', text: cutText(text), report: contextReport(text) }];
   }
   // What Claude Code tells Claude on its own; another agent's message is the exception.
   if (line.isMeta && line.origin?.kind !== 'peer') return [];
   return saidBlocks(content, line.origin);
 }
 
-/** How what `/context` tells Claude begins. */
-const CONTEXT_REPORT = /^\s*## Context Usage\n/;
+const besideResults = (content: Content): Content =>
+  typeof content === 'string' ? '' : content.filter(({ type }) => type === 'text');
 
 const outcomeOf = (isError: boolean, denial: string | undefined): CallOutcome =>
   denial === 'user-rejected' ? 'declined' : isError ? 'failed' : 'done';

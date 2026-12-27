@@ -1,5 +1,5 @@
-// GitHub refuses an issue body over 65,536 characters.
-const DIFF_LIMIT = 18_000;
+// GitHub refuses an issue body over 65,536 characters, which the diffs share.
+const DIFF_LIMIT = 9_000;
 
 const fenced = (language, text) => `~~~~~${language}\n${text.trimEnd()}\n~~~~~`;
 
@@ -26,7 +26,17 @@ export function notRecorded(log, names) {
 }
 
 /** What differs from the committed recording, worst first; null when nothing does. */
-export function issueText({ notRecorded, failedTests, unread, lists, screens, frames }) {
+export function issueText({
+  notRecorded,
+  failedTests,
+  unread,
+  lists,
+  screens,
+  frames,
+  transcripts,
+  entries,
+  posts,
+}) {
   const sections = [
     ...listSection('Scenarios that no longer run', notRecorded),
     ...listSection("The parser's tests that fail", failedTests),
@@ -34,6 +44,9 @@ export function issueText({ notRecorded, failedTests, unread, lists, screens, fr
     ...diffSection('Commands and settings', lists),
     ...diffSection('Screens', screens),
     ...diffSection('What the parser makes of them', frames),
+    ...diffSection('Transcripts', transcripts),
+    ...diffSection('What Dash reads in them', entries),
+    ...diffSection("What Dash's mod posts", posts),
   ];
   return sections.length ? `${sections.join('\n\n')}\n` : null;
 }

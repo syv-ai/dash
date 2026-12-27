@@ -1,35 +1,16 @@
-import { readdirSync, readFileSync } from 'fs';
-import path from 'path';
+import { readdirSync } from 'fs';
 import { describe, expect, it } from 'vitest';
 import { NUMBER_PROMPT } from '../grammar';
 import { isDrawn, isPassing, parseScreen } from '../parseScreen';
 import type { Panel, PanelItem } from '@shared/conversation/panel';
-import type { Screen } from '../types';
+import { frameOf, panelOf, SCREENS, screenOf, SESSION } from './recorded';
 
 // The screens `pnpm parity` recorded from Claude Code, and what the parser makes
 // of each, side by side: a `.screen.txt` and its `.frame.txt` (JSON). The
 // `signed-in` ones need an account, so they were written down by hand (2.1.358).
-const DIR = path.join(__dirname, 'screens');
-const SESSION = 'parity session';
-const names = readdirSync(DIR)
+const names = readdirSync(SCREENS)
   .filter((file) => file.endsWith('.screen.txt'))
   .map((file) => file.slice(0, -'.screen.txt'.length));
-
-function screenOf(name: string): Screen {
-  const [head = '', ...lines] = readFileSync(path.join(DIR, `${name}.screen.txt`), 'utf8')
-    .trimEnd()
-    .split('\n');
-  const [x = 0, y = 0] = head.replace('cursor ', '').split(',').map(Number);
-  return { lines, cursor: { x, y } };
-}
-
-const frameOf = (name: string) => parseScreen(screenOf(name), SESSION);
-
-function panelOf(name: string): Panel {
-  const frame = frameOf(name);
-  if (frame.kind !== 'panel') throw new Error(`${name} reads as the message box`);
-  return frame.panel;
-}
 
 const options = (panel: Panel) =>
   panel.items.filter((item): item is PanelItem & { kind: 'option' } => item.kind === 'option');

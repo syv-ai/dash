@@ -1,35 +1,10 @@
 import { marked, type Tokens } from 'marked';
+import type { ContextItem, ContextPart, ContextReport } from '@shared/conversation/transcript';
 
-/** One thing that takes room in the context: a tool, a memory file, a skill. */
-export interface ContextItem {
-  name: string;
-  /** Where it comes from ("Plugin", "Project"), or what else is said of it. */
-  source: string;
-  tokens: string;
-}
+/** How what `/context` tells Claude begins. */
+const BEGINS = /^\s*## Context Usage\n/;
 
-/** What one kind of thing takes. */
-export interface ContextPart {
-  name: string;
-  tokens: string;
-  /** Of all that is in the context, 0 to 100. */
-  share: number;
-  items: ContextItem[];
-}
-
-/** What `/context` says, the largest part first. */
-export interface ContextReport {
-  used: string;
-  total: string;
-  /** Of the window, 0 to 100. */
-  share: number;
-  parts: ContextPart[];
-  /** What comes into the context only once Claude needs it. */
-  onDemand: ContextPart[];
-  free: string | null;
-  /** Kept free for auto-compact. */
-  buffer: string | null;
-}
+export const isContextReport = (text: string): boolean => BEGINS.test(text);
 
 const UNITS: Record<string, number> = { k: 1e3, m: 1e6 };
 

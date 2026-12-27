@@ -94,7 +94,7 @@ export const ConversationRowView = memo(
       case 'copied':
         return <CopiedFrom taskId={taskId} sessionId={row.sessionId} />;
       case 'context':
-        return <ContextView text={row.text} cwd={cwd} />;
+        return <ContextView report={row.report} text={row.text} cwd={cwd} />;
     }
   },
   (a, b) =>
