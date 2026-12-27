@@ -83,6 +83,7 @@ export {
   QuestionnaireChoice,
   QuestionnaireChoices,
   QuestionnaireItem,
+  QuestionnaireOwnChoice,
   QuestionnaireTitle,
 } from './questionnaire';
 export { MessageScroller, MessageScrollerItem } from './message-scroller';

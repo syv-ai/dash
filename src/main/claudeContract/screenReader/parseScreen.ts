@@ -80,7 +80,10 @@ function byName(over: Line[], below: Line[]): Box | Region {
   const written = below.filter(isWritten);
   if (!written.length) return promptAbove(above);
   const first = below.findIndex(isWritten);
-  const drawnOver = written.some(({ text }) => matches(g.PROMPT_HEAD, text));
+  // A draft may hold a line like a prompt's first, but hardly one that says how to answer it too.
+  const drawnOver = [g.PROMPT_HEAD, g.ANSWERABLE].every((rules) =>
+    written.some(({ text }) => matches(rules, text)),
+  );
   if (g.COMPOSER.test(written[0]!.text) && !drawnOver) {
     return viewAbove(over) ?? { above: notes, drafted: below.slice(first), shell: false };
   }
@@ -131,14 +134,17 @@ function withWholeEntry(region: Line[]): Line[] {
 /**
  * The prompt that ends the lines. What it asks about may hold lines like the
  * transcript's or another prompt's first (a plan does), and so may what a tool
- * printed above it. With both between two first lines, either could be the one.
+ * printed above it. With both between two first lines, either could be the one;
+ * with no first line known, what a tool printed can't be told from the prompt.
  */
 function promptAbove(lines: Line[]): Region {
   const turn = lines.slice(lastIndex(lines, (text) => g.SAID.test(text)) + 1);
   const heads = turn.flatMap(({ text }, i) => (matches(g.PROMPT_HEAD, text) ? [i] : []));
   if (!heads.length) {
     const rewind = lastIndex(lines, (text) => g.REWIND_INTRO.test(text)) - 1;
-    return { region: lines.slice(Math.max(rewind, lastTranscript(lines) + 1)), sure: true };
+    const last = lastTranscript(lines);
+    const sure = rewind > last || !g.CALLED.test(lines[last]?.text ?? '');
+    return { region: lines.slice(Math.max(rewind, last + 1)), sure };
   }
   const between = turn.slice(heads[0], heads.at(-1));
   const sure = !between.some(({ text }) => matches(g.TRANSCRIPT, text));

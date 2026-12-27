@@ -34,6 +34,8 @@ export class FakeSession implements SessionTerminal {
   suggests = '';
   /** Prompts that follow at once, each like the one answered. */
   following = 0;
+  /** Its second option asks for the answer in words, as a question's last does. */
+  asksOwn = false;
   /** Gone with the next Enter it takes: nothing is there to read after. */
   leaves = false;
   isGone = false;
@@ -142,7 +144,8 @@ export class FakeSession implements SessionTerminal {
       if (keys === '\x1b[A') this.list = 0;
     } else if (keys === '\r') {
       this.isGone = this.leaves;
-      if (prompt) {
+      if (this.asksOwn && prompt?.typed.includes('2') && prompt.note === null) prompt.note = '';
+      else if (prompt) {
         this.answered.push(prompt);
         this.prompt = null;
         if (this.following-- > 0) this.open();

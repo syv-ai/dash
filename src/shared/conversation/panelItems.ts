@@ -4,7 +4,7 @@ export type OptionItem = Extract<PanelItem, { kind: 'option' }>;
 
 const isOption = (item: PanelItem): item is OptionItem => item.kind === 'option';
 
-export const optionsOf = ({ items }: Panel): OptionItem[] => items.filter(isOption);
+export const optionsOf = ({ items }: Pick<Panel, 'items'>): OptionItem[] => items.filter(isOption);
 
 /** An item's words, with what it is set to; null for one drawn as something else. */
 export function wordsOf(item: PanelItem): string | null {

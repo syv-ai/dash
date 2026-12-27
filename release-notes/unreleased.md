@@ -62,3 +62,4 @@ Lengths count the text as shown, without inline code's backticks. `releaseNotes.
 - **Conversation:** What you add as you let Claude run something shows as your message.
 - **Settings:** In a narrow window a menu picks the page, so no setting is cut off.
 - **Conversation:** Claude's questions mark what you chose; the arrows choose, and Enter or Next goes on.
+- **Conversation:** Your own answer to a question is written right in its list, beside the others you pick.

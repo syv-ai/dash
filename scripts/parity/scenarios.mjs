@@ -123,6 +123,25 @@ export const SCENARIOS = {
   write: { steps: [...say('please WRITE_FILE'), PROMPT, shot('open')] },
   fetch: { steps: [...say('please FETCH_PAGE'), PROMPT, shot('open')] },
   'read-outside': { steps: [...say('please READ_OUTSIDE'), PROMPT, shot('open')] },
+  // Alone, a question has another first line, and here a tool's output right above it.
+  'question-alone': {
+    steps: [...say('please ASK_ONE'), PROMPT, shot('open'), '1', ENTER, DONE],
+  },
+  'question-alone-several': {
+    steps: [
+      ...say('please ASK_SIZES'),
+      PROMPT,
+      shot('open'),
+      '1',
+      ',',
+      '3',
+      ENTER,
+      shot('other'),
+      'teal',
+      ENTER,
+      shot('sent'),
+    ],
+  },
   question: {
     transcript: true,
     steps: [

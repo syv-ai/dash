@@ -145,6 +145,14 @@ describe('an answer', () => {
     ]);
   });
 
+  it("goes on to the person's own words, beside another option", async () => {
+    const session = new FakeSession();
+    session.asksOwn = true;
+    session.open();
+    await answerPrompt(session, session.panel(), { keys: ['1', '2'], own: 'teal' });
+    expect(session.answered).toEqual([{ typed: '1,2', note: 'teal' }]);
+  });
+
   it('picks several, over what was typed there before', async () => {
     const session = new FakeSession();
     session.open();

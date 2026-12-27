@@ -103,6 +103,21 @@ describe('what an answer goes to', () => {
     expect(panelOf('question.several').input).toMatchObject({ kind: 'number', several: true });
   });
 
+  it.each(['question-alone.open', 'question-alone-several.open'])(
+    '%s: a question asked alone, without what a tool printed above it',
+    (name) => {
+      const { fidelity, raw, asks } = panelOf(name);
+      expect(fidelity).toBe('parsed');
+      expect(raw[0]).toMatch(/^Question: /);
+      expect(asks).toMatchObject({
+        kind: 'questions',
+        ownKey: '3',
+        items: [],
+        steps: [{ state: 'now' }],
+      });
+    },
+  );
+
   it("never takes the session's name for a title", () => {
     const titles = names
       .map(frameOf)
@@ -213,6 +228,7 @@ describe('the message box', () => {
     ['run these\n$ npm ci\n$ npm test'],
     ['look at\n[Pasted text #1 +11 lines]'],
     ['a\n\nb'],
+    ['answer this\nQuestion: which one'],
   ])('holds the whole draft: %j', (draft) => {
     const [first = '', ...rest] = draft.split('\n');
     const frame = box(`$\u00a0 ${first}`, ...rest);
@@ -272,6 +288,11 @@ describe('screens a run rarely leaves behind', () => {
       'claude: that was its text',
       'Questions: which',
     );
+    expect(frame).toMatchObject({ panel: { fidelity: 'plain' } });
+  });
+
+  it('calls a prompt plain when its first line is not known and a tool printed above it', () => {
+    const frame = plan('tool: Bash (cat a.json)', '{', '}', 'New kind of prompt: which');
     expect(frame).toMatchObject({ panel: { fidelity: 'plain' } });
   });
 

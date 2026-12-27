@@ -118,6 +118,8 @@ export interface AskedQuestions {
   /** Each has an answer, and it asks whether to send them. */
   isReview: boolean;
   question: string | null;
+  /** The key of the option for an answer in the person's own words; null where none is offered. */
+  ownKey: string | null;
   /** What else stands over the options: the answers, before they are sent. */
   items: PanelItem[];
 }

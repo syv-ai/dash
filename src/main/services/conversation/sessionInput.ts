@@ -302,17 +302,21 @@ const isSamePanel = (panel: Panel, frame: Frame): frame is Frame & { kind: 'pane
 const typedOn = ({ input }: Panel): string | null =>
   input.kind === 'number' || input.kind === 'confirm' ? input.typed : null;
 
-/** The options to pick by their keys (`1`, `y`), with a note where the panel takes one. */
+/**
+ * The options to pick by their keys (`1`, `y`), with a note where the panel takes
+ * one, or the person's own words where one of the options asks for them.
+ */
 export interface Answer {
   keys: string[];
   note?: string;
+  own?: string;
 }
 
 /** Answers the prompt `panel`, if it is still the one on screen. */
 export async function answerPrompt(
   terminal: SessionTerminal,
   panel: Panel,
-  { keys, note }: Answer,
+  { keys, note, own }: Answer,
 ): Promise<void> {
   let picked = await typeKeys(terminal, panel, keys);
   if (note) {
@@ -321,6 +325,17 @@ export async function answerPrompt(
     picked = (await typeEntry(terminal, note)) ?? (await giveUp(terminal));
   }
   await submitAnswer(terminal, picked);
+  if (!own) return;
+  // The same question, now with a line for the words.
+  const asked = await shown(
+    terminal,
+    (frame): frame is Frame & { kind: 'panel' } =>
+      frame.kind === 'panel' &&
+      frame.panel.title === panel.title &&
+      frame.panel.input.kind === 'text',
+  );
+  if (!asked) throw new InputRefused('NOT_TAKEN');
+  await enterText(terminal, asked.frame.panel, own);
 }
 
 /** Types options' keys on the panel's answer line, which goes to the last of them, and submits nothing. */

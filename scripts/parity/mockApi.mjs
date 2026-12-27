@@ -31,6 +31,10 @@ const QUESTIONS = [
   },
 ];
 
+/** What a tool prints right above a question. */
+const printing = () =>
+  use('Bash', { command: `printf '{\\n  "path": "a.txt",\\n  "lines": 7\\n}\\n'` });
+
 const PLAN = '# Replay plan\n\n1. Add a parked state\n2. Add a replay route\n';
 const agent = (prompt) =>
   use('Agent', { description: 'Look around', prompt, subagent_type: 'general-purpose' });
@@ -55,6 +59,8 @@ const REPLIES = {
   EDIT_FILE: ({ project }) => use('Read', { file_path: join(project, 'a.txt') }),
   OVERWRITE_FILE: ({ project }) => use('Read', { file_path: join(project, 'a.txt') }),
   ASK: () => use('AskUserQuestion', { questions: QUESTIONS }),
+  ASK_ONE: printing,
+  ASK_SIZES: printing,
   // The plan has to be in the file Claude Code names before ExitPlanMode.
   MAKE_PLAN: ({ conversation }) => {
     const file = conversation.split(/[\s"`\\]+/).find((w) => /\/plans\/[^/]+\.md$/.test(w));
@@ -71,6 +77,9 @@ const REPLIES = {
 
 /** What follows a tool's result, where the prompt isn't done with one call. */
 const FOLLOW_UPS = {
+  ASK_ONE: (last) => last.name === 'Bash' && use('AskUserQuestion', { questions: [QUESTIONS[0]] }),
+  ASK_SIZES: (last) =>
+    last.name === 'Bash' && use('AskUserQuestion', { questions: [QUESTIONS[1]] }),
   MAKE_PLAN: (last) => last.name === 'Write' && use('ExitPlanMode', {}),
   OVERWRITE_FILE: (last, { project }) =>
     last.name === 'Read' &&

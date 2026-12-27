@@ -39,13 +39,16 @@ export const TRANSCRIPT: readonly RegExp[] = [
   /^Interrupted · /,
 ];
 
+/** A tool's call; what it printed follows, in lines of any shape. */
+export const CALLED = /^tool: /;
+
 /** A message to Claude, which starts a turn. */
 export const SAID = /^you: /;
 
 /** The first line of a prompt that opens over the conversation. */
 export const PROMPT_HEAD: readonly RegExp[] = [
   /^Permission Required: /,
-  /^Questions: /,
+  /^Questions?: /,
   /^MCP server “.+” (requests your input|wants to open a URL)$/,
 ];
 

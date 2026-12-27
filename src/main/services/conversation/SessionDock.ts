@@ -439,12 +439,16 @@ const onOneLine = (text: string) =>
 function perform(terminal: SessionTerminal, panel: Panel, action: PanelAction): Promise<void> {
   switch (action.do) {
     case 'pick': {
-      const { keys, note, label } = action;
+      const { keys, note, label, own } = action;
       const offered = panel.items.flatMap((item) =>
         item.kind === 'option' && (label === undefined || item.label === label) ? [item.key] : [],
       );
       if (!keys.every((key) => offered.includes(key))) throw new InputRefused('STALE');
-      return answerPrompt(terminal, panel, { keys, note: note && onOneLine(note) });
+      return answerPrompt(terminal, panel, {
+        keys,
+        note: note && onOneLine(note),
+        own: own && onOneLine(own),
+      });
     }
     case 'enter':
       return enterText(terminal, panel, onOneLine(action.text));

@@ -22,6 +22,7 @@ const panelActionSchema = z.discriminatedUnion('do', [
     keys: z.array(z.string()).min(1),
     note: z.string().optional(),
     label: z.string().optional(),
+    own: z.string().optional(),
   }),
   z.object({ do: z.literal('enter'), text: z.string() }),
   z.object({ do: z.literal('cancel') }),

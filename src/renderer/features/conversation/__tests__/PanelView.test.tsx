@@ -224,6 +224,7 @@ describe("Claude's questions", () => {
           { name: 'Name', state: 'next' },
         ],
         isReview: false,
+        ownKey: null,
         question: 'Which sizes?',
         items: [],
       },
@@ -237,12 +238,13 @@ describe("Claude's questions", () => {
     const ask = async (several: boolean) => {
       show({
         ...permission,
-        input: { kind: 'number', min: 1, max: 2, several, typed: '' },
-        items: [option('1', 'Red'), option('2', 'Blue')],
+        input: { kind: 'number', min: 1, max: 3, several, typed: '' },
+        items: [option('1', 'Red'), option('2', 'Blue'), option('3', 'Other')],
         asks: {
           kind: 'questions',
           steps: [{ name: 'Colour', state: 'now' }],
           isReview: false,
+          ownKey: '3',
           question: 'Which colour?',
           items: [],
         },
@@ -252,7 +254,7 @@ describe("Claude's questions", () => {
       const role = several ? 'checkbox' : 'radio';
       return screen.getAllByRole<HTMLInputElement>(role);
     };
-    const next = () => fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+    const next = () => fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
     const sent = () => actOn.mock.calls.map(([, , action]) => action);
 
     it('sends one as it is pressed, by its number, or with Enter', async () => {
@@ -289,6 +291,52 @@ describe("Claude's questions", () => {
       next();
       expect(sent()).toEqual([{ do: 'pick', keys: ['1', '2'] }]);
     });
+
+    const field = () => screen.getByRole<HTMLTextAreaElement>('textbox', { name: 'Other' });
+
+    it("sends one in the person's own words, written in its row", async () => {
+      const [red, , other] = await ask(false);
+      fireEvent.keyDown(red!, { key: '3' });
+      expect(document.activeElement).toBe(field());
+      expect(other!.checked).toBe(true);
+      fireEvent.keyDown(field(), { key: 'Enter' });
+      expect(sent()).toEqual([]);
+      fireEvent.change(field(), { target: { value: '2 teals' } });
+      // In the field a number is text, no other answer.
+      fireEvent.keyDown(field(), { key: '2' });
+      expect(sent()).toEqual([]);
+      fireEvent.keyDown(field(), { key: 'Enter' });
+      expect(sent()).toEqual([{ do: 'pick', keys: ['3'], own: '2 teals' }]);
+    });
+
+    it('leaves the words out when another answer is picked after all', async () => {
+      const [, blue] = await ask(false);
+      fireEvent.change(field(), { target: { value: 'teal' } });
+      fireEvent.click(blue!, { detail: 1 });
+      expect(sent()).toEqual([{ do: 'pick', keys: ['2'] }]);
+    });
+
+    it('ticks the own words as they are written, beside others', async () => {
+      const [red, , other] = await ask(true);
+      fireEvent.click(red!, { detail: 1 });
+      fireEvent.change(field(), { target: { value: 'teal' } });
+      expect(other!.checked).toBe(true);
+      next();
+      expect(sent()).toEqual([{ do: 'pick', keys: ['1', '3'], own: 'teal' }]);
+      fireEvent.change(field(), { target: { value: '' } });
+      expect(other!.checked).toBe(false);
+    });
+
+    it('goes back from the field to the list with Escape, and up', async () => {
+      const [, blue, other] = await ask(false);
+      field().focus();
+      fireEvent.keyDown(field(), { key: 'Escape' });
+      expect(document.activeElement).toBe(other);
+      field().focus();
+      fireEvent.keyDown(field(), { key: 'ArrowUp' });
+      expect(document.activeElement).toBe(blue);
+      expect(sent()).toEqual([]);
+    });
   });
 
   it('show no steps where there is one, over the field for an answer', async () => {
@@ -299,6 +347,7 @@ describe("Claude's questions", () => {
         kind: 'questions',
         steps: [{ name: 'Colour', state: 'now' }],
         isReview: false,
+        ownKey: null,
         question: 'Which colour?',
         items: [],
       },
@@ -320,6 +369,7 @@ describe("Claude's questions", () => {
           { name: 'Sizes', state: 'answered' },
         ],
         isReview: true,
+        ownKey: null,
         question: null,
         items: [text('Colour: teal'), text('Sizes: Small')],
       },

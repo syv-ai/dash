@@ -41,8 +41,12 @@ export type AnswerOutcome = 'changed' | 'already' | 'nothing';
 
 /** What the person does with an open panel. */
 export type PanelAction =
-  /** `label` is the option's, where the key alone may be another's by then: a list that is searched. */
-  | { do: 'pick'; keys: string[]; note?: string; label?: string }
+  /**
+   * `label` is the option's, where the key alone may be another's by then: a list
+   * that is searched. `own` is the answer to a question in the person's own words,
+   * for the option among `keys` that asks for it.
+   */
+  | { do: 'pick'; keys: string[]; note?: string; label?: string; own?: string }
   | { do: 'enter'; text: string }
   | { do: 'cancel' }
   /** Show another of the panel's tabs. */
