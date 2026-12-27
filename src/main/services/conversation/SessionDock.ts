@@ -4,6 +4,7 @@ import type { Dock, PanelAction } from '@shared/dock';
 import { joined, typedMessage, type Message } from '@shared/message';
 import {
   chordBytes,
+  hasSameTabs,
   isKeyed,
   isLeftByEditor,
   isSameList,
@@ -36,6 +37,7 @@ import {
   takeBackQueued,
   type SessionTerminal,
 } from './sessionInput';
+import { TabCounts } from './tabCounts';
 
 /** A redraw's chunks come closer together than this. */
 const QUIET_MS = 120;
@@ -101,6 +103,7 @@ export class SessionDock {
   private inputs = 0;
   /** An interrupt may give the message back, and what is queued can be taken back, in Claude Code's box; whatever else is in there isn't the person's. */
   private mayGiveBack = false;
+  private readonly counts = new TabCounts();
   /** Attached again for a prompt its editor left half drawn; once, or one that stays so would loop. */
   private hasRedrawn = false;
   /** Claude Code shows a long paste as a placeholder; the messages those were in, the latest last. */
@@ -303,7 +306,31 @@ export class SessionDock {
       return this.open();
     }
     if (!isHalfDrawn) this.hasRedrawn = false;
-    this.show(this.dockOf(frame));
+    this.show(this.counts.addTo(this.dockOf(frame)));
+    this.countTabs();
+  }
+
+  /**
+   * Looks at the tabs of a list that weren't yet, for how many each holds. Nothing
+   * of it shows, and what the person does goes first: the rest is looked at after.
+   */
+  private countTabs(): void {
+    const { dock, counts } = this;
+    if (dock.kind !== 'panel') return;
+    const { panel } = dock;
+    const shown = panel.tabs.find(({ selected }) => selected)?.name;
+    const first = counts.next(panel);
+    if (!shown || !first) return;
+    this.input(async (terminal) => {
+      for (let name: string | undefined = first; name; name = counts.next(panel)) {
+        await showTab(terminal, panel, name);
+        await this.passed();
+        const frame = await this.frame();
+        if (frame?.kind === 'panel') counts.note(frame.panel);
+        if (this.inputs > 1) break;
+      }
+      await showTab(terminal, panel, shown);
+    }).catch((err: unknown) => caught('conversation.countTabs', err));
   }
 
   /** How long yet to wait before `frame` shows: it may be a passing state of the panel to come. */
@@ -338,7 +365,7 @@ export class SessionDock {
     const { panel } = frame;
     const { dock } = this;
     if (dock.kind === 'panel' && dock.rev === this.rev) {
-      if (isStillOpen(dock.panel, panel) || isSameList(dock.panel, panel)) {
+      if (isStillOpen(dock.panel, panel) || isSameOne(dock.panel, panel)) {
         const outcome = answered && outcomeOf(answered.panel, answered.keys, panel);
         return { ...dock, panel, outcome };
       }
@@ -370,6 +397,10 @@ export class SessionDock {
     this.publish(dock);
   }
 }
+
+/** Whether `now` is the panel `panel` was, searched or on another tab. */
+const isSameOne = (panel: Panel, now: Panel): boolean =>
+  isSameList(panel, now) || hasSameTabs(panel, now);
 
 /** Whether an action is meant to settle the panel, not to move about in it. */
 const isAnswer = (action: PanelAction): boolean =>

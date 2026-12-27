@@ -35,3 +35,6 @@ Lengths count the text as shown, without inline code's backticks. `releaseNotes.
 - **Conversation:** Tool calls line up at the right edge, and a message under the pointer stands out.
 - **Markdown:** Mermaid diagrams are drawn, open large, and say what width they need where there is too little.
 - **Conversation:** The + in the message box attaches files and pictures from anywhere on your computer.
+- **Conversation:** In a dialog, Tab switches tabs and ↑ reaches the search and the tabs, which show their counts.
+- **Conversation:** An artifact's menu shows who can see it and when it changed, and opens it in the browser.
+- **Conversation:** A tool call that completed turns its icon green, with no check mark beside it.

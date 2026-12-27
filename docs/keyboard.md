@@ -90,9 +90,12 @@ from `LIST_KEYS` beside `treeKey`, whose test checks each listed key acts.
   with it (`KeyArea`): ↑↓, Home and End move among the options from the one chosen now
   and Enter picks that one; in a list of nine or fewer an option's key picks it too. A
   letter the panel names (`r` to refresh) is pressed for the option the keyboard is on.
+  Tab and Shift+Tab go round a panel's tabs from anywhere in it, so they move no focus there.
   ← and → show the next tab, or are the panel's where it has a slider; ← also leaves a menu
-  that goes back. Where the list can be searched `/` goes to its field, Enter or ↓ from
-  there to what it found, and Escape clears it, then returns to the options. Escape on the
+  that goes back. ↑ on the first option goes to the search, and from there to the tabs
+  (`PanelTabs`); ↓ comes back down the same way. Where the list can be searched `/` goes to
+  its field, Enter or ↓ from there to what it found, and Escape clears it, then returns to the
+  options. A menu that can copy a link has a row of Dash's own that opens it, on `o`. Escape on the
   options closes the panel or goes back, as its button says (in the note it
   goes back to the options first), and a panel that is worked by its keys or unknown has a field
   that passes on the arrows, Enter, Space, ⌫ and Escape while it is empty and

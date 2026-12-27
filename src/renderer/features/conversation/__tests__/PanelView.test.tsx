@@ -9,8 +9,10 @@ import type { Panel, PanelItem } from '@shared/panel';
 const actOn = vi.hoisted(() =>
   vi.fn((_taskId: string, _rev: number, _action: unknown) => Promise.resolve(true)),
 );
+const openCopied = vi.hoisted(() => vi.fn(() => Promise.resolve(true)));
 vi.mock('../dockStore', () => ({
   actOn,
+  openCopied,
   useDocks: (select: (state: unknown) => unknown) => select({ drafts: {} }),
 }));
 
@@ -62,6 +64,7 @@ const press = (name: RegExp) => act(async () => void fireEvent.click(button(name
 beforeEach(() => {
   vi.useFakeTimers();
   actOn.mockClear();
+  openCopied.mockClear();
 });
 afterEach(() => {
   cleanup();
@@ -329,6 +332,55 @@ describe('a list', () => {
     expect(last()).toEqual({ do: 'tab', name: 'All' });
   });
 
+  const tab = (name: string) => screen.getByRole('radio', { name: new RegExp(`^${name}`) });
+
+  it('is left upwards for the search, then the tabs, and entered again the same way down', async () => {
+    await open(list(many));
+    await key('ArrowUp');
+    expect(document.activeElement).toBe(field());
+    await key('ArrowUp');
+    expect(document.activeElement).toBe(tab('Mine'));
+    await key('ArrowDown');
+    expect(document.activeElement).toBe(field());
+    await key('ArrowDown');
+    expect(document.activeElement).toBe(button(/Note 1$/));
+  });
+
+  it('goes to the next tab from a tab too, the keyboard along with it', async () => {
+    await open(list(many));
+    act(() => tab('Mine').focus());
+    await key('ArrowLeft');
+    expect(last()).toEqual({ do: 'tab', name: 'All' });
+    expect(document.activeElement).toBe(tab('All'));
+  });
+
+  it('goes round its tabs by Tab and Shift+Tab, from the search as well', async () => {
+    const { rerender } = await open(list(many));
+    await key('Tab');
+    expect(last()).toEqual({ do: 'tab', name: 'Shared' });
+    const onShared = tabs.map(({ name }) => ({ name, selected: name === 'Shared' }));
+    rerender(view({ ...list(many), tabs: onShared }));
+    await key('/');
+    await key('Tab');
+    expect(last()).toEqual({ do: 'tab', name: 'All' });
+    await act(
+      async () => void fireEvent.keyDown(document.activeElement!, { key: 'Tab', shiftKey: true }),
+    );
+    expect(last()).toEqual({ do: 'tab', name: 'Mine' });
+  });
+
+  it('shows how many each tab holds once that is known, the keyboard left where it is', async () => {
+    const { rerender } = await open(list(many));
+    act(() => tab('Mine').focus());
+    rerender(view({ ...list(many), tabs: tabs.map((t, i) => ({ ...t, count: i + 3 })) }));
+    expect(screen.getAllByRole('radio').map((el) => el.textContent)).toEqual([
+      'All3',
+      'Mine4',
+      'Shared5',
+    ]);
+    expect(document.activeElement).toBe(tab('Mine'));
+  });
+
   it('is searched from `/`, its options off until they are what was searched for', async () => {
     const { rerender } = await open(list(many));
     await key('/');
@@ -370,19 +422,51 @@ it('a menu over a list names its row, and goes back by its button, Escape or ←
     ...permission,
     title: 'Actions for The plan',
     isPrompt: false,
-    over: { title: 'Artifacts', lines: [] },
+    over: { title: 'Artifacts', lines: [], detail: 'private · 1d ago' },
     items: [option('1', 'Copy link')],
     hints: [{ chord: 'esc', action: 'go back' }],
   });
   await settle();
   screen.getByRole('heading', { name: 'Actions for The plan' });
   screen.getByText('Artifacts');
+  screen.getByText('private · 1d ago');
   await press(/^Back$/);
   await act(async () => void fireEvent.keyDown(button(/Copy link/), { key: 'ArrowLeft' }));
   expect(actOn.mock.calls.map(([, , action]) => action)).toEqual([
     { do: 'cancel' },
     { do: 'cancel' },
   ]);
+});
+
+it('a menu that copies a link opens it too, by its row or `o`', async () => {
+  show({ ...permission, isPrompt: false, items: [option('1', 'Pin'), option('2', 'Copy link')] });
+  await settle();
+  await press(/Open in browser/);
+  await act(async () => void fireEvent.keyDown(button(/Pin/), { key: 'o' }));
+  const copies = expect.objectContaining({ key: '2', label: 'Copy link' });
+  expect(openCopied.mock.calls).toEqual([
+    ['t1', copies],
+    ['t1', copies],
+  ]);
+  expect(actOn).not.toHaveBeenCalled();
+});
+
+it('text with tabs scrolls by the arrows, and gives the keyboard to its tabs from the top', async () => {
+  show({
+    ...permission,
+    title: 'Status',
+    isPrompt: false,
+    tabs: ['Status', 'Usage'].map((name, i) => ({ name, selected: i === 0 })),
+    input: { kind: 'read' },
+    items: [{ kind: 'text', text: 'Version: 2.1.358' }],
+    hints: [{ chord: 'esc', action: 'close' }],
+  });
+  await settle();
+  act(() => void focusDock(document.body));
+  await act(async () => void fireEvent.keyDown(document.activeElement!, { key: 'ArrowUp' }));
+  expect(document.activeElement).toBe(screen.getByRole('radio', { name: 'Status' }));
+  await act(async () => void fireEvent.keyDown(document.activeElement!, { key: 'ArrowDown' }));
+  expect(document.activeElement).toBe(button(/^Close$/));
 });
 
 it('says its facts as a list, and what follows the options under them', () => {
@@ -392,14 +476,20 @@ it('says its facts as a list, and what follows the options under them', () => {
     items: [
       text('Let Claude use your browser: open sites.'),
       text('Status: enabled'),
+      text('cwd: /tmp'),
       text('Extension: installed'),
       option('1', 'Choose browser'),
       text('Learn more: https://code.claude.com/docs/en/chrome'),
     ],
   });
-  expect(screen.getAllByRole('term').map((el) => el.textContent)).toEqual(['Status', 'Extension']);
+  expect(screen.getAllByRole('term').map((el) => el.textContent)).toEqual([
+    'Status',
+    'cwd',
+    'Extension',
+  ]);
   expect(screen.getAllByRole('definition').map((el) => el.textContent)).toEqual([
     'enabled',
+    '/tmp',
     'installed',
   ]);
   const after = screen.getByRole('link').compareDocumentPosition(button(/Choose browser/));

@@ -257,13 +257,24 @@ function menuOver(
   const first = rest.findIndex(({ text }) => g.NUMBERED.test(text));
   if (!goesBack || searched < 0 || first - 1 <= searched) return null;
   const named = rest[first - 1]!;
+  const lines = body.slice(0, body.indexOf(named)).map(({ text }) => text);
   return {
     title: named.text,
     from,
     tabs: [],
     rest: rest.slice(first),
-    over: { title, lines: body.slice(0, body.indexOf(named)).map(({ text }) => text) },
+    over: { title, lines, detail: detailIn(lines, named.text) },
   };
+}
+
+/** What the rows of a list say of the one a menu's title ends in; null where two so named differ. */
+function detailIn(lines: string[], menu: string): string | null {
+  const said = lines.flatMap((line) => {
+    const detail = g.OPTION_DETAIL.exec(line)?.[1];
+    const name = line.replace(g.OPTION_MARK, '').replace(g.OPTION_DETAIL, '');
+    return detail && menu.endsWith(` ${name}`) ? [detail] : [];
+  });
+  return new Set(said).size === 1 ? said[0]! : null;
 }
 
 /** A list whose search found nothing: it has no option to ask for, and can be searched again. */

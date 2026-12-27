@@ -1,18 +1,19 @@
 import { useRef, useState, type KeyboardEvent } from 'react';
 import type { AnswerOutcome, PanelAction } from '@shared/dock';
 import { hintedChords, isKeyed, type Panel } from '@shared/panel';
-import { CheckboxField, Segmented, StatusDot } from '@renderer/ui/components';
+import { CheckboxField, StatusDot } from '@renderer/ui/components';
 import { useKeptFocus, useSettledKeys } from '@renderer/ui/hooks';
 import { Button, Fade, Textarea } from '@renderer/ui/primitives';
 import { actOn, useDocks } from './dockStore';
 import { HintButtons } from './HintButtons';
-import { focusDock, TAKES_KEYS } from './dockFocus';
+import { focusDock, focusTab, TAKES_KEYS } from './dockFocus';
 import { KeyArea } from './KeyArea';
 import { KeyedPanel } from './KeyedPanel';
 import { FEW_OPTIONS, OneOption } from './OneOption';
 import { OptionText } from './OptionText';
 import { aroundOptions, optionsOf } from './panelBody';
 import { LeaveButton, PanelFooter, type PanelProps } from './PanelFooter';
+import { PanelTabs } from './PanelTabs';
 import { PanelCaption, PanelText } from './PanelText';
 
 const OUTCOMES: Readonly<Record<AnswerOutcome, string>> = {
@@ -38,21 +39,41 @@ export function PanelView({
   const hasDraft = useDocks((s) => !!s.drafts[taskId]?.trim());
   const section = useRef<HTMLElement>(null);
   const send = (action: PanelAction) => actOn(taskId, rev, action);
-  const act = (action: PanelAction) => {
+  const run = (work: () => Promise<boolean>) => {
     // The browser drops the focus of a button that is disabled, telling nobody.
     if (section.current?.contains(document.activeElement)) focusDock(section.current);
     setActing(true);
-    void send(action).then(() => setActing(false));
+    void work().then(() => setActing(false));
   };
+  const act = (action: PanelAction) => run(() => send(action));
   const keepsFocus = useKeptFocus(section, panel, focusDock);
   // In a list any key may change a row, which shows; only one without effect needs saying.
   const showsOutcome = outcome && !acting && (!isKeyed(panel) || outcome === 'nothing');
-  const props = { taskId, panel, act, send, outcome, disabled: acting || !settled };
+  /** The tab on its way, shown at once: the arrows go on from it. */
+  const [nextTab, setNextTab] = useState<number | null>(null);
+  const shownTab = nextTab ?? panel.tabs.findIndex(({ selected }) => selected);
+  const showTab = (at: number) => {
+    const tab = panel.tabs[at];
+    if (!tab || !settled || acting || at === shownTab) return;
+    setNextTab(at);
+    void send({ do: 'tab', name: tab.name }).then(() =>
+      setNextTab((now) => (now === at ? null : now)),
+    );
+  };
+  const onKeyDown = (e: KeyboardEvent) => {
+    const { length } = panel.tabs;
+    if (e.key !== 'Tab' || length < 2 || e.metaKey || e.ctrlKey || e.altKey) return;
+    e.preventDefault();
+    showTab((shownTab + (e.shiftKey ? length - 1 : 1)) % length);
+  };
+  const disabled = acting || nextTab !== null || !settled;
+  const props = { taskId, panel, act, send, run, outcome, disabled };
   return (
     <section
       ref={section}
       aria-label="Claude Code asks"
       {...keepsFocus}
+      onKeyDown={onKeyDown}
       className="scrollbar-thin-hover relative mb-4 flex min-h-0 flex-col gap-3 overflow-y-auto rounded-xl border border-line bg-raised px-4 py-3"
     >
       <header className="flex items-center gap-2">
@@ -61,17 +82,14 @@ export function PanelView({
         {panel.over && <span className="type-caption shrink-0">{panel.over.title}</span>}
         {panel.from && <span className="type-caption shrink-0">from {panel.from}</span>}
       </header>
-      {panel.tabs.length > 0 && !isKeyed(panel) && (
-        <div className="shrink-0">
-          <Segmented
-            size="sm"
-            fullWidth={false}
-            aria-label={`${panel.title}: what to show`}
-            value={panel.tabs.find(({ selected }) => selected)?.name ?? null}
-            options={panel.tabs.map(({ name }) => ({ value: name, label: name }))}
-            onChange={(name) => name && !props.disabled && act({ do: 'tab', name })}
-          />
-        </div>
+      {panel.over?.detail && <p className="type-caption -mt-2 shrink-0">{panel.over.detail}</p>}
+      {panel.tabs.length > 1 && (
+        <PanelTabs
+          panel={panel}
+          shown={shownTab}
+          show={showTab}
+          onEscape={() => !disabled && act({ do: 'cancel' })}
+        />
       )}
       {isReading(panel) ? (
         <Reading {...props} />
@@ -97,8 +115,11 @@ export function PanelView({
 }
 
 /** Whether there is only something to read, all of it on screen. */
-const isReading = ({ fidelity, input, tabs }: Panel) =>
-  fidelity === 'parsed' && input.kind === 'read' && tabs.length === 0;
+const isReading = ({ fidelity, input, items, hints }: Panel) =>
+  fidelity === 'parsed' &&
+  input.kind === 'read' &&
+  !items.some(({ kind }) => kind === 'more') &&
+  !hints.some(({ chord }) => /[↑↓]/.test(chord));
 
 /** How far an arrow key scrolls what is read. */
 const SCROLLED: Readonly<Record<string, number>> = { ArrowDown: 40, ArrowUp: -40 };
@@ -107,7 +128,10 @@ const SCROLLED: Readonly<Record<string, number>> = { ArrowDown: 40, ArrowUp: -40
 function Reading({ taskId, panel, disabled, act }: PanelProps) {
   const text = useRef<HTMLDivElement>(null);
   // `browse` goes to the answers of earlier questions, and the screen doesn't say to which.
-  const hints = hintedChords(panel).filter(({ action }) => !['close', 'browse'].includes(action));
+  const hints = hintedChords(panel).filter(
+    ({ chord, action }) =>
+      !['close', 'browse'].includes(action) && !(panel.tabs.length > 1 && /[←→]/.test(chord)),
+  );
   const close = () => {
     if (!disabled) act({ do: 'cancel' });
   };
@@ -116,7 +140,9 @@ function Reading({ taskId, panel, disabled, act }: PanelProps) {
     if (e.metaKey || e.ctrlKey || e.altKey) return;
     const hint = hints.find(({ chord }) => chord === e.key);
     if (e.key === 'Escape') close();
-    else if (e.key in SCROLLED) text.current?.scrollBy({ top: SCROLLED[e.key] });
+    else if (e.key === 'ArrowUp' && !text.current?.scrollTop && focusTab(e.currentTarget)) {
+      // Read up to its top: the tabs stand over it.
+    } else if (e.key in SCROLLED) text.current?.scrollBy({ top: SCROLLED[e.key] });
     else if (hint) {
       if (!disabled) press(hint.chord);
     } else return;
@@ -149,6 +175,7 @@ function Answers(props: PanelProps) {
 function SeveralOptions({ panel, disabled, act, outcome }: PanelProps) {
   const options = optionsOf(panel);
   const { list, after } = aroundOptions(panel);
+  const area = useRef<HTMLDivElement>(null);
   const [picked, setPicked] = useState(() =>
     options.filter(({ selected }) => selected).map(({ key }) => key),
   );
@@ -172,6 +199,8 @@ function SeveralOptions({ panel, disabled, act, outcome }: PanelProps) {
       long={options.length > FEW_OPTIONS}
       onKey={onKey}
       onEscape={() => !disabled && act({ do: 'cancel' })}
+      onAbove={() => focusTab(area.current)}
+      ref={area}
     >
       <div
         {...TAKES_KEYS}

@@ -4,6 +4,9 @@ export const TAKES_KEYS = { 'data-takes-keys': '' };
 /** Marks the one of a prompt's answers that is chosen now: the keyboard starts there. */
 export const CHOSEN = { 'data-chosen': '' };
 
+/** Marks the strip of a panel's tabs. */
+export const PANEL_TABS = { 'data-panel-tabs': '' };
+
 const CONTROL = 'button:not(:disabled), input, textarea';
 
 /**
@@ -25,6 +28,25 @@ export function focusDock(dock: Element | null): boolean {
   return !!to;
 }
 
+/** Gives the keyboard to the tab at `at` of the panel `within` is in, or the one shown; false for a panel without tabs. */
+export function focusTab(within: Element | null, at?: number): boolean {
+  const tabs = within
+    ?.closest('section')
+    ?.querySelectorAll<HTMLElement>('[data-panel-tabs] button');
+  const tab = [...(tabs ?? [])].find((el, i) =>
+    at === undefined ? el.getAttribute('aria-checked') === 'true' : i === at,
+  );
+  tab?.focus();
+  return !!tab;
+}
+
+const answersIn = (area: Element) => [
+  ...area.querySelectorAll<HTMLElement>('[data-takes-keys] button:not(:disabled)'),
+];
+
+/** Whether the keyboard is on the first of a prompt's answers in `area`. */
+export const isOnFirst = (area: Element): boolean => answersIn(area)[0] === document.activeElement;
+
 const MOVES: Readonly<Record<string, (at: number, last: number) => number>> = {
   ArrowDown: (at, last) => Math.min(at + 1, last),
   ArrowUp: (at, last) => (at < 0 ? last : Math.max(at - 1, 0)),
@@ -36,9 +58,7 @@ const MOVES: Readonly<Record<string, (at: number, last: number) => number>> = {
 export function moveAmongAnswers(area: Element, key: string): boolean {
   const move = MOVES[key];
   if (!move) return false;
-  const answers = [
-    ...area.querySelectorAll<HTMLElement>('[data-takes-keys] button:not(:disabled)'),
-  ];
+  const answers = answersIn(area);
   const at = answers.indexOf(document.activeElement as HTMLElement);
   answers[move(at, answers.length - 1)]?.focus();
   return true;

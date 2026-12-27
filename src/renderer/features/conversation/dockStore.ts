@@ -5,7 +5,8 @@
 import { create } from 'zustand';
 import type { Dock, PanelAction } from '@shared/dock';
 import { edited, joined, typedMessage, type Message, type Stretch } from '@shared/message';
-import { confirm, request, toast, track } from '@renderer/platform';
+import { confirm, openLink, request, toast, track } from '@renderer/platform';
+import type { OptionItem } from './panelBody';
 import { mentionOf, withFiles, type AttachedFile } from './attachments';
 
 /** The person going back through what they sent before. */
@@ -193,6 +194,27 @@ export async function sendDraft(taskId: string): Promise<void> {
 
 export const actOn = (taskId: string, rev: number, action: PanelAction): Promise<boolean> =>
   tell('Not answered', request('conversation:act', { taskId, rev, action }));
+
+/** What Claude Code says once it copied a link: the link. */
+const COPIED = /^Copied (https:\/\/\S+)$/;
+
+/** Opens what the open panel's `option` copies the link of. Only then does Claude Code say the link. */
+export async function openCopied(taskId: string, { key, label }: OptionItem): Promise<boolean> {
+  const panelNow = () => {
+    const dock = useDocks.getState().docks[taskId];
+    return dock?.kind === 'panel' ? dock : null;
+  };
+  const rev = panelNow()?.rev;
+  if (rev === undefined || !(await actOn(taskId, rev, { do: 'pick', keys: [key], label }))) {
+    return false;
+  }
+  const links = panelNow()?.panel.items.flatMap((item) =>
+    item.kind === 'text' ? (COPIED.exec(item.text)?.[1] ?? []) : [],
+  );
+  if (links?.[0]) await openLink(links[0]);
+  else toast.failure('Not opened', new Error('Claude Code did not say the link.'));
+  return !!links?.[0];
+}
 
 export const interrupt = (taskId: string): Promise<boolean> =>
   tell('Not stopped', request('conversation:interrupt', { taskId }));

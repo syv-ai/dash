@@ -26,7 +26,7 @@ The state colours also say a process's outcome, read the way an agent's is, and 
 - A live remote-control link (`features/tasks/header/RemoteControlMark`, the task row's `RowMark` in `features/sidebar/TaskCard`): the Globe in `state-idle` green while the session can be reached from claude.ai, a live connection at rest as a running service's dot is. The row's mark matches the header's, so one link reads the same in both places. Wanted but not connected, or connecting, the header's Globe is a plain icon and the row has none.
 - A commit hook's result (`features/git/CommitRunView`) shows in its mark alone, beside a hook's name and beside a count: Passed in `state-idle`, Failed in `state-fail`, Skipped neutral. The names and counts keep their ink.
 - A PR's checks (`ciText`, `checkLook` in `features/review/prStatus`) are the remote's hooks: failing `state-fail`, running `state-work`, passing `state-idle`; skipped and unread stay neutral.
-- A tool call in a conversation (`CallMark` in `features/conversation/ConversationRowView`) shows how it stands in its mark alone: running a spinner in `state-work`, completed a check in `state-idle`, failed the failure's mark; declined and stopped (cut off with no result) are neutral. The tool's icon, name and words keep their ink.
+- A tool call in a conversation (`CallMark` in `features/conversation/ConversationRowView`) shows how it stands in one mark: completed, the tool's icon in `state-idle`; else a mark at the line's end, running a spinner in `state-work`, failed the failure's mark, declined and stopped (cut off with no result) neutral. The tool's name and words keep their ink.
 - A failure's mark (Errors, below).
 
 ### Errors

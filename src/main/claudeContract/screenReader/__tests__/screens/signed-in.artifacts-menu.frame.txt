@@ -14,7 +14,8 @@
         "⧉ Release notes, first draft, private · 11h ago",
         "⧉ Limits per account (#12), private · 1d ago",
         "⧉ Order flow — prototype, public · 2w ago"
-      ]
+      ],
+      "detail": "private · 1d ago"
     },
     "onTabs": false,
     "isPrompt": false,

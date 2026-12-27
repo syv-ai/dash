@@ -3,6 +3,7 @@ import { typedMessage, type Message } from '@shared/message';
 import type { Dock } from '@shared/dock';
 import type { Panel } from '@shared/panel';
 import { SessionDock, type DockSession } from '../SessionDock';
+import { FakeList } from './helpers/fakeList';
 import { FakeSession, NAME } from './helpers/fakeSession';
 
 const pastedMessage = (text: string): Message => ({
@@ -11,6 +12,8 @@ const pastedMessage = (text: string): Message => ({
 });
 
 let session: FakeSession;
+/** What is on screen: the session, or a list it opened. */
+let shown: Pick<FakeList, 'screen' | 'write'>;
 let outcome: Awaited<ReturnType<DockSession['open']>>;
 let hooks: Parameters<DockSession['open']>[0];
 let docks: Dock[];
@@ -25,6 +28,7 @@ beforeEach(() => {
   opened.mockReset();
   closed.mockReset();
   session = new FakeSession();
+  shown = session;
   outcome = 'attached';
   docks = [];
   onUnread.mockReset();
@@ -36,9 +40,9 @@ beforeEach(() => {
         return outcome;
       },
       close: closed,
-      screen: async () => session.screen(),
+      screen: async () => shown.screen(),
       write: (keys) => {
-        session.write(keys);
+        shown.write(keys);
         hooks.onOutput();
       },
       name: () => NAME,
@@ -355,6 +359,56 @@ describe("a command's panel, which stays open after an answer", () => {
     await open({ onTabs: true });
     expect(await pick('2')).toBe('done');
     expect(chosen()).toEqual(['2']);
+  });
+});
+
+describe("a list's tabs", () => {
+  const row = (title: string) => `${title}, private · 1d ago`;
+  const counts = () => openPanel().panel.tabs.map(({ count }) => count);
+  const onTab = () => openPanel().panel.tabs.find(({ selected }) => selected)?.name;
+  let list: FakeList;
+
+  const opens = async (titles: string[], shared?: string[], ms = 30_000) => {
+    list = new FakeList(titles, shared);
+    await dock.open();
+    shown = list;
+    hooks.onOutput();
+    await vi.advanceTimersByTimeAsync(ms);
+  };
+
+  it('are each looked at for how many they hold, which only shows as counts', async () => {
+    await opens(['The plan', 'Notes'].map(row), [row('Theirs')]);
+    expect(counts()).toEqual([2, 2, 1]);
+    expect(list.tab).toBe(0);
+    const tabsShown = docks.flatMap((d) =>
+      d.kind === 'panel' ? d.panel.tabs.filter(({ selected }) => selected) : [],
+    );
+    expect(new Set(tabsShown.map(({ name }) => name))).toEqual(new Set(['All']));
+    expect(new Set(docks.map((d) => (d.kind === 'panel' ? d.rev : 1)))).toEqual(new Set([1]));
+  });
+
+  it('are counted on from where the person, who goes first, broke in', async () => {
+    await opens(['The plan'].map(row), [], 200);
+    expect(counts()).toContain(undefined);
+    expect(await done(dock.act(openPanel().rev, { do: 'tab', name: 'Mine' }))).toBe('done');
+    expect(onTab()).toBe('Mine');
+    expect(counts()).toEqual([1, 1, 0]);
+  });
+
+  it('keep their counts while a menu is open over them', async () => {
+    await opens(['The plan'].map(row));
+    await draws(() => (list.menuOf = 'The plan'));
+    expect(openPanel().panel).toMatchObject({ tabs: [], over: { detail: 'private · 1d ago' } });
+    const before = docks.length;
+    await done(dock.act(openPanel().rev, { do: 'cancel' }));
+    expect(docks[before]).toMatchObject({
+      panel: { tabs: [{ count: 1 }, { count: 1 }, { count: 1 }] },
+    });
+  });
+
+  it('are left alone where the rows are no things to count', async () => {
+    await opens(['Sonnet', 'Opus']);
+    expect(counts()).toEqual([undefined, undefined, undefined]);
   });
 });
 

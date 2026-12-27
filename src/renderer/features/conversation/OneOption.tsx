@@ -4,7 +4,8 @@ import { SearchField } from '@renderer/ui/blocks';
 import { OptionButton } from '@renderer/ui/components';
 import { useAskedFilter } from '@renderer/ui/hooks';
 import { Textarea } from '@renderer/ui/primitives';
-import { CHOSEN, focusDock, TAKES_KEYS } from './dockFocus';
+import { CHOSEN, focusDock, focusTab, TAKES_KEYS } from './dockFocus';
+import { openCopied } from './dockStore';
 import { HintButtons } from './HintButtons';
 import { KeyArea } from './KeyArea';
 import { OptionText } from './OptionText';
@@ -18,6 +19,9 @@ export const FEW_OPTIONS = 5;
 /** The most options one key each can pick: past that, 1 may be the start of 12. */
 const MOST_KEYED = 9;
 
+/** Dash's own way to open what a menu can copy the link of: Claude Code has none. */
+const OPEN_KEY = 'o';
+
 const SIDEWAYS: Readonly<Record<string, { chord: string; by: number }>> = {
   ArrowLeft: { chord: '←', by: -1 },
   ArrowRight: { chord: '→', by: 1 },
@@ -28,7 +32,7 @@ const hasControl = (chord: string, action: string) =>
   ['esc', 'enter', '↑', '↓'].includes(chord) || ['amend', 'search'].includes(action);
 
 /** A panel answered with one of its options: a list to go through with the arrows, and to search where Claude Code can. */
-export function OneOption({ panel, disabled, act, send, outcome }: PanelProps) {
+export function OneOption({ taskId, panel, disabled, act, run, send, outcome }: PanelProps) {
   const [note, setNote] = useState('');
   /** The option the keyboard was on last, which a letter key is for. */
   const [at, setAt] = useState<string>();
@@ -47,20 +51,26 @@ export function OneOption({ panel, disabled, act, send, outcome }: PanelProps) {
   const press = (chord: string) =>
     act({ do: 'press', chord, option: isLetter(chord) && hasOption(panel, at) ? at : undefined });
 
+  const copies = options.find(({ label }) => /^Copy (?:link|url)$/i.test(label));
+  const open = () => copies && run(() => openCopied(taskId, copies));
+
   const goSideways = (key: string): boolean => {
     const way = SIDEWAYS[key];
     if (!way) return false;
-    const { tabs } = panel;
-    const tab = tabs[tabs.findIndex(({ selected }) => selected) + way.by];
+    const tab = panel.tabs[panel.tabs.findIndex(({ selected }) => selected) + way.by];
     const isHinted = hints.some(({ chord }) => chord === way.chord);
     if (isOff) return true;
-    if (tabs.length) {
+    if (panel.tabs.length > 1) {
       if (tab) act({ do: 'tab', name: tab.name });
     } else if (isHinted) press(way.chord);
     else if (key === 'ArrowLeft' && goesBack(panel)) act({ do: 'cancel' });
     return true;
   };
   const onKey = (pressed: string): boolean => {
+    if (pressed === OPEN_KEY && copies) {
+      if (!isOff) open();
+      return true;
+    }
     if (pressed === '/' && filter !== null) {
       field.current?.focus();
       return true;
@@ -77,10 +87,20 @@ export function OneOption({ panel, disabled, act, send, outcome }: PanelProps) {
     }
     return goSideways(pressed);
   };
+  const above = () => {
+    field.current?.focus();
+    return !!field.current || focusTab(area.current);
+  };
   const cancel = () => !disabled && act({ do: 'cancel' });
 
   return (
-    <KeyArea long={options.length > FEW_OPTIONS} onKey={onKey} onEscape={cancel} ref={area}>
+    <KeyArea
+      long={options.length > FEW_OPTIONS}
+      onKey={onKey}
+      onEscape={cancel}
+      onAbove={above}
+      ref={area}
+    >
       {filter !== null && (
         <PanelSearchField
           search={search}
@@ -92,6 +112,7 @@ export function OneOption({ panel, disabled, act, send, outcome }: PanelProps) {
             search.askNow();
             if (options.length) focusDock(area.current);
           }}
+          onAbove={() => focusTab(area.current)}
           onLeave={() => (options.length ? focusDock(area.current) : cancel())}
         />
       )}
@@ -100,6 +121,12 @@ export function OneOption({ panel, disabled, act, send, outcome }: PanelProps) {
           {...TAKES_KEYS}
           className="scrollbar-thin-hover -mx-2.5 flex min-h-0 flex-col gap-0.5 overflow-y-auto"
         >
+          {copies && (
+            <OptionButton shortcut={OPEN_KEY} disabled={isOff} onClick={open}>
+              Open in browser
+              <span className="type-caption block">Copies the link too</span>
+            </OptionButton>
+          )}
           {list.map((item, i) =>
             item.kind === 'option' ? (
               <OptionButton
@@ -164,6 +191,7 @@ function PanelSearchField({
   panel,
   hasOptions,
   onEnter,
+  onAbove,
   onLeave,
   ref,
 }: {
@@ -171,6 +199,7 @@ function PanelSearchField({
   panel: Panel;
   hasOptions: boolean;
   onEnter: () => void;
+  onAbove: () => void;
   onLeave: () => void;
   ref: React.Ref<HTMLInputElement>;
 }) {
@@ -178,6 +207,7 @@ function PanelSearchField({
   const onKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
     if (e.nativeEvent.isComposing || e.metaKey || e.ctrlKey || e.altKey) return;
     if (e.key === 'Enter' || e.key === 'ArrowDown') onEnter();
+    else if (e.key === 'ArrowUp') onAbove();
     else if (e.key === 'Escape' && text) setText('');
     else if (e.key === 'Escape') onLeave();
     else return;
@@ -193,7 +223,7 @@ function PanelSearchField({
         placeholder={placeholder ?? 'Search'}
         busy={isPending}
         // With nothing found there is only the search to go on from.
-        inputProps={{ ref, onKeyDown, ...(!hasOptions && TAKES_KEYS) }}
+        inputProps={{ ref, onKeyDown, 'data-panel-search': '', ...(!hasOptions && TAKES_KEYS) }}
       />
     </div>
   );

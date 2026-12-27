@@ -7,16 +7,27 @@ const h = vi.hoisted(() => ({
   request: vi.fn((_channel: string, _arg?: unknown): Promise<unknown> => Promise.resolve()),
   confirm: vi.fn(() => Promise.resolve(true)),
   failure: vi.fn(),
+  openLink: vi.fn(() => Promise.resolve()),
 }));
 vi.mock('@renderer/platform', () => ({
   request: h.request,
   confirm: h.confirm,
+  openLink: h.openLink,
   toast: { failure: h.failure },
   track: vi.fn(),
 }));
 
-const { draftOf, quoteInDraft, recall, sendDraft, setDraft, switchNow, takeDock, useDocks } =
-  await import('../dockStore');
+const {
+  draftOf,
+  openCopied,
+  quoteInDraft,
+  recall,
+  sendDraft,
+  setDraft,
+  switchNow,
+  takeDock,
+  useDocks,
+} = await import('../dockStore');
 
 const compose = (draft = ''): Dock => ({
   kind: 'compose',
@@ -209,5 +220,66 @@ describe('restarting to switch now', () => {
     h.request.mockRejectedValueOnce(new Error('no'));
     await switchNow('t1');
     expect(h.request).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('a link Claude Code only copies', () => {
+  const copies = {
+    kind: 'option' as const,
+    key: '2',
+    label: 'Copy link',
+    description: null,
+    detail: null,
+    selected: false,
+    disabled: false,
+    opens: false,
+  };
+  const panel = (...said: string[]): Dock => ({
+    kind: 'panel',
+    rev: 4,
+    outcome: null,
+    panel: {
+      fidelity: 'parsed',
+      title: 'Artifacts',
+      from: null,
+      tabs: [],
+      over: null,
+      onTabs: false,
+      isPrompt: false,
+      input: { kind: 'number', min: 1, max: 2, several: false, typed: '' },
+      items: [...said.map((text) => ({ kind: 'text' as const, text })), copies],
+      hints: [],
+      announced: [],
+      raw: [],
+      cursor: null,
+    },
+  });
+  /** Claude Code takes the pick, and its screen then says this. */
+  const says = (...said: string[]) =>
+    h.request.mockImplementationOnce(() => {
+      takeDock('t1', panel(...said));
+      return Promise.resolve();
+    });
+
+  it('opens once Claude Code says it', async () => {
+    takeDock('t1', panel());
+    says('Copied https://claude.ai/artifact/1');
+    expect(await openCopied('t1', copies)).toBe(true);
+    expect(h.request).toHaveBeenCalledWith('conversation:act', {
+      taskId: 't1',
+      rev: 4,
+      action: { do: 'pick', keys: ['2'], label: 'Copy link' },
+    });
+    expect(h.openLink).toHaveBeenCalledExactlyOnceWith('https://claude.ai/artifact/1');
+  });
+
+  it('says so when Claude Code did not say it, or did not take the pick', async () => {
+    takeDock('t1', panel());
+    says('Copied');
+    expect(await openCopied('t1', copies)).toBe(false);
+    h.request.mockRejectedValueOnce(new Error('gone'));
+    expect(await openCopied('t1', copies)).toBe(false);
+    expect(h.failure).toHaveBeenCalledTimes(2);
+    expect(h.openLink).not.toHaveBeenCalled();
   });
 });

@@ -1,8 +1,8 @@
-import { parseScreen } from '@main/claudeContract/screenReader';
+import { parseScreen, type Screen } from '@main/claudeContract/screenReader';
 import type { Panel } from '@shared/panel';
 import type { SessionTerminal } from '../../sessionInput';
+import { NAME } from './fakeSession';
 
-const NAME = 'parity session';
 const TABS = ['All', 'Mine', 'Shared'];
 
 /** Claude Code's list of artifacts, as 2.1.358 takes keys on it: tabs, a search, and its rows by number. */
@@ -13,11 +13,18 @@ export class FakeList implements SessionTerminal {
   /** What was done with a row or a letter key, and to which number typed. */
   readonly done: string[] = [];
   isSearching = false;
+  /** The row whose menu is open over the list. */
+  menuOf: string | null = null;
 
-  constructor(private readonly titles: string[]) {}
+  /** `shared`: what the tab of that name holds, where it isn't what the others do. */
+  constructor(
+    private readonly titles: string[],
+    private readonly shared = titles,
+  ) {}
 
   private rows(): string[] {
-    return this.titles.filter((title) => title.includes(this.filter));
+    const titles = TABS[this.tab] === 'Shared' ? this.shared : this.titles;
+    return titles.filter((title) => title.includes(this.filter));
   }
 
   private lines(): string[] {
@@ -36,10 +43,26 @@ export class FakeList implements SessionTerminal {
     ];
   }
 
-  read() {
-    const lines = this.lines();
+  private menu(title: string): string[] {
+    const over = this.lines().filter((line) => !/^(?:Select with|\/ to search)/.test(line));
+    return [
+      ...over.map((line) => line.replace(/^\d+\. /, '⧉ ')),
+      `Actions for ${title}`,
+      '1. Attach',
+      '2. Copy link',
+      'Select with numbers [1-2]. Then Enter to submit or Escape to cancel:',
+      '↑/↓ to navigate · enter to select · esc to go back',
+    ];
+  }
+
+  screen(): Screen {
+    const lines = this.menuOf === null ? this.lines() : this.menu(this.menuOf);
     const y = this.isSearching ? 4 : lines.length - 2;
-    return Promise.resolve(parseScreen({ lines, cursor: { x: lines[y]!.length, y } }, NAME));
+    return { lines, cursor: { x: lines[y]!.length, y } };
+  }
+
+  read() {
+    return Promise.resolve(parseScreen(this.screen(), NAME));
   }
 
   async panel(): Promise<Panel> {
@@ -49,7 +72,9 @@ export class FakeList implements SessionTerminal {
   }
 
   write(keys: string): void {
-    if (this.isSearching) {
+    if (this.menuOf !== null) {
+      if (keys === '\x1b') this.menuOf = null;
+    } else if (this.isSearching) {
       if (keys === '\r') this.isSearching = false;
       else this.filter = keys === '\x15' ? '' : this.filter + keys;
     } else if (keys === '/') this.isSearching = true;

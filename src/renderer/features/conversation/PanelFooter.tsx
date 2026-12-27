@@ -11,6 +11,8 @@ export interface PanelProps {
   disabled: boolean;
   /** Does it, the answers off meanwhile and the keyboard back on them. */
   act: (action: PanelAction) => void;
+  /** Does what takes more than one action, the same way. */
+  run: (work: () => Promise<boolean>) => void;
   /** Does it in the background, for what the person goes on typing in. */
   send: (action: PanelAction) => Promise<boolean>;
   outcome: AnswerOutcome | null;

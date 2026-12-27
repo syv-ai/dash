@@ -15,8 +15,8 @@ export interface Fact {
 /** Lines of one kind in a row: the panel's own words, facts, or what it quotes (a command, a diff). */
 export type Passage = { kind: 'text' | 'quote'; text: string } | { kind: 'facts'; facts: Fact[] };
 
-/** A name of three words at most: a longer one is the start of a sentence. */
-const FACT = /^(\p{Lu}[^\s:]*(?: [^\s:]+){0,2}):\s+(\S.*)$/u;
+/** A name of three words at most (a longer one is the start of a sentence), or one plain word (`cwd`). */
+const FACT = /^(\p{Lu}[^\s:]*(?: [^\s:]+){0,2}|\p{Ll}+):\s+(\S.*)$/u;
 
 /** An item's words, with what it is set to; null for one drawn as something else. */
 function wordsOf(item: PanelItem): string | null {

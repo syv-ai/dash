@@ -2,7 +2,6 @@ import { memo, useState, type ReactNode } from 'react';
 import {
   Ban,
   Bot,
-  Check,
   CircleSlash,
   FilePen,
   FileText,
@@ -157,18 +156,15 @@ const TOOL_ICONS: Record<string, LucideIcon> = {
 
 const MARK = { size: 14, strokeWidth: 1.8, 'aria-hidden': true } as const;
 
-/** How a call stands: its colour in the mark alone, its words only where it isn't the usual. */
-const CALL_STATES: Record<CallState, { mark: ReactNode; label: string; quiet?: boolean }> = {
+/** How a call stands: a mark at its line's end where it isn't done, its words only where it isn't the usual. */
+const CALL_STATES: Record<CallState, { mark?: ReactNode; label: string; quiet?: boolean }> = {
   running: {
     mark: <Loader2 {...MARK} className="animate-spin text-state-work" />,
     label: 'Running',
     quiet: true,
   },
-  done: {
-    mark: <Check {...MARK} className="text-state-idle" />,
-    label: 'Completed',
-    quiet: true,
-  },
+  // The tool's icon turns green instead.
+  done: { label: 'Completed', quiet: true },
   failed: { mark: <FailMark />, label: 'Failed' },
   declined: { mark: <Ban {...MARK} className="text-icon" />, label: 'Declined' },
   stopped: { mark: <CircleSlash {...MARK} className="text-icon" />, label: 'Stopped' },
@@ -219,7 +215,13 @@ function Tool({
   const isPath = !isGrowing && !input.command && isAbsolutePath(input.title);
   return (
     <TraceCollapsible
-      icon={<Icon size={14} strokeWidth={1.8} />}
+      icon={
+        <Icon
+          size={14}
+          strokeWidth={1.8}
+          className={cn('transition-colors', state === 'done' && 'text-state-idle')}
+        />
+      }
       title={toolName(name)}
       isRunning={state === 'running'}
       description={

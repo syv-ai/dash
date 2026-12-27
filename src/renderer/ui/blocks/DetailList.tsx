@@ -173,7 +173,7 @@ export function DetailItem({
   const [valueRef, cut] = useTruncated<HTMLSpanElement>(words);
   return (
     <>
-      <dt className="type-label flex min-h-6 items-center truncate">{label}</dt>
+      <dt className="type-label flex min-h-6 items-center wrap-anywhere">{label}</dt>
       <dd className="group/detail flex min-h-6 min-w-0 items-center gap-1 text-ink group-data-[numeric]/details:justify-end">
         <Tooltip content={title ?? (cut ? words : null)}>
           <span ref={valueRef} className={cn('min-w-0 truncate-control', mono && 'font-mono')}>

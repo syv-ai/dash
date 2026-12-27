@@ -25,9 +25,10 @@ export interface Panel {
   title: string;
   /** Who asks, when it isn't the main conversation ("the general-purpose agent"). */
   from: string | null;
-  tabs: { name: string; selected: boolean }[];
-  /** The list a menu for one of its rows was opened over, which is still on screen behind it. */
-  over: { title: string; lines: string[] } | null;
+  /** `count`: how many a list's tab holds, once that has been seen. */
+  tabs: { name: string; selected: boolean; count?: number }[];
+  /** The list a menu for one of its rows was opened over, which is still on screen behind it; `detail` is what that says of the row. */
+  over: { title: string; lines: string[]; detail: string | null } | null;
   /** The keyboard is on the tabs: what is typed goes to them, not to the options, until ↓ leaves them. */
   onTabs: boolean;
   /** Something is asked, and an answer closes it; a command's panel may stay open after one. */
@@ -102,6 +103,27 @@ export function searchedFor({ input, items, hints, isPrompt }: Panel): string | 
 /** Whether `now` is the list `panel` is, whatever each is filtered to. */
 export const isSameList = (panel: Panel, now: Panel): boolean =>
   searchedFor(panel) !== null && searchedFor(now) !== null && now.title === panel.title;
+
+/** Whether `now` is `panel` on another of its tabs. */
+export const hasSameTabs = (panel: Panel, now: Panel): boolean =>
+  !panel.isPrompt &&
+  panel.tabs.length > 0 &&
+  now.title === panel.title &&
+  JSON.stringify(now.tabs.map(({ name }) => name)) ===
+    JSON.stringify(panel.tabs.map(({ name }) => name));
+
+/**
+ * How many a list holds, all of it seen; null for a panel that isn't a list of
+ * things: those say something of each row, which an action among them doesn't.
+ */
+export function listed(panel: Panel): number | null {
+  if (searchedFor(panel) !== '') return null;
+  const { items } = panel;
+  const rows = items.filter((item) => item.kind === 'option' && item.detail).length;
+  const unseen = items.reduce((sum, item) => sum + (item.kind === 'more' ? item.count : 0), 0);
+  const hasOthers = items.some((item) => item.kind === 'option' && !item.detail);
+  return hasOthers ? null : rows + unseen;
+}
 
 /** Whether an answer to the panel can carry a note, as its hints say. */
 export const takesNote = ({ hints }: Panel): boolean =>
