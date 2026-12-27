@@ -156,16 +156,16 @@ export function OneOption({ taskId, panel, disabled, act, run, send, outcome }: 
           onChange={(e) => setNote(e.target.value)}
         />
       )}
-      <HintButtons
-        // Enter alone is worth a try where a pick, which submits, came to nothing.
-        hints={hints.filter(
-          ({ chord, action }) =>
-            !hasControl(chord, action) || (chord === 'enter' && outcome === 'nothing'),
-        )}
-        disabled={isOff}
-        press={press}
-      />
       <PanelFooter>
+        <HintButtons
+          // Enter alone is worth a try where a pick, which submits, came to nothing.
+          hints={hints.filter(
+            ({ chord, action }) =>
+              !hasControl(chord, action) || (chord === 'enter' && outcome === 'nothing'),
+          )}
+          disabled={isOff}
+          press={press}
+        />
         <LeaveButton panel={panel} outcome={outcome} disabled={disabled} act={act} />
       </PanelFooter>
     </KeyArea>

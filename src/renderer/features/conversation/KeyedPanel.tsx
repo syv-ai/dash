@@ -59,8 +59,8 @@ export function KeyedPanel({
       {panel.fidelity === 'plain' && panel.announced.length > 0 && (
         <p className="type-caption">{panel.announced.join(' · ')}</p>
       )}
-      <HintButtons hints={hints} disabled={disabled} press={press} />
       <PanelFooter>
+        <HintButtons hints={hints} disabled={disabled} press={press} />
         <Button variant="ghost" size="sm" disabled={disabled} onClick={() => press('esc')}>
           Close
         </Button>

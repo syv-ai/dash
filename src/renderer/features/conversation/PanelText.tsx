@@ -21,7 +21,7 @@ export function PanelText({
   return (
     <div
       ref={ref}
-      className="scrollbar-thin-hover flex min-h-0 flex-col gap-2 overflow-y-auto select-text"
+      className="scrollbar-thin-hover conversation-asked flex flex-col gap-2 select-text"
     >
       {passages.map((passage, i) => (
         <PassageView key={i} taskId={taskId} passage={passage} />

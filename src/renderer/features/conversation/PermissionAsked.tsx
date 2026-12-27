@@ -24,7 +24,7 @@ export function PermissionAsked({
       )}
       {command && <AskedCommand taskId={taskId} lines={command} />}
       {plan && (
-        <div className="type-prose scrollbar-thin-hover min-h-0 overflow-y-auto select-text">
+        <div className="type-prose scrollbar-thin-hover conversation-asked select-text">
           <Markdown text={plan} size="prose" parts={LINKED} />
         </div>
       )}
@@ -36,7 +36,7 @@ export function PermissionAsked({
 function AskedCommand({ taskId, lines }: { taskId: string; lines: string[] }) {
   const { command, notes } = askedCommand(lines, useResource(conversation, taskId).data);
   return (
-    <div className="scrollbar-thin-hover flex min-h-0 flex-col gap-2 overflow-y-auto select-text">
+    <div className="scrollbar-thin-hover conversation-asked flex flex-col gap-2 select-text">
       <Command text={cutText(command)} tool="Bash" />
       {notes.map((note) => (
         <p key={note} className="type-caption wrap-anywhere">

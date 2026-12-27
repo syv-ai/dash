@@ -21,7 +21,7 @@ export interface PanelProps {
 export function PanelFooter({ children }: { children: ReactNode }) {
   return (
     <div
-      className="flex shrink-0 justify-end gap-2"
+      className="flex shrink-0 items-end justify-end gap-2"
       // Enter on one of its buttons presses that, not what Enter does on the answers.
       onKeyDown={(e) => e.key === 'Enter' && e.stopPropagation()}
     >

@@ -532,9 +532,16 @@
     padding-inline: 16px;
   }
 }
-/* What takes the message box's place, at most this much of the pane. */
+/* What takes the message box's place, at most this much of the pane: two thirds,
+   and more of a low one, where what Claude asks comes before what was said. */
 @utility conversation-cap {
-  max-height: 66cqh;
+  max-height: max(66cqh, min(88cqh, 480px));
+}
+/* What a question is about: it scrolls, but keeps this much (or all of a
+   shorter one) however low the pane; past that the whole panel scrolls. */
+@utility conversation-asked {
+  min-height: calc-size(max-content, min(size, 128px));
+  overflow-y: auto;
 }
 @utility conversation-time {
   position: absolute;

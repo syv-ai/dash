@@ -13,7 +13,7 @@ export function HintButtons({
 }) {
   if (!hints.length) return null;
   return (
-    <div className="flex shrink-0 flex-wrap gap-1.5">
+    <div className="mr-auto flex min-w-0 flex-wrap gap-1.5">
       {hints.map(({ chord, action }) => (
         <Button
           key={`${chord} ${action}`}
