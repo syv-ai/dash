@@ -186,7 +186,9 @@ it('lists the scripts that run and the artifacts, and opens the output of the on
   });
   render(<SessionStrip taskId="t1" onLeave={onLeave} />);
   await screen.findByRole('button', { name: /^A map/ });
-  screen.getByRole('button', { name: '1 more artifact' });
+  fireEvent.keyDown(screen.getByRole('button', { name: '1 more artifact' }), { key: 'Escape' });
+  expect(onLeave).toHaveBeenCalledOnce();
+  onLeave.mockClear();
   take(
     [],
     [],

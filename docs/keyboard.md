@@ -82,20 +82,24 @@ from `LIST_KEYS` beside `treeKey`, whose test checks each listed key acts.
   turn while one runs, and Shift+Tab goes to the next permission mode, as in
   Claude Code. ↑ on its first row, wrapped rows counted, goes back through what was sent in
   the task's folder (this session's first, `recall`) and ↓ on its last comes forward, down to
-  the unsent message; while messages are queued ↑ takes those back instead. An open `/` or `@` list has ↑↓, Tab, Enter and Escape first
+  the unsent message; while messages are queued ↑ takes those back instead. ↓ in an empty box
+  goes to what runs under it and its artifacts (`SessionStrip`, one list): Enter opens a row, and
+  ↑ on the first or Escape goes back to the box. An open `/` or `@` list has ↑↓, Tab, Enter and Escape first
   (`useSuggestionField`), as in Claude Code: Tab fills in the highlighted row, or the
   first; Enter runs the command highlighted for the `/` that opens the message, arguments
   or not. Any other list (`@`, a `/` further on, a `/` that finds nothing by name)
   highlights no row until ↓ or ↑ does, and until then Enter sends what is typed. What Claude Code asks takes the box's place and the keyboard
   with it (`KeyArea`): ↑↓, Home and End move among the options from the one chosen now
   and Enter picks that one; in a list of nine or fewer an option's key picks it too. A
-  letter the panel names (`r` to refresh) is pressed for the option the keyboard is on.
+  letter the panel names (`r` to refresh) is pressed for the option the keyboard is on, and a
+  Ctrl key it names (Ctrl+A in `/resume`) from anywhere in the panel, its search too, where it
+  goes before the field's own.
   Tab and Shift+Tab go round a panel's tabs from anywhere in it, so they move no focus there.
   ← and → show the next tab, or are the panel's where it has a slider; ← also leaves a menu
   that goes back. ↑ on the first option goes to the search, and from there to the tabs
   (`PanelTabs`); ↓ comes back down the same way. Where the list can be searched `/` goes to
   its field, Enter or ↓ from there to what it found, and Escape clears it, then returns to the
-  options. A menu that can copy a link has a row of Dash's own that opens it, on `o`. Escape on the
+  options; a list with no key for its search (`/resume`) is searched by typing a letter too. A menu that can copy a link has a row of Dash's own that opens it, on `o`. Escape on the
   options closes the panel or goes back, as its button says (in the note it
   goes back to the options first), and a panel that is worked by its keys or unknown passes on
   every key and letter as it is pressed (`KeyedPanel`). No key answers until none was pressed for 600 ms

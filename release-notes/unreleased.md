@@ -67,3 +67,10 @@ Lengths count the text as shown, without inline code's backticks. `releaseNotes.
 - **Conversation:** An artifact that follows its page says "Live" on its own line, with no running script beside it.
 - **Conversation:** The message box is as wide as a message's highlight, and its text lines up with Claude's.
 - **Markdown:** Tables have more room around them, and a button to copy them.
+- **Conversation:** A task's menu switches that task between the terminal and the conversation.
+- **Conversation:** ↓ in an empty message box goes to what runs under it, where Enter opens a row.
+- **Conversation:** `/resume` takes its Ctrl keys, and is searched as you type.
+- **Conversation:** Closing a dialog without choosing anything leaves no message behind.
+- **Conversation:** An artifact made in another session of the task shows its name, and a live one is green.
+- **Conversation:** There is more room to the left of the messages.
+- **Markdown:** Code blocks and diagrams have more room above and below.

@@ -85,8 +85,10 @@ export function SessionStrip({ taskId, onLeave }: { taskId: string; onLeave: () 
   });
   const isEmpty = lines.length === 0;
   const onKeyDown = (e: KeyboardEvent) => {
-    const at = (e.target as HTMLElement).dataset.key;
-    if (at && (e.key === 'Escape' || (e.key === 'ArrowUp' && at === lines[0]?.key))) {
+    const at = e.target as HTMLElement;
+    // An open menu's keys come by here too, though it stands elsewhere on the page.
+    const isEscape = e.key === 'Escape' && e.currentTarget.contains(at);
+    if (isEscape || (e.key === 'ArrowUp' && at.dataset.key === lines[0]?.key)) {
       e.preventDefault();
       onLeave();
     } else list.onKeyDown(e);

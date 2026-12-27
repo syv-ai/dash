@@ -51,6 +51,10 @@ export function ConversationTab() {
           A session that runs changes over once Claude&rsquo;s turn ends, in both directions, and
           goes on in the same conversation. The orchestrator always keeps its terminal.
         </p>
+        <p>
+          One task can go its own way: &ldquo;Show as terminal&rdquo; or &ldquo;Show as
+          conversation&rdquo; in its menu.
+        </p>
       </Explained>
 
       <Explained title="What works differently">
