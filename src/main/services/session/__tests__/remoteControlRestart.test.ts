@@ -71,6 +71,10 @@ class FakeClaude {
   jobs = new Map<string, Job>();
   /** What becomes of a connection at a start: `silent` is one that never says. */
   connects: 'yes' | 'fails' | 'silent' = 'yes';
+  /** Whether a starting process gets to its prompt, and with it to a transcript. */
+  isPrompt = true;
+  /** The arguments of every dispatch. */
+  dispatched: string[][] = [];
   private made = 0;
   /** What the starting processes have yet to write of their connection. */
   private unsaid: (() => void)[] = [];
@@ -156,6 +160,7 @@ class FakeClaude {
       startedAt: Date.now(),
       updatedAt: Date.now(),
     });
+    if (!this.isPrompt) return;
     this.say(job, 'informational', 'Session started');
     const settings = JSON.parse(fs.readFileSync(job.settings, 'utf8'));
     const auto = settings.remoteControlAtStartup ?? this.userDefault;
@@ -200,7 +205,13 @@ class FakeClaude {
         const next = { id: sessionId.slice(0, 8), sessionId, settings: value('--settings') };
         this.jobs.set(next.id, next);
         vi.setSystemTime(Date.now() + 1000);
-        this.write(this.stateFile(next.id), { createdAt: new Date().toISOString() });
+        this.dispatched.push(args);
+        this.write(this.stateFile(next.id), {
+          createdAt: new Date().toISOString(),
+          respawnFlags: args.slice(1, args.includes('--') ? args.indexOf('--') : undefined),
+          sessionId,
+          intent: args.includes('--') ? args.at(-1) : '',
+        });
         this.run(next);
         return `backgrounded · ${next.id} · t`;
       }
@@ -634,7 +645,7 @@ describe('remote control the person turned on', () => {
     // By its own timer: with no window on screen the next poll is minutes off.
     await vi.advanceTimersByTimeAsync(60_000);
     await dash.list();
-    expect(notices()).toEqual([expect.stringContaining("didn't come back in Fix login")]);
+    expect(notices()).toEqual([expect.stringContaining("didn't connect in Fix login")]);
   });
 
   it.each([
@@ -813,4 +824,435 @@ it('a task that never had it restarts without, and leaves it to Claude Code’s 
   expect(dash.shown()).toBeUndefined();
   expect(settingOf()).toBeUndefined();
   expect(notices()).toEqual([]);
+});
+
+describe('remote control asked for over dashctl', () => {
+  const status = () => dash.remoteControlService.statusOf(taskId);
+  const connecting = { wanted: true, state: 'connecting', url: null };
+  const configure = (remoteControl: boolean) => dash.sessions.relaunch(taskId, { remoteControl });
+  const spoil = (state = '{"brid') =>
+    fs.writeFileSync(path.join(root, 'claude', 'jobs', job().id, 'state.json'), state);
+
+  it('before the first start is on from the first session', async () => {
+    dash.remoteControlService.want(taskId, true);
+    expect(status()).toEqual({ wanted: true, state: 'off', url: null });
+    await dash.sessions.start(taskId);
+    expect(settingOf()).toBe(true);
+    expect(status()).toEqual(connecting);
+    await dash.list();
+    expect(link()).toBeDefined();
+    expect(status()).toEqual({ wanted: true, state: 'on', url: link() });
+    expect(notices()).toEqual([]);
+    // There was none before to bring back; the next start has one.
+    expect(dash.restored()).toEqual([]);
+    await restart();
+    await dash.list();
+    expect(dash.restored()).toEqual(['reconnected']);
+  });
+
+  it('is connecting though a listing ran while its first job was dispatched', async () => {
+    dash.remoteControlService.want(taskId, true);
+    m.claude = async (args) => {
+      if (args[0] === '--bg') await dash.listEarly();
+      return claude.cli(args);
+    };
+    await dash.sessions.start(taskId);
+    expect(status()).toEqual(connecting);
+  });
+
+  it.each([
+    ['says why it refuses', 'fails', "Couldn't reconnect to your Remote Control session."],
+    ['refuses without a word', 'silent', 'Its session started without a link.'],
+  ] as const)('is told apart from being on where Claude Code %s', async (_, how, notice) => {
+    claude.connects = how;
+    dash.remoteControlService.want(taskId, true);
+    await expect(dash.sessions.start(taskId)).resolves.toBeDefined();
+    expect(status()).toEqual(connecting);
+    await later(60_000);
+    expect(job().pid).toBeDefined();
+    expect(status()).toEqual({ wanted: true, state: 'off', url: null });
+    expect(notices()).toEqual([
+      `Remote control didn't connect in Fix login. ${notice} Turn it on from the task's menu.`,
+    ]);
+  });
+
+  it('is told as gone off, to turn on again, once it was on, though it went before Dash looked', async () => {
+    dash.remoteControlService.want(taskId, true);
+    await dash.sessions.start(taskId);
+    claude.finishConnecting();
+    claude.turnOffByPolicy(job());
+    await dash.list();
+    expect(notices()).toEqual([expect.stringMatching(/went off in Fix login.*Turn it on again/)]);
+  });
+
+  it('is off, not connecting, after a start that was refused', async () => {
+    dash.remoteControlService.want(taskId, true);
+    m.claude = async () => {
+      throw new Error('no');
+    };
+    await expect(dash.sessions.start(taskId)).rejects.toThrow();
+    expect(status()).toEqual({ wanted: true, state: 'off', url: null });
+  });
+
+  it('goes off with a restart, though the person had turned it on in the session', async () => {
+    await dash.sessions.start(taskId);
+    claude.connect(job());
+    await dash.list();
+    expect(status()).toEqual({ wanted: true, state: 'on', url: link() });
+    await configure(false);
+    await later(60_000);
+    expect(link()).toBeUndefined();
+    expect(status()).toEqual({ wanted: false, state: 'off', url: null });
+    expect(notices()).toEqual([]);
+  });
+
+  it('comes on with a restart, though the person had turned it off in the session', async () => {
+    await dash.sessions.start(taskId);
+    claude.connect(job());
+    await dash.list();
+    claude.disconnect(job());
+    await dash.list();
+    expect(status()).toEqual({ wanted: false, state: 'off', url: null });
+    await configure(true);
+    await later(60_000);
+    expect(link()).toBeDefined();
+    expect(status()).toEqual({ wanted: true, state: 'on', url: link() });
+  });
+
+  it.each([true, false])(
+    'to be %s while its first session starts the other way goes for that session too',
+    async (on) => {
+      dash.remoteControlService.want(taskId, !on);
+      let asked: Promise<unknown> | undefined;
+      m.claude = async (args) => {
+        // The settings file is written by now, and the job on no row yet.
+        if (args[0] === '--bg') asked ??= configure(on);
+        return claude.cli(args);
+      };
+      await dash.sessions.start(taskId);
+      await asked;
+      await later(60_000);
+      expect(settingOf()).toBe(on);
+      expect(!!link()).toBe(on);
+      expect(status()).toEqual({ wanted: on, state: on ? 'on' : 'off', url: link() ?? null });
+      expect(notices()).toEqual([]);
+    },
+  );
+
+  it.each([true, false])(
+    'to be %s between the end of a job and the next, in a restart, goes for the next too',
+    async (on) => {
+      dash.remoteControlService.want(taskId, !on);
+      await dash.sessions.start(taskId);
+      await dash.list();
+      let asked: Promise<unknown> | undefined;
+      m.claude = async (args) => {
+        if (args[0] === '--bg') asked ??= configure(on);
+        return claude.cli(args);
+      };
+      await restart();
+      await asked;
+      await later(60_000);
+      expect(settingOf()).toBe(on);
+      expect(!!link()).toBe(on);
+      expect(notices()).toEqual([]);
+    },
+  );
+
+  it('is stored off from the menu while a session starts with it, which may still connect', async () => {
+    dash.remoteControlService.want(taskId, true);
+    let off: Promise<unknown> | undefined;
+    m.claude = async (args) => {
+      if (args[0] === '--bg' && !off) {
+        off = dash.sessions.disableRemoteControl(taskId);
+      }
+      return claude.cli(args);
+    };
+    await dash.sessions.start(taskId);
+    expect(await off).toEqual({ panel: false, mayStillBeOn: true });
+    await later(60_000);
+    expect(status()).toEqual({ wanted: false, state: 'on', url: link() });
+    await restart();
+    await later(60_000);
+    expect(link()).toBeUndefined();
+    expect(status()).toEqual({ wanted: false, state: 'off', url: null });
+  });
+
+  it('is stored off from the menu after a start that failed', async () => {
+    dash.remoteControlService.want(taskId, true);
+    m.claude = async () => {
+      throw new Error('no');
+    };
+    await expect(dash.sessions.start(taskId)).rejects.toThrow();
+    expect(await dash.sessions.disableRemoteControl(taskId)).toEqual({ panel: false });
+    expect(status().wanted).toBe(false);
+  });
+
+  it('is stored without starting a session again in a task archived while it waited', async () => {
+    await dash.sessions.start(taskId);
+    m.claude = async (args) => {
+      if (args[0] === 'stop') dash.db.archiveTask(taskId);
+      return claude.cli(args);
+    };
+    const [, asked] = await Promise.all([dash.sessions.stop(taskId, 'manual'), configure(true)]);
+    expect(asked).toBeNull();
+    expect(claude.dispatched).toHaveLength(1);
+    expect(status().wanted).toBe(true);
+  });
+
+  it('is stored without starting a session where there is none', async () => {
+    expect(await configure(true)).toBeNull();
+    expect(claude.jobs.size).toBe(0);
+    expect(status()).toEqual({ wanted: true, state: 'off', url: null });
+  });
+
+  it('stays as it was when the session does not end in time for its restart', async () => {
+    await dash.sessions.start(taskId);
+    m.claude = (args) => (args[0] === 'stop' ? new Promise<string>(() => {}) : claude.cli(args));
+    const refused = expect(configure(true)).rejects.toThrow(/took longer/);
+    await vi.waitFor(() => expect(vi.getTimerCount()).toBeGreaterThan(0));
+    await vi.advanceTimersByTimeAsync(10 * 60_000);
+    await refused;
+    m.claude = claude.cli;
+    expect(status().wanted).toBeNull();
+  });
+
+  it('is not counted as brought back by the start after a first one that failed', async () => {
+    dash.remoteControlService.want(taskId, true);
+    m.claude = async () => {
+      throw new Error('no');
+    };
+    await expect(dash.sessions.start(taskId)).rejects.toThrow();
+    m.claude = claude.cli;
+    await dash.sessions.start(taskId);
+    await dash.list();
+    expect(status().state).toBe('on');
+    expect(dash.restored()).toEqual([]);
+  });
+
+  describe('in a job whose state Dash cannot read', () => {
+    it.each([
+      ['is garbage', '{"brid'],
+      ['names a link of another form', '{"bridgeSessionId":"new-1"}'],
+    ])('is unknown a minute after the start when it %s, until it reads', async (_, state) => {
+      dash.remoteControlService.want(taskId, true);
+      await dash.sessions.start(taskId);
+      const readable = fs.readFileSync(
+        path.join(root, 'claude', 'jobs', job().id, 'state.json'),
+        'utf8',
+      );
+      spoil(state);
+      await dash.listEarly();
+      expect(status()).toEqual(connecting);
+      expect(dash.remoteControlService.isAwaited(taskId)).toBe(true);
+      vi.setSystemTime(Date.now() + 60_000);
+      await dash.listEarly();
+      expect(status()).toEqual({ wanted: true, state: 'unknown', url: null });
+      expect(dash.remoteControlService.isAwaited(taskId)).toBe(false);
+      expect(notices()).toEqual([]);
+      spoil(readable);
+      await dash.list();
+      expect(status()).toEqual({ wanted: true, state: 'on', url: link() });
+    });
+
+    const shownState = () => dash.remoteControlService.getAllStates()[taskId];
+    const pastTheMinute = async () => {
+      spoil();
+      await dash.listEarly();
+      vi.setSystemTime(Date.now() + 60_000);
+      await dash.listEarly();
+      expect(status().state).toBe('unknown');
+    };
+
+    it.each([
+      ['it runs on', async () => {}],
+      ['its process was replaced', async () => void (await claude.cli(['respawn', job().id]))],
+    ])(
+      'counts as maybe linked once it was, though %s, and is the session’s to turn off',
+      async (_, then) => {
+        dash.remoteControlService.want(taskId, true);
+        await dash.sessions.start(taskId);
+        await dash.list();
+        await then();
+        const readable = JSON.stringify({ bridgeSessionId: claude.bridge(job().id) });
+        await pastTheMinute();
+        expect(shownState()).toEqual({ url: null, unknown: true });
+        // For its panel, which opens in a pane there is none of here.
+        await expect(dash.sessions.disableRemoteControl(taskId)).rejects.toThrow(/Open the task/);
+        expect(status()).toEqual({ wanted: true, state: 'unknown', url: null });
+        // The person disconnects it there.
+        claude.say(job(), 'local_command', 'Remote Control disconnected.');
+        await dash.listEarly();
+        expect(status()).toEqual({ wanted: false, state: 'off', url: null });
+        expect(shownState()).toBeUndefined();
+        spoil(readable);
+      },
+    );
+
+    it('is not called off by the menu where Dash never saw a link, nor counted as linked', async () => {
+      dash.remoteControlService.want(taskId, true);
+      await dash.sessions.start(taskId);
+      const readable = JSON.stringify({ bridgeSessionId: claude.bridge(job().id) });
+      await pastTheMinute();
+      expect(shownState()).toEqual({ url: null });
+      expect(await dash.sessions.disableRemoteControl(taskId)).toEqual({
+        panel: false,
+        mayStillBeOn: true,
+      });
+      expect(status()).toEqual({ wanted: false, state: 'unknown', url: null });
+      expect(settingOf()).toBe(false);
+      spoil(readable);
+    });
+
+    it('is unknown too where it was never asked for, and off once the state reads', async () => {
+      await dash.sessions.start(taskId);
+      const never = { wanted: null, state: 'off', url: null };
+      expect(status()).toEqual(never);
+      spoil();
+      await later(60_000);
+      expect(status()).toEqual({ ...never, state: 'unknown' });
+      spoil('{}');
+      await dash.list();
+      expect(status()).toEqual(never);
+    });
+
+    it('is off once a session nobody asked it for has ended', async () => {
+      await dash.sessions.start(taskId);
+      spoil();
+      await later(60_000);
+      expect(status().state).toBe('unknown');
+      claude.end(job());
+      await dash.list();
+      expect(status()).toEqual({ wanted: null, state: 'off', url: null });
+    });
+
+    it('is off, and told why, when the transcript says why it went', async () => {
+      dash.remoteControlService.want(taskId, true);
+      await dash.sessions.start(taskId);
+      await dash.list();
+      claude.say(job(), 'informational', POLICY);
+      const readable = JSON.stringify({ bridgeSessionId: claude.bridge(job().id) });
+      spoil();
+      await dash.listEarly();
+      expect(status()).toEqual({ wanted: true, state: 'off', url: null });
+      expect(notices()).toEqual([expect.stringMatching(/went off .*organization's policy\./)]);
+      spoil(readable);
+    });
+
+    it('keeps no link of the process before, and is unknown in time', async () => {
+      dash.remoteControlService.want(taskId, true);
+      await dash.sessions.start(taskId);
+      await dash.list();
+      expect(status().state).toBe('on');
+      await claude.cli(['respawn', job().id]);
+      const readable = JSON.stringify({ bridgeSessionId: claude.bridge(job().id) });
+      spoil();
+      await dash.listEarly();
+      expect(status()).toEqual(connecting);
+      vi.setSystemTime(Date.now() + 60_000);
+      await dash.listEarly();
+      expect(status()).toEqual({ wanted: true, state: 'unknown', url: null });
+      spoil(readable);
+    });
+
+    it('keeps the link of a process that has it for a minute, then is unknown', async () => {
+      dash.remoteControlService.want(taskId, true);
+      await dash.sessions.start(taskId);
+      await dash.list();
+      vi.setSystemTime(Date.now() + 600_000);
+      const before = status();
+      spoil();
+      await dash.listEarly();
+      expect(status()).toEqual(before);
+      vi.setSystemTime(Date.now() + 60_000);
+      await dash.listEarly();
+      expect(status()).toEqual({ wanted: true, state: 'unknown', url: null });
+    });
+  });
+});
+
+describe('the prompt a session was started with', () => {
+  const PROMPT = '- fix the login\n\n  and its test ';
+  const promptOf = (args: string[]) => (args.includes('--') ? args.at(-1) : null);
+  const last = () => claude.dispatched.at(-1)!;
+
+  it.each([
+    ['a restart', () => restart()],
+    ['a change to how it launches', () => dash.sessions.relaunch(taskId)],
+  ])('goes with the next one after %s that comes before it was read', async (_, again) => {
+    claude.isPrompt = false;
+    dash.sessions.setInitialPrompt(taskId, PROMPT);
+    await dash.sessions.start(taskId);
+    expect(dash.db.getPendingPrompt(taskId)).toBeNull();
+    await again();
+    expect(claude.dispatched).toHaveLength(2);
+    expect(promptOf(last())).toBe(PROMPT);
+    expect(last()).not.toContain('--resume');
+    expect(dash.db.getPendingPrompt(taskId)).toBeNull();
+  });
+
+  it.each([
+    ['a session that has read it', () => {}],
+    [
+      'one that reads it until it stops',
+      () => {
+        claude.isPrompt = false;
+      },
+    ],
+  ])('is not sent again by a restart of %s, which goes on', async (_, start) => {
+    start();
+    dash.sessions.setInitialPrompt(taskId, PROMPT);
+    await dash.sessions.start(taskId);
+    const { sessionId } = job();
+    m.claude = async (args) => {
+      if (args[0] === 'stop' && !claude.isPrompt) {
+        claude.say(job(), 'informational', 'Session started');
+      }
+      return claude.cli(args);
+    };
+    await restart();
+    expect(last()).toEqual(expect.arrayContaining(['--resume', sessionId]));
+    expect(promptOf(last())).toBeNull();
+    expect(dash.db.getPendingPrompt(taskId)).toBeNull();
+  });
+
+  it.each([['Start over'], [undefined]])(
+    'does not come back in a fresh start asked for with the prompt %s',
+    async (prompt) => {
+      claude.isPrompt = false;
+      dash.sessions.setInitialPrompt(taskId, PROMPT);
+      await dash.sessions.start(taskId);
+      await dash.sessions.restartAndStart(taskId, { fresh: true, prompt });
+      expect(promptOf(last())).toBe(prompt ?? null);
+      expect(dash.db.getPendingPrompt(taskId)).toBeNull();
+    },
+  );
+
+  it('is not sent again where the folder that would say whether it was read can’t be', async () => {
+    dash.sessions.setInitialPrompt(taskId, PROMPT);
+    await dash.sessions.start(taskId);
+    const projects = path.join(root, 'claude', 'projects');
+    fs.renameSync(projects, `${projects}-away`);
+    fs.writeFileSync(projects, 'no folder');
+    m.claude = async (args) => {
+      if (args[0] === '--bg') {
+        fs.rmSync(projects);
+        fs.renameSync(`${projects}-away`, projects);
+      }
+      return claude.cli(args);
+    };
+    await restart();
+    expect(claude.dispatched).toHaveLength(2);
+    expect(promptOf(last())).toBeNull();
+  });
+
+  it('is not sent again once it was worked on, though its transcript is gone since', async () => {
+    dash.sessions.setInitialPrompt(taskId, PROMPT);
+    await dash.sessions.start(taskId);
+    dash.db.sqlite().prepare('UPDATE task_sessions SET total_tokens = 500').run();
+    fs.rmSync(path.join(root, 'claude', 'projects'), { recursive: true });
+    await restart();
+    expect(claude.dispatched).toHaveLength(2);
+    expect(promptOf(last())).toBeNull();
+  });
 });

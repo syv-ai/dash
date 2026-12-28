@@ -3,10 +3,14 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
 import type { RemoteControlState } from '@shared/pty';
 import { DropdownMenu, DropdownMenuContent } from '@renderer/ui/primitives';
+import { toast } from '@renderer/platform';
 import { withChannels } from '@renderer/platform/__tests__/helpers/electronApiMock';
 import { RemoteControlItems } from '../RemoteControlItems';
 
-const disable = vi.fn(async () => ({ success: true, data: { panel: false } }));
+const disable = vi.fn(async () => ({
+  success: true,
+  data: { panel: false } as { panel: boolean; mayStillBeOn?: true },
+}));
 const focusTerminalOnClose = vi.fn();
 beforeEach(() => {
   Object.assign(window, { electronAPI: withChannels({ 'pty:disableRemoteControl': disable }) });
@@ -54,4 +58,26 @@ it('takes the keyboard to the terminal for a live link, where its session discon
   fireEvent.click(screen.getByText('Turn off remote control…'));
   expect(disable).toHaveBeenCalledWith({ taskId: 't1' });
   expect(focusTerminalOnClose).toHaveBeenCalled();
+});
+
+it('claims nothing of a link Dash can no longer read, and takes the keyboard to the terminal to end it', () => {
+  show({ url: null, unknown: true });
+  expect(screen.getByText('Unknown')).toBeTruthy();
+  fireEvent.click(screen.getByText('Turn off remote control…'));
+  expect(disable).toHaveBeenCalledWith({ taskId: 't1' });
+  expect(focusTerminalOnClose).toHaveBeenCalled();
+});
+
+it('says it is off from the next session on, not that turning it off failed, when the one that runs can’t be told', async () => {
+  const warning = vi.spyOn(toast, 'warning').mockReturnValue('');
+  const failure = vi.spyOn(toast, 'failure').mockReturnValue('');
+  disable.mockResolvedValueOnce({ success: true, data: { panel: false, mayStillBeOn: true } });
+  show({ url: null });
+  fireEvent.click(screen.getByText('Turn off remote control'));
+  await vi.waitFor(() =>
+    expect(warning).toHaveBeenCalledWith('Remote control is off from the next session on', {
+      description: expect.stringContaining('may still have it on'),
+    }),
+  );
+  expect(failure).not.toHaveBeenCalled();
 });

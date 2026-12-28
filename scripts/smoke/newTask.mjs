@@ -4,7 +4,7 @@
 // dispatched to the Claude Code stub, which answers with a job of its own
 // (scripts/instance/fixture.mjs), and its terminal attached to that job, idle.
 // With the run's own fixture (`plan`, --fresh), `dashctl tasks create` makes a
-// second one through the control API, and the file those sessions' commands
+// second one through the control API, with Remote Control asked for, and the file those sessions' commands
 // source for DASH_CPU_BUDGET holds one, as the one for their priority holds the
 // clamp on macOS. There too, a long branch name held by a worktree at a long
 // path is picked first, and stays in its column. Both tasks are deleted again,
@@ -297,11 +297,19 @@ export async function newTaskChecks(ctx, plan) {
       const tokenFile = join(plan.userData, 'control', 'orchestrator-token');
       for (let i = 0; i < 50 && !existsSync(tokenFile); i++) await sleep(100);
       const api = await tools
-        .dashctl('tasks', 'create', API_TASK, '--project', PROJECT)
+        .dashctl('tasks', 'create', API_TASK, '--project', PROJECT, '--remote-control')
         .catch((error) => ({ error: error.stderr || error.message }));
       check(
         api.session === 'started',
         `new task: dashctl tasks create starts its session (${JSON.stringify(api.error ?? api.session)})`,
+      );
+      const settingsFile = join(plan.userData, 'task-settings', `${api.task?.id}.json`);
+      const settings = existsSync(settingsFile) ? readFileSync(settingsFile, 'utf8') : '{}';
+      // The stub never connects, so all there is to see is that it was asked to.
+      check(
+        api.task?.remoteControl?.state === 'connecting' &&
+          JSON.parse(settings).remoteControlAtStartup === true,
+        `new task: --remote-control is in the first session's settings, and is not called on before there is a link (${JSON.stringify(api.task?.remoteControl)})`,
       );
       const apiRow = api.task && (await taskRow(ctx, API_TASK));
       check(

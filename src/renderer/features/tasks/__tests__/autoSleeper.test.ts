@@ -118,6 +118,17 @@ describe('autoSleep', () => {
     expect(slept()).toEqual([['free', 'auto_sleep']]);
   });
 
+  it('one that was under remote control and may still be is not slept, one never seen so is', async () => {
+    useSettings.setState({ autoSleepAfter: '1h' });
+    useRuntime.setState({
+      taskActivity: { was: idle, never: idle },
+      remoteControlStates: { was: { url: null, unknown: true }, never: { url: null } },
+    });
+    renderHook(autoSleep);
+    await vi.advanceTimersByTimeAsync(HOUR);
+    expect(slept()).toEqual([['never', 'auto_sleep']]);
+  });
+
   it('a turn between two checks restarts the rest clock', async () => {
     useSettings.setState({ autoSleepAfter: '1h' });
     useRuntime.setState({ taskActivity: { a: idle } });

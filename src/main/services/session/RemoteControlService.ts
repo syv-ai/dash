@@ -9,11 +9,12 @@ import {
 import { telemetryService } from '@main/services/telemetry';
 import { isAppFocused } from '@main/utils/appWindow';
 import { broadcast } from '@main/utils/broadcast';
-import type { RemoteControlState } from '@shared/pty';
+import { mayBeLinked, type RemoteControlState } from '@shared/pty';
 import { claudeVersionFor } from '@main/claudeContract/claudeVersions';
 import { reportFindings } from '@main/claudeContract/driftReporter';
 import { readRemoteControlLog, type RemoteControlLog } from '@main/claudeContract/remoteControlLog';
 import {
+  CONNECT_MS,
   judgeRemoteControl,
   restoredAs,
   type RemoteControlFacts,
@@ -52,10 +53,32 @@ interface Seen {
   log: RemoteControlLog | null;
   /** Dash saw it linked. */
   linked: boolean;
+  /** Dash saw the session linked, in this process or one before, and nothing says it went. */
+  hadLink: boolean;
   /** Since when a link is gone, or back, with no word why (epoch ms). */
   unexplainedAt: number | null;
   /** The person was told it came back unasked. */
   toldReturned: boolean;
+  /** Since when its job's state can't be read, or names a link Dash can't (epoch ms). */
+  unreadableAt: number | null;
+  /** That has lasted: whether it is linked can't be told. */
+  isUnknown: boolean;
+}
+
+/** Remote control as the control API tells it: what was asked apart from what is so. */
+export interface RemoteControlStatus {
+  /** Whether the task's sessions start with it on; null with no choice made, which
+   *  leaves it to the person's Claude Code default. */
+  wanted: boolean | null;
+  /**
+   * `on`: the job names a link, and its process said it connected, or let its first
+   * minute pass without a word that it hadn't. `connecting`: it started, or was asked,
+   * within the last minute, or since Dash could last list the sessions. `unknown`: the
+   * job's state can't be read, so it may be reachable or not.
+   */
+  state: 'on' | 'connecting' | 'off' | 'unknown';
+  /** The session's claude.ai link, while `on`. */
+  url: string | null;
 }
 
 interface Look extends JobLink {
@@ -84,6 +107,8 @@ export class RemoteControlService {
   /** Tasks started with it on whose process hasn't said how it came back: since
    *  when (epoch ms), and whether it was lost already. */
   private restoring = new Map<string, { since: number; wasLost: boolean }>();
+  /** Tasks it was asked for that have had no link since: a start has none to bring back. */
+  private newlyAsked = new Set<string>();
   /** Per task, the timer until the link of a typed `/rc` is missed. */
   private enabling = new Map<string, ReturnType<typeof setTimeout>>();
   private relist: { timer: ReturnType<typeof setTimeout>; at: number } | null = null;
@@ -106,6 +131,20 @@ export class RemoteControlService {
     return this.states.get(taskId)?.url ?? null;
   }
 
+  /** What was asked for the task, and what its session has. */
+  statusOf(taskId: string): RemoteControlStatus {
+    const wanted = this.isWanted(taskId) ?? null;
+    const url = this.linkOf(taskId);
+    if (url) return { wanted, state: 'on', url };
+    if (wanted !== false && this.isAwaited(taskId)) return { wanted, state: 'connecting', url };
+    return { wanted, state: this.seen.get(taskId)?.isUnknown ? 'unknown' : 'off', url };
+  }
+
+  /** Whether the task's session is linked, or was and may still be. */
+  mayBeLinked(taskId: string): boolean {
+    return mayBeLinked(this.states.get(taskId));
+  }
+
   /** Whether a link is on its way: its job is connecting, or `/rc` was just typed. */
   isAwaited(taskId: string): boolean {
     return this.enabling.has(taskId) || this.connecting.has(taskId);
@@ -125,11 +164,20 @@ export class RemoteControlService {
   starting(taskId: string): void {
     if (!this.isWanted(taskId)) return;
     this.connecting.add(taskId);
+    if (this.newlyAsked.has(taskId)) {
+      this.restoring.delete(taskId);
+      return;
+    }
     // A start before this one that hasn't settled knows of a loss `askAgain` has since cleared.
     const wasLost =
       databaseService.getTaskRemoteControl(taskId) === 'lost' ||
       this.restoring.get(taskId)?.wasLost === true;
     this.restoring.set(taskId, { since: Date.now(), wasLost });
+  }
+
+  /** That start left the task no job, so nothing of it will connect. */
+  startFailed(taskId: string): void {
+    this.connecting.delete(taskId);
   }
 
   /**
@@ -154,10 +202,19 @@ export class RemoteControlService {
     this.show(taskId, this.stateWith(taskId, this.linkOf(taskId)));
   }
 
-  /** The person turned it off from Dash's menu, with no link to disconnect. */
-  turnOff(taskId: string): void {
-    this.choose(taskId, 'off');
-    this.show(taskId, null);
+  /**
+   * Store whether the task's sessions start with it on. Only while no session of
+   * the task has a link: a live one is the session's to disconnect, and what its
+   * transcript says of it would be stored over this.
+   */
+  want(taskId: string, wanted: boolean): void {
+    if (wanted) this.newlyAsked.add(taskId);
+    else this.newlyAsked.delete(taskId);
+    this.stopExpecting(taskId);
+    // What was seen of a job that is gone says nothing of the next.
+    if (!databaseService.getTask(taskId)?.jobId) this.seen.delete(taskId);
+    this.choose(taskId, wanted ? 'on' : 'off');
+    this.show(taskId, this.stateWith(taskId, null));
   }
 
   /**
@@ -171,13 +228,17 @@ export class RemoteControlService {
       jobs.map(async (job) => {
         const choice = choices.get(job.taskId) ?? null;
         const known = this.seen.get(job.taskId);
-        // Never had it, and has no link now: no transcript to read.
-        if (!choice && !job.url && !known?.linked)
-          return { ...job, startedAt: null, seen: fresh(null), byDefault: false };
+        // Never had it, and names no link: no transcript to read.
+        if (!choice && !job.url && !known?.linked) {
+          // One that can't say is timed from when Dash first saw it.
+          const seen = (job.url === undefined && known) || fresh(null);
+          return { ...job, startedAt: null, seen, byDefault: false };
+        }
         const task = databaseService.getTask(job.taskId);
         const session = liveOf({ id: job.taskId, sessionHome: null, ...task, jobId: job.jobId });
         const startedAt = session?.startedAt ?? null;
-        const seen = known && known.startedAt === startedAt ? known : fresh(startedAt);
+        const seen =
+          known && known.startedAt === startedAt ? known : fresh(startedAt, known?.hadLink);
         const file =
           task &&
           sessionTranscriptPath({
@@ -193,7 +254,11 @@ export class RemoteControlService {
           !!job.url &&
           !!task &&
           (await readRemoteControlDefault(homeOf(task.id), task.path));
-        return { ...job, startedAt, seen: { ...seen, log }, byDefault };
+        // What the transcript says of its end holds, whatever the state can't say.
+        const last = log?.event?.kind;
+        const isEnded = job.url === undefined && (last === 'disconnected' || last === 'lost');
+        const url = isEnded ? null : job.url;
+        return { ...job, url, startedAt, seen: { ...seen, log }, byDefault };
       }),
     );
   }
@@ -206,11 +271,13 @@ export class RemoteControlService {
   update(looks: readonly Look[], unsettled: ReadonlySet<string>): void {
     const links = new Map(looks.map((look) => [look.taskId, this.judge(look)]));
     const choices = databaseService.getRemoteControlChoices();
-    for (const taskId of new Set([...this.states.keys(), ...links.keys(), ...choices.keys()])) {
+    const known = [this.states, this.seen, links, choices].flatMap((map) => [...map.keys()]);
+    for (const taskId of new Set(known)) {
       if (unsettled.has(taskId)) continue;
       if (!links.has(taskId)) {
         this.seen.delete(taskId);
-        this.connecting.delete(taskId);
+        // With no job on its row, a start may still be dispatching one, which no listing shows.
+        if (databaseService.getTask(taskId)?.jobId) this.connecting.delete(taskId);
         this.stopExpecting(taskId);
       }
       this.show(taskId, this.stateWith(taskId, links.get(taskId) ?? null));
@@ -247,11 +314,16 @@ export class RemoteControlService {
   /** Judge one look and store what it says; the task's live link, or null. */
   private judge(look: Look): string | null {
     const { taskId, seen, url } = look;
-    if (url === undefined) return this.linkOf(taskId);
+    if (url === undefined) return this.judgeUnreadable(look);
     const facts = this.factsOf(look, url);
     const verdict = judgeRemoteControl(facts);
     this.countRestored(look, restoredAs(facts, verdict));
+    seen.unreadableAt = null;
+    seen.isUnknown = false;
     seen.linked ||= verdict.link !== null;
+    // Not settled yet, it may still be what it was.
+    seen.hadLink = verdict.link !== null || (verdict.recheckMs !== undefined && seen.hadLink);
+    if (verdict.link) this.newlyAsked.delete(taskId);
     seen.unexplainedAt = verdict.unexplained ? (seen.unexplainedAt ?? Date.now()) : null;
     if (verdict.connecting) this.connecting.add(taskId);
     else this.connecting.delete(taskId);
@@ -263,6 +335,26 @@ export class RemoteControlService {
     }
     this.seen.set(taskId, seen);
     return verdict.link;
+  }
+
+  /**
+   * The job's state can't say. A link this process had holds for a minute, as the
+   * file may be mid-write; a process Dash saw no link of has its first minute to
+   * connect. After that, nothing can be said until the state reads again.
+   */
+  private judgeUnreadable({ taskId, startedAt, seen }: Look): string | null {
+    const now = Date.now();
+    seen.unreadableAt ??= now;
+    const since = seen.linked ? seen.unreadableAt : (startedAt ?? seen.firstSeenAt);
+    const leftMs = CONNECT_MS - (now - since);
+    seen.isUnknown = leftMs <= 0;
+    if (seen.isUnknown) this.connecting.delete(taskId);
+    else {
+      if (!seen.linked && this.isWanted(taskId)) this.connecting.add(taskId);
+      this.relistIn(leftMs);
+    }
+    this.seen.set(taskId, seen);
+    return seen.linked && !seen.isUnknown ? this.linkOf(taskId) : null;
   }
 
   /** Count how a started task's remote control came back, once, from the new process's own look. */
@@ -284,7 +376,7 @@ export class RemoteControlService {
       choice: databaseService.getTaskRemoteControl(look.taskId),
       url,
       event: seen.log?.event ?? null,
-      wasLinked: seen.linked,
+      wasLinked: seen.linked || seen.log?.connected === true,
       byDefault: look.byDefault,
       runningMs: now - (look.startedAt ?? seen.firstSeenAt),
       unexplainedMs: seen.unexplainedAt === null ? 0 : now - seen.unexplainedAt,
@@ -332,6 +424,8 @@ export class RemoteControlService {
   private stateWith(taskId: string, url: string | null): RemoteControlState | null {
     if (url) return { url };
     if (this.enabling.has(taskId)) return { url, connecting: true };
+    const seen = this.seen.get(taskId);
+    if (seen?.isUnknown && seen.hadLink) return { url, unknown: true };
     return this.isWanted(taskId) ? { url } : null;
   }
 
@@ -343,7 +437,10 @@ export class RemoteControlService {
   private show(taskId: string, state: RemoteControlState | null): void {
     const before = this.states.get(taskId);
     if (state?.url) this.stopExpecting(taskId);
-    const same = before?.url === state?.url && before?.connecting === state?.connecting;
+    const same =
+      before?.url === state?.url &&
+      before?.connecting === state?.connecting &&
+      before?.unknown === state?.unknown;
     if (same && !before === !state) return;
     if (state) this.states.set(taskId, state);
     else this.states.delete(taskId);
@@ -351,14 +448,17 @@ export class RemoteControlService {
   }
 }
 
-function fresh(startedAt: number | null): Seen {
+function fresh(startedAt: number | null, hadLink = false): Seen {
   return {
     startedAt,
     firstSeenAt: Date.now(),
     log: null,
     linked: false,
+    hadLink,
     unexplainedAt: null,
     toldReturned: false,
+    unreadableAt: null,
+    isUnknown: false,
   };
 }
 
@@ -371,8 +471,8 @@ function wording(name: string, news: RemoteControlNews): { title: string; descri
       };
     case 'missed':
       return {
-        title: `Remote control didn't come back in ${name}`,
-        description: "Its session started without a link. Turn it on again from the task's menu.",
+        title: `Remote control didn't connect in ${name}`,
+        description: `${news.reason ?? 'Its session started without a link.'} Turn it on from the task's menu.`,
       };
     case 'gone':
       return {

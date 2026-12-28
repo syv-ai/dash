@@ -8,6 +8,7 @@ import {
 import { selectAllTasks, useProjects } from '@renderer/state/projects';
 import { useRuntime } from '@renderer/state/runtime';
 import { useSettings, type AutoSleepAfter } from '@renderer/state/settings';
+import { mayBeLinked } from '@shared/pty';
 import { clock, onSelect, type Unsubscribe } from '@renderer/platform';
 
 /** Dev-only: a shorter duration, in ms, to test auto-sleep quickly. */
@@ -29,7 +30,9 @@ function restingNow(): string[] {
     unseen: useSettings.getState().unseenTaskIds,
     protectedIds,
     remoteControlIds: new Set(
-      Object.keys(runtime.remoteControlStates).filter((id) => runtime.remoteControlStates[id]?.url),
+      Object.keys(runtime.remoteControlStates).filter((id) =>
+        mayBeLinked(runtime.remoteControlStates[id]),
+      ),
     ),
   });
 }

@@ -27,6 +27,7 @@ import {
   CLI_PROBE_TIMEOUT_MS,
   type ClaudeHome,
   type ClaudeJob,
+  sessionConversation,
 } from '@main/services/claude';
 import { loadWorkspaceConfig } from '@main/services/projects';
 import { app, type WebContents } from 'electron';
@@ -365,8 +366,9 @@ async function reapIfClosed(taskId: string, job: ClaudeJob): Promise<void> {
 /**
  * Stop and forget a job the task goes on without, its scratch files set aside
  * for the job that follows. The files come first: when they can't be taken out
- * it throws, and the job stays, stopped, with them in its folder. `hasEnded`
- * throws in the same way where the job must not go before its session is seen to have ended.
+ * it throws, and the job stays, stopped, with them in its folder. `hasEnded` runs
+ * between the stop and that, and throws in the same way where the job must not go
+ * before its session is seen to have ended.
  */
 async function retireJob(
   taskId: string,
@@ -386,6 +388,20 @@ async function retireJob(
   await supervisorService
     .remove(job, call)
     .catch((err: unknown) => caught('taskSessions.retireRemove', err));
+}
+
+/**
+ * The prompt `job` was dispatched with, where its session, still `sessionId`, never
+ * came to it. One with tokens on record did: its transcript is gone since.
+ */
+async function untakenPrompt(
+  task: StoredTask,
+  job: ClaudeJob,
+  sessionId: string,
+): Promise<string | null> {
+  const prompt = (await supervisorService.launchOf(job))?.prompt;
+  if (prompt?.sessionId !== sessionId) return null;
+  return databaseService.getSessionTokens(task.id, sessionId) === 0 ? prompt.text : null;
 }
 
 /**
@@ -1243,9 +1259,9 @@ export class TaskSessionService {
       // idle dot for a session that does not exist (nothing would correct it —
       // the supervisor poll only covers tasks with a job). A restart had one
       // before, but its old job is gone by now.
-      if (!hadActivity || !databaseService.getTask(taskId)?.jobId) {
-        activityMonitor.unregister(taskId);
-      }
+      const hasJob = !!databaseService.getTask(taskId)?.jobId;
+      if (!hadActivity || !hasJob) activityMonitor.unregister(taskId);
+      if (!hasJob) remoteControlService.startFailed(taskId);
       throw err;
     } finally {
       this.startingIn.delete(taskId);
@@ -1693,18 +1709,33 @@ export class TaskSessionService {
     if (opts.moves && (isMidTurn(taskId) || !opts.moves.isWanted())) return;
     // Asked to, or a session that never took a turn: it has no transcript, and
     // `--resume` of it fails the job ("source session … not found").
-    const startsFresh = opts.fresh || (sessionId && !hasConversation(task, sessionId));
-    if (startsFresh) sessionId = null;
+    const current = sessionId;
+    const goesOn = () => !!current && hasConversation(task, current);
+    let startsFresh = opts.fresh || (!!current && !goesOn());
+    const isAskedFresh = opts.fresh && !opts.unwritten;
+    const untaken =
+      current && startsFresh && !isAskedFresh ? await untakenPrompt(task, job, current) : null;
     const forgetsCopy = opts.fresh && owedCopy(taskId) !== null;
+    let isUntaken = false as boolean;
     await retireJob(taskId, job, {
       ...call,
-      ...(opts.moves && {
-        hasEnded: () => assertEnded(job.home, { jobId: job.id, sessionId: null }),
-      }),
+      hasEnded: async () => {
+        if (opts.moves) await assertEnded(job.home, { jobId: job.id, sessionId: null });
+        // Only on a plain no, which takes the job's folder: where that can't be told, the
+        // session may have come to its prompt, and it would be sent twice.
+        isUntaken = !!current && sessionConversation(task, current) === 'no';
+      },
     });
     opts.signal?.throwIfAborted();
+    // The session may have come to its prompt until it stopped.
+    const hasTaken = startsFresh && !isAskedFresh && goesOn();
+    if (hasTaken && !opts.fresh) startsFresh = false;
+    if (untaken !== null && isUntaken) this.setInitialPrompt(taskId, untaken);
     // Only now: refused above, the task goes on in the conversation it has.
-    if (startsFresh) setFreshStart(taskId, true);
+    if (startsFresh) {
+      sessionId = null;
+      setFreshStart(taskId, true);
+    }
     if (forgetsCopy) databaseService.setForkedFrom(taskId, null);
     // A new conversation: the old one's context and cost no longer apply.
     if (opts.fresh) contextUsageService.unregister(taskId);
@@ -1738,6 +1769,37 @@ export class TaskSessionService {
         opts.tell,
       );
       return { jobId };
+    } catch (err) {
+      if (err instanceof UntrustedWorkspaceError) return { needsTrust: err.root };
+      throw err;
+    }
+  }
+
+  /**
+   * After a change to how the task launches: restart the session it has, or null
+   * where it has none or was archived meanwhile, whose next start takes the change.
+   * Asked at its turn in the queue: a start under way launches as the task was.
+   * `remoteControl` is stored in that same turn, once the job that goes had its own
+   * last word on it stored.
+   */
+  async relaunch(
+    taskId: string,
+    { remoteControl }: { remoteControl?: boolean } = {},
+  ): Promise<{ jobId: string } | { needsTrust: string } | null> {
+    const work = async (signal: AbortSignal) => {
+      const task = databaseService.getTask(taskId);
+      const hasJob = !!task?.jobId && !databaseService.isTaskShelved(task);
+      if (hasJob) await this.restartNow(taskId, { reattach: true, signal });
+      if (remoteControl !== undefined) remoteControlService.want(taskId, remoteControl);
+      return hasJob ? this.startNow(taskId, {}, signal) : null;
+    };
+    try {
+      const started = await this.tellRefusal(
+        taskId,
+        // Not a start others join: it may start none.
+        this.ops.runWithin(taskId, 'restart', work, RESTART_START_DEADLINE_MS),
+      );
+      return started && { jobId: started.jobId };
     } catch (err) {
       if (err instanceof UntrustedWorkspaceError) return { needsTrust: err.root };
       throw err;
@@ -2000,23 +2062,29 @@ export class TaskSessionService {
   }
 
   /**
-   * Turn off remote control. A live link only the session can drop: `/rc` opens
-   * Claude Code's panel in the pane for the person to disconnect it, which the
-   * next listing sees.
+   * Turn off remote control, at its turn in the queue: a start under way has read
+   * what was wanted before. A link the session has, or may still have, only the
+   * session can drop: `/rc` opens Claude Code's panel in the pane for the person to
+   * disconnect it, which the next listing sees. `mayStillBeOn`: off from the next
+   * session on, while the one that runs can't be told to be.
    */
-  async disableRemoteControl(taskId: string): Promise<{ panel: boolean }> {
-    if (!remoteControlService.linkOf(taskId)) {
+  async disableRemoteControl(taskId: string): Promise<{ panel: boolean; mayStillBeOn?: true }> {
+    const off = await this.ops.run(taskId, 'settings', async () => {
+      if (remoteControlService.mayBeLinked(taskId)) return { panel: true };
+      // The link of a typed `/rc` would turn it on again, over what is stored here.
       if (remoteControlService.isExpected(taskId)) {
         throw new IpcError('It is still connecting. Turn it off once it is on.', 'UNAVAILABLE');
       }
-      remoteControlService.turnOff(taskId);
-      return { panel: false };
-    }
+      const { state } = remoteControlService.statusOf(taskId);
+      remoteControlService.want(taskId, false);
+      return { panel: false, ...(state !== 'off' && { mayStillBeOn: true as const }) };
+    });
+    if (!off.panel) return off;
     if (!this.ptys.has(taskId)) {
       throw new IpcError('Open the task first: its session has to disconnect it.', 'UNAVAILABLE');
     }
     await this.typeRc(taskId);
-    return { panel: true };
+    return off;
   }
 
   /**

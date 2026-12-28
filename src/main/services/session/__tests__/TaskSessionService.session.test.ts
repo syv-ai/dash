@@ -374,7 +374,7 @@ describe('remote control while the session asks something', () => {
     ['on', () => service.enableRemoteControl('t1')],
     ['off', () => service.disableRemoteControl('t1')],
   ])('is not turned %s: typing would answer the question', async (_, turn) => {
-    const linkOf = vi.spyOn(remoteControlService, 'linkOf').mockReturnValue('https://claude.ai/x');
+    const isLinked = vi.spyOn(remoteControlService, 'mayBeLinked').mockReturnValue(true);
     const isAwaited = vi.spyOn(remoteControlService, 'isAwaited').mockReturnValue(false);
     await service.attach({ id: 't1', cols: 80, rows: 24 });
     activityMonitor.register('t1', 1);
@@ -382,7 +382,7 @@ describe('remote control while the session asks something', () => {
     await expect(turn()).rejects.toThrow(/Answer what Claude asks/);
     await vi.advanceTimersByTimeAsync(100);
     expect(procs()[0]!.write).not.toHaveBeenCalled();
-    linkOf.mockRestore();
+    isLinked.mockRestore();
     isAwaited.mockRestore();
   });
 });

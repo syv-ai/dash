@@ -19,7 +19,7 @@ export { tellRestartFailures, type RestartFailure } from './restartToast';
 export { UntrustedWorkspaceError, taskSessionService } from './TaskSessionService';
 export type { SessionAccess, SleepReason, TaskSessionPorts } from './TaskSessionService';
 export { getDrawerTabs, getServiceRunner } from './drawerRuntime';
-export { remoteControlService } from './RemoteControlService';
+export { remoteControlService, type RemoteControlStatus } from './RemoteControlService';
 export { sessionRollover } from './SessionRollover';
 export { supervisorService } from './SupervisorService';
 export { activityFromSupervisor, isJobRunning } from './supervisorSession';

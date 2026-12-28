@@ -85,6 +85,7 @@ beforeEach(() => {
     getActivityTiming: vi.fn(() => ({})),
     getStatusLine: vi.fn(() => ({})),
     getUntrustedRoot: vi.fn((id: string) => untrusted[id]),
+    getRemoteControl: vi.fn(() => ({ wanted: null, state: 'off', url: null })),
     getLiveSessions: vi.fn(() => liveIn(sessions)),
     messageAddress: vi.fn(fakeMessageAddress),
     messages: fakeMessageLog(),

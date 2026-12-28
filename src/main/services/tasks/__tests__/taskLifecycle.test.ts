@@ -11,8 +11,10 @@ const db: {
   tasks: Task[];
   contextPrompts: Record<string, string>;
   forkedFrom: Record<string, string>;
+  remoteControl: Record<string, string>;
 } = {
   forkedFrom: {},
+  remoteControl: {},
   projects: [],
   tasks: [],
   contextPrompts: {},
@@ -44,6 +46,10 @@ vi.mock('@main/db/DatabaseService', () => ({
     setTaskContextPrompt: (id: string, prompt: string) => {
       if (fail.contextPrompt) throw new Error('disk full');
       db.contextPrompts[id] = prompt;
+    },
+    getTaskRemoteControl: (id: string) => db.remoteControl[id] ?? null,
+    setTaskRemoteControl: (id: string, choice: string) => {
+      db.remoteControl[id] = choice;
     },
     getPendingPrompt: (id: string) => initialPrompts[id] ?? null,
     deleteTask: (id: string) => {
@@ -265,6 +271,7 @@ beforeEach(() => {
   db.projects = [{ id: 'p1', name: 'app', path: '/repo/app' } as Project];
   db.tasks = [];
   db.contextPrompts = {};
+  db.remoteControl = {};
   fail.saveTask = false;
   fail.contextPrompt = false;
   captured.length = 0;
@@ -317,6 +324,18 @@ describe('createTask', () => {
     expect(inPlace.task.branchCreatedByDash).toBe(false);
     expect(inPlace.task.useWorktree).toBe(false);
     expect(inPlace.task.path).toBe('/repo/app');
+  });
+
+  it('stores that Remote Control is asked for before the first start, and nothing when it is not', async () => {
+    const api = { startSession: true, source: 'api' } as const;
+    const atStart: (string | undefined)[] = [];
+    startTaskSession.mockImplementation(async (id) => {
+      atStart.push(db.remoteControl[id]);
+      return { jobId: 'j1' };
+    });
+    await createTask(newBranchInput({ remoteControl: true }), api);
+    await createTask(newBranchInput(), api);
+    expect(atStart).toEqual(['on', undefined]);
   });
 
   it('resolves dashAccess: explicit, then the project default, then false', async () => {

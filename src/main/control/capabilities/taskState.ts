@@ -1,6 +1,7 @@
 import type { ContextUsage } from '@shared/statusLine';
 import type { SessionPermissionMode } from '@shared/types';
 import type { TaskEffort } from '@shared/effort';
+import type { RemoteControlStatus } from '@main/services/session';
 
 /* tasks.ts builds a task's view, taskWatch.ts streams it. */
 
@@ -52,6 +53,7 @@ export interface TaskView {
   /** Those whose value a session start couldn't decrypt: a person enters them again. */
   envUnreadable: string[];
   denyInsteadOfPrompting: boolean;
+  remoteControl: RemoteControlStatus;
   /** No agent can archive or delete it; a person can, in Dash. */
   protected: boolean;
   /** The tool call at work, or the one a wait asks about: its name, Dash's

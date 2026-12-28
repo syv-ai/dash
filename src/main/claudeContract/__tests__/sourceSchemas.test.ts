@@ -173,6 +173,11 @@ describe('internal files (loose)', () => {
     ]);
   });
 
+  it("checks a job state's intent, the prompt a restart gives back", () => {
+    expect(checkJobState({ intent: '' })).toEqual([]);
+    expect(checkJobState({ intent: 7 })).toEqual([{ kind: 'wrong-type', path: 'intent' }]);
+  });
+
   it("checks a job state's bridgeSessionId, which says remote control is on", () => {
     expect(checkJobState({ bridgeSessionId: 'cse_01Fg7zvdNgCrkbQxVGoxqVyk' })).toEqual([]);
     expect(checkJobState({ bridgeSessionId: 7 })).toEqual([

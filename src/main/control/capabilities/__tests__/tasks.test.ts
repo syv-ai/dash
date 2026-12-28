@@ -17,6 +17,7 @@ import { registerProjectCapabilities } from '../projects';
 import { IpcError } from '@main/utils/errors';
 import { launchOptionsProblem } from '@shared/launchOptions';
 import type { LiveSession } from '@main/services/claude';
+import type { RemoteControlStatus } from '@main/services/session';
 import {
   registerTaskCapabilities,
   toTaskView,
@@ -42,6 +43,8 @@ const builtInProject = makeProject({
 });
 let activity: Record<string, ActivityInfo>;
 let untrusted: Record<string, string>;
+let remoteControl: Record<string, RemoteControlStatus>;
+const NO_REMOTE_CONTROL: RemoteControlStatus = { wanted: null, state: 'off', url: null };
 let sessions: Map<string, LiveSession>;
 let listeners: Array<() => void>;
 let taskListeners: Array<() => void>;
@@ -89,6 +92,7 @@ beforeEach(() => {
   ];
   activity = {};
   untrusted = {};
+  remoteControl = {};
   sessions = new Map();
   listeners = [];
   taskListeners = [];
@@ -103,6 +107,7 @@ beforeEach(() => {
     getActivityTiming: vi.fn(() => ({})),
     getStatusLine: vi.fn(() => ({})),
     getUntrustedRoot: vi.fn((id: string) => untrusted[id]),
+    getRemoteControl: vi.fn((id: string) => remoteControl[id] ?? NO_REMOTE_CONTROL),
     getLiveSessions: vi.fn(() => liveIn(sessions)),
     messageAddress: vi.fn(fakeMessageAddress),
     createMirror: vi.fn(() => mirror),
@@ -143,6 +148,9 @@ beforeEach(() => {
     restoreTask: vi.fn(async () => {}),
     deleteTask: vi.fn(async (): Promise<DeletedTask> => ({ left: null, folderKept: null })),
     restartSession: vi.fn(async () => ({ jobId: 'job-1' })),
+    relaunchSession: vi.fn(async (id: string) =>
+      tasks.find((t) => t.id === id)!.jobId ? { jobId: 'job-1' } : null,
+    ),
     startSession: vi.fn(async () => ({ jobId: 'job-1' })),
     readLogs: vi.fn(async () => ''),
     openTask: vi.fn(),
@@ -243,6 +251,7 @@ const sources = (over: Partial<TaskViewSources> = {}): TaskViewSources => ({
   timing: {},
   statusLine: {},
   untrustedRoot: () => undefined,
+  remoteControl: () => NO_REMOTE_CONTROL,
   liveSessionOf: () => undefined,
   messageAddress: fakeMessageAddress,
   ...over,
@@ -917,7 +926,7 @@ describe('protected tasks', () => {
     });
     expect(result).toMatchObject({ restarted: false, task: { protected: true } });
     expect(deps.updateTask.mock.calls).toEqual([['child', { protected: true }]]);
-    expect(deps.restartSession).not.toHaveBeenCalled();
+    expect(deps.relaunchSession).not.toHaveBeenCalled();
     for (const call of [
       registry.call(orch, 'tasks.configure', { taskId: 'child', protected: false }),
       registry.call(orch, 'tasks.create', { projectId: 'pA', name: 'x', protected: false }),
@@ -1033,6 +1042,63 @@ describe('tasks.get', () => {
     });
     expect(await registry.call(orch, 'tasks.get', { taskId: 'child' })).toMatchObject({
       state: 'stopped',
+    });
+  });
+});
+
+describe('remote control', () => {
+  const connecting: RemoteControlStatus = { wanted: true, state: 'connecting', url: null };
+
+  it('is asked for as a task is created, whose answer says what is so by then', async () => {
+    remoteControl = { new: connecting };
+    const result = await registry.call(asTask('me'), 'tasks.create', {
+      projectId: 'pA',
+      name: 'x',
+      remoteControl: true,
+    });
+    expect(deps.createTask.mock.calls[0]![0]).toMatchObject({ remoteControl: true });
+    expect(result).toMatchObject({ session: 'started', task: { remoteControl: connecting } });
+  });
+
+  it('is told by tasks get as what was asked beside what is so', async () => {
+    remoteControl = { child: { wanted: true, state: 'off', url: null } };
+    expect(await registry.call(asTask('me'), 'tasks.get', { taskId: 'child' })).toMatchObject({
+      remoteControl: { wanted: true, state: 'off', url: null },
+    });
+  });
+
+  it.each([true, false])(
+    'set to %s by tasks configure goes with the relaunch, which says whether it restarted',
+    async (on) => {
+      const configure = () =>
+        registry.call(asTask('me'), 'tasks.configure', { taskId: 'child', remoteControl: on });
+      expect(await configure()).toMatchObject({ restarted: false });
+      tasks.find((t) => t.id === 'child')!.jobId = 'job-c';
+      expect(await configure()).toMatchObject({ restarted: true });
+      expect(deps.relaunchSession.mock.calls).toEqual([
+        ['child', { remoteControl: on }],
+        ['child', { remoteControl: on }],
+      ]);
+      expect(deps.updateTask).not.toHaveBeenCalled();
+    },
+  );
+
+  it('that a failed restart did not store is named in the refusal, beside what is kept', async () => {
+    deps.relaunchSession.mockRejectedValue(new IpcError('the job stays', 'VALIDATION'));
+    const refusal = (input: object) =>
+      refusalOf(registry.call(orch, 'tasks.configure', { taskId: 'child', ...input }));
+    const dropped = 'Remote Control stays as it was: give it again.';
+    expect(await refusal({ effort: 'high', remoteControl: true })).toEqual({
+      status: 400,
+      message: `the job stays\nThe rest of what you gave is kept for the session's next start. ${dropped}`,
+    });
+    expect(await refusal({ remoteControl: true })).toMatchObject({
+      message: `the job stays\n${dropped}`,
+    });
+    // Stored by the time the new session failed to start.
+    remoteControl = { child: { wanted: true, state: 'off', url: null } };
+    expect(await refusal({ effort: 'high', remoteControl: true })).toMatchObject({
+      message: "the job stays\nWhat you gave is kept for the session's next start.",
     });
   });
 });
@@ -1588,7 +1654,7 @@ it("offers nothing that sends a task's conversation on another account", async (
   expect(await refusalOf(registry.call(orch, 'tasks.configure', switching))).toMatchObject({
     status: 400,
   });
-  expect(deps.restartSession).not.toHaveBeenCalled();
+  expect(deps.relaunchSession).not.toHaveBeenCalled();
 });
 
 describe('tasks.configure', () => {
@@ -1605,7 +1671,7 @@ describe('tasks.configure', () => {
         addDirs: ['/lib'],
       },
     });
-    expect(deps.restartSession).toHaveBeenCalledWith('child');
+    expect(deps.relaunchSession).toHaveBeenCalledWith('child', { remoteControl: undefined });
     expect(result).toMatchObject({ restarted: true, task: { effort: 'high', addDirs: ['/lib'] } });
   });
 
@@ -1621,7 +1687,6 @@ describe('tasks.configure', () => {
         extraArgs: null,
       },
     });
-    expect(deps.restartSession).not.toHaveBeenCalled();
     expect(result).toMatchObject({ restarted: false });
   });
 
@@ -1770,7 +1835,7 @@ describe('tasks.configure', () => {
 
   it('says it did not restart when the folder now needs trust', async () => {
     tasks.find((t) => t.id === 'child')!.jobId = 'job-c';
-    deps.restartSession.mockResolvedValueOnce({ needsTrust: '/lib' });
+    deps.relaunchSession.mockResolvedValueOnce({ needsTrust: '/lib' });
     expect(
       await registry.call(orch, 'tasks.configure', { taskId: 'child', addDir: ['/lib'] }),
     ).toMatchObject({ restarted: false });
