@@ -3,7 +3,14 @@ import { checkShape, under } from '../check';
 import { parseClaudeVersion } from '../claudeVersions';
 import { reportFindings } from '../driftReporter';
 import { driftValue, type DriftFinding } from '../types';
-import { lineSchema, toolResultBlock, toolUseBlock, type Content, type Line } from './line';
+import {
+  lineSchema,
+  textBlock,
+  toolResultBlock,
+  toolUseBlock,
+  type Content,
+  type Line,
+} from './line';
 import {
   answersSchema,
   artifactDeletedSchema,
@@ -51,6 +58,13 @@ const KNOWN_BLOCKS: ReadonlySet<string> = new Set([
   'browser_state',
 ]);
 
+/** The blocks something is drawn of. */
+const READ_BLOCKS: ReadonlyMap<string, z.ZodType> = new Map<string, z.ZodType>([
+  ['text', textBlock],
+  ['tool_use', toolUseBlock],
+  ['tool_result', toolResultBlock],
+]);
+
 /** A result's schemas, each by the keys that no other tool's result has. */
 const RESULTS: readonly [keys: readonly string[], schema: z.ZodType][] = [
   [['structuredPatch'], editSchema],
@@ -92,6 +106,9 @@ function checkContent(path: string, content: Content | undefined): DriftFinding[
       const value = driftValue(block.type);
       return [{ kind: 'unknown-enum-value', path: `${path}[].type`, ...(value && { value }) }];
     }
+    const schema = READ_BLOCKS.get(block.type);
+    const unlike = schema ? checkShape(schema, block) : [];
+    if (unlike.length) return under(`${path}[]`, unlike);
     const call = toolUseBlock.safeParse(block).data;
     if (call) return under(`${path}[].input`, checkInput(call.name, call.input));
     return checkContent(`${path}[].content`, toolResultBlock.safeParse(block).data?.content);

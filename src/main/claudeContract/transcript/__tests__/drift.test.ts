@@ -53,6 +53,16 @@ describe('drift in a transcript', () => {
   });
 
   it.each([
+    [{ type: 'text', words: 'my words' }, 'missing-field', 'text'],
+    [{ type: 'tool_use', name: 'Bash', input: {} }, 'missing-field', 'id'],
+    [{ type: 'tool_use', id: 't1', name: 'Bash', input: 'ls' }, 'wrong-type', 'input'],
+    [{ type: 'tool_result', content: 'my words' }, 'missing-field', 'tool_use_id'],
+    [{ type: 'tool_result', tool_use_id: 't1', content: 7 }, 'wrong-type', 'content'],
+  ])('is a block Dash draws in another shape: %j', (block, kind, at) => {
+    expect(message('user', block)).toEqual([{ kind, path: `message.content[].${at}` }]);
+  });
+
+  it.each([
     [{ structuredPatch: 'diff' }, 'wrong-type', 'structuredPatch'],
     [{ structuredPatch: [{ newStart: 1 }] }, 'missing-field', 'structuredPatch[].lines'],
     [{ bashEditDiff: { files: {} } }, 'wrong-type', 'bashEditDiff.files'],
