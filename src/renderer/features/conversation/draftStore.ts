@@ -181,9 +181,10 @@ export function attachDropped(taskId: string, cwd: string, files: Iterable<File>
 
 /** Has what was pasted go with the task's draft where it is files or a picture; false for a paste of text, which is the box's. */
 export function attachPasted(taskId: string, cwd: string, pasted: DataTransfer): boolean {
-  if (pasted.getData('text/plain')) return false;
   const paths = pathsOf(pasted.files);
+  // Before the text: a file copied in Finder brings its name as that.
   if (paths.length) attach(taskId, cwd, paths);
+  else if (pasted.getData('text/plain')) return false;
   else if ([...pasted.files].some(({ type }) => type.startsWith('image/'))) {
     void attachPicture(taskId, cwd);
   } else return false;

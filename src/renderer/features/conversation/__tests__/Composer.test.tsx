@@ -269,6 +269,13 @@ describe('attached files', () => {
       expect(sent()[0]![1]).toMatchObject({ text: '@"C:\\Users\\Jo Doe\\my shot.png"' });
     });
 
+    it('are files where their names come with them as text, as from Finder', () => {
+      const file = new File(['x'], 'plan.pdf', { type: 'application/pdf' });
+      paths.set(file, '/Users/jo/plan.pdf');
+      expect(paste({ text: 'plan.pdf', files: [file] })).toBe(false);
+      expect(names()).toEqual(['plan.pdf']);
+    });
+
     it('are none where there is text too, which goes in the box', () => {
       expect(paste({ text: 'a cell', files: [picture()] })).toBe(true);
       expect(request).not.toHaveBeenCalledWith('app:clipboardSaveImage');
