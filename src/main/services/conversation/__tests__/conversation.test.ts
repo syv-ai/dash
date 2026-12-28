@@ -6,14 +6,13 @@ import type { ConversationEntry } from '@shared/conversation/transcript';
 import type { StoredTask } from '@shared/types';
 
 const session = vi.hoisted(() => ({
-  file: null as string | null,
   folders: [] as string[],
   hasConversation: () => false,
   noted: new Set<(taskId: string) => void>(),
 }));
 vi.mock('@main/services/claude', async (original) => ({
   ...(await original<typeof import('@main/services/claude')>()),
-  sessionTranscriptPath: () => session.file,
+  sessionTranscriptPath: ({ sessionId }: StoredTask) => sessionId && fileOf(sessionId),
   taskTranscriptFolders: () => session.folders,
 }));
 vi.mock('@main/db', async (original) => ({
@@ -30,25 +29,27 @@ vi.mock('@main/services/session', () => ({
 
 import { readConversation, watchConversation } from '../conversation';
 
-const task = { id: 't1' } as StoredTask;
+/** The task as its row is now. */
+let task: StoredTask;
 let dir: string;
+const fileOf = (sessionId: string) => path.join(dir, `${sessionId}.jsonl`);
 
 beforeEach(() => {
   dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dash-conversation-'));
-  session.file = path.join(dir, 's1.jsonl');
+  task = { id: 't1', jobId: 'job-1', sessionId: 's1' } as StoredTask;
 });
 afterEach(() => fs.rmSync(dir, { recursive: true, force: true }));
 
 const line = (n: number, text = `message ${n}`) =>
   `${JSON.stringify({ uuid: `u${n}`, parentUuid: n ? `u${n - 1}` : null, type: 'user', message: { content: text } })}\n`;
-const write = (text: string) => fs.writeFileSync(session.file!, text);
+const write = (text: string) => fs.writeFileSync(fileOf('s1'), text);
 const ids = (entries: ConversationEntry[] = []) => entries.map(({ id }) => id);
 const read = (...range: Parameters<typeof readConversation>[1][]) =>
   readConversation(task, range[0] ?? { at: 'newest' });
 
 it('is null before the session has written any', async () => {
   expect(await read()).toBeNull();
-  session.file = null;
+  task = { ...task, sessionId: null };
   expect(await read()).toBeNull();
 });
 
@@ -69,7 +70,7 @@ it('reads what was written since, a half-written line only once it is whole', as
   const after = { at: 'after', sessionId: 's1', offset: first!.end } as const;
   expect(await read(after)).toMatchObject({ entries: [], start: first!.end, end: first!.end });
 
-  fs.appendFileSync(session.file!, rest + line(2));
+  fs.appendFileSync(fileOf('s1'), rest + line(2));
   expect(ids((await read(after))?.entries)).toEqual(['u1', 'u2']);
 });
 
@@ -79,7 +80,7 @@ it('pages back through a long one with no line lost or read twice', async () => 
   write(all.join(''));
   let page = await read();
   expect(page!.start).toBeGreaterThan(0);
-  expect(page!.end).toBe(fs.statSync(session.file!).size);
+  expect(page!.end).toBe(fs.statSync(fileOf('s1')).size);
 
   let pages = 1;
   const found = ids(page!.entries);
@@ -99,6 +100,16 @@ it('starts over at the newest in another session, or in a file shorter than was 
   const newest = { sessionId: 's1', start: 0 };
   expect(await read({ at: 'after', sessionId: 's0', offset: 0 })).toMatchObject(newest);
   expect(await read({ at: 'after', sessionId: 's1', offset: 9_999 })).toMatchObject(newest);
+});
+
+it('answers with the newest stretch where too much was written since to read at once', async () => {
+  write(line(0));
+  const { end } = (await read())!;
+  const long = Array.from({ length: 100 }, (_, n) => line(n + 1, 'a'.repeat(100_000)));
+  fs.appendFileSync(fileOf('s1'), long.join(''));
+  const page = await read({ at: 'after', sessionId: 's1', offset: end });
+  expect(page!.start).toBeGreaterThan(end);
+  expect(page).toEqual(await read());
 });
 
 it("goes on watching a transcript that moves to another worktree's folder", async () => {
@@ -135,7 +146,26 @@ it('hears of a write to the transcript from the file itself, which is there at o
   try {
     // The watch starts with the event loop's next round.
     await new Promise((resolve) => setTimeout(resolve, 50));
-    fs.appendFileSync(session.file!, line(1));
+    fs.appendFileSync(fileOf('s1'), line(1));
+    await vi.waitFor(() => expect(onChange).toHaveBeenCalled(), { timeout: 2_000 });
+  } finally {
+    stop();
+  }
+});
+
+it("hears of the new session's transcript once the task has another job and session", async () => {
+  session.folders = [];
+  write(line(0));
+  fs.writeFileSync(fileOf('s2'), line(0));
+  const onChange = vi.fn();
+  const stop = watchConversation(task, onChange);
+  try {
+    task = { ...task, jobId: 'job-2', sessionId: 's2' };
+    for (const listener of session.noted) listener('t1');
+    onChange.mockClear();
+    // The watch starts with the event loop's next round.
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    fs.appendFileSync(fileOf('s2'), line(1));
     await vi.waitFor(() => expect(onChange).toHaveBeenCalled(), { timeout: 2_000 });
   } finally {
     stop();

@@ -19,6 +19,8 @@ const stops: Array<() => void> = [];
 /** Main's side: a transcript of entries one byte long each, and the pages it gives. */
 let file: { sessionId: string; length: number };
 const PAGE = 3;
+/** More than this since is not read at once. */
+const READ_ON = 10;
 const page = (start: number, end: number): ConversationPage => ({
   sessionId: file.sessionId,
   start,
@@ -36,8 +38,8 @@ const readFile = ({ range }: { taskId: string; range: ConversationRange }) => {
   const { sessionId, length } = file;
   const known =
     range.at !== 'newest' && range.sessionId === sessionId && range.offset <= length ? range : null;
-  if (known?.at === 'after') return page(known.offset, length);
-  const end = known?.offset ?? length;
+  if (known?.at === 'after' && length - known.offset <= READ_ON) return page(known.offset, length);
+  const end = known?.at === 'before' ? known.offset : length;
   return page(Math.max(0, end - PAGE), end);
 };
 /** Answers from the file as it is when asked, a moment later, as main does. */
@@ -94,6 +96,16 @@ describe('conversation store', () => {
     await changed();
     expect(shown()).toEqual([0]);
     expect(store.conversation.get('t1').data?.sessionId).toBe('s2');
+  });
+
+  it('starts over at the newest where too much was written since, and goes on from there', async () => {
+    file.length = 50;
+    await changed();
+    expect(shown()).toEqual([47, 48, 49]);
+    await store.showEarlier('t1');
+    file.length = 51;
+    await changed();
+    expect(shown()).toEqual([44, 45, 46, 47, 48, 49, 50]);
   });
 
   it('loses neither when the session writes while an earlier stretch is read', async () => {

@@ -16,6 +16,8 @@ import { transcriptEntry } from './transcriptEntry';
 /** Read back this much at a time until a page has `PAGE_ENTRIES` to draw. */
 const CHUNK_BYTES = 512 * 1024;
 const PAGE_ENTRIES = 60;
+/** Most read at once of what was written since: it holds main up, about 10 ms a megabyte. One picture is under it. */
+const READ_ON_BYTES = 8 * 1024 * 1024;
 const DEBOUNCE_MS = 150;
 const NEWLINE = 0x0a;
 
@@ -24,8 +26,8 @@ const sessionOf = (file: string) => path.basename(file, '.jsonl');
 /**
  * A stretch of the conversation in a task's session, from the session's own
  * transcript file; null when it has none yet. A range in another session than
- * the task's current one (`/clear` starts a new file), or past the file's end,
- * answers the newest stretch. Throws where its account's folder can't be read:
+ * the task's current one (`/clear` starts a new file), past the file's end, or
+ * with too much after it to read at once answers the newest stretch. Throws where its account's folder can't be read:
  * that a file isn't seen there says nothing.
  */
 export async function readConversation(
@@ -48,9 +50,12 @@ export async function readConversation(
     const sessionId = sessionOf(file);
     const known = range.at !== 'newest' && range.sessionId === sessionId && range.offset <= size;
     if (!known) return { sessionId, ...(await readBack(handle, size)) };
-    return range.at === 'after'
-      ? { sessionId, ...(await readOn(handle, range.offset, size)) }
-      : { sessionId, ...(await readBack(handle, range.offset)) };
+    if (range.at === 'before') return { sessionId, ...(await readBack(handle, range.offset)) };
+    const stretch =
+      size - range.offset > READ_ON_BYTES
+        ? await readBack(handle, size)
+        : await readOn(handle, range.offset, size);
+    return { sessionId, ...stretch };
   } finally {
     await handle.close();
   }
