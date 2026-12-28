@@ -12,9 +12,3 @@ A `release-notes/<version>.md` is what the What's-new dialog shows, and the GitH
 - `## What changed`: free Markdown, for the GitHub release only; the app doesn't show it.
 
 Lengths count the text as shown, without inline code's backticks. `releaseNotes.test.ts` fails on a file that breaks any of these.
-
-- **Conversation view:** a live page keeps what you typed in it when you leave its task or open it large.
-- **Conversation view:** Dash's shortcuts, such as Ctrl+Tab, work while you are in a live page.
-- **Conversation:** A conversation fades in when you open its task, already at its end. Nothing to do.
-- **dashctl:** `tasks create` and `tasks configure` take `--remote-control`, and `tasks get` says if it is on.
-- **Tasks:** A task restarted before Claude got to its first prompt keeps it: the new session starts with it.
