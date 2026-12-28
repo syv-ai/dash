@@ -79,7 +79,7 @@ it('is as high as its page says, up to a most', async () => {
   await say({ dash: 'height', height: 300 });
   expect(frame()?.getAttribute('height')).toBe('300');
   await say({ dash: 'height', height: 5_000 });
-  expect(frame()?.getAttribute('height')).toBe('640');
+  expect(frame()?.getAttribute('height')).toBe('960');
 });
 
 it('puts a draft in the box only from the page the person is in', async () => {

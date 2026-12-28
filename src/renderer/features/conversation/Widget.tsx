@@ -12,7 +12,7 @@ import { holdLarge, openLarge, runAgain, useWidgets, widgetName } from './widget
 /** Until the page says how high it is. */
 const FIRST_HEIGHT = 160;
 /** Past it the page scrolls in its frame. */
-const MOST_HEIGHT = 640;
+const MOST_HEIGHT = 960;
 
 interface WidgetProps {
   taskId: string;
