@@ -2,18 +2,38 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Dock } from '@shared/conversation/dock';
+import type { Panel, PanelItem } from '@shared/conversation/panel';
 
-/* Where the keyboard is in a conversation while its session attaches, and once it has. */
+/* Where the keyboard is in a conversation while its session attaches and once it has, and what a held key does there. */
 
+const request = vi.hoisted(() =>
+  vi.fn((_channel: string, _arg?: unknown) => Promise.resolve(null)),
+);
 vi.mock('@renderer/platform', async (actual) => ({
   ...(await actual<typeof import('@renderer/platform')>()),
-  request: vi.fn(() => Promise.resolve(null)),
+  request,
 }));
 
 const { ConversationPane } = await import('../ConversationPane');
 const { takeDock, useDocks } = await import('../dockStore');
+const { draftOf, setDraft } = await import('../draftStore');
 const { focus } = await import('@renderer/state/keyboard');
 
+const option = (key: string, label: string, selected = false): PanelItem => ({
+  ...{ kind: 'option', key, label, description: null, detail: null },
+  ...{ selected, disabled: false, opens: false },
+});
+/** Asks with two options, or `several` of them, or for words. */
+const asks = (input: Panel['input']): Dock => ({
+  kind: 'panel',
+  rev: 1,
+  outcome: null,
+  panel: {
+    ...{ fidelity: 'parsed', title: 'Asked', from: null, tabs: [], over: null, onTabs: false },
+    ...{ isPrompt: true, input, hints: [], announced: [], raw: [], cursor: null },
+    items: input.kind === 'text' ? [] : [option('1', 'Yes', true), option('2', 'No')],
+  },
+});
 const compose: Dock = {
   kind: 'compose',
   busy: false,
@@ -75,4 +95,50 @@ describe('a session that takes long to attach', () => {
       expect(document.activeElement).toBe(to);
     },
   );
+});
+
+describe('Enter held down', () => {
+  /** As the browser does: a button is pressed by each of them, unless that is prevented. */
+  const enter = (init: KeyboardEventInit = {}) =>
+    act(async () => {
+      const at = document.activeElement as HTMLElement;
+      const goesOn = fireEvent.keyDown(at, { key: 'Enter', ...init });
+      if (goesOn && at instanceof HTMLButtonElement) at.click();
+    });
+  const done = (channel: string) => request.mock.calls.filter(([name]) => name === channel);
+  const numbers = { kind: 'number', min: 1, max: 2, typed: '' } as const;
+  const settle = () => act(() => vi.advanceTimersByTimeAsync(700));
+  beforeEach(() => request.mockClear());
+
+  it('does not send the message that was kept, which a press does', async () => {
+    setDraft('t', 'half a thought');
+    await take(compose);
+    box().focus();
+    await enter({ repeat: true });
+    expect(draftOf('t')).toBe('half a thought');
+    expect(done('conversation:send')).toEqual([]);
+    await enter();
+    expect(done('conversation:send')).toHaveLength(1);
+  });
+
+  it.each<[string, Panel['input'], () => HTMLElement]>([
+    ['options', { ...numbers, several: false }, () => screen.getByRole('button', { name: /Yes/ })],
+    ['several options', { ...numbers, several: true }, () => screen.getAllByRole('checkbox')[0]!],
+    ['words', { kind: 'text', value: 'mine' }, () => screen.getByLabelText('Your answer')],
+  ])('answers nothing asked with %s, which a press does', async (_, input, at) => {
+    await take(asks(input));
+    await settle();
+    at().focus();
+    await enter({ repeat: true });
+    expect(done('conversation:act')).toEqual([]);
+    await enter();
+    expect(done('conversation:act')).toHaveLength(1);
+  });
+
+  it('goes on starting lines in the box with Shift', async () => {
+    await take(compose);
+    box().focus();
+    expect(fireEvent.keyDown(box(), { key: 'Enter', shiftKey: true, repeat: true })).toBe(true);
+    expect(fireEvent.keyDown(box(), { key: 'Enter', repeat: true })).toBe(false);
+  });
 });

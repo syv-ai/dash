@@ -1,4 +1,4 @@
-import { useMemo, useRef } from 'react';
+import { useMemo, useRef, type KeyboardEvent } from 'react';
 import {
   toRows,
   type ConversationEntry,
@@ -55,6 +55,19 @@ function useIsAwake(taskId: string): boolean {
   const state = useRuntime((s) => s.taskActivity[taskId]?.state);
   if (dock === undefined || dock === 'starting') return state !== undefined && state !== 'stopped';
   return dock !== 'detached';
+}
+
+/**
+ * Enter held down does one thing: what it opened or brought back (the box with a
+ * kept message, the next prompt) is under it before it is let go. Held with
+ * Shift or Alt it goes on writing lines.
+ */
+function dropHeldEnter(e: KeyboardEvent) {
+  if (e.key !== 'Enter' || !e.repeat) return;
+  if (e.target instanceof HTMLTextAreaElement && (e.shiftKey || e.altKey)) return;
+  // A button is pressed by the key itself, with no handler of its own to stop.
+  e.preventDefault();
+  e.stopPropagation();
 }
 
 /** The conversation in a task's session, in place of its terminal. `cwd` is the task's folder, which paths are shown from. */
@@ -121,7 +134,12 @@ export function ConversationPane({ taskId, cwd }: { taskId: string; cwd: string 
           )}
         </MessageScroller>
       </FolderContext>
-      <div ref={dock} {...CONVERSATION_DOCK} className="scrollbar-thin-beside shrink-0">
+      <div
+        ref={dock}
+        {...CONVERSATION_DOCK}
+        onKeyDownCapture={dropHeldEnter}
+        className="scrollbar-thin-beside shrink-0"
+      >
         <div className="conversation-column">
           {/* A box's edge is where a message's highlight ends, so the words in both line up. */}
           <div className="-mx-3">
