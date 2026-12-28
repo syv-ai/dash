@@ -2,7 +2,7 @@ import { IpcError } from '@main/utils/errors';
 import { ExpectedError } from '@shared/caught';
 
 /** A task session lifecycle operation, as `sessionOps` orders them. */
-export type SessionOpKind = 'start' | 'stop' | 'remove' | 'restart' | 'files';
+export type SessionOpKind = 'start' | 'stop' | 'remove' | 'restart' | 'files' | 'settings';
 
 interface Op<S> {
   kind: SessionOpKind;
@@ -43,7 +43,7 @@ export function withDeadline<T>(work: (signal: AbortSignal) => Promise<T>, ms: n
  * - `start` joins a start in flight, but waits behind a stop, remove or restart.
  * - `queueStart` waits behind everything, then is a start a later `start` joins
  *   (a restart-and-start); it may take a longer deadline.
- * - `run` (stop, remove, restart, files) waits for what is in flight, so it reads
+ * - `run` (stop, remove, restart, files, settings) waits for what is in flight, so it reads
  *   the job id a start is about to record. `runWithin` is one under a deadline
  *   of its own, for work that may start the session: a later `start` waits
  *   behind it rather than join, as it may start none.

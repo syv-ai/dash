@@ -928,6 +928,53 @@ describe('remote control asked for over dashctl', () => {
     },
   );
 
+  it.each([true, false])(
+    'to be %s between the end of a job and the next, in a restart, goes for the next too',
+    async (on) => {
+      dash.remoteControlService.want(taskId, !on);
+      await dash.sessions.start(taskId);
+      await dash.list();
+      let asked: Promise<unknown> | undefined;
+      m.claude = async (args) => {
+        if (args[0] === '--bg') asked ??= configure(on);
+        return claude.cli(args);
+      };
+      await restart();
+      await asked;
+      await later(60_000);
+      expect(settingOf()).toBe(on);
+      expect(!!link()).toBe(on);
+      expect(notices()).toEqual([]);
+    },
+  );
+
+  it('is not stored off from the menu while a session starts with it, which could not hear of it', async () => {
+    dash.remoteControlService.want(taskId, true);
+    let off: Promise<unknown> | undefined;
+    m.claude = async (args) => {
+      if (args[0] === '--bg') {
+        off = dash.sessions.disableRemoteControl(taskId);
+        off.catch(() => {});
+      }
+      return claude.cli(args);
+    };
+    await dash.sessions.start(taskId);
+    await expect(off).rejects.toThrow(/still connecting/);
+    await later(60_000);
+    expect(status()).toEqual({ wanted: true, state: 'on', url: link() });
+    expect(notices()).toEqual([]);
+  });
+
+  it('is stored off from the menu after a start that failed', async () => {
+    dash.remoteControlService.want(taskId, true);
+    m.claude = async () => {
+      throw new Error('no');
+    };
+    await expect(dash.sessions.start(taskId)).rejects.toThrow();
+    expect(await dash.sessions.disableRemoteControl(taskId)).toEqual({ panel: false });
+    expect(status().wanted).toBe(false);
+  });
+
   it('is stored without starting a session where there is none', async () => {
     expect(await configure(true)).toBeNull();
     expect(claude.jobs.size).toBe(0);
@@ -981,6 +1028,52 @@ describe('remote control asked for over dashctl', () => {
       spoil(readable);
       await dash.list();
       expect(status()).toEqual({ wanted: true, state: 'on', url: link() });
+    });
+
+    const shownState = () => dash.remoteControlService.getAllStates()[taskId];
+    const pastTheMinute = async () => {
+      spoil();
+      await dash.listEarly();
+      vi.setSystemTime(Date.now() + 60_000);
+      await dash.listEarly();
+      expect(status().state).toBe('unknown');
+    };
+
+    it.each([
+      ['it runs on', async () => {}],
+      ['its process was replaced', async () => void (await claude.cli(['respawn', job().id]))],
+    ])(
+      'counts as maybe linked once it was, though %s, and is the session’s to turn off',
+      async (_, then) => {
+        dash.remoteControlService.want(taskId, true);
+        await dash.sessions.start(taskId);
+        await dash.list();
+        await then();
+        const readable = JSON.stringify({ bridgeSessionId: claude.bridge(job().id) });
+        await pastTheMinute();
+        expect(shownState()).toEqual({ url: null, unknown: true });
+        // For its panel, which opens in a pane there is none of here.
+        await expect(dash.sessions.disableRemoteControl(taskId)).rejects.toThrow(/Open the task/);
+        expect(status()).toEqual({ wanted: true, state: 'unknown', url: null });
+        // The person disconnects it there.
+        claude.say(job(), 'local_command', 'Remote Control disconnected.');
+        await dash.listEarly();
+        expect(status()).toEqual({ wanted: false, state: 'off', url: null });
+        expect(shownState()).toBeUndefined();
+        spoil(readable);
+      },
+    );
+
+    it('is not called off by the menu where Dash never saw a link, nor counted as linked', async () => {
+      dash.remoteControlService.want(taskId, true);
+      await dash.sessions.start(taskId);
+      const readable = JSON.stringify({ bridgeSessionId: claude.bridge(job().id) });
+      await pastTheMinute();
+      expect(shownState()).toEqual({ url: null });
+      await expect(dash.sessions.disableRemoteControl(taskId)).rejects.toThrow(/can't tell/);
+      expect(status()).toEqual({ wanted: false, state: 'unknown', url: null });
+      expect(settingOf()).toBe(false);
+      spoil(readable);
     });
 
     it('is unknown too where it was never asked for, and off once the state reads', async () => {

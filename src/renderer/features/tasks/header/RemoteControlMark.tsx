@@ -17,11 +17,7 @@ export function RemoteControlMark({
 }) {
   if (!state.url) {
     return (
-      <IconButton
-        title={state.connecting ? 'Remote control connecting' : 'Remote control not connected'}
-        description={state.connecting ? undefined : 'Press to turn it on again.'}
-        onClick={onOpen}
-      >
+      <IconButton {...unlinkedText(state)} onClick={onOpen}>
         <Globe size={14} strokeWidth={1.8} />
       </IconButton>
     );
@@ -31,4 +27,15 @@ export function RemoteControlMark({
       <Globe size={14} strokeWidth={1.8} className="text-state-idle" />
     </IconButton>
   );
+}
+
+function unlinkedText(state: RemoteControlState): { title: string; description?: string } {
+  if (state.connecting) return { title: 'Remote control connecting' };
+  if (state.unknown) {
+    return {
+      title: 'Remote control may be on',
+      description: "Dash can't read whether it is still connected.",
+    };
+  }
+  return { title: 'Remote control not connected', description: 'Press to turn it on again.' };
 }

@@ -55,3 +55,11 @@ it('takes the keyboard to the terminal for a live link, where its session discon
   expect(disable).toHaveBeenCalledWith({ taskId: 't1' });
   expect(focusTerminalOnClose).toHaveBeenCalled();
 });
+
+it('claims nothing of a link Dash can no longer read, and takes the keyboard to the terminal to end it', () => {
+  show({ url: null, unknown: true });
+  expect(screen.getByText('Unknown')).toBeTruthy();
+  fireEvent.click(screen.getByText('Turn off remote control…'));
+  expect(disable).toHaveBeenCalledWith({ taskId: 't1' });
+  expect(focusTerminalOnClose).toHaveBeenCalled();
+});

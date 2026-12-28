@@ -9,7 +9,7 @@ import {
 import { telemetryService } from '@main/services/telemetry';
 import { isAppFocused } from '@main/utils/appWindow';
 import { broadcast } from '@main/utils/broadcast';
-import type { RemoteControlState } from '@shared/pty';
+import { mayBeLinked, type RemoteControlState } from '@shared/pty';
 import { claudeVersionFor } from '@main/claudeContract/claudeVersions';
 import { reportFindings } from '@main/claudeContract/driftReporter';
 import { readRemoteControlLog, type RemoteControlLog } from '@main/claudeContract/remoteControlLog';
@@ -53,6 +53,8 @@ interface Seen {
   log: RemoteControlLog | null;
   /** Dash saw it linked. */
   linked: boolean;
+  /** Dash saw the session linked, in this process or one before, and nothing says it went. */
+  hadLink: boolean;
   /** Since when a link is gone, or back, with no word why (epoch ms). */
   unexplainedAt: number | null;
   /** The person was told it came back unasked. */
@@ -134,21 +136,18 @@ export class RemoteControlService {
     const wanted = this.isWanted(taskId) ?? null;
     const url = this.linkOf(taskId);
     if (url) return { wanted, state: 'on', url };
-    // A start that was refused leaves no job to connect.
-    const connecting =
-      wanted !== false && this.isAwaited(taskId) && !!databaseService.getTask(taskId)?.jobId;
-    if (connecting) return { wanted, state: 'connecting', url };
+    if (wanted !== false && this.isAwaited(taskId)) return { wanted, state: 'connecting', url };
     return { wanted, state: this.seen.get(taskId)?.isUnknown ? 'unknown' : 'off', url };
+  }
+
+  /** Whether the task's session is linked, or was and may still be. */
+  mayBeLinked(taskId: string): boolean {
+    return mayBeLinked(this.states.get(taskId));
   }
 
   /** Whether a link is on its way: its job is connecting, or `/rc` was just typed. */
   isAwaited(taskId: string): boolean {
     return this.enabling.has(taskId) || this.connecting.has(taskId);
-  }
-
-  /** Whether `/rc` was just typed: the link it brings turns remote control on. */
-  isExpected(taskId: string): boolean {
-    return this.enabling.has(taskId);
   }
 
   /** The person asks for a link that is on its way: they hear of it if it doesn't come. */
@@ -169,6 +168,11 @@ export class RemoteControlService {
       databaseService.getTaskRemoteControl(taskId) === 'lost' ||
       this.restoring.get(taskId)?.wasLost === true;
     this.restoring.set(taskId, { since: Date.now(), wasLost });
+  }
+
+  /** That start left the task no job, so nothing of it will connect. */
+  startFailed(taskId: string): void {
+    this.connecting.delete(taskId);
   }
 
   /**
@@ -202,6 +206,8 @@ export class RemoteControlService {
     if (wanted) this.newlyAsked.add(taskId);
     else this.newlyAsked.delete(taskId);
     this.stopExpecting(taskId);
+    // What was seen of a job that is gone says nothing of the next.
+    if (!databaseService.getTask(taskId)?.jobId) this.seen.delete(taskId);
     this.choose(taskId, wanted ? 'on' : 'off');
     this.show(taskId, this.stateWith(taskId, null));
   }
@@ -226,7 +232,8 @@ export class RemoteControlService {
         const task = databaseService.getTask(job.taskId);
         const session = liveOf({ id: job.taskId, sessionHome: null, ...task, jobId: job.jobId });
         const startedAt = session?.startedAt ?? null;
-        const seen = known && known.startedAt === startedAt ? known : fresh(startedAt);
+        const seen =
+          known && known.startedAt === startedAt ? known : fresh(startedAt, known?.hadLink);
         const file =
           task &&
           sessionTranscriptPath({
@@ -242,7 +249,10 @@ export class RemoteControlService {
           !!job.url &&
           !!task &&
           (await readRemoteControlDefault(homeOf(task.id), task.path));
-        return { ...job, startedAt, seen: { ...seen, log }, byDefault };
+        // The person's own disconnect holds, whatever the state can't say.
+        const isEnded = job.url === undefined && log?.event?.kind === 'disconnected';
+        const url = isEnded ? null : job.url;
+        return { ...job, url, startedAt, seen: { ...seen, log }, byDefault };
       }),
     );
   }
@@ -304,6 +314,8 @@ export class RemoteControlService {
     seen.unreadableAt = null;
     seen.isUnknown = false;
     seen.linked ||= verdict.link !== null;
+    // Not settled yet, it may still be what it was.
+    seen.hadLink = verdict.link !== null || (verdict.recheckMs !== undefined && seen.hadLink);
     if (verdict.link) this.newlyAsked.delete(taskId);
     seen.unexplainedAt = verdict.unexplained ? (seen.unexplainedAt ?? Date.now()) : null;
     if (verdict.connecting) this.connecting.add(taskId);
@@ -405,6 +417,8 @@ export class RemoteControlService {
   private stateWith(taskId: string, url: string | null): RemoteControlState | null {
     if (url) return { url };
     if (this.enabling.has(taskId)) return { url, connecting: true };
+    const seen = this.seen.get(taskId);
+    if (seen?.isUnknown && seen.hadLink) return { url, unknown: true };
     return this.isWanted(taskId) ? { url } : null;
   }
 
@@ -416,7 +430,10 @@ export class RemoteControlService {
   private show(taskId: string, state: RemoteControlState | null): void {
     const before = this.states.get(taskId);
     if (state?.url) this.stopExpecting(taskId);
-    const same = before?.url === state?.url && before?.connecting === state?.connecting;
+    const same =
+      before?.url === state?.url &&
+      before?.connecting === state?.connecting &&
+      before?.unknown === state?.unknown;
     if (same && !before === !state) return;
     if (state) this.states.set(taskId, state);
     else this.states.delete(taskId);
@@ -424,12 +441,13 @@ export class RemoteControlService {
   }
 }
 
-function fresh(startedAt: number | null): Seen {
+function fresh(startedAt: number | null, hadLink = false): Seen {
   return {
     startedAt,
     firstSeenAt: Date.now(),
     log: null,
     linked: false,
+    hadLink,
     unexplainedAt: null,
     toldReturned: false,
     unreadableAt: null,

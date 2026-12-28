@@ -1243,9 +1243,9 @@ export class TaskSessionService {
       // idle dot for a session that does not exist (nothing would correct it —
       // the supervisor poll only covers tasks with a job). A restart had one
       // before, but its old job is gone by now.
-      if (!hadActivity || !databaseService.getTask(taskId)?.jobId) {
-        activityMonitor.unregister(taskId);
-      }
+      const hasJob = !!databaseService.getTask(taskId)?.jobId;
+      if (!hadActivity || !hasJob) activityMonitor.unregister(taskId);
+      if (!hasJob) remoteControlService.startFailed(taskId);
       throw err;
     } finally {
       this.startingIn.delete(taskId);
@@ -2029,23 +2029,32 @@ export class TaskSessionService {
   }
 
   /**
-   * Turn off remote control. A live link only the session can drop: `/rc` opens
-   * Claude Code's panel in the pane for the person to disconnect it, which the
-   * next listing sees.
+   * Turn off remote control, at its turn in the queue: a start under way has read
+   * what was wanted before. A link the session has, or may still have, only the
+   * session can drop: `/rc` opens Claude Code's panel in the pane for the person to
+   * disconnect it, which the next listing sees.
    */
   async disableRemoteControl(taskId: string): Promise<{ panel: boolean }> {
-    if (!remoteControlService.linkOf(taskId)) {
-      if (remoteControlService.isExpected(taskId)) {
-        throw new IpcError('It is still connecting. Turn it off once it is on.', 'UNAVAILABLE');
+    const panel = await this.ops.run(taskId, 'settings', async () => {
+      if (remoteControlService.mayBeLinked(taskId)) return true;
+      if (remoteControlService.isAwaited(taskId)) {
+        throw new IpcError('It is still connecting. Try again in a minute.', 'UNAVAILABLE');
       }
       remoteControlService.want(taskId, false);
-      return { panel: false };
-    }
+      if (remoteControlService.statusOf(taskId).state === 'unknown') {
+        throw new IpcError(
+          "Its next session starts without it, but Dash can't tell whether the one that runs has it on. Restart the session to be sure.",
+          'UNAVAILABLE',
+        );
+      }
+      return false;
+    });
+    if (!panel) return { panel };
     if (!this.ptys.has(taskId)) {
       throw new IpcError('Open the task first: its session has to disconnect it.', 'UNAVAILABLE');
     }
     await this.typeRc(taskId);
-    return { panel: true };
+    return { panel };
   }
 
   /**

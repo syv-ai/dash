@@ -1,5 +1,5 @@
 import { Globe, Unplug } from 'lucide-react';
-import type { RemoteControlState } from '@shared/pty';
+import { mayBeLinked, type RemoteControlState } from '@shared/pty';
 import { request, toast } from '@renderer/platform';
 import { DropdownMenuItem, DropdownMenuShortcut } from '@renderer/ui/primitives';
 import type { TaskMenuFocus } from '../TaskMenuItems';
@@ -21,7 +21,7 @@ export function RemoteControlItems({
   menuFocus: TaskMenuFocus;
 }) {
   const turnOff = () => {
-    if (state?.url) menuFocus.focusTerminalOnClose();
+    if (mayBeLinked(state)) menuFocus.focusTerminalOnClose();
     request('pty:disableRemoteControl', { taskId }).then(
       ({ panel }) => {
         if (!panel) return;
@@ -42,7 +42,7 @@ export function RemoteControlItems({
       {state && !state.connecting && (
         <DropdownMenuItem onSelect={turnOff}>
           <Unplug size={13} strokeWidth={1.8} />
-          {state.url ? 'Turn off remote control…' : 'Turn off remote control'}
+          {mayBeLinked(state) ? 'Turn off remote control…' : 'Turn off remote control'}
         </DropdownMenuItem>
       )}
     </>
@@ -51,5 +51,6 @@ export function RemoteControlItems({
 
 function statusOf(state: RemoteControlState): string {
   if (state.url) return 'On';
+  if (state.unknown) return 'Unknown';
   return state.connecting ? 'Connecting…' : 'Not connected';
 }

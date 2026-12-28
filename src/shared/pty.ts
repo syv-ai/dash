@@ -16,6 +16,13 @@ export interface RemoteControlState {
   url: string | null;
   /** Dash just asked the session for a link: it can't be turned off until that comes, or doesn't. */
   connecting?: true;
+  /** It had a link, and Dash can no longer read whether it still has. */
+  unknown?: true;
+}
+
+/** Whether to treat the session as reachable from elsewhere: it is, or was and may still be. */
+export function mayBeLinked(state: RemoteControlState | null | undefined): boolean {
+  return !!state && (state.url !== null || state.unknown === true);
 }
 
 /** Remote control went off, didn't connect, or came back unasked. */
