@@ -7,8 +7,8 @@ export {
   publishedSchema,
   publishResultSchema,
 } from './artifacts';
+export { checkTranscriptLine, reportTranscriptDrift } from './drift';
 export {
-  lineSchema,
   LOCAL_COMMAND,
   NOTICES,
   PEER,

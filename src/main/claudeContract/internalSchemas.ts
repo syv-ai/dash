@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { parseClaudeVersion } from './claudeVersions';
-import { checkShape } from './check';
+import { checkShape, under } from './check';
 import { driftValue, type DriftFinding } from './types';
 
 /**
@@ -154,8 +154,7 @@ export function checkTranscriptUsage(
   requestSessionId?: unknown,
 ): DriftFinding[] {
   const findings = checkShape(requestSessionSchema, { requestSessionId });
-  if (usage !== undefined)
-    findings.push(...prefix('message.usage', checkShape(usageSchema, usage)));
+  if (usage !== undefined) findings.push(...under('message.usage', checkShape(usageSchema, usage)));
   if (typeof model === 'string' && model !== '<synthetic>' && !PRICED_MODEL.test(model)) {
     const value = driftValue(model);
     findings.push({
@@ -214,13 +213,9 @@ export function checkClaudeState(raw: unknown): DriftFinding[] {
   const projects = (raw as { projects?: Record<string, unknown> }).projects ?? {};
   const seen = new Map<string, DriftFinding>();
   for (const entry of Object.values(projects)) {
-    for (const f of prefix('projects.*', checkShape(claudeStateProjectSchema, entry))) {
+    for (const f of under('projects.*', checkShape(claudeStateProjectSchema, entry))) {
       seen.set(`${f.kind}\0${f.path}`, f);
     }
   }
   return [...seen.values()];
-}
-
-function prefix(base: string, findings: DriftFinding[]): DriftFinding[] {
-  return findings.map((f) => ({ ...f, path: f.path === '$' ? base : `${base}.${f.path}` }));
 }

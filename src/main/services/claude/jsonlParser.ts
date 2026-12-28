@@ -5,9 +5,8 @@ import {
   type ParsedSessionMessage,
   type TokenUsage,
 } from '@shared/sessionTypes';
-import { reportFindings } from '@main/claudeContract/driftReporter';
 import { checkTranscriptEntryType } from '@main/claudeContract/internalSchemas';
-import { parseClaudeVersion } from '@main/claudeContract/claudeVersions';
+import { reportTranscriptDrift } from '@main/claudeContract/transcript';
 
 /** The entry types Dash reads; the rest of TRANSCRIPT_ENTRY_TYPES (`attachment`) it skips. */
 const READ_TYPES = new Set<MessageType>([
@@ -18,20 +17,6 @@ const READ_TYPES = new Set<MessageType>([
   'file-history-snapshot',
   'queue-operation',
 ]);
-
-/** Unknown entry types already reported, per Claude Code version: a
- *  transcript of thousands of lines reports each once. */
-const reportedTypes = new Set<string>();
-
-/** Report an entry type Claude Code added since Dash last looked (claudeContract). */
-function noteEntryType(type: unknown, version: string | undefined): void {
-  const key = `${String(version)}\0${String(type)}`;
-  if (reportedTypes.has(key)) return;
-  reportedTypes.add(key);
-  const findings = checkTranscriptEntryType(type);
-  if (findings.length === 0) return;
-  reportFindings('transcript', findings, parseClaudeVersion(version)?.join('.') ?? 'unknown');
-}
 
 interface ChatHistoryEntry {
   uuid?: string;
@@ -75,7 +60,7 @@ export function parseJsonlLine(line: string): ParsedSessionMessage | null {
   const type = entry.type as MessageType;
   const version = typeof entry.version === 'string' ? entry.version : undefined;
   if (!READ_TYPES.has(type)) {
-    noteEntryType(entry.type, version);
+    reportTranscriptDrift(checkTranscriptEntryType(entry.type), version);
     return null;
   }
 

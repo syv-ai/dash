@@ -3,10 +3,10 @@ import {
   answersSchema,
   ASK_TOOL,
   backgroundedSchema,
+  checkTranscriptLine,
   editSchema,
   isInterruption,
   launchedSchema,
-  lineSchema,
   LOCAL_COMMAND,
   NOTICES,
   PEER,
@@ -16,6 +16,7 @@ import {
   questionsSchema,
   QUEUED_MESSAGE,
   REFUSED_BY_PERSON,
+  reportTranscriptDrift,
   resumedSchema,
   saysNothing,
   shellEditSchema,
@@ -48,21 +49,23 @@ import { cutReply } from '@shared/conversation/widgets';
 
 /*
  * One line of a session's transcript file, read for what it says. The file is
- * Claude Code's own: a line in a shape not known here draws nothing, and its
- * type is reported where the token totals read the same file (`jsonlParser`).
+ * Claude Code's own: what is in a shape not known here draws nothing and is
+ * reported, an unknown type of line where the token totals read the same file
+ * (`jsonlParser`).
  */
 
 const PATCH_LINES = 400;
 
 /** One transcript line as an entry; null for one that is no part of the conversation's chain. */
 export function transcriptEntry(line: string): ConversationEntry | null {
-  let json: unknown;
+  let json: { version?: unknown } | null;
   try {
     json = JSON.parse(line);
   } catch {
     return null;
   }
-  const { data } = lineSchema.safeParse(json);
+  const { line: data, findings } = checkTranscriptLine(json);
+  reportTranscriptDrift(findings, json?.version);
   // A subagent's lines; its own file holds them too.
   if (!data || data.isSidechain) return null;
   return {

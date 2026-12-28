@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { installDriftReporter } from '@main/claudeContract/driftReporter';
+import type { DriftReport } from '@main/claudeContract/types';
 import { transcriptEntry } from '../transcriptEntry';
 
 /* Lines as Claude Code 2.1.358 writes them, less the fields not read here. */
@@ -269,5 +271,23 @@ describe('transcriptEntry', () => {
     expect(
       told(toolResult('Stopped', { toolUseResult: { task_id: 'b1', task_type: 'local_bash' } })),
     ).toEqual(['b1 stopped']);
+  });
+
+  it("reports a shape it doesn't know once per version, and draws the rest", () => {
+    const sent: DriftReport[] = [];
+    installDriftReporter({ dir: null, send: (report) => (sent.push(report), true) });
+    const content = [{ type: 'hologram' }, { type: 'text', text: 'Done.' }];
+    const said = { type: 'assistant', message: { content } };
+    for (const version of ['2.1.900', '2.1.900', '2.1.901']) {
+      expect(blocks({ ...said, version })).toEqual([{ kind: 'claude', text: whole('Done.') }]);
+    }
+    expect(read({ type: 'user', message: 'hi', version: 9 })).toBeNull();
+    const unknown = { source: 'transcript', kind: 'unknown-enum-value', value: 'hologram' };
+    const at = 'message.content[].type';
+    expect(sent).toEqual([
+      { ...unknown, path: at, claudeVersion: '2.1.900' },
+      { ...unknown, path: at, claudeVersion: '2.1.901' },
+      { source: 'transcript', kind: 'wrong-type', path: 'message', claudeVersion: 'unknown' },
+    ]);
   });
 });
