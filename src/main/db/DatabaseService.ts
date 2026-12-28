@@ -1076,6 +1076,16 @@ export class DatabaseService {
       .all();
   }
 
+  /** The tokens a session of the task spent, as last read: 0 for one not recorded yet, null when that isn't known. */
+  getSessionTokens(taskId: string, sessionId: string): number | null {
+    const row = this.db()
+      .select({ totalTokens: taskSessions.totalTokens })
+      .from(taskSessions)
+      .where(and(eq(taskSessions.taskId, taskId), eq(taskSessions.sessionId, sessionId)))
+      .get();
+    return row ? row.totalTokens : 0;
+  }
+
   /** The task whose session it is, as far as Dash saw it; null for none, or one since deleted. */
   getTaskOfSession(sessionId: string): string | null {
     const row = this.db()

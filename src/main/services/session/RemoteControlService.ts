@@ -73,7 +73,7 @@ export interface RemoteControlStatus {
   /**
    * `on`: the job names a link, and its process said it connected, or let its first
    * minute pass without a word that it hadn't. `connecting`: it started, or was asked,
-   * within the last minute. `unknown`: the job's state can't be read, so it may be
+   * within the last minute, or since Dash could last list the sessions. `unknown`: the job's state can't be read, so it may be
    * reachable or not.
    */
   state: 'on' | 'connecting' | 'off' | 'unknown';
@@ -148,6 +148,11 @@ export class RemoteControlService {
   /** Whether a link is on its way: its job is connecting, or `/rc` was just typed. */
   isAwaited(taskId: string): boolean {
     return this.enabling.has(taskId) || this.connecting.has(taskId);
+  }
+
+  /** Whether `/rc` was just typed: the link it brings turns remote control on. */
+  isExpected(taskId: string): boolean {
+    return this.enabling.has(taskId);
   }
 
   /** The person asks for a link that is on its way: they hear of it if it doesn't come. */
@@ -249,8 +254,9 @@ export class RemoteControlService {
           !!job.url &&
           !!task &&
           (await readRemoteControlDefault(homeOf(task.id), task.path));
-        // The person's own disconnect holds, whatever the state can't say.
-        const isEnded = job.url === undefined && log?.event?.kind === 'disconnected';
+        // What the transcript says of its end holds, whatever the state can't say.
+        const last = log?.event?.kind;
+        const isEnded = job.url === undefined && (last === 'disconnected' || last === 'lost');
         const url = isEnded ? null : job.url;
         return { ...job, url, startedAt, seen: { ...seen, log }, byDefault };
       }),
@@ -265,7 +271,8 @@ export class RemoteControlService {
   update(looks: readonly Look[], unsettled: ReadonlySet<string>): void {
     const links = new Map(looks.map((look) => [look.taskId, this.judge(look)]));
     const choices = databaseService.getRemoteControlChoices();
-    for (const taskId of new Set([...this.states.keys(), ...links.keys(), ...choices.keys()])) {
+    const known = [this.states, this.seen, links, choices].flatMap((map) => [...map.keys()]);
+    for (const taskId of new Set(known)) {
       if (unsettled.has(taskId)) continue;
       if (!links.has(taskId)) {
         this.seen.delete(taskId);

@@ -212,6 +212,9 @@ export interface JobLaunch {
   /** Its `--permission-mode` as passed, `bypassPermissions` for
    *  `--dangerously-skip-permissions`; null for none. Not always a mode Dash names. */
   permissionMode: string | null;
+  /** The prompt it was dispatched with, and the session that was for: a /clear takes
+   *  the job on to another. Left out for none. */
+  prompt?: { text: string; sessionId: string };
 }
 
 /** The single-valued flags buildDispatchArgs passes, whose value may start with `-`. */
@@ -226,14 +229,18 @@ const VALUE_FLAGS = new Set([
 
 /**
  * What a job starts with, from its `state.json`: `respawnFlags` are the flags
- * it was dispatched with, which every respawn and wake passes again (2.1.353).
+ * it was dispatched with, which every respawn and wake passes again (2.1.353),
+ * `intent` its prompt, whole and there from the dispatch on (seen live, 2.1.358).
  * Undefined when the state doesn't say.
  */
 export function jobLaunchFrom(state: unknown): JobLaunch | undefined {
-  const flags = (state as { respawnFlags?: unknown } | null)?.respawnFlags;
+  const { respawnFlags: flags, intent, sessionId } = (state ?? {}) as Record<string, unknown>;
   if (!Array.isArray(flags) || !flags.every((f) => typeof f === 'string')) return undefined;
   const words = flags as string[];
   const launch: JobLaunch = { settingsFile: null, permissionMode: null };
+  if (typeof intent === 'string' && intent && typeof sessionId === 'string') {
+    launch.prompt = { text: intent, sessionId };
+  }
   // The last one wins, as with any single-valued flag; the prompt follows `--`.
   for (let i = 0; i < words.length && words[i] !== '--'; i++) {
     const flag = words[i]!;

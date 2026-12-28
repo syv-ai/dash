@@ -389,6 +389,20 @@ async function retireJob(
 }
 
 /**
+ * The prompt `job` was dispatched with, where its session, still `sessionId`, never
+ * came to it. One with tokens on record did: its transcript is gone since.
+ */
+async function untakenPrompt(
+  task: StoredTask,
+  job: ClaudeJob,
+  sessionId: string,
+): Promise<string | null> {
+  const prompt = (await supervisorService.launchOf(job))?.prompt;
+  if (prompt?.sessionId !== sessionId) return null;
+  return databaseService.getSessionTokens(task.id, sessionId) === 0 ? prompt.text : null;
+}
+
+/**
  * The conversation the task is still to start as a copy of, if any. `lost`:
  * Claude Code has deleted it since. A dispatch that asks for it then is
  * accepted, prompt and all, and its job fails (verified live, 2.1.358). Refuses
@@ -1693,8 +1707,12 @@ export class TaskSessionService {
     if (opts.moves && (isMidTurn(taskId) || !opts.moves.isWanted())) return;
     // Asked to, or a session that never took a turn: it has no transcript, and
     // `--resume` of it fails the job ("source session … not found").
-    const startsFresh = opts.fresh || (sessionId && !hasConversation(task, sessionId));
-    if (startsFresh) sessionId = null;
+    const current = sessionId;
+    const goesOn = () => !!current && hasConversation(task, current);
+    let startsFresh = opts.fresh || (!!current && !goesOn());
+    const isAskedFresh = opts.fresh && !opts.unwritten;
+    const untaken =
+      current && startsFresh && !isAskedFresh ? await untakenPrompt(task, job, current) : null;
     const forgetsCopy = opts.fresh && owedCopy(taskId) !== null;
     await retireJob(taskId, job, {
       ...call,
@@ -1703,8 +1721,15 @@ export class TaskSessionService {
       }),
     });
     opts.signal?.throwIfAborted();
+    // The session may have come to its prompt until it stopped.
+    const hasTaken = startsFresh && !isAskedFresh && goesOn();
+    if (hasTaken && !opts.fresh) startsFresh = false;
+    if (untaken !== null && !hasTaken) this.setInitialPrompt(taskId, untaken);
     // Only now: refused above, the task goes on in the conversation it has.
-    if (startsFresh) setFreshStart(taskId, true);
+    if (startsFresh) {
+      sessionId = null;
+      setFreshStart(taskId, true);
+    }
     if (forgetsCopy) databaseService.setForkedFrom(taskId, null);
     // A new conversation: the old one's context and cost no longer apply.
     if (opts.fresh) contextUsageService.unregister(taskId);
@@ -1746,7 +1771,7 @@ export class TaskSessionService {
 
   /**
    * After a change to how the task launches: restart the session it has, or null
-   * where it has none, whose next start takes the change. Asked at its turn in the
+   * where it has none or was archived meanwhile, whose next start takes the change. Asked at its turn in the
    * queue: a start under way launches as the task was. `remoteControl` is stored in
    * that same turn, once the job that goes had its own last word on it stored.
    */
@@ -1755,7 +1780,8 @@ export class TaskSessionService {
     { remoteControl }: { remoteControl?: boolean } = {},
   ): Promise<{ jobId: string } | { needsTrust: string } | null> {
     const work = async (signal: AbortSignal) => {
-      const hasJob = !!databaseService.getTask(taskId)?.jobId;
+      const task = databaseService.getTask(taskId);
+      const hasJob = !!task?.jobId && !databaseService.isTaskShelved(task);
       if (hasJob) await this.restartNow(taskId, { reattach: true, signal });
       if (remoteControl !== undefined) remoteControlService.want(taskId, remoteControl);
       return hasJob ? this.startNow(taskId, {}, signal) : null;
@@ -2037,13 +2063,15 @@ export class TaskSessionService {
   async disableRemoteControl(taskId: string): Promise<{ panel: boolean }> {
     const panel = await this.ops.run(taskId, 'settings', async () => {
       if (remoteControlService.mayBeLinked(taskId)) return true;
-      if (remoteControlService.isAwaited(taskId)) {
-        throw new IpcError('It is still connecting. Try again in a minute.', 'UNAVAILABLE');
+      // The link of a typed `/rc` would turn it on again, over what is stored here.
+      if (remoteControlService.isExpected(taskId)) {
+        throw new IpcError('It is still connecting. Turn it off once it is on.', 'UNAVAILABLE');
       }
+      const { state } = remoteControlService.statusOf(taskId);
       remoteControlService.want(taskId, false);
-      if (remoteControlService.statusOf(taskId).state === 'unknown') {
+      if (state !== 'off') {
         throw new IpcError(
-          "Its next session starts without it, but Dash can't tell whether the one that runs has it on. Restart the session to be sure.",
+          'Its next session starts without it, but the one that runs may still have it on, or connect. Restart the session to be sure.',
           'UNAVAILABLE',
         );
       }
