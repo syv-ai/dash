@@ -26,7 +26,7 @@
         "kind": "option",
         "key": "1",
         "label": "parity session",
-        "description": "4 seconds ago · bg · main · 173.1KB · /fixture/project",
+        "description": "0 seconds ago · bg · main · 0KB · /fixture/project",
         "detail": null,
         "selected": false,
         "disabled": false,
@@ -52,7 +52,7 @@
     "raw": [
       "Resume session",
       "type to search",
-      "1. parity session — 4 seconds ago · bg · main · 173.1KB · /fixture/project",
+      "1. parity session — 0 seconds ago · bg · main · 0KB · /fixture/project",
       "Select with numbers [1-1]. Then Enter to submit or Escape to cancel:",
       "ctrl+a to only show current repo · ctrl+b to only show current branch · esc to close"
     ],

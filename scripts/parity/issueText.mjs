@@ -18,7 +18,9 @@ const listSection = (title, lines) =>
 
 /** What the recorder's `log` says went wrong, and the scenarios of `names` it never got to. */
 export function notRecorded(log, names) {
-  const failed = log.match(/^failed .+$/gm) ?? [];
+  const failed = (log.match(/^failed .+$/gm) ?? []).filter((line) =>
+    names.some((name) => line.startsWith(`failed ${name}:`)),
+  );
   const missing = names.filter(
     (name) => !new RegExp(`^(recorded|failed) ${name}(:|$)`, 'm').test(log),
   );
