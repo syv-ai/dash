@@ -110,7 +110,11 @@ const asking = (asks: Panel['asks']): Panel => ({ ...permission, asks });
 const text = (words: string): PanelItem => ({ kind: 'text', text: words });
 
 describe('a prompt for a permission', () => {
-  const lines = ['npm test', 'rm -rf "$out"', 'A variable here is unknown'];
+  const lines = [
+    'npm test',
+    'rm -rf "$out"',
+    "A variable in this command can't be checked before it runs",
+  ];
   const prompt = asking(leave('run', { command: lines }));
   const recorded = (...calls: { command: string; hasEnded: boolean }[]) =>
     conversation.set('t1', {
@@ -151,7 +155,9 @@ describe('a prompt for a permission', () => {
     show(prompt);
     await settle();
     expect(shownCode()).toBe('npm test\nrm -rf "$out"');
-    expect(screen.getByText('A variable here is unknown').tagName).toBe('P');
+    expect(
+      screen.getByText("A variable in this command can't be checked before it runs").tagName,
+    ).toBe('P');
   });
 
   it('shows every line as the command while that call is not known', async () => {

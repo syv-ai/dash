@@ -35,34 +35,63 @@ export function headOf({ to, file, question }: AskedLeave): { icon: LucideIcon; 
   return { icon: look.icon, question: asked };
 }
 
-const bare = (text: string) => text.replace(/\s/g, '');
+/** Claude Code breaks a line its screen has no room for; the mark of a quote before it takes two of the 300 columns. */
+const SCREEN_ROOM = 298;
+/**
+ * What Claude Code says of a command under it, which nothing on screen sets apart
+ * from the command itself. Only a sentence no shell would do anything with counts.
+ */
+const NO_SHELL = /^\p{Lu}(?:[^;&|<>()`$\\]|\$ |\( \))*$/u;
+const SAID_OF_COMMAND =
+  /\b(?:can't (?:all )?be checked before it runs|requires? (?:explicit |manual )?approval)\.?$/;
 
-/** The call that waits whose command `lines` start with, and the lines after it; null where the conversation has none. */
+const isSaidOfCommand = (line: string) => NO_SHELL.test(line) && SAID_OF_COMMAND.test(line);
+
+/** How many of `lines` show `command`, word for word but for where the screen breaks a line; null where they show another. */
+function linesOf(command: string, lines: readonly string[]): number | null {
+  let taken = 0;
+  for (const whole of command.split('\n')) {
+    let left = whole.trimEnd();
+    for (;;) {
+      const line = lines[taken++]?.trimEnd();
+      if (line === undefined || !left.startsWith(line)) return null;
+      left = left.slice(line.length);
+      if (!left) break;
+      const [next = ''] = left.trimStart().split(/\s/);
+      if (line.length + 1 + next.length <= SCREEN_ROOM) return null;
+      // The space it was broken at is on either line or on none.
+      if (!lines[taken]?.startsWith(' ')) left = left.trimStart();
+    }
+  }
+  return taken;
+}
+
+/** The call that waits whose command `lines` show, and what is said of it after; null where the conversation has none. */
 function givenIn(
   lines: readonly string[],
   page: ConversationPage | null | undefined,
 ): { command: string; notes: string[] } | null {
-  const shown = bare(lines.join(''));
   const blocks = (page?.entries ?? []).flatMap((entry) => entry.blocks);
-  // One that ended may be how this one starts, and the rest would read as said of it.
   const ended = new Set(blocks.flatMap((b) => (b.kind === 'result' ? [b.callId] : [])));
-  const given = blocks
-    .flatMap((b) => (b.kind === 'tool' && !ended.has(b.callId) && b.input.command) || [])
-    .filter(({ text, cut }) => !cut && shown.startsWith(bare(text)))
-    .at(-1);
-  if (!given) return null;
-  const { length } = bare(given.text);
-  let seen = 0;
-  const end = lines.findIndex((line) => (seen += bare(line).length) >= length) + 1;
-  return seen === length ? { command: given.text, notes: lines.slice(end) } : null;
+  for (const block of [...blocks].reverse()) {
+    if (block.kind !== 'tool' || ended.has(block.callId)) continue;
+    const { command } = block.input;
+    const taken = command && !command.cut ? linesOf(command.text, lines) : null;
+    if (taken === null) continue;
+    const notes = lines.slice(taken);
+    // Anything else after it is more of a command, so another one is asked about.
+    if (notes.every(isSaidOfCommand)) return { command: command!.text, notes };
+  }
+  return null;
 }
 
 /**
  * The command a prompt's lines hold, as Claude gave it, and what Claude Code
  * adds under it: the screen breaks long lines and marks no end of the command.
- * All of the lines are the command where the conversation has no such call (a
- * subagent's are not in it). The line over them is Claude's reason, unless the
- * call shows it to be how the command starts.
+ * All of the lines are the command, as they stand on screen, unless a call that
+ * waits shows just these: it may be a subagent's, whose calls are not in the
+ * conversation. The line over them is Claude's reason, unless the call shows it
+ * to be how the command starts.
  */
 export function askedCommand(
   reason: string | null,
