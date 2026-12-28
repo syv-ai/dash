@@ -134,22 +134,31 @@ function withWholeEntry(region: Line[]): Line[] {
 
 /**
  * The prompt that ends the lines. What it asks about may hold lines like the
- * transcript's or another prompt's first (a plan does), and so may what a tool
- * printed above it. With both between two first lines, either could be the one;
- * with no first line known, what a tool printed can't be told from the prompt.
+ * transcript's or another prompt's first (a plan does, and what Claude gives an
+ * MCP tool), and so may what a tool printed above it. Where either could be the
+ * one, it shows from the earliest: a prompt shown plain costs little, one shown
+ * as another has the person allow what they didn't read. An answered prompt
+ * leaves the screen, so a second first line is always a doubt.
  */
 function promptAbove(lines: Line[]): Region {
-  const turn = lines.slice(lastIndex(lines, (text) => g.SAID.test(text)) + 1);
-  const heads = turn.flatMap(({ text }, i) => (matches(g.PROMPT_HEAD, text) ? [i] : []));
-  if (!heads.length) {
+  const over = lastIndex(lines, (text) => g.TURN_OVER.test(text));
+  const heads = lines.flatMap(({ text }, i) => {
+    const isHead = matches(i > over ? g.PROMPT_HEAD : g.OWN_HEAD, text);
+    return isHead ? [i] : [];
+  });
+  const [first] = heads;
+  if (first === undefined) {
     const rewind = lastIndex(lines, (text) => g.REWIND_INTRO.test(text)) - 1;
     const last = lastTranscript(lines);
     const sure = rewind > last || !g.CALLED.test(lines[last]?.text ?? '');
     return { region: lines.slice(Math.max(rewind, last + 1)), sure };
   }
-  const between = turn.slice(heads[0], heads.at(-1));
-  const sure = !between.some(({ text }) => matches(g.TRANSCRIPT, text));
-  return { region: turn.slice(sure ? heads[0] : heads.at(-1)), sure };
+  const rest = lines.slice(first + 1).map(({ text }) => text);
+  const between = lines.slice(first, heads.at(-1));
+  const isDoubted =
+    rest.some((text) => matches(g.OWN_HEAD, text) || g.SAID.test(text)) ||
+    between.some(({ text }) => matches(g.TRANSCRIPT, text));
+  return { region: lines.slice(first), sure: !isDoubted };
 }
 
 /** What is open where no line has the session's name (a subagent's view, a session without one). */
@@ -163,8 +172,7 @@ function byShape(lines: Line[]): Box | Region {
   const below = lines.slice(at + 1);
   const isOld = below.some(({ text }) => matches([...g.ANSWERABLE, ...g.TRANSCRIPT], text));
   if (isOld || (!shell && !g.COMPOSER.test(found))) {
-    const head = lastIndex(lines, (text) => matches(g.PROMPT_HEAD, text));
-    return { region: lines.slice(Math.max(head, lastTranscript(lines) + 1)), sure: true };
+    return promptAbove(lines);
   }
   const above = lines.slice(lastTranscript(lines, at) + 1, at + (shell ? 1 : 0));
   return {

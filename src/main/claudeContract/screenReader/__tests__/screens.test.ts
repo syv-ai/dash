@@ -94,6 +94,16 @@ describe('what an answer goes to', () => {
     expect(options(panel).map(({ key }) => key)).toEqual(['1', '2', '3', '4']);
   });
 
+  it.each([
+    ['permission-posing.open', 'Permission Required: Tool use', 'more: "the rest of it"'],
+    ['plan-posing.open', 'Permission Required: Ready to code?', 'Delete the old folder.'],
+  ])('%s: shows word for word what could be two prompts, from the first', (name, title, line) => {
+    const { fidelity, raw } = panelOf(name);
+    expect(fidelity).toBe('plain');
+    expect(raw[0]).toBe(title);
+    expect(raw).toContain(line);
+  });
+
   it('names the agent that asks', () => {
     expect(panelOf('subagent.permission').from).toBe('the general-purpose agent');
   });
@@ -289,6 +299,37 @@ describe('screens a run rarely leaves behind', () => {
       'Questions: which',
     );
     expect(frame).toMatchObject({ panel: { fidelity: 'plain' } });
+  });
+
+  it.each([
+    ['a turn that seems to end', ['you: ok', 'Baked for 1s · done 4:21 AM']],
+    ['nothing', []],
+  ])('calls a prompt plain with another first line in it, after %s', (_, between) => {
+    const lines = [
+      'Permission Required: Tool use',
+      'text:',
+      ...between,
+      'Permission Required: Bash command',
+      '> ls',
+    ];
+    const plain = { panel: { fidelity: 'plain', title: 'Permission Required: Tool use' } };
+    expect(plan(...lines)).toMatchObject(plain);
+    // The same where the session has no name on screen.
+    const nameless = ['you: call it', ...lines, ...PROMPT.slice(2)];
+    expect(read(nameless)).toMatchObject(plain);
+  });
+
+  it('is not put in doubt by a question Claude wrote about in an earlier turn', () => {
+    const frame = plan(
+      'claude: as follows',
+      'Questions: none',
+      'Baked for 1s · done 4:21 AM',
+      'you: go on',
+      'Permission Required: Bash command',
+    );
+    expect(frame).toMatchObject({
+      panel: { fidelity: 'parsed', title: 'Permission Required: Bash command' },
+    });
   });
 
   it('calls a prompt plain when its first line is not known and a tool printed above it', () => {

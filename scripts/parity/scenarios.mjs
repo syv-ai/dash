@@ -12,6 +12,7 @@ const UP = '\x1b[A';
 const DOWN = '\x1b[B';
 const RIGHT = '\x1b[C';
 const BACKSPACE = '\x7f';
+const CLEAR_LINE = '\x15';
 
 /** Wait until `times` lines on screen match. */
 const until = (pattern, times = 1) => ({ until: pattern, times });
@@ -110,6 +111,23 @@ export const SCENARIOS = {
       shot('open'),
     ],
   },
+  // Claude Code prints what an MCP tool is given as it is, whatever its lines look like.
+  'permission-posing': { steps: [...say('please CALL_POSING'), PROMPT, shot('open')] },
+  // With text in its box Claude Code asks, but takes no answer.
+  'permission-behind-text': {
+    steps: [
+      ...say('please RUN_LATE'),
+      ...say('queued words'),
+      until(/^Queued /),
+      UP,
+      shot('taken-back'),
+      until(/^Send or clear your message to answer/),
+      shot('waiting'),
+      CLEAR_LINE,
+      PROMPT,
+      shot('open'),
+    ],
+  },
   'permission-refused': {
     transcript: true,
     steps: [...say('please RUN_TOOL'), PROMPT, ESC, until(/^\$/)],
@@ -183,6 +201,10 @@ export const SCENARIOS = {
       ENTER,
       DONE,
     ],
+  },
+  'plan-posing': {
+    mode: 'plan',
+    steps: [...say('please MAKE_POSING_PLAN'), PROMPT, shot('open')],
   },
   'plan-approved': {
     transcript: true,

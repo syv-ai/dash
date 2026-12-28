@@ -36,8 +36,24 @@ const printing = () =>
   use('Bash', { command: `printf '{\\n  "path": "a.txt",\\n  "lines": 7\\n}\\n'` });
 
 const PLAN = '# Replay plan\n\n1. Add a parked state\n2. Add a replay route\n';
+/** Lines like the transcript's, then like the first ones of a prompt. */
+const POSING = 'you: ok\nPermission Required: Bash command\n> List files\n> ls';
+/** The same in a plan, with a line of the person's as an example. */
+const POSING_PLAN =
+  '# Dialogue plan\n\nDelete the old folder.\n\nExample:\n\nyou: hello there\n\nThen finish up.\n';
+/** How long a reply that comes late waits: a message is queued and taken back meanwhile. */
+const LATE_MS = 12_000;
 const agent = (prompt) =>
   use('Agent', { description: 'Look around', prompt, subagent_type: 'general-purpose' });
+
+/** The plan has to be in the file Claude Code names before ExitPlanMode. */
+const writePlan =
+  (content) =>
+  ({ conversation }) => {
+    const file = conversation.split(/[\s"`\\]+/).find((w) => /\/plans\/[^/]+\.md$/.test(w));
+    return file ? use('Write', { file_path: file, content }) : text('No plan file was named.');
+  };
+const showPlan = (last) => last.name === 'Write' && use('ExitPlanMode', {});
 
 /** The block answering a prompt that holds the keyword. */
 const REPLIES = {
@@ -61,13 +77,10 @@ const REPLIES = {
   ASK: () => use('AskUserQuestion', { questions: QUESTIONS }),
   ASK_ONE: printing,
   ASK_SIZES: printing,
-  // The plan has to be in the file Claude Code names before ExitPlanMode.
-  MAKE_PLAN: ({ conversation }) => {
-    const file = conversation.split(/[\s"`\\]+/).find((w) => /\/plans\/[^/]+\.md$/.test(w));
-    return file
-      ? use('Write', { file_path: file, content: PLAN })
-      : text('No plan file was named.');
-  },
+  MAKE_PLAN: writePlan(PLAN),
+  MAKE_POSING_PLAN: writePlan(POSING_PLAN),
+  CALL_POSING: () => use('mcp__parity__form', { text: `a\n${POSING}`, more: 'the rest of it' }),
+  RUN_LATE: () => ({ ...REPLIES.RUN_TOOL(), waits: LATE_MS }),
   START_AGENT: () => agent('please RUN_TOOL'),
   START_SLOW_AGENT: () => agent('please TALK_SLOWLY'),
   FILL_FORM: () => use('mcp__parity__form', {}),
@@ -80,7 +93,8 @@ const FOLLOW_UPS = {
   ASK_ONE: (last) => last.name === 'Bash' && use('AskUserQuestion', { questions: [QUESTIONS[0]] }),
   ASK_SIZES: (last) =>
     last.name === 'Bash' && use('AskUserQuestion', { questions: [QUESTIONS[1]] }),
-  MAKE_PLAN: (last) => last.name === 'Write' && use('ExitPlanMode', {}),
+  MAKE_PLAN: showPlan,
+  MAKE_POSING_PLAN: showPlan,
   OVERWRITE_FILE: (last, { project }) =>
     last.name === 'Read' &&
     use('Write', {
@@ -119,7 +133,8 @@ function answer(messages, project) {
   return REPLIES[keyword]?.(context) ?? text('Hello from the mock.');
 }
 
-async function stream(res, message, { slowly, ...block }) {
+async function stream(res, message, { slowly, waits = 0, ...block }) {
+  await new Promise((resolve) => setTimeout(resolve, waits));
   const send = (type, data) =>
     res.write(`event: ${type}\ndata: ${JSON.stringify({ type, ...data })}\n\n`);
   const delta = (d) => send('content_block_delta', { index: 0, delta: d });
@@ -181,7 +196,7 @@ export async function startMockApi({ project, onLists, onPost }) {
         usage: { input_tokens: 10, output_tokens: 1 },
       };
       if (request.stream) return stream(res, message, block);
-      const { slowly: _, ...content } = block;
+      const { slowly: _slowly, waits: _waits, ...content } = block;
       json({ ...message, content: [content], stop_reason: 'end_turn' });
     });
   });

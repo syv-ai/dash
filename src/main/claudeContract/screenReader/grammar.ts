@@ -30,10 +30,13 @@ export const ENDED = /^Resume this session with:$/;
 export const COMPOSER = /^\$(?:[\u00a0 ]{1,2}(.*))?$/;
 export const SHELL_MODE = /^! for shell mode$/;
 
+/** The end of a turn, on a line of its own. */
+export const TURN_OVER = /^\S+ for (\d+[hms] ?)+· done /;
+
 /** Lines the transcript and a turn's progress end in: a panel starts below the last one. */
 export const TRANSCRIPT: readonly RegExp[] = [
   /^(you|claude|tool|tool error|thinking|warning): /,
-  /^\S+ for (\d+[hms] ?)+· done /,
+  TURN_OVER,
   /^Waiting for \d+ background agents? to finish$/,
   /^(Waiting|Running)…$/,
   /^Interrupted · /,
@@ -45,12 +48,13 @@ export const CALLED = /^tool: /;
 /** A message to Claude, which starts a turn. */
 export const SAID = /^you: /;
 
-/** The first line of a prompt that opens over the conversation. */
-export const PROMPT_HEAD: readonly RegExp[] = [
+/** The first line of a prompt that little else on screen begins with. */
+export const OWN_HEAD: readonly RegExp[] = [
   /^Permission Required: /,
-  /^Questions?: /,
   /^MCP server “.+” (requests your input|wants to open a URL)$/,
 ];
+/** The first line of a prompt that opens over the conversation. */
+export const PROMPT_HEAD: readonly RegExp[] = [...OWN_HEAD, /^Questions?: /];
 
 /** Lines only an open prompt or panel has, so a message box above them is an old one. */
 export const ANSWERABLE: readonly RegExp[] = [

@@ -1,0 +1,21 @@
+{
+  "kind": "compose",
+  "draft": "queued words",
+  "ahead": "",
+  "shell": false,
+  "mode": "manual mode",
+  "busy": false,
+  "queued": false,
+  "promptComing": false,
+  "notes": [
+    "Permission Required: Bash command",
+    "> Create a file",
+    "> touch made-by-tool.txt",
+    "Do you want to proceed?",
+    "1. Yes",
+    "2. Yes, and always allow access to /fixture/project from this project",
+    "3. Yes, and switch to auto mode — · auto mode handles these prompts for you",
+    "4. No",
+    "Send or clear your message to answer · ctrl+s to stash"
+  ]
+}

@@ -1,0 +1,27 @@
+cursor 69,23
+Claude Code v0.0.0
+Opus 5.6 · API Usage Billing
+/fixture/project
+you: say hi
+claude: Hello from the mock.
+Worked for 0s · done 1:00 AM
+you: please CALL_POSING
+tool: Calling parity… (ctrl+o to expand)
+Permission Required: Tool use
+parity — Form Tool:  (MCP)
+text:
+a
+you: ok
+Permission Required: Bash command
+> List files
+> ls
+more: "the rest of it"
+About the parity — Form Tool:
+Asks with a form
+Do you want to proceed?
+1. Yes
+2. Yes, and don't ask again for parity — Form commands in /fixture/project
+3. No
+Select with numbers [1-3]. Then Enter to submit or Escape to cancel:
+tab to amend · esc to cancel
+ parity session
