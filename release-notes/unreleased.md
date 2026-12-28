@@ -75,5 +75,6 @@ Lengths count the text as shown, without inline code's backticks. `releaseNotes.
 - **Conversation:** An artifact under the message box has a menu: open it, copy its link, or detach it.
 - **Conversation:** Your messages show headings, quotes, lists, bold, italics and code as you mark them in Markdown.
 - **Conversation:** Claude can put a small live page in its reply, such as a chart to explore or a form to fill in.
+- **Conversation:** Such a page folds to its title, opens large, and starts again from a button.
 - **Conversation:** There is more room to the left of the messages.
 - **Markdown:** Code blocks and diagrams have more room above and below.

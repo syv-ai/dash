@@ -16,15 +16,12 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import type { ConversationRow, CutText } from '@shared/conversation/transcript';
-import { dateTime, timeOfDay } from '@shared/time';
 import { ipc } from '@renderer/platform';
 import { isAbsolutePath } from '@shared/paths';
 import {
   Bubble,
   Marker,
   MarkerContent,
-  Message,
-  Tooltip,
   TraceCollapsible,
   TraceText,
 } from '@renderer/ui/primitives';
@@ -35,9 +32,9 @@ import { ContextView } from './ContextView';
 import { CopiedFrom } from './CopiedFrom';
 import { Command, Cut, Patch } from './CallText';
 import { FileLink } from './FileLink';
-import { MessageMenu } from './MessageMenu';
 import { MessageText } from './MessageText';
-import { ReplyText } from './ReplyText';
+import { Reply } from './Reply';
+import { Said } from './Said';
 import { RemoteControlCode } from './RemoteControlCode';
 import {
   answersLine,
@@ -72,14 +69,7 @@ export const ConversationRowView = memo(
       case 'you':
         return <You row={row} taskId={taskId} />;
       case 'claude':
-        return (
-          <Said row={row} taskId={taskId}>
-            <Bubble variant="ghost">
-              <ReplyText taskId={taskId} text={row.text.text} isGrowing={isGrowing} />
-              <Cut text={row.text} />
-            </Bubble>
-          </Said>
-        );
+        return <Reply taskId={taskId} text={row.text} at={row.at} isGrowing={isGrowing} />;
       case 'tool':
         return (
           <Tool
@@ -108,43 +98,10 @@ export const ConversationRowView = memo(
       (a.row.result === b.row.result && callState(a.row, a) === callState(b.row, b))),
 );
 
-/** What someone said, its time beside it (`conversation-time`). */
-function Said({
-  row,
-  taskId,
-  children,
-}: {
-  row: RowOf<'you' | 'claude'>;
-  taskId: string;
-  children: ReactNode;
-}) {
-  return (
-    <MessageMenu taskId={taskId} text={row.text.text}>
-      <Message align={row.kind === 'you' ? 'end' : 'start'}>
-        {row.at !== null && (
-          <Tooltip content={dateTime(row.at)}>
-            <time
-              dateTime={new Date(row.at).toISOString()}
-              className={cn(
-                'type-caption conversation-time tabular-nums',
-                // On its first line's baseline, inside the bubble for yours.
-                row.kind === 'you' ? 'top-3' : 'top-1',
-              )}
-            >
-              {timeOfDay(row.at)}
-            </time>
-          </Tooltip>
-        )}
-        {children}
-      </Message>
-    </MessageMenu>
-  );
-}
-
 function You({ row, taskId }: { row: RowOf<'you'>; taskId: string }) {
   const { text, images } = row;
   return (
-    <Said row={row} taskId={taskId}>
+    <Said by="you" at={row.at} taskId={taskId} text={text.text}>
       <Bubble variant="muted">
         <MessageText taskId={taskId} text={text.text} />
         <Cut text={text} />

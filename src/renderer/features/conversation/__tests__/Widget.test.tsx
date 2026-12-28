@@ -3,7 +3,7 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { makeElectronApiMock } from '@renderer/platform/__tests__/helpers/electronApiMock';
 import { ClipboardWriteProvider } from '@renderer/ui/blocks';
-import { ReplyText } from '../ReplyText';
+import { Reply } from '../Reply';
 import { forgetWidgets, noteStopped, takeSaid } from '../widgetStore';
 
 const typed = vi.hoisted(() => vi.fn());
@@ -46,7 +46,7 @@ afterEach(async () => {
 const show = (text = REPLY, isGrowing = false) =>
   render(
     <ClipboardWriteProvider value={() => {}}>
-      <ReplyText taskId="t1" text={text} isGrowing={isGrowing} />
+      <Reply taskId="t1" text={{ text, cut: 0 }} at={0} isGrowing={isGrowing} />
     </ClipboardWriteProvider>,
   );
 const frame = () => screen.queryByTitle<HTMLIFrameElement>('Rates');
@@ -102,4 +102,38 @@ it('says that it was stopped, and runs again when asked', async () => {
   expect(frame()).toBeNull();
   await act(async () => fireEvent.click(screen.getByText('Run again')));
   expect(frame()).not.toBeNull();
+});
+
+it('is a message of its own, and the reply has one time', async () => {
+  show();
+  await seen();
+  const messages = [...document.querySelectorAll('[data-slot=message]')];
+  expect(messages.map((message) => !!message.querySelector('iframe'))).toEqual([
+    false,
+    true,
+    false,
+  ]);
+  expect(document.querySelectorAll('time')).toHaveLength(1);
+});
+
+it('keeps its page while it is folded, and folded as it is drawn anew', async () => {
+  const { unmount } = show();
+  await seen();
+  const page = frame();
+  const title = () => screen.getByRole('button', { name: 'Rates' });
+  fireEvent.click(title());
+  expect(title().getAttribute('aria-expanded')).toBe('false');
+  expect(frame()).toBe(page);
+  unmount();
+  show();
+  expect(title().getAttribute('aria-expanded')).toBe('false');
+});
+
+it('starts its page again', async () => {
+  show();
+  await seen();
+  const page = frame();
+  await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Start it again' })));
+  expect(frame()).not.toBeNull();
+  expect(frame()).not.toBe(page);
 });

@@ -27,14 +27,23 @@ interface Widgets {
   heights: ReadonlyMap<string, number>;
   /** Dash didn't answer while they ran (`editor:pagesStopped`); until the person runs them again. */
   stopped: ReadonlySet<string>;
+  /** Those folded to their title. */
+  folded: ReadonlySet<string>;
   /** The one open in the dialog. */
   large: string | null;
 }
 
-const NONE: Widgets = { heights: new Map(), stopped: new Set(), large: null };
+const NONE: Widgets = { heights: new Map(), stopped: new Set(), folded: new Set(), large: null };
 export const useWidgets = create<Widgets>(() => NONE);
 
 const HEIGHTS_KEPT = 100;
+
+/** Kept here, so that one stays folded as its task is left and come back to. */
+export const foldWidget = (name: string, isFolded: boolean) =>
+  useWidgets.setState((s) => {
+    const others = [...s.folded].filter((folded) => folded !== name);
+    return { folded: new Set(isFolded ? [...others, name] : others) };
+  });
 
 export const openLarge = (name: string | null) => useWidgets.setState({ large: name });
 
