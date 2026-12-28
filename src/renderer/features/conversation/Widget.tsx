@@ -43,11 +43,8 @@ export function Widget({ taskId, html }: WidgetProps) {
   if (!isLarge && ownHeight !== height) setOwnHeight(height);
   const isFolded = useWidgets((s) => s.folded.has(name));
   // Another place, and so a page from its beginning.
-  const [run, setRun] = useState(0);
-  const refresh = () => {
-    startAfresh(name);
-    setRun(run + 1);
-  };
+  const run = useWidgets((s) => s.runs.get(name));
+  const refresh = () => startAfresh(name);
   const title = widgetTitle(html);
   const copy = <CopyButton text={html} title="Copy its code" />;
   return (

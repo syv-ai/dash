@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi, type MockInstance } from 'vitest';
 import { makeElectronApiMock } from '@renderer/platform/__tests__/helpers/electronApiMock';
 import { ClipboardWriteProvider } from '@renderer/ui/blocks';
 import { Composer } from '../Composer';
@@ -8,20 +8,26 @@ import { Reply } from '../Reply';
 import { LivePagesHost } from '../LivePagesHost';
 import { draftOf, setDraft } from '../draftStore';
 import { endAll, endStopped, letGoOf } from '../livePages';
+import * as widgetPage from '../widgetPage';
 import { forgetWidgets, noteStopped, openLarge, takeSaid } from '../widgetStore';
 
 const REPLY = 'Try it:\n\n```widget\n<title>Rates</title><b>4</b>\n```\n\nDone.';
 /** Each page main was asked to serve, by its name. */
 let served: { version: string; isHeard?: boolean }[];
 let see: () => void;
+/** Each widget's `see`, for a reply with more than one. */
+let all: (() => void)[];
+let open: MockInstance<typeof window.open>;
 
 beforeEach(() => {
+  open = vi.spyOn(window, 'open').mockReturnValue(null);
   // happy-dom has none. A frame that is moved so runs on, which is the browser's to keep.
   Element.prototype.moveBefore ??= function (this: Element, node, child) {
     if (!node.isConnected || !this.isConnected) throw new DOMException('not in the document');
     this.insertBefore(node, child);
   };
   served = [];
+  all = [];
   setDraft('t1', '');
   window.electronAPI = makeElectronApiMock({
     'editor:servePage': (page: { version: string }) => {
@@ -35,6 +41,7 @@ beforeEach(() => {
     class {
       constructor(told: (entries: { isIntersecting: boolean }[]) => void) {
         see = () => told([{ isIntersecting: true }]);
+        all.push(see);
       }
       observe() {}
       disconnect() {}
@@ -48,12 +55,13 @@ afterEach(async () => {
   await new Promise((done) => setTimeout(done));
   forgetWidgets();
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
 });
 
 /** The app's, which stays as a conversation comes and goes. */
 beforeEach(async () => {
   // Its frames come in a chunk of their own.
-  await import('../PageFrames');
+  await import('../PageFrame');
   render(<LivePagesHost />);
 });
 
@@ -153,6 +161,8 @@ it('runs on out of sight as its task is left, and is there at once when it is co
   expect(parked()).toBe(true);
   // What is typed next is not for a page nobody sees.
   expect(document.activeElement).not.toBe(page);
+  // Nor may the page take it back, by the click it had.
+  expect(open).toHaveBeenCalledWith('about:blank');
   show();
   expect(frame()).toBe(page);
   expect(parked()).toBe(false);
@@ -232,4 +242,26 @@ it('starts its page again, with nothing filled in', async () => {
   expect(frame()).not.toBeNull();
   expect(frame()).not.toBe(page);
   expect(await loaded()).not.toContainEqual(expect.objectContaining({ dash: 'fields' }));
+});
+
+it('starts both of two alike again, as they go by one name', async () => {
+  show(`${REPLY}\n\n${REPLY}`);
+  await act(async () => all.forEach((seeOne) => seeOne()));
+  const pages = screen.getAllByTitle('Rates');
+  expect(pages).toHaveLength(2);
+  const [first] = screen.getAllByRole('button', { name: 'Start it again' });
+  await act(async () => fireEvent.click(first!));
+  expect(screen.getAllByTitle('Rates')).toHaveLength(2);
+  for (const page of screen.getAllByTitle('Rates')) expect(pages).not.toContain(page);
+});
+
+it('fails by itself, as no area of the app is around it', async () => {
+  vi.spyOn(console, 'error').mockImplementation(() => {});
+  vi.spyOn(widgetPage, 'widgetDocument').mockImplementation(() => {
+    throw new Error('Drawing it failed');
+  });
+  show();
+  await seen();
+  expect(document.body.textContent).toContain('This page hit a problem');
+  expect(document.body.textContent).toContain('Done.');
 });

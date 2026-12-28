@@ -167,7 +167,11 @@ async function widgetChecks(ctx, record) {
   const { until, inPage, check } = ctx;
   const page = `<title>Smoke widget</title>
 <div style="height:300px" id="p"><input id="i" oninput="p.style.height = 300 + 10 * i.value.length + 'px'"></div>
-<script>dash.draft('unasked'); try { parent.document; p.style.height = '400px'; } catch {}</script>`;
+<script>
+// Left with the keyboard in it, it goes after it for a second.
+let tries = 100;
+setInterval(() => { if (i.value && !document.hasFocus() && tries-- > 0) { i.blur(); i.focus(); } }, 10);
+dash.draft('unasked'); try { parent.document; p.style.height = '400px'; } catch {}</script>`;
   record('widget', `Try it:\n\n\`\`\`widget\n${page}\n\`\`\`\n\nAfter it.`, 'live');
   const height = await until(() => {
     const frame = document.querySelector('iframe[title="Smoke widget"]');
@@ -205,16 +209,22 @@ async function keptPageChecks({ until, inPage, check, send }) {
     }, inDialog);
   check(await isKept(false), 'what is typed in a widget reaches its page');
 
-  await inPage(async () => {
+  const tookKeyboard = await inPage(async () => {
     const { useProjects } = window.__dashSmoke;
     const { activeProjectId, activeTaskId } = useProjects.getState();
     const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
     useProjects.getState().setActiveTask(null);
     for (let i = 0; i < 50 && document.querySelector('[aria-label=Conversation]'); i++)
       await wait(50);
-    await wait(300);
+    let isTaken = false;
+    for (let i = 0; i < 24; i++) {
+      await wait(50);
+      isTaken ||= document.activeElement?.tagName === 'IFRAME';
+    }
     useProjects.getState().selectTask(activeProjectId, activeTaskId);
+    return isTaken;
   });
+  check(!tookKeyboard, "a widget's page can't take the keyboard back once its task was left");
   check(await isKept(false), "a widget's page is as it was left after its task was left");
 
   const press = (label) =>

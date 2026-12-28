@@ -1,22 +1,12 @@
 import { useCallback, useMemo, useState } from 'react';
-import { createPortal } from 'react-dom';
 import { track } from '@renderer/platform';
 import { ServedFrame } from '@renderer/features/editor/views';
 import { usePageTheme } from '@renderer/ui/hooks';
-import { useLivePages } from './livePages';
 import { fieldsMessage, lookMessage, widgetDocument, widgetLook, widgetTitle } from './widgetPage';
 import { fieldsOf, usePageHeight, useWidgets } from './widgetStore';
 
-/** Every widget's page that runs, each drawn into its own box, wherever that is now. */
-export function PageFrames() {
-  const pages = useLivePages((s) => s.pages);
-  return pages.map(({ key, name, html, box }) =>
-    createPortal(<PageFrame name={name} html={html} />, box, String(key)),
-  );
-}
-
 /** A page in Dash's look and as high as it says; in the dialog, which scrolls for it, to its end. */
-function PageFrame({ name, html }: { name: string; html: string }) {
+export function PageFrame({ name, html }: { name: string; html: string }) {
   const isLarge = useWidgets((s) => s.large === name);
   const height = usePageHeight(name, isLarge);
   const theme = usePageTheme();

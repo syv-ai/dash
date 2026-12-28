@@ -3,10 +3,10 @@
  * place it is shown in: a page keeps what was done in it when its task is left,
  * and as it is opened large. An iframe starts afresh wherever it is put in, but
  * for `moveBefore`, which moves it as it runs. So the boxes are moved by hand,
- * between a widget's place and one out of sight, and `PageFrames` draws into them.
+ * between a widget's place and one out of sight, and `LivePagesHost` draws into them.
  */
 import { create } from 'zustand';
-import { forgetFields, taskOf } from './widgetStore';
+import { forgetFields, noteAfresh, taskOf } from './widgetStore';
 
 export interface LivePage {
   key: number;
@@ -68,6 +68,18 @@ export function showPage(name: string, html: string, place: HTMLElement): () => 
   return () => park(shown);
 }
 
+/**
+ * What is typed next is not for a page nobody sees. For some seconds after a click in it
+ * a page may take the focus back (`window.ts` holds it off only without one), so its click is
+ * used up first: `window.open` does that for every frame, and main opens nothing for it.
+ */
+function takeKeyboardFrom({ box }: LivePage): void {
+  // eslint-disable-next-line links/window-open -- no link: no window comes of it
+  window.open('about:blank');
+  const focused = document.activeElement;
+  if (focused instanceof HTMLElement && box.contains(focused)) focused.blur();
+}
+
 function park(page: LivePage): void {
   if (!useLivePages.getState().pages.includes(page)) return;
   // As wide as it was, or it would lay itself out anew, and have another height as it comes back.
@@ -75,22 +87,19 @@ function park(page: LivePage): void {
   if (width > 0) page.box.style.width = `${width}px`;
   lotOf().moveBefore(page.box, null);
   parked.add(page);
-  // The keyboard would stay in it, out of sight. Later, as React gives the focus back to what had
-  // it at the end of the commit this runs in.
+  // Later, as React gives the focus back to what had it at the end of the commit this runs in.
   queueMicrotask(() => {
-    const focused = document.activeElement;
-    if (parked.has(page) && focused instanceof HTMLElement && page.box.contains(focused)) {
-      focused.blur();
-    }
+    if (parked.has(page)) takeKeyboardFrom(page);
   });
   end([...parked].slice(0, -PARKED_MOST));
 }
 
-/** Ends the widget's page, to be started from its beginning. */
+/** Ends the widget's pages, to be started from their beginning wherever they show. */
 export function startAfresh(name: string): void {
   const isIt = (other: string) => other === name;
   forgetFields(isIt);
   end(pagesWhere(isIt));
+  noteAfresh(name);
 }
 
 /** Ends the pages main stopped, whose processes are gone. */

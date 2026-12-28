@@ -20,11 +20,19 @@ interface Widgets {
   stopped: ReadonlySet<string>;
   /** Those folded to their title. */
   folded: ReadonlySet<string>;
+  /** How often each was started afresh: every place it shows in then asks for a new page. */
+  runs: ReadonlyMap<string, number>;
   /** The one open in the dialog. */
   large: string | null;
 }
 
-const NONE: Widgets = { heights: new Map(), stopped: new Set(), folded: new Set(), large: null };
+const NONE: Widgets = {
+  heights: new Map(),
+  stopped: new Set(),
+  folded: new Set(),
+  runs: new Map(),
+  large: null,
+};
 export const useWidgets = create<Widgets>(() => NONE);
 
 const HEIGHTS_KEPT = 100;
@@ -56,6 +64,9 @@ export const foldWidget = (name: string, isFolded: boolean) =>
     const others = [...s.folded].filter((folded) => folded !== name);
     return { folded: new Set(isFolded ? [...others, name] : others) };
   });
+
+export const noteAfresh = (name: string) =>
+  useWidgets.setState((s) => ({ runs: new Map(s.runs).set(name, (s.runs.get(name) ?? 0) + 1) }));
 
 export const openLarge = (name: string | null) => useWidgets.setState({ large: name });
 
