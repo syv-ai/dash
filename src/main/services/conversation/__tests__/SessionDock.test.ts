@@ -499,6 +499,14 @@ describe('a panel worked with keys that is slow to draw them', () => {
     expect(keyed.log.at(-1)).toBe('Decline form 2');
   });
 
+  it('does not answer the next form by a double click where both read the same', async () => {
+    const rev = await opens('form');
+    keyed.asks = ['Say hello?', 'Say hello?'];
+    const accept = { do: 'use', item: named('Accept', 'choice'), chord: 'enter' } as const;
+    expect(await both(rev, 180, accept, accept)).toEqual(['done', 'STALE']);
+    expect(keyed.log).toEqual(['Accept form 1']);
+  });
+
   it('takes the next form for another, though nobody answered the first', async () => {
     const rev = await opens('form');
     await draws(() => (keyed.at = 2));

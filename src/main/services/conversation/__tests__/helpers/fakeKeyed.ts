@@ -15,6 +15,8 @@ export class FakeKeyed {
   button = 0;
   form = 1;
   slider = 3;
+  /** What each form asks, in turn. */
+  asks = ['Say hello?', 'Delete everything?'];
 
   constructor(readonly kind: 'list' | 'form' | 'slider') {}
 
@@ -37,7 +39,7 @@ export class FakeKeyed {
     const lines = [
       ...said,
       'MCP server “parity” requests your input',
-      this.form === 1 ? 'Say hello?' : 'Delete everything?',
+      this.asks[this.form - 1]!,
       ...this.rows.map((row, i) => `${i === this.at ? '❯' : ' '} ${row} : Yes`),
       ` ${BUTTONS.map((b, i) => (isOnButtons && i === this.button ? `${b} (selected)` : b)).join('  ')}`,
       '↑/↓ to navigate · esc to cancel',
