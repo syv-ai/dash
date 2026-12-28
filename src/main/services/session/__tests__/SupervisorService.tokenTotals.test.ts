@@ -90,13 +90,15 @@ async function bootWithUnknownSession({ current = 'a' as string | null } = {}) {
 
 describe('a session the listing names first', () => {
   it('has the task list read again, once', async () => {
-    const { dash } = await bootWithUnknownSession({ current: null });
+    const { dash, id } = await bootWithUnknownSession({ current: null });
     const { onTaskSessionMoved } = await import('../taskSessions');
     const heard: string[] = [];
     onTaskSessionMoved((projectId) => heard.push(projectId));
     await dash.supervisorService.refresh('test');
     await dash.supervisorService.refresh('test');
     expect(heard).toEqual(['p1']);
+    // The refresh leaves B being read, and Windows can't remove a folder with an open file.
+    await vi.waitFor(() => expect(dash.db.getTask(id)!.totalTokens).toBe(620));
   });
 
   it.each([
