@@ -65,13 +65,16 @@ describe('a message', () => {
     expect(draftOf('t1')).toBe(`> ${said}\n\n`);
   });
 
-  it('of yours shows the Markdown in it', () => {
+  it('of yours shows the Markdown in it', async () => {
     const text = 'Is **this** `right`?\n\n```python\ndef f(x: str): ...\n```\n> no\n\n1. one';
-    const { container } = show({ id: '1:0', at: 0, kind: 'you', text: whole(text), images: 0 });
+    // Awaited, as the code in it waits for its grammars.
+    const { container } = await act(async () =>
+      show({ id: '1:0', at: 0, kind: 'you', text: whole(text), images: 0 }),
+    );
     expect(screen.getByText('this').tagName).toBe('STRONG');
     expect(screen.getByText('right').tagName).toBe('CODE');
     expect(container.querySelector('pre')?.textContent).toBe('def f(x: str): ...');
-    expect(container.querySelector('pre span')?.textContent).toBe('def');
+    expect((await screen.findByText('def')).closest('pre')).toBeTruthy();
     expect(container.querySelector('blockquote')?.textContent).toBe('no');
     expect(container.querySelector('ol')?.textContent).toBe('one');
   });
@@ -96,10 +99,11 @@ describe('a shell command', () => {
     expect(h.write).toHaveBeenCalledWith('cd app && pnpm test');
   });
 
-  it('closes from its foot too, which gives the keyboard back to its line', () => {
+  it('closes from its foot too, which gives the keyboard back to its line', async () => {
     show(bash('pnpm test'));
     const line = screen.getByRole('button', { name: /Bash/ });
-    fireEvent.click(line);
+    // Awaited, as the command in it waits for its grammar.
+    await act(async () => void fireEvent.click(line));
     fireEvent.click(screen.getByRole('button', { name: 'Close' }));
     expect(line.getAttribute('aria-expanded')).toBe('false');
     expect(document.activeElement).toBe(line);

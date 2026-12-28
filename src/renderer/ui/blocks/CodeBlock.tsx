@@ -1,7 +1,7 @@
-import { memo, useMemo } from 'react';
+import { memo, Suspense, use, useMemo } from 'react';
 import { cn } from '@renderer/lib';
 import { Copyable } from './Copyable';
-import { highlight, type CodePart } from './highlight';
+import type { CodePart } from './highlight';
 
 /**
  * Code on its own surface, in its language's colours, with a copy button that
@@ -54,9 +54,29 @@ function stretches(code: string): string[] {
   );
 }
 
+type Highlighter = typeof import('./highlight');
+
+let highlighter: Highlighter | null = null;
+let loading: Promise<Highlighter> | null = null;
+
+/** The languages' grammars, in a chunk of their own: a window that shows no code never loads them. */
+const loadHighlighter = () =>
+  (loading ??= import('./highlight').then((loaded) => (highlighter = loaded)));
+
+/** Plain for the moment the grammars take to load, once in a window; in colour from the start after that. */
 const Coloured = memo(function Coloured({ code, lang }: { code: string; lang?: string }) {
-  return useMemo(() => highlight(code, lang), [code, lang]).map(part);
+  if (!lang) return code;
+  return (
+    <Suspense fallback={code}>
+      <InColour code={code} lang={lang} />
+    </Suspense>
+  );
 });
+
+function InColour({ code, lang }: { code: string; lang: string }) {
+  const { highlight } = highlighter ?? use(loadHighlighter());
+  return useMemo(() => highlight(code, lang), [highlight, code, lang]).map(part);
+}
 
 function part(p: CodePart, key: number) {
   if (typeof p === 'string') return p;

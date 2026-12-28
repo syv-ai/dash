@@ -1,1 +1,1 @@
-export { ConversationPane } from './ConversationPane';
+export { ConversationPane } from './LazyConversationPane';

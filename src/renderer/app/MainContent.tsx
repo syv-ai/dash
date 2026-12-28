@@ -1,4 +1,4 @@
-import type { CSSProperties, ReactNode } from 'react';
+import { Suspense, type CSSProperties, type ReactNode } from 'react';
 import { FolderOpen } from 'lucide-react';
 import { TerminalPane, ClaudeCliGate } from '@renderer/features/terminal/views';
 import { useShowsConversation } from '@renderer/features/conversation';
@@ -108,7 +108,13 @@ export function MainContent() {
             <ClaudeCliGate info={claudeCliInfo} />
           ) : showConversation ? (
             <div className="h-full bg-well">
-              <ConversationPane key={activeTask.id} taskId={activeTask.id} cwd={activeTask.path} />
+              <Suspense>
+                <ConversationPane
+                  key={activeTask.id}
+                  taskId={activeTask.id}
+                  cwd={activeTask.path}
+                />
+              </Suspense>
             </div>
           ) : (
             <TerminalPane
