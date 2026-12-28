@@ -163,8 +163,10 @@ async function liveChecks(ctx, { plan, task, record }) {
 }
 
 /** A widget in a reply runs in its place, as high as it says, reaches nothing, and types nothing unasked. */
-async function widgetChecks({ until, inPage, check }, record) {
-  const page = `<title>Smoke widget</title><p id="p" style="height:300px;margin:0"></p>
+async function widgetChecks(ctx, record) {
+  const { until, inPage, check } = ctx;
+  const page = `<title>Smoke widget</title>
+<div style="height:300px" id="p"><input id="i" oninput="p.style.height = 300 + 10 * i.value.length + 'px'"></div>
 <script>dash.draft('unasked'); try { parent.document; p.style.height = '400px'; } catch {}</script>`;
   record('widget', `Try it:\n\n\`\`\`widget\n${page}\n\`\`\`\n\nAfter it.`, 'live');
   const height = await until(() => {
@@ -177,6 +179,55 @@ async function widgetChecks({ until, inPage, check }, record) {
     !text.includes('unasked'),
     `a widget nobody clicked puts nothing in the box (${JSON.stringify(text)})`,
   );
+  await keptPageChecks(ctx);
+}
+
+/** What is typed in a widget's page is there after its task is left, and as it is opened large. */
+async function keptPageChecks({ until, inPage, check, send }) {
+  const at = await until(() => {
+    const frame = document.querySelector('iframe[title="Smoke widget"]');
+    frame.scrollIntoView({ block: 'center' });
+    // The same element later is the same page, still running.
+    frame.dataset.smoke = 'typed in';
+    const { left, top } = frame.getBoundingClientRect();
+    return { x: left + 30, y: top + 12 };
+  });
+  for (const type of ['mousePressed', 'mouseReleased'])
+    await send('Input.dispatchMouseEvent', { type, ...at, button: 'left', clickCount: 1 });
+  await send('Input.insertText', { text: 'Kept' });
+  /** The page's height tells how much is typed in it. */
+  const isKept = (inDialog) =>
+    until((wanted) => {
+      const frame = document.querySelector('iframe[title="Smoke widget"][data-smoke]');
+      return frame?.height === '340' && !!frame.closest('[role=dialog]') === wanted
+        ? frame.checkVisibility({ visibilityProperty: true })
+        : null;
+    }, inDialog);
+  check(await isKept(false), 'what is typed in a widget reaches its page');
+
+  await inPage(async () => {
+    const { useProjects } = window.__dashSmoke;
+    const { activeProjectId, activeTaskId } = useProjects.getState();
+    const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+    useProjects.getState().setActiveTask(null);
+    for (let i = 0; i < 50 && document.querySelector('[aria-label=Conversation]'); i++)
+      await wait(50);
+    await wait(300);
+    useProjects.getState().selectTask(activeProjectId, activeTaskId);
+  });
+  check(await isKept(false), "a widget's page is as it was left after its task was left");
+
+  const press = (label) =>
+    inPage((want) => {
+      const button = [...document.querySelectorAll('button')].findLast(
+        (b) => b.ariaLabel === want && b.checkVisibility(),
+      );
+      button?.click();
+    }, label);
+  await press('Open large');
+  check(await isKept(true), 'opened large it is the same page');
+  await press('Close');
+  check(await isKept(false), 'and so it is as that is closed');
 }
 
 /** The box's text, and how far the conversation is from its end. */

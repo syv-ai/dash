@@ -13,6 +13,7 @@ import { ToastHost } from './hosts/ToastHost';
 import { NewTaskHost } from './hosts/NewTaskHost';
 import { SettingsHost } from './hosts/SettingsHost';
 import { ShortcutHintsHost } from './hosts/ShortcutHintsHost';
+import { LivePagesHost } from '@renderer/features/conversation/views';
 import { LeftSidebar, TaskSwitcherOverlay } from '@renderer/features/sidebar/views';
 import { GoToHost, PaletteHost } from '@renderer/features/palette/views';
 import { DeleteTaskHost, MoveTaskHost, TaskSettingsHost } from '@renderer/features/tasks/views';
@@ -152,6 +153,7 @@ export function App() {
         }
       />
 
+      <LivePagesHost />
       <NewProjectHost />
       <NewTaskHost />
       <AdoSetupHost />

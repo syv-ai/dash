@@ -33,6 +33,75 @@ export function widgetLook(theme: 'dark' | 'light'): WidgetLook {
 /** Sent to the page as the theme changes, so it keeps what was done in it. */
 export const lookMessage = (look: WidgetLook) => ({ dash: 'look', look });
 
+/** What was filled in in a page: each field by a name the page gives it, a box's as whether it is ticked. */
+export type Fields = readonly (readonly [field: string, value: string | boolean])[];
+
+/** Sent to a page that starts again, for what was filled in in it before. */
+export const fieldsMessage = (fields: Fields) => ({ dash: 'fields', fields });
+
+/** How long after a change the page says its fields, so typing is not told by the letter. */
+const FIELDS_SETTLE_MS = 200;
+
+/**
+ * The page's side of its fields: it tells those the person changed, and fills them
+ * in again when it is told them. A field goes by its kind, id and name, and by
+ * which one it is where those are alike. A password stays in the page.
+ */
+const FIELDS_SCRIPT = `
+  const changed = new Set();
+  const isTick = (field) => field.type === 'checkbox' || field.type === 'radio';
+  const named = () => {
+    const alike = new Map();
+    return [...document.querySelectorAll('input, select, textarea, [contenteditable]')]
+      .filter((field) => !/^(password|file|hidden|button|submit|reset|image)$/.test(field.type))
+      .map((field) => {
+        const kind = [field.localName, field.type, field.id, field.getAttribute('name')].join('|');
+        const nth = alike.get(kind) ?? 0;
+        alike.set(kind, nth + 1);
+        return [kind + '|' + nth, field];
+      });
+  };
+  const valueOf = (field) =>
+    isTick(field) ? field.checked
+      : field.localName === 'select' ? JSON.stringify([...field.options].flatMap((o, i) => (o.selected ? [i] : [])))
+      : 'value' in field ? field.value : field.innerText;
+  const fill = (field, value) => {
+    if (valueOf(field) === value) return;
+    if (isTick(field)) field.checked = value;
+    else if (field.localName === 'select') {
+      const picked = new Set(JSON.parse(value));
+      [...field.options].forEach((option, i) => (option.selected = picked.has(i)));
+    } else if ('value' in field) field.value = value;
+    else field.innerText = value;
+    // As the person's own change would, so that the page's scripts follow.
+    for (const type of ['input', 'change']) field.dispatchEvent(new Event(type, { bubbles: true }));
+  };
+  let telling;
+  const tellFields = () => {
+    clearTimeout(telling);
+    telling = setTimeout(() => {
+      // One radio ticked unticks another, which no event tells of.
+      const groups = new Set([...changed].filter((field) => field.type === 'radio').map((field) => field.name));
+      const fields = named()
+        .filter(([, field]) => changed.has(field) || (field.type === 'radio' && groups.has(field.name)))
+        .map(([name, field]) => [name, valueOf(field)]);
+      tell({ dash: 'fields', fields });
+    }, ${FIELDS_SETTLE_MS});
+  };
+  for (const type of ['input', 'change']) {
+    addEventListener(type, ({ target }) => { changed.add(target); tellFields(); }, true);
+  }
+  // A button may empty a field, or take it away, with no event of the field's own.
+  addEventListener('click', () => { if (changed.size) tellFields(); }, true);
+  const fillAll = (fields) => {
+    // Found anew for each: filling one in may bring the next.
+    for (const [name, value] of fields) {
+      const [, field] = named().find(([other]) => other === name) ?? [];
+      if (field) fill(field, value);
+    }
+  };
+`;
+
 /**
  * The page's side. Its height is its root's, never the frame's: with the height
  * set by `!important`, a page that is as high as its window doesn't hold the
@@ -70,8 +139,10 @@ html, body { background: transparent !important; color: var(--ink) !important; }
     }));
   };
   window.dash = Object.freeze({ draft: (text) => tell({ dash: 'draft', text: String(text) }) });
+  ${FIELDS_SCRIPT}
   const root = document.documentElement;
   addEventListener('message', ({ source, data }) => {
+    if (source === parent && data?.dash === 'fields') fillAll(data.fields);
     if (source !== parent || data?.dash !== 'look') return;
     for (const [name, value] of Object.entries(data.look)) root.style.setProperty(name, value);
   });
@@ -95,10 +166,19 @@ export function widgetTitle(html: string): string {
 /** The most a page can put in the message box at once. */
 const DRAFT_LIMIT = 20_000;
 
-/** What a page said, or null for anything but the two things it can say. */
-export function saidByWidget(
-  said: string,
-): { kind: 'height'; height: number } | { kind: 'draft'; text: string } | null {
+type Said =
+  | { kind: 'height'; height: number }
+  | { kind: 'draft'; text: string }
+  | { kind: 'fields'; fields: Fields };
+
+const isField = (field: unknown): field is Fields[number] =>
+  Array.isArray(field) &&
+  field.length === 2 &&
+  typeof field[0] === 'string' &&
+  (typeof field[1] === 'string' || typeof field[1] === 'boolean');
+
+/** What a page said, or null for anything but the three things it can say. */
+export function saidByWidget(said: string): Said | null {
   let data: unknown;
   try {
     data = JSON.parse(said);
@@ -106,9 +186,11 @@ export function saidByWidget(
     return null;
   }
   if (typeof data !== 'object' || data === null) return null;
-  const { dash, height, text } = data as Record<string, unknown>;
+  const { dash, height, text, fields } = data as Record<string, unknown>;
   if (dash === 'height' && typeof height === 'number' && height > 0)
     return { kind: 'height', height };
+  if (dash === 'fields' && Array.isArray(fields) && fields.every(isField))
+    return { kind: 'fields', fields };
   if (dash === 'draft' && typeof text === 'string' && text.trim()) {
     return { kind: 'draft', text: text.trim().slice(0, DRAFT_LIMIT) };
   }

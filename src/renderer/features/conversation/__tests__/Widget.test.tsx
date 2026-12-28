@@ -5,8 +5,10 @@ import { makeElectronApiMock } from '@renderer/platform/__tests__/helpers/electr
 import { ClipboardWriteProvider } from '@renderer/ui/blocks';
 import { Composer } from '../Composer';
 import { Reply } from '../Reply';
+import { LivePagesHost } from '../LivePagesHost';
 import { draftOf, setDraft } from '../draftStore';
-import { forgetWidgets, noteStopped, takeSaid } from '../widgetStore';
+import { endAll, endStopped, letGoOf } from '../livePages';
+import { forgetWidgets, noteStopped, openLarge, takeSaid } from '../widgetStore';
 
 const REPLY = 'Try it:\n\n```widget\n<title>Rates</title><b>4</b>\n```\n\nDone.';
 /** Each page main was asked to serve, by its name. */
@@ -14,6 +16,11 @@ let served: { version: string; isHeard?: boolean }[];
 let see: () => void;
 
 beforeEach(() => {
+  // happy-dom has none. A frame that is moved so runs on, which is the browser's to keep.
+  Element.prototype.moveBefore ??= function (this: Element, node, child) {
+    if (!node.isConnected || !this.isConnected) throw new DOMException('not in the document');
+    this.insertBefore(node, child);
+  };
   served = [];
   setDraft('t1', '');
   window.electronAPI = makeElectronApiMock({
@@ -35,11 +42,19 @@ beforeEach(() => {
   );
 });
 afterEach(async () => {
+  act(endAll);
   cleanup();
   // A page is held a moment past its frame, for one that comes right back.
   await new Promise((done) => setTimeout(done));
   forgetWidgets();
   vi.unstubAllGlobals();
+});
+
+/** The app's, which stays as a conversation comes and goes. */
+beforeEach(async () => {
+  // Its frames come in a chunk of their own.
+  await import('../PageFrames');
+  render(<LivePagesHost />);
 });
 
 const show = (text = REPLY, isGrowing = false) =>
@@ -99,10 +114,88 @@ it('puts a draft in the box only from the page the person is in, which keeps the
 it('says that it was stopped, and runs again when asked', async () => {
   show();
   await seen();
-  act(() => noteStopped([served[0]!.version, 'a file']));
+  await say({ dash: 'fields', fields: [['input|text|rate||0', '4 %']] });
+  const stop = () =>
+    act(() => {
+      noteStopped([served[0]!.version, 'a file']);
+      endStopped([served[0]!.version, 'a file']);
+    });
+  stop();
   expect(frame()).toBeNull();
   await act(async () => fireEvent.click(screen.getByText('Run again')));
+  expect(await loaded()).toContainEqual({
+    dash: 'fields',
+    fields: [['input|text|rate||0', '4 %']],
+  });
+  stop();
+  await act(async () => fireEvent.click(screen.getByText('Start afresh')));
+  expect(await loaded()).not.toContainEqual(expect.objectContaining({ dash: 'fields' }));
+});
+
+/** What the page in the frame is told as it loads. */
+async function loaded(): Promise<unknown[]> {
+  const post = vi.fn();
+  Object.defineProperty(frame(), 'contentWindow', { value: { postMessage: post } });
+  await act(async () => fireEvent.load(frame()!));
+  return post.mock.calls.map(([message]) => message as unknown);
+}
+
+const parked = () => frame()?.closest('[aria-hidden=true]') !== null;
+
+it('runs on out of sight as its task is left, and is there at once when it is come back to', async () => {
+  const { unmount } = show();
+  await seen();
+  const page = frame();
+  page!.tabIndex = 0;
+  page!.focus();
+  await act(async () => unmount());
+  expect(frame()).toBe(page);
+  expect(parked()).toBe(true);
+  // What is typed next is not for a page nobody sees.
+  expect(document.activeElement).not.toBe(page);
+  show();
+  expect(frame()).toBe(page);
+  expect(parked()).toBe(false);
+});
+
+it('is the same page as it is opened large and closed again', async () => {
+  show();
+  await seen();
+  const page = frame();
+  fireEvent.click(screen.getByRole('button', { name: 'Open large' }));
+  expect(frame()).toBe(page);
+  expect(screen.getByRole('dialog').contains(page)).toBe(true);
+  act(() => openLarge(null));
+  expect(frame()).toBe(page);
+  expect(parked()).toBe(false);
+});
+
+it('ends the page longest out of sight past a most, and fills its fields in again', async () => {
+  const reply = (n: number) => REPLY.replace('4', String(n));
+  const leave = async (n: number) => {
+    const { unmount } = show(reply(n));
+    await seen();
+    unmount();
+  };
+  await leave(0);
+  const fields = [['input|text|rate||0', '4 %']];
+  await say({ dash: 'fields', fields });
+  for (let n = 1; n <= 8; n++) await leave(n);
+  expect(screen.queryAllByTitle('Rates')).toHaveLength(8);
+  for (const rest of screen.queryAllByTitle('Rates')) rest.title = 'Another';
+  show(reply(0));
+  await seen();
+  expect(await loaded()).toContainEqual({ dash: 'fields', fields });
+});
+
+it('lets go of the pages of a task that is gone', async () => {
+  const { unmount } = show();
+  await seen();
+  unmount();
+  act(() => letGoOf((taskId) => taskId === 't2'));
   expect(frame()).not.toBeNull();
+  act(() => letGoOf((taskId) => taskId === 't1'));
+  expect(frame()).toBeNull();
 });
 
 it('is a message of its own, and the reply has one time', async () => {
@@ -130,11 +223,13 @@ it('keeps its page while it is folded, and folded as it is drawn anew', async ()
   expect(title().getAttribute('aria-expanded')).toBe('false');
 });
 
-it('starts its page again', async () => {
+it('starts its page again, with nothing filled in', async () => {
   show();
   await seen();
+  await say({ dash: 'fields', fields: [['input|text|rate||0', '4 %']] });
   const page = frame();
   await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Start it again' })));
   expect(frame()).not.toBeNull();
   expect(frame()).not.toBe(page);
+  expect(await loaded()).not.toContainEqual(expect.objectContaining({ dash: 'fields' }));
 });

@@ -4,6 +4,7 @@ import { useSettings } from '@renderer/state/settings';
 import { sessionRegistry, setTaskTyper } from '@renderer/features/terminal/browser';
 import { takeDock, takeVersion } from './dockStore';
 import { takeLive } from './liveStore';
+import { endStopped, letGoOf } from './livePages';
 import { artifacts, conversation } from './store';
 import { showsConversation } from './showsConversation';
 import { typeIntoBox } from './typeIntoBox';
@@ -32,10 +33,18 @@ export const conversationModule: StoreModule = {
     add(
       bus.on('editor:pageSaid', ({ version, address, said }) => takeSaid(version, address, said)),
     );
-    add(bus.on('editor:pagesStopped', ({ versions }) => noteStopped(versions)));
+    add(
+      bus.on('editor:pagesStopped', ({ versions }) => {
+        noteStopped(versions);
+        endStopped(versions);
+      }),
+    );
     setTaskTyper(typeIntoBox);
     add(() => setTaskTyper(null));
-    const letGo = () => sessionRegistry.disposeAgents(showsConversation);
+    const letGo = () => {
+      sessionRegistry.disposeAgents(showsConversation);
+      letGoOf((taskId) => !showsConversation(taskId));
+    };
     add(onSelect(useSettings, (s) => s.showConversation, letGo));
     add(onSelect(useProjects, (s) => s.tasksByProject, letGo));
   },
