@@ -21,10 +21,15 @@ export function Command({ text, tool }: { text: CutText; tool: string }) {
   );
 }
 
-/** What an edit changes: `+`, `-` or a space, then the line. */
-export function Patch({ lines }: { lines: string[] }) {
+/** What an edit changes: `+`, `-` or a space, then the line. `capped` keeps a long one to a height it scrolls in. */
+export function Patch({ lines, capped = false }: { lines: string[]; capped?: boolean }) {
   return (
-    <pre className="max-h-96 overflow-y-auto rounded-lg bg-hover py-2 font-mono text-sm">
+    <pre
+      className={cn(
+        'rounded-lg bg-hover py-2 font-mono text-sm',
+        capped && 'max-h-96 overflow-y-auto',
+      )}
+    >
       {lines.map((line, i) => (
         <div
           key={i}

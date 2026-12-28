@@ -215,6 +215,63 @@ describe('a prompt for a permission', () => {
     expect(screen.getByRole('heading').textContent).toBe('Use a gadget');
     expect(screen.getByText(/gadget\(3\)\s+Do you want to proceed\?/)).toBeTruthy();
   });
+
+  it('shows the whole of a command, however long', async () => {
+    const command = Array.from({ length: 3000 }, (_, i) => `echo ${i}`);
+    show(asking(leave('run', { command })));
+    await settle();
+    expect(shownCode()).toBe(command.join('\n'));
+  });
+
+  describe('with more of it than there is room for', () => {
+    const LINE = 20;
+    const asked = () => screen.getByRole('region', { name: 'What is asked for' });
+    const panelShown = () => asked().closest('section')!;
+    /** Lays it out: what scrolls has `room` lines of a command of 30, of which the panel shows the first `shown`. */
+    const layOut = ({ room, shown = room }: { room: number; shown?: number }) => {
+      document.querySelector('pre')!.style.lineHeight = `${LINE}px`;
+      vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (
+        this: Element,
+      ) {
+        if (this === panelShown()) return new DOMRect(0, 0, 100, shown * LINE);
+        if (this === asked()) return new DOMRect(0, 0, 100, room * LINE);
+        return new DOMRect(0, -asked().scrollTop, 100, 30 * LINE);
+      });
+    };
+    const scroll = (el: Element, top: number) =>
+      act(async () => {
+        el.scrollTop = top;
+        fireEvent.scroll(el, { bubbles: false });
+      });
+    afterEach(() => vi.restoreAllMocks());
+
+    it('says how many of its lines are out of sight, as it scrolls too', async () => {
+      show(asking(leave('run', { command: ['npm test'] })));
+      layOut({ room: 18 });
+      await scroll(asked(), 0);
+      const note = screen.getByText('12 more lines below');
+      expect(asked().getAttribute('aria-describedby')).toBe(note.id);
+      expect(asked().tabIndex).toBe(0);
+      await scroll(asked(), 5 * LINE);
+      screen.getByText('5 lines above, 7 more lines below');
+      await scroll(asked(), 12 * LINE);
+      screen.getByText('12 lines above');
+    });
+
+    it('counts what the panel around it cuts off', async () => {
+      show(asking(leave('run', { command: ['npm test'] })));
+      layOut({ room: 30, shown: 10 });
+      await scroll(panelShown(), 0);
+      screen.getByText('20 more lines below');
+    });
+
+    it('says nothing where all of it shows', async () => {
+      show(asking(leave('run', { command: ['npm test'] })));
+      layOut({ room: 30 });
+      await scroll(asked(), 0);
+      expect(screen.queryByText(/lines? (above|below)/)).toBeNull();
+    });
+  });
 });
 
 describe("Claude's questions", () => {

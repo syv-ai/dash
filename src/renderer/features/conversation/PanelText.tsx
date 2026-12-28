@@ -16,19 +16,20 @@ export function PanelText({
   items: readonly PanelItem[];
   ref?: Ref<HTMLDivElement>;
 }) {
-  const passages = passagesOf(items);
-  if (!passages.length) return null;
+  if (!passagesOf(items).length) return null;
   return (
     <div
       ref={ref}
       className="scrollbar-thin-hover conversation-asked flex flex-col gap-2 select-text"
     >
-      {passages.map((passage, i) => (
-        <PassageView key={i} taskId={taskId} passage={passage} />
-      ))}
+      <Passages taskId={taskId} items={items} />
     </div>
   );
 }
+
+/** The same, for what scrolls around it. */
+export const Passages = ({ taskId, items }: { taskId: string; items: readonly PanelItem[] }) =>
+  passagesOf(items).map((passage, i) => <PassageView key={i} taskId={taskId} passage={passage} />);
 
 function PassageView({ taskId, passage }: { taskId: string; passage: Passage }) {
   switch (passage.kind) {

@@ -259,7 +259,7 @@ function Tool({
               </span>
             </TraceText>
           )}
-          <Patch lines={patch.lines} />
+          <Patch lines={patch.lines} capped />
         </div>
       ))}
     </TraceCollapsible>

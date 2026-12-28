@@ -25,5 +25,6 @@ export {
   useSuggestionField,
 } from './useSuggestionField';
 export { useTruncated } from './useTruncated';
+export { useUnseenLines } from './useUnseenLines';
 export { type ScrollProbe, useWheelTabSwitch } from './useWheelTabSwitch';
 export { useSettledKeys } from './useSettledKeys';

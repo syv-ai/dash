@@ -1,12 +1,13 @@
 import type { AskedLeave, Panel } from '@shared/conversation/panel';
 import { useResource } from '@renderer/platform';
-import { cutText } from '@shared/conversation/transcript';
-import { Markdown } from '@renderer/ui/blocks';
-import { Command } from './CallText';
+import { CodeBlock, Markdown } from '@renderer/ui/blocks';
+import { AskedArea } from './AskedArea';
 import { LINKED, LinkedText } from './LinkedText';
 import { PanelHead } from './PanelHead';
-import { PanelText } from './PanelText';
+import { passagesOf } from './panelBody';
+import { Passages } from './PanelText';
 import { askedCommand, headOf } from './permission';
+import { breakCommands } from './shellBreaks';
 import { conversation } from './store';
 
 /** What there is to judge a permission by: what is asked and why, and the command, the change or the plan itself. */
@@ -33,22 +34,30 @@ export function PermissionAsked({
         title={question}
         description={reason && <LinkedText text={reason} />}
       />
-      {asked && (
-        <div className="scrollbar-thin-hover conversation-asked flex flex-col gap-2 select-text">
-          <Command text={cutText(asked.command)} tool="Bash" />
-          {asked.notes.map((note) => (
+      {(asked || plan || passagesOf(items).length > 0) && (
+        <AskedArea>
+          {/* Whole, however long: what is left out here would be allowed unseen. */}
+          {asked && (
+            <CodeBlock
+              code={breakCommands(asked.command)}
+              lang="bash"
+              copy={asked.command}
+              size="prose"
+            />
+          )}
+          {asked?.notes.map((note) => (
             <p key={note} className="type-caption wrap-anywhere">
               {note}
             </p>
           ))}
-        </div>
+          {plan && (
+            <div className="type-prose">
+              <Markdown text={plan} size="prose" parts={LINKED} />
+            </div>
+          )}
+          <Passages taskId={taskId} items={items} />
+        </AskedArea>
       )}
-      {plan && (
-        <div className="type-prose scrollbar-thin-hover conversation-asked select-text">
-          <Markdown text={plan} size="prose" parts={LINKED} />
-        </div>
-      )}
-      <PanelText taskId={taskId} items={items} />
     </>
   );
 }
