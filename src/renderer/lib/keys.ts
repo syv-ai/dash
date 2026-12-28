@@ -1,14 +1,10 @@
 // Key chords: matching a keyboard event, labels for keycaps and menus.
 // Pure; the commands and their chords are state/keyboard's.
 
-import type { Chord } from '@shared/keyChord';
+import { matchesChord as matches, type Chord, type KeyLike } from '@shared/keyChord';
 import { os, type Os } from './os';
 
-/** What matching a chord reads of a key event. */
-export type KeyLike = Pick<
-  KeyboardEvent,
-  'metaKey' | 'ctrlKey' | 'shiftKey' | 'altKey' | 'key' | 'code'
->;
+export type { KeyLike };
 
 /** Keycap labels for the keys whose name isn't their label; any other key is its name, upper-cased. */
 const KEY_LABELS: Readonly<Record<string, string>> = {
@@ -26,28 +22,9 @@ const KEY_LABELS: Readonly<Record<string, string>> = {
   PageDown: 'PgDn',
 };
 
-/** Whether the event is the chord: its modifiers exactly, and its key, or with `physical` its code. */
-export function matchesChord(e: KeyLike, chord: Chord, on: Os = os): boolean {
-  if (
-    e.metaKey !== chord.meta ||
-    e.ctrlKey !== chord.ctrl ||
-    e.altKey !== chord.alt ||
-    e.shiftKey !== chord.shift
-  ) {
-    return false;
-  }
-  if (chord.physical) return e.code === chord.key;
-  if (e.key.toLowerCase() === chord.key.toLowerCase()) return true;
-  // On macOS ⌥ turns a letter into another character (⌥B types "∫"). Not
-  // elsewhere: Windows reports AltGr as Ctrl+Alt, so AltGr+B typing "{" would
-  // match Ctrl+Alt+B by its code and never be typed.
-  return (
-    on === 'darwin' &&
-    chord.alt &&
-    /^[a-z]$/.test(chord.key) &&
-    e.code === `Key${chord.key.toUpperCase()}`
-  );
-}
+/** Whether the event is the chord, here or as on another OS. */
+export const matchesChord = (e: KeyLike, chord: Chord, on: Os = os): boolean =>
+  matches(e, chord, on);
 
 const MODIFIER_LABELS: Readonly<
   Record<Os, Readonly<Record<'ctrl' | 'meta' | 'alt' | 'shift', string>>>

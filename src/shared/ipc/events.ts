@@ -1,3 +1,4 @@
+import type { FrameKey } from '../keyChord';
 import type { ActivityInfo } from '../activity';
 import type { AutoUpdateStatus } from '../autoUpdate';
 import type { ClaudeBilling } from '../claudeBilling';
@@ -40,6 +41,8 @@ export interface MainEvents {
   'app:toast': ToastPayload;
   /** A click on an app menu item: the renderer runs that command where focus is. */
   'app:runCommand': { id: string };
+  /** A chord of `app:setFrameChords` that the person pressed in a frame, which its page never heard of. */
+  'app:frameKey': FrameKey;
   /** A link a page tried to open in a new window, for that window's link flow to ask main about. */
   'links:incoming': { url: string };
   'autoUpdate:status': AutoUpdateStatus;

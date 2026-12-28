@@ -7,6 +7,7 @@ export { DisclosureButton } from './DisclosureButton';
 export { Dot } from './Dot';
 export type { DotTone } from './Dot';
 export { DrawerBar } from './DrawerBar';
+export { ErrorBoundary } from './ErrorBoundary';
 export { Expandable } from './Expandable';
 export { Glance } from './Glance';
 export { HeldFrame } from './HeldFrame';

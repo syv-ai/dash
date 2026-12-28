@@ -9,7 +9,7 @@ import { openFileLink } from '@renderer/features/editor';
 import { setFileLinkOpener } from '@renderer/features/terminal';
 import { selectActiveTask, useProjects } from '@renderer/state/projects';
 import { ClipboardWriteProvider } from '@renderer/ui/blocks';
-import { ErrorBoundary } from './app/ErrorBoundary';
+import { ErrorBoundary } from '@renderer/ui/components';
 
 // `?gallery` shows the primitives gallery instead of the app (dev only: the
 // branch is dead code in production builds, so the gallery isn't bundled).
@@ -52,8 +52,8 @@ declare global {
 }
 
 // React 19 hands render errors here instead of logging them itself, so log
-// as it would, then report. A boundary's catch (ui/ErrorBoundary: the root
-// below, and one per area in App) reports here too, as `react-caught`.
+// as it would, then report. A boundary's catch (`ErrorBoundary`: the root
+// below, one per area in App, and one per live page) reports here too, as `react-caught`.
 const root = ReactDOM.createRoot(document.getElementById('root')!, {
   onUncaughtError: (error, info) => {
     console.error(error, info.componentStack);

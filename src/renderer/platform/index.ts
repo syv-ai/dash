@@ -57,4 +57,5 @@ export {
   writeClipboard,
 } from './fileActions';
 export { anyOf, onSelect, shallowEqual } from './select';
+export { spendClicks } from './clicks';
 export { openLink, setLinkHandler, type LinkOptions } from './links';

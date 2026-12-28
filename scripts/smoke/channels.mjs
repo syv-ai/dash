@@ -11,6 +11,8 @@ export const CHANNELS = {
   'conversation:dock': 1,
   'conversation:live': 1,
   'app:focusTask': 1,
+  // Dash's shortcuts, pressed in a frame.
+  'app:frameKey': 1,
   'app:openPr': 1,
   'app:orchestratorAccessRequest': 1,
   'app:orchestratorAccessRequestEnded': 1,

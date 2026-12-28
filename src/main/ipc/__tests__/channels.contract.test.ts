@@ -582,6 +582,7 @@ describe('IPC channel set', () => {
           "app:clipboardWriteText",
           "app:closeWindow",
           "app:orchestratorAccessAnswer",
+          "app:setFrameChords",
           "app:setMenu",
           "app:showItemInFolder",
           "devMemory:event",

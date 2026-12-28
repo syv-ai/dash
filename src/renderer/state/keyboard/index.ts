@@ -15,6 +15,7 @@ export { LIST_ACT, TAB_CLOSE, TAB_NEXT, TAB_PREV } from './paneCommands';
 export { useListSearch } from './useListSearch';
 export type { ListSearchField } from './useListSearch';
 export { dispatcher, keyboardModule } from './module';
+export { frameKeysModule } from './frameKeys';
 export { useShortcutReveal } from './reveal';
 /** @internal Test seam: the default chords test resolves every default in every pane kind. */
 export { resolveKey } from './resolve';

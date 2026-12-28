@@ -60,11 +60,30 @@ export function withSafeHead(html: string, head = SAFE_HEAD): string {
  * A link that navigated the frame would be refused and leave an error page in
  * it, so links ask for a window, which the sandbox refuses in silence
  * (`RunningFrame`). A link within the page (`#totals`) must stay in the frame.
+ *
+ * Chromium lets go of the focused field as the keyboard leaves the frame, for a
+ * shortcut of Dash's say: it has it again as the keyboard comes back.
  */
 const RUNNING_HEAD = `<base target="_blank"><script>addEventListener('click', (e) => {
   const link = e.target.closest?.('a[href^="#"]');
   if (link && !link.target) link.target = '_self';
-}, true);</script>`;
+}, true);
+(() => {
+  let last = null;
+  addEventListener('focusin', (e) => { last = e.target; });
+  // Left for nothing while the page has the keyboard: the page's own doing, or a click beside it.
+  addEventListener('focusout', () => setTimeout(() => {
+    if (document.hasFocus() && document.activeElement === document.body) last = null;
+  }));
+  const takeAgain = () => {
+    if (document.activeElement === document.body) last?.focus({ preventScroll: true });
+  };
+  // The window's own: a field's doesn't bubble.
+  addEventListener('focus', takeAgain);
+  // Refused until the person does something in the page, once a shortcut of Dash's has used up
+  // their click (\`spendClicks\`): the first key does, and is typed in the field.
+  addEventListener('keydown', takeAgain, true);
+})();</script>`;
 
 /** The document of an HTML page whose scripts run, its images as `previewDocument`'s; `head` comes before all of its own. */
 export function runningDocument(

@@ -64,6 +64,9 @@ export const appContract = {
   'app:orchestratorAccessAnswer': send([z.object({ id: z.string(), allowed: z.boolean() })]),
   /** The app menu's command items, whenever a command or its key changes. */
   'app:setMenu': send([menuSchema]),
+  /** Dash's chords that a frame in the sender's window leaves to it, as the keyboard goes into one: each
+   *  comes back as `app:frameKey` when it is pressed there. */
+  'app:setFrameChords': send([z.array(chordSchema)]),
   /** Close the sender's window (the Close window command). */
   'app:closeWindow': send([]),
 } satisfies DomainContract<'app'>;

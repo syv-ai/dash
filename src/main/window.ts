@@ -4,6 +4,7 @@ import { pageGuard } from '@main/services/editor';
 import { ptyRegistry } from '@main/services/session';
 import { telemetryService } from '@main/services/telemetry';
 import { wizardHost } from '@main/wizard';
+import { followFrameKeys } from '@main/utils/frameKeys';
 import { applyZoom } from './zoom';
 import type { LinkOpener } from '@main/utils/linkOpener';
 import { launchBounds } from '@main/utils/launchBounds';
@@ -90,6 +91,8 @@ export function createWindow(links: Pick<LinkOpener, 'fromWindow'>): BrowserWind
     const byWindow = initiator?.parent === null;
     if (!mayNavigate({ url, isMainFrame, from, byWindow })) event.preventDefault();
   });
+  // Dash's shortcuts, pressed while the keyboard is in a frame.
+  followFrameKeys(page);
   // A preview's page that floods Dash is ended.
   pageGuard.follow(page);
   // WebRTC only through the session's proxy, which leads nowhere (`pageLimits.ts`).

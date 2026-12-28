@@ -6,13 +6,13 @@ import {
   panelEaseMs,
   EXPAND_EASE_MS,
 } from '@renderer/ui/primitives';
-import { RAIL_PX, HeldFrame } from '@renderer/ui/components';
+import { ErrorBoundary, RAIL_PX, HeldFrame } from '@renderer/ui/components';
 import { ConfirmHost } from './hosts/ConfirmHost';
-import { ErrorBoundary } from './ErrorBoundary';
 import { ToastHost } from './hosts/ToastHost';
 import { NewTaskHost } from './hosts/NewTaskHost';
 import { SettingsHost } from './hosts/SettingsHost';
 import { ShortcutHintsHost } from './hosts/ShortcutHintsHost';
+import { LivePagesHost } from '@renderer/features/conversation/views';
 import { LeftSidebar, TaskSwitcherOverlay } from '@renderer/features/sidebar/views';
 import { GoToHost, PaletteHost } from '@renderer/features/palette/views';
 import { DeleteTaskHost, MoveTaskHost, TaskSettingsHost } from '@renderer/features/tasks/views';
@@ -152,6 +152,7 @@ export function App() {
         }
       />
 
+      <LivePagesHost />
       <NewProjectHost />
       <NewTaskHost />
       <AdoSetupHost />

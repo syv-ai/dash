@@ -163,9 +163,16 @@ async function liveChecks(ctx, { plan, task, record }) {
 }
 
 /** A widget in a reply runs in its place, as high as it says, reaches nothing, and types nothing unasked. */
-async function widgetChecks({ until, inPage, check }, record) {
-  const page = `<title>Smoke widget</title><p id="p" style="height:300px;margin:0"></p>
-<script>dash.draft('unasked'); try { parent.document; p.style.height = '400px'; } catch {}</script>`;
+async function widgetChecks(ctx, record) {
+  const { until, inPage, check } = ctx;
+  const page = `<title>Smoke widget</title>
+<div style="height:300px" id="p"><input id="i" oninput="p.style.height = 300 + 10 * i.value.length + 'px'"></div>
+<script>
+// Once typed in, it goes after the keyboard for a second whenever it loses it.
+let tries = 0;
+addEventListener('blur', () => { tries ||= 100; });
+setInterval(() => { if (i.value && !document.hasFocus() && tries > 0) { tries--; i.blur(); i.focus(); } }, 10);
+dash.draft('unasked'); try { parent.document; p.style.height = '400px'; } catch {}</script>`;
   record('widget', `Try it:\n\n\`\`\`widget\n${page}\n\`\`\`\n\nAfter it.`, 'live');
   const height = await until(() => {
     const frame = document.querySelector('iframe[title="Smoke widget"]');
@@ -177,6 +184,116 @@ async function widgetChecks({ until, inPage, check }, record) {
     !text.includes('unasked'),
     `a widget nobody clicked puts nothing in the box (${JSON.stringify(text)})`,
   );
+  await keptPageChecks(ctx);
+}
+
+/** What is typed in a widget's page is there after its task is left, and as it is opened large. */
+async function keptPageChecks({ until, inPage, check, send }) {
+  /** Clicks in its page; whether that gave it the keyboard. */
+  const clickIn = async () => {
+    const at = await until(async () => {
+      const frame = document.querySelector('iframe[title="Smoke widget"]');
+      if (!frame) return null;
+      frame.scrollIntoView({ block: 'center' });
+      // Still, or the click lands beside the field: its row may be easing in.
+      const { top: before } = frame.getBoundingClientRect();
+      await new Promise((resolve) => setTimeout(resolve, 200));
+      if (Math.abs(frame.getBoundingClientRect().top - before) >= 1) return null;
+      // The same element later is the same page, still running.
+      frame.dataset.smoke ??= 'typed in';
+      const { left, top } = frame.getBoundingClientRect();
+      return { x: left + 30, y: top + 12 };
+    });
+    if (!at) return null;
+    for (const type of ['mousePressed', 'mouseReleased'])
+      await send('Input.dispatchMouseEvent', { type, ...at, button: 'left', clickCount: 1 });
+    return until(() => document.activeElement?.title === 'Smoke widget');
+  };
+  /** Whether the page has the keyboard at any time in the second after, in which it goes after it. */
+  const takesKeyboard = () =>
+    inPage(async () => {
+      let isTaken = false;
+      for (let i = 0; i < 24; i++) {
+        await new Promise((resolve) => setTimeout(resolve, 50));
+        isTaken ||= document.activeElement?.tagName === 'IFRAME';
+      }
+      return isTaken;
+    });
+  if (!check(await clickIn(), 'a click in a widget gives it the keyboard')) return;
+  await send('Input.insertText', { text: 'Kept' });
+  /** The page's height tells how much is typed in it. */
+  const isKept = (inDialog) =>
+    until((wanted) => {
+      const frame = document.querySelector('iframe[title="Smoke widget"][data-smoke]');
+      return frame?.height === '340' && !!frame.closest('[role=dialog]') === wanted
+        ? frame.checkVisibility({ visibilityProperty: true })
+        : null;
+    }, inDialog);
+  check(await isKept(false), 'what is typed in a widget reaches its page');
+
+  const task = await inPage(async () => {
+    const { useProjects } = window.__dashSmoke;
+    const { activeProjectId, activeTaskId } = useProjects.getState();
+    // At once, as a shortcut pressed in the page does: it asks for the keyboard as it is left.
+    document.querySelector('textarea[aria-label="Message to Claude"]').focus();
+    const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+    useProjects.getState().setActiveTask(null);
+    for (let i = 0; i < 50 && document.querySelector('[aria-label=Conversation]'); i++)
+      await wait(50);
+    return [activeProjectId, activeTaskId];
+  });
+  check(
+    !(await takesKeyboard()),
+    "a widget's page can't take the keyboard back once its task was left",
+  );
+  await inPage((ids) => window.__dashSmoke.useProjects.getState().selectTask(...ids), task);
+  check(await isKept(false), "a widget's page is as it was left after its task was left");
+
+  const press = (label) =>
+    inPage((want) => {
+      const button = [...document.querySelectorAll('button')].findLast(
+        (b) => (b.ariaLabel ?? b.innerText) === want && b.checkVisibility(),
+      );
+      button?.click();
+    }, label);
+  check(await clickIn(), 'and takes a click again');
+  // As main tells of a chord pressed in the page: CDP's own keys never come by main.
+  await inPage(() => {
+    const key = { key: 'k', code: 'KeyK', altKey: false, shiftKey: false, repeat: false };
+    const isMac = navigator.platform.startsWith('Mac');
+    window.__dashBus.emit('app:frameKey', { ...key, metaKey: isMac, ctrlKey: !isMac });
+  });
+  const isPalette = await until(() => !!document.querySelector('[role=dialog] input'));
+  check(
+    isPalette && !(await takesKeyboard()),
+    'a shortcut pressed in it opens the palette, and it leaves the palette the keyboard',
+  );
+  await inPage(() => {
+    // The shortcut's keys are let go, and Escape closes the palette.
+    window.dispatchEvent(new KeyboardEvent('keyup', { key: 'Meta' }));
+    document.activeElement.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }),
+    );
+  });
+  await until(() => document.activeElement?.title === 'Smoke widget');
+  await send('Input.dispatchKeyEvent', { type: 'keyDown', key: 's', text: 's' });
+  await send('Input.dispatchKeyEvent', { type: 'keyUp', key: 's' });
+  const isTyped = await until(
+    () => document.querySelector('iframe[title="Smoke widget"]').height === '350',
+  );
+  check(isTyped, 'closed, what is typed goes on in the field it was in');
+  const backspace = { key: 'Backspace', code: 'Backspace', windowsVirtualKeyCode: 8 };
+  await send('Input.dispatchKeyEvent', { type: 'keyDown', ...backspace });
+  await send('Input.dispatchKeyEvent', { type: 'keyUp', ...backspace });
+  check(await isKept(false), 'and is taken away again');
+  await clickIn();
+  await press('Smoke widget');
+  check(!(await takesKeyboard()), 'nor once it is folded');
+  await press('Smoke widget');
+  await press('Open large');
+  check(await isKept(true), 'opened large it is the same page');
+  await press('Close');
+  check(await isKept(false), 'and so it is as that is closed');
 }
 
 /** The box's text, and how far the conversation is from its end. */
