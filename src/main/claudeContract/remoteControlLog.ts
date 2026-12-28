@@ -20,6 +20,8 @@ export interface RemoteControlLog {
   file: string;
   offset: number;
   event: RemoteControlEvent | null;
+  /** It connected at some point, whatever was said since. */
+  connected: boolean;
   /** `/remote-control` ran and what came of it isn't written yet. */
   asking: boolean;
 }
@@ -49,7 +51,13 @@ export async function readRemoteControlLog(
   const from: RemoteControlLog =
     log?.file === file
       ? log
-      : { file, offset: 0, event: log?.event ?? null, asking: log?.asking ?? false };
+      : {
+          file,
+          offset: 0,
+          event: log?.event ?? null,
+          connected: log?.connected ?? false,
+          asking: log?.asking ?? false,
+        };
   try {
     return await readOn(from, since);
   } catch {
@@ -103,6 +111,7 @@ function takeLine(log: RemoteControlLog, line: Buffer, since: number): void {
   const text = entry.content.replace(/<\/?local-command-stdout>/g, '').trim();
   if (entry.subtype === 'bridge_status') {
     log.event = { kind: 'connected', asked: log.asking };
+    log.connected = true;
     log.asking = false;
   } else if (entry.subtype === 'local_command') {
     if (/<command-name>\/(?:remote-control|rc)<\/command-name>/.test(text)) log.asking = true;

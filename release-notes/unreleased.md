@@ -13,4 +13,4 @@ A `release-notes/<version>.md` is what the What's-new dialog shows, and the GitH
 
 Lengths count the text as shown, without inline code's backticks. `releaseNotes.test.ts` fails on a file that breaks any of these.
 
-- **dashctl:** `dashctl tasks create --remote-control` starts a task you can follow from your phone.
+- **dashctl:** `tasks create` and `tasks configure` take `--remote-control`, and `tasks get` says if it is on.

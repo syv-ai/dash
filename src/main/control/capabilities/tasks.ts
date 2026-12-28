@@ -61,6 +61,7 @@ import { forgeNumber } from './fields';
 import { messageHeader, replyAfterMessage } from './transcriptReply';
 import { assertLaunchOptions } from './launchOptionsGate';
 import { callerString } from '@main/utils/callers';
+import { IpcError } from '@main/utils/errors';
 import { shownProcesses } from './system';
 import { watchTasks, type TaskWatchSource } from './taskWatch';
 import { contextView, type TaskApiState, type TaskView } from './taskState';
@@ -82,8 +83,6 @@ export interface TaskCapabilityDeps {
   getUntrustedRoot(taskId: string): string | undefined;
   /** What was asked of remote control in the task, and what its session has. */
   getRemoteControl(taskId: string): RemoteControlStatus;
-  /** Store whether the next session of a task that has none starts with it on. */
-  wantRemoteControl(taskId: string, wanted: boolean): void;
   /** Each task's running session, for one look at them (claudeSessionRegistry). */
   getLiveSessions(): LiveSessionOf;
   onActivityChange: (listener: () => void) => () => void;
@@ -109,12 +108,17 @@ export interface TaskCapabilityDeps {
    *  with the plugins of its `--plugin-dir` folders. */
   listAgents(project: Project, pluginDirs: string[]): Promise<AgentDefinition[]>;
   /** One session start (taskSessionService.restartAndStart), so an open pane re-attaches.
-   *  `fresh`: a new conversation; `prompt`: the new job's first message;
-   *  `remoteControl`: whether it starts with it on, from here. */
+   *  `fresh`: a new conversation; `prompt`: the new job's first message. */
   restartSession(
     id: string,
-    opts?: { fresh?: boolean; prompt?: string; remoteControl?: boolean },
+    opts?: { fresh?: boolean; prompt?: string },
   ): Promise<{ jobId: string } | { needsTrust: string }>;
+  /** Restart the session a task has by its turn, for a change to how it launches, and store
+   *  `remoteControl` with it (taskSessionService.relaunch); null when it has none. */
+  relaunchSession(
+    id: string,
+    change: { remoteControl?: boolean },
+  ): Promise<{ jobId: string } | { needsTrust: string } | null>;
   startSession(id: string): Promise<{ jobId: string } | { needsTrust: string }>;
   /** `claude logs` of the job of a task that has one: the raw repaint stream. */
   readLogs(task: StoredTask): Promise<string>;
@@ -317,7 +321,7 @@ const launchInputs = {
     .boolean()
     .optional()
     .describe(
-      "Start the task's sessions with Claude Code's Remote Control on, so the person can follow and steer it from claude.ai or their phone. It connects a few seconds after the start, or not at all where Claude Code refuses it (an API key sign-in, an organization's policy): `dashctl tasks get` says which",
+      "Start the task's sessions with Claude Code's Remote Control on, so the person can follow and steer it from claude.ai or their phone. It connects a few seconds after the start, or not at all where Claude Code refuses it (an API key sign-in, an organization's policy): `dashctl tasks get` says which, or that Dash can't tell",
     ),
 };
 
@@ -521,6 +525,15 @@ async function prRefOf(
   return { ...pr, number: readNumber(pr.number) };
 }
 
+/** What a `tasks configure` whose restart failed left behind. */
+function keptText({ saves, isDropped }: { saves: boolean; isDropped: boolean }): string {
+  if (!isDropped) return "What you gave is kept for the session's next start.";
+  const remoteControl = 'Remote Control stays as it was: give it again.';
+  return saves
+    ? `The rest of what you gave is kept for the session's next start. ${remoteControl}`
+    : remoteControl;
+}
+
 const reasonOf = (err: unknown) => (err instanceof Error ? err.message : String(err));
 
 /** Output is replayed into a terminal this size (`claude logs` repaints a full screen). */
@@ -661,7 +674,7 @@ export function registerTaskCapabilities(registry: Registry, deps: TaskCapabilit
     defineCapability({
       name: 'tasks.get',
       summary:
-        "Get one task: its name, branch, worktree path, state, what it waits for, its messageAddress (see `dashctl tasks wake`), the PRs linked to it beyond its branch's own (linkedPrs: provider and number), remoteControl (wanted: what was asked, null for the person's own Claude Code default; state: on, connecting, or off, which with wanted true and a session running means that Claude Code refused or lost it; url: its claude.ai link while on), and what its running session holds and has started (memoryBytes, null without a reading, and processes, as in `dashctl system get`).",
+        "Get one task: its name, branch, worktree path, state, what it waits for, its messageAddress (see `dashctl tasks wake`), the PRs linked to it beyond its branch's own (linkedPrs: provider and number), remoteControl (wanted: what was asked, null for the person's own Claude Code default; state: on; connecting; off, which with wanted true and a session running means that Claude Code refused or lost it; or unknown, when Dash can't read whether it is on, so it may be; url: its claude.ai link while on), and what its running session holds and has started (memoryBytes, null without a reading, and processes, as in `dashctl system get`).",
       input: taskIdInput,
       callers: ['orchestrator', 'task'],
       cli: { args: ['taskId'] },
@@ -1559,13 +1572,20 @@ export function registerTaskCapabilities(registry: Registry, deps: TaskCapabilit
             protected: input.protected,
           });
         }
-        let started: Awaited<ReturnType<typeof deps.restartSession>> | null = null;
-        if (task.jobId === null) {
-          if (remoteControl !== undefined) deps.wantRemoteControl(task.id, remoteControl);
-        } else if (relaunch || remoteControl !== undefined) {
-          // Like Task settings: a session (live or parked) holds the old flags.
-          started = await deps.restartSession(task.id, { remoteControl });
-        }
+        const started =
+          relaunch || remoteControl !== undefined
+            ? // Like Task settings: a session (live or parked) holds the old flags.
+              await deps.relaunchSession(task.id, { remoteControl }).catch((err: unknown) => {
+                const isDropped =
+                  remoteControl !== undefined &&
+                  deps.getRemoteControl(task.id).wanted !== remoteControl;
+                throw new IpcError(
+                  `${reasonOf(err)}\n${keptText({ saves, isDropped })}`,
+                  err instanceof IpcError ? err.code : 'UNKNOWN',
+                  { cause: err },
+                );
+              })
+            : null;
         return {
           task: view(taskOrThrow(task.id)),
           restarted: !!started && 'jobId' in started,

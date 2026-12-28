@@ -228,7 +228,6 @@ export function taskDeps(): TaskCapabilityDeps {
     getStatusLine: () => contextUsageService.getAllStatusLine(),
     getUntrustedRoot: (taskId) => taskSessionService.untrustedRoot(taskId),
     getRemoteControl: (taskId) => remoteControlService.statusOf(taskId),
-    wantRemoteControl: (taskId, wanted) => remoteControlService.want(taskId, wanted),
     getLiveSessions: liveSessions,
     messageAddress,
     createMirror: (cols, rows) => new TerminalMirror(cols, rows),
@@ -255,6 +254,7 @@ export function taskDeps(): TaskCapabilityDeps {
     listAgents: (project, pluginDirs) =>
       listAgents(homeOfProject(project.id), project.path, pluginDirs),
     restartSession: (taskId, opts) => taskSessionService.restartAndStart(taskId, opts),
+    relaunchSession: (taskId, change) => taskSessionService.relaunch(taskId, change),
     startSession: (id) => taskSessionService.start(id),
     readLogs: (task) => supervisorService.logs(jobOf(task)!),
     openTask: (task) => {

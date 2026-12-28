@@ -2,7 +2,7 @@ import type { TaskRemoteControl } from '@main/db';
 import type { RemoteControlEvent } from '@main/claudeContract/remoteControlLog';
 
 /** How long a job has to connect after it starts: it takes a few seconds, more under load. */
-const CONNECT_MS = 60_000;
+export const CONNECT_MS = 60_000;
 /** The state file and the transcript are written one after the other: how long to wait for the second. */
 const EXPLAIN_MS = 5_000;
 
@@ -13,7 +13,7 @@ export interface RemoteControlFacts {
   url: string | null;
   /** What the process that runs now last said in its transcript. */
   event: RemoteControlEvent | null;
-  /** Dash saw this process linked. */
+  /** This process was linked: Dash saw it, or its transcript says so. */
   wasLinked: boolean;
   /** The person's Claude Code turns it on for every session. */
   byDefault: boolean;
@@ -23,10 +23,11 @@ export interface RemoteControlFacts {
   unexplainedMs: number;
 }
 
-/** What the person is told: a reason, no link after a start, no reason, or on again unasked. */
+/** What the person is told: a link that went, a process that never got one (and why, if it
+ *  said), a link that went with no reason, or on again unasked. */
 export type RemoteControlNews =
   | { kind: 'lost'; reason: string }
-  | { kind: 'missed' }
+  | { kind: 'missed'; reason?: string }
   | { kind: 'gone' }
   | { kind: 'returned' };
 
@@ -63,7 +64,8 @@ export function judgeRemoteControl(facts: RemoteControlFacts): RemoteControlVerd
   if (choice !== 'on' && choice !== 'lost') return { link: null };
   if (event?.kind === 'lost') {
     if (choice === 'lost') return { link: null };
-    return { link: null, choice: 'lost', news: { kind: 'lost', reason: event.reason } };
+    const kind = facts.wasLinked ? 'lost' : 'missed';
+    return { link: null, choice: 'lost', news: { kind, reason: event.reason } };
   }
   if (facts.wasLinked || event?.kind === 'connected') {
     return unexplained(facts, null) ?? { link: null, choice: 'off', news: { kind: 'gone' } };

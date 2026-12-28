@@ -279,8 +279,7 @@ async function later(ms: number) {
   vi.setSystemTime(Date.now() + ms);
   await dash.list();
 }
-const restart = (opts: { fresh?: boolean; remoteControl?: boolean } = {}) =>
-  dash.sessions.restartAndStart(taskId, opts);
+const restart = (opts: { fresh?: boolean } = {}) => dash.sessions.restartAndStart(taskId, opts);
 const settingOf = () =>
   JSON.parse(fs.readFileSync(job().settings, 'utf8')).remoteControlAtStartup as unknown;
 
@@ -819,6 +818,9 @@ it('a task that never had it restarts without, and leaves it to Claude Code’s 
 describe('remote control asked for over dashctl', () => {
   const status = () => dash.remoteControlService.statusOf(taskId);
   const connecting = { wanted: true, state: 'connecting', url: null };
+  const configure = (remoteControl: boolean) => dash.sessions.relaunch(taskId, { remoteControl });
+  const spoil = (state = '{"brid') =>
+    fs.writeFileSync(path.join(root, 'claude', 'jobs', job().id, 'state.json'), state);
 
   it('before the first start is on from the first session', async () => {
     dash.remoteControlService.want(taskId, true);
@@ -848,8 +850,8 @@ describe('remote control asked for over dashctl', () => {
   });
 
   it.each([
-    ['says why it refuses', 'fails', "Couldn't reconnect"],
-    ['refuses without a word', 'silent', "didn't connect in Fix login"],
+    ['says why it refuses', 'fails', "Couldn't reconnect to your Remote Control session."],
+    ['refuses without a word', 'silent', 'Its session started without a link.'],
   ] as const)('is told apart from being on where Claude Code %s', async (_, how, notice) => {
     claude.connects = how;
     dash.remoteControlService.want(taskId, true);
@@ -858,7 +860,18 @@ describe('remote control asked for over dashctl', () => {
     await later(60_000);
     expect(job().pid).toBeDefined();
     expect(status()).toEqual({ wanted: true, state: 'off', url: null });
-    expect(notices()).toEqual([expect.stringContaining(notice)]);
+    expect(notices()).toEqual([
+      `Remote control didn't connect in Fix login. ${notice} Turn it on from the task's menu.`,
+    ]);
+  });
+
+  it('is told as gone off, to turn on again, once it was on, though it went before Dash looked', async () => {
+    dash.remoteControlService.want(taskId, true);
+    await dash.sessions.start(taskId);
+    claude.finishConnecting();
+    claude.turnOffByPolicy(job());
+    await dash.list();
+    expect(notices()).toEqual([expect.stringMatching(/went off in Fix login.*Turn it on again/)]);
   });
 
   it('is off, not connecting, after a start that was refused', async () => {
@@ -875,7 +888,7 @@ describe('remote control asked for over dashctl', () => {
     claude.connect(job());
     await dash.list();
     expect(status()).toEqual({ wanted: true, state: 'on', url: link() });
-    await restart({ remoteControl: false });
+    await configure(false);
     await later(60_000);
     expect(link()).toBeUndefined();
     expect(status()).toEqual({ wanted: false, state: 'off', url: null });
@@ -889,9 +902,127 @@ describe('remote control asked for over dashctl', () => {
     claude.disconnect(job());
     await dash.list();
     expect(status()).toEqual({ wanted: false, state: 'off', url: null });
-    await restart({ remoteControl: true });
+    await configure(true);
     await later(60_000);
     expect(link()).toBeDefined();
     expect(status()).toEqual({ wanted: true, state: 'on', url: link() });
+  });
+
+  it.each([true, false])(
+    'to be %s while its first session starts the other way goes for that session too',
+    async (on) => {
+      dash.remoteControlService.want(taskId, !on);
+      let asked: Promise<unknown> | undefined;
+      m.claude = async (args) => {
+        // The settings file is written by now, and the job on no row yet.
+        if (args[0] === '--bg') asked ??= configure(on);
+        return claude.cli(args);
+      };
+      await dash.sessions.start(taskId);
+      await asked;
+      await later(60_000);
+      expect(settingOf()).toBe(on);
+      expect(!!link()).toBe(on);
+      expect(status()).toEqual({ wanted: on, state: on ? 'on' : 'off', url: link() ?? null });
+      expect(notices()).toEqual([]);
+    },
+  );
+
+  it('is stored without starting a session where there is none', async () => {
+    expect(await configure(true)).toBeNull();
+    expect(claude.jobs.size).toBe(0);
+    expect(status()).toEqual({ wanted: true, state: 'off', url: null });
+  });
+
+  it('stays as it was when the session does not end in time for its restart', async () => {
+    await dash.sessions.start(taskId);
+    m.claude = (args) => (args[0] === 'stop' ? new Promise<string>(() => {}) : claude.cli(args));
+    const refused = expect(configure(true)).rejects.toThrow(/took longer/);
+    await vi.waitFor(() => expect(vi.getTimerCount()).toBeGreaterThan(0));
+    await vi.advanceTimersByTimeAsync(10 * 60_000);
+    await refused;
+    m.claude = claude.cli;
+    expect(status().wanted).toBeNull();
+  });
+
+  it('is not counted as brought back by the start after a first one that failed', async () => {
+    dash.remoteControlService.want(taskId, true);
+    m.claude = async () => {
+      throw new Error('no');
+    };
+    await expect(dash.sessions.start(taskId)).rejects.toThrow();
+    m.claude = claude.cli;
+    await dash.sessions.start(taskId);
+    await dash.list();
+    expect(status().state).toBe('on');
+    expect(dash.restored()).toEqual([]);
+  });
+
+  describe('in a job whose state Dash cannot read', () => {
+    it.each([
+      ['is garbage', '{"brid'],
+      ['names a link of another form', '{"bridgeSessionId":"new-1"}'],
+    ])('is unknown a minute after the start when it %s, until it reads', async (_, state) => {
+      dash.remoteControlService.want(taskId, true);
+      await dash.sessions.start(taskId);
+      const readable = fs.readFileSync(
+        path.join(root, 'claude', 'jobs', job().id, 'state.json'),
+        'utf8',
+      );
+      spoil(state);
+      await dash.listEarly();
+      expect(status()).toEqual(connecting);
+      expect(dash.remoteControlService.isAwaited(taskId)).toBe(true);
+      vi.setSystemTime(Date.now() + 60_000);
+      await dash.listEarly();
+      expect(status()).toEqual({ wanted: true, state: 'unknown', url: null });
+      expect(dash.remoteControlService.isAwaited(taskId)).toBe(false);
+      expect(notices()).toEqual([]);
+      spoil(readable);
+      await dash.list();
+      expect(status()).toEqual({ wanted: true, state: 'on', url: link() });
+    });
+
+    it('is unknown too where it was never asked for, and off once the state reads', async () => {
+      await dash.sessions.start(taskId);
+      const never = { wanted: null, state: 'off', url: null };
+      expect(status()).toEqual(never);
+      spoil();
+      await later(60_000);
+      expect(status()).toEqual({ ...never, state: 'unknown' });
+      spoil('{}');
+      await dash.list();
+      expect(status()).toEqual(never);
+    });
+
+    it('keeps no link of the process before, and is unknown in time', async () => {
+      dash.remoteControlService.want(taskId, true);
+      await dash.sessions.start(taskId);
+      await dash.list();
+      expect(status().state).toBe('on');
+      await claude.cli(['respawn', job().id]);
+      const readable = JSON.stringify({ bridgeSessionId: claude.bridge(job().id) });
+      spoil();
+      await dash.listEarly();
+      expect(status()).toEqual(connecting);
+      vi.setSystemTime(Date.now() + 60_000);
+      await dash.listEarly();
+      expect(status()).toEqual({ wanted: true, state: 'unknown', url: null });
+      spoil(readable);
+    });
+
+    it('keeps the link of a process that has it for a minute, then is unknown', async () => {
+      dash.remoteControlService.want(taskId, true);
+      await dash.sessions.start(taskId);
+      await dash.list();
+      vi.setSystemTime(Date.now() + 600_000);
+      const before = status();
+      spoil();
+      await dash.listEarly();
+      expect(status()).toEqual(before);
+      vi.setSystemTime(Date.now() + 60_000);
+      await dash.listEarly();
+      expect(status()).toEqual({ wanted: true, state: 'unknown', url: null });
+    });
   });
 });
