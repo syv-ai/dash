@@ -1,4 +1,4 @@
-import { useRef, useState, type KeyboardEvent } from 'react';
+import { useRef, type KeyboardEvent } from 'react';
 import type { AskedQuestions } from '@shared/conversation/panel';
 import { aroundOptions, optionsOf } from '@shared/conversation/panelItems';
 import { cn } from '@renderer/lib';
@@ -14,6 +14,7 @@ import {
 import { TAKES_KEYS } from './dockFocus';
 import { FEW_OPTIONS } from './OneOption';
 import { OptionText } from './OptionText';
+import { usePanelDraft } from './panelDraftStore';
 import { LeaveButton, PanelFooter, type PanelProps } from './PanelFooter';
 import { PanelHead } from './PanelHead';
 import { PanelCaption, PanelText } from './PanelText';
@@ -25,6 +26,7 @@ import { PanelCaption, PanelText } from './PanelText';
  */
 export function QuestionAsked({
   taskId,
+  rev,
   panel,
   disabled,
   act,
@@ -36,11 +38,13 @@ export function QuestionAsked({
   const isAlone = questions.steps.length === 1;
   const options = optionsOf(panel);
   const { list, after } = aroundOptions(panel);
-  const [picked, setPicked] = useState(() =>
+  // The next question may come in the same panel.
+  const draftOf = (field: string) => `${field} ${questions.question}`;
+  const [picked, setPicked] = usePanelDraft({ taskId, rev }, draftOf('picked'), () =>
     options.filter(({ selected }) => selected).map(({ key }) => key),
   );
   const { ownKey } = questions;
-  const [own, setOwn] = useState('');
+  const [own, setOwn] = usePanelDraft({ taskId, rev }, draftOf('own'), () => '');
   const field = useRef<HTMLTextAreaElement>(null);
   const lacksWords = (keys: string[]) => ownKey !== null && keys.includes(ownKey) && !own.trim();
   const choose = (key: string) => {

@@ -1,15 +1,17 @@
-import { useState } from 'react';
 import { Button, Textarea } from '@renderer/ui/primitives';
 import { TAKES_KEYS } from './dockFocus';
+import { usePanelDraft } from './panelDraftStore';
 import { PanelFooter, type PanelProps } from './PanelFooter';
 
 /** A panel answered in the person's own words, from what stands there already. */
 export function TextAnswer({
+  taskId,
+  rev,
   disabled,
   act,
   initial,
-}: Pick<PanelProps, 'disabled' | 'act'> & { initial: string }) {
-  const [text, setText] = useState(initial);
+}: Pick<PanelProps, 'taskId' | 'rev' | 'disabled' | 'act'> & { initial: string }) {
+  const [text, setText] = usePanelDraft({ taskId, rev }, 'answer', () => initial);
   const submit = () => {
     if (!disabled && text.trim()) act({ do: 'enter', text });
   };

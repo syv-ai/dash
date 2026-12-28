@@ -20,6 +20,7 @@ import { withTurns } from './chatTurns';
 import { TAKES_KEYS } from './dockFocus';
 import { actOn } from './dockStore';
 import { LinkedText } from './LinkedText';
+import { usePanelDraft } from './panelDraftStore';
 
 /**
  * The chat `/btw` opens beside the conversation, in the message box's place: a
@@ -43,7 +44,9 @@ export function SideChat({
     setShown(chat.turns);
     setTurns(withTurns(turns, chat.turns));
   }
-  const [text, setText] = useState(panel.input.kind === 'text' ? panel.input.value : '');
+  const [text, setText] = usePanelDraft({ taskId, rev }, 'question', () =>
+    panel.input.kind === 'text' ? panel.input.value : '',
+  );
   // It is read from its end, which a new turn goes on from.
   const said = useOnResize<HTMLDivElement>((_size, { parentElement: scroller }) => {
     if (scroller) scroller.scrollTop = scroller.scrollHeight;

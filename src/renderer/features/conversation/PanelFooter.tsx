@@ -6,6 +6,8 @@ import { Button } from '@renderer/ui/primitives';
 /** What the views of a panel's answers take. */
 export interface PanelProps {
   taskId: string;
+  /** The panel's, as its dock counts them. */
+  rev: number;
   panel: Panel;
   /** An answer is on its way, or it would come too soon after the panel did. */
   disabled: boolean;

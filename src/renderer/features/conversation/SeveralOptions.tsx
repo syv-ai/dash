@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useRef } from 'react';
 import { aroundOptions, optionsOf } from '@shared/conversation/panelItems';
 import { CheckboxField } from '@renderer/ui/components';
 import { Button } from '@renderer/ui/primitives';
@@ -6,15 +6,16 @@ import { focusTab, TAKES_KEYS } from './dockFocus';
 import { KeyArea } from './KeyArea';
 import { FEW_OPTIONS } from './OneOption';
 import { OptionText } from './OptionText';
+import { usePanelDraft } from './panelDraftStore';
 import { LeaveButton, PanelFooter, type PanelProps } from './PanelFooter';
 import { PanelCaption } from './PanelText';
 
 /** A panel answered with any of its options, sent together. */
-export function SeveralOptions({ panel, disabled, act, outcome }: PanelProps) {
+export function SeveralOptions({ taskId, rev, panel, disabled, act, outcome }: PanelProps) {
   const options = optionsOf(panel);
   const { list, after } = aroundOptions(panel);
   const area = useRef<HTMLDivElement>(null);
-  const [picked, setPicked] = useState(() =>
+  const [picked, setPicked] = usePanelDraft({ taskId, rev }, 'picked', () =>
     options.filter(({ selected }) => selected).map(({ key }) => key),
   );
   const toggle = (key: string) => {

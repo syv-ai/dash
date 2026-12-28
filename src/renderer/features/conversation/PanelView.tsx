@@ -88,7 +88,7 @@ export function PanelView({
   };
   const disabled = acting || nextTab !== null || !settled;
   const press = (chord: string) => act({ do: 'press', chord });
-  const props = { taskId, panel, act, send, run, outcome, disabled };
+  const props = { taskId, rev, panel, act, send, run, outcome, disabled };
   return (
     <section
       ref={section}

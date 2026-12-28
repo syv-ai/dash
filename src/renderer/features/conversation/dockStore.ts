@@ -7,6 +7,7 @@ import type { Dock, PanelAction, SessionVersion } from '@shared/conversation/doc
 import type { OptionItem } from '@shared/conversation/panelItems';
 import { confirm, openLink, request, toast } from '@renderer/platform';
 import { takeGivenBack } from './draftStore';
+import { followPanel } from './panelDraftStore';
 import { tell } from './tell';
 
 interface TaskDock {
@@ -36,6 +37,8 @@ export const noteSetting = (taskId: string, label: string): void =>
 
 /** Main's word on a dock. A message an interrupt gave back goes on in Dash's own box. */
 export function takeDock(taskId: string, dock: Dock): void {
+  // First too: the panel's view reads it as it mounts.
+  followPanel(taskId, dock);
   if (dock.kind !== 'compose') return change(taskId, { dock });
   // Before the dock that tells of it: whoever sees that finds the message in Dash's box already.
   takeGivenBack(taskId, { text: dock.draft, pasted: dock.pasted });

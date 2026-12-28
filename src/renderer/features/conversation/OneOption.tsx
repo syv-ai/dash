@@ -18,6 +18,7 @@ import { HintButtons } from './HintButtons';
 import { KeyArea } from './KeyArea';
 import { OptionText } from './OptionText';
 import { hintsBesideTabs } from './panelBody';
+import { usePanelDraft } from './panelDraftStore';
 import { goesBack, LeaveButton, PanelFooter, type PanelProps } from './PanelFooter';
 import { PanelCaption } from './PanelText';
 
@@ -40,8 +41,8 @@ const hasControl = ({ chord, does }: Hint) =>
   ['esc', 'enter', '↑', '↓'].includes(chord) || does === 'note' || does === 'search';
 
 /** A panel answered with one of its options: a list to go through with the arrows, and to search where Claude Code can. */
-export function OneOption({ taskId, panel, disabled, act, run, send, outcome }: PanelProps) {
-  const [note, setNote] = useState('');
+export function OneOption({ taskId, rev, panel, disabled, act, run, send, outcome }: PanelProps) {
+  const [note, setNote] = usePanelDraft({ taskId, rev }, 'note', () => '');
   /** The option the keyboard was on last, which a letter key is for. */
   const [at, setAt] = useState<string>();
   const area = useRef<HTMLDivElement>(null);

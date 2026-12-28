@@ -10,6 +10,7 @@ const actOn = vi.hoisted(() =>
 vi.mock('../dockStore', () => ({ actOn }));
 
 const { SideChat } = await import('../SideChat');
+const { followPanel } = await import('../panelDraftStore');
 
 const HINTS: Panel['hints'] = [
   { chord: 'ctrl+x f', action: 'fork', does: 'fork' },
@@ -34,7 +35,13 @@ const ask = async (text: string) => {
 };
 const asked = { do: 'enter', text: 'which is longest?' };
 
-beforeEach(() => void actOn.mockClear());
+beforeEach(() => {
+  actOn.mockClear();
+  followPanel('t1', {
+    ...{ kind: 'compose', busy: false, queued: false, mode: null, promptComing: false },
+    ...{ draft: '', pasted: [] },
+  });
+});
 
 it('asks with Enter, its field free for the next, and keeps what was said before', async () => {
   const { rerender } = render(view({ question: 'name a river', answer: 'The Nile.' }));

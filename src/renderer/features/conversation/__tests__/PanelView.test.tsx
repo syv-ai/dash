@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { AnswerOutcome } from '@shared/conversation/dock';
+import type { AnswerOutcome, Dock } from '@shared/conversation/dock';
 import type { AskedLeave, Panel, PanelItem } from '@shared/conversation/panel';
 import { ClipboardWriteProvider } from '@renderer/ui/blocks';
 
@@ -19,10 +19,15 @@ vi.mock('../dockStore', async (actual) => ({
 
 const { PanelView } = await import('../PanelView');
 const { conversation } = await import('../store');
+const { followPanel } = await import('../panelDraftStore');
 const { focusDock } = await import('../dockFocus');
 const { useRuntime } = await import('@renderer/state/runtime');
 const { useUi } = await import('@renderer/state/ui');
 
+const NO_PANEL: Dock = {
+  ...{ kind: 'compose', busy: false, queued: false, mode: null, promptComing: false },
+  ...{ draft: '', pasted: [] },
+};
 const option = (key: string, label: string): PanelItem => ({
   kind: 'option',
   key,
@@ -85,6 +90,7 @@ const press = (name: RegExp) => act(async () => void fireEvent.click(button(name
 beforeEach(() => {
   vi.useFakeTimers();
   conversation.set('t1', null);
+  followPanel('t1', NO_PANEL);
   actOn.mockClear();
   openCopied.mockClear();
 });
