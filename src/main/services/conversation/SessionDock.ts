@@ -16,6 +16,7 @@ import {
   cycleMode,
   InputRefused,
   interruptTurn,
+  leaveBoxEmpty,
   sendMessage,
   showTab,
   takeBackQueued,
@@ -86,6 +87,8 @@ export class SessionDock {
   private readonly counts = new TabCounts();
   /** Attached again for a prompt its editor left half drawn; once, or one that stays so would loop. */
   private hasRedrawn = false;
+  /** What could not be taken out of Claude Code's box: tried again only once it holds something else. */
+  private stuck = '';
 
   constructor(
     private readonly session: DockSession,
@@ -300,6 +303,25 @@ export class SessionDock {
     if (!isHalfDrawn) this.hasRedrawn = false;
     this.show(this.counts.addTo(this.dockOf(frame)));
     this.countTabs();
+    this.emptyBox();
+  }
+
+  /**
+   * Empties Claude Code's box of what it gave back, which is in Dash's own by now.
+   * Text there hides the prompts to come, and that the turn can be interrupted.
+   */
+  private emptyBox(): void {
+    const givenBack = () => (this.dock.kind === 'compose' ? this.dock.draft : '');
+    if (!givenBack()) this.stuck = '';
+    if (givenBack() === this.stuck) return;
+    this.input(async (terminal) => {
+      const frame = await terminal.read();
+      if (frame.kind !== 'compose') return;
+      // Shown as it is by now, since it is gone after.
+      this.show(this.dockOf(frame));
+      this.stuck = givenBack();
+      if (this.stuck) await leaveBoxEmpty(terminal);
+    }).catch((err: unknown) => caught('conversation.emptyBox', err));
   }
 
   /**
@@ -341,8 +363,11 @@ export class SessionDock {
     const { answered } = this;
     this.answered = null;
     if (frame.kind === 'compose') {
-      const { busy, queued, mode, promptComing } = frame;
-      const draft = `${frame.shell && frame.draft ? '!' : ''}${frame.draft}`;
+      const { busy, queued, mode, promptComing, promptBehind } = frame;
+      // Whoever wrote what hides a prompt: it has to go, and is not to be lost.
+      if (promptBehind) this.sent.expectBack();
+      const text = frame.draft || (promptBehind ? frame.ahead : '');
+      const draft = `${frame.shell && text ? '!' : ''}${text}`;
       const given = this.sent.givenBack(draft);
       return {
         kind: 'compose',

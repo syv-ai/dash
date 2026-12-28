@@ -100,6 +100,8 @@ export const EFFORT = /^effort: /;
 export const BUSY = /\besc to interrupt\b/;
 export const QUEUED = /^Queued +· /;
 export const PROMPT_COMING = /^Waiting for permission…$/;
+/** Stands where a prompt says how to answer it while the message box has text, which takes the keys. */
+export const BEHIND_TEXT = /^Send or clear your message to answer\b/;
 
 /** Stands in the place of that line where a list is empty. */
 export const NOTHING_TO_SELECT = /^Nothing to select\. /;

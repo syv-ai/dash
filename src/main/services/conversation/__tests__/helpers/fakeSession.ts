@@ -3,6 +3,7 @@ import type { Panel } from '@shared/conversation/panel';
 import { InputRefused, type SessionTerminal } from '../../sessionInput';
 
 export const NAME = 'a task';
+const ASKED = ['Permission Required: Bash command', '1. Yes', '2. No'];
 
 /** A stand-in for Claude Code that draws its screens as it does, and takes keys where its focus is. */
 export class FakeSession implements SessionTerminal {
@@ -84,18 +85,27 @@ export class FakeSession implements SessionTerminal {
     if (this.list !== null) return { lines, cursor: { x: 0, y: this.list + 3 } };
     const last = lines.length - 1;
     const x = lines[last]!.length;
-    if (!this.prompt && this.suggests) lines[last] = `${lines[last]!.padEnd(3)}${this.suggests}`;
+    if (!this.takesAnswer() && this.suggests)
+      lines[last] = `${lines[last]!.padEnd(3)}${this.suggests}`;
     return { lines, cursor: { x, y: last } };
+  }
+
+  /** Whether the open prompt has the keyboard: text in the message box keeps it. */
+  private takesAnswer(): boolean {
+    return this.prompt !== null && !this.draft;
   }
 
   private lines(): string[] {
     if (this.list !== null) return this.listed();
     const { prompt } = this;
-    if (!prompt) {
-      const mode = `manual mode on${this.busy ? '  ·  esc to interrupt' : ''}`;
+    if (!prompt || !this.takesAnswer()) {
+      const canInterrupt = this.busy && !this.draft;
+      const mode = `manual mode on${canInterrupt ? '  ·  esc to interrupt' : ''}`;
       const [first = '', ...rest] = this.draft.split('\n');
       const queued = this.queued.length ? ['Queued  ·  ctrl+x ctrl+s to send now'] : [];
-      return ['claude: hi', ...queued, mode, ` ${NAME}`, first ? `$\u00a0 ${first}` : '$', ...rest];
+      const behind = prompt ? [...ASKED, 'Send or clear your message to answer'] : [];
+      const above = ['claude: hi', ...behind, ...queued, mode, ` ${NAME}`];
+      return [...above, first ? `$\u00a0 ${first}` : '$', ...rest];
     }
     const answer =
       prompt.note === null
@@ -108,14 +118,7 @@ export class FakeSession implements SessionTerminal {
             `Text: ${prompt.note}`,
             'esc to go back',
           ];
-    return [
-      'claude: hi',
-      'Permission Required: Bash command',
-      '1. Yes',
-      '2. No',
-      ...answer,
-      ` ${NAME}`,
-    ];
+    return ['claude: hi', ...ASKED, ...answer, ` ${NAME}`];
   }
 
   frame() {
@@ -136,7 +139,7 @@ export class FakeSession implements SessionTerminal {
   write(keys: string) {
     this.before[++this.writes]?.();
     if (this.deaf) return;
-    const { prompt } = this;
+    const prompt = this.takesAnswer() ? this.prompt : null;
     if (this.setting) this.takeInSetting(keys);
     else if (this.list !== null) {
       if (keys === '\x1b') this.list = null;

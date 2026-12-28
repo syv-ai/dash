@@ -193,7 +193,7 @@ function readCompose({ above, drafted, shell }: Box, cursor: Screen['cursor']): 
   // In shell mode the box has no mark: the effort line under its heading is a note.
   const note = shell ? box.slice(0, 1).filter(({ text }) => g.EFFORT.test(text)) : [];
   const { draft, ahead } = splitAtCursor(box.slice(note.length), cursor, shell);
-  const known = [g.MODE, g.QUEUED, g.PROMPT_COMING, g.SHELL_MODE];
+  const known = [g.MODE, g.QUEUED, g.PROMPT_COMING, g.BEHIND_TEXT, g.SHELL_MODE];
   return {
     kind: 'compose',
     draft,
@@ -207,6 +207,7 @@ function readCompose({ above, drafted, shell }: Box, cursor: Screen['cursor']): 
     busy: above.some((text) => g.BUSY.test(text)),
     queued: above.some((text) => g.QUEUED.test(text)),
     promptComing: above.some((text) => g.PROMPT_COMING.test(text)),
+    promptBehind: above.some((text) => g.BEHIND_TEXT.test(text)),
     notes: [
       ...above.filter((text) => !matches(known, text)),
       ...[...note, ...announced].map(({ text }) => text),

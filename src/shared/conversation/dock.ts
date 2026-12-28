@@ -18,7 +18,7 @@ export type Dock =
       mode: string | null;
       /** A permission prompt is on its way and can't be answered yet. */
       promptComing: boolean;
-      /** What stands in Claude Code's own message box: what an interrupt gave back, or was taken back from the queue. */
+      /** What Claude Code gave back in its own message box (after an interrupt, from the queue), until Dash has emptied that. */
       draft: string;
       /** The stretches of it that were pasted. */
       pasted: readonly Stretch[];

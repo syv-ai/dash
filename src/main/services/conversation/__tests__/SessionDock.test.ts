@@ -75,6 +75,11 @@ async function done(input: Promise<void>): Promise<unknown> {
 }
 
 const kinds = () => docks.map(({ kind }) => kind);
+/** Each message given back, as it was shown before its box was emptied. */
+const givenBack = () =>
+  docks.flatMap((d) =>
+    d.kind === 'compose' && d.draft ? [{ text: d.draft, pasted: d.pasted }] : [],
+  );
 const openPanel = () => {
   if (dock.state.kind !== 'panel') throw new Error(`The dock shows ${dock.state.kind}`);
   return dock.state;
@@ -201,11 +206,13 @@ describe('what it shows', () => {
   });
 
   it("gives back a long paste's own words, which Claude Code shows as a placeholder", async () => {
-    expect(await done(dock.send(pastedMessage('line\n'.repeat(30))))).toBe('done');
+    const message = pastedMessage('line\n'.repeat(30));
+    expect(await done(dock.send(message))).toBe('done');
     await draws(() => (session.draft = '[Pasted text #1 +30 lines]'));
-    expect(dock.state).toMatchObject({ draft: '' }); // Nothing was interrupted: not the person's.
+    expect(givenBack()).toEqual([]); // Nothing was interrupted: not the person's.
+    expect(session.draft).not.toBe('');
     expect(await done(dock.interrupt())).toBe('done');
-    expect(dock.state).toMatchObject({ kind: 'compose', draft: 'line\n'.repeat(30) });
+    expect(givenBack()).toEqual([message]);
   });
 
   it('gives back a message as it was sent, not as the box wraps it', async () => {
@@ -213,7 +220,7 @@ describe('what it shows', () => {
     expect(await done(dock.send(typedMessage(message)))).toBe('done');
     expect(await done(dock.interrupt())).toBe('done');
     await draws(() => (session.draft = message.replace('word word ', 'word\nword ')));
-    expect(dock.state).toMatchObject({ draft: message });
+    expect(givenBack()).toEqual([typedMessage(message)]);
   });
 
   it('gives back a queued message and a long paste, each in its own words', async () => {
@@ -222,10 +229,9 @@ describe('what it shows', () => {
     expect(await done(dock.send(typedMessage('and a short one')))).toBe('done');
     expect(await done(dock.interrupt())).toBe('done');
     await draws(() => (session.draft = '[Pasted text #1 +30 lines]\nand a short one'));
-    expect(dock.state).toMatchObject({
-      draft: `${paste}\nand a short one`,
-      pasted: [{ start: 0, end: paste.length }],
-    });
+    expect(givenBack()).toEqual([
+      { text: `${paste}\nand a short one`, pasted: [{ start: 0, end: paste.length }] },
+    ]);
   });
 
   it('says the box is empty once what was given back was sent', async () => {
@@ -243,11 +249,50 @@ describe('what it shows', () => {
     await queue('one', 'two');
     expect(dock.state).toMatchObject({ queued: true, draft: '' });
     expect(await done(dock.takeBack())).toBe('done');
-    expect(dock.state).toMatchObject({ queued: false, draft: 'one\ntwo', pasted: [] });
+    expect(givenBack()).toEqual([typedMessage('one\ntwo')]);
     await queue('three');
     session.queued = [];
     expect(await done(dock.takeBack())).toBe('done');
     expect(dock.state).toMatchObject({ queued: false, draft: '' });
+    expect(givenBack()).toHaveLength(1);
+  });
+
+  it('leaves nothing it gave back in the box, so the turn can still be interrupted', async () => {
+    session.busy = true;
+    await draws(() => (session.queued = ['one']));
+    expect(await done(dock.takeBack())).toBe('done');
+    expect(session.draft).toBe('');
+    expect(dock.state).toMatchObject({ kind: 'compose', busy: true, draft: '' });
+    expect(await done(dock.interrupt())).toBe('done');
+    expect(session.busy).toBe(false);
+  });
+
+  it('shows a prompt that waits behind text in the box, and keeps the text', async () => {
+    await draws(() => {
+      session.draft = 'left in the terminal\nand more';
+      session.open();
+    });
+    expect(openPanel().panel.title).toBe('Permission Required: Bash command');
+    expect(givenBack().map(({ text }) => text)).toEqual(['left in the terminal\nand more']);
+    expect(session.sent).toEqual([]);
+  });
+
+  it('gives up on a box that will not empty, until it holds something else', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    await done(dock.interrupt());
+    session.deaf = true;
+    const write = vi.spyOn(session, 'write');
+    await draws(() => (session.draft = 'fix it'));
+    await vi.advanceTimersByTimeAsync(60_000);
+    const tried = write.mock.calls.length;
+    await draws();
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(write).toHaveBeenCalledTimes(tried);
+    session.deaf = false;
+    await draws(() => (session.draft = 'fix that'));
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(session.draft).toBe('');
   });
 
   it('names a prompt anew that reads as the one just answered', async () => {

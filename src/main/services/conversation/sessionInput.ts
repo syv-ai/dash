@@ -134,6 +134,15 @@ async function clearBox(terminal: SessionTerminal): Promise<void> {
   throw new InputRefused('NOT_TAKEN');
 }
 
+/** Takes what is left in the message box out of it. A prompt that waited behind the text opens as it goes. */
+export async function leaveBoxEmpty(terminal: SessionTerminal): Promise<void> {
+  try {
+    await clearBox(terminal);
+  } catch (err) {
+    if (!(err instanceof InputRefused && err.reason === 'PROMPT_OPEN')) throw err;
+  }
+}
+
 /** A text without what a screen's wrapping changes in it. */
 const inked = (text: string) => text.replace(/\s+/g, '');
 

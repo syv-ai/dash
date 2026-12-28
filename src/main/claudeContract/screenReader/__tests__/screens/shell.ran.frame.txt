@@ -7,5 +7,6 @@
   "busy": false,
   "queued": false,
   "promptComing": false,
+  "promptBehind": false,
   "notes": []
 }

@@ -31,6 +31,8 @@ export interface Compose {
   queued: boolean;
   /** A permission prompt is on its way and can't be answered yet. */
   promptComing: boolean;
+  /** A prompt is open that takes no answer before the box is empty. */
+  promptBehind: boolean;
   /** Every other line since the transcript's last one: tips, suggestions, a mod's pane. */
   notes: string[];
 }
