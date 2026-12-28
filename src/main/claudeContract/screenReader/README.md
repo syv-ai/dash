@@ -4,7 +4,7 @@ The conversation view reads what Claude Code draws in screen-reader mode, what i
 
 You are here because of one of three things:
 
-- **The issue "Claude Code's screens changed"**, which the daily workflow (`.github/workflows/claude-screens.yml`) opens when a new version records differently. It lists what changed, worst first.
+- **The issue "Claude Code's screens changed"**, which the daily workflow (`.github/workflows/claude-screens.yml`) opens when a new version records differently, twice in a row. It lists what changed, worst first. What differed only once is named in the run's log, with its first difference.
 - **A report a person sent** with **Report this screen**, which holds the screen's text.
 - **A drift report** in telemetry. It names a source, a kind and a version, never any text.
 

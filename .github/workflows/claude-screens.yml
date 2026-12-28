@@ -67,24 +67,42 @@ jobs:
       - name: Record the checked version
         if: steps.claude.outputs.record
         run: |
+          git config user.name runner
+          git config user.email runner@localhost
+          git config core.hooksPath /dev/null
           pnpm parity --claude "$RUNNER_TEMP/checked/node_modules/.bin/claude"
           pnpm parity:read
           git add "$SCREENS" src/main/claudeContract/screenReader/checkedVersion.ts
-          git -c user.name=runner -c user.email=runner@localhost -c core.hooksPath=/dev/null \
-            commit --allow-empty --quiet -m 'The checked version, as recorded here'
+          git commit --allow-empty --quiet -m 'The checked version, as recorded here'
 
-      # Both may fail on what changed; the report says how.
+      # Now and then Claude Code draws a prompt twice, in either recording. So
+      # what differs is recorded once more on both versions, and only what
+      # differs then too is reported; the log keeps the first difference.
+      # Recording and reading may fail on what changed; the report says how.
       - name: Record and read the screens
         id: record
         if: steps.claude.outputs.record
         run: |
           mkdir "$RUNNER_TEMP/report"
-          pnpm parity --claude "$RUNNER_TEMP/claude/node_modules/.bin/claude" 2>&1 \
-            | tee "$RUNNER_TEMP/report/record.log" || true
+          LOG="$RUNNER_TEMP/report/record.log"
+          NEW="$RUNNER_TEMP/claude/node_modules/.bin/claude"
+          pnpm parity --claude "$NEW" 2>&1 | tee "$LOG" || true
+          AGAIN=$(node scripts/parity/again.mjs --log "$LOG")
+          if [ -n "$AGAIN" ]; then
+            echo "::group::Differed at first: $AGAIN"
+            git --no-pager diff --unified=1 -- "$SCREENS"
+            echo "::endgroup::"
+            git restore "$SCREENS"
+            pnpm parity --only "$AGAIN" --claude "$RUNNER_TEMP/checked/node_modules/.bin/claude" || true
+            pnpm parity:read || true
+            git add "$SCREENS"
+            git commit --allow-empty --quiet -m 'The checked version, once more'
+            pnpm parity --only "$AGAIN" --claude "$NEW" 2>&1 | tee "$LOG" || true
+          fi
           pnpm parity:read --reporter=default --reporter=json \
             --outputFile.json="$RUNNER_TEMP/tests.json" || true
-          node scripts/parity/report.mjs --log "$RUNNER_TEMP/report/record.log" \
-            --tests "$RUNNER_TEMP/tests.json" --out "$RUNNER_TEMP/report"
+          node scripts/parity/report.mjs --log "$LOG" --tests "$RUNNER_TEMP/tests.json" \
+            --out "$RUNNER_TEMP/report" ${AGAIN:+--only "$AGAIN"}
           if [ -f "$RUNNER_TEMP/report/issue.md" ]; then
             cat "$RUNNER_TEMP/report/issue.md" >> "$GITHUB_STEP_SUMMARY"
             echo "differs=true" >> "$GITHUB_OUTPUT"
