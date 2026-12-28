@@ -1,4 +1,5 @@
-import { useMemo, useState } from 'react';
+import { memo, useMemo, useState } from 'react';
+import { shallow } from 'zustand/shallow';
 import type { ConversationEntry, ConversationRow } from '@shared/conversation/transcript';
 import { Marker, MarkerContent, MessageScrollerItem } from '@renderer/ui/primitives';
 import { ConversationRowView } from './ConversationRowView';
@@ -97,7 +98,21 @@ interface RowProps extends Pick<RowsProps, 'taskId' | 'cwd' | 'isLive' | 'isAwak
   isNew: boolean;
 }
 
-function Row({ id, row: recorded, block, day, isNew, taskId, cwd, isLive, isAwake }: RowProps) {
+/** Each recorded line has every row made anew from the same entries: one that says the same is not drawn again. */
+const isSameRow = ({ row: was, ...a }: RowProps, { row, ...b }: RowProps) =>
+  shallow(a, b) && shallow(was, row);
+
+const Row = memo(function Row({
+  id,
+  row: recorded,
+  block,
+  day,
+  isNew,
+  taskId,
+  cwd,
+  isLive,
+  isAwake,
+}: RowProps) {
   const written = useLive((s) => block && liveOf(s, taskId).blocks.find((b) => b.id === block.id));
   // The session's screen says that a turn runs a moment after the turn's first call is written, or
   // even recorded: until it has, that call's turn is yet to be seen, not over.
@@ -125,4 +140,4 @@ function Row({ id, row: recorded, block, day, isNew, taskId, cwd, isLive, isAwak
       />
     </MessageScrollerItem>
   );
-}
+}, isSameRow);
