@@ -11,7 +11,12 @@ export interface Screen {
 }
 
 /** What the end of the screen is: the message box, or a prompt or panel over it. */
-export type Frame = Compose | { kind: 'panel'; panel: Panel };
+export type Frame = Compose | PanelFrame;
+
+export interface PanelFrame {
+  kind: 'panel';
+  panel: Panel;
+}
 
 export interface Compose {
   kind: 'compose';

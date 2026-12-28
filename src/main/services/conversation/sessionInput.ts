@@ -11,20 +11,20 @@ import {
   UP,
   type Compose,
   type Frame,
+  type PanelFrame,
 } from '@main/claudeContract/screenReader';
-import type { AnswerOutcome } from '@shared/conversation/dock';
 import type { IpcErrorCode } from '@shared/ipcResponse';
 import { withoutControlChars } from '@shared/controlText';
 import { partsOf, type Message } from '@shared/message';
 import {
   chordBytes,
   isKeyed,
-  isSameList,
   isSearchedByTyping,
   searchedFor,
   type Panel,
 } from '@shared/conversation/panel';
 import { IpcError } from '@main/utils/errors';
+import { hasSameTabNames, isSameList, isSamePrompt } from './samePanel';
 
 /*
  * Typing into a session for the person. Claude Code takes keys wherever its
@@ -247,55 +247,8 @@ async function clearAnswer(terminal: SessionTerminal, panel: Panel): Promise<voi
   }
 }
 
-/** Whether two panels Dash can't read have the same lines, but for the ones their cursors are on. */
-const sameLines = (a: Panel, b: Panel): boolean =>
-  a.raw.length === b.raw.length &&
-  a.raw.every((line, i) => line === b.raw[i] || i === a.cursor || i === b.cursor);
-
-/**
- * Whether `now` is still the panel `panel` was, whatever was typed on it since:
- * a key meant for one prompt must not land on the next, which often has the same
- * title. A list's rows change with each key, so its title names it.
- */
-export function isSamePrompt(panel: Panel, now: Panel): boolean {
-  if (now.title !== panel.title || now.from !== panel.from) return false;
-  // What is said in a chat grows as it is answered.
-  if (panel.chat && now.chat) return true;
-  if (panel.fidelity === 'plain' || now.fidelity === 'plain') {
-    return panel.fidelity === now.fidelity && sameLines(panel, now);
-  }
-  if (isKeyed(panel)) return true;
-  return !isKeyed(now) && JSON.stringify(now.items) === JSON.stringify(panel.items);
-}
-
-/** An option's words without its value: "Theme: dark" is "Theme". */
-const nameOf = (label: string) => label.split(': ')[0];
-
-const optionsOf = ({ items }: Panel) =>
-  items.flatMap((item) => (item.kind === 'option' ? [item] : []));
-
-/** Whether `now` is a command's `panel`, left open by what was done in it: the same options, whichever is chosen or set by now. */
-export function isStillOpen(panel: Panel, now: Panel): boolean {
-  if (panel.isPrompt || now.isPrompt || now.title !== panel.title || now.from !== panel.from) {
-    return false;
-  }
-  if (isKeyed(panel) !== isKeyed(now)) return false;
-  if (isKeyed(panel) || panel.chat) return isSamePrompt(panel, now);
-  const named = (from: Panel) => optionsOf(from).map(({ key, label }) => [key, nameOf(label)]);
-  return optionsOf(now).length > 0 && JSON.stringify(named(now)) === JSON.stringify(named(panel));
-}
-
-/** What picking `keys` on `panel` came to, where `now` is it left open; null when the panel says so itself. */
-export function outcomeOf(panel: Panel, keys: readonly string[], now: Panel): AnswerOutcome | null {
-  if (panel.chat) return null;
-  if (JSON.stringify(optionsOf(now)) !== JSON.stringify(optionsOf(panel))) return 'changed';
-  if (JSON.stringify(now.items) !== JSON.stringify(panel.items)) return null;
-  const picked = optionsOf(panel).filter(({ key }) => keys.includes(key));
-  return picked.length > 0 && picked.every(({ selected }) => selected) ? 'already' : 'nothing';
-}
-
 /** Whether a frame is still the panel the person answered. */
-const isSamePanel = (panel: Panel, frame: Frame): frame is Frame & { kind: 'panel' } =>
+const isSamePanel = (panel: Panel, frame: Frame): frame is PanelFrame =>
   frame.kind === 'panel' && isSamePrompt(panel, frame.panel);
 
 /** What stands on the panel's own answer line, for a panel that has one; a text line isn't that. */
@@ -329,7 +282,7 @@ export async function answerPrompt(
   // The same question, now with a line for the words.
   const asked = await shown(
     terminal,
-    (frame): frame is Frame & { kind: 'panel' } =>
+    (frame): frame is PanelFrame =>
       frame.kind === 'panel' &&
       frame.panel.title === panel.title &&
       frame.panel.input.kind === 'text',
@@ -355,8 +308,7 @@ async function typeKeys(terminal: SessionTerminal, panel: Panel, keys: string[])
     terminal.write(key);
     picked = await shown(
       terminal,
-      (frame): frame is Frame & { kind: 'panel' } =>
-        isSamePanel(panel, frame) && typedOn(frame.panel) === wanted,
+      (frame): frame is PanelFrame => isSamePanel(panel, frame) && typedOn(frame.panel) === wanted,
     );
     if (!picked) break;
   }
@@ -377,7 +329,7 @@ export async function pressOnOption(
 /** Goes from a panel's tabs to its options, where a number is taken. */
 async function leaveTabs(terminal: SessionTerminal, panel: Panel): Promise<void> {
   for (const key of chordBytes('↓') ?? []) terminal.write(key);
-  const isOnOptions = (frame: Frame): frame is Frame & { kind: 'panel' } =>
+  const isOnOptions = (frame: Frame): frame is PanelFrame =>
     isSamePanel(panel, frame) && !frame.panel.onTabs;
   if (!(await shown(terminal, isOnOptions))) throw new InputRefused('NOT_TAKEN');
 }
@@ -385,7 +337,7 @@ async function leaveTabs(terminal: SessionTerminal, panel: Panel): Promise<void>
 /** Whether a list's own search has the keyboard, with `text` in it. */
 const isSearching =
   (panel: Panel, text: string) =>
-  (frame: Frame): frame is Frame & { kind: 'panel' } =>
+  (frame: Frame): frame is PanelFrame =>
     frame.kind === 'panel' &&
     frame.panel.title === panel.title &&
     frame.panel.items.some(
@@ -413,7 +365,7 @@ export async function searchList(
     if (!(await shown(terminal, isSearching(panel, then!)))) throw new InputRefused('NOT_TAKEN');
   }
   terminal.write(ENTER);
-  const isBack = (frame: Frame): frame is Frame & { kind: 'panel' } =>
+  const isBack = (frame: Frame): frame is PanelFrame =>
     frame.kind === 'panel' && isSameList(panel, frame.panel);
   if (!(await shown(terminal, isBack))) throw new InputRefused('NOT_TAKEN');
 }
@@ -424,12 +376,10 @@ export async function showTab(
   panel: Panel,
   name: string,
 ): Promise<void> {
-  const names = panel.tabs.map((tab) => tab.name);
-  const to = names.indexOf(name);
+  const to = panel.tabs.findIndex((tab) => tab.name === name);
   /** Which tab is shown, while it is still that panel; -1 for none. */
   const shownTab = (frame: Frame) =>
-    frame.kind === 'panel' &&
-    JSON.stringify(frame.panel.tabs.map((t) => t.name)) === JSON.stringify(names)
+    frame.kind === 'panel' && hasSameTabNames(panel, frame.panel)
       ? frame.panel.tabs.findIndex(({ selected }) => selected)
       : -1;
   let at = shownTab(await terminal.read());
@@ -473,7 +423,7 @@ async function giveUp(terminal: SessionTerminal): Promise<never> {
 }
 
 /** A panel's screen that shows the answer typed on it. */
-type Entered = { frame: Frame & { kind: 'panel' }; proof: Proof };
+type Entered = { frame: PanelFrame; proof: Proof };
 
 const answerOn = ({ input }: Panel): string | null =>
   input.kind === 'text' ? input.value : 'typed' in input ? input.typed : null;
@@ -488,7 +438,7 @@ async function submitAnswer(terminal: SessionTerminal, { frame, proof }: Entered
 /** Whether a panel's text line is open and holds `text`. */
 const isEntering =
   (text: string) =>
-  (frame: Frame): frame is Frame & { kind: 'panel' } =>
+  (frame: Frame): frame is PanelFrame =>
     frame.kind === 'panel' &&
     frame.panel.input.kind === 'text' &&
     inked(frame.panel.input.value) === inked(text);

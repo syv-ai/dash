@@ -293,6 +293,17 @@ describe('a list', () => {
     await expect(showTab(list, await list.panel(), 'Gone')).rejects.toEqual(refused('STALE'));
   });
 
+  it('shows the tab asked for though each has a title of its own', async () => {
+    const list = new FakeList(titles);
+    const titled = async (): Promise<Frame> => ({
+      kind: 'panel',
+      panel: { ...(await list.panel()), title: `Tab ${list.tab}` },
+    });
+    const panel = await list.panel();
+    await showTab({ read: titled, write: (keys) => list.write(keys) }, panel, 'Shared');
+    expect(list.tab).toBe(2);
+  });
+
   it('takes a letter key for the option it is pressed on, over what was typed', async () => {
     const list = new FakeList(titles);
     const panel = await list.panel();

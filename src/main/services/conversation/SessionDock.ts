@@ -1,13 +1,7 @@
 import { caught } from '@shared/caught';
 import type { Dock, PanelAction } from '@shared/conversation/dock';
 import type { Message } from '@shared/message';
-import {
-  hasSameTabs,
-  isKeyed,
-  isLeftByEditor,
-  isSameList,
-  type Panel,
-} from '@shared/conversation/panel';
+import { isLeftByEditor, type Panel } from '@shared/conversation/panel';
 import {
   isDrawn,
   isPassing,
@@ -16,14 +10,12 @@ import {
   type Screen,
 } from '@main/claudeContract/screenReader';
 import { isAnswer, perform } from './panelActions';
+import { followsAs, outcomeOf } from './samePanel';
 import { SentMessages } from './sentMessages';
 import {
   cycleMode,
   InputRefused,
   interruptTurn,
-  isSamePrompt,
-  isStillOpen,
-  outcomeOf,
   sendMessage,
   showTab,
   takeBackQueued,
@@ -365,13 +357,12 @@ export class SessionDock {
     const { panel } = frame;
     const { dock } = this;
     if (dock.kind === 'panel' && dock.rev === this.rev) {
-      if (isStillOpen(dock.panel, panel) || isSameOne(dock.panel, panel)) {
+      const follows = followsAs(dock.panel, panel);
+      if (follows === 'kept') {
         const outcome = answered && outcomeOf(answered.panel, answered.keys, panel);
         return { ...dock, panel, outcome };
       }
-      if (isSamePrompt(dock.panel, panel) && isKeyed(dock.panel) === isKeyed(panel)) {
-        return { ...dock, panel };
-      }
+      if (follows === 'samePrompt') return { ...dock, panel };
     }
     if (panel.fidelity === 'plain') this.onUnread(panel);
     return { kind: 'panel', rev: ++this.rev, panel, outcome: null };
@@ -383,7 +374,3 @@ export class SessionDock {
     this.publish(dock);
   }
 }
-
-/** Whether `now` is the panel `panel` was, searched or on another tab. */
-const isSameOne = (panel: Panel, now: Panel): boolean =>
-  isSameList(panel, now) || hasSameTabs(panel, now);

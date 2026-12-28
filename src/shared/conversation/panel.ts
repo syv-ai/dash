@@ -198,18 +198,6 @@ export function searchedFor({ input, items, isPrompt }: Panel): string | null {
 export const isSearchedByTyping = (panel: Panel): boolean =>
   searchedFor(panel) !== null && !panel.hints.some(({ does }) => does === 'search');
 
-/** Whether `now` is the list `panel` is, whatever each is filtered to. */
-export const isSameList = (panel: Panel, now: Panel): boolean =>
-  searchedFor(panel) !== null && searchedFor(now) !== null && now.title === panel.title;
-
-/** Whether `now` is `panel` on another of its tabs. */
-export const hasSameTabs = (panel: Panel, now: Panel): boolean =>
-  !panel.isPrompt &&
-  panel.tabs.length > 0 &&
-  now.title === panel.title &&
-  JSON.stringify(now.tabs.map(({ name }) => name)) ===
-    JSON.stringify(panel.tabs.map(({ name }) => name));
-
 /**
  * How many a list holds, all of it seen; null for a panel that isn't a list of
  * things: those say something of each row, which an action among them doesn't.

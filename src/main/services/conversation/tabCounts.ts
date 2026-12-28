@@ -1,5 +1,6 @@
 import type { Dock } from '@shared/conversation/dock';
-import { hasSameTabs, listed, type Panel } from '@shared/conversation/panel';
+import { listed, type Panel } from '@shared/conversation/panel';
+import { hasSameTabs } from './samePanel';
 
 type OpenPanel = Extract<Dock, { kind: 'panel' }>;
 
