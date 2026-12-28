@@ -9,11 +9,10 @@ import {
   CollapsibleContent,
   CollapsibleTrigger,
   DisclosureChevron,
-  useModalLeave,
 } from '@renderer/ui/primitives';
 import { Banner, CopyButton, Dialog, DialogBody, DialogHeader } from '@renderer/ui/blocks';
 import { lookMessage, widgetDocument, widgetLook, widgetTitle } from './widgetPage';
-import { foldWidget, holdLarge, openLarge, runAgain, useWidgets, widgetName } from './widgetStore';
+import { foldWidget, openLarge, runAgain, useWidgets, widgetName } from './widgetStore';
 
 /** Until the page says how high it is. */
 const FIRST_HEIGHT = 160;
@@ -91,7 +90,7 @@ export function Widget({ taskId, html }: WidgetProps) {
             }
           />
           <DialogBody>
-            <LargeWidget key={largeRun} name={large} html={html} />
+            <WidgetFrame key={largeRun} name={large} html={html} isLarge />
           </DialogBody>
         </Dialog>
       )}
@@ -104,19 +103,6 @@ function Refresh({ onRefresh }: { onRefresh: () => void }) {
     <IconButton size="sm" title="Start it again" onClick={onRefresh}>
       <RefreshCw size={14} strokeWidth={1.8} />
     </IconButton>
-  );
-}
-
-function LargeWidget({ name, html }: { name: string; html: string }) {
-  const leave = useModalLeave();
-  const hold = useCallback(
-    (el: HTMLDivElement | null) => (el ? holdLarge(leave) : undefined),
-    [leave],
-  );
-  return (
-    <div ref={hold}>
-      <WidgetFrame name={name} html={html} isLarge />
-    </div>
   );
 }
 

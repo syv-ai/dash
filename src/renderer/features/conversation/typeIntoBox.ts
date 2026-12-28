@@ -1,7 +1,6 @@
-import { withoutControlChars } from '@shared/controlText';
 import { useProjects } from '@renderer/state/projects';
 import { focus } from '@renderer/state/keyboard';
-import { draftOf, setDraft } from './draftStore';
+import { addToDraft } from './draftStore';
 import { showsConversation } from './showsConversation';
 
 /**
@@ -12,9 +11,7 @@ import { showsConversation } from './showsConversation';
 export function typeIntoBox(taskId: string, text: string): boolean {
   if (!showsConversation(taskId)) return false;
   useProjects.getState().setActiveTask(taskId);
-  const draft = draftOf(taskId);
-  const gap = draft && !/\s$/.test(draft) ? '\n' : '';
-  setDraft(taskId, `${draft}${gap}${withoutControlChars(text)}`, 'pasted');
+  addToDraft(taskId, text);
   focus.land('agent');
   return true;
 }

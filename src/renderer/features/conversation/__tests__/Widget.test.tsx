@@ -3,11 +3,10 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { makeElectronApiMock } from '@renderer/platform/__tests__/helpers/electronApiMock';
 import { ClipboardWriteProvider } from '@renderer/ui/blocks';
+import { Composer } from '../Composer';
 import { Reply } from '../Reply';
+import { draftOf, setDraft } from '../draftStore';
 import { forgetWidgets, noteStopped, takeSaid } from '../widgetStore';
-
-const typed = vi.hoisted(() => vi.fn());
-vi.mock('../typeIntoBox', () => ({ typeIntoBox: typed }));
 
 const REPLY = 'Try it:\n\n```widget\n<title>Rates</title><b>4</b>\n```\n\nDone.';
 /** Each page main was asked to serve, by its name. */
@@ -16,7 +15,7 @@ let see: () => void;
 
 beforeEach(() => {
   served = [];
-  typed.mockClear();
+  setDraft('t1', '');
   window.electronAPI = makeElectronApiMock({
     'editor:servePage': (page: { version: string }) => {
       const address = `dash-page://${served.push(page)}/`;
@@ -82,17 +81,19 @@ it('is as high as its page says, up to a most', async () => {
   expect(frame()?.getAttribute('height')).toBe('960');
 });
 
-it('puts a draft in the box only from the page the person is in', async () => {
+it('puts a draft in the box only from the page the person is in, which keeps the keyboard', async () => {
   show();
+  render(<Composer taskId="t1" cwd="/w" busy={false} queued={false} mode={null} />);
   await seen();
+  setDraft('t1', 'My own words');
   await say({ dash: 'draft', text: 'Use 4 %' });
-  expect(typed).not.toHaveBeenCalled();
+  expect(draftOf('t1')).toBe('My own words');
   frame()!.tabIndex = 0;
   frame()!.focus();
   await say({ dash: 'draft', text: 'Use 4 %' });
-  expect(typed).toHaveBeenCalledExactlyOnceWith('t1', 'Use 4 %');
-  await say({ dash: 'draft', text: 'And again' });
-  expect(typed).toHaveBeenCalledTimes(1);
+  const box = screen.getByLabelText<HTMLTextAreaElement>('Message to Claude');
+  expect(box.value).toBe('My own words\nUse 4 %');
+  expect(document.activeElement).toBe(frame());
 });
 
 it('says that it was stopped, and runs again when asked', async () => {

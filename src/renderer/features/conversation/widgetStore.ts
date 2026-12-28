@@ -3,8 +3,8 @@
  * which one is open large. What a page says comes through here (`takeSaid`).
  */
 import { create } from 'zustand';
-import { track } from '@renderer/platform';
-import { typeIntoBox } from './typeIntoBox';
+import { toast, track } from '@renderer/platform';
+import { draftFromPage } from './draftStore';
 import { saidByWidget } from './widgetPage';
 
 /** One place a widget runs in. */
@@ -47,17 +47,6 @@ export const foldWidget = (name: string, isFolded: boolean) =>
 
 export const openLarge = (name: string | null) => useWidgets.setState({ large: name });
 
-/** Closes the dialog the large one is in, then runs `then` (`useModalLeave`); null while none is open. */
-let leaveLarge: ((then: () => void) => void) | null = null;
-
-/** The large widget is on screen, until the function returned is called. */
-export function holdLarge(leave: (then: () => void) => void): () => void {
-  leaveLarge = leave;
-  return () => {
-    leaveLarge = null;
-  };
-}
-
 export const noteStopped = (names: readonly string[]) =>
   useWidgets.setState((s) => ({
     stopped: new Set([...s.stopped, ...names.filter(isWidget)]),
@@ -81,19 +70,15 @@ export function takeSaid(name: string, address: string, words: string): void {
     });
   }
   if (said?.kind !== 'draft') return;
-  // A page can't take the focus by itself, and the box has it after a draft: so each needs the
-  // person's own act in the page, and none lands under what they are typing.
+  // A page can't take the focus by itself, so only the one the person is in may write, and not
+  // while they write in the box. The page keeps the focus: with it in the box, the Enter they
+  // meant for the page would send what the page wrote.
   const focused = document.activeElement;
   if (!(focused instanceof HTMLIFrameElement) || focused.src !== address) return;
+  if (!draftFromPage(taskOf(name), name, said.text)) return;
   track('conversation_widget_drafted');
-  const { text } = said;
-  const put = () => {
-    // The pane a widget is in has the focus as long as the widget has, and so wouldn't be given it.
-    if (document.activeElement instanceof HTMLIFrameElement) document.activeElement.blur();
-    typeIntoBox(taskOf(name), text);
-  };
-  if (leaveLarge) leaveLarge(put);
-  else put();
+  // The large one covers the box.
+  if (useWidgets.getState().large === name) toast.info('The text is in the message box');
 }
 
 /** @internal Test seam: the store outlives a test. */

@@ -17,8 +17,17 @@ vi.mock('@renderer/platform', () => ({
   track: vi.fn(),
 }));
 
-const { attachFiles, draftIn, draftOf, quoteInDraft, recall, sendDraft, setDraft, useDrafts } =
-  await import('../draftStore');
+const {
+  attachFiles,
+  draftFromPage,
+  draftIn,
+  draftOf,
+  quoteInDraft,
+  recall,
+  sendDraft,
+  setDraft,
+  useDrafts,
+} = await import('../draftStore');
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -35,6 +44,17 @@ it("a command Dash has a page for opens that, not Claude Code's screen", async (
   setDraft('t1', '/usage-credits');
   await sendDraft('t1');
   expect(h.request).toHaveBeenCalledOnce();
+});
+
+it("a page's next draft takes the place of its last, never of what the person wrote", () => {
+  setDraft('t1', 'mine');
+  expect(draftFromPage('t1', 'page', '4 %')).toBe(true);
+  expect(draftFromPage('t1', 'page', '5 %')).toBe(false);
+  expect(draftOf('t1')).toBe('mine\n5 %');
+  expect(draftFromPage('t1', 'other page', '6 %')).toBe(true);
+  setDraft('t1', `${draftOf('t1')}, or so`);
+  expect(draftFromPage('t1', 'other page', '7 %')).toBe(true);
+  expect(draftOf('t1')).toBe('mine\n5 %\n6 %, or so\n7 %');
 });
 
 describe('a quote', () => {

@@ -3,6 +3,7 @@
  * it. Dash's own: Claude Code's box holds one only as it is sent.
  */
 import { create } from 'zustand';
+import { withoutControlChars } from '@shared/controlText';
 import { edited, joined, typedMessage, type Message, type Stretch } from '@shared/message';
 import { request, toast, track } from '@renderer/platform';
 import { mentionOf, withFiles, type AttachedFile } from './attachments';
@@ -49,6 +50,34 @@ export const setDraft = (
   text: string,
   inserted: 'typed' | 'pasted' | Stretch = 'typed',
 ): void => change(taskId, { message: edited(now(taskId).message, text, inserted) });
+
+/** `before` with `text` after it, on a line of its own unless `before` ends in room for it. */
+const followed = (before: string, text: string): string =>
+  `${before}${before && !/\s$/.test(before) ? '\n' : ''}${withoutControlChars(text)}`;
+
+/** Puts text that isn't the person's writing after what stands in the task's draft, as pasted. */
+export function addToDraft(taskId: string, text: string): void {
+  setDraft(taskId, followed(draftOf(taskId), text), 'pasted');
+}
+
+/** The last draft a page put in a box: what stood there before, and with it. */
+let fromPage: { taskId: string; page: string; before: string; after: string } | null = null;
+
+/**
+ * As `addToDraft`, for a page in the conversation. The page may draft again and
+ * again while the person is in it, so its next draft takes the place of its last
+ * one, until the box holds anything else. Returns whether it took no place.
+ */
+export function draftFromPage(taskId: string, page: string, text: string): boolean {
+  const last = fromPage;
+  const now = draftOf(taskId);
+  const replaces = last?.taskId === taskId && last.page === page && last.after === now;
+  const before = replaces ? last.before : now;
+  const after = followed(before, text);
+  setDraft(taskId, after, 'pasted');
+  fromPage = { taskId, page, before, after };
+  return !replaces;
+}
 
 /** A message back in the box, before what was written there `since`. */
 const putBack = (message: Message, since: Message): Message =>
