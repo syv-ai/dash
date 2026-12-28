@@ -6,8 +6,7 @@
  * between a widget's place and one out of sight, and `LivePagesHost` draws into them.
  */
 import { create } from 'zustand';
-import { clock, type Teardown } from '@renderer/platform';
-import { spendClicks } from '@renderer/lib';
+import { clock, spendClicks, type Teardown } from '@renderer/platform';
 import { focus } from '@renderer/state/keyboard';
 import { foldWidget, forgetFields, isFoldedAway, noteAfresh, taskOf } from './widgetStore';
 
