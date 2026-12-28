@@ -18,6 +18,7 @@ import { FolderContext } from './FileLink';
 import { Help } from './Help';
 import { useHelp } from './ownPages';
 import { PanelView } from './PanelView';
+import { showTerminal } from './showsConversation';
 import { SideChat } from './SideChat';
 
 /**
@@ -60,15 +61,7 @@ function Foot({ taskId, cwd, dock }: { taskId: string; cwd: string; dock: DockSt
         </Standing>
       );
     case 'switching':
-      return (
-        <Standing>
-          <StandingHead>This session still runs for the terminal</StandingHead>
-          <p className="type-caption">It changes over when Claude&apos;s turn ends.</p>
-          <Button variant="secondary" size="sm" onClick={() => void switchNow(taskId)}>
-            Restart it now
-          </Button>
-        </Standing>
-      );
+      return <Switching taskId={taskId} />;
     case 'detached':
       return <Detached taskId={taskId} problem={dock.problem} />;
     case 'panel':
@@ -104,6 +97,35 @@ const StandingHead = ({ children }: { children: ReactNode }) => (
     {children}
   </p>
 );
+
+/** A session that waits for its turn to end; what Claude asks until then is only in the terminal, and the turn waits for it. */
+function Switching({ taskId }: { taskId: string }) {
+  const isAsking = useRuntime((s) => s.taskActivity[taskId]?.state) === 'waiting';
+  return (
+    <Standing>
+      <StandingHead>
+        {isAsking
+          ? 'Claude is waiting for your answer'
+          : 'This session still runs for the terminal'}
+      </StandingHead>
+      <p className="type-caption">
+        {isAsking
+          ? "It asked in the terminal. Once you have answered, the task's menu brings you back."
+          : "It changes over when Claude's turn ends."}
+      </p>
+      <div className="flex flex-wrap gap-2">
+        {isAsking && (
+          <Button size="sm" onClick={() => void showTerminal(taskId)}>
+            Show the terminal
+          </Button>
+        )}
+        <Button variant="secondary" size="sm" onClick={() => void switchNow(taskId)}>
+          Restart it now
+        </Button>
+      </div>
+    </Standing>
+  );
+}
 
 function Detached({ taskId, problem }: { taskId: string; problem: string | null }) {
   const stopped = useRuntime((s) => s.taskActivity[taskId]?.state) === 'stopped';

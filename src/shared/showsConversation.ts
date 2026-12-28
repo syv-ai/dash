@@ -9,3 +9,7 @@ export const showsConversation = (
   { id, showConversation }: Pick<Task, 'id' | 'showConversation'>,
   byDefault: boolean,
 ): boolean => !isOrchestratorTask(id) && (showConversation ?? byDefault);
+
+/** What a task's own choice becomes to show its session that way: none where the setting says the same, so it goes by that again. */
+export const choiceToShow = (asConversation: boolean, byDefault: boolean): boolean | null =>
+  asConversation === byDefault ? null : asConversation;

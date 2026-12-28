@@ -3,6 +3,7 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Dock } from '@shared/conversation/dock';
 import type { Panel, PanelItem } from '@shared/conversation/panel';
+import type { Task } from '@shared/types';
 
 /* Where the keyboard is in a conversation while its session attaches and once it has, and what a held key or a drop does there. */
 
@@ -23,6 +24,9 @@ const { ConversationPane } = await import('../ConversationPane');
 const { takeDock, useDocks } = await import('../dockStore');
 const { draftIn, draftOf, setDraft, useDrafts } = await import('../draftStore');
 const { focus } = await import('@renderer/state/keyboard');
+const { useProjects } = await import('@renderer/state/projects');
+const { useRuntime } = await import('@renderer/state/runtime');
+const { useSettings } = await import('@renderer/state/settings');
 
 const option = (key: string, label: string, selected = false): PanelItem => ({
   ...{ kind: 'option', key, label, description: null, detail: null },
@@ -115,6 +119,39 @@ describe('a session that is not there to talk to', () => {
     expect(document.activeElement!.closest('[data-conversation-dock]')).toBeTruthy();
     await take(compose);
     expect(document.activeElement).toBe(box());
+  });
+});
+
+describe('a session that waits to change over while Claude asks something in its terminal', () => {
+  const setShowConversation = vi.fn(async () => {});
+  const task = { id: 't', projectId: 'p', showConversation: null } as Task;
+  const activity = (state: 'busy' | 'waiting') =>
+    act(async () => useRuntime.setState({ taskActivity: { t: { state } } }));
+  beforeEach(() => {
+    setShowConversation.mockClear();
+    useProjects.setState({ tasksByProject: { p: [task] }, setShowConversation });
+  });
+  afterEach(() => useRuntime.setState({ taskActivity: {} }));
+
+  it('says so, and offers the terminal before a restart that cuts the turn off', async () => {
+    await take({ kind: 'switching' });
+    await activity('busy');
+    expect(screen.queryByRole('button', { name: 'Show the terminal' })).toBeNull();
+    await activity('waiting');
+    screen.getByText('Claude is waiting for your answer');
+    const names = screen.getAllByRole('button').map((button) => button.textContent);
+    expect(names.slice(-2)).toEqual(['Show the terminal', 'Restart it now']);
+  });
+
+  it.each([
+    ['its own choice, where the setting is on', true, false],
+    ['the setting again, where that is off', false, null],
+  ])('shows the terminal by %s', async (_, showConversation, choice) => {
+    useSettings.setState({ showConversation });
+    await take({ kind: 'switching' });
+    await activity('waiting');
+    fireEvent.click(screen.getByRole('button', { name: 'Show the terminal' }));
+    expect(setShowConversation).toHaveBeenCalledWith(task, choice);
   });
 });
 
