@@ -8,6 +8,7 @@ import { reportFindings } from '@main/claudeContract/driftReporter';
 import type { DriftFinding } from '@main/claudeContract/types';
 import { CHECKED_VERSION } from '@main/claudeContract/screenReader';
 import {
+  activityFromSupervisor,
   isJobRunning,
   ptyRegistry,
   supervisorService,
@@ -98,8 +99,13 @@ class ConversationService {
   }
 
   private trySwitch(taskId: string, dock: SessionDock): void {
-    if (isPutAway(taskId)) dock.lost();
-    else if (listedRow(databaseService.getTask(taskId))) void dock.open();
+    if (isPutAway(taskId)) return dock.lost();
+    const row = listedRow(databaseService.getTask(taskId));
+    // Changed over by others already, it may be in its next turn, or ask something.
+    const canAttach =
+      activityFromSupervisor(row).state === 'idle' ||
+      taskSessionService.isOnCurrentSettings(taskId);
+    if (row && canAttach) void dock.open();
   }
 
   /** Attach to the task's session and hear its dock, from what it is now; returns its end. */

@@ -14,8 +14,16 @@ const h = vi.hoisted(() => ({
   onRemoved: (_removed: Removed) => {},
   onSessions: () => {},
   onRestarting: (_taskId: string) => {},
-  rows: [] as { home: string; id: string; name: string; pid?: number; state?: string }[],
+  rows: [] as {
+    home: string;
+    id: string;
+    name: string;
+    pid?: number;
+    state?: string;
+    status?: string;
+  }[],
   shelved: false,
+  isCurrent: false,
   attachBridge: vi.fn(async () => true),
   capture: vi.fn(),
   reportFindings: vi.fn(),
@@ -25,6 +33,7 @@ const h = vi.hoisted(() => ({
 
 vi.mock('@main/services/session', () => ({
   UntrustedWorkspaceError: class extends Error {},
+  activityFromSupervisor: (row?: { status?: string }) => ({ state: row?.status ?? 'idle' }),
   isJobRunning: (row: { pid?: number; state?: string }) =>
     row.pid !== undefined && row.state !== 'stopped',
   ptyRegistry: {
@@ -38,6 +47,7 @@ vi.mock('@main/services/session', () => ({
   },
   taskSessionService: {
     attachBridge: h.attachBridge,
+    isOnCurrentSettings: () => h.isCurrent,
     closeBridge: async () => {},
     onRestarting: (heard: (taskId: string) => void) => (h.onRestarting = heard),
   },
@@ -72,6 +82,7 @@ let claude: SessionVersion;
 beforeEach(async () => {
   h.rows = [RUNNING];
   h.shelved = false;
+  h.isCurrent = false;
   h.attachBridge.mockReset().mockResolvedValue(false);
   const stop = conversationService.show('t1', (next, version) => {
     dock = next;
@@ -89,6 +100,26 @@ describe('a session that waits to change over', () => {
     h.onSessions();
     await settled();
     h.onSessions();
+    expect(h.attachBridge).toHaveBeenCalledTimes(1);
+  });
+
+  it.each(['busy', 'waiting'])('is not tried while it is %s', async (status) => {
+    h.rows = [{ ...RUNNING, status }];
+    h.onSessions();
+    await settled();
+    expect(h.attachBridge).not.toHaveBeenCalled();
+    h.rows = [{ ...RUNNING, status: 'idle' }];
+    h.onSessions();
+    expect(dock.kind).toBe('switching');
+    await settled();
+    expect(h.attachBridge).toHaveBeenCalledTimes(1);
+  });
+
+  it('is attached mid-turn once it has changed over', async () => {
+    h.rows = [{ ...RUNNING, status: 'waiting' }];
+    h.isCurrent = true;
+    h.onSessions();
+    await settled();
     expect(h.attachBridge).toHaveBeenCalledTimes(1);
   });
 
