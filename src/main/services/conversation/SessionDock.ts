@@ -1,41 +1,30 @@
 import { caught } from '@shared/caught';
-import { withoutControlChars } from '@shared/controlText';
 import type { Dock, PanelAction } from '@shared/conversation/dock';
-import { joined, typedMessage, type Message } from '@shared/message';
+import type { Message } from '@shared/message';
 import {
-  chordBytes,
   hasSameTabs,
   isKeyed,
   isLeftByEditor,
   isSameList,
-  takesChord,
   type Panel,
 } from '@shared/conversation/panel';
-import { PLACEHOLDER_START } from '@main/claudeContract/placeholders';
 import {
   isDrawn,
   isPassing,
   parseScreen,
   type Frame,
   type Screen,
-  ESCAPE,
-  viewIn,
 } from '@main/claudeContract/screenReader';
+import { isAnswer, perform } from './panelActions';
+import { SentMessages } from './sentMessages';
 import {
-  answerPrompt,
-  cancelPanel,
   cycleMode,
-  enterText,
   InputRefused,
   interruptTurn,
   isSamePrompt,
   isStillOpen,
   outcomeOf,
-  pressKeys,
-  pressOnOption,
-  searchList,
   sendMessage,
-  showsMessage,
   showTab,
   takeBackQueued,
   type SessionTerminal,
@@ -57,12 +46,6 @@ const READ_PAUSE_MS = 100;
 const READ_LIMIT_MS = 3000;
 
 const pause = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
-
-/** Enter as a hint names it, not its bytes. */
-const ENTER_CHORD = 'enter';
-
-/** Messages kept to put back in place of their placeholders: more than are ever queued at once. */
-const SENT_KEPT = 20;
 
 /** What a session tells its dock, and asks it. */
 interface SessionHooks {
@@ -107,13 +90,10 @@ export class SessionDock {
   /** The input queued last; the screen shows Dash's own keys while any runs, so none of it is published. */
   private last: Promise<unknown> = Promise.resolve();
   private inputs = 0;
-  /** An interrupt may give the message back, and what is queued can be taken back, in Claude Code's box; whatever else is in there isn't the person's. */
-  private mayGiveBack = false;
+  private readonly sent = new SentMessages();
   private readonly counts = new TabCounts();
   /** Attached again for a prompt its editor left half drawn; once, or one that stays so would loop. */
   private hasRedrawn = false;
-  /** Claude Code shows a long paste as a placeholder; the messages those were in, the latest last. */
-  private sent: Message[] = [];
 
   constructor(
     private readonly session: DockSession,
@@ -185,8 +165,7 @@ export class SessionDock {
 
   send(message: Message): Promise<void> {
     return this.input(async (terminal) => {
-      this.mayGiveBack = false;
-      this.sent = [...this.sent, message].slice(-SENT_KEPT);
+      this.sent.keep(message);
       await sendMessage(terminal, message);
       // What was given back went out of the box for it: the same words given back again are news.
       if (this.dock.kind === 'compose') this.show({ ...this.dock, draft: '', pasted: [] });
@@ -223,14 +202,14 @@ export class SessionDock {
 
   interrupt(): Promise<void> {
     return this.input(async (terminal) => {
-      this.mayGiveBack = true;
+      this.sent.expectBack();
       await interruptTurn(terminal);
     });
   }
 
   takeBack(): Promise<void> {
     return this.input(async (terminal) => {
-      this.mayGiveBack = true;
+      this.sent.expectBack();
       await takeBackQueued(terminal);
     });
   }
@@ -372,7 +351,7 @@ export class SessionDock {
     if (frame.kind === 'compose') {
       const { busy, queued, mode, promptComing } = frame;
       const draft = `${frame.shell && frame.draft ? '!' : ''}${frame.draft}`;
-      const given = this.mayGiveBack && draft ? this.givenBack(draft) : typedMessage('');
+      const given = this.sent.givenBack(draft);
       return {
         kind: 'compose',
         busy,
@@ -398,20 +377,6 @@ export class SessionDock {
     return { kind: 'panel', rev: ++this.rev, panel, outcome: null };
   }
 
-  /** The box's text in the person's own words: the message it shows, or several that were queued. */
-  private givenBack(draft: string): Message {
-    const { sent } = this;
-    for (let end = sent.length; end > 0; end--) {
-      for (let start = end - 1; start >= 0; start--) {
-        const message = joined(sent.slice(start, end), '\n');
-        if (showsMessage(draft, message, { isCounted: true })) return message;
-      }
-    }
-    const last = PLACEHOLDER_START.test(draft) ? sent.at(-1) : undefined;
-    // Not one of Dash's, so nothing says it was typed.
-    return last ?? { text: draft, pasted: [{ start: 0, end: draft.length }] };
-  }
-
   private show(dock: Dock): void {
     if (this.closed || JSON.stringify(dock) === JSON.stringify(this.dock)) return;
     this.dock = dock;
@@ -422,73 +387,3 @@ export class SessionDock {
 /** Whether `now` is the panel `panel` was, searched or on another tab. */
 const isSameOne = (panel: Panel, now: Panel): boolean =>
   isSameList(panel, now) || hasSameTabs(panel, now);
-
-/** Whether an action is meant to settle the panel, not to move about in it. */
-const isAnswer = (action: PanelAction): boolean =>
-  action.do === 'pick' ||
-  action.do === 'open' ||
-  action.do === 'enter' ||
-  (action.do === 'press' && action.chord === ENTER_CHORD);
-
-/** Text for a panel's own line, which takes no line break. */
-const onOneLine = (text: string) =>
-  withoutControlChars(text)
-    .split('\n')
-    .map((line) => line.trim())
-    .filter(Boolean)
-    .join(' ');
-
-/** Picks a task in the list of them, and to look at it in the menu that comes of that. */
-async function openTask(
-  terminal: SessionTerminal,
-  panel: Panel,
-  { key, label }: { key: string; label: string },
-): Promise<void> {
-  if (!panel.tasks?.some((task) => task.key === key && task.label === label)) {
-    throw new InputRefused('STALE');
-  }
-  await answerPrompt(terminal, panel, { keys: [key] });
-  const now = await terminal.read();
-  const view = now.kind === 'panel' && viewIn(now.panel);
-  if (view) await answerPrompt(terminal, now.panel, { keys: [view.key] });
-}
-
-function perform(terminal: SessionTerminal, panel: Panel, action: PanelAction): Promise<void> {
-  switch (action.do) {
-    case 'pick': {
-      const { keys, note, label, own } = action;
-      const offered = panel.items.flatMap((item) =>
-        item.kind === 'option' && (label === undefined || item.label === label) ? [item.key] : [],
-      );
-      if (!keys.every((key) => offered.includes(key))) throw new InputRefused('STALE');
-      return answerPrompt(terminal, panel, {
-        keys,
-        note: note && onOneLine(note),
-        own: own && onOneLine(own),
-      });
-    }
-    case 'open':
-      return openTask(terminal, panel, action);
-    case 'enter':
-      return enterText(terminal, panel, onOneLine(action.text));
-    case 'tab':
-      return showTab(terminal, panel, action.name);
-    case 'search':
-      return searchList(terminal, panel, onOneLine(action.text));
-    case 'cancel':
-      return isKeyed(panel)
-        ? pressKeys(terminal, panel, [ESCAPE], () => true)
-        : cancelPanel(terminal, panel);
-    case 'press': {
-      const keys = chordBytes(action.chord);
-      if (!keys) throw new InputRefused('NOT_TAKEN');
-      if (action.option === undefined || isKeyed(panel)) {
-        return pressKeys(terminal, panel, keys, (now) => takesChord(now, action.chord));
-      }
-      if (!takesChord(panel, action.chord)) throw new InputRefused('STALE');
-      return pressOnOption(terminal, panel, action.option, keys);
-    }
-    case 'type':
-      return pressKeys(terminal, panel, [onOneLine(action.text)]);
-  }
-}
