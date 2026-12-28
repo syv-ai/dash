@@ -191,10 +191,14 @@ dash.draft('unasked'); try { parent.document; p.style.height = '400px'; } catch 
 async function keptPageChecks({ until, inPage, check, send }) {
   /** Clicks in its page; whether that gave it the keyboard. */
   const clickIn = async () => {
-    const at = await until(() => {
+    const at = await until(async () => {
       const frame = document.querySelector('iframe[title="Smoke widget"]');
       if (!frame) return null;
       frame.scrollIntoView({ block: 'center' });
+      // Still, or the click lands beside the field: its row may be easing in.
+      const { top: before } = frame.getBoundingClientRect();
+      await new Promise((resolve) => setTimeout(resolve, 200));
+      if (Math.abs(frame.getBoundingClientRect().top - before) >= 1) return null;
       // The same element later is the same page, still running.
       frame.dataset.smoke ??= 'typed in';
       const { left, top } = frame.getBoundingClientRect();
