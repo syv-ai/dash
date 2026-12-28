@@ -143,9 +143,13 @@ function conversationsIn(home: ClaudeHome, jobId: string | null): (sessionId: st
   };
 }
 
+/** `sessionId`'s transcript in `home`, or whether that can't be told. */
+export const findConversation = (home: ClaudeHome, sessionId: string): Found =>
+  conversationsIn(home, null)(sessionId);
+
 /** Whether `home` has `sessionId`'s conversation, for a session that is not a task's current one. */
 export const conversationExists = (home: ClaudeHome, sessionId: string): Found['exists'] =>
-  conversationsIn(home, null)(sessionId).exists;
+  findConversation(home, sessionId).exists;
 
 /** Whether the session the task's job is in, or `sessionId` where the caller knows it, has a conversation. */
 export function sessionConversation(task: TranscriptTask, sessionId?: string): Found['exists'] {

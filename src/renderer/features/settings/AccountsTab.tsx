@@ -36,7 +36,7 @@ const icon = { size: 14, strokeWidth: 1.8 } as const;
 
 export const ACCOUNTS_HINT = {
   title: 'Tasks on more than one Claude account',
-  body: 'Each account is a Claude Code folder with a sign-in of its own, so tasks run side by side on several. A task with a conversation stays on the account that is on.',
+  body: 'Each account is a Claude Code folder with a sign-in of its own, so tasks run side by side on several. A conversation stays on its account until you move the task, from its menu or Details.',
 };
 
 /** Settings › Accounts: who each is and what uses it, where new tasks start, and whose limits show. */

@@ -27,12 +27,19 @@ export interface LevelReading {
   inherited: { value: string; from: SettingLevel };
 }
 
-/** The value a place has whatever any level says now: a conversation stays on its account. */
+/** The value a place has whatever any level says now: a conversation is on its account until it is moved. */
 export interface HeldValue {
   value: string;
   /** It is a main task's: its own value, which it can still set, decides for the tasks under it. */
   setsUnder: boolean;
 }
+
+/**
+ * Whether a main task's own value is a choice for the tasks under it, apart
+ * from its own conversation, which is on another: a move of that leaves it.
+ */
+export const choosesForUnder = (own: string | null, { value, setsUnder }: HeldValue): boolean =>
+  setsUnder && own !== null && own !== value;
 
 /** What ties a place to a value apart from the levels. */
 export interface Placement {

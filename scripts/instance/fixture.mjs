@@ -176,13 +176,15 @@ const JSON_STRING_FN = String.raw`json_string() { printf '"%s"' "$(printf '%s' "
 
 /**
  * A `claude` that answers what Dash asks of it: `--version`, `--bg` (a job
- * id in the `backgrounded · <id>` line, the job kept in STUB_JOBS_DIR),
+ * id in the `backgrounded · <id>` line, the job kept in STUB_JOBS_DIR, in the
+ * session it resumes if any),
  * `agents --json` (the plan's jobs, its orchestrator's among them, idle, then
  * the dispatched ones, idle and running), `auth status` (each task's sign-in,
  * `authStatusCase`), `attach <job>` (a prompt that waits, or streams while
  * `plan.busyFile` exists, or a conversation beside CONVERSATION_FLAG), `rm <job>`
- * (forgets a dispatched one), and exit 0 for the rest (stop, respawn). In another
- * config folder it is another account (`SECOND_HOME_FN`).
+ * (forgets a dispatched one), and exit 0 for the rest. `stop` takes a dispatched
+ * job's process away, `respawn` and `attach` give it one. In another config
+ * folder it is another account (`SECOND_HOME_FN`).
  */
 export function claudeStub(plan) {
   const seeded = [...plan.tasks, ...(plan.orchestrator ? [plan.orchestrator] : [])].map((task) => ({
@@ -202,6 +204,12 @@ jobs="$(dirname "$0")/${STUB_JOBS_DIR}"
 seeded=${shellQuote(seededRows)}
 ${JSON_STRING_FN}
 ${SECOND_HOME_FN}
+# Has a dispatched job's row end in $2: its process, or none. Its id is hex, so never a path.
+set_pid() {
+  case "$1" in '' | *[!0-9a-f]*) return ;; esac
+  [ -f "$jobs/$1.json" ] || return
+  sed -e 's/,"pid":1}$/}/' -e "s/}$/$2}/" "$jobs/$1.json" > "$jobs/$1.tmp" && mv "$jobs/$1.tmp" "$jobs/$1.json"
+}
 own=${shellQuote(plan.claudeConfig)}
 home="\${CLAUDE_CONFIG_DIR:-$own}"
 if [ "$home" != "$own" ]; then
@@ -214,6 +222,16 @@ case "$1" in
     # Dash passes \`--bg --name <name>\` first (buildDispatchArgs).
     id=$(od -An -N4 -tx1 /dev/urandom | tr -d ' \\n')
     session=$(cat /proc/sys/kernel/random/uuid 2>/dev/null || uuidgen | tr 'A-F' 'a-f')
+    # A resume goes on in its session, but for a copy, which gets one of its own.
+    case " $* " in
+      *' --fork-session '*) ;;
+      *) previous=''
+        for arg in "$@"; do
+          if [ "$arg" = -- ]; then break; fi
+          if [ "$previous" = --resume ]; then session=$arg; fi
+          previous=$arg
+        done ;;
+    esac
     mkdir -p "$jobs"
     # With a pid, Dash reads the job as running, as a fresh one is (the seeded
     # ones have none: asleep). Dash never signals a listed pid but reads its
@@ -233,7 +251,11 @@ case "$1" in
     echo "[$rows]" ;;
   auth)
     ${authStatusCase(plan.tasks)} ;;
+  # A stopped job is listed without a process until something wakes it.
+  stop) set_pid "$2" '' ;;
+  respawn) set_pid "$2" ',"pid":1' ;;
   attach)
+    set_pid "$2" ',"pid":1'
     ${conversationCase()}
     printf '\\e[?2004h\\e[2J\\e[H✻ Claude Code stub (%s)\\r\\n> ' "$2"
     ${attachLoop(plan.busyFile)} ;;

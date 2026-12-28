@@ -1,1 +1,1 @@
-export { levelValue, readLevel, setLevel } from './levels';
+export { levelValue, readLevel, setLevel, tellLevelChanged } from './levels';

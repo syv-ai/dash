@@ -8,6 +8,7 @@ import type {
 } from '@shared/conversation/transcript';
 import type { StoredTask } from '@shared/types';
 import { isMissing, sessionTranscriptPath, taskTranscriptFolders } from '@main/services/claude';
+import { databaseService } from '@main/db';
 import { hasConversation, onTaskSessionNoted } from '@main/services/session';
 import { watchFolder } from '@main/utils/watchFolder';
 import { transcriptEntry } from './transcriptEntry';
@@ -135,12 +136,14 @@ function watchFile(file: string | null, onWrite: () => void): (() => void) | nul
 
 /** Calls `onChange` when a transcript of the task's sessions is written, moves, or a new one starts. */
 export function watchConversation(task: StoredTask, onChange: () => void): () => void {
+  /** Its job and account are others after a restart or a move. */
+  const current = () => databaseService.getTask(task.id) ?? task;
   const watch = () => {
-    let file = sessionTranscriptPath(task);
+    let file = sessionTranscriptPath(current());
     let closeFile = watchFile(file, onChange);
     /** The folder has another transcript, or the first. */
     const changed = () => {
-      const now = sessionTranscriptPath(task);
+      const now = sessionTranscriptPath(current());
       if (now !== file || !closeFile) {
         closeFile?.();
         file = now;
@@ -148,7 +151,7 @@ export function watchConversation(task: StoredTask, onChange: () => void): () =>
       }
       onChange();
     };
-    const folders = taskTranscriptFolders(task).map((dir) =>
+    const folders = taskTranscriptFolders(current()).map((dir) =>
       watchFolder(dir, {
         debounceMs: DEBOUNCE_MS,
         onChange: changed,
@@ -160,7 +163,7 @@ export function watchConversation(task: StoredTask, onChange: () => void): () =>
   };
   let closers = watch();
   const close = () => closers.forEach((stop) => stop());
-  // A session that enters another worktree takes its transcript to that folder's.
+  // A session that enters another worktree takes its transcript to that folder's, and a move to another account to that one's.
   const stopListening = onTaskSessionNoted((taskId) => {
     if (taskId !== task.id) return;
     close();

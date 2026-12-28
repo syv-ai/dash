@@ -9,6 +9,7 @@ import {
   TASKS_UNDER_CHOICES,
   type CreateTaskResult,
   type LinkedItemsShortfall,
+  type MoveAnswer,
   type StoredTask,
   type Task,
   type TaskMessageAddresses,
@@ -64,6 +65,23 @@ export const taskContract = {
   /** Change a task's flags and launch options; returns the updated task. A running
    *  session picks up Dash access and launch options when it restarts. */
   'task:update': invoke([updateTaskInputSchema], returns<Task>()),
+  /**
+   * Move a task's conversation to another account and go on with it there: the
+   * person's own choice for that one task, which they have confirmed. A failure
+   * of one that waited for a turn's end is main's to tell. `from` is the
+   * account they saw it on: asked for that one, a move that waits or has begun
+   * is called off, if there is time.
+   */
+  'task:moveConversation': invoke(
+    [
+      z.object({
+        taskId: z.string().min(1),
+        accountId: z.string().min(1),
+        from: z.string().min(1),
+      }),
+    ],
+    returns<MoveAnswer>(),
+  ),
   /** Where SendMessage reaches the task's live session; null when it is not running. */
   'task:messageAddresses': invoke([z.string()], returns<TaskMessageAddresses | null>()),
   /** When each task's conversation last changed (epoch ms), by id: null before it

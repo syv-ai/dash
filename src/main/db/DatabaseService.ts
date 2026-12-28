@@ -915,6 +915,15 @@ export class DatabaseService {
     return row?.forkedFrom ?? null;
   }
 
+  /** The tasks, archived ones too, still to get a copy of `sessionId`; ask session's `owedCopy` of each, as above. */
+  getTasksOwedCopyOf(sessionId: string): { id: string; name: string }[] {
+    return this.db()
+      .select({ id: tasks.id, name: tasks.name })
+      .from(tasks)
+      .where(and(eq(tasks.forkedFrom, sessionId), eq(tasks.copyOwed, true)))
+      .all();
+  }
+
   /** The session the task's conversation began, or is to begin, as a copy of. */
   getForkedFrom(id: string): string | null {
     const row = this.db()
@@ -960,6 +969,71 @@ export class DatabaseService {
   setTaskSessionId(id: string, sessionId: string): boolean {
     this.db().update(tasks).set({ sessionId }).where(eq(tasks.id, id)).run();
     return this.noteTaskSession(id, sessionId);
+  }
+
+  /**
+   * Say, in one write, which transcript is the task's conversation, in the
+   * account `home`, and which is the `spare` one, to be deleted. `account`: the
+   * task's own choice of one as well; left out, that stays. For a task without a job.
+   */
+  placeConversation(
+    id: string,
+    at: {
+      home: string;
+      sessionId: string;
+      transcript: string;
+      spare: string;
+      account?: string | null;
+    },
+  ): void {
+    this.db().transaction((tx) => {
+      tx.update(tasks)
+        .set({
+          sessionHome: at.home,
+          sessionId: at.sessionId,
+          spareTranscript: at.spare,
+          spareStays: false,
+        })
+        .where(eq(tasks.id, id))
+        .run();
+      this.noteTaskSession(id, at.sessionId, at.transcript);
+      if (at.account !== undefined) {
+        this.setLevelValue('account', { scope: 'task', id }, at.account);
+      }
+    });
+  }
+
+  /** The copy of the task's transcript a move has yet to delete; null for none. */
+  getSpareTranscript(id: string): string | null {
+    const row = this.db()
+      .select({ spare: tasks.spareTranscript })
+      .from(tasks)
+      .where(eq(tasks.id, id))
+      .get();
+    return row?.spare ?? null;
+  }
+
+  /** Whether that copy stays, as there is more in it than in the conversation. */
+  doesSpareStay(id: string): boolean {
+    const row = this.db()
+      .select({ stays: tasks.spareStays })
+      .from(tasks)
+      .where(eq(tasks.id, id))
+      .get();
+    return row?.stays ?? false;
+  }
+
+  setSpareStays(id: string): void {
+    this.db().update(tasks).set({ spareStays: true }).where(eq(tasks.id, id)).run();
+  }
+
+  /** That copy is gone. */
+  forgetSpareTranscript(id: string): void {
+    this.db()
+      .update(tasks)
+      .set({ spareTranscript: null, spareStays: false })
+      .where(eq(tasks.id, id))
+      .run();
   }
 
   /**

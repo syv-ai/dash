@@ -16,6 +16,10 @@ vi.mock('@main/services/claude', async (original) => ({
   sessionTranscriptPath: () => session.file,
   taskTranscriptFolders: () => session.folders,
 }));
+vi.mock('@main/db', async (original) => ({
+  ...(await original<typeof import('@main/db')>()),
+  databaseService: { getTask: () => task },
+}));
 vi.mock('@main/services/session', () => ({
   hasConversation: () => session.hasConversation(),
   onTaskSessionNoted: (listener: (taskId: string) => void) => {

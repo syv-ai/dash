@@ -132,7 +132,7 @@ function ProjectSettingsForm({
             <AccountField
               level={accountLevel}
               own={account}
-              hint="The Claude account this project's tasks start on, those with an account of their own aside. A task with a conversation stays on the account that is on. Kept in Dash, not in the project's folder."
+              hint="The Claude account this project's tasks start on, those with an account of their own aside. A task with a conversation moves only when you move it, from its menu or Details. Kept in Dash, not in the project's folder."
               onPick={setProjectAccount}
             />
           </LocalDefaultsForm>
