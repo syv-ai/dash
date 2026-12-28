@@ -1,0 +1,172 @@
+[
+  {
+    "id": "uuid-1",
+    "parent": null,
+    "message": null,
+    "at": 1767225600000,
+    "blocks": [
+      {
+        "kind": "you",
+        "text": {
+          "text": "say hi",
+          "cut": 0
+        },
+        "images": 0
+      }
+    ],
+    "copiedFrom": null
+  },
+  {
+    "id": "uuid-2",
+    "parent": "uuid-3",
+    "message": "msg-1",
+    "at": 1767225600000,
+    "blocks": [
+      {
+        "kind": "claude",
+        "text": {
+          "text": "Hello from the mock.",
+          "cut": 0
+        }
+      }
+    ],
+    "copiedFrom": null
+  },
+  {
+    "id": "uuid-4",
+    "parent": "uuid-5",
+    "message": null,
+    "at": 1767225600000,
+    "blocks": [],
+    "copiedFrom": null
+  },
+  {
+    "id": "uuid-6",
+    "parent": "uuid-4",
+    "message": null,
+    "at": 1767225600000,
+    "blocks": [
+      {
+        "kind": "you",
+        "text": {
+          "text": "please MAKE_PLAN",
+          "cut": 0
+        },
+        "images": 0
+      }
+    ],
+    "copiedFrom": null
+  },
+  {
+    "id": "uuid-7",
+    "parent": "uuid-8",
+    "message": "msg-2",
+    "at": 1767225600000,
+    "blocks": [
+      {
+        "kind": "tool",
+        "callId": "toolu-1",
+        "name": "Write",
+        "input": {
+          "title": "/fixture/config/plans/a-plan.md",
+          "command": null,
+          "text": {
+            "text": "file_path: /fixture/config/plans/a-plan.md\ncontent:\n# Replay plan\n\n1. Add a parked state\n2. Add a replay route\n",
+            "cut": 0
+          }
+        }
+      }
+    ],
+    "copiedFrom": null
+  },
+  {
+    "id": "uuid-9",
+    "parent": "uuid-7",
+    "message": null,
+    "at": 1767225600000,
+    "blocks": [
+      {
+        "kind": "result",
+        "callId": "toolu-1",
+        "outcome": "done",
+        "output": {
+          "text": "File created successfully at: /fixture/config/plans/a-plan.md (file state is current in your context — no need to Read it back)",
+          "cut": 0
+        },
+        "patches": [],
+        "taskId": null
+      }
+    ],
+    "copiedFrom": null
+  },
+  {
+    "id": "uuid-10",
+    "parent": "uuid-9",
+    "message": "msg-3",
+    "at": 1767225600000,
+    "blocks": [
+      {
+        "kind": "tool",
+        "callId": "toolu-2",
+        "name": "ExitPlanMode",
+        "input": {
+          "title": "# Replay plan",
+          "command": null,
+          "text": {
+            "text": "plan:\n# Replay plan\n\n1. Add a parked state\n2. Add a replay route\n\nplanFilePath: /fixture/config/plans/a-plan.md",
+            "cut": 0
+          },
+          "plan": {
+            "text": "# Replay plan\n\n1. Add a parked state\n2. Add a replay route\n",
+            "cut": 0
+          }
+        }
+      }
+    ],
+    "copiedFrom": null
+  },
+  {
+    "id": "uuid-11",
+    "parent": "uuid-10",
+    "message": null,
+    "at": 1767225600000,
+    "blocks": [
+      {
+        "kind": "result",
+        "callId": "toolu-2",
+        "outcome": "declined",
+        "output": {
+          "text": "The user doesn't want to proceed with this tool use. The tool use was rejected (eg. if it was a file edit, the new_string was NOT written to the file). To tell you how to proceed, the user said:\nneeds tests",
+          "cut": 0
+        },
+        "patches": [],
+        "taskId": null
+      }
+    ],
+    "copiedFrom": null
+  },
+  {
+    "id": "uuid-12",
+    "parent": "uuid-11",
+    "message": "msg-4",
+    "at": 1767225600000,
+    "blocks": [
+      {
+        "kind": "claude",
+        "text": {
+          "text": "Done, the tool ran.",
+          "cut": 0
+        }
+      }
+    ],
+    "copiedFrom": null
+  },
+  {
+    "id": "uuid-13",
+    "parent": "uuid-12",
+    "message": null,
+    "at": 1767225600000,
+    "blocks": [],
+    "copiedFrom": null
+  }
+]

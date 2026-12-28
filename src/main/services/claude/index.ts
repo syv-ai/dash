@@ -22,8 +22,7 @@ export {
 } from './claudeEnv';
 export { readAccountSignIn } from './accountSignIn';
 export { accountsService } from './AccountsService';
-export { DEFAULT_HOME, isWorkspaceTrusted, mainRepoRoot } from './claudePaths';
-export type { ClaudeHome } from './claudePaths';
+export { ClaudeHome, DEFAULT_HOME, isWorkspaceTrusted, mainRepoRoot } from './claudePaths';
 export { appHome, claudeHomes, homeAt, homeOf, homeOfProject, jobOf, keyOf, refOf } from './homes';
 export type { ClaudeJob } from './homes';
 export {
@@ -37,10 +36,12 @@ export {
   folderTranscripts,
   conversationExists,
   findConversation,
+  isMissing,
   latestConversation,
   sessionConversation,
   sessionsLastActiveMs,
   sessionTranscriptPath,
+  taskTranscriptFolders,
 } from './taskTranscripts';
 export type { LiveSessionOf } from './claudeSessionRegistry';
 /** @internal Test seam: other modules' tests make live sessions. */
@@ -51,15 +52,19 @@ export {
   sessionAttribution,
   setCommitAttributionValue,
 } from './commitAttribution';
+export { readOrganizationPolicies, record } from './claudeSettingsSources';
 export { claudeAccount } from './claudeAccount';
 export type { ClaudeAccount } from './claudeAccount';
 export { claudeBillingService } from './ClaudeBillingService';
 export { contextUsageService } from './ContextUsageService';
 export type { WaitKind } from './hookPayload';
-export { hookEvents, hookServer } from './HookServer';
+export { getHookPortFilePath, hookEvents, hookServer } from './HookServer';
 export type { HookEventMap } from './HookServer';
-export type { HookElicitation, HookToolCall } from './hookPorts';
+/** @internal Test seam: the conversation's tests connect the hook server to nothing but themselves. */
+export { noopHookPorts } from './hookPorts';
+export type { HookElicitation, HookToolCall, ModPosts } from './hookPorts';
 export { removeLegacyFolderHooks } from './legacyFolderHooks';
+export { readPromptHistory } from './promptHistory';
 export { readRemoteControlDefault } from './remoteControlDefault';
 export { preGrantsProjectMcp } from './projectMcpGrant';
 export { buildTaskHooks, taskContextHook } from './taskHooks';
@@ -68,7 +73,8 @@ export { stripHostTerminalEnv } from './hostTerminalEnv';
 export { JobsWatcher, JOB_STATE_FILE } from './jobsWatcher';
 export { jobScratchDir } from './scratchpad';
 export { scratchpadWatcher } from './ScratchpadWatcher';
-export { listAgents, listSlashCommands } from './slashCommands';
+export { listAgents, listSessionNames, listSlashCommands } from './slashCommands';
+export { usagePeriods } from './usageReport';
 export { tokenStatsService } from './TokenStatsService';
 
 /** Stop the hook server, the watches and the token-stats recomputes (quit). */

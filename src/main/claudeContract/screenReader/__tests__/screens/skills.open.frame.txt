@@ -1,0 +1,77 @@
+{
+  "kind": "panel",
+  "panel": {
+    "fidelity": "parsed",
+    "title": "Skills",
+    "from": null,
+    "tabs": [],
+    "over": null,
+    "onTabs": false,
+    "isPrompt": false,
+    "input": {
+      "kind": "rows"
+    },
+    "items": [
+      {
+        "kind": "text",
+        "text": "2 skills"
+      },
+      {
+        "kind": "search",
+        "value": "",
+        "placeholder": "Search skills…",
+        "focused": false
+      },
+      {
+        "kind": "row",
+        "state": "on",
+        "label": "alpha, user · < 20 tokens",
+        "name": "alpha",
+        "about": "user · < 20 tokens",
+        "focused": true
+      },
+      {
+        "kind": "row",
+        "state": "on",
+        "label": "beta, user · < 20 tokens",
+        "name": "beta",
+        "about": "user · < 20 tokens",
+        "focused": false
+      }
+    ],
+    "hints": [
+      {
+        "chord": "↑/↓",
+        "action": "navigate"
+      },
+      {
+        "chord": "space",
+        "action": "change"
+      },
+      {
+        "chord": "/",
+        "action": "search",
+        "does": "search"
+      },
+      {
+        "chord": "t",
+        "action": "sort"
+      },
+      {
+        "chord": "esc",
+        "action": "close",
+        "does": "close"
+      }
+    ],
+    "announced": [],
+    "raw": [
+      "Skills",
+      "2 skills",
+      "Search skills…",
+      "on: alpha, user · < 20 tokens",
+      "on: beta, user · < 20 tokens",
+      "↑/↓ to navigate · space to change · / to search · t to sort · esc to close"
+    ],
+    "cursor": 3
+  }
+}

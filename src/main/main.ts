@@ -24,6 +24,7 @@ import {
   commandPriorityService,
   cpuBudgetService,
   noteHookSession,
+  onTaskSessionMoved,
   ptyRegistry,
   sessionCounts,
   sessionRollover,
@@ -33,6 +34,14 @@ import {
   trackActivity,
 } from '@main/services/session';
 import type { TaskSessionPorts } from '@main/services/session';
+import {
+  conversationService,
+  liveConversations,
+  liveModEnv,
+  livePosts,
+  prepareLiveMod,
+  WIDGET_CONTEXT,
+} from '@main/services/conversation';
 import {
   limitNotice,
   limitReadingsService,
@@ -129,6 +138,7 @@ const booted = app.whenReady().then(async () => {
     setTaskInbox,
     noteHookSession,
     noteToolEnd: appLinkCreatedPrs,
+    mod: livePosts,
     isHookTarget: (id) => taskSessionService.isHookTarget(id),
     usage: {
       noteLimits: (taskId, sessionId, limits, apiMs) =>
@@ -146,6 +156,7 @@ const booted = app.whenReady().then(async () => {
   setTaskLifecyclePort({
     disposeLanguageServers: (worktreePath) => languageServers.disposeWorktree(worktreePath),
     cancelWizards: (taskId) => wizardHost().cancelForTask(taskId),
+    forgetConversation: (taskId) => liveConversations.forget(taskId),
   });
 
   // Wired before any task session starts (IPC and the control API both
@@ -155,7 +166,14 @@ const booted = app.whenReady().then(async () => {
   taskSessionService.connect({
     sessionAccess: (task) => controlAccess?.sessionAccess(task) ?? null,
     taskListChanged: (projectId) => taskEvents.emitChanged(projectId),
+    conversation: {
+      prepare: prepareLiveMod,
+      env: liveModEnv,
+      context: WIDGET_CONTEXT,
+      run: (taskId, command) => conversationService.runCommand(taskId, command),
+    },
   });
+  onTaskSessionMoved((projectId) => taskEvents.emitChanged(projectId));
 
   // Before any session starts: its commands read the files these write.
   cpuBudgetService.start();
@@ -198,6 +216,7 @@ const booted = app.whenReady().then(async () => {
     },
     links: await links,
     menu: { setAppMenu },
+    conversations: conversationService,
   });
 
   // Watch every project's Claude memory for the project rows' "new memories" badge.
@@ -257,8 +276,10 @@ const booted = app.whenReady().then(async () => {
   // Cached for the settings UI. Probed again, after the first probe so its
   // answer can't land last, when the login shell's background read changed
   // the PATH boot started on.
-  void Promise.all([detectClaudeCli(), launchPathSettled]).then(([, changed]) => {
-    if (changed) void redetectClaudeCli();
+  void Promise.all([detectClaudeCli(), launchPathSettled]).then(async ([, changed]) => {
+    if (changed) await redetectClaudeCli();
+    // Only now is it known which Claude Code there is.
+    await taskSessionService.prepareConversations();
   });
 });
 

@@ -4,7 +4,7 @@ import { registerNames, telemetryService } from '@main/services/telemetry';
 import { instrumentIpcHandlers } from './instrumentIpc';
 import { reportKeys } from './reportKey';
 import { registerAppIpc } from './appIpc';
-import type { ControlPort, LinksPort, MenuPort } from './ports';
+import type { ControlPort, ConversationsPort, LinksPort, MenuPort } from './ports';
 import { registerProjectIpc } from './projectIpc';
 import { registerScaffoldIpc } from './scaffoldIpc';
 import { registerSettingsIpc } from './settingsIpc';
@@ -24,6 +24,7 @@ import { registerDiffCommentsIpc } from './diffCommentsIpc';
 import { registerPrIpc } from './prIpc';
 import { registerPrReviewIpc } from './prReviewIpc';
 import { registerTokenStatsIpc } from './tokenStatsIpc';
+import { registerUsageIpc } from './usageIpc';
 import { portsWatch, registerPortsIpc } from './portsIpc';
 import { drawerTabsWatch, registerDrawerTabsIpc } from './drawerTabsIpc';
 import { registerWorkspaceConfigIpc } from './workspaceConfigIpc';
@@ -34,6 +35,7 @@ import { registerLinksIpc } from './linksIpc';
 import { registerLspIpc } from './lspIpc';
 import { registerClaudeIpc } from './claudeIpc';
 import { healthWatch, registerSystemHealthIpc } from './systemHealthIpc';
+import { conversationWatch, registerConversationIpc } from './conversationIpc';
 import { registerWatchIpc } from './watchIpc';
 import { registerEventsIpc } from './eventsIpc';
 import { registerWizardIpc } from './wizardIpc';
@@ -44,6 +46,7 @@ export function registerAllIpc(ports: {
   control: ControlPort;
   links: LinksPort;
   menu: MenuPort;
+  conversations: ConversationsPort;
 }): void {
   registerNames('channel', reportKeys(Object.keys(contract)));
   // First, so every handler below reports its failures (docs/telemetry.md).
@@ -55,7 +58,7 @@ export function registerAllIpc(ports: {
   registerSettingsIpc(ports);
   registerProjectIpc();
   registerScaffoldIpc();
-  registerTaskIpc();
+  registerTaskIpc(ports);
   registerPtyIpc();
   registerGitIpc();
   registerGithubIpc();
@@ -71,6 +74,7 @@ export function registerAllIpc(ports: {
   registerPrIpc();
   registerPrReviewIpc();
   registerTokenStatsIpc();
+  registerUsageIpc();
   registerPortsIpc(ports.links);
   registerDrawerTabsIpc();
   registerWorkspaceConfigIpc();
@@ -81,6 +85,7 @@ export function registerAllIpc(ports: {
   registerLspIpc();
   registerClaudeIpc();
   registerSystemHealthIpc();
+  registerConversationIpc();
   registerEventsIpc();
   registerWatchIpc({
     scratchpad: scratchpadWatch,
@@ -88,6 +93,7 @@ export function registerAllIpc(ports: {
     tree: treeWatch,
     ports: portsWatch,
     drawerTabs: drawerTabsWatch,
+    conversation: conversationWatch,
     health: healthWatch,
   });
   registerWizardIpc();

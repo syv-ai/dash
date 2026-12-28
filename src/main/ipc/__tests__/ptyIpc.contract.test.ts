@@ -19,7 +19,7 @@ const pty = vi.hoisted(() => {
     UntrustedWorkspaceError,
     attach: vi.fn(),
     startPty: vi.fn(),
-    write: vi.fn(),
+    paneInput: vi.fn(),
     resize: vi.fn(),
     kill: vi.fn(),
     enableRemoteControl: vi.fn(),
@@ -179,12 +179,12 @@ describe('ptyIpc contract', () => {
   describe('pty:input', () => {
     it('pty:input rejects a malformed argument', () => {
       send('pty:input', { id: 's1', data: 42 });
-      expect(pty.write).not.toHaveBeenCalled();
+      expect(pty.paneInput).not.toHaveBeenCalled();
     });
 
-    it('pty:input delegates to write', () => {
+    it('pty:input delegates to paneInput', () => {
       send('pty:input', { id: 's1', data: 'ls\r' });
-      expect(pty.write).toHaveBeenCalledWith('s1', 'ls\r');
+      expect(pty.paneInput).toHaveBeenCalledWith('s1', 'ls\r');
     });
   });
 

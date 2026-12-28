@@ -172,6 +172,8 @@ export interface Task {
   protected: boolean;
   /** The task sidebar's tabs this task shows or hides, over its project's and the app's choice. */
   sidebarTabs: TabChoices;
+  /** Its session shows as a conversation, or in its terminal; null goes by the setting. */
+  showConversation: boolean | null;
   sortOrder: number;
   /** When the transcript read behind its token total started; null when none covers
    *  every session and transcript path recorded for it. */
@@ -259,6 +261,8 @@ export type TaskPatch = {
   parentTaskId?: string | null;
   /** Merged into the task's own, per tab. */
   sidebarTabs?: TabChoicesChange;
+  /** null goes by the setting again. */
+  showConversation?: boolean | null;
   launchOptions?: Partial<TaskLaunchOptions>;
 };
 

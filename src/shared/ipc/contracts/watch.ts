@@ -14,6 +14,8 @@ const watchTopicSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('ports'), taskId }),
   /** The task's drawer tabs, for this page (`drawerTabs:changed`). */
   z.object({ kind: z.literal('drawerTabs'), taskId }),
+  /** The task's conversation (`conversation:changed`). */
+  z.object({ kind: z.literal('conversation'), taskId }),
   /** System health's live sampling, while the health popover is open. */
   z.object({ kind: z.literal('health') }),
 ]);

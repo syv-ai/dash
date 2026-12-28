@@ -1,0 +1,60 @@
+{
+  "kind": "panel",
+  "panel": {
+    "fidelity": "parsed",
+    "title": "Resume session",
+    "from": null,
+    "tabs": [],
+    "over": null,
+    "onTabs": false,
+    "isPrompt": false,
+    "input": {
+      "kind": "number",
+      "min": 1,
+      "max": 0,
+      "several": false,
+      "typed": ""
+    },
+    "items": [
+      {
+        "kind": "search",
+        "value": "hi",
+        "placeholder": null,
+        "focused": false
+      },
+      {
+        "kind": "text",
+        "text": "project"
+      },
+      {
+        "kind": "text",
+        "text": "No sessions match \"hi\"."
+      }
+    ],
+    "hints": [
+      {
+        "chord": "ctrl+a",
+        "action": "show all projects"
+      },
+      {
+        "chord": "ctrl+b",
+        "action": "only show current branch"
+      },
+      {
+        "chord": "esc",
+        "action": "close",
+        "does": "close"
+      }
+    ],
+    "announced": [],
+    "raw": [
+      "Resume session",
+      "Search: hi",
+      "project",
+      "No sessions match \"hi\".",
+      "Nothing to select. Escape to cancel:",
+      "ctrl+a to show all projects · ctrl+b to only show current branch · esc to close"
+    ],
+    "cursor": 4
+  }
+}

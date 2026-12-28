@@ -65,6 +65,9 @@
      command or path reads apart from the prose around it, at the user's
      request. Not link blue, not a state's colour. */
   --color-code-ink: hsl(var(--code-ink));
+  /* What a message to Claude calls by name (a `/command`, an `@file`), in the
+     box and once sent: a quiet teal, at the user's request. */
+  --color-named: hsl(var(--named));
   --color-hover: hsl(var(--hover));
   --color-select: hsl(var(--select));
   /* What a search matched in a row's text (`Highlight`): a neutral wash of
@@ -92,6 +95,13 @@
   /* Lines added / deleted (diffstats, diff gutters, history): one pair app-wide. */
   --color-loc-add: hsl(var(--loc-add));
   --color-loc-del: hsl(var(--loc-del));
+  /* Code's syntax where Dash draws it itself (`ui/blocks/CodeBlock`), a logged
+     exception (docs/styling.md). */
+  --color-syntax-keyword: hsl(var(--syntax-keyword));
+  --color-syntax-string: hsl(var(--syntax-string));
+  --color-syntax-literal: hsl(var(--syntax-literal));
+  --color-syntax-name: hsl(var(--syntax-name));
+  --color-syntax-type: hsl(var(--syntax-type));
   /* A merged PR (GitHub's purple): PR state colours, prStatusColors.ts. */
   --color-pr-merged: hsl(var(--pr-merged));
   /* Service ("port") terminals' tab tint. */
@@ -158,10 +168,14 @@
      and rail as it opens or closes); a theme animation, so `motion-safe:`
      applies (`fadeIn` below). */
   --animate-fade-in: fadeIn var(--motion-calm) var(--ease-settle);
+  /* `animate-row-in`: a row added to a conversation that is on screen: room is
+     made for it as it fades in (`message-scroller`). */
+  --animate-row-in: rowIn var(--motion-calm) var(--ease-settle);
   /* A dialog's card arriving, and the scrim and card backing out (held at
      their last frame until the dialog unmounts). Theme animations, so they
      take variants (`data-[state=closed]:animate-fade-out`). */
   --animate-scale-in: scaleIn var(--motion-calm) var(--ease-settle);
+  --animate-popover-in: popoverIn var(--motion-calm) var(--ease-settle);
   --animate-fade-out: fadeOut var(--motion-calm) var(--ease-calm) forwards;
   --animate-scale-out: scaleOut var(--motion-calm) var(--ease-calm) forwards;
   /* `animate-skeleton`: a placeholder's slow pulse while its content loads
@@ -185,6 +199,13 @@
       translate: -2px 0;
     }
   }
+  /* `shimmer`'s pass, as slow as a skeleton's breath. */
+  --animate-shimmer: shimmer calc(var(--motion-slow) * 4) linear infinite;
+  @keyframes shimmer {
+    to {
+      background-position: 0 0;
+    }
+  }
   @keyframes skeleton {
     50% {
       opacity: 0.5;
@@ -201,7 +222,7 @@
     }
   }
 
-  /* ── Type scale: five sizes, nothing else, under Tailwind's own names ── */
+  /* ── Type scale: six sizes, nothing else, under Tailwind's own names ── */
   --text-*: initial;
   --text-xs: 11px;
   --text-xs--line-height: 16px;
@@ -209,6 +230,8 @@
   --text-sm--line-height: 18px;
   --text-base: 13px;
   --text-base--line-height: 20px;
+  --text-md: 14px;
+  --text-md--line-height: 22px;
   --text-lg: 16px;
   --text-lg--line-height: 24px;
   --text-xl: 20px;
@@ -419,6 +442,8 @@
      type-subheading  11 semibold ink-2        group labels inside a section (Staged)
      type-label       12 ink-3                 key columns, field labels
      type-body        12 ink                   running text: messages, descriptions
+     type-prose       14 ink                   a conversation, read at length
+     type-prose-heading  14 semibold ink       a heading inside such prose
      type-caption     11 ink-3                 hints, meta lines, timestamps */
 @utility type-title {
   @apply text-lg font-semibold tracking-tight text-ink;
@@ -435,8 +460,131 @@
 @utility type-body {
   @apply text-sm font-normal text-ink;
 }
+@utility type-prose {
+  @apply text-md font-normal text-ink;
+}
+@utility type-prose-heading {
+  @apply text-md font-semibold text-ink;
+}
 @utility type-caption {
   @apply text-xs font-normal text-ink-3;
+}
+
+/* ── Rendered Markdown's vertical rhythm (ui/blocks/Markdown) ──
+   In `em`, so a comment's 12px text and a conversation's 14px keep one
+   rhythm. A heading stands off what is above it and close to what it heads;
+   a list's items sit closer than paragraphs, a loose list's halfway. */
+@utility markdown-flow {
+  & > * + * {
+    margin-top: 0.75em;
+  }
+  & > * + [role='heading'] {
+    margin-top: 1.4em;
+  }
+  & > [role='heading'] + * {
+    margin-top: 0.45em;
+  }
+}
+/* A text that is being written: each block, and each line of a list or a table,
+   fades in as it begins. The words that go on in one are `Written`'s. */
+@utility markdown-writing {
+  & > *,
+  & li,
+  & tr {
+    animation: var(--animate-fade-in);
+  }
+}
+@utility markdown-list {
+  padding-left: 1.7em;
+  & > li + li {
+    margin-top: 0.3em;
+  }
+  /* A list right under its item's own line. */
+  & > li > :is(ul, ol) {
+    margin-top: 0.3em;
+  }
+}
+@utility markdown-list-loose {
+  & > li + li {
+    margin-top: 0.6em;
+  }
+}
+/* A table, code or a diagram stands off the text around it, which its lines or its surface crowd. */
+@utility markdown-apart {
+  .markdown-flow > &:not(:first-child) {
+    margin-top: 1.4em;
+  }
+  .markdown-flow > &:not(:last-child) {
+    margin-bottom: 1.4em;
+  }
+}
+/* A task's checkbox stands where the list's marker would. */
+@utility markdown-task {
+  list-style: none;
+  margin-left: -1.6em;
+}
+/* A conversation's one measure, for its rows and all that stands under them (the
+   message box, what Claude Code asks, the subagents): a column of text at most
+   656px wide in the middle, and the messages' times hung in the margin at
+   its right, which takes from the left one where the pane has no room for both.
+   A pane narrower still (the editor open beside it) has no such margin, and a
+   time stands over its message. */
+@utility conversation-pane {
+  container: conversation / size;
+}
+@utility conversation-column {
+  width: 100%;
+  max-width: 816px;
+  margin-inline: auto;
+  padding-inline: clamp(40px, 100% - 736px, 80px) 80px;
+  @container conversation (width < 480px) {
+    padding-inline: 24px;
+  }
+}
+/* What a narrow pane has no room for. */
+@utility conversation-wide {
+  @container conversation (width < 480px) {
+    display: none;
+  }
+}
+/* What takes the message box's place, at most this much of the pane: two thirds,
+   and more of a low one, where what Claude asks comes before what was said. */
+@utility conversation-cap {
+  max-height: max(66cqh, min(88cqh, 480px));
+}
+/* What a question is about: it scrolls, but keeps this much (or all of a
+   shorter one) however low the pane; past that the whole panel scrolls. */
+@utility conversation-asked {
+  min-height: calc-size(max-content, min(size, 128px));
+  overflow-y: auto;
+}
+@utility conversation-time {
+  position: absolute;
+  left: 100%;
+  width: 64px;
+  text-align: right;
+  @container conversation (width < 480px) {
+    position: static;
+    width: auto;
+  }
+}
+/* A conversation's rows: Claude's words and yours set apart, a run of tool
+   calls held together with more room around it, and each message of yours opening a turn, as the first
+   row of a day does under the day's name. */
+@utility conversation-flow {
+  & > * + * {
+    margin-top: 20px;
+  }
+  & > * + [data-row='tool'],
+  & > [data-row='tool'] + * {
+    margin-top: 28px;
+  }
+  & > [data-row='tool'] + [data-row='tool'] {
+    margin-top: 4px;
+  }
+  & > * + :is([data-row='you'], [data-day]) {
+    margin-top: 32px;
+  }
 }
 
 /* ── Motion durations: the only lengths a transition or animation
@@ -464,6 +612,23 @@
   .animate-spin,
   .animate-pulse {
     animation: none;
+  }
+}
+/* Words that say something goes on (`Marker`, `Trace`): a lighter stretch of
+   their own ink passes over them, over and over. Under reduced motion they are
+   plain. */
+@utility shimmer {
+  @media (prefers-reduced-motion: no-preference) {
+    background: linear-gradient(
+        90deg,
+        currentColor 40%,
+        color-mix(in oklab, currentColor 35%, transparent) 50%,
+        currentColor 60%
+      )
+      100% 0 / 250% 100%;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+    animation: var(--animate-shimmer);
   }
 }
 @utility duration-quick {
@@ -513,6 +678,7 @@
     /* Rose: 5.8 / 7.0:1 on ground / well, 5.0 / 5.9:1 on Code's select
        tint over them. */
     --code-ink: 335 55% 40%;
+    --named: 186 55% 26%;
     --hover: 225 20% 20% / 0.05;
     --select: 225 20% 20% / 0.09;
     --mark: 225 20% 20% / 0.16;
@@ -572,6 +738,14 @@
     --lane-4: 180 85% 21%;
     --lane-5: 315 50% 38%;
 
+    /* Code's syntax: quiet, near the ink in lightness, so code reads as text
+       first. */
+    --syntax-keyword: 265 45% 45%;
+    --syntax-string: 158 60% 25%;
+    --syntax-literal: 24 75% 36%;
+    --syntax-name: 214 70% 40%;
+    --syntax-type: 190 75% 27%;
+
     --font-sans:
       'SF Pro Text', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
     --font-mono:
@@ -616,6 +790,7 @@
     /* Soft rose: 10.2 / 9.4 / 8.4:1 on ground / well / raised, 8.4 / 7.4 /
        6.4:1 on Code's select tint over them; under ink (15.0 on well). */
     --code-ink: 335 55% 78%;
+    --named: 184 38% 70%;
     --hover: 0 0% 100% / 0.05;
     --select: 0 0% 100% / 0.09;
     --mark: 0 0% 100% / 0.2;
@@ -658,6 +833,12 @@
     --lane-3: 110 50% 66%;
     --lane-4: 180 65% 42%;
     --lane-5: 315 50% 70%;
+
+    --syntax-keyword: 265 65% 80%;
+    --syntax-string: 145 35% 70%;
+    --syntax-literal: 26 70% 73%;
+    --syntax-name: 212 80% 78%;
+    --syntax-type: 188 45% 68%;
   }
 }
 
@@ -765,6 +946,9 @@
 
 /* ── Scrollbar ────────────────────────────────────────────── */
 
+html {
+  --scrollbar-thin: 3px;
+}
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
@@ -785,13 +969,18 @@
 }
 
 /* Slim hover-only scrollbar: the thumb only shows while hovering the area.
-   Its gutter is always reserved, so content overflowing never narrows it. */
+   Its gutter is always reserved, so content overflowing never narrows it.
+   `scrollbar-thin-beside` is as wide as what scrolls in one, for what must line
+   up with it. */
 .scrollbar-thin-hover {
   scrollbar-gutter: stable;
 }
 .scrollbar-thin-hover::-webkit-scrollbar {
-  width: 3px;
-  height: 3px;
+  width: var(--scrollbar-thin);
+  height: var(--scrollbar-thin);
+}
+@utility scrollbar-thin-beside {
+  padding-right: var(--scrollbar-thin);
 }
 /* Radix Select's stylesheet hides its viewport's scrollbar; the list keeps the thin one. */
 .scrollbar-thin-hover[data-radix-select-viewport] {
@@ -882,6 +1071,20 @@
 
 /* ── Animations ───────────────────────────────────────────── */
 
+/* To its height as it is by then, since a reply goes on growing meanwhile. Only
+   the height is clipped: a message's time hangs beside it. */
+@keyframes rowIn {
+  from {
+    opacity: 0;
+    height: 0;
+    margin-top: 0;
+    overflow-y: clip;
+  }
+  to {
+    height: calc-size(auto, size);
+    overflow-y: clip;
+  }
+}
 @keyframes fadeIn {
   from {
     opacity: 0;
@@ -926,6 +1129,15 @@
 .collapse-grid > * {
   overflow: hidden;
 }
+.collapse-fades {
+  opacity: 0;
+  transition:
+    height var(--motion-calm) var(--ease-settle),
+    opacity var(--motion-calm) var(--ease-settle);
+}
+.collapse-fades:has(> [data-state='open']) {
+  opacity: 1;
+}
 /* Shut, the content stays mounted but out of the Tab order and the
    accessibility tree: hidden once the fold has closed, shown at once as it
    opens. */
@@ -969,9 +1181,6 @@
     opacity: 1;
     transform: translateY(0) scale(1);
   }
-}
-.animate-popover-in {
-  animation: popoverIn var(--motion-calm) var(--ease-settle);
 }
 
 @keyframes fadeOut {

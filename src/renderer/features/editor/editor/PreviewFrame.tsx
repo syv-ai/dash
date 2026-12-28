@@ -1,5 +1,4 @@
 import { useMemo, useReducer } from 'react';
-import { roleColor } from '../monacoTheme';
 import { askToRunScripts, useScriptState, type FileVersion } from './htmlScripts';
 import {
   previewDocument,
@@ -15,7 +14,7 @@ import { usePreviewImages } from './usePreviewImages';
 import { clock, usePassed } from '@renderer/platform';
 import { Banner, sheetSurface } from '@renderer/ui/blocks';
 import { useMeasure } from '@renderer/ui/hooks';
-import { cn } from '@renderer/lib';
+import { cn, roleColor } from '@renderer/lib';
 
 interface PreviewFrameProps {
   kind: PreviewKind;

@@ -32,12 +32,13 @@ import { useTaskBranch } from '@renderer/features/git';
 import { copyText, revealInFolder, revealLabel } from '@renderer/platform';
 import { showTaskMemory } from '@renderer/features/memory';
 import { applySessionSetting } from './applySessionSetting';
+import { ConversationItem } from './ConversationItem';
 import { MainTaskItems } from './MainTaskItems';
 import type { MenuParts, TaskMenuParts } from './menuParts';
 import { useBypassAvailability } from './resources';
 import { TaskAccountItem } from './TaskAccountItem';
 import { canRestartSession, restartSession } from './restartSession';
-import { sessionRegistry } from '@renderer/features/terminal/browser';
+import { focus } from '@renderer/state/keyboard';
 
 /** What the favourite toggle says. */
 const favoriteLabel = (favorite: boolean) =>
@@ -67,11 +68,8 @@ export function useTaskMenuFocus(): TaskMenuFocus {
       onCloseAutoFocus: (e: Event) => {
         if (!toTerminal.current) return;
         toTerminal.current = false;
-        const id = useProjects.getState().activeTaskId;
-        const session = id ? sessionRegistry.get(id) : undefined;
-        if (!session) return;
-        e.preventDefault();
-        session.focus();
+        // Kept from the trigger only where the prompt took it.
+        if (focus.to('agent')) e.preventDefault();
       },
     }),
     [],
@@ -172,6 +170,7 @@ export function TaskMenuItems({
         </>
       )}
       <Separator />
+      {task && !builtin && <ConversationItem task={task} Item={Item} />}
       {task && <TaskAccountItem task={task} parts={parts} />}
       <Item onSelect={onSettings}>
         <Settings size={13} strokeWidth={1.8} />

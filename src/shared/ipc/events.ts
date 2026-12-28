@@ -1,6 +1,8 @@
 import type { ActivityInfo } from '../activity';
 import type { AutoUpdateStatus } from '../autoUpdate';
 import type { ClaudeBilling } from '../claudeBilling';
+import type { Dock, SessionVersion } from '../conversation/dock';
+import type { LiveUpdate } from '../conversation/live';
 import type { ClaudeUpdateState } from '../claudeUpdate';
 import type { LeveledSetting } from '../leveledSettings';
 import type { HeldTaskNotice } from '../types';
@@ -67,6 +69,12 @@ export interface MainEvents {
   /** Something in a project's memory folder changed. */
   'memory:changed': { projectId: string; dir: string };
   'agent:scratchpadChanged': { taskId: string };
+  /** A transcript of a watched task's sessions was written. */
+  'conversation:changed': { taskId: string };
+  /** The foot of a watched task's conversation: the message box, or what its session asks. */
+  'conversation:dock': { taskId: string; dock: Dock; claude: SessionVersion };
+  /** What a watched task's session does that its transcript doesn't hold yet; the first has all of it. */
+  'conversation:live': { taskId: string; update: LiveUpdate };
 
   // Sessions and terminals
   'pty:activity': Record<string, ActivityInfo>;
@@ -109,6 +117,8 @@ export interface MainEvents {
   'editor:treeChanged': { cwd: string };
   /** Dash stopped answering while these pages ran their scripts, so main ended them (`PageGuard`): each file version as `editor:servePage` named it. */
   'editor:pagesStopped': { versions: string[] };
+  /** A served page that is heard said something: untrusted, whatever it is. `version` as `editor:servePage` had it. */
+  'editor:pageSaid': { address: string; version: string; said: string };
   /** A task's diff comments changed outside the editor (agent drafts, a submit). */
   'diffComments:changed': { taskId: string };
   /** The PRs linked to a task changed: one its session opened, or one linked or unlinked. */

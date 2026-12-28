@@ -1,0 +1,32 @@
+cursor 49,26
+Claude Code v0.0.0
+Opus 5.6 · API Usage Billing
+/fixture/project
+you: say hi
+claude: Hello from the mock.
+Worked for 0s · done 1:00 AM
+you: please RUN_BACKGROUND
+tool: Bash (sleep 45)
+Running in the background (↓ to manage)
+claude: Done, the tool ran.
+Worked for 0s · done 1:00 AM
+you: please RUN_LOOP
+tool: Bash (for n in 1 2 3 4 5 6 7 8 9 10 11 12; do
+  echo "still waiting for the file"; sleep 5…)
+Running in the background (↓ to manage)
+claude: Done, the tool ran.
+Worked for 0s · done 1:00 AM
+you: please TALK_SLOWLY
+claude: word1 
+Working…
+Tip: a tip
+Background
+2 shells
+1. running: for n in 1 2 3 4 5 6 7 8 9 10 11 12; do echo "still waiting for the file"; sleep 5 done # and on and on and on and on and on and on and on and on and on and on and on and on and on and on and on and on and on and on and on and on, running
+2. running: sleep 45, running
+3. Earlier in this session
+Select with numbers [1-3]. Then Enter to submit:
+esc to close
+manual mode on  ·  2 shells
+ parity session
+$

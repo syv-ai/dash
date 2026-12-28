@@ -1,0 +1,8 @@
+{"type":"user","uuid":"uuid-1","parentUuid":null,"timestamp":"2026-01-01T00:00:00.000Z","isSidechain":false,"origin":{"kind":"human"},"message":{"content":"say hi"}}
+{"type":"assistant","uuid":"uuid-2","parentUuid":"uuid-3","timestamp":"2026-01-01T00:00:00.000Z","isSidechain":false,"message":{"id":"msg-1","content":[{"type":"text","text":"Hello from the mock."}]}}
+{"type":"system","subtype":"turn_duration","uuid":"uuid-4","parentUuid":"uuid-5","timestamp":"2026-01-01T00:00:00.000Z","isMeta":false,"isSidechain":false}
+{"type":"user","uuid":"uuid-6","parentUuid":"uuid-4","timestamp":"2026-01-01T00:00:00.000Z","isSidechain":false,"origin":{"kind":"human"},"message":{"content":"please RUN_TOOL"}}
+{"type":"assistant","uuid":"uuid-7","parentUuid":"uuid-8","timestamp":"2026-01-01T00:00:00.000Z","isSidechain":false,"message":{"id":"msg-2","content":[{"type":"tool_use","id":"toolu-1","name":"Bash","input":{"command":"touch made-by-tool.txt","description":"Create a file"}}]}}
+{"type":"user","uuid":"uuid-9","parentUuid":"uuid-7","timestamp":"2026-01-01T00:00:00.000Z","isSidechain":false,"message":{"content":[{"tool_use_id":"toolu-1","type":"tool_result","content":"(Bash completed with no output)","is_error":false},{"type":"text","text":"use a better name"}]},"toolUseResult":{"stdout":"","stderr":"","interrupted":false,"isImage":false,"noOutputExpected":true}}
+{"type":"assistant","uuid":"uuid-10","parentUuid":"uuid-9","timestamp":"2026-01-01T00:00:00.000Z","isSidechain":false,"message":{"id":"msg-3","content":[{"type":"text","text":"Done, the tool ran."}]}}
+{"type":"system","subtype":"turn_duration","uuid":"uuid-11","parentUuid":"uuid-10","timestamp":"2026-01-01T00:00:00.000Z","isMeta":false,"isSidechain":false}

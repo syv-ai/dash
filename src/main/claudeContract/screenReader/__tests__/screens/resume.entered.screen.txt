@@ -1,0 +1,16 @@
+cursor 37,12
+Claude Code v0.0.0
+Opus 5.6 · API Usage Billing
+/fixture/project
+you: a second talk
+claude: Hello from the mock.
+Worked for 0s · done 1:00 AM
+you: /resume
+Resume session
+Search: hi
+project
+
+No sessions match "hi".
+Nothing to select. Escape to cancel:
+ctrl+a to show all projects · ctrl+b to only show current branch · esc to close
+ parity session

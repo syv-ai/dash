@@ -1,0 +1,8 @@
+cursor 53,8
+you: /tasks
+ parity session
+Background
+1. System tasks, 1 hidden
+2. Earlier in this session
+Select with numbers [1-2]. Then Enter to submit:
+esc to close

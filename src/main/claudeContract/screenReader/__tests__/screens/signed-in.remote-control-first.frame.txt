@@ -1,0 +1,79 @@
+{
+  "kind": "panel",
+  "panel": {
+    "fidelity": "parsed",
+    "title": "Permission Required: Remote Control",
+    "from": null,
+    "tabs": [],
+    "over": null,
+    "onTabs": false,
+    "isPrompt": true,
+    "input": {
+      "kind": "number",
+      "min": 1,
+      "max": 2,
+      "several": false,
+      "typed": ""
+    },
+    "items": [
+      {
+        "kind": "text",
+        "text": "Take this session with you and pick up right where you left off on any device. Open the Code tab in the Claude mobile app, or visit claude.ai/code in a browser."
+      },
+      {
+        "kind": "text",
+        "text": "The session keeps running on this machine. Use your other devices as a remote control. Disconnect anytime with /remote-control."
+      },
+      {
+        "kind": "option",
+        "key": "1",
+        "label": "Enable Remote Control",
+        "description": "Opens a secure connection to claude.ai.",
+        "detail": null,
+        "selected": false,
+        "disabled": false,
+        "opens": false
+      },
+      {
+        "kind": "option",
+        "key": "2",
+        "label": "Never mind",
+        "description": "You can always enable it later with /remote-control.",
+        "detail": null,
+        "selected": false,
+        "disabled": false,
+        "opens": false
+      }
+    ],
+    "hints": [],
+    "announced": [],
+    "raw": [
+      "Permission Required: Remote Control",
+      "Take this session with you and pick up right where you left off on any device. Open the Code tab in the Claude mobile app, or visit claude.ai/code in a browser.",
+      "The session keeps running on this machine. Use your other devices as a remote control. Disconnect anytime with /remote-control.",
+      "1. Enable Remote Control — Opens a secure connection to claude.ai.",
+      "2. Never mind — You can always enable it later with /remote-control.",
+      "Select with numbers [1-2]. Then Enter to submit or Escape to cancel:"
+    ],
+    "asks": {
+      "kind": "leave",
+      "to": "other",
+      "question": "Remote Control",
+      "file": null,
+      "about": null,
+      "command": null,
+      "plan": null,
+      "items": [
+        {
+          "kind": "text",
+          "text": "Take this session with you and pick up right where you left off on any device. Open the Code tab in the Claude mobile app, or visit claude.ai/code in a browser."
+        },
+        {
+          "kind": "text",
+          "text": "The session keeps running on this machine. Use your other devices as a remote control. Disconnect anytime with /remote-control."
+        }
+      ]
+    },
+    "cursor": 5
+  }
+}

@@ -1,0 +1,62 @@
+{
+  "kind": "panel",
+  "panel": {
+    "fidelity": "parsed",
+    "title": "Look around",
+    "from": null,
+    "tabs": [],
+    "over": null,
+    "onTabs": false,
+    "isPrompt": false,
+    "input": {
+      "kind": "read"
+    },
+    "items": [
+      {
+        "kind": "text",
+        "text": "general-purpose · under a minute · 14 tokens · Opus 5.6"
+      },
+      {
+        "kind": "text",
+        "text": "Prompt"
+      },
+      {
+        "kind": "text",
+        "text": "please TALK_SLOWLY"
+      }
+    ],
+    "hints": [
+      {
+        "chord": "←",
+        "action": "go back"
+      },
+      {
+        "chord": "x",
+        "action": "stop"
+      },
+      {
+        "chord": "f",
+        "action": "foreground"
+      },
+      {
+        "chord": "enter/space",
+        "action": "close",
+        "does": "close"
+      },
+      {
+        "chord": "esc",
+        "action": "close",
+        "does": "close"
+      }
+    ],
+    "announced": [],
+    "raw": [
+      "Look around",
+      "general-purpose · under a minute · 14 tokens · Opus 5.6",
+      "Prompt",
+      "please TALK_SLOWLY",
+      "← to go back · x to stop · f to foreground · enter/space to close · esc to close"
+    ],
+    "cursor": 4
+  }
+}

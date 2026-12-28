@@ -16,6 +16,12 @@ export function compareClaudeVersions(a: ParsedVersion, b: ParsedVersion): -1 | 
   return 0;
 }
 
+/** Whether `version` came after `checked`; not for one that isn't known. */
+export function isNewerVersion(version: string, checked: string): boolean {
+  const [a, b] = [parseClaudeVersion(version), parseClaudeVersion(checked)];
+  return !!a && !!b && compareClaudeVersions(a, b) > 0;
+}
+
 /**
  * The Claude Code version a drift report carries. Hook payloads name no
  * version, so a task's comes from what its own session last said (the

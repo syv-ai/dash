@@ -1,0 +1,150 @@
+{
+  "kind": "panel",
+  "panel": {
+    "fidelity": "parsed",
+    "title": "Plugins",
+    "from": null,
+    "tabs": [
+      {
+        "name": "Discover",
+        "selected": false
+      },
+      {
+        "name": "Installed",
+        "selected": false
+      },
+      {
+        "name": "Built-in",
+        "selected": true
+      },
+      {
+        "name": "Marketplaces",
+        "selected": false
+      },
+      {
+        "name": "Errors",
+        "selected": false
+      },
+      {
+        "name": "Stats",
+        "selected": false
+      }
+    ],
+    "over": null,
+    "onTabs": false,
+    "isPrompt": false,
+    "input": {
+      "kind": "rows"
+    },
+    "items": [
+      {
+        "kind": "search",
+        "value": "",
+        "placeholder": "Search built-in plugins…",
+        "focused": false
+      },
+      {
+        "kind": "text",
+        "text": "Interface"
+      },
+      {
+        "kind": "row",
+        "state": "on",
+        "label": "Easel, Charts in the transcript",
+        "name": "Easel",
+        "about": "Charts in the transcript",
+        "focused": true
+      },
+      {
+        "kind": "row",
+        "state": "connected",
+        "label": "easel, MCP",
+        "name": "easel",
+        "about": "MCP",
+        "focused": false
+      },
+      {
+        "kind": "row",
+        "state": "on",
+        "label": "Example prompts, The example in an empty prompt",
+        "name": "Example prompts",
+        "about": "The example in an empty prompt",
+        "focused": false
+      },
+      {
+        "kind": "text",
+        "text": "Commands"
+      },
+      {
+        "kind": "row",
+        "state": "on",
+        "label": "btw, /btw beside the chat",
+        "name": "btw",
+        "about": "/btw beside the chat",
+        "focused": false
+      },
+      {
+        "kind": "row",
+        "state": "on",
+        "label": "Diff, /diff, changed files and hunks",
+        "name": "Diff",
+        "about": "/diff, changed files and hunks",
+        "focused": false
+      },
+      {
+        "kind": "more",
+        "count": 8,
+        "where": "below"
+      }
+    ],
+    "hints": [
+      {
+        "chord": "↑/↓",
+        "action": "navigate"
+      },
+      {
+        "chord": "←/→",
+        "action": "switch"
+      },
+      {
+        "chord": "space",
+        "action": "toggle"
+      },
+      {
+        "chord": "f",
+        "action": "favorite"
+      },
+      {
+        "chord": "/",
+        "action": "search",
+        "does": "search"
+      },
+      {
+        "chord": "enter",
+        "action": "select",
+        "does": "open"
+      },
+      {
+        "chord": "esc",
+        "action": "close",
+        "does": "close"
+      }
+    ],
+    "announced": [],
+    "raw": [
+      "Plugins  Discover   Installed  Built-in (selected)  Marketplaces   Errors   Stats",
+      "Built-in tab",
+      "Search built-in plugins…",
+      "Interface",
+      "on Easel Charts in the transcript",
+      "connected └ easel MCP",
+      "on Example prompts The example in an empty prompt",
+      "Commands",
+      "on btw /btw beside the chat",
+      "on Diff /diff, changed files and hunks",
+      "8 more below",
+      "↑/↓ to navigate · ←/→ to switch · space to toggle · f to favorite · / to search · enter to select · esc to close"
+    ],
+    "cursor": 4
+  }
+}

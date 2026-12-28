@@ -6,6 +6,7 @@ export const SETTINGS_TABS = {
   links: 'Links',
   accounts: 'Accounts',
   'claude-code': 'Claude',
+  conversation: 'Conversation',
   orchestrator: 'Orchestrator',
   keybindings: 'Keybindings',
   usage: 'Usage',

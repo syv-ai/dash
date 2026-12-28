@@ -1,0 +1,18 @@
+cursor 0,12
+Claude Code v0.0.0
+Opus 5.6 · API Usage Billing
+/fixture/project
+you: say hi
+claude: Hello from the mock.
+Worked for 0s · done 1:00 AM
+you: /plugin
+ parity session
+Plugins Discover (selected)  Installed   Built-in   Marketplaces   Errors   Stats
+Discover tab
+Search plugins…
+All 311 · parity-market 311  (ctrl+s to filter by marketplace)
+not checked: plugin-1, parity-market · 446.1K installs. Looks up documentation. Fetches it
+directly from source repositories into your context.
+not checked: plugin-2, parity-market · 2K installs. About plugin-2
+309 more below
+↑/↓ to navigate · ←/→ to switch · space to toggle · / to search · enter to select · esc to close

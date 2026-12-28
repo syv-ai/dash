@@ -1,7 +1,14 @@
 import { promises as fs } from 'fs';
 import * as path from 'path';
-import type { AgentDefinition, SlashCommand, SlashCommandSource } from '@shared/slashCommands';
-import type { ClaudeHome } from './claudePaths';
+import type {
+  AgentDefinition,
+  SessionNames,
+  SlashCommand,
+  SlashCommandSource,
+} from '@shared/slashCommands';
+import { mainRepoRoot, type ClaudeHome } from './claudePaths';
+import { readSettingsSources } from './claudeSettingsSources';
+import { BUILTIN_AGENTS, BUILTIN_COMMANDS } from '@main/claudeContract/builtinCommands';
 import { checkInstalledPlugins } from '@main/claudeContract/internalSchemas';
 import { reportFindings } from '@main/claudeContract/driftReporter';
 import { claudeVersionFor } from '@main/claudeContract/claudeVersions';
@@ -13,8 +20,8 @@ import { claudeVersionFor } from '@main/claudeContract/claudeVersions';
  * skills at `<root>/skills/<name>/SKILL.md`, commands at
  * `<root>/commands/**\/*.md` (a subfolder namespaces: `frontend/x.md` is
  * `/frontend:x`), for the user (`~/.claude`), the project (`<repo>/.claude`)
- * and each enabled plugin (`/<plugin>:<name>`). Built-in commands are not
- * listed. A skill with `user-invocable: false` isn't either: Claude Code hides
+ * and each enabled plugin (`/<plugin>:<name>`). Built-in ones are on no disk
+ * (`builtinCommands`). A skill with `user-invocable: false` isn't either: Claude Code hides
  * it from its own `/` menu.
  */
 
@@ -177,20 +184,20 @@ interface PluginInstall {
 }
 
 /**
- * The plugins enabled for `projectPath` (user, project then local settings,
- * the later winning) with a user-scoped install or one for this project.
+ * The enabled plugins with an install for one of `folders` (a session's folder,
+ * and the main checkout of its worktree) or a user-scoped one.
  */
 export function enabledPluginRoots(
   installed: Record<string, PluginInstall[]>,
   enabled: Record<string, boolean>,
-  projectPath: string,
+  folders: readonly string[],
 ): [string, string][] {
   const roots: [string, string][] = [];
   for (const [key, on] of Object.entries(enabled)) {
     if (!on) continue;
     const installs = installed[key] ?? [];
     const install =
-      installs.find((i) => i.projectPath === projectPath) ??
+      installs.find((i) => i.projectPath !== undefined && folders.includes(i.projectPath)) ??
       installs.find((i) => i.scope === 'user');
     if (install) roots.push([key.split('@')[0]!, install.installPath]);
   }
@@ -215,32 +222,47 @@ async function pluginRootsFor(home: ClaudeHome, projectPath: string): Promise<[s
         !!i && typeof i.scope === 'string' && typeof i.installPath === 'string',
     );
   }
-  const enabled = {
-    ...enabledPluginsOf(await readJson(home.userSettingsFile())),
-    ...enabledPluginsOf(await readJson(path.join(projectPath, '.claude', 'settings.json'))),
-    ...enabledPluginsOf(await readJson(path.join(projectPath, '.claude', 'settings.local.json'))),
-  };
-  return enabledPluginRoots(installed, enabled, projectPath);
+  const sources = await readSettingsSources(home, projectPath);
+  // The later wins, and the admin's word over all.
+  const isManaged = ({ scope }: { scope: string }) => scope === 'managed';
+  const inOrder = [...sources.filter((s) => !isManaged(s)), ...sources.filter(isManaged)];
+  const enabled = Object.assign({}, ...inOrder.map((s) => enabledPluginsOf(s.settings))) as Record<
+    string,
+    boolean
+  >;
+  const main = await mainRepoRoot(projectPath);
+  return enabledPluginRoots(installed, enabled, main ? [projectPath, main] : [projectPath]);
 }
 
-async function pluginCommands(home: ClaudeHome, projectPath: string): Promise<SlashCommand[]> {
+async function pluginCommands(
+  home: ClaudeHome,
+  projectPath: string,
+  pluginDirs: readonly string[],
+): Promise<SlashCommand[]> {
+  const roots = await Promise.all([
+    pluginRootsFor(home, projectPath),
+    pluginDirRoots(projectPath, pluginDirs),
+  ]);
   const lists = await Promise.all(
-    (await pluginRootsFor(home, projectPath)).map(async ([name, root]) => [
-      ...(await skillsIn(path.join(root, 'skills'), 'plugin', `${name}:`)),
-      ...(await commandsIn(path.join(root, 'commands'), 'plugin', `${name}:`)),
-    ]),
+    roots
+      .flat()
+      .map(async ([name, root]) => [
+        ...(await skillsIn(path.join(root, 'skills'), 'plugin', `${name}:`)),
+        ...(await commandsIn(path.join(root, 'commands'), 'plugin', `${name}:`)),
+      ]),
   );
   return lists.flat();
 }
 
 /**
- * Every slash command and skill a session of `home` in `projectPath` can run, by name.
+ * The slash commands and skills on disk that a session of `home` in `projectPath` can run, by name.
  * On a name clash the user's wins over the project's, and a skill over a
  * command (the docs' precedence).
  */
 export async function listSlashCommands(
   home: ClaudeHome,
   projectPath: string,
+  pluginDirs: readonly string[] = [],
 ): Promise<SlashCommand[]> {
   const user = home.configDir();
   const project = path.join(projectPath, '.claude');
@@ -249,7 +271,7 @@ export async function listSlashCommands(
     skillsIn(path.join(project, 'skills'), 'project'),
     commandsIn(path.join(user, 'commands'), 'user'),
     commandsIn(path.join(project, 'commands'), 'project'),
-    pluginCommands(home, projectPath),
+    pluginCommands(home, projectPath, pluginDirs),
   ]);
   const byName = new Map<string, SlashCommand>();
   for (const cmd of lists.flat()) if (!byName.has(cmd.name)) byName.set(cmd.name, cmd);
@@ -376,4 +398,49 @@ export async function listAgents(
   const byName = new Map<string, AgentDefinition>();
   for (const agent of lists.flat()) if (!byName.has(agent.name)) byName.set(agent.name, agent);
   return [...byName.values()].sort((a, b) => a.name.localeCompare(b.name));
+}
+
+// ── A session's names ───────────────────────────────────────
+
+/** `own` and those of Claude Code's `builtin` that no own one replaces, by name. */
+function withBuiltin<T extends { name: string }>(own: T[], builtin: readonly T[]): T[] {
+  const taken = new Set(own.map(({ name }) => name));
+  return [...own, ...builtin.filter(({ name }) => !taken.has(name))].sort((a, b) =>
+    a.name.localeCompare(b.name),
+  );
+}
+
+/** What the session itself says it has, in the menu's words: its own for a bundled skill are written for Claude, and long. */
+function inMenuWords(listed: readonly SlashCommand[]): SlashCommand[] {
+  const builtin = new Map(BUILTIN_COMMANDS.map((command) => [command.name, command]));
+  return listed
+    .map((command) => (command.source === 'builtin' && builtin.get(command.name)) || command)
+    .sort((a, b) => a.name.localeCompare(b.name));
+}
+
+/**
+ * What `/` and `@` can name in a session of `home` in `folder`: the one source of the
+ * message box's lists. `told` is what the session said it has (`claude-mod`).
+ * Without that, what is on disk and what most sessions have: a server's prompts
+ * and what a mod adds are missing then, and one of Claude Code's own may be
+ * listed that this session lacks.
+ */
+export async function listSessionNames(
+  home: ClaudeHome,
+  folder: string,
+  pluginDirs: readonly string[] = [],
+  told: readonly SlashCommand[] | null = null,
+): Promise<SessionNames> {
+  const [commands, agents] = await Promise.all([
+    told
+      ? inMenuWords(told)
+      : listSlashCommands(home, folder, pluginDirs).then((own) =>
+          withBuiltin(own, BUILTIN_COMMANDS),
+        ),
+    listAgents(home, folder, pluginDirs),
+  ]);
+  return {
+    commands,
+    agents: withBuiltin(agents, BUILTIN_AGENTS),
+  };
 }

@@ -1,0 +1,66 @@
+{
+  "kind": "panel",
+  "panel": {
+    "fidelity": "parsed",
+    "title": "Resume session",
+    "from": null,
+    "tabs": [],
+    "over": null,
+    "onTabs": false,
+    "isPrompt": false,
+    "input": {
+      "kind": "number",
+      "min": 1,
+      "max": 1,
+      "several": false,
+      "typed": ""
+    },
+    "items": [
+      {
+        "kind": "search",
+        "value": "",
+        "placeholder": "type to search",
+        "focused": false
+      },
+      {
+        "kind": "text",
+        "text": "project"
+      },
+      {
+        "kind": "option",
+        "key": "1",
+        "label": "parity session",
+        "description": "3 seconds ago · bg · main · 173.1KB",
+        "detail": null,
+        "selected": false,
+        "disabled": false,
+        "opens": false
+      }
+    ],
+    "hints": [
+      {
+        "chord": "ctrl+a",
+        "action": "show all projects"
+      },
+      {
+        "chord": "ctrl+b",
+        "action": "only show current branch"
+      },
+      {
+        "chord": "esc",
+        "action": "close",
+        "does": "close"
+      }
+    ],
+    "announced": [],
+    "raw": [
+      "Resume session",
+      "type to search",
+      "project",
+      "1. parity session — 3 seconds ago · bg · main · 173.1KB",
+      "Select with numbers [1-1]. Then Enter to submit or Escape to cancel:",
+      "ctrl+a to show all projects · ctrl+b to only show current branch · esc to close"
+    ],
+    "cursor": 4
+  }
+}

@@ -284,7 +284,10 @@ export default tseslint.config(
           allow: ['layout'],
           contracts: [
             // Containers whose padding is their content's inset: the caller's.
-            { pattern: '^(Tabs|VirtualList|MeasuringRows)$', allow: ['layout', 'spacing'] },
+            {
+              pattern: '^(Tabs|VirtualList|MeasuringRows|MessageScroller|MessageScrollerItem)$',
+              allow: ['layout', 'spacing'],
+            },
             // Bases whose look comes from what builds on them, beyond the
             // little they own (a tab's and a fold trigger's focus ring, the
             // pill tab): a tab strip's tab, a fold's trigger, a label, an
@@ -318,8 +321,8 @@ export default tseslint.config(
       },
     },
   },
-  ...Object.entries(RENDERER_RULES).map(([name, { rule, ignores }]) => ({
-    files: ['src/renderer/**/*.{ts,tsx}'],
+  ...Object.entries(RENDERER_RULES).map(([name, { rule, ignores, files }]) => ({
+    files: files ?? ['src/renderer/**/*.{ts,tsx}'],
     ignores,
     rules: { [`${GUARD}/${name}`]: ['error', rule] },
   })),

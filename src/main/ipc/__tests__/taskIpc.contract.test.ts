@@ -65,6 +65,8 @@ const invoke = (channel: string, ...args: unknown[]): Promise<unknown> => {
   return Promise.resolve(call[1]({} as Electron.IpcMainInvokeEvent, ...args));
 };
 
+const reopenAll = vi.fn();
+
 const validation = { success: false, code: 'VALIDATION' };
 const task = { id: 't1', projectId: 'p1', jobId: 'j1' };
 const created = { task, session: 'deferred' };
@@ -77,7 +79,7 @@ describe('registerTaskIpc', () => {
   beforeAll(() => {
     // As main does (ipc/index.ts): the handlers report their failures by their report key.
     instrumentIpcHandlers(ipcMain, sink);
-    registerTaskIpc();
+    registerTaskIpc({ conversations: { reopenAll } });
   });
 
   beforeEach(() => {
@@ -345,6 +347,7 @@ describe('registerTaskIpc', () => {
       launchOptions: {},
       protected: true,
       sidebarTabs: {},
+      showConversation: null,
     };
     for (const [key, value] of Object.entries(values)) {
       it(`reports a failed ${key} patch as task:update#${key}`, async () => {

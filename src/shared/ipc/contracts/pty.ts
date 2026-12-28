@@ -50,7 +50,7 @@ export const ptyContract = {
       taskId,
       z
         .object({
-          kinds: z.array(z.enum(['agent', 'shell', 'service'])).optional(),
+          kinds: z.array(z.enum(['agent', 'bridge', 'shell', 'service'])).optional(),
           featureId: z.string().optional(),
         })
         .optional(),

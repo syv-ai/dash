@@ -1,0 +1,177 @@
+[
+  {
+    "id": "uuid-1",
+    "parent": null,
+    "message": null,
+    "at": 1767225600000,
+    "blocks": [
+      {
+        "kind": "you",
+        "text": {
+          "text": "say hi",
+          "cut": 0
+        },
+        "images": 0
+      }
+    ],
+    "copiedFrom": null
+  },
+  {
+    "id": "uuid-2",
+    "parent": "uuid-3",
+    "message": "msg-1",
+    "at": 1767225600000,
+    "blocks": [
+      {
+        "kind": "claude",
+        "text": {
+          "text": "Hello from the mock.",
+          "cut": 0
+        }
+      }
+    ],
+    "copiedFrom": null
+  },
+  {
+    "id": "uuid-4",
+    "parent": "uuid-5",
+    "message": null,
+    "at": 1767225600000,
+    "blocks": [],
+    "copiedFrom": null
+  },
+  {
+    "id": "uuid-6",
+    "parent": "uuid-4",
+    "message": null,
+    "at": 1767225600000,
+    "blocks": [
+      {
+        "kind": "you",
+        "text": {
+          "text": "/context",
+          "cut": 0
+        },
+        "images": 0
+      }
+    ],
+    "copiedFrom": null
+  },
+  {
+    "id": "uuid-7",
+    "parent": "uuid-6",
+    "message": null,
+    "at": 1767225600000,
+    "blocks": [
+      {
+        "kind": "output",
+        "of": "command",
+        "text": {
+          "text": "Context usage\n⛀ ⛀ ⛀ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶   Opus 5.6\n⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶   claude-opus-5-6\n⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶   2.3k/400k tokens (0.6%)\n⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ \n⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶   Estimated tokens by category\n⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶   ⛁ System prompt: 110 (<0.1%)\n⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶   ⛁ System tools: 10 (<0.1%)\n⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶   ⛁ Skills: 2.1k (0.5%)\n⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶   ⛶ Free space: 364.7k (91%)\n⛶ ⛶ ⛝ ⛝ ⛝ ⛝ ⛝ ⛝ ⛝ ⛝   ⛝ Autocompact buffer: 33k (8%)\n\nAuto-compact window:  auto (400k tokens)\n\nMCP tools · /mcp\n├ mcp__parity__form: 0 tokens\n└ mcp__parity__url: 0 tokens\n\nSkills · /skills\n\nBuilt-in\n├ dataviz: ~480 tokens\n├ claude-api: ~400 tokens\n├ code-review: ~360 tokens\n├ update-config: ~240 tokens\n├ run: ~120 tokens\n├ loop: ~120 tokens\n├ plugin-authoring: ~90 tokens\n├ workflow-authoring: ~80 tokens\n├ keybindings-help: ~80 tokens\n├ fewer-permission-prompts: ~60 tokens\n├ simplify: ~60 tokens\n├ security-review: ~30 tokens\n└ init: ~20 tokens",
+          "cut": 0
+        }
+      }
+    ],
+    "copiedFrom": null
+  },
+  {
+    "id": "uuid-8",
+    "parent": "uuid-7",
+    "message": null,
+    "at": 1767225600000,
+    "blocks": [
+      {
+        "kind": "context",
+        "text": {
+          "text": "## Context Usage\n\n**Model:** claude-opus-5-6  \n**Tokens:** 2.3k / 400k (1%)\n\n### Estimated usage by category\n\n| Category | Tokens | Percentage |\n|----------|--------|------------|\n| System prompt | 110 | 0.0% |\n| System tools | 10 | 0.0% |\n| Skills | 2.1k | 0.5% |\n| Free space | 364.7k | 91.2% |\n| Autocompact buffer | 33k | 8.3% |\n\n### MCP Tools\n\n| Tool | Server | Tokens |\n|------|--------|--------|\n| mcp__parity__form | parity | 0 |\n| mcp__parity__url | parity | 0 |\n\n### Skills\n\n| Skill | Source | Tokens |\n|-------|--------|--------|\n| dataviz | Built-in | ~480 |\n| claude-api | Built-in | ~400 |\n| code-review | Built-in | ~360 |\n| update-config | Built-in | ~240 |\n| run | Built-in | ~120 |\n| loop | Built-in | ~120 |\n| plugin-authoring | Built-in | ~90 |\n| workflow-authoring | Built-in | ~80 |\n| keybindings-help | Built-in | ~80 |\n| fewer-permission-prompts | Built-in | ~60 |\n| and 3 more |  | ~120 |",
+          "cut": 0
+        },
+        "report": {
+          "used": "2.3k",
+          "total": "400k",
+          "share": 1,
+          "parts": [
+            {
+              "name": "Skills",
+              "tokens": "2.1k",
+              "share": 91.30434782608695,
+              "items": [
+                {
+                  "name": "dataviz",
+                  "source": "Built-in",
+                  "tokens": "~480"
+                },
+                {
+                  "name": "claude-api",
+                  "source": "Built-in",
+                  "tokens": "~400"
+                },
+                {
+                  "name": "code-review",
+                  "source": "Built-in",
+                  "tokens": "~360"
+                },
+                {
+                  "name": "update-config",
+                  "source": "Built-in",
+                  "tokens": "~240"
+                },
+                {
+                  "name": "run",
+                  "source": "Built-in",
+                  "tokens": "~120"
+                },
+                {
+                  "name": "loop",
+                  "source": "Built-in",
+                  "tokens": "~120"
+                },
+                {
+                  "name": "plugin-authoring",
+                  "source": "Built-in",
+                  "tokens": "~90"
+                },
+                {
+                  "name": "workflow-authoring",
+                  "source": "Built-in",
+                  "tokens": "~80"
+                },
+                {
+                  "name": "keybindings-help",
+                  "source": "Built-in",
+                  "tokens": "~80"
+                },
+                {
+                  "name": "fewer-permission-prompts",
+                  "source": "Built-in",
+                  "tokens": "~60"
+                },
+                {
+                  "name": "and 3 more",
+                  "source": "",
+                  "tokens": "~120"
+                }
+              ]
+            },
+            {
+              "name": "System prompt",
+              "tokens": "110",
+              "share": 4.782608695652174,
+              "items": []
+            },
+            {
+              "name": "System tools",
+              "tokens": "10",
+              "share": 0.43478260869565216,
+              "items": []
+            }
+          ],
+          "onDemand": [],
+          "free": "364.7k",
+          "buffer": "33k"
+        }
+      }
+    ],
+    "copiedFrom": null
+  }
+]

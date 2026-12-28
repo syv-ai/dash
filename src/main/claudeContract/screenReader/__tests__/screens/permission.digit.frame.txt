@@ -1,0 +1,110 @@
+{
+  "kind": "panel",
+  "panel": {
+    "fidelity": "parsed",
+    "title": "Permission Required: Bash command",
+    "from": null,
+    "tabs": [],
+    "over": null,
+    "onTabs": false,
+    "isPrompt": true,
+    "input": {
+      "kind": "number",
+      "min": 1,
+      "max": 4,
+      "several": false,
+      "typed": "1"
+    },
+    "items": [
+      {
+        "kind": "quote",
+        "text": "Create a file"
+      },
+      {
+        "kind": "quote",
+        "text": "touch made-by-tool.txt"
+      },
+      {
+        "kind": "text",
+        "text": "Do you want to proceed?"
+      },
+      {
+        "kind": "option",
+        "key": "1",
+        "label": "Yes",
+        "description": null,
+        "detail": null,
+        "selected": false,
+        "disabled": false,
+        "opens": false
+      },
+      {
+        "kind": "option",
+        "key": "2",
+        "label": "Yes, and always allow access to /fixture/project from this project",
+        "description": null,
+        "detail": null,
+        "selected": false,
+        "disabled": false,
+        "opens": false
+      },
+      {
+        "kind": "option",
+        "key": "3",
+        "label": "Yes, and switch to auto mode",
+        "description": "auto mode handles these prompts for you",
+        "detail": null,
+        "selected": false,
+        "disabled": false,
+        "opens": false
+      },
+      {
+        "kind": "option",
+        "key": "4",
+        "label": "No",
+        "description": null,
+        "detail": null,
+        "selected": false,
+        "disabled": false,
+        "opens": false
+      }
+    ],
+    "hints": [
+      {
+        "chord": "tab",
+        "action": "amend",
+        "does": "note"
+      },
+      {
+        "chord": "esc",
+        "action": "cancel"
+      }
+    ],
+    "announced": [],
+    "raw": [
+      "Permission Required: Bash command",
+      "> Create a file",
+      "> touch made-by-tool.txt",
+      "Do you want to proceed?",
+      "1. Yes",
+      "2. Yes, and always allow access to /fixture/project from this project",
+      "3. Yes, and switch to auto mode — · auto mode handles these prompts for you",
+      "4. No",
+      "Select with numbers [1-4]. Then Enter to submit or Escape to cancel: 1",
+      "tab to amend · esc to cancel"
+    ],
+    "asks": {
+      "kind": "leave",
+      "to": "run",
+      "question": null,
+      "file": null,
+      "about": "Create a file",
+      "command": [
+        "touch made-by-tool.txt"
+      ],
+      "plan": null,
+      "items": []
+    },
+    "cursor": 8
+  }
+}

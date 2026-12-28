@@ -35,6 +35,9 @@ import type { FixPage } from './fixPages';
  * - `REMOTE`: git couldn't use a remote (a refused sign-in or access, a
  *   missing repository or commit, a rejected push, the network); the message
  *   says which and what to do, and `link` may name Dash's page for the fix.
+ * - `PROMPT_OPEN`: a session asks something, so a message can't be sent to it.
+ * - `STALE`: what a session was answered on is no longer what it asks.
+ * - `NOT_TAKEN`: a session didn't take what was typed into it; nothing was sent.
  * - `UNKNOWN`: any other caught error (the default).
  */
 export const IPC_ERROR_CODES = [
@@ -61,6 +64,9 @@ export const IPC_ERROR_CODES = [
   'REMOTE',
   /** A newer request of the same kind replaced it before it answered (a search typed on). */
   'SUPERSEDED',
+  'PROMPT_OPEN',
+  'STALE',
+  'NOT_TAKEN',
   'UNKNOWN',
 ] as const;
 export type IpcErrorCode = (typeof IPC_ERROR_CODES)[number];

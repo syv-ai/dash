@@ -14,13 +14,14 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { delimiter, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { buildMain, electronBin, ROOT } from './process.mjs';
 
 /** The token the signed-in `az` stub prints, which smoke's stand-in Azure DevOps takes. */
 export const FAKE_ADO_TOKEN = 'smoke-entra-token';
 
 /** What the stub answers to `claude --version`: at or past MIN_CLAUDE_VERSION (claudeCli.ts). */
-const STUB_CLAUDE_VERSION = '2.1.332';
+const STUB_CLAUDE_VERSION = '2.1.358';
 
 /**
  * `env` without what would point a fixture's Electron at the caller's own Dash
@@ -99,6 +100,17 @@ ${[...named, `      *) echo ${answer('claude.ai')} ;;`].join('\n')}
     esac`;
 };
 
+/** The file beside the `claude` stub that has its sessions draw as Dash reads a conversation. */
+export const CONVERSATION_FLAG = 'as-conversations';
+
+/** A job's session drawn that way, by the row the stub lists for it: a message box that takes messages. */
+const conversationCase = () => {
+  const session = fileURLToPath(new URL('./conversationSession.mjs', import.meta.url));
+  return `if [ -f "$(dirname "$0")/${CONVERSATION_FLAG}" ]; then
+      exec ${[process.execPath, session].map(shellQuote).join(' ')} "$2" "$("$0" agents)"
+    fi`;
+};
+
 /** The folder beside the `claude` stub where it keeps the jobs it was dispatched, one `<id>.json` row each. */
 export const STUB_JOBS_DIR = 'claude-jobs';
 
@@ -169,9 +181,10 @@ const JSON_STRING_FN = String.raw`json_string() { printf '"%s"' "$(printf '%s' "
  * `agents --json` (the plan's jobs, its orchestrator's among them, idle, then
  * the dispatched ones, idle and running), `auth status` (each task's sign-in,
  * `authStatusCase`), `attach <job>` (a prompt that waits, or streams while
- * `plan.busyFile` exists), `rm <job>` (forgets a dispatched one), and exit 0
- * for the rest. `stop` takes a dispatched job's process away, `respawn` and `attach` give it one. In another config folder it is another account
- * (`SECOND_HOME_FN`).
+ * `plan.busyFile` exists, or a conversation beside CONVERSATION_FLAG), `rm <job>`
+ * (forgets a dispatched one), and exit 0 for the rest. `stop` takes a dispatched
+ * job's process away, `respawn` and `attach` give it one. In another config
+ * folder it is another account (`SECOND_HOME_FN`).
  */
 export function claudeStub(plan) {
   const seeded = [...plan.tasks, ...(plan.orchestrator ? [plan.orchestrator] : [])].map((task) => ({
@@ -243,6 +256,7 @@ case "$1" in
   respawn) set_pid "$2" ',"pid":1' ;;
   attach)
     set_pid "$2" ',"pid":1'
+    ${conversationCase()}
     printf '\\e[?2004h\\e[2J\\e[H✻ Claude Code stub (%s)\\r\\n> ' "$2"
     ${attachLoop(plan.busyFile)} ;;
   rm)

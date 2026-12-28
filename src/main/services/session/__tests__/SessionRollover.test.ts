@@ -19,18 +19,20 @@ const db = vi.hoisted(() => ({ tasks: [] as Row[] }));
 vi.mock('@main/db', () => ({
   databaseService: {
     getTasksWithSessions: () => db.tasks,
-    setTaskSettingsGeneration: (id: string, generation: number) => {
-      db.tasks.find((t) => t.id === id)!.settingsGeneration = generation;
-    },
   },
 }));
 
 const sessions = vi.hoisted(() => ({
   reload: vi.fn(async (_taskId: string) => {}),
   refreshSettings: vi.fn((_taskId: string) => true),
+  prepareConversations: vi.fn(async () => {}),
+  isOnCurrentSettings: (taskId: string) =>
+    db.tasks.find((t) => t.id === taskId)!.settingsGeneration >= 1,
+  noteCurrentSettings: (taskId: string) => {
+    db.tasks.find((t) => t.id === taskId)!.settingsGeneration = 1;
+  },
 }));
 vi.mock('../TaskSessionService', () => ({ taskSessionService: sessions }));
-vi.mock('../taskSettings', () => ({ TASK_SETTINGS_GENERATION: 1 }));
 
 import { sessionRollover } from '../SessionRollover';
 
@@ -89,6 +91,19 @@ describe('sessionRollover', () => {
     expect(sessions.reload).not.toHaveBeenCalled();
     expect(sessions.refreshSettings.mock.calls).toEqual([['asleep']]);
     expect(db.tasks[0]!.settingsGeneration).toBe(1);
+  });
+
+  it("readies the conversations a changed setting asks for before a sleeping job's file is written", async () => {
+    db.tasks = [task('asleep')];
+    sup.rows = [{ id: 'job-asleep', state: 'stopped' }];
+    let ready!: () => void;
+    sessions.prepareConversations.mockReturnValueOnce(new Promise((r) => (ready = r)));
+    const checked = sessionRollover.check();
+    await settle();
+    expect(sessions.refreshSettings).not.toHaveBeenCalled();
+    ready();
+    await checked;
+    expect(sessions.refreshSettings.mock.calls).toEqual([['asleep']]);
   });
 
   it('waits for a job that is starting: it may have read the file as it was', async () => {

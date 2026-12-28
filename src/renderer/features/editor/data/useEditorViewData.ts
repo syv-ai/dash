@@ -1,16 +1,10 @@
 import { useMemo } from 'react';
 import type { FileChange } from '@shared/git';
 import type { RepoListing } from '@shared/editor';
-import { useTreeWatch } from '@renderer/features/files';
+import { repoListing, useTreeWatch } from '@renderer/features/files';
 import { useResource, type ShownState } from '@renderer/platform';
 import { frozenCommit, type CommitSummary, type EditorView } from '../types';
-import {
-  commitFiles,
-  commitFilesKey,
-  commitList,
-  repoListing,
-  repoListingKey,
-} from './viewResources';
+import { commitFiles, commitFilesKey, commitList, repoListingKey } from './viewResources';
 
 const NO_FILES: FileChange[] = [];
 const NO_LISTING: RepoListing = { files: [], dirs: [] };

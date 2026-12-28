@@ -9,6 +9,13 @@ export {
   AlertDialogDescription,
   AlertDialogTitle,
 } from './alert-dialog';
+export {
+  Attachment,
+  AttachmentAction,
+  AttachmentGroup,
+  AttachmentMedia,
+  AttachmentTitle,
+} from './attachment';
 export { Avatar } from './avatar';
 export { Badge, BadgeButton, badgeVariants } from './badge';
 export { Button } from './button';
@@ -64,8 +71,22 @@ export { EmptyState } from './empty';
 export { Form, FormControl } from './form';
 export { HoverCard } from './hover-card';
 export { Input } from './input';
+export { InputGroup, InputGroupAddon, InputGroupField, InputGroupSend } from './input-group';
 export { Kbd, Keys } from './kbd';
+export { EasedHeight, Fade } from './fade';
 export { Label } from './label';
+export { Marker, MarkerContent } from './marker';
+export { Item, ItemActions, ItemContent, ItemDescription, ItemMedia, ItemTitle } from './item';
+export { Bubble, Message } from './message';
+export {
+  Questionnaire,
+  QuestionnaireChoice,
+  QuestionnaireChoices,
+  QuestionnaireItem,
+  QuestionnaireOwnChoice,
+  QuestionnaireTitle,
+} from './questionnaire';
+export { MessageScroller, MessageScrollerItem } from './message-scroller';
 export {
   Popover,
   PopoverAnchor,
@@ -99,12 +120,20 @@ export {
   quietAtRest,
   toastBody,
 } from './styles';
-export { SuggestionMenu } from './suggestion-menu';
-export { Switch } from './switch';
+export { SuggestionMenu, type Suggestion } from './suggestion-menu';
+export { Switch, SwitchRow } from './switch';
 export { Tabs, TabsTrigger, useTabSelected } from './tabs';
-export { TextLink } from './text-link';
+export { TextLink, type InkLinkSite } from './text-link';
 export { Textarea } from './textarea';
 export { ToggleGroup, ToggleGroupItem } from './toggle-group';
 export { ShortcutHints } from './shortcut-hints';
 export { Tooltip } from './tooltip';
 export type { RichTooltip, TooltipContent, TooltipLine } from './tooltip';
+export {
+  TraceAction,
+  TraceCollapsible,
+  TraceDetail,
+  TraceLine,
+  TraceText,
+  TraceTitle,
+} from './trace';

@@ -114,6 +114,14 @@ export function duration(ms: number): string {
   return rest ? `${h} h ${rest} min` : `${h} h`;
 }
 
+/** How long something has run, counting as it is watched: `40s`, `1m 5s`, `1h 2m`. */
+export function runningTime(ms: number): string {
+  const s = Math.max(0, Math.floor(ms / MS_PER_S));
+  if (s < 60) return `${s}s`;
+  const min = Math.floor(s / 60);
+  return min < 60 ? `${min}m ${s % 60}s` : `${Math.floor(min / 60)}h ${min % 60}m`;
+}
+
 /** A span ahead, to the minute: `30m`, `2h 10m`, `2d 3h`, `3d`. */
 export function span(ms: number): string {
   const min = Math.round(ms / 60000);
@@ -122,6 +130,16 @@ export function span(ms: number): string {
   if (h < 24) return `${h}h ${min % 60}m`;
   const d = Math.floor(h / 24);
   return h % 24 > 0 ? `${d}d ${h % 24}h` : `${d}d`;
+}
+
+/** A moment's time of day, in the user's locale: `09:05`, `9:05 AM` (a message's time). */
+export function timeOfDay(at: Moment, { locale, timeZone }: ClockOptions = {}): string {
+  return toDate(at).toLocaleTimeString(locale, { timeZone, timeStyle: 'short' });
+}
+
+/** The day a moment falls on, in the user's locale: `Thursday, November 26, 2026`. */
+export function fullDay(at: Moment, { locale, timeZone }: ClockOptions = {}): string {
+  return toDate(at).toLocaleDateString(locale, { timeZone, dateStyle: 'full' });
 }
 
 function toDate(at: Moment): Date {

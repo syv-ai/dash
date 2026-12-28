@@ -240,7 +240,11 @@ import * as os from 'os';
 import * as path from 'path';
 
 // As main.ts wires it; the lifecycle tests below swap in spies.
-setTaskLifecyclePort({ disposeLanguageServers: async () => {}, cancelWizards: async () => {} });
+setTaskLifecyclePort({
+  disposeLanguageServers: async () => {},
+  cancelWizards: async () => {},
+  forgetConversation: () => {},
+});
 
 const UI = { startSession: false, source: 'ui' } as const;
 
@@ -1397,10 +1401,12 @@ describe('the task lifecycle and the modules above it', () => {
   const lifecycle = {
     disposeLanguageServers: vi.fn(async (_worktreePath: string) => {}),
     cancelWizards: vi.fn(async (_taskId: string) => {}),
+    forgetConversation: vi.fn((_taskId: string) => {}),
   };
   beforeEach(() => {
     lifecycle.disposeLanguageServers.mockClear();
     lifecycle.cancelWizards.mockClear();
+    lifecycle.forgetConversation.mockClear();
     setTaskLifecyclePort(lifecycle);
   });
 
@@ -1409,6 +1415,7 @@ describe('the task lifecycle and the modules above it', () => {
     await archiveTask('a');
     expect(lifecycle.disposeLanguageServers).toHaveBeenCalledWith('/wt/a');
     expect(lifecycle.cancelWizards).not.toHaveBeenCalled();
+    expect(lifecycle.forgetConversation).not.toHaveBeenCalled();
   });
 
   it('deleting a task stops its language servers and cancels its wizard runs', async () => {
@@ -1424,6 +1431,7 @@ describe('the task lifecycle and the modules above it', () => {
     await deleteTask('del', {});
     expect(lifecycle.disposeLanguageServers).toHaveBeenCalledWith('/wt/x');
     expect(lifecycle.cancelWizards).toHaveBeenCalledWith('del');
+    expect(lifecycle.forgetConversation).toHaveBeenCalledWith('del');
   });
 });
 

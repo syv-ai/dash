@@ -1,0 +1,89 @@
+{
+  "kind": "panel",
+  "panel": {
+    "fidelity": "parsed",
+    "title": "Questions: Colour (answered), Sizes (answered)",
+    "from": null,
+    "tabs": [],
+    "over": null,
+    "onTabs": false,
+    "isPrompt": true,
+    "input": {
+      "kind": "confirm",
+      "typed": ""
+    },
+    "items": [
+      {
+        "kind": "text",
+        "text": "Colour: teal"
+      },
+      {
+        "kind": "text",
+        "text": "Sizes: Small, Large"
+      },
+      {
+        "kind": "option",
+        "key": "y",
+        "label": "Submit answers",
+        "description": null,
+        "detail": null,
+        "selected": false,
+        "disabled": false,
+        "opens": false
+      },
+      {
+        "kind": "option",
+        "key": "n",
+        "label": "Cancel",
+        "description": null,
+        "detail": null,
+        "selected": false,
+        "disabled": false,
+        "opens": false
+      }
+    ],
+    "hints": [
+      {
+        "chord": "esc",
+        "action": "cancel"
+      }
+    ],
+    "announced": [],
+    "raw": [
+      "Questions: Colour (answered), Sizes (answered)",
+      "Colour: teal",
+      "Sizes: Small, Large",
+      "y. Submit answers",
+      "n. Cancel",
+      "Enter y/n:",
+      "esc to cancel"
+    ],
+    "asks": {
+      "kind": "questions",
+      "steps": [
+        {
+          "name": "Colour",
+          "state": "answered"
+        },
+        {
+          "name": "Sizes",
+          "state": "answered"
+        }
+      ],
+      "isReview": true,
+      "question": null,
+      "ownKey": null,
+      "items": [
+        {
+          "kind": "text",
+          "text": "Colour: teal"
+        },
+        {
+          "kind": "text",
+          "text": "Sizes: Small, Large"
+        }
+      ]
+    },
+    "cursor": 5
+  }
+}

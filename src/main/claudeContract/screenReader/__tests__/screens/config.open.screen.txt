@@ -1,0 +1,55 @@
+cursor 50,51
+Claude Code v0.0.0
+Opus 5.6 · API Usage Billing
+/fixture/project
+you: say hi
+claude: Hello from the mock.
+Worked for 0s · done 1:00 AM
+you: /config
+Settings  Status  Config (selected)  Usage   Stats
+Config tab
+1. Auto-compact, on
+2. Auto-compact window, auto (400k tokens), opens
+3. Idle compaction, on
+4. Continue automatically at usage limit, on
+5. Unattended commands from cloud sessions on this computer, Allowed, opens
+6. Switch models when a message is flagged, Switch automatically, opens
+7. Show tips, on
+8. Reduce motion, off
+9. Thinking mode, on, unavailable
+Thinking can't be turned off for Opus 5.6
+10. Session recap, on
+11. Rewind code (checkpoints), on
+12. Dynamic workflows, on
+13. Ultracode keyword trigger, on
+14. Dynamic workflow size, medium (default)
+15. Verbose output, off
+16. Terminal progress bar, on
+17. Show turn duration, on
+18. Time format, auto, opens
+19. Default permission mode, Auto (default)
+20. Worktree base ref, fresh
+21. Use auto mode during plan, on
+22. Respect .gitignore in file picker, on
+23. Skip the /copy picker, off
+24. Open agents view by default, off
+25. ← opens agents, on
+26. Auto-update channel, disabled (set by env: DISABLE_AUTOUPDATER), opens
+27. Theme, Dark mode, opens
+28. Local notifications, Auto
+29. Output style, default, opens
+30. Language, Default (English), opens
+31. Editor mode, normal
+32. Question auto-continue timeout, never
+33. Show last response in external editor, off
+34. Show PR status footer, on
+35. Model, Default (recommended), opens
+36. Auto-connect to IDE (external terminal), off
+37. Claude in Chrome enabled by default, off
+38. Dialog expiry, default
+39. Messaging, 2 settings, opens
+40. Use custom API key: arity-fake-key-00000, on
+41. Project instructions · cc-plugin-agents-md, claude-md-or-agents-md, opens
+Select with numbers [1-41]. Then Enter to submit:
+esc to save and close
+ parity session

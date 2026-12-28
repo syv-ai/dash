@@ -1,0 +1,326 @@
+import { memo, useState, type ReactNode } from 'react';
+import {
+  Ban,
+  Bot,
+  CircleSlash,
+  FilePen,
+  FileText,
+  Globe,
+  ListChecks,
+  Loader2,
+  MessageCircleQuestion,
+  Search,
+  Sparkles,
+  Terminal,
+  Wrench,
+  type LucideIcon,
+} from 'lucide-react';
+import type { ConversationRow, CutText } from '@shared/conversation/transcript';
+import { ipc } from '@renderer/platform';
+import { isAbsolutePath } from '@shared/paths';
+import {
+  Bubble,
+  Marker,
+  MarkerContent,
+  TraceCollapsible,
+  TraceText,
+} from '@renderer/ui/primitives';
+import { CodeBlock, LineStats, Markdown } from '@renderer/ui/blocks';
+import { cn } from '@renderer/lib';
+import { Answered, Plan } from './Asked';
+import { ContextView } from './ContextView';
+import { CopiedFrom } from './CopiedFrom';
+import { Command, Cut, Patch } from './CallText';
+import { FileLink } from './FileLink';
+import { MessageText } from './MessageText';
+import { Reply } from './Reply';
+import { Said } from './Said';
+import { RemoteControlCode } from './RemoteControlCode';
+import {
+  answersLine,
+  callState,
+  lineCounts,
+  planTitle,
+  shownPath,
+  toolName,
+  type CallState,
+} from './toolLook';
+import { LINKED, LinkedText } from './LinkedText';
+
+type RowOf<K extends ConversationRow['kind']> = Extract<ConversationRow, { kind: K }>;
+
+interface RowProps {
+  row: ConversationRow;
+  taskId: string;
+  /** The task's folder, which paths are shown from. */
+  cwd: string;
+  /** Claude is in a turn, so a call with no result yet may still run. */
+  isLive: boolean;
+  /** Its session is there, so what a call left running in the background still may. */
+  isAwake: boolean;
+  /** Claude is still writing it. */
+  isGrowing?: boolean;
+}
+
+/** One row. An entry never changes once written; a tool's row only gains its result, or ends without one. */
+export const ConversationRowView = memo(
+  function ConversationRowView({ row, taskId, cwd, isLive, isAwake, isGrowing }: RowProps) {
+    switch (row.kind) {
+      case 'you':
+        return <You row={row} taskId={taskId} />;
+      case 'claude':
+        return <Reply taskId={taskId} text={row.text} at={row.at} isGrowing={isGrowing} />;
+      case 'tool':
+        return (
+          <Tool
+            row={row}
+            cwd={cwd}
+            state={callState(row, { isLive, isAwake })}
+            isGrowing={isGrowing}
+          />
+        );
+      case 'notice':
+        return <Notice row={row} taskId={taskId} />;
+      case 'output':
+        return row.of === 'command' ? <Told text={row.text} /> : <Printed text={row.text} />;
+      case 'copied':
+        return <CopiedFrom taskId={taskId} sessionId={row.sessionId} />;
+      case 'context':
+        return <ContextView report={row.report} text={row.text} cwd={cwd} />;
+    }
+  },
+  (a, b) =>
+    a.cwd === b.cwd &&
+    a.taskId === b.taskId &&
+    a.row.id === b.row.id &&
+    (a.row.kind !== 'tool' ||
+      b.row.kind !== 'tool' ||
+      (a.row.result === b.row.result && callState(a.row, a) === callState(b.row, b))),
+);
+
+function You({ row, taskId }: { row: RowOf<'you'>; taskId: string }) {
+  const { text, images } = row;
+  return (
+    <Said by="you" at={row.at} taskId={taskId} text={text.text}>
+      <Bubble variant="muted">
+        <MessageText taskId={taskId} text={text.text} />
+        <Cut text={text} />
+        {images > 0 && (
+          <p className="type-caption">{images === 1 ? '1 image' : `${images} images`}</p>
+        )}
+      </Bubble>
+    </Said>
+  );
+}
+
+const TOOL_ICONS: Record<string, LucideIcon> = {
+  Agent: Bot,
+  AskUserQuestion: MessageCircleQuestion,
+  Bash: Terminal,
+  Edit: FilePen,
+  ExitPlanMode: ListChecks,
+  Glob: Search,
+  Grep: Search,
+  NotebookEdit: FilePen,
+  Read: FileText,
+  Skill: Sparkles,
+  WebFetch: Globe,
+  WebSearch: Globe,
+  Write: FilePen,
+};
+
+const MARK = { size: 14, strokeWidth: 1.8, 'aria-hidden': true } as const;
+
+/** How a call stands: a mark at its line's end where it hasn't ended by itself, its words only where it isn't the usual. */
+const CALL_STATES: Record<CallState, { mark?: ReactNode; label: string; quiet?: boolean }> = {
+  running: {
+    mark: <Loader2 {...MARK} className="animate-spin text-state-work" />,
+    label: 'Running',
+    quiet: true,
+  },
+  // The tool's own icon turns green or red instead.
+  done: { label: 'Completed', quiet: true },
+  failed: { label: 'Failed', quiet: true },
+  declined: { mark: <Ban {...MARK} className="text-icon" />, label: 'Declined' },
+  stopped: { mark: <CircleSlash {...MARK} className="text-icon" />, label: 'Stopped' },
+};
+
+function CallMark({ state }: { state: CallState }) {
+  const { mark, label, quiet } = CALL_STATES[state];
+  return (
+    <span className="flex items-center gap-1.5">
+      <span className={cn(quiet && 'sr-only')}>{label}</span>
+      {mark}
+    </span>
+  );
+}
+
+/** What a call says of itself: another word or mark than it began with fades in. */
+function Changing({ now, children }: { now: string; children: ReactNode }) {
+  const [first] = useState(now);
+  const [hasChanged, setHasChanged] = useState(false);
+  if (now !== first && !hasChanged) setHasChanged(true);
+  return (
+    <span key={now} className={cn('flex empty:hidden', hasChanged && 'animate-fade-in')}>
+      {children}
+    </span>
+  );
+}
+
+/** A tool call on one line; what it was given and gave back unfold under it. */
+function Tool({
+  row,
+  cwd,
+  state,
+  isGrowing = false,
+}: {
+  row: RowOf<'tool'>;
+  cwd: string;
+  state: CallState;
+  isGrowing?: boolean;
+}) {
+  const { name, input, result } = row;
+  const home = ipc().getHomeDir();
+  const Icon = TOOL_ICONS[name] ?? Wrench;
+  const patches = result?.patches ?? [];
+  const isEdit = patches.some(({ file }) => file === null);
+  const { add, del } = lineCounts(patches);
+  const { questions } = input;
+  const answers = result?.answers ?? [];
+  const plan = result?.plan ?? input.plan;
+  const title = questions
+    ? answersLine(questions, answers)
+    : plan
+      ? planTitle(plan.text)
+      : shownPath(input.title, cwd, home);
+  // What Claude was told of an answer or a yes, in Claude Code's words; a no may hold the person's own.
+  const isToldAbove = answers.length > 0 || (plan !== undefined && state === 'done');
+  // A path half written may name another file, and a command's first word a program.
+  const isPath = !isGrowing && !input.command && isAbsolutePath(input.title);
+  return (
+    <TraceCollapsible
+      icon={
+        <Icon
+          size={14}
+          strokeWidth={1.8}
+          className={cn(
+            'transition-colors',
+            state === 'done' && 'text-state-idle',
+            state === 'failed' && 'text-state-fail',
+          )}
+        />
+      }
+      title={toolName(name)}
+      isRunning={state === 'running'}
+      description={
+        isPath ? (
+          <FileLink filePath={input.title} line={patches[0]?.at ?? undefined}>
+            {title}
+          </FileLink>
+        ) : (
+          title
+        )
+      }
+      detail={
+        <>
+          <Changing now={`${add} ${del}`}>
+            <LineStats add={add} del={del} />
+          </Changing>
+          <Changing now={state}>
+            <CallMark state={state} />
+          </Changing>
+        </>
+      }
+    >
+      {questions ? (
+        <Answered questions={questions} answers={answers} />
+      ) : plan ? (
+        <Plan text={plan} />
+      ) : input.command ? (
+        <>
+          {input.text.text && <TraceText isQuiet>{input.text.text}</TraceText>}
+          <Command text={input.command} tool={name} />
+        </>
+      ) : (
+        !isEdit && <Printed text={input.text} />
+      )}
+      {!isEdit && !isToldAbove && result?.output.text && <Printed text={result.output} />}
+      {patches.map((patch) => (
+        <div key={patch.file}>
+          {patch.file && (
+            <TraceText isQuiet>
+              <span className="flex gap-3 pb-1">
+                <span className="min-w-0 wrap-anywhere">
+                  <FileLink filePath={patch.file} line={patch.at ?? undefined}>
+                    {shownPath(patch.file, cwd, home)}
+                  </FileLink>
+                </span>
+                <LineStats add={patch.add} del={patch.del} />
+              </span>
+            </TraceText>
+          )}
+          <Patch lines={patch.lines} capped />
+        </div>
+      ))}
+    </TraceCollapsible>
+  );
+}
+
+function Notice({ row: { text, detail }, taskId }: { row: RowOf<'notice'>; taskId: string }) {
+  if (!detail) {
+    return (
+      <Marker>
+        <MarkerContent>
+          <LinkedText text={text} />
+        </MarkerContent>
+        <RemoteControlCode taskId={taskId} text={text} />
+      </Marker>
+    );
+  }
+  return (
+    <TraceCollapsible title={text}>
+      <div className="type-prose">
+        <Markdown text={detail.text} size="prose" parts={LINKED} />
+        <Cut text={detail} />
+      </div>
+    </TraceCollapsible>
+  );
+}
+
+/** What lines up only in the terminal's font: a drawing, a tree, columns. */
+const DRAWN = /[\u2500-\u259f\u26c0-\u26c3]|\S {3,}\S/;
+
+/** `text` for Markdown, its `<name>`s kept: a command means a placeholder by one, never HTML. */
+const withPlaceholders = (text: string) =>
+  text.replace(/`[^`]*`|<(?=[A-Za-z/!])/g, (found) => (found === '<' ? '\\<' : found));
+
+/** What one of Claude Code's own commands answered: a note, or text where it has more to say. */
+function Told({ text }: { text: CutText }) {
+  const words = text.text.trim();
+  if (DRAWN.test(words)) return <Printed text={text} />;
+  if (!words.includes('\n')) {
+    return (
+      <Marker>
+        <MarkerContent>
+          <Markdown text={withPlaceholders(words)} parts={LINKED} />
+        </MarkerContent>
+      </Marker>
+    );
+  }
+  return (
+    <div className="type-prose">
+      <Markdown text={withPlaceholders(words)} size="prose" parts={LINKED} />
+      <Cut text={text} />
+    </div>
+  );
+}
+
+/** Text as a tool or a shell command took or gave it. */
+function Printed({ text }: { text: CutText }) {
+  return (
+    <div>
+      <CodeBlock code={text.text} size="prose" capped />
+      <Cut text={text} />
+    </div>
+  );
+}

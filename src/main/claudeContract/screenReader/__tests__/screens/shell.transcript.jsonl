@@ -1,0 +1,7 @@
+{"type":"user","uuid":"uuid-1","parentUuid":null,"timestamp":"2026-01-01T00:00:00.000Z","isSidechain":false,"origin":{"kind":"human"},"message":{"content":"say hi"}}
+{"type":"assistant","uuid":"uuid-2","parentUuid":"uuid-3","timestamp":"2026-01-01T00:00:00.000Z","isSidechain":false,"message":{"id":"msg-1","content":[{"type":"text","text":"Hello from the mock."}]}}
+{"type":"system","subtype":"turn_duration","uuid":"uuid-4","parentUuid":"uuid-5","timestamp":"2026-01-01T00:00:00.000Z","isMeta":false,"isSidechain":false}
+{"type":"user","uuid":"uuid-6","parentUuid":"uuid-4","timestamp":"2026-01-01T00:00:00.000Z","isSidechain":false,"message":{"content":"<bash-input>echo hi</bash-input>"}}
+{"type":"user","uuid":"uuid-7","parentUuid":"uuid-6","timestamp":"2026-01-01T00:00:00.000Z","isSidechain":false,"message":{"content":"<bash-stdout>hi</bash-stdout><bash-stderr></bash-stderr>"}}
+{"type":"assistant","uuid":"uuid-8","parentUuid":"uuid-9","timestamp":"2026-01-01T00:00:00.000Z","isSidechain":false,"message":{"id":"msg-2","content":[{"type":"text","text":"Hello from the mock."}]}}
+{"type":"system","subtype":"turn_duration","uuid":"uuid-10","parentUuid":"uuid-8","timestamp":"2026-01-01T00:00:00.000Z","isMeta":false,"isSidechain":false}

@@ -1,0 +1,23 @@
+cursor 49,17
+Claude Code v0.0.0
+Opus 5.6 · Claude Max
+/fixture/project
+you: say hi
+claude: Hello from the mock.
+Worked for 0s · done 1:00 AM
+you: /chrome
+Claude in Chrome
+Let Claude use your Chrome browser: open sites, fill forms, take screenshots, and read console logs and network requests.
+Status: enabled
+Extension: installed
+Browser: Browser 1
+By default:  on
+1. Choose browser
+2. Manage permissions
+3. Reconnect extension
+4. Turn off by default
+Select with numbers [1-4]. Then Enter to submit:
+For one session, start with claude --chrome or claude --no-chrome. Claude Code asks before Claude acts on a site, unless your permission mode or a rule in /permissions answers for you.
+Learn more: https://code.claude.com/docs/en/chrome
+esc to close
+ parity session

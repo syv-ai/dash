@@ -1,5 +1,5 @@
-/** Where a slash command, skill or agent comes from, as Claude Code finds it. */
-export type SlashCommandSource = 'user' | 'project' | 'plugin';
+/** Where a slash command, skill or agent comes from: a place Claude Code finds it, an MCP server, or Claude Code itself. */
+export type SlashCommandSource = 'user' | 'project' | 'plugin' | 'mcp' | 'builtin';
 
 /**
  * A slash command or skill a person can run in a project's sessions: a skill
@@ -11,6 +11,8 @@ export interface SlashCommand {
   description: string;
   /** The frontmatter's `argument-hint`, e.g. `[issue-number]`. */
   argumentHint?: string;
+  /** Other names it runs under (`/cost` for `/usage`). */
+  aliases?: string[];
   source: SlashCommandSource;
 }
 
@@ -24,4 +26,10 @@ export interface AgentDefinition {
   name: string;
   description: string;
   source: SlashCommandSource;
+}
+
+/** What `/` and `@` can name in a session, but for its folder's files. */
+export interface SessionNames {
+  commands: SlashCommand[];
+  agents: AgentDefinition[];
 }

@@ -1,0 +1,24 @@
+cursor 17,20
+Claude Code v0.0.0
+Opus 5.6 · API Usage Billing
+/fixture/project
+you: say hi
+claude: Hello from the mock.
+Worked for 0s · done 1:00 AM
+you: please MAKE_PLAN
+tool: Updated plan
+/plan to preview
+Permission Required: Ready to code?
+Here is Claude's plan:
+heading level 1: Replay plan
+
+1. Add a parked state
+2. Add a replay route
+Would you like to proceed?
+1. Yes, and use auto mode
+2. Yes, manually approve edits
+3. No, keep planning — shift+tab to approve with this feedback
+Enter text for option 3 (No, keep planning), or Escape for the list.
+Text: needs tests
+ctrl+g to edit in Editor · /fixture/config/plans/a-plan.md · esc to cancel
+ parity session

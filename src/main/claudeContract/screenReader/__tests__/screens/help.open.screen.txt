@@ -1,0 +1,29 @@
+cursor 5,7
+Claude Code v0.0.0
+Opus 5.6 · API Usage Billing
+/fixture/project
+you: say hi
+claude: Hello from the mock.
+Worked for 0s · done 1:00 AM
+you: /help
+Help General (selected)  Commands   Custom commands
+General tab
+Claude understands your codebase, makes edits with your permission, and runs commands — right from your terminal.
+New here? Run /powerup to learn the features most people miss.
+Shortcuts
+! for shell mode
+/ for commands
+@ for file paths
+/btw for side question esc twice to clear input
+shift+tab to cycle modes
+ctrl+o to see full transcript
+ctrl+t to toggle tasks
+backslash (\) then enter to add a line ctrl+shift+_ to undo
+ctrl+v to paste images
+opt+p to switch model
+ctrl+s to stash prompt
+ctrl+g to edit in $EDITOR
+/keybindings to customize
+For more help: https://code.claude.com/docs/en/overview
+←/→ to switch · esc to close
+ parity session

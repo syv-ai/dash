@@ -66,6 +66,7 @@ import {
   accountsService,
   homeAt,
   homeOf,
+  sessionTranscriptPath,
   tokenStatsService,
 } from '@main/services/claude';
 import { readLevel } from '@main/services/levels';
@@ -73,6 +74,8 @@ import { memoryWatcher } from '@main/services/memory';
 import {
   activityMonitor,
   ptyRegistry,
+  hasConversation,
+  onTaskSessionNoted,
   startHomeOf,
   supervisorService,
   taskSessionService,
@@ -356,6 +359,7 @@ describe("a conversation in an account's folder that can't be read", () => {
         const words = /can't read Work's folder now.*conversation is safe there/;
         await expect(chooseAccount(at(task.id), 'default')).rejects.toThrow(words);
         await expect(taskSessionService.restartAndStart(task.id)).rejects.toThrow(words);
+        expect(() => hasConversation(db.getTask(task.id)!)).toThrow(words);
         expect(startHomeOf(task.id).id).toBe(work.id);
       } finally {
         await show();
@@ -858,6 +862,15 @@ describe("moving a task's conversation to another account", () => {
     expect(lastStart()).toEqual({ dir: own(), resumed: sessionId });
     expectIn(id, 'default');
     expect(jobsIn(work.dir).size).toBe(0);
+  });
+
+  it('tells who shows the conversation once it is there', async () => {
+    const { id } = await written();
+    const seen: unknown[] = [];
+    const stop = onTaskSessionNoted((taskId) => seen.push([taskId, isIn(taskId)]));
+    await move(id);
+    stop();
+    expect(seen.at(-1)).toEqual([id, work.id]);
   });
 
   it('is asked for by no change of a level, its own included', async () => {
@@ -1528,10 +1541,12 @@ describe("moving a task's conversation to another account", () => {
     it('has no `/rc` typed into it, whose Enter would answer', async () => {
       const { id } = await written();
       await move(id);
-      expect(() => taskSessionService.disableRemoteControl(id)).not.toThrow();
+      await taskSessionService.disableRemoteControl(id);
       const write = vi.spyOn(ptyRegistry, 'write').mockReturnValue();
       vi.spyOn(ptyRegistry, 'has').mockReturnValue(true);
-      expect(() => taskSessionService.enableRemoteControl(id)).toThrow(/Answer what Claude asks/);
+      await expect(taskSessionService.enableRemoteControl(id)).rejects.toThrow(
+        /Answer what Claude asks/,
+      );
       expect(write).not.toHaveBeenCalled();
     });
   });
@@ -1713,10 +1728,24 @@ it('keeps an adopted session in the account it was started in', async () => {
   expect(homeAt({ scope: 'task', id: task.id }).id).toBe('default');
 });
 
+it("finds a task's conversation in the account its session is in", async () => {
+  const task = await running('a', { account: work.id });
+  const { sessionId } = db.getTask(task.id)!;
+  const file = path.join(say(task.id), `${sessionId}.jsonl`);
+  expect(file.startsWith(work.dir)).toBe(true);
+  // What a level says since moves no conversation.
+  db.setLevelValue('account', { scope: 'task', id: task.id }, 'default');
+  expect(sessionTranscriptPath(db.getTask(task.id)!)).toBe(file);
+});
+
 it('tells the task list which account a start has put a task on', async () => {
   const task = await create('a', { account: work.id });
   const heard = vi.fn();
-  taskSessionService.connect({ sessionAccess: () => null, taskListChanged: heard });
+  taskSessionService.connect({
+    sessionAccess: () => null,
+    taskListChanged: heard,
+    conversation: { prepare: async () => {}, env: () => ({}), context: '', run: async () => {} },
+  });
   await taskSessionService.start(task.id);
   expect(heard).toHaveBeenCalledWith(projectId);
 });

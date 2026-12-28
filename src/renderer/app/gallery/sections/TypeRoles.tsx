@@ -10,6 +10,8 @@ export function TypeRoles() {
         <p className="type-subheading">type-subheading · Staged</p>
         <p className="type-label">type-label · Last active</p>
         <p className="type-body">type-body · Fix the flaky test in the runner.</p>
+        <p className="type-prose">type-prose · The runner retried the test twice.</p>
+        <p className="type-prose-heading">type-prose-heading · What I changed</p>
         <p className="type-caption">type-caption · 4 minutes ago</p>
       </div>
     </Section>

@@ -13,14 +13,23 @@
 // to runs on as its project's account changes, and that of the main task it is
 // put under, whose own conversation stays: Details and the circles say so,
 // Switch account brings Details' account into sight, and the restart is on the
-// new account. Then the main task's conversation is moved to the first account,
-// picked in its menu, once the person agrees, and goes on there. The tasks are
-// deleted, and the account, refused while a task was on it, is removed. cdp.mjs
-// calls this with --fresh, which knows the fixture's plan.
+// new account. Shown as conversations, each is given Dash's mod by its own
+// account's policy. Then the main task's conversation is moved to the first
+// account, picked in its menu, once the person agrees, and goes on there, still
+// shown as one. The tasks are deleted, and the account, refused while a task was
+// on it, is removed. cdp.mjs calls this with --fresh, which knows the fixture's
+// plan.
 
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import {
+  appendFileSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { dirname, join } from 'node:path';
-import { STUB_JOBS_DIR, STUB_SECOND_LOGIN } from '../instance/fixture.mjs';
+import { CONVERSATION_FLAG, STUB_JOBS_DIR, STUB_SECOND_LOGIN } from '../instance/fixture.mjs';
 import { select } from './nav.mjs';
 import { cancelDialog, deleteFromMenu, openNewTask, startedSession, taskRow } from './newTask.mjs';
 
@@ -875,11 +884,62 @@ async function changesAboveChecks(ctx, plan, account) {
   await inPage(() => document.querySelector('[aria-label="Hide details"]')?.click());
 }
 
-/** The person moves the main task's conversation to the first account: asked first, then all of it goes. */
+/** Runs `checks` with sessions shown as conversations, and in their terminals again after. */
+async function asConversations({ inPage }, plan, checks) {
+  const show = (on) =>
+    inPage((v) => window.__dashSmoke.useSettings.getState().setShowConversation(v), on);
+  const flag = join(dirname(plan.claudeBin), CONVERSATION_FLAG);
+  writeFileSync(flag, '');
+  await show(true);
+  try {
+    await checks();
+  } finally {
+    await show(false);
+    rmSync(flag);
+  }
+}
+
+/** Shows a task as a conversation, attached: its session has started on the settings as they are now. */
+async function openConversation(ctx, id) {
+  await select(ctx, `t:${id}`);
+  return ctx.within(15_000, () => !!document.querySelector('[data-pane=agent] textarea'));
+}
+
+/**
+ * Shown as conversations, a session on the second account is given Dash's mod
+ * while the first one's organization refuses it: each account's own policy decides.
+ */
+async function liveModChecks(ctx, plan) {
+  const { check } = ctx;
+  const policy = join(plan.claudeConfig, 'remote-settings.json');
+  // Before any is shown as one: a session reads it as it starts.
+  writeFileSync(policy, JSON.stringify({ disableSideloadFlags: true }));
+  const given = [];
+  try {
+    await asConversations(ctx, plan, async () => {
+      for (const name of [OWN_TASK, WORK_TASK]) {
+        const { id } = await taskRow(ctx, name);
+        await openConversation(ctx, id);
+        const file = join(plan.userData, 'task-settings', `${id}.json`);
+        const { axScreenReader, env } = JSON.parse(readFileSync(file, 'utf8'));
+        given.push([axScreenReader, !!env.DASH_LIVE_TOKEN && !!env.CLAUDE_CODE_PLUGIN_DIRS]);
+      }
+    });
+  } finally {
+    rmSync(policy);
+  }
+  check(
+    JSON.stringify(given) === '[[true,false],[true,true]]',
+    `accounts: a conversation's session is given Dash's mod by its own account's policy (${JSON.stringify(given)})`,
+  );
+}
+
+/** The person moves the main task's conversation to the first account: asked first, then all of it goes, and the pane with it. */
 async function moveChecks(ctx, plan, account) {
-  const { check, inPage, until } = ctx;
+  const { check, inPage, until, within } = ctx;
   const { id } = (await taskRow(ctx, WORK_TASK)) ?? {};
   if (!id) return;
+  await openConversation(ctx, id);
   const { jobId, sessionId, path } = await inPage(
     (taskId) =>
       Object.values(window.__dashSmoke.useProjects.getState().tasksByProject)
@@ -932,6 +992,20 @@ async function moveChecks(ctx, plan, account) {
       readFileSync(to, 'utf8') === said,
     `accounts: it goes on in the same session on the other account, and is on that one alone (${JSON.stringify([moved, files, now === sessionId])})`,
   );
+  const words = 'Said after the move';
+  const line = { uuid: 'moved', parentUuid: null, type: 'user', message: { content: words } };
+  appendFileSync(to, `${JSON.stringify(line)}\n`);
+  check(
+    await within(
+      15_000,
+      (text) => {
+        const pane = document.querySelector('[data-pane=agent]');
+        return !!pane?.querySelector('textarea') && pane.innerText.includes(text);
+      },
+      words,
+    ),
+    'accounts: the conversation on screen goes on from the other account, its box and what is written there',
+  );
   await openTaskMenu(ctx, id);
   const after = await accountMenu(ctx);
   check(
@@ -978,7 +1052,8 @@ export async function accountChecks(ctx, plan) {
     await everyAccountChecks(ctx, plan);
     await projectChecks(ctx, account);
     await changesAboveChecks(ctx, plan, account);
-    await moveChecks(ctx, plan, account);
+    await liveModChecks(ctx, plan);
+    await asConversations(ctx, plan, () => moveChecks(ctx, plan, account));
   } finally {
     await deleteTasks(ctx);
     if (selectedBefore) await select(ctx, `t:${selectedBefore}`);

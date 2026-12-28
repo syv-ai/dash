@@ -1,0 +1,101 @@
+[
+  {
+    "id": "uuid-1",
+    "parent": null,
+    "message": null,
+    "at": 1767225600000,
+    "blocks": [
+      {
+        "kind": "you",
+        "text": {
+          "text": "say hi",
+          "cut": 0
+        },
+        "images": 0
+      }
+    ],
+    "copiedFrom": null
+  },
+  {
+    "id": "uuid-2",
+    "parent": "uuid-3",
+    "message": "msg-1",
+    "at": 1767225600000,
+    "blocks": [
+      {
+        "kind": "claude",
+        "text": {
+          "text": "Hello from the mock.",
+          "cut": 0
+        }
+      }
+    ],
+    "copiedFrom": null
+  },
+  {
+    "id": "uuid-4",
+    "parent": "uuid-5",
+    "message": null,
+    "at": 1767225600000,
+    "blocks": [],
+    "copiedFrom": null
+  },
+  {
+    "id": "uuid-6",
+    "parent": "uuid-4",
+    "message": null,
+    "at": 1767225600000,
+    "blocks": [
+      {
+        "kind": "you",
+        "text": {
+          "text": "! echo hi",
+          "cut": 0
+        },
+        "images": 0
+      }
+    ],
+    "copiedFrom": null
+  },
+  {
+    "id": "uuid-7",
+    "parent": "uuid-6",
+    "message": null,
+    "at": 1767225600000,
+    "blocks": [
+      {
+        "kind": "output",
+        "of": "shell",
+        "text": {
+          "text": "hi",
+          "cut": 0
+        }
+      }
+    ],
+    "copiedFrom": null
+  },
+  {
+    "id": "uuid-8",
+    "parent": "uuid-9",
+    "message": "msg-2",
+    "at": 1767225600000,
+    "blocks": [
+      {
+        "kind": "claude",
+        "text": {
+          "text": "Hello from the mock.",
+          "cut": 0
+        }
+      }
+    ],
+    "copiedFrom": null
+  },
+  {
+    "id": "uuid-10",
+    "parent": "uuid-8",
+    "message": null,
+    "at": 1767225600000,
+    "blocks": [],
+    "copiedFrom": null
+  }
+]

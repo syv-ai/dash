@@ -20,8 +20,15 @@ import { useAccounts } from '@renderer/state/accounts';
 import { useSettings } from '@renderer/state/settings';
 import { ipc, useNow, useResource, type ShownState } from '@renderer/platform';
 import { Badge, Skeleton, Tooltip, TextLink } from '@renderer/ui/primitives';
-import { DetailItem, DetailList, DetailSection, StackClear, StackList } from '@renderer/ui/blocks';
-import { Markdown, TruncatedText } from '@renderer/ui/components';
+import {
+  DetailItem,
+  DetailList,
+  DetailSection,
+  Markdown,
+  StackClear,
+  StackList,
+} from '@renderer/ui/blocks';
+import { TruncatedText } from '@renderer/ui/components';
 import { unlinkPr, useBranchPrs, useBranchPrsPending } from '@renderer/features/review';
 import { trackHiddenTabs, useTaskModelName } from '@renderer/features/tasks';
 import { SidebarTabRows } from '@renderer/features/tasks/views';

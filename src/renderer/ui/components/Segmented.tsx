@@ -184,27 +184,20 @@ export function Segmented<T extends string | number | null>({
     >
       {options.map((opt, i) => {
         const tip = segmentTip(opt, density === 'full');
-        const segment = (
-          <ToggleGroupItem
-            key={String(opt.value)}
-            value={String(i)}
-            aria-disabled={opt.disabled || undefined}
-            className={cn(
-              pillVariants({ size, fullWidth, tight, selected: i === selected }),
-              opt.disabled && 'opacity-40 hover:text-ink-2',
-            )}
-          >
-            <SegmentBody opt={opt} density={density} />
-          </ToggleGroupItem>
-        );
-        // Wrapped whenever a tip can appear, so a density change never
-        // remounts (and unfocuses) the button.
-        return opt.title || opt.count != null || opt.shortcut ? (
+        // One without a tip is wrapped too: a count that comes later must not remount (and unfocus) it.
+        return (
           <Tooltip key={String(opt.value)} content={tip}>
-            {segment}
+            <ToggleGroupItem
+              value={String(i)}
+              aria-disabled={opt.disabled || undefined}
+              className={cn(
+                pillVariants({ size, fullWidth, tight, selected: i === selected }),
+                opt.disabled && 'opacity-40 hover:text-ink-2',
+              )}
+            >
+              <SegmentBody opt={opt} density={density} />
+            </ToggleGroupItem>
           </Tooltip>
-        ) : (
-          segment
         );
       })}
       {/* A full-width row gives each segment an equal share, so it needs

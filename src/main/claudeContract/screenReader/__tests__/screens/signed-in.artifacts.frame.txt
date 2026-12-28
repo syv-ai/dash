@@ -1,0 +1,98 @@
+{
+  "kind": "panel",
+  "panel": {
+    "fidelity": "parsed",
+    "title": "Artifacts",
+    "from": null,
+    "tabs": [
+      {
+        "name": "All",
+        "selected": true
+      },
+      {
+        "name": "Mine",
+        "selected": false
+      },
+      {
+        "name": "Shared",
+        "selected": false
+      }
+    ],
+    "over": null,
+    "onTabs": false,
+    "isPrompt": false,
+    "input": {
+      "kind": "number",
+      "min": 1,
+      "max": 3,
+      "several": false,
+      "typed": ""
+    },
+    "items": [
+      {
+        "kind": "search",
+        "value": "",
+        "placeholder": "Search artifacts…",
+        "focused": false
+      },
+      {
+        "kind": "option",
+        "key": "1",
+        "label": "Release notes, first draft",
+        "description": null,
+        "detail": "private · 11h ago",
+        "selected": false,
+        "disabled": false,
+        "opens": false
+      },
+      {
+        "kind": "option",
+        "key": "2",
+        "label": "Limits per account (#12)",
+        "description": null,
+        "detail": "private · 1d ago",
+        "selected": false,
+        "disabled": false,
+        "opens": false
+      },
+      {
+        "kind": "option",
+        "key": "3",
+        "label": "Order flow — prototype",
+        "description": null,
+        "detail": "public · 2w ago",
+        "selected": false,
+        "disabled": false,
+        "opens": false
+      }
+    ],
+    "hints": [
+      {
+        "chord": "/",
+        "action": "search",
+        "does": "search"
+      },
+      {
+        "chord": "r",
+        "action": "refresh"
+      },
+      {
+        "chord": "esc",
+        "action": "close",
+        "does": "close"
+      }
+    ],
+    "announced": [],
+    "raw": [
+      "Artifacts All (selected)  Mine   Shared",
+      "All tab",
+      "Search artifacts…",
+      "1. ⧉ Release notes, first draft, private · 11h ago",
+      "2. ⧉ Limits per account (#12), private · 1d ago",
+      "3. ⧉ Order flow — prototype, public · 2w ago",
+      "Select with numbers [1-3]. Then Enter to submit:",
+      "/ to search · r to refresh · esc to close"
+    ],
+    "cursor": 6
+  }
+}

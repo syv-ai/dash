@@ -1,0 +1,24 @@
+cursor 80,22
+Claude Code v0.0.0
+Opus 5.6 · API Usage Billing
+/fixture/project
+you: say hi
+claude: Hello from the mock.
+Worked for 0s · done 1:00 AM
+you: please RUN_BACKGROUND
+tool: Bash (sleep 45)
+Running in the background (↓ to manage)
+claude: Done, the tool ran.
+Worked for 0s · done 1:00 AM
+you: please START_SLOW_AGENT
+tool: Agent (Look around)
+Backgrounded agent (↓ to manage · ctrl+o to expand)
+claude: Done, the tool ran.
+Waiting for 1 background agent to finish
+you: /tasks
+ parity session
+Look around
+general-purpose · under a minute · 14 tokens · Opus 5.6
+Prompt
+please TALK_SLOWLY
+← to go back · x to stop · f to foreground · enter/space to close · esc to close

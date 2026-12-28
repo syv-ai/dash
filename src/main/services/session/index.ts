@@ -22,7 +22,7 @@ export { getDrawerTabs, getServiceRunner } from './drawerRuntime';
 export { remoteControlService } from './RemoteControlService';
 export { sessionRollover } from './SessionRollover';
 export { supervisorService } from './SupervisorService';
-export { isJobRunning } from './supervisorSession';
+export { activityFromSupervisor, isJobRunning } from './supervisorSession';
 export {
   InboxWriteError,
   dropTaskInbox,
@@ -34,8 +34,12 @@ export {
 export { startSignIn } from './signInPty';
 export {
   ConversationUnreadableError,
+  hasConversation,
   isMidTurn,
   noteHookSession,
+  onTaskSessionMoved,
+  onTaskSessionNoted,
+  owedCopy,
   setTaskSession,
   startHomeOf,
   taskConversation,

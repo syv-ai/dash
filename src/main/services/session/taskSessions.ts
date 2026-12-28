@@ -18,6 +18,28 @@ import { activityMonitor } from './ActivityMonitor';
 /** Each pair recorded this run and the transcript path it has, so a hook per turn costs no write. */
 const noted = new Map<string, string | undefined>();
 
+const listeners = new Set<(taskId: string) => void>();
+
+/** Calls `listener` with a task that got a session, or whose session's transcript moved, to another account too; returns its stop. */
+export function onTaskSessionNoted(listener: (taskId: string) => void): () => void {
+  listeners.add(listener);
+  return () => void listeners.delete(listener);
+}
+
+const movedListeners = new Set<(projectId: string) => void>();
+
+/** Calls `listener` with the project of a task whose current session became another; returns its stop. */
+export function onTaskSessionMoved(listener: (projectId: string) => void): () => void {
+  movedListeners.add(listener);
+  return () => void movedListeners.delete(listener);
+}
+
+/** Its row names the session, so whoever lists the task reads it again. */
+function tellMoved(task: StoredTask | undefined, sessionId: string | null): void {
+  if (!task || task.sessionId === sessionId) return;
+  for (const listener of movedListeners) listener(task.projectId);
+}
+
 /**
  * Record a session as one of the task's (schema.taskSessions), and where its
  * transcript is when the caller knows; a session or path new to the task has
@@ -29,12 +51,24 @@ export function noteTaskSession(taskId: string, sessionId: string, transcriptPat
   if (noted.has(key) && (transcriptPath === undefined || noted.get(key) === transcriptPath)) return;
   try {
     const isNew = databaseService.noteTaskSession(taskId, sessionId, transcriptPath);
-    if (isNew) void tokenStatsService.recomputeForTask(taskId);
     // While a copy is owed every hook asks again, to see its transcript once it is there.
     if (owedCopy(taskId) === null) noted.set(key, transcriptPath ?? noted.get(key));
+    if (!isNew) return;
+    void tokenStatsService.recomputeForTask(taskId);
+    for (const listener of listeners) listener(taskId);
   } catch (err) {
     caught('taskSessions.record', err, 'a session was not recorded');
   }
+}
+
+/** Record the account a move has the task's conversation in (DatabaseService.placeConversation), and tell who reads it there. */
+export function placeConversation(
+  taskId: string,
+  at: Parameters<typeof databaseService.placeConversation>[1],
+): void {
+  databaseService.placeConversation(taskId, at);
+  // No hook tells of it: by the first one there, the path is on record already.
+  for (const listener of listeners) listener(taskId);
 }
 
 /**
@@ -165,16 +199,20 @@ export function setTaskSession(
   taskId: string,
   session: NonNullable<Parameters<typeof databaseService.setTaskSession>[1]>,
 ): void {
+  const before = databaseService.getTask(taskId);
   if (databaseService.setTaskSession(taskId, session)) {
     void tokenStatsService.recomputeForTask(taskId);
   }
+  tellMoved(before, session.sessionId);
 }
 
 /** Keep the task's session the one its job is in: /clear and /resume take it on to another. */
 export function followSession(task: StoredTask, sessionId: string): void {
-  if (task.sessionId !== sessionId && databaseService.setTaskSessionId(task.id, sessionId)) {
+  if (task.sessionId === sessionId) return;
+  if (databaseService.setTaskSessionId(task.id, sessionId)) {
     void tokenStatsService.recomputeForTask(task.id);
   }
+  tellMoved(task, sessionId);
 }
 
 /**

@@ -12,13 +12,14 @@ export { editorModule } from './module';
 export { onBuffer } from './buffers';
 export { openFileAt, openTabAt, showEditor } from './openFileAt';
 export { selectionLines } from './selectionLines';
-export { repoListing, repoListingKey } from './data/viewResources';
+export { repoListingKey } from './data/viewResources';
 export { openFileLink } from './openFileLink';
 export { pendingShow, putShownOnScreen } from './showFile';
 export { activePath, showsPreview } from './tabs/editorLayout';
 export type { EditorLayout, GroupIndex } from './tabs/editorLayout';
 export type { CommitSummary, EditorView } from './types';
 export { WORKING_VIEW } from './types';
+export { runningDocument } from './editor/previewDocument';
 export type { RailMarkSource } from './editor/railMarks';
 export type {
   Compose,

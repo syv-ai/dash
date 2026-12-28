@@ -38,6 +38,9 @@ window.addEventListener(
 const STATIC_EVENTS = [
   'accounts:changed',
   'agent:scratchpadChanged',
+  'conversation:changed',
+  'conversation:dock',
+  'conversation:live',
   'app:focusTask',
   'app:openPr',
   'app:orchestratorAccessRequest',
@@ -52,6 +55,7 @@ const STATIC_EVENTS = [
   'diffComments:changed',
   'drawerTabs:changed',
   'editor:pagesStopped',
+  'editor:pageSaid',
   'editor:treeChanged',
   'git:commitEvent',
   'git:statusChanged',

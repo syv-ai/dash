@@ -1,0 +1,20 @@
+cursor 1,18
+Claude Code v0.0.0
+Opus 5.6 · API Usage Billing
+/fixture/project
+you: say hi
+claude: Hello from the mock.
+Worked for 0s · done 1:00 AM
+you: please ASK_SIZES
+tool: Bash (printf '{\n  "path": "a.txt",\n  "lines": 7\n}\n')
+{
+  "path": "a.txt",
+  "lines": 7
+}
+Answered Claude's questions:
+· Which sizes? → Small, teal
+claude: Done, the tool ran.
+Worked for 0s · done 1:00 AM
+manual mode on
+ parity session
+$

@@ -41,6 +41,7 @@ const TASK: Task = {
   favorite: false,
   protected: false,
   sidebarTabs: {},
+  showConversation: null,
   sortOrder: 0,
   tokensBackfilledAt: null,
   createdAt: '2026-11-20T10:00:00.000Z',

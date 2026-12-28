@@ -2,7 +2,7 @@ import * as React from 'react';
 import { cva, type VariantProps } from 'class-variance-authority';
 import { Switch as SwitchPrimitive } from 'radix-ui';
 import { cn } from '@renderer/lib';
-import { focusRing } from './styles';
+import { focusRing, rowFocus } from './styles';
 
 const switchVariants = cva(
   cn(
@@ -73,6 +73,45 @@ export function Switch({
       {...props}
     >
       <SwitchPrimitive.Thumb aria-hidden className={thumbVariants({ size })} />
+    </SwitchPrimitive.Root>
+  );
+}
+
+/**
+ * A row of a list that is a switch, pressed anywhere on it: its words, and the
+ * switch at its end. Disabled, it keeps its focus, as the list's other rows do.
+ */
+export function SwitchRow({
+  checked,
+  onCheckedChange,
+  disabled,
+  children,
+  ...props
+}: Omit<
+  React.ComponentProps<typeof SwitchPrimitive.Root>,
+  'checked' | 'defaultChecked' | 'onCheckedChange' | 'value' | 'className'
+> & {
+  checked: boolean;
+  onCheckedChange: (checked: boolean) => void;
+}) {
+  return (
+    <SwitchPrimitive.Root
+      checked={checked}
+      onCheckedChange={disabled ? undefined : onCheckedChange}
+      aria-disabled={disabled || undefined}
+      className={cn(
+        rowFocus,
+        'group/switch flex w-full shrink-0 items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left text-sm text-ink transition hover:bg-hover aria-disabled:pointer-events-none aria-disabled:opacity-40',
+      )}
+      {...props}
+    >
+      <span className="min-w-0 flex-1 wrap-anywhere">{children}</span>
+      <span
+        aria-hidden
+        className="flex h-4 w-7 shrink-0 items-center rounded-full bg-select p-0.5 transition-colors duration-calm group-aria-checked/switch:bg-ink-3"
+      >
+        <SwitchPrimitive.Thumb className={thumbVariants({ size: 'sm' })} />
+      </span>
     </SwitchPrimitive.Root>
   );
 }

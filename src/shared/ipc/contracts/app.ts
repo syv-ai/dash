@@ -33,8 +33,12 @@ export const appContract = {
   /** How this run keeps the secrets Dash saves: encrypted or not, and whether it may write them. */
   'app:secretStorage': invoke([], returns<SecretStorage>()),
   'app:showOpenDialog': invoke([], returns<string[]>()),
+  /** The files the person picks, the dialog opening in `folder`; none when they cancel. */
+  'app:pickFiles': invoke([z.object({ folder: z.string() })], returns<string[]>()),
   'app:clipboardReadText': invoke([], returns<string>()),
   'app:clipboardHasImage': invoke([], returns<boolean>()),
+  /** Writes the picture on the clipboard to a temporary file; its path, or null where there is none. */
+  'app:clipboardSaveImage': invoke([], returns<string | null>()),
   'app:openInEditor': invoke([
     z.object({
       cwd: z.string(),

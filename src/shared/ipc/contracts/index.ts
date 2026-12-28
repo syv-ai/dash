@@ -5,6 +5,7 @@ import { appContract } from './app';
 import { autoUpdateContract } from './autoUpdate';
 import { claudeContract } from './claude';
 import { claudeUpdateContract } from './claudeUpdate';
+import { conversationContract } from './conversation';
 import type { InvokeDef, SendDef } from './define';
 import { devMemoryContract } from './devMemory';
 import { diffCommentsContract } from './diffComments';
@@ -31,6 +32,7 @@ import { systemHealthContract } from './systemHealth';
 import { taskContract } from './task';
 import { telemetryContract } from './telemetry';
 import { tokenStatsContract } from './tokenStats';
+import { usageContract } from './usage';
 import { watchContract } from './watch';
 import { wizardContract } from './wizard';
 import { workspaceConfigContract } from './workspaceConfig';
@@ -47,6 +49,7 @@ export const contract = {
   ...autoUpdateContract,
   ...claudeContract,
   ...claudeUpdateContract,
+  ...conversationContract,
   ...devMemoryContract,
   ...diffCommentsContract,
   ...drawerTabsContract,
@@ -72,6 +75,7 @@ export const contract = {
   ...taskContract,
   ...telemetryContract,
   ...tokenStatsContract,
+  ...usageContract,
   ...watchContract,
   ...wizardContract,
   ...workspaceConfigContract,
@@ -95,6 +99,7 @@ export {
   autoUpdateContract,
   claudeContract,
   claudeUpdateContract,
+  conversationContract,
   devMemoryContract,
   diffCommentsContract,
   drawerTabsContract,
@@ -120,6 +125,7 @@ export {
   taskContract,
   telemetryContract,
   tokenStatsContract,
+  usageContract,
   watchContract,
   wizardContract,
   workspaceConfigContract,

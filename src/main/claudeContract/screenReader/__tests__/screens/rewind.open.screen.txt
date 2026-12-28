@@ -1,0 +1,20 @@
+cursor 49,16
+Claude Code v0.0.0
+Opus 5.6 · API Usage Billing
+/fixture/project
+you: say hi
+claude: Hello from the mock.
+Worked for 0s · done 1:00 AM
+you: second message
+claude: Hello from the mock.
+Worked for 0s · done 1:00 AM
+Rewind
+Restore the code and/or conversation to the point before…
+1. say hi
+No code changes
+2. second message
+No code changes
+3. (current)
+Select with numbers [1-3]. Then Enter to submit:
+esc to cancel
+ parity session

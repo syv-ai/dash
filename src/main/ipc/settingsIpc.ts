@@ -11,8 +11,12 @@ import {
 } from '@main/services/claude';
 import { notifyDesktop } from '@main/utils/appWindow';
 import { systemHealthService } from '@main/services/health';
-import { commandPriorityService, taskSessionService } from '@main/services/session';
-import type { ControlPort, LinksPort } from './ports';
+import {
+  commandPriorityService,
+  sessionRollover,
+  taskSessionService,
+} from '@main/services/session';
+import type { ControlPort, ConversationsPort, LinksPort } from './ports';
 import { implement } from './implement';
 
 /** How main applies each setting, so a new key fails to compile until it has a row. */
@@ -24,9 +28,10 @@ type SettingsTable = {
 interface SettingsPorts {
   control: Pick<ControlPort, 'setOrchestratorAccess' | 'setOrchestratorEnabled'>;
   links: Pick<LinksPort, 'setSettings'>;
+  conversations: ConversationsPort;
 }
 
-function settingsTable({ control, links }: SettingsPorts): SettingsTable {
+function settingsTable({ control, links, conversations }: SettingsPorts): SettingsTable {
   return {
     desktopNotification: (enabled) => {
       hookServer.setDesktopNotification({ enabled });
@@ -38,6 +43,11 @@ function settingsTable({ control, links }: SettingsPorts): SettingsTable {
     syncShellEnv: setSyncShellEnv,
     defaultEffort: setDefaultEffort,
     stopSessionsOnQuit: (enabled) => taskSessionService.setStopOnQuit(enabled),
+    showConversation: (shown) => {
+      taskSessionService.setConversations(shown);
+      void sessionRollover.check();
+      if (shown) conversations.reopenAll();
+    },
     isDark: (isDark) => taskSessionService.setAppIsDark(isDark),
     themeSource: (source) => {
       nativeTheme.themeSource = source;

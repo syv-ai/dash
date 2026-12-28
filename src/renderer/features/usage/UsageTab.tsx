@@ -11,8 +11,12 @@ import { useSettings } from '@renderer/state/settings';
 import { formatCost, formatResetTime, formatTokens, plural } from '@renderer/lib';
 import { FormSection, SettingRow, SwitchField } from '@renderer/ui/blocks';
 import { Input, Meter, TextLink } from '@renderer/ui/primitives';
+import { useProjects } from '@renderer/state/projects';
 import { AccountLimitsTable } from './AccountLimitsTable';
 import { LIMIT_LABELS } from './levels';
+import { ActivitySection } from './ActivitySection';
+import { DriversSection } from './DriversSection';
+import { useTaskAccount } from './taskLimits';
 import { useTokenStats } from './tokenStats';
 
 /** A limit's meter; a window that isn't running (it reset, and no message
@@ -88,6 +92,11 @@ export function UsageTab() {
   const showProjectTokens = useSettings((s) => s.showProjectTokens);
   const setShowProjectTokens = useSettings((s) => s.setShowProjectTokens);
   const now = useMinuteClock();
+  // The open task's account, which the table of limits marks too.
+  const accountId = useTaskAccount(useProjects((s) => s.activeTaskId));
+  const accountName = useAccounts((s) =>
+    s.accounts.length > 1 ? s.accounts.find(({ id }) => id === accountId)?.name : undefined,
+  );
 
   return (
     <>
@@ -105,6 +114,13 @@ export function UsageTab() {
       </FormSection>
 
       <RateLimits now={now} />
+
+      {accountId && (
+        <>
+          <DriversSection accountId={accountId} accountName={accountName} />
+          <ActivitySection accountId={accountId} accountName={accountName} now={now} />
+        </>
+      )}
 
       <FormSection title="Display">
         <SwitchField

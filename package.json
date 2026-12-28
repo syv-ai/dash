@@ -28,6 +28,8 @@
     "fix": "node scripts/hooks/fix.mjs",
     "smoke": "node scripts/smoke/cdp.mjs",
     "smoke:fixture": "node scripts/smoke/instance.mjs",
+    "parity": "node scripts/parity/index.mjs",
+    "parity:read": "pnpm test screenReader recordedSessions -u",
     "perf": "node scripts/perf/index.mjs",
     "memlog": "node scripts/memlog.mjs",
     "verify": "pnpm type-check && pnpm lint && pnpm test --coverage",
@@ -42,6 +44,7 @@
     },
     "files": [
       "dist/**/*",
+      "claude-mod/**/*",
       "!dist/renderer/**/*.map"
     ],
     "afterPack": "scripts/afterPack.cjs",
@@ -122,6 +125,7 @@
   "dependencies": {
     "@mixmark-io/domino": "^2.3.0",
     "@monaco-editor/react": "^4.7.0",
+    "@shadcn/react": "0.3.1",
     "@tanstack/react-virtual": "^3.14.21",
     "@types/qrcode": "^1.5.6",
     "@xterm/addon-clipboard": "^0.2.0",
@@ -132,7 +136,9 @@
     "cmdk": "^1.1.1",
     "drizzle-orm": "^0.45.2",
     "electron-updater": "^6.8.9",
+    "lowlight": "^3.3.0",
     "marked": "^18.0.5",
+    "mermaid": "^13.0.0",
     "monaco-editor": "^0.55.1",
     "monaco-languageserver-types": "0.4.1",
     "node-pty": "^1.2.0-beta.13",

@@ -7,6 +7,9 @@
 /** Every bus channel that has handlers while the app idles, with how many. Exactly these. */
 export const CHANNELS = {
   'agent:scratchpadChanged': 1,
+  'conversation:changed': 1,
+  'conversation:dock': 1,
+  'conversation:live': 1,
   'app:focusTask': 1,
   'app:openPr': 1,
   'app:orchestratorAccessRequest': 1,
@@ -44,7 +47,8 @@ export const CHANNELS = {
   // Review's linked-PR refresh.
   'pr:linkedChanged': 1,
   // The HTML previews' pages main had to stop.
-  'editor:pagesStopped': 1,
+  'editor:pageSaid': 1,
+  'editor:pagesStopped': 2,
   // The files' tree version, which the editor workspace's listing and the git
   // status watch follow (onTreeChanged), so it is one handler however many follow.
   'editor:treeChanged': 1,

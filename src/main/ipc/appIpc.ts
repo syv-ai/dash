@@ -5,7 +5,17 @@ import type { ControlPort, MenuPort } from './ports';
 import { implement } from './implement';
 import { displayVersion } from '@main/services/appUpdate';
 import { availableIdes, openInEditor, openInIde } from '@main/services/editor';
+import { savePastedPicture } from '@main/utils/pastedPicture';
 import { keychainAvailable, secretsWritable } from '@main/utils/keychain';
+
+/** What the person picks in the native dialog, over the window they are in; none when they cancel. */
+async function pick(options: Electron.OpenDialogOptions): Promise<string[]> {
+  const win = BrowserWindow.getFocusedWindow();
+  const { canceled, filePaths } = win
+    ? await dialog.showOpenDialog(win, options)
+    : await dialog.showOpenDialog(options);
+  return canceled ? [] : filePaths;
+}
 
 export function registerAppIpc({
   control,
@@ -24,30 +34,23 @@ export function registerAppIpc({
     'app:clipboardWriteText': (_event, text) => clipboard.writeText(text),
     'app:clipboardReadText': () => clipboard.readText(),
     'app:clipboardHasImage': () => clipboard.availableFormats().some((f) => f.startsWith('image/')),
+    'app:clipboardSaveImage': async () => {
+      const image = clipboard.readImage();
+      return image.isEmpty() ? null : savePastedPicture(image.toPNG());
+    },
     'app:showItemInFolder': (_event, path) => shell.showItemInFolder(path),
     'app:setMenu': (_event, model) => menu.setAppMenu(model),
     'app:closeWindow': (event) => BrowserWindow.fromWebContents(event.sender)?.close(),
 
-    'app:showOpenDialog': async () => {
-      const win = BrowserWindow.getFocusedWindow();
-      const result = win
-        ? await dialog.showOpenDialog(win, { properties: ['openDirectory'] })
-        : await dialog.showOpenDialog({ properties: ['openDirectory'] });
-      return result.canceled ? [] : result.filePaths;
-    },
-
+    'app:showOpenDialog': () => pick({ properties: ['openDirectory'] }),
+    'app:pickFiles': (_event, { folder }) =>
+      pick({ defaultPath: folder, properties: ['openFile', 'multiSelections'] }),
     'app:pickExecutable': async () => {
-      const win = BrowserWindow.getFocusedWindow();
       // On macOS, treat .app bundles as directories so the user can drill into
       // Contents/MacOS/<binary> if they need the actual executable.
       const properties: Electron.OpenDialogOptions['properties'] =
         process.platform === 'darwin' ? ['openFile', 'treatPackageAsDirectory'] : ['openFile'];
-      const options: Electron.OpenDialogOptions = { properties };
-      const result = win
-        ? await dialog.showOpenDialog(win, options)
-        : await dialog.showOpenDialog(options);
-      const picked = result.canceled ? undefined : result.filePaths[0];
-      return picked ?? null;
+      return (await pick({ properties }))[0] ?? null;
     },
 
     'app:orchestratorAccessAnswer': (_event, answer) =>

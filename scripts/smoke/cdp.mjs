@@ -51,7 +51,8 @@
 // settings' Environment, which never holds a saved value, in taskEnv.mjs;
 // the What's-new dialog's content and reveal in whatsNew.mjs; the shortcut
 // hints the reveal key shows in shortcutHints.mjs; the task header's model
-// label in taskHeader.mjs; creating a task and starting its session in
+// label in taskHeader.mjs; a session's conversation, and talking to it, in
+// conversation.mjs; creating a task and starting its session in
 // newTask.mjs; a main task and the tasks under it in mainTask.mjs; Claude accounts
 // in accounts.mjs; Dash's orchestrator in the app and through the control API in
 // orchestrator.mjs; what a task left running on its own, as dashctl lists it, in
@@ -93,6 +94,7 @@ import { railChecks } from './rails.mjs';
 import { appOptionPickerChecks, galleryOptionPickerChecks } from './optionPicker.mjs';
 import { dialogSelectChecks, gallerySelectChecks } from './select.mjs';
 import { swapActionChecks } from './swapActions.mjs';
+import { conversationChecks } from './conversation.mjs';
 import { taskEnvChecks } from './taskEnv.mjs';
 import { taskHeaderChecks } from './taskHeader.mjs';
 import { accountChecks } from './accounts.mjs';
@@ -168,6 +170,7 @@ const GROUPS = [
   'optionPicker',
   'taskEnv',
   'whatsNew',
+  'conversation',
   'taskHeader',
   'newTask',
   'mainTask',
@@ -570,6 +573,9 @@ async function run() {
     check(await appShown(ctx), "the app is back after the what's new checks");
   });
   await listGroup('narrowWindow', () => narrowWindowChecks(ctx));
+  await listGroup('conversation', () => conversationChecks(ctx, instance?.plan ?? null), {
+    leaves: { task: 't1' },
+  });
   // Ends on the second task.
   await listGroup(
     'taskHeader',

@@ -7,6 +7,7 @@ const m = vi.hoisted(() => {
     clipboardWriteText: vi.fn(),
     clipboardReadText: vi.fn(),
     availableFormats: vi.fn(),
+    readImage: vi.fn(),
     showOpenDialog: vi.fn(),
     getFocusedWindow: vi.fn(),
     editor: { availableIdes: vi.fn(), openInEditor: vi.fn(), openInIde: vi.fn() },
@@ -23,6 +24,7 @@ vi.mock('electron', () => ({
     writeText: m.clipboardWriteText,
     readText: m.clipboardReadText,
     availableFormats: m.availableFormats,
+    readImage: m.readImage,
   },
   dialog: { showOpenDialog: m.showOpenDialog },
   BrowserWindow: { getFocusedWindow: m.getFocusedWindow },
@@ -31,7 +33,8 @@ vi.mock('@main/services/appUpdate/displayVersion', () => ({ displayVersion: m.di
 vi.mock('@main/services/editor/externalEditor', () => m.editor);
 
 import { ipcMain } from 'electron';
-import { resolve } from 'path';
+import { readFileSync, rmSync } from 'fs';
+import { dirname, extname, isAbsolute, resolve } from 'path';
 import { registerAppIpc } from '../appIpc';
 
 const VALIDATION = { success: false, code: 'VALIDATION' };
@@ -93,6 +96,27 @@ describe('app IPC handle channels', () => {
     expect(await invoke('app:clipboardHasImage')).toEqual({ success: true, data: false });
   });
 
+  it('app:clipboardSaveImage writes the picture to a file of its own', async () => {
+    m.readImage.mockReturnValue({ isEmpty: () => false, toPNG: () => Buffer.from('a picture') });
+    const paths: string[] = [];
+    for (let i = 0; i < 2; i++) {
+      const { data } = (await invoke('app:clipboardSaveImage')) as { data: string };
+      paths.push(data);
+    }
+    try {
+      expect(new Set(paths).size).toBe(2);
+      for (const path of paths) {
+        expect(isAbsolute(path)).toBe(true);
+        expect(extname(path)).toBe('.png');
+        expect(readFileSync(path, 'utf8')).toBe('a picture');
+      }
+    } finally {
+      for (const path of paths) rmSync(dirname(path), { recursive: true });
+    }
+    m.readImage.mockReturnValue({ isEmpty: () => true });
+    expect(await invoke('app:clipboardSaveImage')).toEqual({ success: true, data: null });
+  });
+
   // app:showOpenDialog takes no arguments.
   it('app:showOpenDialog delegates to dialog.showOpenDialog', async () => {
     m.showOpenDialog.mockResolvedValue({ canceled: false, filePaths: ['/repos/a'] });
@@ -101,6 +125,18 @@ describe('app IPC handle channels', () => {
 
     m.showOpenDialog.mockResolvedValue({ canceled: true, filePaths: [] });
     expect(await invoke('app:showOpenDialog')).toEqual({ success: true, data: [] });
+  });
+
+  it('app:pickFiles gives the files picked, the dialog opening in the folder', async () => {
+    m.showOpenDialog.mockResolvedValue({ canceled: false, filePaths: ['/w/a', '/w/b'] });
+    const picked = await invoke('app:pickFiles', { folder: '/w' });
+    expect(picked).toEqual({ success: true, data: ['/w/a', '/w/b'] });
+    expect(m.showOpenDialog.mock.lastCall?.at(-1)).toEqual({
+      defaultPath: '/w',
+      properties: ['openFile', 'multiSelections'],
+    });
+    m.showOpenDialog.mockResolvedValue({ canceled: true, filePaths: [] });
+    expect(await invoke('app:pickFiles', { folder: '/w' })).toEqual({ success: true, data: [] });
   });
 
   // app:pickExecutable takes no arguments.

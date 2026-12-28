@@ -1,0 +1,148 @@
+[
+  {
+    "id": "uuid-1",
+    "parent": null,
+    "message": null,
+    "at": 1767225600000,
+    "blocks": [
+      {
+        "kind": "you",
+        "text": {
+          "text": "say hi",
+          "cut": 0
+        },
+        "images": 0
+      }
+    ],
+    "copiedFrom": null
+  },
+  {
+    "id": "uuid-2",
+    "parent": "uuid-3",
+    "message": "msg-1",
+    "at": 1767225600000,
+    "blocks": [
+      {
+        "kind": "claude",
+        "text": {
+          "text": "Hello from the mock.",
+          "cut": 0
+        }
+      }
+    ],
+    "copiedFrom": null
+  },
+  {
+    "id": "uuid-4",
+    "parent": "uuid-5",
+    "message": null,
+    "at": 1767225600000,
+    "blocks": [],
+    "copiedFrom": null
+  },
+  {
+    "id": "uuid-6",
+    "parent": "uuid-4",
+    "message": null,
+    "at": 1767225600000,
+    "blocks": [
+      {
+        "kind": "you",
+        "text": {
+          "text": "please ASK",
+          "cut": 0
+        },
+        "images": 0
+      }
+    ],
+    "copiedFrom": null
+  },
+  {
+    "id": "uuid-7",
+    "parent": "uuid-8",
+    "message": "msg-2",
+    "at": 1767225600000,
+    "blocks": [
+      {
+        "kind": "tool",
+        "callId": "toolu-1",
+        "name": "AskUserQuestion",
+        "input": {
+          "title": "",
+          "command": null,
+          "text": {
+            "text": "questions:\n[\n  {\n    \"question\": \"Which colour?\",\n    \"header\": \"Colour\",\n    \"multiSelect\": false,\n    \"options\": [\n      {\n        \"label\": \"Red\",\n        \"description\": \"Warm\"\n      },\n      {\n        \"label\": \"Blue\",\n        \"description\": \"Cool\"\n      }\n    ]\n  },\n  {\n    \"question\": \"Which sizes?\",\n    \"header\": \"Sizes\",\n    \"multiSelect\": true,\n    \"options\": [\n      {\n        \"label\": \"Small\",\n        \"description\": \"S\"\n      },\n      {\n        \"label\": \"Large\",\n        \"description\": \"L\"\n      }\n    ]\n  }\n]",
+            "cut": 0
+          },
+          "questions": [
+            {
+              "name": "Colour",
+              "text": "Which colour?"
+            },
+            {
+              "name": "Sizes",
+              "text": "Which sizes?"
+            }
+          ]
+        }
+      }
+    ],
+    "copiedFrom": null
+  },
+  {
+    "id": "uuid-9",
+    "parent": "uuid-7",
+    "message": null,
+    "at": 1767225600000,
+    "blocks": [
+      {
+        "kind": "result",
+        "callId": "toolu-1",
+        "outcome": "done",
+        "output": {
+          "text": "The user answered: \"Which colour?\"=\"teal\", \"Which sizes?\"=\"Small, Large\". Read the answers carefully — they may request clarification, changes, or that you not proceed — and follow what they actually say.",
+          "cut": 0
+        },
+        "patches": [],
+        "taskId": null,
+        "answers": [
+          {
+            "question": "Which colour?",
+            "text": "teal",
+            "note": null
+          },
+          {
+            "question": "Which sizes?",
+            "text": "Small, Large",
+            "note": null
+          }
+        ]
+      }
+    ],
+    "copiedFrom": null
+  },
+  {
+    "id": "uuid-10",
+    "parent": "uuid-9",
+    "message": "msg-3",
+    "at": 1767225600000,
+    "blocks": [
+      {
+        "kind": "claude",
+        "text": {
+          "text": "Done, the tool ran.",
+          "cut": 0
+        }
+      }
+    ],
+    "copiedFrom": null
+  },
+  {
+    "id": "uuid-11",
+    "parent": "uuid-10",
+    "message": null,
+    "at": 1767225600000,
+    "blocks": [],
+    "copiedFrom": null
+  }
+]

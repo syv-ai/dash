@@ -1,6 +1,8 @@
-import type { CSSProperties, ReactNode } from 'react';
+import { Suspense, type CSSProperties, type ReactNode } from 'react';
 import { FolderOpen } from 'lucide-react';
 import { TerminalPane, ClaudeCliGate } from '@renderer/features/terminal/views';
+import { useShowsConversation } from '@renderer/features/conversation';
+import { ConversationPane } from '@renderer/features/conversation/views';
 import { ProjectOverview } from '@renderer/features/projects/views';
 import { SidebarToggle, TaskHeader } from '@renderer/features/tasks/views';
 import { EmptyState } from '@renderer/ui/primitives';
@@ -29,7 +31,7 @@ import { useListFold } from '@renderer/features/editor';
 
 /**
  * The centre of the shell: a rounded sheet on the chrome, 8px clear of it,
- * holding the task's header and Claude terminal — or the project overview,
+ * holding the task's header and Claude's terminal, or its conversation — or the project overview,
  * or the empty state.
  */
 export function MainContent() {
@@ -48,6 +50,7 @@ export function MainContent() {
   // terminal sits flush (the default palette's is the well).
   const terminalTheme = useResolvedTerminalTheme();
   const terminalBg = terminalTheme.background || undefined;
+  const showConversation = useShowsConversation(activeTask);
   const claudeCliInfo = useResource(claudeCli, 'cli').data;
 
   // Without a task header the strip still drags the window and holds the
@@ -103,6 +106,16 @@ export function MainContent() {
             // missing or too-old CLI. No info yet means the probe hasn't
             // answered yet; the terminal mounts and pty:startDirect awaits it.
             <ClaudeCliGate info={claudeCliInfo} />
+          ) : showConversation ? (
+            <div className="h-full bg-well">
+              <Suspense>
+                <ConversationPane
+                  key={activeTask.id}
+                  taskId={activeTask.id}
+                  cwd={activeTask.path}
+                />
+              </Suspense>
+            </div>
           ) : (
             <TerminalPane
               key={activeTask.id}

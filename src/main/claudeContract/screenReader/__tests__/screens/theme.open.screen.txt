@@ -1,0 +1,26 @@
+cursor 49,17
+Claude Code v0.0.0
+Opus 5.6 · API Usage Billing
+/fixture/project
+you: say hi
+claude: Hello from the mock.
+Worked for 0s · done 1:00 AM
+you: /theme
+Theme
+Choose the text style that looks best with your terminal
+1. Auto (match terminal)
+2. current: Dark mode
+3. Light mode
+4. Dark mode (colorblind-friendly)
+5. Light mode (colorblind-friendly)
+6. Dark mode (ANSI colors only)
+7. Light mode (ANSI colors only)
+8. New custom theme…
+Select with numbers [1-8]. Then Enter to submit:
+ 1   function greet() {
+ 2 -   console.log("Hello, World!");
+ 2 +   console.log("Hello, Claude!");
+ 3   }
+ Syntax theme: Monokai Extended (ctrl+t to disable)
+esc to cancel
+ parity session

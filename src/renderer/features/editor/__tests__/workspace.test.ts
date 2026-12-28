@@ -43,12 +43,12 @@ vi.mock('@renderer/platform', async (actual) => ({
 }));
 
 const { bus, runInit } = await import('@renderer/platform');
-const { filesModule } = await import('@renderer/features/files');
+const { filesModule, repoListing } = await import('@renderer/features/files');
 const { useProjects } = await import('@renderer/state/projects');
 const { useEditors } = await import('../editorsStore');
 const { useEditorTabs, selectLayout } = await import('../editorTabsStore');
 const { mayCloseEditor } = await import('../closeGuard');
-const { commitFiles, repoListing } = await import('../data/viewResources');
+const { commitFiles } = await import('../data/viewResources');
 const { connectWorkspaceHost, editorWorkspace, editorWorkspaceModule, useWorkspace } =
   await import('../workspace');
 

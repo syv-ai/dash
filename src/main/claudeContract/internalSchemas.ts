@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { parseClaudeVersion } from './claudeVersions';
-import { checkShape } from './check';
+import { checkShape, under } from './check';
 import { driftValue, type DriftFinding } from './types';
 
 /**
@@ -103,6 +103,26 @@ export function checkTranscriptEntryType(type: unknown): DriftFinding[] {
   return [{ kind: 'unknown-enum-value', path: 'type', ...(value ? { value } : {}) }];
 }
 
+/** A line of `history.jsonl`, the prompts the person sent (seen live, 2.1.358): a long paste is a placeholder in `display`, kept beside it or by its hash. */
+const promptHistoryLineSchema = z.looseObject({
+  display: z.string(),
+  project: z.string(),
+  sessionId: opt(z.string()),
+  pastedContents: opt(
+    z.record(z.string(), z.looseObject({ content: opt(z.string()), contentHash: opt(z.string()) })),
+  ),
+});
+export type PromptHistoryLine = z.infer<typeof promptHistoryLineSchema>;
+
+/** The line, or null with what is unlike it. */
+export function checkPromptHistoryLine(raw: unknown): {
+  line: PromptHistoryLine | null;
+  findings: DriftFinding[];
+} {
+  const line = promptHistoryLineSchema.safeParse(raw).data ?? null;
+  return { line, findings: line ? [] : checkShape(promptHistoryLineSchema, raw) };
+}
+
 /** An assistant line's `message.usage`, which token and cost totals add up. */
 const usageSchema = z.looseObject({
   input_tokens: z.number(),
@@ -134,8 +154,7 @@ export function checkTranscriptUsage(
   requestSessionId?: unknown,
 ): DriftFinding[] {
   const findings = checkShape(requestSessionSchema, { requestSessionId });
-  if (usage !== undefined)
-    findings.push(...prefix('message.usage', checkShape(usageSchema, usage)));
+  if (usage !== undefined) findings.push(...under('message.usage', checkShape(usageSchema, usage)));
   if (typeof model === 'string' && model !== '<synthetic>' && !PRICED_MODEL.test(model)) {
     const value = driftValue(model);
     findings.push({
@@ -194,13 +213,9 @@ export function checkClaudeState(raw: unknown): DriftFinding[] {
   const projects = (raw as { projects?: Record<string, unknown> }).projects ?? {};
   const seen = new Map<string, DriftFinding>();
   for (const entry of Object.values(projects)) {
-    for (const f of prefix('projects.*', checkShape(claudeStateProjectSchema, entry))) {
+    for (const f of under('projects.*', checkShape(claudeStateProjectSchema, entry))) {
       seen.set(`${f.kind}\0${f.path}`, f);
     }
   }
   return [...seen.values()];
-}
-
-function prefix(base: string, findings: DriftFinding[]): DriftFinding[] {
-  return findings.map((f) => ({ ...f, path: f.path === '$' ? base : `${base}.${f.path}` }));
 }

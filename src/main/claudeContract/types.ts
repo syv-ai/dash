@@ -29,12 +29,17 @@ export const DRIFT_SOURCES = [
   'job-state',
   'session-registry',
   'transcript',
+  'prompt-history',
   'remote-control',
   'scratchpad',
   'memory-file',
   'installed-plugins',
   'claude-state',
   'process-tree',
+  'screen',
+  'stats-cache',
+  'usage-report',
+  'mod',
 ] as const;
 
 /**

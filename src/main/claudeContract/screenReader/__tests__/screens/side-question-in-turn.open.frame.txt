@@ -1,0 +1,35 @@
+{
+  "kind": "panel",
+  "panel": {
+    "fidelity": "parsed",
+    "title": "/btw what is this",
+    "from": null,
+    "tabs": [],
+    "over": null,
+    "onTabs": false,
+    "isPrompt": false,
+    "input": {
+      "kind": "read"
+    },
+    "items": [
+      {
+        "kind": "text",
+        "text": "Answering…"
+      }
+    ],
+    "hints": [
+      {
+        "chord": "esc",
+        "action": "close",
+        "does": "close"
+      }
+    ],
+    "announced": [],
+    "raw": [
+      "/btw what is this",
+      "Answering…",
+      "esc to close ·  ← for agents"
+    ],
+    "cursor": null
+  }
+}

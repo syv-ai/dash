@@ -104,6 +104,9 @@ const scopeId = (scope: LevelScope): string => (scope.scope === 'app' ? '' : sco
 const levelRow = (scope: LevelScope) =>
   and(eq(levelValues.scope, scope.scope), eq(levelValues.scopeId, scopeId(scope)));
 
+/** How often a session had named each artifact when the person detached it, by address: named once more, it is back. */
+type DetachedArtifacts = Readonly<Record<string, { sessionId: string | null; mentions: number }>>;
+
 /** A `sidebar_tabs` column's choices; none for null or JSON that doesn't parse. */
 function tabChoicesOf(json: string | null): TabChoices {
   try {
@@ -158,6 +161,7 @@ function mapTask(
     favorite: row.favorite ?? false,
     protected: row.protected ?? false,
     sidebarTabs: tabChoicesOf(row.sidebarTabs),
+    showConversation: row.showConversation ?? null,
     sortOrder: row.sortOrder,
     totalTokens: row.totalTokens ?? 0,
     totalCostUsd: row.totalCostUsd ?? 0,
@@ -638,6 +642,25 @@ export class DatabaseService {
       .run();
   }
 
+  /** The artifacts taken off a task's conversation. */
+  getDetachedArtifacts(id: string): DetachedArtifacts {
+    const row = this.db()
+      .select({ json: tasks.detachedArtifacts })
+      .from(tasks)
+      .where(eq(tasks.id, id))
+      .get();
+    return row?.json ? (JSON.parse(row.json) as DetachedArtifacts) : {};
+  }
+
+  /** How its conversation looks is no change to the task, so `updatedAt` stays. */
+  setDetachedArtifacts(id: string, detached: DetachedArtifacts): void {
+    this.db()
+      .update(tasks)
+      .set({ detachedArtifacts: JSON.stringify(detached) })
+      .where(eq(tasks.id, id))
+      .run();
+  }
+
   /** Apply the keys a patch gives, all or none. */
   updateTask(id: string, patch: TaskPatch): void {
     // The setters write through the service's one connection, the transaction's. Launch
@@ -648,6 +671,7 @@ export class DatabaseService {
       if (patch.name !== undefined) settings.name = patch.name;
       if (patch.permissionMode !== undefined) settings.permissionMode = patch.permissionMode;
       if (patch.model !== undefined) settings.model = patch.model;
+      if (patch.showConversation !== undefined) settings.showConversation = patch.showConversation;
       if (Object.keys(settings).length > 0) {
         this.db()
           .update(tasks)
@@ -1052,9 +1076,29 @@ export class DatabaseService {
       .all();
   }
 
+  /** The task whose session it is, as far as Dash saw it; null for none, or one since deleted. */
+  getTaskOfSession(sessionId: string): string | null {
+    const row = this.db()
+      .select({ taskId: taskSessions.taskId })
+      .from(taskSessions)
+      .where(eq(taskSessions.sessionId, sessionId))
+      .get();
+    return row?.taskId ?? null;
+  }
+
   /** Record that the task's job started on generation `generation` of its settings file. */
   setTaskSettingsGeneration(id: string, generation: number): void {
     this.db().update(tasks).set({ settingsGeneration: generation }).where(eq(tasks.id, id)).run();
+  }
+
+  /** The generation its job started on, as last recorded; 0 for none. */
+  getTaskSettingsGeneration(id: string): number {
+    const row = this.db()
+      .select({ generation: tasks.settingsGeneration })
+      .from(tasks)
+      .where(eq(tasks.id, id))
+      .get();
+    return row?.generation ?? 0;
   }
 
   /** Whether the person wants Remote Control on for the task (schema.tasks); null for never. */

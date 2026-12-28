@@ -1,0 +1,20 @@
+cursor 109,17
+Claude Code v0.0.0
+Opus 5.6 · API Usage Billing
+/fixture/project
+you: say hi
+claude: Hello from the mock.
+Worked for 0s · done 1:00 AM
+you: please ASK_SIZES
+tool: Bash (printf '{\n  "path": "a.txt",\n  "lines": 7\n}\n')
+{
+  "path": "a.txt",
+  "lines": 7
+}
+Question: Sizes
+> Which sizes?
+1. Small — S
+2. Large — L
+3. Other
+Select with numbers [1-3] (comma- or space-separated for several). Then Enter to Submit or Escape to cancel: 
+ parity session

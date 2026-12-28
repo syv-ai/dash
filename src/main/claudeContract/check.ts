@@ -46,6 +46,11 @@ export function checkShape(schema: z.ZodType, value: unknown): DriftFinding[] {
   return [...findings.values()];
 }
 
+/** The findings of a value that stands at `base` in what was read. */
+export function under(base: string, findings: readonly DriftFinding[]): DriftFinding[] {
+  return findings.map((f) => ({ ...f, path: f.path === '$' ? base : `${base}.${f.path}` }));
+}
+
 /**
  * `['background_tasks', 0, 'type']` → `background_tasks[].type`. Only keys the
  * schema names are written: any other (a `z.record`'s) is data, such as the

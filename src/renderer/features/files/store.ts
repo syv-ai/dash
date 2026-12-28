@@ -18,6 +18,7 @@ import {
   type Unsubscribe,
 } from '@renderer/platform';
 import { folderContentChanged } from './contentSearch';
+import { repoListing } from './repoListing';
 
 export const treeWatch = createWatch<string>({
   key: (cwd) => cwd,
@@ -76,5 +77,8 @@ export const filesModule: StoreModule = {
     );
     // Files came or went: a folder's searches read again.
     add(onTreeChanged(folderContentChanged));
+    add(
+      onTreeChanged((cwd) => repoListing.invalidate((key) => key.cwd === cwd && key.hash === null)),
+    );
   },
 };

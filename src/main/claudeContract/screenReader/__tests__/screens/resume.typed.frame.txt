@@ -1,0 +1,41 @@
+{
+  "kind": "panel",
+  "panel": {
+    "fidelity": "parsed",
+    "title": "Resume session",
+    "from": null,
+    "tabs": [],
+    "over": null,
+    "onTabs": false,
+    "isPrompt": false,
+    "input": {
+      "kind": "rows"
+    },
+    "items": [
+      {
+        "kind": "search",
+        "value": "hi",
+        "placeholder": null,
+        "focused": true
+      },
+      {
+        "kind": "text",
+        "text": "No sessions match \"hi\"."
+      }
+    ],
+    "hints": [
+      {
+        "chord": "esc",
+        "action": "clear"
+      }
+    ],
+    "announced": [],
+    "raw": [
+      "Resume session",
+      "Search: hi",
+      "No sessions match \"hi\".",
+      "esc to clear"
+    ],
+    "cursor": 1
+  }
+}

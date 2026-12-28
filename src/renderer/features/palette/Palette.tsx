@@ -20,7 +20,8 @@ import { selectActiveTask, useProjects } from '@renderer/state/projects';
 import type { PaletteMode } from '@renderer/state/ui';
 import { STATE_LABELS, STATE_ORDER } from '@renderer/features/tasks';
 import { useTaskStateList } from '@renderer/features/sidebar';
-import { openFileAt, repoListing, repoListingKey, WORKING_VIEW } from '@renderer/features/editor';
+import { openFileAt, repoListingKey, WORKING_VIEW } from '@renderer/features/editor';
+import { repoListing } from '@renderer/features/files';
 import {
   commandRows,
   type CommandRow,

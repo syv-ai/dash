@@ -28,7 +28,7 @@ describe('slashCommandAt', () => {
 describe('SLASH', () => {
   it('lists the commands matching the query by name, prefix matches first', () => {
     const all = ['tools:deploy', 'deploy', 'review'].map(cmd);
-    expect(SLASH.filter(all, 'dep').map(SLASH.value)).toEqual(['deploy', 'tools:deploy']);
+    expect(SLASH.filter(all, 'dep', 0).map(SLASH.value)).toEqual(['deploy', 'tools:deploy']);
   });
 
   it('replaces the whole name the caret is in, plugin colon included, with /name and a space', () => {

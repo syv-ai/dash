@@ -176,6 +176,8 @@ export interface ProjectsActions {
   moveTask: (taskItem: Task, mainTaskId: string | null) => Promise<boolean>;
   /** Pin or unpin a task; shown at once, put back (with a toast) if main refuses. */
   setFavorite: (taskItem: Task, favorite: boolean) => Promise<void>;
+  /** Show its session as a conversation or in its terminal; null goes by the setting. */
+  setShowConversation: (taskItem: Task, shown: boolean | null) => Promise<void>;
   /** Protect the task from agents archiving or deleting it; resolves with the saved task. */
   setProtected: (taskItem: Task, value: boolean) => Promise<Task | null>;
   /** Show or hide one of the task's sidebar tabs (undefined: as the wider levels
@@ -291,7 +293,7 @@ async function updateTask(taskItem: Task, patch: TaskPatch, failure: string): Pr
 /** Show a change on the held task ahead of main's own list. */
 function showTaskPatch(
   { id, projectId }: Task,
-  patch: Partial<Pick<Task, 'favorite' | 'sidebarTabs'>>,
+  patch: Partial<Pick<Task, 'favorite' | 'sidebarTabs' | 'showConversation'>>,
 ) {
   useProjects.setState((s) => {
     const patched = (t: Task) => (t.id === id ? { ...t, ...patch } : t);
@@ -307,7 +309,7 @@ function showTaskPatch(
  *  the store held before can itself be a change main then refused. */
 async function saveShown(
   taskItem: Task,
-  patch: Pick<TaskPatch, 'favorite' | 'sidebarTabs'>,
+  patch: Pick<TaskPatch, 'favorite' | 'sidebarTabs' | 'showConversation'>,
   failure: string,
 ): Promise<void> {
   if (await updateTask(taskItem, patch, failure)) return;
@@ -717,6 +719,10 @@ export const useProjects = create<ProjectsStore>((set, get) => ({
   setFavorite: (taskItem, favorite) => {
     showTaskPatch(taskItem, { favorite });
     return saveShown(taskItem, { favorite }, 'Failed to change the favourite');
+  },
+  setShowConversation: (taskItem, showConversation) => {
+    showTaskPatch(taskItem, { showConversation });
+    return saveShown(taskItem, { showConversation }, 'The session was not switched');
   },
 }));
 

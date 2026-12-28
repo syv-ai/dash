@@ -18,6 +18,18 @@ export interface HookElicitation {
   agentId?: string;
 }
 
+/** What Dash's mod posts of a session shown as a conversation (`/mod/live`). */
+export interface ModPosts {
+  /** Whether `token` is the one the task's session was given. */
+  isFrom(taskId: string, token: string): boolean;
+  /**
+   * Its answer, null for a post of another shape. `isTaken` is false when text
+   * before the update was missed, so all of it is to be sent; `isWatched` says
+   * whether a window shows it.
+   */
+  take(taskId: string, payload: unknown): { isTaken: boolean; isWatched: boolean } | null;
+}
+
 /** ActivityMonitor as the hooks move it: each hook sets its task's state. */
 export interface HookActivity {
   notePermissionMode(ptyId: string, mode: SessionPermissionMode): void;
@@ -115,6 +127,7 @@ export interface HookPorts {
     taskId: string,
     call: { name: string; input: unknown; response: unknown },
   ): void | Promise<void>;
+  mod: ModPosts;
   /** Whether a hook posted for `id` is one of Dash's task sessions; a post for none is refused. */
   isHookTarget(id: string): boolean;
 }
@@ -147,6 +160,7 @@ export const noopHookPorts = (): HookPorts => ({
   setTaskInbox: none,
   noteHookSession: none,
   noteToolEnd: none,
+  mod: { isFrom: () => false, take: () => null },
   isHookTarget: () => true,
   usage: {
     noteLimits: none,

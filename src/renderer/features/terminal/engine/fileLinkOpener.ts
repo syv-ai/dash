@@ -7,7 +7,7 @@ export interface LinkFolders {
 }
 
 /**
- * What a terminal does with a clicked file path: a port the app sets at boot
+ * What a terminal, or a conversation in its place, does with a clicked file path: a port the app sets at boot
  * (main.tsx sets `openFileLink`, on the open task), so the terminal layer doesn't import the
  * editor and stores that opening a file needs (that import closed a cycle
  * back to projectsStore, which holds the session registry).

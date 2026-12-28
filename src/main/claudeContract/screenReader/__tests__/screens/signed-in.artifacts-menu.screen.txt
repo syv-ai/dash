@@ -1,0 +1,23 @@
+cursor 69,20
+Claude Code v0.0.0
+Opus 5.6 · Claude Max
+/fixture/project
+you: say hi
+claude: Hello from the mock.
+Worked for 0s · done 1:00 AM
+you: /artifacts
+ parity session
+Artifacts All (selected)  Mine   Shared
+All tab
+Search artifacts…
+⧉ Release notes, first draft, private · 11h ago
+⧉ Limits per account (#12), private · 1d ago
+⧉ Order flow — prototype, public · 2w ago
+Actions for Limits per account (#12)
+1. Attach
+2. Copy link
+3. Pin
+4. Rename
+5. Delete
+Select with numbers [1-5]. Then Enter to submit or Escape to cancel:
+↑/↓ to navigate · enter to select · esc to go back

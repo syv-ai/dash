@@ -1,11 +1,11 @@
 import type { FileChange } from '@shared/git';
-import type { RepoListing } from '@shared/editor';
 import { createResource, request } from '@renderer/platform';
+import type { RepoListingKey } from '@renderer/features/files';
 import { frozenCommit, type CommitSummary, type EditorView } from '../types';
 
 /*
  * The view-dependent git reads, as resources: a commit's or PR's changed
- * files, a tree's paths, a branch's commits. Components read them with
+ * files, a branch's commits (a tree's paths are the files feature's). Components read them with
  * `useResource` (`useEditorViewData`); the workspace store follows them for
  * what it does once a view's files are in (`workspace.ts`). A failed read is
  * the resource's error, never empty data: empty is an answer (a commit main
@@ -23,25 +23,6 @@ export const commitFiles = createResource<CommitFilesKey, FileChange[]>({
   name: 'editor.commitFiles',
   key: ({ cwd, hash, base }) => JSON.stringify([cwd, hash, base ?? null]),
   fetch: ({ cwd, hash, base }) => request('editor:listFilesInCommit', { cwd, hash, base }),
-});
-
-/** A tree's paths: the working tree's (`hash` null), or a commit's. */
-export interface RepoListingKey {
-  cwd: string;
-  hash: string | null;
-}
-
-export const repoListing = createResource<RepoListingKey, RepoListing>({
-  name: 'editor.repoListing',
-  key: ({ cwd, hash }) => JSON.stringify([cwd, hash]),
-  // Read again whenever someone starts showing it: nothing watches a tree
-  // nobody shows.
-  staleMs: 0,
-  fetch: ({ cwd, hash }) => {
-    const source =
-      hash === null ? ({ kind: 'working' } as const) : ({ kind: 'commit', hash } as const);
-    return request('editor:listRepoFiles', { cwd, source });
-  },
 });
 
 /** The newest `limit` commits of HEAD at `cwd`, or of `range` (a PR's

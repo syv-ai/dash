@@ -1,0 +1,100 @@
+{
+  "kind": "panel",
+  "panel": {
+    "fidelity": "parsed",
+    "title": "Permission Required: Fetch",
+    "from": null,
+    "tabs": [],
+    "over": null,
+    "onTabs": false,
+    "isPrompt": true,
+    "input": {
+      "kind": "number",
+      "min": 1,
+      "max": 3,
+      "several": false,
+      "typed": ""
+    },
+    "items": [
+      {
+        "kind": "quote",
+        "text": "Claude wants to fetch content from example.com"
+      },
+      {
+        "kind": "quote",
+        "text": "url: https://example.com/a"
+      },
+      {
+        "kind": "quote",
+        "text": "prompt: What is it?"
+      },
+      {
+        "kind": "text",
+        "text": "Do you want to allow Claude to fetch this content?"
+      },
+      {
+        "kind": "option",
+        "key": "1",
+        "label": "Yes",
+        "description": null,
+        "detail": null,
+        "selected": false,
+        "disabled": false,
+        "opens": false
+      },
+      {
+        "kind": "option",
+        "key": "2",
+        "label": "Yes, and don't ask again for example.com",
+        "description": null,
+        "detail": null,
+        "selected": false,
+        "disabled": false,
+        "opens": false
+      },
+      {
+        "kind": "option",
+        "key": "3",
+        "label": "No, and tell Claude what to do differently",
+        "description": null,
+        "detail": null,
+        "selected": false,
+        "disabled": false,
+        "opens": false
+      }
+    ],
+    "hints": [],
+    "announced": [],
+    "raw": [
+      "Permission Required: Fetch",
+      "> Claude wants to fetch content from example.com",
+      "> url: https://example.com/a",
+      "> prompt: What is it?",
+      "Do you want to allow Claude to fetch this content?",
+      "1. Yes",
+      "2. Yes, and don't ask again for example.com",
+      "3. No, and tell Claude what to do differently",
+      "Select with numbers [1-3]. Then Enter to submit or Escape to cancel:"
+    ],
+    "asks": {
+      "kind": "leave",
+      "to": "fetch",
+      "question": null,
+      "file": null,
+      "about": "Claude wants to fetch content from example.com",
+      "command": null,
+      "plan": null,
+      "items": [
+        {
+          "kind": "text",
+          "text": "url: https://example.com/a"
+        },
+        {
+          "kind": "text",
+          "text": "prompt: What is it?"
+        }
+      ]
+    },
+    "cursor": 8
+  }
+}

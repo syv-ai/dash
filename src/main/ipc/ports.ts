@@ -18,3 +18,9 @@ export interface MenuPort {
 
 /** Main's one link opener, which main.ts builds with what it reaches (the DB, the windows). */
 export type LinksPort = Pick<LinkOpener, 'open' | 'confirm' | 'openWeb' | 'setSettings'>;
+
+/** The conversations on screen, which the settings turn on without knowing the view. */
+export interface ConversationsPort {
+  /** Conversations are shown again: attach what has no session. */
+  reopenAll(): void;
+}

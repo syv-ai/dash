@@ -35,6 +35,9 @@ const SERVICE_TIERS = [
   ['editor', 'session'],
   ['worktree', 'usage', 'health', 'claude/update'],
   ['tasks'],
+  // Sessions shown as conversations: a plugin, which no service may know of.
+  // What a lower one asks of it is a port main.ts connects.
+  ['conversation'],
 ];
 
 const S = 'src/main/services/';
@@ -58,6 +61,9 @@ const FEATURE_TIERS = [
   ['inspector', 'sidebar', 'notifications', 'settings'],
   // ⌘K: finds the sidebar's tasks, every feature's commands and the editor's files.
   ['palette'],
+  // A task's session in place of its terminal: a plugin, which no feature may know
+  // of. What it takes over, a lower feature offers (terminal's setTaskTyper).
+  ['conversation'],
 ];
 
 const R = 'src/renderer/';
@@ -83,15 +89,21 @@ const LAYERS = [
     hint: 'shared is the bottom layer: pure types and logic, npm only.',
   },
   {
+    name: 'shared-conversation',
+    path: ['src/shared/conversation/'],
+    mayImport: ['shared'],
+    hint: 'What both halves of the conversation view share: pure types and logic over shared.',
+  },
+  {
     name: 'shared-ipc',
     path: ['src/shared/ipc/'],
-    mayImport: ['shared', typeOnly('shared-ipc:contracts')],
+    mayImport: ['shared', typeOnly('shared-conversation'), typeOnly('shared-ipc:contracts')],
     hint: 'shared/ipc is types over shared, and the contract’s types (`import type`), so no zod reaches what imports it.',
   },
   {
     name: 'shared-ipc:contracts',
     path: ['src/shared/ipc/contracts/'],
-    mayImport: ['shared', 'shared-ipc'],
+    mayImport: ['shared', typeOnly('shared-conversation'), 'shared-ipc'],
     hint: 'The contract declares channels with zod over shared and shared/ipc; only main imports its values, everything else `import type`.',
   },
   {
@@ -107,6 +119,12 @@ const LAYERS = [
     hint: 'claudeContract is a leaf: move the pure parser it needs into the contract (parsing what Claude Code prints is its job), never import a service.',
   },
   {
+    name: 'main-contract:screenReader',
+    path: ['src/main/claudeContract/screenReader/'],
+    mayImport: ['main-contract', 'main-utils', 'shared', 'shared-conversation'],
+    hint: 'How Claude Code draws and posts a session shown as a conversation: read by that service alone.',
+  },
+  {
     name: 'main-db',
     path: ['src/main/db/'],
     mayImport: ['main-utils', 'shared'],
@@ -119,6 +137,7 @@ const LAYERS = [
       ...below(SERVICE_TIERS, pkg).map((p) => idx(`main-service:${p}`)),
       idx('main-db'),
       'main-contract',
+      ...(pkg === 'conversation' ? [idx('main-contract:screenReader'), 'shared-conversation'] : []),
       'main-utils',
       'shared',
       'shared-ipc',
@@ -288,6 +307,7 @@ const LAYERS = [
       ...UI_LAYERS.map(idx),
       idx('r-platform'),
       idx('r-lib'),
+      ...(f === 'conversation' ? ['shared-conversation'] : []),
       'shared',
     ],
     hint: 'A feature imports the index of a feature to its left (terminal … settings, in FEATURE_TIERS order), state, ui, platform and lib indexes, and shared; a call the other way is a callback on the lower feature’s interface.',
@@ -501,9 +521,10 @@ const INDEX_TS = '^src/renderer/.+/index\\.ts$';
 // Radix comes only as `radix-ui` (U7a dropped the old `@radix-ui/react-*`). No `.d.ts`
 // exemption: the resolver takes a package's types first (`cmdk`, `marked` and
 // `react-resizable-panels` resolve to their .d.ts), so one would let them through.
-const UI_PLUMBING_NPM = 'node_modules/(radix-ui/|cmdk/|sonner/|react-resizable-panels/)';
+const UI_PLUMBING_NPM =
+  'node_modules/(radix-ui/|cmdk/|sonner/|@shadcn/react/|react-resizable-panels/)';
 const PRIMITIVE_NPM =
-  'node_modules/(react|react-dom|radix-ui|cmdk|sonner|react-resizable-panels|class-variance-authority|lucide-react)/';
+  'node_modules/(react|react-dom|radix-ui|cmdk|sonner|@shadcn/react|react-resizable-panels|class-variance-authority|lucide-react)/';
 const PRIMITIVES = '^src/renderer/ui/primitives/';
 
 // The layers `no-renderer-to-main` leaves to their grants.

@@ -1,0 +1,117 @@
+{
+  "kind": "panel",
+  "panel": {
+    "fidelity": "parsed",
+    "title": "Actions for Limits per account (#12)",
+    "from": null,
+    "tabs": [],
+    "over": {
+      "title": "Artifacts",
+      "lines": [
+        "Artifacts All (selected)  Mine   Shared",
+        "All tab",
+        "Search artifacts…",
+        "⧉ Release notes, first draft, private · 11h ago",
+        "⧉ Limits per account (#12), private · 1d ago",
+        "⧉ Order flow — prototype, public · 2w ago"
+      ],
+      "detail": "private · 1d ago"
+    },
+    "onTabs": false,
+    "isPrompt": false,
+    "input": {
+      "kind": "number",
+      "min": 1,
+      "max": 5,
+      "several": false,
+      "typed": ""
+    },
+    "items": [
+      {
+        "kind": "option",
+        "key": "1",
+        "label": "Attach",
+        "description": null,
+        "detail": null,
+        "selected": false,
+        "disabled": false,
+        "opens": false
+      },
+      {
+        "kind": "option",
+        "key": "2",
+        "label": "Copy link",
+        "description": null,
+        "detail": null,
+        "selected": false,
+        "disabled": false,
+        "opens": false,
+        "copiesLink": true
+      },
+      {
+        "kind": "option",
+        "key": "3",
+        "label": "Pin",
+        "description": null,
+        "detail": null,
+        "selected": false,
+        "disabled": false,
+        "opens": false
+      },
+      {
+        "kind": "option",
+        "key": "4",
+        "label": "Rename",
+        "description": null,
+        "detail": null,
+        "selected": false,
+        "disabled": false,
+        "opens": false
+      },
+      {
+        "kind": "option",
+        "key": "5",
+        "label": "Delete",
+        "description": null,
+        "detail": null,
+        "selected": false,
+        "disabled": false,
+        "opens": false
+      }
+    ],
+    "hints": [
+      {
+        "chord": "↑/↓",
+        "action": "navigate"
+      },
+      {
+        "chord": "enter",
+        "action": "select",
+        "does": "open"
+      },
+      {
+        "chord": "esc",
+        "action": "go back",
+        "does": "back"
+      }
+    ],
+    "announced": [],
+    "raw": [
+      "Artifacts All (selected)  Mine   Shared",
+      "All tab",
+      "Search artifacts…",
+      "⧉ Release notes, first draft, private · 11h ago",
+      "⧉ Limits per account (#12), private · 1d ago",
+      "⧉ Order flow — prototype, public · 2w ago",
+      "Actions for Limits per account (#12)",
+      "1. Attach",
+      "2. Copy link",
+      "3. Pin",
+      "4. Rename",
+      "5. Delete",
+      "Select with numbers [1-5]. Then Enter to submit or Escape to cancel:",
+      "↑/↓ to navigate · enter to select · esc to go back"
+    ],
+    "cursor": 12
+  }
+}

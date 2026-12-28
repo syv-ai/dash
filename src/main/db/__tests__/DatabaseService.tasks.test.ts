@@ -466,3 +466,10 @@ it('keeps which session a task began as a copy of out of its row, over a restart
   expect(database.getTask(t.id)).not.toHaveProperty('forkedFrom');
   expect(database.getTask(t.id)).not.toHaveProperty('copyOwed');
 });
+
+it('finds the task a session is of', () => {
+  const t = database.saveTask({ ...base, name: 'main' });
+  database.noteTaskSession(t.id, 'its-session');
+  expect(database.getTaskOfSession('its-session')).toBe(t.id);
+  expect(database.getTaskOfSession('unknown')).toBeNull();
+});

@@ -8,6 +8,8 @@ const m = vi.hoisted(() => ({
   setCommitAttribution: vi.fn(),
   setStopSessionsOnQuit: vi.fn(),
   setAppIsDark: vi.fn(),
+  setConversations: vi.fn(),
+  reopenConversations: vi.fn(),
   setClaudeEnvVars: vi.fn(),
   setSyncShellEnv: vi.fn(),
   setDefaultEffort: vi.fn(),
@@ -33,10 +35,12 @@ vi.mock('electron', () => ({
 }));
 vi.mock('@main/services/session', () => ({
   commandPriorityService: { set: m.setCommandPriority },
+  sessionRollover: { check: () => {} },
   taskSessionService: {
     setCommitAttribution: m.setCommitAttribution,
     setStopOnQuit: m.setStopSessionsOnQuit,
     setAppIsDark: m.setAppIsDark,
+    setConversations: m.setConversations,
     setOrchestratorPrompt: m.setOrchestratorPrompt,
   },
 }));
@@ -70,6 +74,8 @@ const services = () => [
   m.setCommitAttribution,
   m.setStopSessionsOnQuit,
   m.setAppIsDark,
+  m.setConversations,
+  m.reopenConversations,
   m.setClaudeEnvVars,
   m.setSyncShellEnv,
   m.setDefaultEffort,
@@ -89,6 +95,7 @@ beforeAll(() => {
       setOrchestratorEnabled: async (enabled) => m.setOrchestratorEnabled(enabled),
     },
     links: { setSettings: m.setLinkSettings },
+    conversations: { reopenAll: m.reopenConversations },
   });
   onCalls = [...vi.mocked(ipcMain.on).mock.calls];
 });
@@ -111,6 +118,7 @@ const KEYS = [
   ['syncShellEnv', true, () => m.setSyncShellEnv, [true], 'true'],
   ['defaultEffort', 'high', () => m.setDefaultEffort, ['high'], 'extreme'],
   ['stopSessionsOnQuit', false, () => m.setStopSessionsOnQuit, [false], 'true'],
+  ['showConversation', true, () => m.setConversations, [true], 'yes'],
   ['isDark', true, () => m.setAppIsDark, [true], 1],
   ['orchestratorAccess', true, () => m.setOrchestratorAccess, [true], 'on'],
   ['orchestratorEnabled', false, () => m.setOrchestratorEnabled, [false], 'off'],
@@ -137,6 +145,13 @@ describe('settings:push', () => {
     await settle();
     expect(m.setSyncShellEnv).toHaveBeenCalledExactlyOnceWith(true);
     expect(m.setAppIsDark).not.toHaveBeenCalled();
+  });
+
+  it('conversations shown again are attached again, not ones turned off', () => {
+    push({ showConversation: false });
+    expect(m.reopenConversations).not.toHaveBeenCalled();
+    push({ showConversation: true });
+    expect(m.reopenConversations).toHaveBeenCalledOnce();
   });
 
   it('links reach the opener as sent, for its own sanitiser to judge each entry', () => {

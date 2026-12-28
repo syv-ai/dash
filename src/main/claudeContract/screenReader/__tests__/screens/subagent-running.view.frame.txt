@@ -1,0 +1,19 @@
+{
+  "kind": "compose",
+  "draft": "",
+  "ahead": "",
+  "shell": false,
+  "mode": null,
+  "busy": false,
+  "queued": false,
+  "promptComing": false,
+  "promptBehind": false,
+  "notes": [
+    "Working…",
+    "Tip: a tip",
+    "↑/↓ to select",
+    "◯ main",
+    "⏺  general-purpose Look around running",
+    " Look around"
+  ]
+}

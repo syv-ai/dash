@@ -1,0 +1,5 @@
+{
+  "name": "dash-live",
+  "version": "1.0.0",
+  "description": "Tells Dash what Claude is writing and which subagents run, for the conversation it shows"
+}

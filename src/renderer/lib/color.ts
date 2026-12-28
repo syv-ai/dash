@@ -21,3 +21,12 @@ export function hslChannelsToHex(channels: string, alpha = 1): string | null {
       .padStart(2, '0');
   return `#${hex(channel(h + 1 / 3))}${hex(channel(h))}${hex(channel(h - 1 / 3))}${hex(a)}`;
 }
+
+/** A role token (`--ink-3`, `--select`, …) as a hex colour, for what can't take
+ *  a CSS variable (Monaco, a drawn picture), from the theme now on the page;
+ *  `fallback` when it can't be read. */
+export function roleColor(token: string, fallback: string, alpha = 1): string {
+  if (typeof document === 'undefined') return fallback;
+  const value = getComputedStyle(document.documentElement).getPropertyValue(token);
+  return hslChannelsToHex(value, alpha) ?? fallback;
+}

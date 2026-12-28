@@ -25,8 +25,18 @@
     "scripts/guard/claude-hook.mjs",
     // Run by scripts/instance/fixture.mjs as Electron's main process, by path.
     "scripts/instance/seedDb.cjs",
+    // Started by Claude Code in a parity fixture: an MCP server and a mod's hooks.
+    "scripts/parity/mcpServer.mjs",
+    "scripts/parity/mod/hooks/register.mjs",
+    // Loaded by Claude Code in a session shown as a conversation.
+    "claude-mod/hooks/register.mjs",
   ],
-  "project": ["src/**/*.{ts,tsx}!", "!src/**/__tests__/**!", "scripts/**/*.{mjs,cjs,ts}"],
+  "project": [
+    "src/**/*.{ts,tsx}!",
+    "!src/**/__tests__/**!",
+    "scripts/**/*.{mjs,cjs,ts}",
+    "claude-mod/**/*.mjs",
+  ],
   "ignoreExportsUsedInFile": true,
   "ignoreDependencies": [
     // Built into Electron: Node's `fs`, without Electron's handling of .asar files.

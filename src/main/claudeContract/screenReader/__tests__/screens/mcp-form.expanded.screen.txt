@@ -1,0 +1,23 @@
+cursor 21,21
+Claude Code v0.0.0
+Opus 5.6 · API Usage Billing
+/fixture/project
+you: say hi
+claude: Hello from the mock.
+Worked for 0s · done 1:00 AM
+you: please FILL_FORM
+tool: Calling parity… (ctrl+o to expand)
+ parity session
+MCP server “parity” requests your input
+Pick a deploy target
+❯ Environment *: (expanded)
+❯ staging (not checked)
+  production (not checked)
+  Release name *: not set
+> Shown in the log
+  Replicas *: 2
+  Dry run : Yes
+  Tags : not set
+ Accept    Decline
+↑/↓ to navigate · backspace to unset · → to expand · space to toggle or select · esc to cancel
+staging (not checked)

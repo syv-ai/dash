@@ -183,6 +183,11 @@ class SessionRegistryImpl {
     this.disposeWhere((pty) => pty.kind === 'service' && pty.taskId === taskId);
   }
 
+  /** Dispose the agent terminals of the tasks that have gone over to another view. */
+  disposeAgents(isGone: (taskId: string) => boolean): void {
+    this.disposeWhere((pty) => pty.kind === 'agent' && isGone(pty.taskId));
+  }
+
   private disposeWhere(matches: (pty: PtyId) => boolean): void {
     for (const [id, session] of this.sessions) {
       if (matches(parsePtyId(id))) this.drop(id, session);
@@ -196,7 +201,7 @@ class SessionRegistryImpl {
    */
   async restartAllForTask(taskId: string): Promise<void> {
     const resp = await ipc().invoke('pty:listForTask', taskId, {
-      kinds: ['agent', 'shell'],
+      kinds: ['agent', 'bridge', 'shell'],
     });
     if (!resp.success || !resp.data) return;
     const targets: TerminalSessionManager[] = [];
@@ -204,7 +209,12 @@ class SessionRegistryImpl {
       const session = this.sessions.get(id);
       if (session) targets.push(session);
     }
-    await Promise.all(targets.map((s) => s.restart()));
+    // One shown as a conversation has no terminal here: main restarts it.
+    const asConversation = !this.sessions.has(taskId) && resp.data.includes(taskId);
+    await Promise.all([
+      ...targets.map((s) => s.restart()),
+      ...(asConversation ? [this.restartAgent(taskId)] : []),
+    ]);
   }
 
   /**

@@ -28,7 +28,8 @@ import {
   TextLink,
   Tooltip,
 } from '@renderer/ui/primitives';
-import { IconButton, Markdown, PersonLink } from '@renderer/ui/components';
+import { IconButton, PersonLink } from '@renderer/ui/components';
+import { Markdown } from '@renderer/ui/blocks';
 import type { RovingRow } from '@renderer/ui/hooks';
 import { providerName } from '@shared/types';
 import { PrStateIcon } from '@renderer/features/review/views';

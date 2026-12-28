@@ -356,6 +356,10 @@ export function runMigrations(
   addColumn('tasks', 'is_protected', 'INTEGER NOT NULL DEFAULT 0');
   // The sidebar tabs shown or hidden for one task (schema.ts).
   addColumn('tasks', 'sidebar_tabs', 'TEXT');
+  // A task's own choice of conversation or terminal, over the setting (schema.ts).
+  addColumn('tasks', 'show_conversation', 'INTEGER');
+  // The artifacts the person took off a task's conversation (schema.ts).
+  addColumn('tasks', 'detached_artifacts', 'TEXT');
 
   // Claude accounts (schema.accounts), the default one always there.
   rawDb.exec(`

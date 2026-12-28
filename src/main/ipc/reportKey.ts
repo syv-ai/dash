@@ -73,6 +73,7 @@ const WATCH: ReportKeyRow<WatchTopic> = {
   op: (topic) => topic.kind,
   ops: allOps<WatchKind>({
     scratchpad: true,
+    conversation: true,
     git: true,
     tree: true,
     ports: true,
@@ -101,6 +102,7 @@ const ROWS: ReportKeyRows = {
       dashAccess: true,
       parentTaskId: true,
       sidebarTabs: true,
+      showConversation: true,
       launchOptions: true,
     }),
   },
