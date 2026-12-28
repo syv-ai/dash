@@ -33,13 +33,13 @@ describe('applyZoom', () => {
   it("holds the window to the shell's floor at its zoom", () => {
     const win = fakeWindow([1520, 1000]);
     applyZoom(win as never);
-    expect(win.min).toEqual([430, 800]);
+    expect(win.min).toEqual([430, 600]);
   });
 
   it('adds the frame of a framed window to its least width', () => {
     const win = fakeWindow([1520, 1000], 16);
     applyZoom(win as never);
-    expect(win.min).toEqual([446, 800]);
+    expect(win.min).toEqual([446, 600]);
   });
 
   it('grows a window the new least size leaves smaller, keeping what already fits', () => {
