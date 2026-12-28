@@ -8,7 +8,7 @@ import { useSuggestionField } from '@renderer/ui/hooks';
 import { repoListing } from '@renderer/features/files';
 import { MENTION, mentionable, type Mention } from './mentions';
 import { sessionNames } from './sessionNames';
-import { SLASH } from '@renderer/features/prompt';
+import { SLASH } from './slashCommands';
 
 const pickedCommand = () => track('conversation_name_picked', { kind: 'command' });
 const pickedMention = ({ kind }: Mention) =>

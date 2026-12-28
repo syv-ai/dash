@@ -3,8 +3,7 @@ import { replaceToken } from '@renderer/lib';
 import type { SuggestionQuery, SuggestionTrigger } from '@renderer/ui/hooks';
 
 /*
- * The `/` menu of a message (a conversation's, or the first one of a new
- * task), as data, by the rules of Claude Code's own. The `/` that opens a
+ * The `/` menu of a conversation's message box, as data, by the rules of Claude Code's own. The `/` that opens a
  * message runs a command, so its list finds one in every way and has the best
  * match by name ready for Enter. A later `/` only names one, so its list is a
  * hint: the names it starts, once a letter is typed, and none of them ready.

@@ -47,18 +47,7 @@ const files = (dir, names) => names.map((n) => dir + n);
 const FEATURE_TIERS = [
   // "Open in IDE": what any feature that names a folder or a file offers.
   ['ide'],
-  // prompt: the grammar of a message to Claude, for any box one is written in.
-  [
-    'terminal',
-    'prompt',
-    'files',
-    'memory',
-    'usage',
-    'claudeUpdate',
-    'appUpdate',
-    'control',
-    'ports',
-  ],
+  ['terminal', 'files', 'memory', 'usage', 'claudeUpdate', 'appUpdate', 'control', 'ports'],
   // Each shows what a leaf holds: the agent's files and memory, health beside usage.
   ['agent', 'systemHealth'],
   ['editor'],
