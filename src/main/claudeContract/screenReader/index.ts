@@ -6,8 +6,6 @@ export {
   CLEAR_REST,
   ENTER,
   ESCAPE,
-  IMAGE,
-  PLACEHOLDER,
   SHIFT_TAB,
   TAB,
   UP,

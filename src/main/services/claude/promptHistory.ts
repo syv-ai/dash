@@ -10,6 +10,7 @@ import {
   checkPromptHistoryLine,
   type PromptHistoryLine,
 } from '@main/claudeContract/internalSchemas';
+import { PLACEHOLDER } from '@main/claudeContract/placeholders';
 import type { ClaudeHome } from './claudePaths';
 import { currentSessionId } from './claudeSessionRegistry';
 import { homeOf } from './homes';
@@ -17,9 +18,6 @@ import { isMissing } from './taskTranscripts';
 
 /** As many as Claude Code goes back through. */
 const MOST = 100;
-
-/** Where a prompt says a long paste or an image was. */
-const PLACEHOLDER = /(\[(?:Pasted text|Image) #\d+(?: \+\d+ lines?)?\])/;
 
 /**
  * What the person sent in the task's folder before, newest first, its current

@@ -38,7 +38,8 @@ You need a Mac, as Claude Code names keys by OS. No account is used.
    | ----------------------------------------------------------------- | -------------------------------------------------- |
    | The shape of a line: options, tabs, the message box, status lines | `grammar.ts`, and `parseScreen.ts` for their order |
    | What words mean: a permission prompt, a question, a hint, a value | the reader in `readers/` named after it            |
-   | A key, or how a paste shows                                       | `keys.ts`                                          |
+   | A key                                                             | `keys.ts`                                          |
+   | How a paste or a picture shows                                    | `claudeContract/placeholders.ts`                   |
    | A line of the transcript                                          | `services/conversation/transcriptEntry.ts`         |
    | What `/context` says                                              | `readers/contextReport.ts`                         |
    | What a mod hears or may call                                      | `claude-mod/hooks/register.mjs`                    |

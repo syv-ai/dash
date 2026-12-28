@@ -1,3 +1,4 @@
+import { UNSPACED_IMAGE, UNSPACED_PASTE } from '@main/claudeContract/placeholders';
 import {
   asPaste,
   BACKSPACE,
@@ -5,8 +6,6 @@ import {
   CLEAR_REST,
   ENTER,
   ESCAPE,
-  IMAGE,
-  PLACEHOLDER,
   SHIFT_TAB,
   TAB,
   UP,
@@ -175,7 +174,7 @@ function isMadeOf(shown: string, pieces: readonly Piece[], isCounted: boolean): 
   if (!piece) return shown === '';
   const text = inked(piece.text);
   if (shown.startsWith(text) && isMadeOf(shown.slice(text.length), rest, isCounted)) return true;
-  const placeholder = piece.asOne ? PLACEHOLDER.exec(shown) : null;
+  const placeholder = piece.asOne ? UNSPACED_PASTE.exec(shown) : null;
   if (!placeholder) return false;
   const breaks = piece.text.split('\n').length - 1;
   if (isCounted && Number(placeholder[1] ?? 0) !== breaks) return false;
@@ -191,7 +190,7 @@ export function showsMessage(draft: string, message: Message, { isCounted = fals
   const shown = inked(draft);
   const pieces = piecesOf(message);
   if (isMadeOf(shown, pieces, isCounted)) return true;
-  const withoutImages = shown.replace(IMAGE, '');
+  const withoutImages = shown.replace(UNSPACED_IMAGE, '');
   if (withoutImages === shown) return false;
   const others = pieces.map(({ text, asOne }) => ({ text: text.replace(IMAGE_PATH, ''), asOne }));
   return isMadeOf(withoutImages, others, isCounted);

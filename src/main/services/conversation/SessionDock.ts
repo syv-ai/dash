@@ -11,6 +11,7 @@ import {
   takesChord,
   type Panel,
 } from '@shared/conversation/panel';
+import { PLACEHOLDER_START } from '@main/claudeContract/placeholders';
 import {
   isDrawn,
   isPassing,
@@ -57,10 +58,9 @@ const READ_LIMIT_MS = 3000;
 
 const pause = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
-/** The key as a hint names it. */
-const ENTER = 'enter';
+/** Enter as a hint names it, not its bytes. */
+const ENTER_CHORD = 'enter';
 
-const PLACEHOLDER = /\[(?:Pasted text|Image) #\d+/;
 /** Messages kept to put back in place of their placeholders: more than are ever queued at once. */
 const SENT_KEPT = 20;
 
@@ -407,7 +407,7 @@ export class SessionDock {
         if (showsMessage(draft, message, { isCounted: true })) return message;
       }
     }
-    const last = PLACEHOLDER.test(draft) ? sent.at(-1) : undefined;
+    const last = PLACEHOLDER_START.test(draft) ? sent.at(-1) : undefined;
     // Not one of Dash's, so nothing says it was typed.
     return last ?? { text: draft, pasted: [{ start: 0, end: draft.length }] };
   }
@@ -428,7 +428,7 @@ const isAnswer = (action: PanelAction): boolean =>
   action.do === 'pick' ||
   action.do === 'open' ||
   action.do === 'enter' ||
-  (action.do === 'press' && action.chord === ENTER);
+  (action.do === 'press' && action.chord === ENTER_CHORD);
 
 /** Text for a panel's own line, which takes no line break. */
 const onOneLine = (text: string) =>
