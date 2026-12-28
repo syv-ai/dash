@@ -44,10 +44,7 @@ vi.mock('electron', async () => {
     screen: {
       getCursorScreenPoint: () => ({ x: 0, y: 0 }),
       getDisplayNearestPoint: () => ({ workArea: { x: 0, y: 0, width: 1440, height: 900 } }),
-      getDisplayMatching: () => ({
-        workArea: { x: 0, y: 0, width: 1440, height: 900 },
-        scaleFactor: 1,
-      }),
+      getDisplayMatching: () => ({ workArea: { x: 0, y: 0, width: 1440, height: 900 } }),
     },
     shell: { openExternal: async (url: string) => void m.opened.push(url) },
     app: { isPackaged: true, getApplicationNameForProtocol: () => '' },
@@ -118,9 +115,9 @@ describe("the page's lifecycle", () => {
   });
 });
 
-describe('the first show on Linux', () => {
-  beforeEach(() => void vi.spyOn(process, 'platform', 'get').mockReturnValue('linux'));
-  afterEach(() => void vi.restoreAllMocks());
+describe('the first show on Wayland', () => {
+  beforeEach(() => void vi.stubEnv('XDG_SESSION_TYPE', 'wayland'));
+  afterEach(() => void vi.unstubAllEnvs());
 
   const open = () => createWindow(createLinkOpener(linkOpenerDeps({ getTask: () => undefined })));
 

@@ -42,27 +42,27 @@ describe('minWindowSize', () => {
   it("holds the shell's floor, its CSS px scaled by the zoom", () => {
     expect(minWindowSize(wide, { zoomFactor: 1, frameWidth: 0 })).toEqual({
       width: 392,
-      height: 600,
+      height: 400,
     });
     expect(minWindowSize(wide, { zoomFactor: 1.2, frameWidth: 0 })).toEqual({
       width: 471,
-      height: 600,
+      height: 400,
     });
   });
 
   it("adds a framed window's frame, as the floor is the page's", () => {
     expect(minWindowSize(wide, { zoomFactor: 1, frameWidth: 16 })).toEqual({
       width: 408,
-      height: 600,
+      height: 400,
     });
   });
 
   it('is the work area where that is smaller', () => {
     expect(
-      minWindowSize({ x: 0, y: 25, width: 400, height: 500 }, { zoomFactor: 2, frameWidth: 0 }),
+      minWindowSize({ x: 0, y: 25, width: 400, height: 300 }, { zoomFactor: 2, frameWidth: 0 }),
     ).toEqual({
       width: 400,
-      height: 500,
+      height: 300,
     });
   });
 });

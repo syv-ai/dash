@@ -24,15 +24,15 @@ export const DEV_URL = process.argv.includes('--dev')
  * Size the window again by the desktop's text scale (GNOME's text size). On
  * Wayland, Chromium draws the window larger by it but reports the display
  * without it, so the window would run off the screen; only the page can tell.
- * Its width in device pixels, unlike the ratio alone, is the same at any zoom,
- * which may not have reached the page yet.
+ * Before the first show its device pixels carry the text scale alone, not yet
+ * the display's; times its width, they are the same at any zoom.
  */
 async function fitTextScale(window: BrowserWindow): Promise<void> {
-  const { workArea, scaleFactor } = screen.getDisplayMatching(window.getBounds());
+  const { workArea } = screen.getDisplayMatching(window.getBounds());
   const devicePx = (await window.webContents.mainFrame.executeJavaScript(
     'innerWidth * devicePixelRatio',
   )) as number;
-  const textScale = devicePx / (window.getContentBounds().width * scaleFactor);
+  const textScale = devicePx / window.getContentBounds().width;
   const { width, height } = launchBounds({
     ...workArea,
     width: Math.round(workArea.width / textScale),
@@ -86,7 +86,7 @@ export function createWindow(links: Pick<LinkOpener, 'fromWindow'>): BrowserWind
     telemetryService.captureStarted(process.uptime() * 1_000);
   };
   mainWindow.once('ready-to-show', () => {
-    if (process.platform !== 'linux') return show();
+    if (process.env.XDG_SESSION_TYPE !== 'wayland') return show();
     void fitTextScale(mainWindow)
       .catch((err: unknown) => caught('window.fitTextScale', err))
       .then(show);

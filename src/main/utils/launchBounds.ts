@@ -13,11 +13,12 @@ export interface Rect {
 const LAUNCH_WIDTH = 1520;
 
 /** Left free above and below the window at launch, so its edges can be
- *  dragged: on Wayland the work area Electron reports includes GNOME's top bar. */
+ *  dragged, and for GNOME's top bar, which Electron's work area on Wayland
+ *  leaves in. */
 const LAUNCH_GAP = 24;
 
 /** The window's least height; its least width follows the zoom (`minWindowSize`). */
-const MIN_HEIGHT = 600;
+const MIN_HEIGHT = 400;
 
 /**
  * Where the window opens on a display: the height of its work area (the
