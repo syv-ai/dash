@@ -1,4 +1,5 @@
-import { useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { useRef, useState, type KeyboardEvent } from 'react';
+import type { AskedQuestions } from '@shared/conversation/panel';
 import { aroundOptions, optionsOf } from '@shared/conversation/panelItems';
 import { cn } from '@renderer/lib';
 import {
@@ -14,10 +15,11 @@ import { TAKES_KEYS } from './dockFocus';
 import { FEW_OPTIONS } from './OneOption';
 import { OptionText } from './OptionText';
 import { LeaveButton, PanelFooter, type PanelProps } from './PanelFooter';
+import { PanelHead } from './PanelHead';
 import { PanelCaption, PanelText } from './PanelText';
 
 /**
- * One of Claude's questions, under its `head`: one answer goes as it is pressed,
+ * One of Claude's questions: one answer goes as it is pressed,
  * by its number or with Enter; several go with Enter, and so does one in the
  * person's own words, which is written in its row.
  */
@@ -27,17 +29,17 @@ export function QuestionAsked({
   disabled,
   act,
   outcome,
-  head,
-}: PanelProps & { head: ReactNode }) {
+  questions,
+  title,
+}: PanelProps & { questions: AskedQuestions; title: string }) {
   const isSeveral = panel.input.kind === 'number' && panel.input.several;
-  const questions = panel.asks?.kind === 'questions' ? panel.asks : null;
-  const isAlone = questions?.steps.length === 1;
+  const isAlone = questions.steps.length === 1;
   const options = optionsOf(panel);
   const { list, after } = aroundOptions(panel);
   const [picked, setPicked] = useState(() =>
     options.filter(({ selected }) => selected).map(({ key }) => key),
   );
-  const ownKey = questions?.ownKey ?? null;
+  const { ownKey } = questions;
   const [own, setOwn] = useState('');
   const field = useRef<HTMLTextAreaElement>(null);
   const lacksWords = (keys: string[]) => ownKey !== null && keys.includes(ownKey) && !own.trim();
@@ -112,8 +114,10 @@ export function QuestionAsked({
       }}
     >
       <QuestionnaireItem name="asked" multiple={isSeveral}>
-        <QuestionnaireTitle>{head}</QuestionnaireTitle>
-        <PanelText taskId={taskId} items={questions?.items ?? []} />
+        <QuestionnaireTitle>
+          <PanelHead panel={panel} title={title} isAsking />
+        </QuestionnaireTitle>
+        <PanelText taskId={taskId} items={questions.items} />
         <QuestionnaireChoices {...TAKES_KEYS}>
           {list.map((item, i) =>
             item.kind !== 'option' ? (
