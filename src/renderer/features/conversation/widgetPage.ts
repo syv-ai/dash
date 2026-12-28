@@ -38,7 +38,8 @@ export const lookMessage = (look: WidgetLook) => ({ dash: 'look', look });
 /**
  * The page's side. Its height is its root's, never the frame's: with the height
  * set by `!important`, a page that is as high as its window doesn't hold the
- * frame at the height it happens to have.
+ * frame at the height it happens to have. Its parts stand apart unless it says otherwise: what is
+ * written in a hurry has them touching. (`:where` gives way to any rule of the page's own.)
  */
 const headOf = (look: WidgetLook) => `<meta charset="utf-8"><style>
 :root { ${Object.entries(look)
@@ -51,6 +52,7 @@ html { background: var(--ground); }
   font: 14px/1.5 'SF Pro Text', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
 }
 :where(*) { box-sizing: border-box; }
+:where(body > :not(script, style) ~ :not(script, style)) { margin-top: 16px; }
 :where(button, input, select, textarea) { margin: 0; font: inherit; accent-color: var(--accent); }
 :where(button, select, textarea, input:not([type=range], [type=checkbox], [type=radio], [type=color])) {
   color: inherit; background: var(--raised); border: 1px solid var(--line); border-radius: 6px; padding: 4px 10px;
