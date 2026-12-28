@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { AlertCircle } from 'lucide-react';
+import { CONVERSATION_CLAUDE_VERSION } from '@shared/showsConversation';
 import { compareVersions } from '@shared/versions';
 import { useResource } from '@renderer/platform';
 import { claudeCli } from '@renderer/state/runtime';
@@ -7,8 +8,7 @@ import { useSettings } from '@renderer/state/settings';
 import { Code, Kbd, Notice } from '@renderer/ui/primitives';
 import { FormSection, SwitchField } from '@renderer/ui/blocks';
 
-/** The first Claude Code whose screens Dash can read. */
-const MIN_CLAUDE = '2.1.348';
+const MIN_CLAUDE = CONVERSATION_CLAUDE_VERSION.join('.');
 
 /** Settings › Conversation: whether sessions show in Dash's own interface, and what that means. */
 export function ConversationTab() {

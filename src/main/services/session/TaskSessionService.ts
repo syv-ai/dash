@@ -67,7 +67,7 @@ import { tellRestartFailures, type RestartFailure } from './restartToast';
 import { tellCopyLost } from './copyToast';
 import { syncTaskSkills } from './taskSkills';
 import { DEFAULT_ORCHESTRATOR_PROMPT, isOrchestratorTask } from '@shared/orchestrator';
-import { showsConversation } from '@shared/showsConversation';
+import { CONVERSATION_CLAUDE_VERSION, showsConversation } from '@shared/showsConversation';
 import { dropTaskInbox } from './taskInbox';
 import {
   ConversationUnreadableError,
@@ -238,14 +238,11 @@ type TaskSessionStart = {
  */
 const BRIDGE_GRID = { cols: 300, rows: 400 };
 
-/** Before it, a prompt in a background session took no answer in this mode, or no note. */
-const CONVERSATION_CLAUDE_VERSION = [2, 1, 348] as const;
-
 /** The installed Claude Code can't show a session as a conversation. */
 export class ConversationUnsupportedError extends ExpectedError {
   constructor() {
     super(
-      `Showing a session as a conversation needs Claude Code ${CONVERSATION_CLAUDE_VERSION.join('.')} or later. Update it, or turn the conversation off in Settings → Claude.`,
+      `Showing a session as a conversation needs Claude Code ${CONVERSATION_CLAUDE_VERSION.join('.')} or later. Update it, or choose Show as terminal in the task's menu, or for all tasks in Settings → Conversation.`,
     );
   }
 }

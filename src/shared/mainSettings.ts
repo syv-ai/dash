@@ -18,7 +18,7 @@ export interface MainSettings {
   defaultEffort: TaskEffort | null;
   /** `claude stop` every task session when Dash quits (default: sessions live on). */
   stopSessionsOnQuit: boolean;
-  /** Settings → Claude's Conversation: sessions show as conversations in place of their terminals. */
+  /** Settings → Conversation: sessions show as conversations in place of their terminals. */
   showConversation: boolean;
   /** Dash's resolved theme, for sessions started with no pane (the control API). */
   isDark: boolean;
