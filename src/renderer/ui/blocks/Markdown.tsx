@@ -5,6 +5,7 @@ import { CheckboxMark, Code, TextLink } from '@renderer/ui/primitives';
 import { CodeBlock } from './CodeBlock';
 import { Copyable } from './Copyable';
 import { Diagram } from './Diagram';
+import { typedTokens } from './typedMarkdown';
 
 /** Past this length the text shows as written, unparsed: marked's lexer is
  *  quadratic on some input (a long run of `[](`), so text that long, from
@@ -14,10 +15,10 @@ const MAX_PARSED_CHARS = 20_000;
 /** The text's tokens, or null where it shows as written: too long to parse
  *  (`MAX_PARSED_CHARS`), or text the lexer throws on (deep `>` nesting
  *  overflows its stack). */
-function tokensOf(text: string): Token[] | null {
+function tokensOf(text: string, isTyped: boolean): Token[] | null {
   if (text.length > MAX_PARSED_CHARS) return null;
   try {
-    return marked.lexer(text, { gfm: true, breaks: true });
+    return isTyped ? typedTokens(text) : marked.lexer(text, { gfm: true, breaks: true });
   } catch {
     return null;
   }
@@ -56,6 +57,7 @@ const PLAIN: MarkdownParts = {
 interface Style {
   size: Size;
   parts: MarkdownParts;
+  isTyped: boolean;
 }
 
 const HEADINGS: Record<Size, readonly [title: string, rest: string]> = {
@@ -73,24 +75,34 @@ const HEADINGS: Record<Size, readonly [title: string, rest: string]> = {
  * the caller's (`type-body`, or `type-prose` with `size="prose"`); the space
  * between blocks (`markdown-flow`) goes by it. `isGrowing` while its end is
  * still being written; `parts`, one object for good, for what the caller draws itself.
+ * `isTyped` for a message a person typed, which is Markdown only in part (`typedMarkdown`)
+ * and keeps its spaces.
  */
 export const Markdown = memo(function Markdown({
   text,
   size = 'compact',
   isGrowing = false,
   parts = PLAIN,
+  isTyped = false,
 }: {
   text: string;
   size?: Size;
   isGrowing?: boolean;
   parts?: MarkdownParts;
+  isTyped?: boolean;
 }) {
-  const tokens = useMemo(() => tokensOf(text), [text]);
-  const style = { size, parts };
+  const tokens = useMemo(() => tokensOf(text, isTyped), [text, isTyped]);
+  const style = { size, parts, isTyped };
   // Kept once it is whole: what still fades in goes on doing so.
   const [wasGrowing] = useState(isGrowing);
   return (
-    <div className={cn('markdown-flow min-w-0 wrap-break-word', wasGrowing && 'markdown-writing')}>
+    <div
+      className={cn(
+        'markdown-flow min-w-0 wrap-break-word',
+        wasGrowing && 'markdown-writing',
+        isTyped && 'whitespace-pre-wrap',
+      )}
+    >
       {tokens ? blocks(tokens, style, isGrowing) : <p className="whitespace-pre-wrap">{text}</p>}
     </div>
   );
@@ -274,7 +286,7 @@ function inline(tokens: Token[], style: Style, isGrowing: boolean): ReactNode[] 
       case 'text': {
         const tx = t as Tokens.Text;
         if (tx.tokens) return <span key={i}>{inline(tx.tokens, style, isEnd)}</span>;
-        return <Text key={i} text={decode(tx.text)} isGrowing={isEnd} />;
+        return <Text key={i} text={style.isTyped ? tx.text : decode(tx.text)} isGrowing={isEnd} />;
       }
       case 'checkbox':
         return checkbox(t as Tokens.Checkbox, i);

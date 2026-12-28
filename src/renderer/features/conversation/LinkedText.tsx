@@ -45,8 +45,7 @@ export function LinkedText({ text, isGrowing = false }: { text: string; isGrowin
   }, [text, isGrowing]);
 }
 
-/** Inline code, a path in it as a link to its file. */
-export function LinkedCode({ text }: { text: string }) {
+function LinkedCode({ text }: { text: string }) {
   const place = placeOf(text);
   if (!place) {
     return (
