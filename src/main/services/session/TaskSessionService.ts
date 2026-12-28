@@ -520,6 +520,23 @@ export class TaskSessionService {
   }
 
   /**
+   * Ready the accounts whose sessions are to run as conversations, for a settings
+   * file written before its session starts (a sleeping one's): a start does it itself.
+   */
+  async prepareConversations(): Promise<void> {
+    let tasks: StoredTask[] = [];
+    try {
+      tasks = databaseService
+        .getTasksWithSessions()
+        .filter((task) => !task.shelved && this.isConversation(task.id));
+    } catch (err) {
+      caught('taskSessions.tasks', err, 'the tasks were not read');
+    }
+    const homes = new Map(tasks.map((task) => [homeOf(task).id, homeOf(task)]));
+    await Promise.all([...homes.values()].map((home) => this.ports.conversation.prepare(home)));
+  }
+
+  /**
    * Whether the task's session is to run as a conversation. Before the renderer
    * has said, it is what its job runs as, so a restart then doesn't change it.
    * Never the orchestrator's, which the terminal shows.

@@ -24,7 +24,7 @@ class SessionRolloverImpl {
 
   start(): void {
     supervisorService.on('sessions', this.onSessions);
-    this.check();
+    this.onSessions(supervisorService.getSessions());
   }
 
   stop(): void {
@@ -33,7 +33,8 @@ class SessionRolloverImpl {
   }
 
   /** What a session is to run on changed: bring over those that can be now. */
-  check(): void {
+  async check(): Promise<void> {
+    await taskSessionService.prepareConversations();
     this.onSessions(supervisorService.getSessions());
   }
 

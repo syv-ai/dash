@@ -47,7 +47,7 @@ export function registerTaskIpc({ conversations }: { conversations: Conversation
     'task:update': (_event, { taskId, patch }) => {
       const updated = updateTask(taskId, patch);
       if (patch.showConversation !== undefined) {
-        sessionRollover.check();
+        void sessionRollover.check();
         conversations.reopenAll();
       }
       return updated;

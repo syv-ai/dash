@@ -45,7 +45,7 @@ function settingsTable({ control, links, conversations }: SettingsPorts): Settin
     stopSessionsOnQuit: (enabled) => taskSessionService.setStopOnQuit(enabled),
     showConversation: (shown) => {
       taskSessionService.setConversations(shown);
-      sessionRollover.check();
+      void sessionRollover.check();
       if (shown) conversations.reopenAll();
     },
     isDark: (isDark) => taskSessionService.setAppIsDark(isDark),

@@ -9,7 +9,6 @@ import { databaseService, MigrationRefusedError } from '@main/db';
 import { memoryWatcher, startMemoryBadges } from '@main/services/memory';
 import { hasGit } from '@main/services/git';
 import {
-  claudeHomes,
   detectClaudeCli,
   redetectClaudeCli,
   accountsService,
@@ -277,8 +276,8 @@ const booted = app.whenReady().then(async () => {
   // the PATH boot started on.
   void Promise.all([detectClaudeCli(), launchPathSettled]).then(async ([, changed]) => {
     if (changed) await redetectClaudeCli();
-    // For a task's settings file that is written again before its session starts.
-    await Promise.all(claudeHomes().map((home) => prepareLiveMod(home)));
+    // Only now is it known which Claude Code there is.
+    await taskSessionService.prepareConversations();
   });
 });
 

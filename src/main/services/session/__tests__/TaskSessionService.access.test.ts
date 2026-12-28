@@ -51,7 +51,8 @@ vi.mock('@main/db/DatabaseService', () => ({
     setTaskSettingsGeneration: (id: string, generation: number) => generations.set(id, generation),
     getTaskSettingsGeneration: (id: string) => generations.get(id) ?? 0,
     getTaskSessions: () => [],
-    getTasksWithSessions: () => [],
+    getTasksWithSessions: () =>
+      [...tasks.values()].filter((t) => t.jobId).map((t) => ({ ...t, shelved: false })),
   },
 }));
 vi.mock('@main/services/claude/legacyFolderHooks', () => ({
@@ -139,6 +140,7 @@ emptyHomeFolder();
 
 beforeEach(() => {
   tasks.clear();
+  generations.clear();
   settingsWrites.length = 0;
   sessionEnv.vars = {};
   vi.clearAllMocks();
@@ -201,6 +203,49 @@ describe('session access port', () => {
       dashctl: null,
       dashVersion: '0.0.0-test',
     });
+  });
+});
+
+describe('what a conversation needs before its settings are written', () => {
+  const connected = () => {
+    const service = load();
+    const calls: string[] = [];
+    service.connect({
+      sessionAccess: () => null,
+      taskListChanged: noListChanges,
+      conversation: {
+        prepare: async ({ id }) => void calls.push(`prepare ${id}`),
+        env: ({ id }) => (calls.push(`env ${id}`), {}),
+        context: '',
+        run: async () => {},
+      },
+    });
+    return { service, calls };
+  };
+
+  it('is readied by a start itself, with the setting turned on after launch too', async () => {
+    const { service, calls } = connected();
+    await service.start('t1');
+    expect(calls).toEqual([]);
+    service.setConversations(true);
+    tasks.get('t1')!.jobId = null;
+    await service.start('t1');
+    expect(calls).toEqual(['prepare default', 'env default']);
+  });
+
+  it('is readied ahead only for tasks with a session that show as one, by the setting or their own choice', async () => {
+    const { service, calls } = connected();
+    const task = tasks.get('t1')!;
+    task.jobId = 'job-1';
+    await service.prepareConversations();
+    expect(calls).toEqual([]);
+    task.showConversation = true;
+    await service.prepareConversations();
+    expect(calls).toEqual(['prepare default']);
+    task.showConversation = null;
+    service.setConversations(true);
+    await service.prepareConversations();
+    expect(calls).toHaveLength(2);
   });
 });
 
