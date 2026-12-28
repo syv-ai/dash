@@ -89,6 +89,7 @@ export async function switchNow(taskId: string): Promise<void> {
     message:
       'Claude is in the middle of a turn, which a restart cuts off. The session resumes the same conversation.',
     confirmLabel: 'Restart session',
+    focusCancel: true,
   });
   if (!agreed) return;
   if (await tell('The session was not restarted', request('pty:restartSession', taskId))) {

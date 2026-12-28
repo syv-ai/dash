@@ -85,6 +85,8 @@ describe('restarting to switch now', () => {
     h.confirm.mockResolvedValueOnce(false);
     await switchNow('t1');
     expect(h.request).not.toHaveBeenCalled();
+    // A key still being typed is no yes.
+    expect(h.confirm).toHaveBeenCalledWith(expect.objectContaining({ focusCancel: true }));
   });
 
   it('attaches again after the restart, and not after one that failed', async () => {

@@ -62,7 +62,7 @@ function Foot({ taskId, cwd, dock }: { taskId: string; cwd: string; dock: DockSt
     case 'switching':
       return (
         <Standing>
-          <p className="type-heading">This session still runs for the terminal</p>
+          <StandingHead>This session still runs for the terminal</StandingHead>
           <p className="type-caption">It changes over when Claude&apos;s turn ends.</p>
           <Button variant="secondary" size="sm" onClick={() => void switchNow(taskId)}>
             Restart it now
@@ -98,17 +98,24 @@ function Standing({ children }: { children: ReactNode }) {
   );
 }
 
+/** Holds the keyboard, so that no button under it is pressed by what the person was typing. */
+const StandingHead = ({ children }: { children: ReactNode }) => (
+  <p {...TAKES_KEYS} tabIndex={-1} className="type-heading outline-none">
+    {children}
+  </p>
+);
+
 function Detached({ taskId, problem }: { taskId: string; problem: string | null }) {
   const stopped = useRuntime((s) => s.taskActivity[taskId]?.state) === 'stopped';
   return (
     <Standing>
-      <p className="type-heading">
+      <StandingHead>
         {problem
           ? "Dash couldn't open the session"
           : stopped
             ? 'The session is stopped'
             : 'Detached from the session'}
-      </p>
+      </StandingHead>
       {problem ? (
         <div className="type-caption">
           <ErrorText>{problem}</ErrorText>

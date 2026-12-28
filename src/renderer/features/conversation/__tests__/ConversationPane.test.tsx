@@ -102,6 +102,22 @@ describe('a session that takes long to attach', () => {
   );
 });
 
+describe('a session that is not there to talk to', () => {
+  it.each<[string, Dock, string]>([
+    ['waits to change over', { kind: 'switching' }, 'Restart it now'],
+    ['could not be attached', { kind: 'detached', problem: 'no such job' }, 'Try again'],
+  ])('has no button take what is typed when it %s', async (_, dock, name) => {
+    focus.land('agent');
+    await take({ kind: 'starting' });
+    await take(dock);
+    const button = screen.getByRole('button', { name });
+    expect(document.activeElement).not.toBe(button);
+    expect(document.activeElement!.closest('[data-conversation-dock]')).toBeTruthy();
+    await take(compose);
+    expect(document.activeElement).toBe(box());
+  });
+});
+
 describe('files dropped on the conversation', () => {
   const pane = () => screen.getByRole('region', { name: 'Conversation' });
   const drag = (types: string[], ...names: string[]) => ({
