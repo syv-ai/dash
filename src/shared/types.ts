@@ -218,6 +218,8 @@ export type CreateTaskOptions = {
   denyInsteadOfPrompting?: boolean;
   /** Task.protected; undefined → not protected. */
   protected?: boolean;
+  /** Its sessions start with Remote Control on, the first included. */
+  remoteControl?: boolean;
   /** The main task it goes under, null for the top level; undefined → beside or
    *  under the task that creates it, if one does (createTask). */
   parentTaskId?: string | null;

@@ -119,6 +119,11 @@ describe('validateExtraArgs', () => {
     }
   });
 
+  it("points a refused --remote-control to the task's menu and dashctl's own flag", () => {
+    const [note] = validateExtraArgs('--remote-control').blocked;
+    expect(flagNoteText(note!)).toMatch(/task menu.*--remote-control on dashctl tasks create/);
+  });
+
   it('allows risky flags with a warning', () => {
     const r = validateExtraArgs(
       `--allowed-tools 'Bash(git:*)' --tools Read --mcp-config m.json --system-prompt x`,

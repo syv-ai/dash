@@ -18,7 +18,7 @@ export interface RemoteControlState {
   connecting?: true;
 }
 
-/** Remote control went off, didn't come back, or came back unasked. */
+/** Remote control went off, didn't connect, or came back unasked. */
 export interface RemoteControlNotice {
   taskId: string;
   projectId: string;

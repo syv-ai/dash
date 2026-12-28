@@ -100,7 +100,8 @@ const BLOCKED = new Map<string, Rule>([
     reason: "makes Claude Code's own checkout; Dash owns the session's.",
   }),
   ...rules(['--remote-control'], {
-    reason: 'is started from Remote Control in the task menu; use that instead.',
+    reason:
+      "is Dash's to set: use Remote Control in the task menu, or --remote-control on dashctl tasks create or configure.",
     route: 'remoteControl',
   }),
   ...rules(

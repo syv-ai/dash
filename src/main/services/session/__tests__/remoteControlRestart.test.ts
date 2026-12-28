@@ -279,7 +279,8 @@ async function later(ms: number) {
   vi.setSystemTime(Date.now() + ms);
   await dash.list();
 }
-const restart = (opts: { fresh?: boolean } = {}) => dash.sessions.restartAndStart(taskId, opts);
+const restart = (opts: { fresh?: boolean; remoteControl?: boolean } = {}) =>
+  dash.sessions.restartAndStart(taskId, opts);
 const settingOf = () =>
   JSON.parse(fs.readFileSync(job().settings, 'utf8')).remoteControlAtStartup as unknown;
 
@@ -634,7 +635,7 @@ describe('remote control the person turned on', () => {
     // By its own timer: with no window on screen the next poll is minutes off.
     await vi.advanceTimersByTimeAsync(60_000);
     await dash.list();
-    expect(notices()).toEqual([expect.stringContaining("didn't come back in Fix login")]);
+    expect(notices()).toEqual([expect.stringContaining("didn't connect in Fix login")]);
   });
 
   it.each([
@@ -813,4 +814,84 @@ it('a task that never had it restarts without, and leaves it to Claude Code’s 
   expect(dash.shown()).toBeUndefined();
   expect(settingOf()).toBeUndefined();
   expect(notices()).toEqual([]);
+});
+
+describe('remote control asked for over dashctl', () => {
+  const status = () => dash.remoteControlService.statusOf(taskId);
+  const connecting = { wanted: true, state: 'connecting', url: null };
+
+  it('before the first start is on from the first session', async () => {
+    dash.remoteControlService.want(taskId, true);
+    expect(status()).toEqual({ wanted: true, state: 'off', url: null });
+    await dash.sessions.start(taskId);
+    expect(settingOf()).toBe(true);
+    expect(status()).toEqual(connecting);
+    await dash.list();
+    expect(link()).toBeDefined();
+    expect(status()).toEqual({ wanted: true, state: 'on', url: link() });
+    expect(notices()).toEqual([]);
+    // There was none before to bring back; the next start has one.
+    expect(dash.restored()).toEqual([]);
+    await restart();
+    await dash.list();
+    expect(dash.restored()).toEqual(['reconnected']);
+  });
+
+  it('is connecting though a listing ran while its first job was dispatched', async () => {
+    dash.remoteControlService.want(taskId, true);
+    m.claude = async (args) => {
+      if (args[0] === '--bg') await dash.listEarly();
+      return claude.cli(args);
+    };
+    await dash.sessions.start(taskId);
+    expect(status()).toEqual(connecting);
+  });
+
+  it.each([
+    ['says why it refuses', 'fails', "Couldn't reconnect"],
+    ['refuses without a word', 'silent', "didn't connect in Fix login"],
+  ] as const)('is told apart from being on where Claude Code %s', async (_, how, notice) => {
+    claude.connects = how;
+    dash.remoteControlService.want(taskId, true);
+    await expect(dash.sessions.start(taskId)).resolves.toBeDefined();
+    expect(status()).toEqual(connecting);
+    await later(60_000);
+    expect(job().pid).toBeDefined();
+    expect(status()).toEqual({ wanted: true, state: 'off', url: null });
+    expect(notices()).toEqual([expect.stringContaining(notice)]);
+  });
+
+  it('is off, not connecting, after a start that was refused', async () => {
+    dash.remoteControlService.want(taskId, true);
+    m.claude = async () => {
+      throw new Error('no');
+    };
+    await expect(dash.sessions.start(taskId)).rejects.toThrow();
+    expect(status()).toEqual({ wanted: true, state: 'off', url: null });
+  });
+
+  it('goes off with a restart, though the person had turned it on in the session', async () => {
+    await dash.sessions.start(taskId);
+    claude.connect(job());
+    await dash.list();
+    expect(status()).toEqual({ wanted: true, state: 'on', url: link() });
+    await restart({ remoteControl: false });
+    await later(60_000);
+    expect(link()).toBeUndefined();
+    expect(status()).toEqual({ wanted: false, state: 'off', url: null });
+    expect(notices()).toEqual([]);
+  });
+
+  it('comes on with a restart, though the person had turned it off in the session', async () => {
+    await dash.sessions.start(taskId);
+    claude.connect(job());
+    await dash.list();
+    claude.disconnect(job());
+    await dash.list();
+    expect(status()).toEqual({ wanted: false, state: 'off', url: null });
+    await restart({ remoteControl: true });
+    await later(60_000);
+    expect(link()).toBeDefined();
+    expect(status()).toEqual({ wanted: true, state: 'on', url: link() });
+  });
 });

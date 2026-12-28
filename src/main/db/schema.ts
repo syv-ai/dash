@@ -110,10 +110,10 @@ export const tasks = sqliteTable(
     denyInsteadOfPrompting: integer('deny_instead_of_prompting', { mode: 'boolean' })
       .notNull()
       .default(false),
-    // Whether the person wants Remote Control on for the task, whatever job runs it:
-    // 'on'; 'lost' (wanted, but it went off or didn't come back, and they were told);
-    // 'off' (they turned it off). 'default' is no choice: the task had a link only as
-    // their Claude Code turns it on everywhere. Null when it never had one.
+    // Whether the person, or an agent over dashctl, wants Remote Control on for the task,
+    // whatever job runs it: 'on'; 'lost' (wanted, but it went off or didn't connect, and the
+    // person was told); 'off' (turned off). 'default' is no choice: the task had a link only
+    // as their Claude Code turns it on everywhere. Null when it never had one.
     remoteControl: text('remote_control', { enum: ['on', 'lost', 'off', 'default'] }),
     // The main task it is under (shared/mainTask); null at the top level.
     parentTaskId: text('parent_task_id'),

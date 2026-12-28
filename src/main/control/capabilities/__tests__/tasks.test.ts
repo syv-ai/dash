@@ -17,6 +17,7 @@ import { registerProjectCapabilities } from '../projects';
 import { IpcError } from '@main/utils/errors';
 import { launchOptionsProblem } from '@shared/launchOptions';
 import type { LiveSession } from '@main/services/claude';
+import type { RemoteControlStatus } from '@main/services/session';
 import {
   registerTaskCapabilities,
   toTaskView,
@@ -42,6 +43,8 @@ const builtInProject = makeProject({
 });
 let activity: Record<string, ActivityInfo>;
 let untrusted: Record<string, string>;
+let remoteControl: Record<string, RemoteControlStatus>;
+const NO_REMOTE_CONTROL: RemoteControlStatus = { wanted: null, state: 'off', url: null };
 let sessions: Map<string, LiveSession>;
 let listeners: Array<() => void>;
 let taskListeners: Array<() => void>;
@@ -89,6 +92,7 @@ beforeEach(() => {
   ];
   activity = {};
   untrusted = {};
+  remoteControl = {};
   sessions = new Map();
   listeners = [];
   taskListeners = [];
@@ -103,6 +107,8 @@ beforeEach(() => {
     getActivityTiming: vi.fn(() => ({})),
     getStatusLine: vi.fn(() => ({})),
     getUntrustedRoot: vi.fn((id: string) => untrusted[id]),
+    getRemoteControl: vi.fn((id: string) => remoteControl[id] ?? NO_REMOTE_CONTROL),
+    wantRemoteControl: vi.fn(),
     getLiveSessions: vi.fn(() => liveIn(sessions)),
     messageAddress: vi.fn(fakeMessageAddress),
     createMirror: vi.fn(() => mirror),
@@ -243,6 +249,7 @@ const sources = (over: Partial<TaskViewSources> = {}): TaskViewSources => ({
   timing: {},
   statusLine: {},
   untrustedRoot: () => undefined,
+  remoteControl: () => NO_REMOTE_CONTROL,
   liveSessionOf: () => undefined,
   messageAddress: fakeMessageAddress,
   ...over,
@@ -1037,6 +1044,44 @@ describe('tasks.get', () => {
   });
 });
 
+describe('remote control', () => {
+  const connecting: RemoteControlStatus = { wanted: true, state: 'connecting', url: null };
+
+  it('is asked for as a task is created, whose answer says what is so by then', async () => {
+    remoteControl = { new: connecting };
+    const result = await registry.call(asTask('me'), 'tasks.create', {
+      projectId: 'pA',
+      name: 'x',
+      remoteControl: true,
+    });
+    expect(deps.createTask.mock.calls[0]![0]).toMatchObject({ remoteControl: true });
+    expect(result).toMatchObject({ session: 'started', task: { remoteControl: connecting } });
+  });
+
+  it('is told by tasks get as what was asked beside what is so', async () => {
+    remoteControl = { child: { wanted: true, state: 'off', url: null } };
+    expect(await registry.call(asTask('me'), 'tasks.get', { taskId: 'child' })).toMatchObject({
+      remoteControl: { wanted: true, state: 'off', url: null },
+    });
+  });
+
+  it.each([true, false])(
+    'set to %s by tasks configure goes with the restart of a session, else is stored at once',
+    async (on) => {
+      const configure = () =>
+        registry.call(asTask('me'), 'tasks.configure', { taskId: 'child', remoteControl: on });
+      expect(await configure()).toMatchObject({ restarted: false });
+      expect(deps.wantRemoteControl.mock.calls).toEqual([['child', on]]);
+      expect(deps.restartSession).not.toHaveBeenCalled();
+      tasks.find((t) => t.id === 'child')!.jobId = 'job-c';
+      expect(await configure()).toMatchObject({ restarted: true });
+      expect(deps.restartSession.mock.calls).toEqual([['child', { remoteControl: on }]]);
+      expect(deps.wantRemoteControl).toHaveBeenCalledTimes(1);
+      expect(deps.updateTask).not.toHaveBeenCalled();
+    },
+  );
+});
+
 describe('tasks.wake', () => {
   const task = (id: string) => tasks.find((t) => t.id === id)!;
   /** startSession as taskSessionService's: records the job; `register` makes it show up in the registry. */
@@ -1605,7 +1650,7 @@ describe('tasks.configure', () => {
         addDirs: ['/lib'],
       },
     });
-    expect(deps.restartSession).toHaveBeenCalledWith('child');
+    expect(deps.restartSession).toHaveBeenCalledWith('child', { remoteControl: undefined });
     expect(result).toMatchObject({ restarted: true, task: { effort: 'high', addDirs: ['/lib'] } });
   });
 

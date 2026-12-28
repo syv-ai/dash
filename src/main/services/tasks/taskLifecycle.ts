@@ -56,6 +56,7 @@ import { samePath } from '@main/utils/samePath';
 import { toastRenderer } from '@main/utils/toast';
 import {
   ConversationUnreadableError,
+  remoteControlService,
   taskSessionService,
   ptyRegistry,
   forgetSessionTask,
@@ -459,6 +460,7 @@ export async function createTask(
       // from history).
       databaseService.setTaskContextPrompt(task.id, context);
     }
+    if (input.remoteControl) remoteControlService.want(task.id, true);
   } catch (err) {
     await discardFailedCreate(project.path, input.kind, worktreeInfo, task);
     throw err;

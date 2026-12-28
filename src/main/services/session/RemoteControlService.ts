@@ -58,6 +58,17 @@ interface Seen {
   toldReturned: boolean;
 }
 
+/** Remote control as the control API tells it: what was asked apart from what is so. */
+export interface RemoteControlStatus {
+  /** Whether the task's sessions start with it on; null with no choice made, which
+   *  leaves it to the person's Claude Code default. */
+  wanted: boolean | null;
+  /** `on` only with a live link. `connecting`: the session started, or was asked, moments ago. */
+  state: 'on' | 'connecting' | 'off';
+  /** The session's claude.ai link. */
+  url: string | null;
+}
+
 interface Look extends JobLink {
   startedAt: number | null;
   seen: Seen;
@@ -84,6 +95,8 @@ export class RemoteControlService {
   /** Tasks started with it on whose process hasn't said how it came back: since
    *  when (epoch ms), and whether it was lost already. */
   private restoring = new Map<string, { since: number; wasLost: boolean }>();
+  /** Tasks it was asked for since their last start: the next has no link to bring back. */
+  private newlyAsked = new Set<string>();
   /** Per task, the timer until the link of a typed `/rc` is missed. */
   private enabling = new Map<string, ReturnType<typeof setTimeout>>();
   private relist: { timer: ReturnType<typeof setTimeout>; at: number } | null = null;
@@ -106,6 +119,17 @@ export class RemoteControlService {
     return this.states.get(taskId)?.url ?? null;
   }
 
+  /** What was asked for the task, and what its session has. */
+  statusOf(taskId: string): RemoteControlStatus {
+    const wanted = this.isWanted(taskId) ?? null;
+    const url = this.linkOf(taskId);
+    if (url) return { wanted, state: 'on', url };
+    // A start that was refused leaves no job to connect.
+    const connecting =
+      wanted !== false && this.isAwaited(taskId) && !!databaseService.getTask(taskId)?.jobId;
+    return { wanted, state: connecting ? 'connecting' : 'off', url };
+  }
+
   /** Whether a link is on its way: its job is connecting, or `/rc` was just typed. */
   isAwaited(taskId: string): boolean {
     return this.enabling.has(taskId) || this.connecting.has(taskId);
@@ -125,6 +149,10 @@ export class RemoteControlService {
   starting(taskId: string): void {
     if (!this.isWanted(taskId)) return;
     this.connecting.add(taskId);
+    if (this.newlyAsked.delete(taskId)) {
+      this.restoring.delete(taskId);
+      return;
+    }
     // A start before this one that hasn't settled knows of a loss `askAgain` has since cleared.
     const wasLost =
       databaseService.getTaskRemoteControl(taskId) === 'lost' ||
@@ -154,10 +182,17 @@ export class RemoteControlService {
     this.show(taskId, this.stateWith(taskId, this.linkOf(taskId)));
   }
 
-  /** The person turned it off from Dash's menu, with no link to disconnect. */
-  turnOff(taskId: string): void {
-    this.choose(taskId, 'off');
-    this.show(taskId, null);
+  /**
+   * Store whether the task's sessions start with it on. Only while no session of
+   * the task has a link: a live one is the session's to disconnect, and what its
+   * transcript says of it would be stored over this.
+   */
+  want(taskId: string, wanted: boolean): void {
+    if (wanted) this.newlyAsked.add(taskId);
+    else this.newlyAsked.delete(taskId);
+    this.stopExpecting(taskId);
+    this.choose(taskId, wanted ? 'on' : 'off');
+    this.show(taskId, this.stateWith(taskId, null));
   }
 
   /**
@@ -210,7 +245,8 @@ export class RemoteControlService {
       if (unsettled.has(taskId)) continue;
       if (!links.has(taskId)) {
         this.seen.delete(taskId);
-        this.connecting.delete(taskId);
+        // With no job on its row, a start may still be dispatching one, which no listing shows.
+        if (databaseService.getTask(taskId)?.jobId) this.connecting.delete(taskId);
         this.stopExpecting(taskId);
       }
       this.show(taskId, this.stateWith(taskId, links.get(taskId) ?? null));
@@ -371,7 +407,7 @@ function wording(name: string, news: RemoteControlNews): { title: string; descri
       };
     case 'missed':
       return {
-        title: `Remote control didn't come back in ${name}`,
+        title: `Remote control didn't connect in ${name}`,
         description: "Its session started without a link. Turn it on again from the task's menu.",
       };
     case 'gone':

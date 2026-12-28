@@ -159,6 +159,13 @@ describe('dashSkill', () => {
     }
   });
 
+  it('names the flag that starts a task with Remote Control on, and where to read whether it is', () => {
+    for (const scope of ['task', 'orchestrator'] as const) {
+      expect(dashSkill(null, scope)).toContain('`--remote-control`');
+      expect(dashSkill(null, scope)).toContain('`dashctl tasks get` says in `remoteControl`');
+    }
+  });
+
   it('writes the scope it is given into the checkout', async () => {
     await syncTaskSkills(repo, {
       dashAccess: true,

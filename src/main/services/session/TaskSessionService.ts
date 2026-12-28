@@ -1716,12 +1716,18 @@ export class TaskSessionService {
    * Restart the task's session and start it again as one session start (the
    * control API's tasks.restart). An open pane is told to re-attach, and its
    * start waits for this one, so it attaches to the fresh job. `fresh` starts
-   * a new conversation; `prompt` is submitted as the new job's first message.
+   * a new conversation; `prompt` is submitted as the new job's first message;
+   * `remoteControl` stores whether the task starts with it on from here.
    * `tell` takes a failure the caller tells the person of itself, with others.
    */
   async restartAndStart(
     taskId: string,
-    opts: { fresh?: boolean; prompt?: string; tell?: (failure: RestartFailure) => void } = {},
+    opts: {
+      fresh?: boolean;
+      prompt?: string;
+      remoteControl?: boolean;
+      tell?: (failure: RestartFailure) => void;
+    } = {},
   ): Promise<{ jobId: string } | { needsTrust: string }> {
     try {
       const { jobId } = await this.tellRefusal(
@@ -1731,6 +1737,10 @@ export class TaskSessionService {
           async (signal) => {
             await this.restartNow(taskId, { reattach: true, fresh: opts.fresh, signal });
             if (opts.prompt) this.setInitialPrompt(taskId, opts.prompt);
+            // Not before: the job that went had its own last word on it stored.
+            if (opts.remoteControl !== undefined) {
+              remoteControlService.want(taskId, opts.remoteControl);
+            }
             return this.startNow(taskId, {}, signal);
           },
           { deadlineMs: RESTART_START_DEADLINE_MS },
@@ -2009,7 +2019,7 @@ export class TaskSessionService {
       if (remoteControlService.isExpected(taskId)) {
         throw new IpcError('It is still connecting. Turn it off once it is on.', 'UNAVAILABLE');
       }
-      remoteControlService.turnOff(taskId);
+      remoteControlService.want(taskId, false);
       return { panel: false };
     }
     if (!this.ptys.has(taskId)) {

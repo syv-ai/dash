@@ -42,6 +42,7 @@ import type {
   TaskMessageLog,
   TerminalMirror,
   ActivityTiming,
+  RemoteControlStatus,
 } from '@main/services/session';
 import type {
   CreateTaskRunOptions,
@@ -79,6 +80,10 @@ export interface TaskCapabilityDeps {
   /** Each session's last status line: context and cost (ContextUsageService). */
   getStatusLine(): Record<string, StatusLineData>;
   getUntrustedRoot(taskId: string): string | undefined;
+  /** What was asked of remote control in the task, and what its session has. */
+  getRemoteControl(taskId: string): RemoteControlStatus;
+  /** Store whether the next session of a task that has none starts with it on. */
+  wantRemoteControl(taskId: string, wanted: boolean): void;
   /** Each task's running session, for one look at them (claudeSessionRegistry). */
   getLiveSessions(): LiveSessionOf;
   onActivityChange: (listener: () => void) => () => void;
@@ -104,10 +109,11 @@ export interface TaskCapabilityDeps {
    *  with the plugins of its `--plugin-dir` folders. */
   listAgents(project: Project, pluginDirs: string[]): Promise<AgentDefinition[]>;
   /** One session start (taskSessionService.restartAndStart), so an open pane re-attaches.
-   *  `fresh`: a new conversation; `prompt`: the new job's first message. */
+   *  `fresh`: a new conversation; `prompt`: the new job's first message;
+   *  `remoteControl`: whether it starts with it on, from here. */
   restartSession(
     id: string,
-    opts?: { fresh?: boolean; prompt?: string },
+    opts?: { fresh?: boolean; prompt?: string; remoteControl?: boolean },
   ): Promise<{ jobId: string } | { needsTrust: string }>;
   startSession(id: string): Promise<{ jobId: string } | { needsTrust: string }>;
   /** `claude logs` of the job of a task that has one: the raw repaint stream. */
@@ -180,6 +186,7 @@ export interface TaskViewSources {
   timing: Record<string, ActivityTiming>;
   statusLine: Record<string, StatusLineData>;
   untrustedRoot: (taskId: string) => string | undefined;
+  remoteControl: TaskCapabilityDeps['getRemoteControl'];
   liveSessionOf: LiveSessionOf;
   messageAddress: TaskCapabilityDeps['messageAddress'];
 }
@@ -192,6 +199,7 @@ export function viewSources(
     | 'getActivityTiming'
     | 'getStatusLine'
     | 'getUntrustedRoot'
+    | 'getRemoteControl'
     | 'getLiveSessions'
     | 'messageAddress'
   >,
@@ -201,6 +209,7 @@ export function viewSources(
     timing: deps.getActivityTiming(),
     statusLine: deps.getStatusLine(),
     untrustedRoot: deps.getUntrustedRoot,
+    remoteControl: deps.getRemoteControl,
     liveSessionOf: deps.getLiveSessions(),
     messageAddress: deps.messageAddress,
   };
@@ -248,6 +257,7 @@ export function toTaskView(task: StoredTask, sources: TaskViewSources): TaskView
     envNames: Object.keys(task.env),
     envUnreadable: Object.keys(task.env).filter((k) => task.env[k] === 'unreadable'),
     denyInsteadOfPrompting: task.denyInsteadOfPrompting,
+    remoteControl: sources.remoteControl(task.id),
     protected: task.protected,
     tool: info?.tool
       ? {
@@ -302,6 +312,12 @@ const launchInputs = {
     .optional()
     .describe(
       "For a task nobody watches: deny a tool call that would wait on a permission prompt, leave out AskUserQuestion and plan mode's tools, and tell the session to state its assumptions and continue (Claude Code permissions.denyInsteadOfPrompting, 2.1.319+)",
+    ),
+  remoteControl: z
+    .boolean()
+    .optional()
+    .describe(
+      "Start the task's sessions with Claude Code's Remote Control on, so the person can follow and steer it from claude.ai or their phone. It connects a few seconds after the start, or not at all where Claude Code refuses it (an API key sign-in, an organization's policy): `dashctl tasks get` says which",
     ),
 };
 
@@ -645,7 +661,7 @@ export function registerTaskCapabilities(registry: Registry, deps: TaskCapabilit
     defineCapability({
       name: 'tasks.get',
       summary:
-        "Get one task: its name, branch, worktree path, state, what it waits for, its messageAddress (see `dashctl tasks wake`), the PRs linked to it beyond its branch's own (linkedPrs: provider and number), and what its running session holds and has started (memoryBytes, null without a reading, and processes, as in `dashctl system get`).",
+        "Get one task: its name, branch, worktree path, state, what it waits for, its messageAddress (see `dashctl tasks wake`), the PRs linked to it beyond its branch's own (linkedPrs: provider and number), remoteControl (wanted: what was asked, null for the person's own Claude Code default; state: on, connecting, or off, which with wanted true and a session running means that Claude Code refused or lost it; url: its claude.ai link while on), and what its running session holds and has started (memoryBytes, null without a reading, and processes, as in `dashctl system get`).",
       input: taskIdInput,
       callers: ['orchestrator', 'task'],
       cli: { args: ['taskId'] },
@@ -769,6 +785,7 @@ export function registerTaskCapabilities(registry: Registry, deps: TaskCapabilit
           env,
           denyInsteadOfPrompting: input.denyInsteadOfPrompting,
           protected: input.protected,
+          remoteControl: input.remoteControl,
           parentTaskId: input.under,
         } as const;
 
@@ -1475,7 +1492,7 @@ export function registerTaskCapabilities(registry: Registry, deps: TaskCapabilit
     defineCapability({
       name: 'tasks.configure',
       summary:
-        "Change how a task's Claude Code session launches, as Task settings does: its effort, extra folders (--add-dir), extra arguments, env vars (--env to set, --unset to remove; their values are never shown) and whether it denies instead of prompting; and --protected. Only what is given changes. A task with a session restarts it at once, cutting its turn, to resume the same conversation with the launch settings (protecting it needs no restart). Returns the task and whether it restarted. A task cannot configure itself.",
+        "Change how a task's Claude Code session launches, as Task settings does: its effort, extra folders (--add-dir), extra arguments, env vars (--env to set, --unset to remove; their values are never shown), whether it denies instead of prompting and whether Remote Control is on; and --protected. Only what is given changes. A task with a session restarts it at once, cutting its turn, to resume the same conversation with the launch settings (protecting it needs no restart). Returns the task and whether it restarted. A task cannot configure itself.",
       input: z.object({
         taskId: z.string().describe('The task id'),
         effort: z
@@ -1496,6 +1513,7 @@ export function registerTaskCapabilities(registry: Registry, deps: TaskCapabilit
           .optional()
           .describe('An env var to remove from the task, by name; repeat for more'),
         denyInsteadOfPrompting: launchInputs.denyInsteadOfPrompting,
+        remoteControl: launchInputs.remoteControl,
         protected: protectedInput,
       }),
       callers: ['orchestrator', 'task'],
@@ -1526,19 +1544,28 @@ export function registerTaskCapabilities(registry: Registry, deps: TaskCapabilit
         );
         assertCanSetProtected(input.protected);
         const relaunch = Object.keys(launchOptions).length > 0;
-        if (!relaunch && input.protected === undefined) {
+        const { remoteControl } = input;
+        const saves = relaunch || input.protected !== undefined;
+        if (!saves && remoteControl === undefined) {
           throw new ControlError(
             400,
-            'nothing to change: give --effort, --add-dir, --extra-args, --env, --unset, --deny-instead-of-prompting or --protected',
+            'nothing to change: give --effort, --add-dir, --extra-args, --env, --unset, --deny-instead-of-prompting, --remote-control or --protected',
           );
         }
-        // One write: a refused env write changes nothing, the protection included.
-        deps.updateTask(task.id, {
-          launchOptions: relaunch ? launchOptions : undefined,
-          protected: input.protected,
-        });
-        // Like Task settings: a session (live or parked) holds the old flags.
-        const started = relaunch && task.jobId !== null ? await deps.restartSession(task.id) : null;
+        if (saves) {
+          // One write: a refused env write changes nothing, the protection included.
+          deps.updateTask(task.id, {
+            launchOptions: relaunch ? launchOptions : undefined,
+            protected: input.protected,
+          });
+        }
+        let started: Awaited<ReturnType<typeof deps.restartSession>> | null = null;
+        if (task.jobId === null) {
+          if (remoteControl !== undefined) deps.wantRemoteControl(task.id, remoteControl);
+        } else if (relaunch || remoteControl !== undefined) {
+          // Like Task settings: a session (live or parked) holds the old flags.
+          started = await deps.restartSession(task.id, { remoteControl });
+        }
         return {
           task: view(taskOrThrow(task.id)),
           restarted: !!started && 'jobId' in started,
@@ -1556,6 +1583,7 @@ type ReplyDeps = Pick<
   | 'getActivityTiming'
   | 'getStatusLine'
   | 'getUntrustedRoot'
+  | 'getRemoteControl'
   | 'getLiveSessions'
   | 'messageAddress'
   | 'messages'

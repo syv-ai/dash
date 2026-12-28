@@ -76,6 +76,7 @@ const createTaskCommon = {
   env: z.record(z.string(), z.string()).optional(),
   denyInsteadOfPrompting: z.boolean().optional(),
   protected: z.boolean().optional(),
+  remoteControl: z.boolean().optional(),
   parentTaskId: z.string().nullable().optional(),
   copyConversation: z.boolean().optional(),
   account: z.string().min(1).optional(),
