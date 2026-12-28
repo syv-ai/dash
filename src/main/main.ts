@@ -36,6 +36,7 @@ import {
 import type { TaskSessionPorts } from '@main/services/session';
 import {
   conversationService,
+  liveConversations,
   liveModEnv,
   livePosts,
   prepareLiveMod,
@@ -155,6 +156,7 @@ const booted = app.whenReady().then(async () => {
   setTaskLifecyclePort({
     disposeLanguageServers: (worktreePath) => languageServers.disposeWorktree(worktreePath),
     cancelWizards: (taskId) => wizardHost().cancelForTask(taskId),
+    forgetConversation: (taskId) => liveConversations.forget(taskId),
   });
 
   // Wired before any task session starts (IPC and the control API both

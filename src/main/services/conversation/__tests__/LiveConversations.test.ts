@@ -65,6 +65,15 @@ it("keeps what the session said it has, through posts without it, and none of it
   expect(live.commandsOf('t1')).toBeNull();
 });
 
+it('keeps nothing of a deleted task', () => {
+  live.take('t1', { ...post(block(0, 'Hel')), commands: [] });
+  live.forget('t1');
+  expect(live.commandsOf('t1')).toBeNull();
+  const heard = vi.fn();
+  live.follow('t1', heard);
+  expect(heard).toHaveBeenCalledExactlyOnceWith(update());
+});
+
 it('asks for the whole of a reply whose beginning it never had, and shows none of it until then', () => {
   const heard = vi.fn();
   live.follow('t1', heard);

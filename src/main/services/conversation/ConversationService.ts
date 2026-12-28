@@ -121,7 +121,9 @@ class ConversationService {
     telemetryService.capture('conversation_opened');
     return () => {
       dock.close();
-      if (this.docks.get(taskId) === dock) this.docks.delete(taskId);
+      if (this.docks.get(taskId) !== dock) return;
+      this.docks.delete(taskId);
+      this.shownAt.delete(taskId);
     };
   }
 

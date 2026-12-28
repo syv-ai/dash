@@ -803,6 +803,7 @@ async function discardFolderAndRow(
   forgetSessionTask(task.id);
   forgetTaskNotices(task.id);
   scratchpadWatcher.forget(task.id);
+  taskLifecyclePort().forgetConversation(task.id);
   void taskLifecyclePort().cancelWizards(task.id);
   return { removed, folderKept };
 }

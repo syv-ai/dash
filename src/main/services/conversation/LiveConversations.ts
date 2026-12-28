@@ -64,6 +64,12 @@ export class LiveConversations {
     this.tell(taskId, wholeOf(NOTHING_LIVE));
   }
 
+  /** Let go of all that is kept of a deleted task. */
+  forget(taskId: string): void {
+    this.end(taskId);
+    this.commands.delete(taskId);
+  }
+
   private tell(taskId: string, update: LiveUpdate): void {
     for (const follower of this.followers.get(taskId) ?? []) follower(update);
   }
