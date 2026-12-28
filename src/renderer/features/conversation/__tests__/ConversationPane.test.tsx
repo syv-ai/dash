@@ -4,19 +4,24 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Dock } from '@shared/conversation/dock';
 import type { Panel, PanelItem } from '@shared/conversation/panel';
 
-/* Where the keyboard is in a conversation while its session attaches and once it has, and what a held key does there. */
+/* Where the keyboard is in a conversation while its session attaches and once it has, and what a held key or a drop does there. */
 
+const toasted = vi.hoisted(() => vi.fn());
 const request = vi.hoisted(() =>
   vi.fn((_channel: string, _arg?: unknown) => Promise.resolve(null)),
 );
 vi.mock('@renderer/platform', async (actual) => ({
   ...(await actual<typeof import('@renderer/platform')>()),
   request,
+  ipc: () => ({
+    getPathForFile: (file: File) => (file.name === 'page.png' ? '' : `/d/${file.name}`),
+  }),
+  toast: { error: toasted },
 }));
 
 const { ConversationPane } = await import('../ConversationPane');
 const { takeDock, useDocks } = await import('../dockStore');
-const { draftOf, setDraft } = await import('../draftStore');
+const { draftIn, draftOf, setDraft, useDrafts } = await import('../draftStore');
 const { focus } = await import('@renderer/state/keyboard');
 
 const option = (key: string, label: string, selected = false): PanelItem => ({
@@ -95,6 +100,39 @@ describe('a session that takes long to attach', () => {
       expect(document.activeElement).toBe(to);
     },
   );
+});
+
+describe('files dropped on the conversation', () => {
+  const pane = () => screen.getByRole('region', { name: 'Conversation' });
+  const drag = (types: string[], ...names: string[]) => ({
+    dataTransfer: { types, files: names.map((name) => new File([], name)) },
+  });
+  const attached = () => draftIn(useDrafts.getState(), 't').files.map(({ path }) => path);
+  beforeEach(() => useDrafts.setState({}, true));
+
+  it('go with the message, the keyboard in its box', async () => {
+    await take(compose);
+    const files = drag(['Files'], 'a.txt', 'b.png');
+    // Prevented, or the window would take no drop.
+    expect(fireEvent.dragOver(pane(), files)).toBe(false);
+    act(() => void fireEvent.drop(pane(), files));
+    expect(attached()).toEqual(['/d/a.txt', '/d/b.png']);
+    expect(document.activeElement).toBe(box());
+  });
+
+  it('wait with the message while Claude asks something, which says so', async () => {
+    await take(asks({ kind: 'text', value: '' }));
+    act(() => void fireEvent.drop(pane(), drag(['Files'], 'a.txt')));
+    expect(attached()).toEqual(['/d/a.txt']);
+    screen.getByText('Your unsent message is kept.');
+  });
+
+  it('are said to be left out where they are no files here, and another drag passes over', () => {
+    fireEvent.drop(pane(), drag(['Files'], 'page.png'));
+    expect(toasted).toHaveBeenCalledOnce();
+    expect(fireEvent.dragOver(pane(), drag(['text/plain']))).toBe(true);
+    expect(attached()).toEqual([]);
+  });
 });
 
 describe('Enter held down', () => {

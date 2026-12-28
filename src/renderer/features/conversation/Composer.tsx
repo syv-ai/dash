@@ -16,6 +16,7 @@ import { caretRow } from '@renderer/ui/hooks';
 import { AttachedFiles } from './AttachedFiles';
 import {
   attachFiles,
+  attachPasted,
   detachFile,
   draftIn,
   recall,
@@ -148,7 +149,10 @@ export function Composer({ taskId, cwd, busy, queued, mode }: ComposerProps) {
               }
               value={draft}
               onChange={completion.onChange}
-              onPaste={(e) => (pasteStart.current = e.currentTarget.selectionStart)}
+              onPaste={(e) => {
+                if (attachPasted(taskId, cwd, e.clipboardData)) e.preventDefault();
+                else pasteStart.current = e.currentTarget.selectionStart;
+              }}
               // No list opens on a recalled `/` or `@`: it would take the arrows that go on from it.
               onSelect={() => !isRecalled && completion.onSelect()}
               onKeyDown={onKeyDown}

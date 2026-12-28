@@ -400,6 +400,7 @@ describe('IPC channel set', () => {
           "agent:searchScratchpad",
           "app:clipboardHasImage",
           "app:clipboardReadText",
+          "app:clipboardSaveImage",
           "app:detectAvailableIDEs",
           "app:getControlInfo",
           "app:getVersion",

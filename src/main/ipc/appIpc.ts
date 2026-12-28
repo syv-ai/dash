@@ -5,6 +5,7 @@ import type { ControlPort, MenuPort } from './ports';
 import { implement } from './implement';
 import { displayVersion } from '@main/services/appUpdate';
 import { availableIdes, openInEditor, openInIde } from '@main/services/editor';
+import { savePastedPicture } from '@main/utils/pastedPicture';
 import { keychainAvailable, secretsWritable } from '@main/utils/keychain';
 
 /** What the person picks in the native dialog, over the window they are in; none when they cancel. */
@@ -33,6 +34,10 @@ export function registerAppIpc({
     'app:clipboardWriteText': (_event, text) => clipboard.writeText(text),
     'app:clipboardReadText': () => clipboard.readText(),
     'app:clipboardHasImage': () => clipboard.availableFormats().some((f) => f.startsWith('image/')),
+    'app:clipboardSaveImage': async () => {
+      const image = clipboard.readImage();
+      return image.isEmpty() ? null : savePastedPicture(image.toPNG());
+    },
     'app:showItemInFolder': (_event, path) => shell.showItemInFolder(path),
     'app:setMenu': (_event, model) => menu.setAppMenu(model),
     'app:closeWindow': (event) => BrowserWindow.fromWebContents(event.sender)?.close(),

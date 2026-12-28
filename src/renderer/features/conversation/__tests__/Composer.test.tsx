@@ -3,15 +3,24 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const request = vi.hoisted(() => vi.fn());
+const toasted = vi.hoisted(() => vi.fn());
+const paths = vi.hoisted(() => new Map<File, string>());
 vi.mock('@renderer/platform', async (actual) => ({
   ...(await actual<typeof import('@renderer/platform')>()),
   request,
+  ipc: () => ({ getPathForFile: (file: File) => paths.get(file) ?? '' }),
+  toast: { error: toasted, failure: toasted },
   track: vi.fn(),
 }));
 
 const { Composer } = await import('../Composer');
 const { draftOf, setDraft, useDrafts } = await import('../draftStore');
 
+/** What a paste brings, as the browser has it. */
+const clipboard = ({ text = '', files = [] }: { text?: string; files?: File[] }) => ({
+  getData: (type: string) => (type === 'text/plain' ? text : ''),
+  files,
+});
 const composer = (queued = false) => (
   <Composer taskId="t" cwd="/w" busy={queued} queued={queued} mode={null} />
 );
@@ -31,6 +40,7 @@ const options = () => screen.queryAllByRole('option').map((o) => o.textContent);
 const sent = () => request.mock.calls.filter(([channel]) => channel === 'conversation:send');
 
 beforeEach(() => {
+  toasted.mockReset();
   request
     .mockReset()
     .mockImplementation(async (channel: string, { filePath } = { filePath: '' }) => {
@@ -121,7 +131,7 @@ it('opens nothing for a text put in the box from outside', async () => {
 it('tells what was pasted from what was typed, a paste over a selection too', () => {
   type('look at hello world');
   box().setSelectionRange(8, 19);
-  fireEvent.paste(box());
+  fireEvent.paste(box(), { clipboardData: clipboard({ text: 'hello there' }) });
   edit('insertFromPaste', 'look at hello there');
   type('look at hello there!');
   press('Enter');
@@ -226,6 +236,43 @@ describe('attached files', () => {
     expect(document.activeElement).toBe(box());
     fireEvent.click(screen.getByRole('button', { name: 'Send' }));
     expect(sent()[0]![1]).toMatchObject({ text: '@b.txt' });
+  });
+
+  describe('that were pasted', () => {
+    const picture = () => new File(['x'], 'image.png', { type: 'image/png' });
+    /** True where the box was left to paste it itself. */
+    const paste = (what: Parameters<typeof clipboard>[0]) =>
+      fireEvent.paste(box(), { clipboardData: clipboard(what) });
+
+    it('are the file main writes a picture to', async () => {
+      request.mockResolvedValueOnce('/tmp/dash-pasted-x/pasted-101500.png');
+      expect(paste({ files: [picture()] })).toBe(false);
+      await waitFor(() => expect(names()).toEqual(['pasted-101500.png']));
+      expect(request).toHaveBeenLastCalledWith('app:clipboardSaveImage');
+      press('Enter');
+      expect(sent()[0]![1]).toMatchObject({ text: '@/tmp/dash-pasted-x/pasted-101500.png' });
+    });
+
+    it('are said to be left out where the picture is not written', async () => {
+      request.mockRejectedValueOnce(new Error('No room on the disk'));
+      paste({ files: [picture()] });
+      await waitFor(() => expect(toasted).toHaveBeenCalled());
+      expect(names()).toEqual([]);
+    });
+
+    it('are named by their own path, on Windows too', () => {
+      const file = new File(['x'], 'my shot.png', { type: 'image/png' });
+      paths.set(file, 'C:\\Users\\Jo Doe\\my shot.png');
+      expect(paste({ files: [file] })).toBe(false);
+      expect(names()).toEqual(['my shot.png']);
+      press('Enter');
+      expect(sent()[0]![1]).toMatchObject({ text: '@"C:\\Users\\Jo Doe\\my shot.png"' });
+    });
+
+    it('are none where there is text too, which goes in the box', () => {
+      expect(paste({ text: 'a cell', files: [picture()] })).toBe(true);
+      expect(request).not.toHaveBeenCalledWith('app:clipboardSaveImage');
+    });
   });
 
   it('come back with a message that was refused', async () => {

@@ -42,7 +42,10 @@ export function PanelView({
 }) {
   const [acting, setActing] = useState(false);
   const settled = useSettledKeys();
-  const hasDraft = useDrafts((s) => !!draftIn(s, taskId).message.text.trim());
+  const hasDraft = useDrafts((s) => {
+    const { message, files } = draftIn(s, taskId);
+    return !!message.text.trim() || files.length > 0;
+  });
   const section = useRef<HTMLElement>(null);
   const send = (action: PanelAction) => actOn(taskId, rev, action);
   const run = (work: () => Promise<boolean>) => {

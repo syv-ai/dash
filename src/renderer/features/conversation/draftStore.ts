@@ -5,7 +5,7 @@
 import { create } from 'zustand';
 import { withoutControlChars } from '@shared/controlText';
 import { edited, joined, typedMessage, type Message, type Stretch } from '@shared/message';
-import { request, toast, track } from '@renderer/platform';
+import { ipc, request, toast, track } from '@renderer/platform';
 import { mentionOf, withFiles, type AttachedFile } from './attachments';
 import { openOwnPage } from './ownPages';
 import { tell } from './tell';
@@ -148,16 +148,59 @@ const onceEach = (files: readonly AttachedFile[]): AttachedFile[] => [
   ...new Map(files.map((file) => [file.path, file])).values(),
 ];
 
+function attach(taskId: string, cwd: string, paths: readonly string[]): void {
+  if (!paths.length) return;
+  const added = paths.map((path) => ({ path, mention: mentionOf(path, cwd) }));
+  change(taskId, { files: onceEach([...now(taskId).files, ...added]) });
+  track('conversation_files_attached', { count: paths.length });
+}
+
 /** Has the person pick files to go with the task's draft, the dialog opening in its folder. */
 export async function attachFiles(taskId: string, cwd: string): Promise<void> {
   try {
-    const paths = await request('app:pickFiles', { folder: cwd });
-    if (!paths.length) return;
-    const picked = paths.map((path) => ({ path, mention: mentionOf(path, cwd) }));
-    change(taskId, { files: onceEach([...now(taskId).files, ...picked]) });
-    track('conversation_files_attached', { count: paths.length });
+    attach(taskId, cwd, await request('app:pickFiles', { folder: cwd }));
   } catch (err) {
     toast.failure('No file was attached', err);
+  }
+}
+
+/** The paths of `files`, but for what is no file on this computer: a picture dragged off a page. */
+const pathsOf = (files: Iterable<File>): string[] =>
+  [...files].map((file) => ipc().getPathForFile(file)).filter((path) => path !== '');
+
+/** Has dropped files go with the task's draft. */
+export function attachDropped(taskId: string, cwd: string, files: Iterable<File>): void {
+  const paths = pathsOf(files);
+  if (paths.length) attach(taskId, cwd, paths);
+  else {
+    toast.error('Nothing was attached', {
+      description: 'That is not a file on this computer. Copy the picture and paste it instead.',
+    });
+  }
+}
+
+/** Has what was pasted go with the task's draft where it is files or a picture; false for a paste of text, which is the box's. */
+export function attachPasted(taskId: string, cwd: string, pasted: DataTransfer): boolean {
+  if (pasted.getData('text/plain')) return false;
+  const paths = pathsOf(pasted.files);
+  if (paths.length) attach(taskId, cwd, paths);
+  else if ([...pasted.files].some(({ type }) => type.startsWith('image/'))) {
+    void attachPicture(taskId, cwd);
+  } else return false;
+  return true;
+}
+
+/** A pasted picture has no file, and Claude Code reads in only what has: main writes it to one. */
+async function attachPicture(taskId: string, cwd: string): Promise<void> {
+  try {
+    const path = await request('app:clipboardSaveImage');
+    if (path) attach(taskId, cwd, [path]);
+    else
+      toast.error('The picture was not attached', {
+        description: 'Save it, and attach it with +.',
+      });
+  } catch (err) {
+    toast.failure('The picture was not attached', err);
   }
 }
 

@@ -1,4 +1,4 @@
-import { useMemo, useRef, type KeyboardEvent } from 'react';
+import { useMemo, useRef, useState, type DragEvent, type KeyboardEvent } from 'react';
 import {
   toRows,
   type ConversationEntry,
@@ -12,6 +12,7 @@ import { cn } from '@renderer/lib';
 import { isActive } from '@shared/activity';
 import { dockIn, useDocks } from './dockStore';
 import { showEarlier, useConversation } from './store';
+import { attachDropped } from './draftStore';
 import { Dock } from './Dock';
 import { CONVERSATION_DOCK, focusDock } from './dockFocus';
 import { ConversationRows } from './ConversationRows';
@@ -83,6 +84,27 @@ export function ConversationPane({ taskId, cwd }: { taskId: string; cwd: string 
   const isAwake = useIsAwake(taskId);
   const isWriting = useLive((s) => liveOf(s, taskId).outline.length > 0);
 
+  /** Files are held over it. */
+  const [isDropping, setIsDropping] = useState(false);
+  const drop = {
+    onDragOver: (e: DragEvent) => {
+      // A sidebar row's drag passes over it.
+      if (!e.dataTransfer.types.includes('Files')) return;
+      e.preventDefault();
+      setIsDropping(true);
+    },
+    onDragLeave: ({ currentTarget, relatedTarget }: DragEvent) => {
+      if (!currentTarget.contains(relatedTarget as Node | null)) setIsDropping(false);
+    },
+    onDrop: (e: DragEvent) => {
+      if (!e.dataTransfer.types.includes('Files')) return;
+      e.preventDefault();
+      setIsDropping(false);
+      attachDropped(taskId, cwd, e.dataTransfer.files);
+      focusDock(dock.current);
+    },
+  };
+
   const dock = useRef<HTMLDivElement>(null);
   const pane = usePane({
     id: 'agent',
@@ -94,7 +116,12 @@ export function ConversationPane({ taskId, cwd }: { taskId: string; cwd: string 
   return (
     <div
       {...pane}
-      className={cn(pane.className, 'conversation-pane relative flex h-full flex-col')}
+      {...drop}
+      className={cn(
+        pane.className,
+        'conversation-pane relative flex h-full flex-col transition-shadow',
+        isDropping && 'ring-2 ring-btn/30 ring-inset',
+      )}
     >
       <FolderContext value={cwd}>
         <MessageScroller
