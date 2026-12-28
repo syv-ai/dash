@@ -47,7 +47,7 @@ import {
   type StoreModule,
   type Teardown,
 } from '@renderer/platform';
-import { focus, keyboardModule } from '@renderer/state/keyboard';
+import { focus, frameKeysModule, keyboardModule } from '@renderer/state/keyboard';
 import { accountsModule } from '@renderer/state/accounts';
 import { projectsModule } from '@renderer/state/projects';
 import { runtimeModule } from '@renderer/state/runtime';
@@ -64,6 +64,7 @@ export const BOOT_ORDER: readonly StoreModule[] = [
   accountsModule,
   projectsModule,
   keyboardModule,
+  frameKeysModule,
   runtimeModule,
   settingsSyncModule,
   ideModule,

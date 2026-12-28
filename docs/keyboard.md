@@ -32,6 +32,25 @@ command id, and only the ones they changed.
 - `app/__tests__/defaultChords.test.ts` checks every default on every
   platform.
 
+## Frames
+
+A key pressed in a frame (a live page in a conversation, a file's preview) goes to
+the frame's document alone, so the window's listener never hears of it. Main sees
+each press first (`before-input-event`, `src/main/utils/frameKeys.ts`) and hands the
+window the chords that are Dash's there; `state/keyboard/frameKeys.ts` says which, as
+the keyboard goes into the frame, and presses them again beside the frame, where the one
+listener decides as for any key. Dash has the keyboard while the chord is held, as Chromium
+tells nobody of its keys let go otherwise, and the page gets it back after, in the field that had it (`RUNNING_HEAD`, `previewDocument.ts`).
+
+- The page can't trigger one: only a person's real press comes this way, never an event a
+  script makes, and the page isn't told of a chord that was taken.
+- A frame counts as a text field, as nothing outside can tell what is focused in it: bare
+  Ctrl chords and AltGr's characters stay the page's, and so does Escape, which it may use.
+  F6 and the other chords lead out of it.
+- Main can't ask at the press whether a command is inert, so a chord whose command has nothing
+  to do is taken from the page all the same.
+- Holding the reveal key alone shows no shortcuts while the keyboard is in a frame.
+
 ## Lists
 
 Every list takes the same keys: the file trees, Changes, History, the PRs,

@@ -43,6 +43,7 @@ const STATIC_EVENTS = [
   'conversation:live',
   'app:focusTask',
   'app:openPr',
+  'app:frameKey',
   'app:orchestratorAccessRequest',
   'app:orchestratorAccessRequestEnded',
   'app:runCommand',

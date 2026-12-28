@@ -5,6 +5,7 @@ import type { ControlPort, MenuPort } from './ports';
 import { implement } from './implement';
 import { displayVersion } from '@main/services/appUpdate';
 import { availableIdes, openInEditor, openInIde } from '@main/services/editor';
+import { setFrameChords } from '@main/utils/frameKeys';
 import { savePastedPicture } from '@main/utils/pastedPicture';
 import { keychainAvailable, secretsWritable } from '@main/utils/keychain';
 
@@ -40,6 +41,7 @@ export function registerAppIpc({
     },
     'app:showItemInFolder': (_event, path) => shell.showItemInFolder(path),
     'app:setMenu': (_event, model) => menu.setAppMenu(model),
+    'app:setFrameChords': (event, chords) => setFrameChords(event.sender, chords),
     'app:closeWindow': (event) => BrowserWindow.fromWebContents(event.sender)?.close(),
 
     'app:showOpenDialog': () => pick({ properties: ['openDirectory'] }),
