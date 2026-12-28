@@ -16,7 +16,8 @@ import { Tooltip } from './tooltip';
  * end and follows what is added there until the person scrolls away, and what is
  * added above leaves the lines being read in place. Its children are
  * `MessageScrollerItem`s and nothing else, as the first of them is how it tells
- * that more came above; whatever else stands over them is `above`.
+ * that more came above; whatever else stands over them is `above`. It has no
+ * children until they are read; once they are it fades in, as one.
  */
 export function MessageScroller({
   label,
@@ -40,7 +41,7 @@ export function MessageScroller({
   return (
     <Primitive.Provider autoScroll defaultScrollPosition="end">
       <Primitive.Root className="relative min-h-0 flex-1">
-        <Viewport aria-label={label}>
+        <Viewport aria-label={label} isRead={!!children}>
           {above}
           <Primitive.Content aria-busy={isGrowing} className={className}>
             {children}
@@ -80,7 +81,10 @@ const JUST_NOW_MS = 100;
  * a row's button), and a row that comes in as the pane gets taller, for which the
  * browser moves the scroll up.
  */
-function Viewport(props: Pick<React.ComponentProps<'div'>, 'aria-label' | 'children'>) {
+function Viewport({
+  isRead,
+  ...props
+}: Pick<React.ComponentProps<'div'>, 'aria-label' | 'children'> & { isRead: boolean }) {
   const { scrollToEnd } = useMessageScroller();
   const isAtEnd = !useMessageScrollerScrollable().end;
   const isHeld = React.useRef(isAtEnd);
@@ -120,6 +124,9 @@ function Viewport(props: Pick<React.ComponentProps<'div'>, 'aria-label' | 'child
         // At its end the browser's own anchoring would hold a row in the middle as the pane gets
         // narrower, which looks like a person scrolling up; anywhere else it is wanted.
         isAtEnd && '[overflow-anchor:none]',
+        // Not from the mount: the fade would be over before the rows are there. In the frame they
+        // come in, the library has put it at its end before anything is painted.
+        isRead && 'animate-fade-in',
         focusRing,
         focusRingInset,
       )}

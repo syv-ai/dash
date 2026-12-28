@@ -53,6 +53,18 @@ const shown = ({ until }, wanted) =>
     return { atEnd: pane.scrollHeight - pane.scrollTop - pane.clientHeight < 2 };
   }, wanted);
 
+/** Take note, until the page ends, of each fade of the conversation as it starts: with how many rows, and whether at its end. */
+const watchFades = () => {
+  window.__fades = [];
+  document.addEventListener('animationstart', ({ target, animationName }) => {
+    if (animationName !== 'fadeIn' || target.ariaLabel !== 'Conversation') return;
+    window.__fades.push({
+      rows: target.querySelectorAll('[data-message-id]').length,
+      atEnd: target.scrollHeight - target.scrollTop - target.clientHeight < 2,
+    });
+  });
+};
+
 /** Write a message in the box and press Enter there, as a person does; not sent, it stays there. */
 async function say({ within, send }, text, { isSent = true } = {}) {
   const ready = await within(ATTACH_MS, () => {
@@ -535,6 +547,7 @@ export async function conversationChecks(ctx, plan) {
   writeFileSync(flag, '');
   try {
     await select(ctx, `t:${task.id}`);
+    await inPage(watchFades);
     await show(true);
     const last = `Message ${MESSAGES - 1}.`;
     const opened = await shown(ctx, last);
@@ -572,6 +585,11 @@ export async function conversationChecks(ctx, plan) {
     check(
       kept?.grew && Math.abs(kept.moved) < 2,
       `an earlier stretch leaves the lines being read in place (${JSON.stringify(kept)})`,
+    );
+    const fades = await inPage(() => window.__fades);
+    check(
+      fades.length === 1 && fades[0].rows > 0 && fades[0].atEnd,
+      `it fades in once, with its rows there and at its end (${JSON.stringify(fades)})`,
     );
     await dockChecks(ctx);
     const record = (uuid, text, parentUuid = 'result') =>
