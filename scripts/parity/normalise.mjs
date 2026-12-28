@@ -16,6 +16,11 @@ const RULES = [
   [/127\.0\.0\.1:\d+/g, '127.0.0.1:1'],
   [/\/plans\/[\w-]+\.md/g, '/plans/a-plan.md'],
   [/\b\d+s\b/g, '0s'],
+  // A session's row in /resume: "1. title — 4 seconds ago · bg · main · 173.1KB".
+  [
+    /^(?<title>\d+\. .* — )\d+ seconds? ago(?<where> · .* · )\d+(?:\.\d+)?KB(?=$| · )/g,
+    '$<title>0 seconds ago$<where>0KB',
+  ],
   [/\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/g, 'a-session-id'],
 ];
 

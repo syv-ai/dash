@@ -10,7 +10,7 @@ Resume session
 type to search
 project
 
-1. parity session — 3 seconds ago · bg · main · 173.1KB
+1. parity session — 0 seconds ago · bg · main · 0KB
 Select with numbers [1-1]. Then Enter to submit or Escape to cancel:
 ctrl+a to show all projects · ctrl+b to only show current branch · esc to close
  parity session
