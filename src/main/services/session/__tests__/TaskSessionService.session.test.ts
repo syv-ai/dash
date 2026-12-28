@@ -400,6 +400,14 @@ describe('stopping or restarting the session under an open pane', () => {
     expect(ptys.has('t1')).toBe(false);
   });
 
+  it('a restart is told of before its job goes, so that who waits for the session starts it again', async () => {
+    const jobs: unknown[] = [];
+    service.onRestarting((taskId) => jobs.push([taskId, tasks.get(taskId)?.jobId]));
+    await service.restart('t1');
+    expect(jobs).toEqual([['t1', 'job-1']]);
+    expect(tasks.get('t1')?.jobId).toBeNull();
+  });
+
   it('stopTaskSession (archive, sleep) shows the pane Detached, not re-attaching', async () => {
     const owner = fakeOwner();
     await service.attach({ id: 't1', cols: 80, rows: 24, sender: owner as never });

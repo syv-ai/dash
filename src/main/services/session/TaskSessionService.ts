@@ -460,6 +460,8 @@ export class TaskSessionService {
    */
   private quitting = false;
 
+  private readonly restartListeners: ((taskId: string) => void)[] = [];
+
   constructor(private readonly ptys: PtyRegistry) {
     // Activity and context usage are keyed by task and describe the session,
     // which outlives its attach client, so they go only with a shell or a service.
@@ -469,6 +471,11 @@ export class TaskSessionService {
         contextUsageService.unregister(id);
       }
     });
+  }
+
+  /** Calls `listener` with a task as its session begins to be restarted: its job is about to go. */
+  onRestarting(listener: (taskId: string) => void): void {
+    this.restartListeners.push(listener);
   }
 
   /** Called once from main.ts, before any task session starts. */
@@ -1640,6 +1647,7 @@ export class TaskSessionService {
     dropTaskInbox(taskId);
     activityMonitor.clearPermissionMode(taskId);
     contextUsageService.forgetJob(taskId);
+    for (const listener of this.restartListeners) listener(taskId);
     await this.ptys.remove(taskId, { notify: opts.reattach ? 'reattach' : 'exit' });
     const task = databaseService.getTask(taskId);
     if (!task) return;

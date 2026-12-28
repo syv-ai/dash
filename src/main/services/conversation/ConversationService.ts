@@ -61,6 +61,13 @@ function versionOf(taskId: string): SessionVersion {
   return { version, checked, isUntested: isNewerVersion(version, checked) };
 }
 
+/** Whether the task is gone, archived or asleep: attaching would wake its session. */
+function isPutAway(taskId: string): boolean {
+  const task = databaseService.getTask(taskId);
+  const row = listedRow(task);
+  return !task || databaseService.isTaskShelved(task) || (!!row && !isJobRunning(row));
+}
+
 /** What the person did, as telemetry names it. */
 type Input = 'send' | 'takeBack' | 'interrupt' | 'cycleMode' | PanelAction['do'];
 
@@ -76,6 +83,12 @@ class ConversationService {
       if (reattach) dock.reopen();
       else dock.lost();
     });
+    // One that waits to change over has no client whose removal would tell, and nothing else
+    // starts its session again. Its attach waits behind the restart.
+    taskSessionService.onRestarting((taskId) => {
+      const dock = this.docks.get(taskId);
+      if (dock?.state.kind === 'switching' && !isPutAway(taskId)) dock.reopen();
+    });
     // A session that ran as the terminal shows it changes over between turns.
     supervisorService.on('sessions', () => {
       for (const [taskId, dock] of this.docks) {
@@ -84,12 +97,9 @@ class ConversationService {
     });
   }
 
-  /** Not one put to sleep or archived meanwhile: attaching would wake it. */
   private trySwitch(taskId: string, dock: SessionDock): void {
-    const task = databaseService.getTask(taskId);
-    const row = listedRow(task);
-    if (!task || databaseService.isTaskShelved(task) || (row && !isJobRunning(row))) dock.lost();
-    else if (row) void dock.open();
+    if (isPutAway(taskId)) dock.lost();
+    else if (listedRow(databaseService.getTask(taskId))) void dock.open();
   }
 
   /** Attach to the task's session and hear its dock, from what it is now; returns its end. */

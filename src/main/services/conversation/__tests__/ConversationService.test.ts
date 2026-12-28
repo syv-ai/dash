@@ -13,6 +13,7 @@ interface Removed {
 const h = vi.hoisted(() => ({
   onRemoved: (_removed: Removed) => {},
   onSessions: () => {},
+  onRestarting: (_taskId: string) => {},
   rows: [] as { home: string; id: string; name: string; pid?: number; state?: string }[],
   shelved: false,
   attachBridge: vi.fn(async () => true),
@@ -35,7 +36,11 @@ vi.mock('@main/services/session', () => ({
     getSessions: () => h.rows,
     on: (_event: string, heard: () => void) => (h.onSessions = heard),
   },
-  taskSessionService: { attachBridge: h.attachBridge, closeBridge: async () => {} },
+  taskSessionService: {
+    attachBridge: h.attachBridge,
+    closeBridge: async () => {},
+    onRestarting: (heard: (taskId: string) => void) => (h.onRestarting = heard),
+  },
 }));
 vi.mock('@main/db', () => ({
   databaseService: {
@@ -104,6 +109,30 @@ describe('a session that waits to change over', () => {
     await settled();
     expect(h.attachBridge).toHaveBeenCalledTimes(1);
     expect(dock.kind).toBe('switching');
+  });
+
+  it('is attached to what comes of a restart, though its old job is listed stopped meanwhile', async () => {
+    let restarted!: (attached: boolean) => void;
+    h.attachBridge.mockReturnValue(new Promise((resolve) => (restarted = resolve)));
+    h.onRestarting('t1');
+    await settled();
+    h.rows = [{ ...RUNNING, state: 'stopped' }];
+    h.onSessions();
+    expect(dock.kind).toBe('starting');
+    restarted(true);
+    await settled();
+    expect(h.attachBridge).toHaveBeenCalledTimes(1);
+    expect(dock.kind).toBe('starting');
+  });
+
+  it.each([
+    ['asleep', () => (h.rows = [{ ...RUNNING, state: 'stopped' }])],
+    ['archived', () => (h.shelved = true)],
+  ])('is not woken by a restart while %s', async (_, change) => {
+    change();
+    h.onRestarting('t1');
+    await settled();
+    expect(h.attachBridge).not.toHaveBeenCalled();
   });
 
   it('waits on while its job is being replaced', async () => {
