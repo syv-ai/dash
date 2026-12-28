@@ -16,7 +16,7 @@ Outside `services/`:
 - `main.ts`: the composition root. It sets the ports a lower package calls upward through. `entry.ts`, `boot.ts`, `window.ts` and `preload.ts` sit beside it.
 - `utils/`: helpers that know no service. It has no index: import each file by its path.
 - `db/`: the SQLite database.
-- `claudeContract/`: the schemas for what Dash reads from Claude Code. `screenReader/` in it is the conversation view's: how Claude Code draws a session in screen-reader mode (`grammar.ts` the shapes, `readers/` the words, `keys.ts` what it takes), and what Dash's mod posts. Its `README.md` says what to do when Claude Code changed. The view itself tests none of those words: a reader puts what they mean on the `Panel`, where the recorded screens hold it.
+- `claudeContract/`: the schemas for what Dash reads from Claude Code. `screenReader/` in it is the conversation view's: how Claude Code draws a session in screen-reader mode (`grammar.ts` the shapes, `readers/` the words, `keys.ts` what it takes), and what Dash's mod posts. Its `README.md` says what to do when Claude Code changed. The view itself tests none of those words: a reader puts what they mean on the `Panel`, where the recorded screens hold it. `transcript/` is how Claude Code writes a session's transcript file, as the conversation view reads it: the shapes of a line, its blocks and the tools' data, and the words and tags in a message's text. What Dash draws of them is `services/conversation`'s.
 - `lsp/`: the language servers.
 - `wizard/`: the setup wizards.
 - `control/`: the control API (`dashctl`).

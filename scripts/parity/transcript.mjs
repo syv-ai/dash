@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { sleep } from '../instance/process.mjs';
 
 const QUEUED = 'queued_command';
-/** What `transcriptEntry.ts` reads of a line. The rest is mostly this machine's. */
+/** What Dash reads of a line (`claudeContract/transcript`). The rest is mostly this machine's. */
 const READ = [
   ...['type', 'subtype', 'uuid', 'parentUuid', 'logicalParentUuid', 'timestamp'],
   ...['isMeta', 'isSidechain', 'isCompactSummary', 'origin', 'requestSessionId', 'content'],
