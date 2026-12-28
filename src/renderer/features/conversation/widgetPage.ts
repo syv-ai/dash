@@ -50,7 +50,8 @@ html { background: var(--ground); }
   margin: 0; display: flow-root; color: var(--ink); overflow-wrap: break-word;
   font: 14px/1.5 'SF Pro Text', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
 }
-:where(button, input, select, textarea) { font: inherit; accent-color: var(--accent); }
+:where(*) { box-sizing: border-box; }
+:where(button, input, select, textarea) { margin: 0; font: inherit; accent-color: var(--accent); }
 :where(button, select, textarea, input:not([type=range], [type=checkbox], [type=radio], [type=color])) {
   color: inherit; background: var(--raised); border: 1px solid var(--line); border-radius: 6px; padding: 4px 10px;
 }

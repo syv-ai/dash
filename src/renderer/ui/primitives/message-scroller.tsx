@@ -100,6 +100,18 @@ function Viewport(props: Pick<React.ComponentProps<'div'>, 'aria-label' | 'child
     if (!isDown) wentAt.current = performance.now();
     else if (isAtEnd) scrollToEnd();
   };
+  const was = React.useRef({ top: 0, content: 0, room: 0 });
+  /**
+   * Over a frame (a widget) the wheel is the frame's own, and only what it leaves scrolls this, with
+   * no event to tell. Going up while nothing changed size is that, so it is told as a wheel is.
+   */
+  const noteScroll = (el: HTMLElement) => {
+    const { top, content, room } = was.current;
+    was.current = { top: el.scrollTop, content: el.scrollHeight, room: el.clientHeight };
+    const isResized = content !== el.scrollHeight || room !== el.clientHeight;
+    if (isResized || el.scrollTop >= top || isPersons()) return;
+    el.dispatchEvent(new WheelEvent('wheel', { bubbles: true, deltaY: -1 }));
+  };
   return (
     <Primitive.Viewport
       ref={ref}
@@ -111,6 +123,7 @@ function Viewport(props: Pick<React.ComponentProps<'div'>, 'aria-label' | 'child
         focusRing,
         focusRingInset,
       )}
+      onScroll={(e) => noteScroll(e.currentTarget)}
       onWheel={(e) => goes(e.deltaY >= 0)}
       onKeyDown={(e) => goes(DOWN.has(e.key))}
       // A hand on the scrollbar, or selecting past the edge.
