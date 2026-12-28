@@ -11,7 +11,7 @@ import {
 } from '@renderer/ui/primitives';
 import { StatusDot } from '@renderer/ui/components';
 import { Composer } from './Composer';
-import { reopen, switchNow, useDocks } from './dockStore';
+import { dockIn, reopen, switchNow, useDocks } from './dockStore';
 import { isThinking, liveOf, useLive } from './liveStore';
 import { FolderContext } from './FileLink';
 import { Help } from './Help';
@@ -24,7 +24,7 @@ import { SideChat } from './SideChat';
  * box, or what Claude Code asks in its place, or the box's own shortcuts. One gives way to the other in a fade.
  */
 export function Dock({ taskId, cwd }: { taskId: string; cwd: string }) {
-  const dock = useDocks((s) => s.docks[taskId]);
+  const dock = useDocks((s) => dockIn(s, taskId).dock);
   const hasHelp = useHelp((s) => s.shownIn.has(taskId)) && dock?.kind === 'compose';
   const kind = hasHelp ? 'help' : (dock?.kind ?? 'starting');
   return (

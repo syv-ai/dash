@@ -11,12 +11,10 @@ const actOn = vi.hoisted(() =>
   vi.fn((_taskId: string, _rev: number, _action: unknown) => Promise.resolve(true)),
 );
 const openCopied = vi.hoisted(() => vi.fn(() => Promise.resolve(true)));
-const dockState = vi.hoisted(() => ({ drafts: {}, openedSettings: {} as Record<string, string> }));
-vi.mock('../dockStore', () => ({
+vi.mock('../dockStore', async (actual) => ({
+  ...(await actual<typeof import('../dockStore')>()),
   actOn,
   openCopied,
-  useDocks: (select: (state: unknown) => unknown) => select(dockState),
-  noteSetting: (taskId: string, label: string) => void (dockState.openedSettings[taskId] = label),
 }));
 
 const { PanelView } = await import('../PanelView');

@@ -10,7 +10,7 @@ import { usePane } from '@renderer/state/keyboard';
 import { useRuntime } from '@renderer/state/runtime';
 import { cn } from '@renderer/lib';
 import { isActive } from '@shared/activity';
-import { useDocks } from './dockStore';
+import { dockIn, useDocks } from './dockStore';
 import { showEarlier, useConversation } from './store';
 import { Dock } from './Dock';
 import { focusDock } from './dockFocus';
@@ -39,7 +39,7 @@ function dayStarts(rows: readonly ConversationRow[]): Map<string, string> {
 /** Whether Claude is in a turn: its dock knows of an interrupt at once; elsewhere, what the session last said. */
 function useIsLive(taskId: string): boolean {
   const busy = useDocks((s) => {
-    const dock = s.docks[taskId];
+    const { dock } = dockIn(s, taskId);
     return dock?.kind === 'compose' ? dock.busy : null;
   });
   const active = useRuntime((s) => {
@@ -51,7 +51,7 @@ function useIsLive(taskId: string): boolean {
 
 /** Whether the task has a session: asleep or gone, it took its background tasks with it, and no line may say so. */
 function useIsAwake(taskId: string): boolean {
-  const dock = useDocks((s) => s.docks[taskId]?.kind);
+  const dock = useDocks((s) => dockIn(s, taskId).dock?.kind);
   const state = useRuntime((s) => s.taskActivity[taskId]?.state);
   if (dock === undefined || dock === 'starting') return state !== undefined && state !== 'stopped';
   return dock !== 'detached';

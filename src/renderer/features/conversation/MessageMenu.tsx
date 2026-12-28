@@ -8,7 +8,7 @@ import {
   ContextMenuItems,
   ContextMenuTrigger,
 } from '@renderer/ui/primitives';
-import { quoteInDraft } from './dockStore';
+import { quoteInDraft } from './draftStore';
 
 const selectedText = (): string => window.getSelection()?.toString().trim() ?? '';
 

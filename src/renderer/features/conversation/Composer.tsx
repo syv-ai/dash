@@ -16,15 +16,15 @@ import { caretRow } from '@renderer/ui/hooks';
 import { AttachedFiles } from './AttachedFiles';
 import {
   attachFiles,
-  cycleMode,
   detachFile,
-  interrupt,
+  draftIn,
   recall,
   sendDraft,
   setDraft,
   takeBack,
-  useDocks,
-} from './dockStore';
+  useDrafts,
+} from './draftStore';
+import { cycleMode, interrupt } from './dockStore';
 import { focusRunning, TAKES_KEYS } from './dockFocus';
 import { useCompletion } from './useCompletion';
 import { useNamed } from './useNamed';
@@ -64,10 +64,8 @@ const isPlain = (e: React.KeyboardEvent<HTMLTextAreaElement>) =>
 
 /** The message box. Enter sends, Shift+Enter starts a line, Escape stops the turn, ↑ and ↓ at its edges go through what was sent before, and ↓ from an empty one to what runs under it; an open `/` or `@` list has them first. */
 export function Composer({ taskId, cwd, busy, queued, mode }: ComposerProps) {
-  const draft = useDocks((s) => s.drafts[taskId] ?? '');
-
-  const files = useDocks((s) => s.attached[taskId]);
-  const recalled = useDocks((s) => s.recalls[taskId]);
+  const { message, files, recall: recalled } = useDrafts((s) => draftIn(s, taskId));
+  const draft = message.text;
   /** As it was sent: once changed it is a message like any other. */
   const isRecalled = !!recalled && recalled.messages[recalled.at]?.text === draft;
 
@@ -122,7 +120,7 @@ export function Composer({ taskId, cwd, busy, queued, mode }: ComposerProps) {
   return (
     <div className="mb-4">
       <InputGroup>
-        {!!files?.length && (
+        {files.length > 0 && (
           <AttachedFiles
             files={files}
             onRemove={(path) => {
@@ -183,7 +181,7 @@ export function Composer({ taskId, cwd, busy, queued, mode }: ComposerProps) {
               <Square size={14} strokeWidth={1.8} />
             </IconButton>
           )}
-          <InputGroupSend title="Send" disabled={!draft.trim() && !files?.length} onClick={send}>
+          <InputGroupSend title="Send" disabled={!draft.trim() && !files.length} onClick={send}>
             <ArrowUp size={14} strokeWidth={1.8} />
           </InputGroupSend>
         </InputGroupAddon>

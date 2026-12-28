@@ -4,7 +4,7 @@ import { openLink, track, useResource } from '@renderer/platform';
 import { Dialog, DialogBody, DialogFooter, DialogHeader } from '@renderer/ui/blocks';
 import { Button, Textarea, useModalClose } from '@renderer/ui/primitives';
 import { dashVersion } from '@renderer/features/appUpdate';
-import { useDocks } from './dockStore';
+import { dockIn, useDocks } from './dockStore';
 import { issueUrl, screenReport } from './screenReport';
 
 /** Offers to tell the Dash team of a panel Dash can't read, the only way its text gets to them. */
@@ -27,7 +27,7 @@ export function ReportScreen({ taskId, panel }: { taskId: string; panel: Panel }
 
 function Report({ taskId, lines }: { taskId: string; lines: readonly string[] }) {
   const close = useModalClose();
-  const claude = useDocks((s) => s.versions[taskId]);
+  const claude = useDocks((s) => dockIn(s, taskId).version);
   const dash = useResource(dashVersion, 'app').data ?? '';
   const [edited, setEdited] = useState<string | null>(null);
   const text = edited ?? screenReport(lines, claude, dash);

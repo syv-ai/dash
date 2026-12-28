@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { SearchField } from '@renderer/ui/blocks';
 import { OptionButton } from '@renderer/ui/components';
 import { SwitchRow } from '@renderer/ui/primitives';
-import { noteSetting, useDocks } from './dockStore';
+import { dockIn, noteSetting, useDocks } from './dockStore';
 import { CHOSEN, focusDock, TAKES_KEYS } from './dockFocus';
 import { KeyArea } from './KeyArea';
 import { OptionText } from './OptionText';
@@ -14,7 +14,7 @@ const holds = ({ label, description, value }: OptionItem, words: string) =>
 
 /** Claude Code's settings: a switch for what is on or off, and what the others are set to. */
 export function SettingOptions({ taskId, panel, disabled, act, send, outcome }: PanelProps) {
-  const opened = useDocks((s) => s.openedSettings[taskId]);
+  const opened = useDocks((s) => dockIn(s, taskId).openedSetting);
   const [filter, setFilter] = useState('');
   /** Switches pressed that Claude Code hasn't said yet, by their names. */
   const [flipped, setFlipped] = useState<ReadonlySet<string>>(new Set());

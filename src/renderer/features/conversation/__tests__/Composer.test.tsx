@@ -10,7 +10,7 @@ vi.mock('@renderer/platform', async (actual) => ({
 }));
 
 const { Composer } = await import('../Composer');
-const { draftOf, setDraft, useDocks } = await import('../dockStore');
+const { draftOf, setDraft, useDrafts } = await import('../draftStore');
 
 const composer = (queued = false) => (
   <Composer taskId="t" cwd="/w" busy={queued} queued={queued} mode={null} />
@@ -48,8 +48,7 @@ beforeEach(() => {
       }
       return undefined;
     });
-  useDocks.setState({ recalls: {}, attached: {} });
-  setDraft('t', '');
+  useDrafts.setState({}, true);
   view = render(composer());
 });
 

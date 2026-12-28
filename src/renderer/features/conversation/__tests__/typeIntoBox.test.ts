@@ -15,7 +15,7 @@ vi.mock('@renderer/state/keyboard', () => ({ focus: { land: h.land } }));
 vi.mock('@renderer/platform', () => ({ request: vi.fn(), confirm: vi.fn(), toast: {} }));
 
 const { typeIntoBox } = await import('../typeIntoBox');
-const { draftOf, setDraft } = await import('../dockStore');
+const { draftOf, setDraft } = await import('../draftStore');
 
 beforeEach(() => {
   vi.clearAllMocks();

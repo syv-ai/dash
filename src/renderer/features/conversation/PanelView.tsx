@@ -5,7 +5,8 @@ import { hintedChords, isKeyed, type AskedQuestions, type Panel } from '@shared/
 import { CheckboxField } from '@renderer/ui/components';
 import { useKeptFocus, useOpenedFocus, useSettledKeys } from '@renderer/ui/hooks';
 import { Button, Fade, Textarea } from '@renderer/ui/primitives';
-import { actOn, useDocks } from './dockStore';
+import { actOn } from './dockStore';
+import { draftIn, useDrafts } from './draftStore';
 import { HintButtons } from './HintButtons';
 import { focusDock, focusTab, TAKES_KEYS } from './dockFocus';
 import { KeyArea } from './KeyArea';
@@ -45,7 +46,7 @@ export function PanelView({
 }) {
   const [acting, setActing] = useState(false);
   const settled = useSettledKeys();
-  const hasDraft = useDocks((s) => !!s.drafts[taskId]?.trim());
+  const hasDraft = useDrafts((s) => !!draftIn(s, taskId).message.text.trim());
   const section = useRef<HTMLElement>(null);
   const send = (action: PanelAction) => actOn(taskId, rev, action);
   const run = (work: () => Promise<boolean>) => {

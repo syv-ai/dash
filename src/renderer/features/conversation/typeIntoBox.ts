@@ -1,7 +1,7 @@
 import { withoutControlChars } from '@shared/controlText';
 import { useProjects } from '@renderer/state/projects';
 import { focus } from '@renderer/state/keyboard';
-import { draftOf, setDraft } from './dockStore';
+import { draftOf, setDraft } from './draftStore';
 import { showsConversation } from './showsConversation';
 
 /**

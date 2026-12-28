@@ -22,7 +22,7 @@ vi.mock('@renderer/platform', async (original) => ({
 }));
 
 const { ConversationRowView } = await import('../ConversationRowView');
-const { draftOf, useDocks } = await import('../dockStore');
+const { draftOf, useDrafts } = await import('../draftStore');
 const { useRuntime } = await import('@renderer/state/runtime');
 const { useUi } = await import('@renderer/state/ui');
 
@@ -48,7 +48,7 @@ const bash = (command: string): ConversationRow => ({
 
 beforeEach(() => {
   vi.clearAllMocks();
-  useDocks.setState({ drafts: {} });
+  useDrafts.setState({}, true);
 });
 
 describe('a message', () => {

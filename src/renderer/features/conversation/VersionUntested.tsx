@@ -1,9 +1,9 @@
 import { InfoTip } from '@renderer/ui/components';
-import { useDocks } from './dockStore';
+import { dockIn, useDocks } from './dockStore';
 
 /** Said of a Claude Code newer than the one Dash was checked with; nothing for any other. */
 export function VersionUntested({ taskId }: { taskId: string }) {
-  const claude = useDocks((s) => s.versions[taskId]);
+  const claude = useDocks((s) => dockIn(s, taskId).version);
   if (!claude?.isUntested) return null;
   return (
     <span className="type-caption flex min-w-0 items-center gap-1">
