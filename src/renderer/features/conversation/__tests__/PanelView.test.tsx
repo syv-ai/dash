@@ -565,11 +565,18 @@ describe('a panel worked with keys', () => {
     ]);
   });
 
-  it('changes the row that is pressed, from the one Claude Code is on', async () => {
+  /** An item, and the key pressed on it. */
+  const use = (kind: string, label: string, chord: string) => ({
+    do: 'use',
+    item: { kind, label, nth: 0 },
+    chord,
+  });
+
+  it('changes the row that is pressed, wherever Claude Code is by then', async () => {
     await open(rows);
     expect(button(/alpha/).getAttribute('aria-current')).toBe('true');
     await press(/gamma/);
-    expect(sent()).toEqual([{ do: 'press', chord: '↓ ↓ space' }]);
+    expect(sent()).toEqual([use('row', 'gamma, user', 'space')]);
     expect(document.activeElement).toBe(field());
   });
 
@@ -579,7 +586,7 @@ describe('a panel worked with keys', () => {
       hints: [...rows.hints, { chord: 'enter', action: 'select', does: 'open' }],
     });
     await press(/beta/);
-    expect(sent()).toEqual([{ do: 'press', chord: '↓ enter' }]);
+    expect(sent()).toEqual([use('row', 'beta, user', 'enter')]);
   });
 
   it('has buttons only for what nothing else on it does', async () => {
@@ -623,9 +630,11 @@ describe('a panel worked with keys', () => {
     );
     await settle();
     await press(/one/);
-    expect(sent()).toEqual(
-      ['↓ →', '↓ ↓ space', '↑ space'].map((chord) => ({ do: 'press', chord })),
-    );
+    expect(sent()).toEqual([
+      use('field', 'Target', '→'),
+      use('field', 'Dry run', 'space'),
+      use('fieldOption', 'one', 'space'),
+    ]);
   });
 
   it('answers a form by its buttons, wherever its keyboard is', async () => {
@@ -648,8 +657,11 @@ describe('a panel worked with keys', () => {
       items: [name, { kind: 'choice', options: buttons }],
       hints: [],
     });
+    actOn.mockReturnValueOnce(new Promise(() => {}));
     await press(/Decline/);
-    expect(sent()).toEqual([{ do: 'press', chord: '↓ → enter' }]);
+    // Until that is taken, another press is none.
+    await press(/Accept/);
+    expect(sent()).toEqual([use('choice', 'Decline', 'enter')]);
   });
 });
 

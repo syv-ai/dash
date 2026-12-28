@@ -34,18 +34,22 @@ export function KeyedPanel({
   taskId,
   panel,
   disabled,
+  isAnswering,
   act,
 }: {
   taskId: string;
   panel: Panel;
   disabled: boolean;
+  /** An answer by a form's button is on its way. */
+  isAnswering: boolean;
   act: (action: PanelAction) => void;
 }) {
   const field = useRef<HTMLInputElement>(null);
-  const press = (chord: string) => {
-    act({ do: 'press', chord });
+  const actHere = (action: PanelAction) => {
+    act(action);
     field.current?.focus();
   };
+  const press = (chord: string) => actHere({ do: 'press', chord });
   const hints = hintedChords(panel).filter(isNamed);
   const applies = panel.hints.find(({ chord }) => chord === 'enter');
   return (
@@ -54,7 +58,13 @@ export function KeyedPanel({
         {panel.fidelity === 'plain' ? (
           <Verbatim panel={panel} />
         ) : (
-          <KeyedItems taskId={taskId} panel={panel} disabled={disabled} press={press} />
+          <KeyedItems
+            taskId={taskId}
+            panel={panel}
+            disabled={disabled}
+            isAnswering={isAnswering}
+            act={actHere}
+          />
         )}
       </KeyField>
       {panel.fidelity === 'plain' && panel.announced.length > 0 && (

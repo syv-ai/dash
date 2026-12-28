@@ -11,6 +11,8 @@ import {
   pressOnOption,
   searchList,
   showTab,
+  slideTo,
+  pressOnItem,
   type SessionTerminal,
 } from './sessionInput';
 
@@ -22,7 +24,9 @@ export const isAnswer = (action: PanelAction): boolean =>
   action.do === 'pick' ||
   action.do === 'open' ||
   action.do === 'enter' ||
-  (action.do === 'press' && action.chord === ENTER_CHORD);
+  // As its last key: what comes before may only be the way there.
+  ((action.do === 'press' || action.do === 'use') &&
+    action.chord.split(' ').at(-1) === ENTER_CHORD);
 
 /** Text for a panel's own line, which takes no line break. */
 const onOneLine = (text: string) =>
@@ -87,6 +91,13 @@ export function perform(
       if (!takesChord(panel, action.chord)) throw new InputRefused('STALE');
       return pressOnOption(terminal, panel, action.option, keys);
     }
+    case 'use': {
+      const keys = chordBytes(action.chord);
+      if (!keys) throw new InputRefused('NOT_TAKEN');
+      return pressOnItem(terminal, panel, action.item, keys);
+    }
+    case 'slide':
+      return slideTo(terminal, panel, action.to);
     case 'type':
       return pressKeys(terminal, panel, [onOneLine(action.text)]);
   }

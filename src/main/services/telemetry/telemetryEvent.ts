@@ -175,6 +175,8 @@ const EVENTS = {
       'search',
       'press',
       'type',
+      'use',
+      'slide',
     ]),
   }),
   conversation_prompt_answered: z.strictObject({ how: z.enum(['pick', 'enter', 'cancel']) }),

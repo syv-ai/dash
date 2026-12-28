@@ -14,9 +14,34 @@ const sameLines = (a: Panel, b: Panel): boolean =>
   a.raw.every((line, i) => line === b.raw[i] || i === a.cursor || i === b.cursor);
 
 /**
+ * What neither the keyboard nor an answer changes in a prompt worked with keys:
+ * the forms of one server are titled alike. A field that was filled in may have
+ * something said under it.
+ */
+function fixedIn({ items }: Panel) {
+  const field = items.findIndex(({ kind }) => kind === 'field');
+  return items.flatMap((item, i): string[] => {
+    switch (item.kind) {
+      case 'text':
+        return field < 0 || i < field ? [item.text] : [];
+      case 'quote':
+        return [item.text];
+      case 'diff':
+        return item.lines;
+      case 'field':
+        return [item.label];
+      case 'choice':
+        return item.options.map(({ label }) => label);
+      default:
+        return [];
+    }
+  });
+}
+
+/**
  * Whether `now` is still the panel `panel` was, whatever was typed on it since:
  * a key meant for one prompt must not land on the next, which often has the same
- * title. A list's rows change with each key, so its title names it.
+ * title. A command's list changes with each key, so its title names it.
  */
 export function isSamePrompt(panel: Panel, now: Panel): boolean {
   if (now.title !== panel.title || now.from !== panel.from) return false;
@@ -25,7 +50,9 @@ export function isSamePrompt(panel: Panel, now: Panel): boolean {
   if (panel.fidelity === 'plain' || now.fidelity === 'plain') {
     return panel.fidelity === now.fidelity && sameLines(panel, now);
   }
-  if (isKeyed(panel)) return true;
+  if (isKeyed(panel)) {
+    return !panel.isPrompt || JSON.stringify(fixedIn(now)) === JSON.stringify(fixedIn(panel));
+  }
   return !isKeyed(now) && JSON.stringify(now.items) === JSON.stringify(panel.items);
 }
 

@@ -34,6 +34,16 @@ const panelActionSchema = z.discriminatedUnion('do', [
     chord: z.string().min(1),
     option: z.string().optional(),
   }),
+  z.object({
+    do: z.literal('use'),
+    item: z.object({
+      kind: z.enum(['row', 'field', 'fieldOption', 'choice']),
+      label: z.string(),
+      nth: at,
+    }),
+    chord: z.string().min(1),
+  }),
+  z.object({ do: z.literal('slide'), to: z.number().int().positive() }),
   z.object({ do: z.literal('type'), text: z.string().min(1) }),
 ]) satisfies z.ZodType<PanelAction>;
 

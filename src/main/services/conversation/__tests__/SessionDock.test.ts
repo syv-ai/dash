@@ -1,8 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { typedMessage, type Message } from '@shared/message';
-import type { Dock } from '@shared/conversation/dock';
+import type { Dock, PanelAction } from '@shared/conversation/dock';
+import type { StopName } from '@shared/conversation/keyedStops';
 import type { Panel } from '@shared/conversation/panel';
 import { SessionDock, type DockSession } from '../SessionDock';
+import { FakeKeyed } from './helpers/fakeKeyed';
 import { FakeList } from './helpers/fakeList';
 import { FakeSession, NAME } from './helpers/fakeSession';
 
@@ -454,6 +456,81 @@ describe("a list's tabs", () => {
   it('are left alone where the rows are no things to count', async () => {
     await opens(['Sonnet', 'Opus']);
     expect(counts()).toEqual([undefined, undefined, undefined]);
+  });
+});
+
+describe('a panel worked with keys that is slow to draw them', () => {
+  let keyed: FakeKeyed;
+  const opens = async (kind: FakeKeyed['kind']) => {
+    keyed = new FakeKeyed(kind);
+    await dock.open();
+    keyed.onOutput = () => hooks.onOutput();
+    shown = keyed;
+    await draws();
+    return openPanel().rev;
+  };
+  const named = (label: string, kind: StopName['kind'], nth = 0) => ({ kind, label, nth });
+  /** Two actions, the second `ms` after the first. */
+  const both = async (rev: number, ms: number, ...actions: [PanelAction, PanelAction]) => {
+    const first = dock.act(rev, actions[0]);
+    await vi.advanceTimersByTimeAsync(ms);
+    return Promise.all([done(first), done(dock.act(rev, actions[1]))]);
+  };
+
+  it.each([20, 150, 250])('presses each row that was clicked, %i ms apart', async (ms) => {
+    const rev = await opens('list');
+    const space = (row: string) =>
+      ({ do: 'use', item: named(row, 'row'), chord: 'space' }) as const;
+    expect(await both(rev, ms, space('row 2'), space('row 4'))).toEqual(['done', 'done']);
+    expect(keyed.log).toEqual(['space on row 2', 'space on row 4']);
+    expect(await done(dock.act(rev, space('row 0')))).toBe('done');
+    expect(keyed.log.at(-1)).toBe('space on row 0');
+    expect(await done(dock.act(rev, space('row 11')))).toBe('STALE');
+  });
+
+  it('answers one form with a double click, not the next of the same title', async () => {
+    const rev = await opens('form');
+    const accept = { do: 'use', item: named('Accept', 'choice'), chord: 'enter' } as const;
+    expect(await both(rev, 180, accept, accept)).toEqual(['done', 'STALE']);
+    expect(keyed.log).toEqual(['Accept form 1']);
+    expect(openPanel().rev).not.toBe(rev);
+    const decline = { do: 'use', item: named('Decline', 'choice'), chord: 'enter' } as const;
+    expect(await done(dock.act(openPanel().rev, decline))).toBe('done');
+    expect(keyed.log.at(-1)).toBe('Decline form 2');
+  });
+
+  it('takes the next form for another, though nobody answered the first', async () => {
+    const rev = await opens('form');
+    await draws(() => (keyed.at = 2));
+    expect(openPanel().rev).toBe(rev);
+    keyed.form = 2;
+    expect(await done(dock.act(rev, { do: 'press', chord: '↓' }))).toBe('STALE');
+    expect(openPanel().rev).not.toBe(rev);
+  });
+
+  it('counts keys that end in Enter as an answer', async () => {
+    const rev = await opens('form');
+    await draws(() => (keyed.at = 2));
+    const press = { do: 'press', chord: '↓ enter' } as const;
+    expect(await both(rev, 180, press, press)).toEqual(['done', 'STALE']);
+    expect(keyed.log).toEqual(['Accept form 1']);
+  });
+
+  it('sets a slider to the value asked for last', async () => {
+    const rev = await opens('slider');
+    expect(await both(rev, 100, { do: 'slide', to: 6 }, { do: 'slide', to: 2 })).toEqual([
+      'done',
+      'done',
+    ]);
+    expect(keyed.slider).toBe(2);
+  });
+
+  it('presses nothing where the keyboard never gets to the item', async () => {
+    const rev = await opens('list');
+    vi.spyOn(keyed, 'write').mockImplementation(() => {});
+    const item = named('row 3', 'row');
+    expect(await done(dock.act(rev, { do: 'use', item, chord: 'space' }))).toBe('NOT_TAKEN');
+    expect(keyed.log).toEqual([]);
   });
 });
 

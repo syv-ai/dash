@@ -1,4 +1,5 @@
 import type { Stretch } from '../message';
+import type { StopName } from './keyedStops';
 import type { Panel } from './panel';
 
 /** What the foot of a conversation is: the message box, or what Claude Code asks. */
@@ -57,4 +58,8 @@ export type PanelAction =
   | { do: 'search'; text: string }
   /** A key the panel takes; `option` is the key of the option it is for, where it may be for one. */
   | { do: 'press'; chord: string; option?: string }
+  /** Go to an item of a panel worked with keys, wherever its keyboard is by then, and press a key there. */
+  | { do: 'use'; item: StopName; chord: string }
+  /** Move the slider to its `to`th value. */
+  | { do: 'slide'; to: number }
   | { do: 'type'; text: string };

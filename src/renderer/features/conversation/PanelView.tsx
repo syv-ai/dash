@@ -139,13 +139,17 @@ function PanelBody({
     case 'reading':
       return <Reading {...props} />;
     case 'keyed':
-      // Its keys go one after another: none waits for the last to be drawn.
+      // Its keys go one after another: none waits for the last to be drawn. Only a form's button ends it.
       return (
         <KeyedPanel
           taskId={taskId}
           panel={panel}
           disabled={!settled}
-          act={(action) => void send(action)}
+          isAnswering={props.disabled}
+          act={(action) => {
+            if (action.do === 'use' && action.item.kind === 'choice') props.act(action);
+            else void send(action);
+          }}
         />
       );
     case 'settings':

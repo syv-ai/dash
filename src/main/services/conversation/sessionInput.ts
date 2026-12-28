@@ -23,6 +23,7 @@ import {
   searchedFor,
   type Panel,
 } from '@shared/conversation/panel';
+import { indexOfStop, nameOf, stopsIn, type StopName } from '@shared/conversation/keyedStops';
 import { IpcError } from '@main/utils/errors';
 import { hasSameTabNames, isSameList, isSamePrompt } from './samePanel';
 
@@ -470,6 +471,81 @@ export async function pressKeys(
     throw new InputRefused('STALE');
   }
   for (const key of keys) terminal.write(key);
+}
+
+/**
+ * Presses an arrow key until the keyboard is where `read` says it is to go, looking
+ * after each where that went: keys counted from an older screen would end up on another item.
+ */
+async function moveTo(
+  terminal: SessionTerminal,
+  panel: Panel,
+  arrows: readonly [back: string, on: string],
+  /** Where the keyboard is, where it is to go, and whether it got one step on from there; null where that isn't on screen. */
+  read: (now: Panel) => { at: number; to: number; isStep: (then: Panel) => boolean } | null,
+): Promise<void> {
+  let frame = await terminal.read();
+  for (;;) {
+    const place = isSamePanel(panel, frame) ? read(frame.panel) : null;
+    if (!place) throw new InputRefused('STALE');
+    const { at, to, isStep } = place;
+    if (at === to) return;
+    terminal.write(chordBytes(arrows[to > at ? 1 : 0])![0]!);
+    const isNext = (now: Frame): now is PanelFrame => isSamePanel(panel, now) && isStep(now.panel);
+    const next = await shown(terminal, isNext, { soon: true });
+    if (!next) throw new InputRefused('NOT_TAKEN');
+    frame = next.frame;
+  }
+}
+
+/** Goes to the panel's item of that name, and presses `keys` only once the keyboard is on it. */
+export async function pressOnItem(
+  terminal: SessionTerminal,
+  panel: Panel,
+  item: StopName,
+  keys: string[],
+): Promise<void> {
+  await moveTo(terminal, panel, ['↑', '↓'], (now) => {
+    const { stops, at } = stopsIn(now);
+    const to = indexOfStop(stops, item);
+    if (to < 0) return null;
+    // From a list's search, ↓ goes to a row; which one shows then.
+    if (at === null) return { at: -1, to, isStep: (then) => stopsIn(then).at !== null };
+    const next = stops[at + Math.sign(to - at)]!;
+    const name = nameOf(stops, next);
+    const isStep = (then: Panel) => {
+      const { stops: all, at: on } = stopsIn(then);
+      return on !== null && on === indexOfStop(all, name);
+    };
+    return { at, to, isStep };
+  });
+  if (item.kind === 'choice') await moveTo(terminal, panel, ['←', '→'], buttonsOf(item.label));
+  for (const key of keys) terminal.write(key);
+}
+
+/** Which of a panel's buttons has the keyboard, on the way to the one that says `label`. */
+const buttonsOf = (label: string) => (now: Panel) => {
+  const selectedIn = (panel: Panel) => {
+    const { stops, at } = stopsIn(panel);
+    const stop = at === null ? undefined : stops[at];
+    const options = stop?.kind === 'choice' ? stop.options : [];
+    return { options, at: options.findIndex(({ selected }) => selected) };
+  };
+  const { options, at } = selectedIn(now);
+  const to = options.findIndex((option) => option.label === label);
+  if (at < 0 || to < 0) return null;
+  const isStep = (then: Panel) => selectedIn(then).at === at + Math.sign(to - at);
+  return { at, to, isStep };
+};
+
+/** Moves the panel's slider to its `to`th value. */
+export async function slideTo(terminal: SessionTerminal, panel: Panel, to: number): Promise<void> {
+  const valueIn = ({ items }: Panel) => items.find((item) => item.kind === 'slider') ?? null;
+  await moveTo(terminal, panel, ['←', '→'], (now) => {
+    const { at = null, of = null } = valueIn(now) ?? {};
+    if (at === null || of === null || to > of) return null;
+    return { at, to, isStep: (then) => valueIn(then)?.at === at + Math.sign(to - at) };
+  });
 }
 
 /** Goes on to the next permission mode. */

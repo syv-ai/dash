@@ -1,7 +1,8 @@
 import type { Panel, PanelItem } from '@shared/conversation/panel';
+import { nameOf, stopsIn } from '@shared/conversation/keyedStops';
+import type { PanelAction } from '@shared/conversation/dock';
 import { OptionButton } from '@renderer/ui/components';
 import { Button, Slider } from '@renderer/ui/primitives';
-import { keysTo, stopsIn } from './keyedStops';
 import { PanelText } from './PanelText';
 
 type ItemOf<K extends PanelItem['kind']> = Extract<PanelItem, { kind: K }>;
@@ -10,20 +11,22 @@ interface ItemsProps {
   taskId: string;
   panel: Panel;
   disabled: boolean;
-  /** Presses keys, by their names and a space between two. */
-  press: (keys: string) => void;
+  /** An answer by one of the buttons is on its way, and would only have another refused. */
+  isAnswering: boolean;
+  act: (action: PanelAction) => void;
 }
 
 /** What a panel worked with keys holds; the keyboard is where Claude Code has it. */
-export function KeyedItems({ taskId, panel, disabled, press }: ItemsProps) {
+export function KeyedItems({ taskId, panel, disabled, isAnswering, act }: ItemsProps) {
   const { items } = panel;
-  const stops = stopsIn(panel);
+  const { stops, at } = stopsIn(panel);
   // What a row opens has its switch too, and says what else can be done with it.
   const opens = panel.hints.some(({ does }) => does === 'open');
-  const isAt = (item: PanelItem) => stops.at !== null && stops.items[stops.at] === item;
+  const isAt = (item: PanelItem) => at !== null && stops[at] === item;
+  const use = (item: (typeof stops)[number], chord: string, label?: string) =>
+    act({ do: 'use', item: nameOf(stops, item, label), chord });
 
   const draw = (item: PanelItem, i: number) => {
-    const goAnd = (then: string) => press(keysTo(stops, item, then));
     switch (item.kind) {
       case 'row':
         return (
@@ -31,7 +34,7 @@ export function KeyedItems({ taskId, panel, disabled, press }: ItemsProps) {
             key={i}
             isAt={isAt(item)}
             disabled={disabled}
-            onPress={() => goAnd(opens ? 'enter' : 'space')}
+            onPress={() => use(item, opens ? 'enter' : 'space')}
           >
             <RowWords row={item} />
           </KeyedRow>
@@ -44,7 +47,7 @@ export function KeyedItems({ taskId, panel, disabled, press }: ItemsProps) {
             disabled={disabled}
             detail={item.required && item.holds === 'nothing' ? 'required' : item.value}
             // → opens the values of one that isn't flipped, and does nothing where it has none.
-            onPress={() => goAnd(item.holds === 'yesNo' ? 'space' : '→')}
+            onPress={() => use(item, item.holds === 'yesNo' ? 'space' : '→')}
           >
             {item.label}
           </KeyedRow>
@@ -65,26 +68,31 @@ export function KeyedItems({ taskId, panel, disabled, press }: ItemsProps) {
             isAt={isAt(item)}
             disabled={disabled}
             detail={item.checked ? 'chosen' : null}
-            onPress={() => goAnd('space')}
+            onPress={() => use(item, 'space')}
           >
             <span className="pl-4">{item.label}</span>
           </KeyedRow>
         );
       case 'search':
         return (
-          <KeyedRow key={i} isAt={isAt(item)} disabled={disabled} onPress={() => press('/')}>
+          <KeyedRow
+            key={i}
+            isAt={isAt(item)}
+            disabled={disabled}
+            onPress={() => act({ do: 'press', chord: '/' })}
+          >
             {item.value || <span className="text-ink-3">{item.placeholder ?? 'Search'}</span>}
           </KeyedRow>
         );
       case 'slider':
-        return <SliderItem key={i} slider={item} disabled={disabled} press={press} />;
+        return <SliderItem key={i} slider={item} disabled={disabled} act={act} />;
       case 'choice':
         return (
           <ChoiceItem
             key={i}
             choice={item}
-            disabled={disabled}
-            choose={(sideways) => goAnd(`${sideways} enter`.trim())}
+            disabled={disabled || isAnswering}
+            choose={(label) => use(item, 'enter', label)}
           />
         );
       case 'more':
@@ -159,16 +167,12 @@ function RowWords({ row }: { row: ItemOf<'row'> }) {
 function SliderItem({
   slider: { label, value, at, of },
   disabled,
-  press,
+  act,
 }: {
   slider: ItemOf<'slider'>;
   disabled: boolean;
-  press: (keys: string) => void;
+  act: (action: PanelAction) => void;
 }) {
-  const step = (by: number) =>
-    Array(Math.abs(by))
-      .fill(by < 0 ? '←' : '→')
-      .join(' ');
   return (
     <div className="flex flex-col gap-2 py-1">
       <p className="flex items-baseline justify-between gap-3">
@@ -182,7 +186,7 @@ function SliderItem({
           max={of}
           value={at}
           disabled={disabled}
-          onValueChange={(to) => to !== at && press(step(to - at))}
+          onValueChange={(to) => to !== at && act({ do: 'slide', to })}
         />
       )}
     </div>
@@ -196,25 +200,18 @@ function ChoiceItem({
 }: {
   choice: ItemOf<'choice'>;
   disabled: boolean;
-  choose: (sideways: string) => void;
+  choose: (label: string) => void;
 }) {
-  const from = options.findIndex(({ selected }) => selected);
   return (
     <div className="flex justify-end gap-2 pt-1">
-      {options.map(({ label, selected }, i) => (
+      {options.map(({ label, selected }) => (
         <Button
           key={label}
           variant={selected ? 'primary' : 'secondary'}
           size="sm"
           tabIndex={-1}
           disabled={disabled}
-          onClick={() =>
-            choose(
-              Array(Math.abs(i - Math.max(from, 0)))
-                .fill(i < from ? '←' : '→')
-                .join(' '),
-            )
-          }
+          onClick={() => choose(label)}
         >
           {label}
         </Button>
