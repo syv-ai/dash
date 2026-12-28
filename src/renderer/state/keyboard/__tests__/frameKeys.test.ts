@@ -116,3 +116,15 @@ it('leaves the keyboard where the command put it, and gives it back from there',
   (before as HTMLElement | null)?.focus();
   expect(document.activeElement).toBe(frame);
 });
+
+it('uses up the click in the page before it takes the keyboard out, or the page takes it back', () => {
+  goInto(frame);
+  const hadIt: boolean[] = [];
+  const open = vi.spyOn(window, 'open').mockImplementation(() => {
+    hadIt.push(document.activeElement === frame);
+    return null;
+  });
+  hear.get('app:frameKey')!(CTRL_TAB);
+  expect(hadIt).toEqual([true]);
+  open.mockRestore();
+});

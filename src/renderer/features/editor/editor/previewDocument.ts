@@ -75,10 +75,14 @@ const RUNNING_HEAD = `<base target="_blank"><script>addEventListener('click', (e
   addEventListener('focusout', () => setTimeout(() => {
     if (document.hasFocus() && document.activeElement === document.body) last = null;
   }));
-  // The window's own: a field's doesn't bubble.
-  addEventListener('focus', () => {
+  const takeAgain = () => {
     if (document.activeElement === document.body) last?.focus({ preventScroll: true });
-  });
+  };
+  // The window's own: a field's doesn't bubble.
+  addEventListener('focus', takeAgain);
+  // Refused until the person does something in the page, once a shortcut of Dash's has used up
+  // their click (\`spendClicks\`): the first key does, and is typed in the field.
+  addEventListener('keydown', takeAgain, true);
 })();</script>`;
 
 /** The document of an HTML page whose scripts run, its images as `previewDocument`'s; `head` comes before all of its own. */

@@ -257,6 +257,36 @@ async function keptPageChecks({ until, inPage, check, send }) {
       button?.click();
     }, label);
   check(await clickIn(), 'and takes a click again');
+  // As main tells of a chord pressed in the page: CDP's own keys never come by main.
+  await inPage(() => {
+    const key = { key: 'k', code: 'KeyK', altKey: false, shiftKey: false, repeat: false };
+    const isMac = navigator.platform.startsWith('Mac');
+    window.__dashBus.emit('app:frameKey', { ...key, metaKey: isMac, ctrlKey: !isMac });
+  });
+  const isPalette = await until(() => !!document.querySelector('[role=dialog] input'));
+  check(
+    isPalette && !(await takesKeyboard()),
+    'a shortcut pressed in it opens the palette, and it leaves the palette the keyboard',
+  );
+  await inPage(() => {
+    // The shortcut's keys are let go, and Escape closes the palette.
+    window.dispatchEvent(new KeyboardEvent('keyup', { key: 'Meta' }));
+    document.activeElement.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }),
+    );
+  });
+  await until(() => document.activeElement?.title === 'Smoke widget');
+  await send('Input.dispatchKeyEvent', { type: 'keyDown', key: 's', text: 's' });
+  await send('Input.dispatchKeyEvent', { type: 'keyUp', key: 's' });
+  const isTyped = await until(
+    () => document.querySelector('iframe[title="Smoke widget"]').height === '350',
+  );
+  check(isTyped, 'closed, what is typed goes on in the field it was in');
+  const backspace = { key: 'Backspace', code: 'Backspace', windowsVirtualKeyCode: 8 };
+  await send('Input.dispatchKeyEvent', { type: 'keyDown', ...backspace });
+  await send('Input.dispatchKeyEvent', { type: 'keyUp', ...backspace });
+  check(await isKept(false), 'and is taken away again');
+  await clickIn();
   await press('Smoke widget');
   check(!(await takesKeyboard()), 'nor once it is folded');
   await press('Smoke widget');

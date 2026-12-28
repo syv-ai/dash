@@ -40,7 +40,10 @@ each press first (`before-input-event`, `src/main/utils/frameKeys.ts`) and hands
 window the chords that are Dash's there; `state/keyboard/frameKeys.ts` says which, as
 the keyboard goes into the frame, and presses them again beside the frame, where the one
 listener decides as for any key. Dash has the keyboard while the chord is held, as Chromium
-tells nobody of its keys let go otherwise, and the page gets it back after, in the field that had it (`RUNNING_HEAD`, `previewDocument.ts`).
+tells nobody of its keys let go otherwise, and the page gets it back after.
+Its last click is used up first (`spendClicks`), or it could take the keyboard back from what the
+chord opened; so the field that had it takes it again only at the next key (`RUNNING_HEAD`,
+`previewDocument.ts`).
 
 - The page can't trigger one: only a person's real press comes this way, never an event a
   script makes, and the page isn't told of a chord that was taken.

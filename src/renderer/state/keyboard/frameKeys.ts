@@ -1,6 +1,6 @@
 import type { Chord, FrameKey } from '@shared/keyChord';
 import { os } from '@renderer/lib';
-import { bus, clock, ipc, type StoreModule, type Teardown } from '@renderer/platform';
+import { bus, clock, ipc, spendClicks, type StoreModule, type Teardown } from '@renderer/platform';
 import { chordsOf } from './bindings';
 import { commands } from './commands';
 import { CURSOR_SKIP, focus } from './focus';
@@ -51,6 +51,8 @@ function borrowFrom(frame: HTMLElement): HTMLElement {
   // Never where the pane is come back to: it is gone by then.
   for (const [name, value] of Object.entries(CURSOR_SKIP)) holder.setAttribute(name, value);
   frame.after(holder);
+  // Or it takes the keyboard back from what the chord opens, and reads what is typed there.
+  spendClicks();
   holder.focus({ preventScroll: true });
   const giveBack = () => {
     end();
