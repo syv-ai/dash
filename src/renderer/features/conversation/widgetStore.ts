@@ -104,9 +104,9 @@ export function takeSaid(name: string, address: string, words: string): void {
     for (const oldest of [...fields.keys()].slice(0, -FIELDS_KEPT)) fields.delete(oldest);
   }
   if (said?.kind !== 'draft') return;
-  // Only the page the person is in may write, and not while they write in the box, nor from out of
-  // sight. (A page can take the focus by itself for some seconds after a click in it alone.) The page keeps the focus: with it in the box, the Enter they
-  // meant for the page would send what the page wrote.
+  // Only the page the person is in may write, not one out of sight, and not while they write in
+  // the box. The page keeps the focus: with it in the box, the Enter they meant for the page would
+  // send what the page wrote.
   const focused = document.activeElement;
   if (!(focused instanceof HTMLIFrameElement) || focused.src !== address) return;
   if (focused.closest('[aria-hidden=true]') || isFoldedAway(name)) return;

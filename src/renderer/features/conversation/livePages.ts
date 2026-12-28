@@ -7,6 +7,7 @@
  */
 import { create } from 'zustand';
 import { clock, type Teardown } from '@renderer/platform';
+import { spendClicks } from '@renderer/lib';
 import { focus } from '@renderer/state/keyboard';
 import { foldWidget, forgetFields, isFoldedAway, noteAfresh, taskOf } from './widgetStore';
 
@@ -72,14 +73,9 @@ export function showPage(name: string, html: string, place: HTMLElement): () => 
 
 const isOutOfSight = (page: LivePage) => parked.has(page) || isFoldedAway(page.name);
 
-/**
- * What is typed next is not for a page nobody sees. For some seconds after a click in it
- * a page may take the focus back (`window.ts` holds it off only without one), so its click is
- * used up first: `window.open` does that for every frame, and main opens nothing for it.
- */
+/** What is typed next is not for a page nobody sees, and it may not take the focus back. */
 function takeKeyboardFrom({ box }: LivePage): void {
-  // eslint-disable-next-line links/window-open -- no link: no window comes of it
-  window.open('about:blank');
+  spendClicks();
   const focused = document.activeElement;
   if (focused instanceof HTMLElement && box.contains(focused)) focused.blur();
 }

@@ -2,6 +2,7 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi, type MockInstance } from 'vitest';
 import { makeElectronApiMock } from '@renderer/platform/__tests__/helpers/electronApiMock';
+import { focus } from '@renderer/state/keyboard';
 import { ClipboardWriteProvider } from '@renderer/ui/blocks';
 import { Composer } from '../Composer';
 import { Reply } from '../Reply';
@@ -290,8 +291,11 @@ it('gives the keyboard back when it takes it once its task is left', async () =>
   await grab();
   expect(document.activeElement).toBe(frame());
   await act(async () => unmount());
+  const heal = vi.spyOn(focus, 'heal');
   await grab();
   expect(document.activeElement).not.toBe(frame());
+  // Dash has it then, not nothing.
+  expect(heal).toHaveBeenCalled();
   stop();
 });
 

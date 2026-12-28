@@ -2,6 +2,7 @@
 // imports from here (`@renderer/lib`), never from a file. Pure code only: no
 // React, no store, no IPC.
 
+export { spendClicks } from './clicks';
 export { cn } from './cn';
 export { cycleStep } from './cycle';
 export { CursorBlink } from './cursorBlink';
