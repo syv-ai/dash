@@ -2,6 +2,8 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { pinPlatform } from '@shared/__tests__/helpers/platform';
+import { removeDir } from '@shared/__tests__/helpers/removeDir';
 
 /* The conversation on screen while its task moves to another account, on the real database and files. */
 
@@ -47,6 +49,9 @@ import { taskSessionService } from '@main/services/session';
 import { readArtifacts } from '../artifacts';
 import { readConversation, watchConversation } from '../conversation';
 
+// On Windows Claude Code is started through cmd.exe, which the stand-in for it above doesn't read.
+pinPlatform('linux');
+
 let root: string;
 beforeEach(() => {
   jobs.clear();
@@ -61,11 +66,11 @@ beforeEach(() => {
   });
   accountsService.start();
 });
-afterEach(() => {
+afterEach(async () => {
   db.close();
   vi.restoreAllMocks();
   vi.unstubAllEnvs();
-  fs.rmSync(root, { recursive: true, force: true });
+  await removeDir(root);
 });
 
 const line = (n: number) =>
