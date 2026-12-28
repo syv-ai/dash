@@ -55,6 +55,7 @@ const STATIC_EVENTS = [
   'diffComments:changed',
   'drawerTabs:changed',
   'editor:pagesStopped',
+  'editor:pageSaid',
   'editor:treeChanged',
   'git:commitEvent',
   'git:statusChanged',

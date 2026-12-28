@@ -84,9 +84,10 @@ export const editorContract = {
   ),
   /** Serve an HTML document whose scripts may run, at an address of its own (`HtmlPages`), until
    *  `editor:dropPage` or the end of the page that asked. `version` is the asker's name for the
-   *  file version it is, which `editor:pagesStopped` gives back. */
+   *  file version it is, which `editor:pagesStopped` gives back. What a page that `isHeard` says
+   *  comes as `editor:pageSaid`. */
   'editor:servePage': invoke(
-    [z.object({ html: z.string(), version: z.string() })],
+    [z.object({ html: z.string(), version: z.string(), isHeard: z.boolean().optional() })],
     returns<{ address: string }>(),
   ),
   'editor:dropPage': send([z.object({ address: z.url() })]),

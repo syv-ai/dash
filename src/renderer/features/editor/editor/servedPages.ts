@@ -1,10 +1,12 @@
 import { create } from 'zustand';
 import { createWatch, ipc, request } from '@renderer/platform';
 
-/** An HTML document to serve, and the file version it is of. */
-interface Page {
+/** An HTML document to serve, and what it is of: a file version, a widget. */
+export interface Page {
   version: string;
   html: string;
+  /** What it says comes as `editor:pageSaid`. */
+  isHeard?: boolean;
 }
 
 export const pageId = ({ version, html }: Page) => JSON.stringify([version, html]);

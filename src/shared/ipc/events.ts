@@ -117,6 +117,8 @@ export interface MainEvents {
   'editor:treeChanged': { cwd: string };
   /** Dash stopped answering while these pages ran their scripts, so main ended them (`PageGuard`): each file version as `editor:servePage` named it. */
   'editor:pagesStopped': { versions: string[] };
+  /** A served page that is heard said something: untrusted, whatever it is. `version` as `editor:servePage` had it. */
+  'editor:pageSaid': { address: string; version: string; said: string };
   /** A task's diff comments changed outside the editor (agent drafts, a submit). */
   'diffComments:changed': { taskId: string };
   /** The PRs linked to a task changed: one its session opened, or one linked or unlinked. */

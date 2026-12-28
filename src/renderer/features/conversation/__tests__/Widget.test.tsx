@@ -1,0 +1,105 @@
+// @vitest-environment happy-dom
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { makeElectronApiMock } from '@renderer/platform/__tests__/helpers/electronApiMock';
+import { ClipboardWriteProvider } from '@renderer/ui/blocks';
+import { ReplyText } from '../ReplyText';
+import { forgetWidgets, noteStopped, takeSaid } from '../widgetStore';
+
+const typed = vi.hoisted(() => vi.fn());
+vi.mock('../typeIntoBox', () => ({ typeIntoBox: typed }));
+
+const REPLY = 'Try it:\n\n```widget\n<title>Rates</title><b>4</b>\n```\n\nDone.';
+/** Each page main was asked to serve, by its name. */
+let served: { version: string; isHeard?: boolean }[];
+let see: () => void;
+
+beforeEach(() => {
+  served = [];
+  typed.mockClear();
+  window.electronAPI = makeElectronApiMock({
+    'editor:servePage': (page: { version: string }) => {
+      const address = `dash-page://${served.push(page)}/`;
+      return Promise.resolve({ success: true, data: { address } });
+    },
+    'editor:dropPage': () => {},
+  }) as unknown as typeof window.electronAPI;
+  vi.stubGlobal(
+    'IntersectionObserver',
+    class {
+      constructor(told: (entries: { isIntersecting: boolean }[]) => void) {
+        see = () => told([{ isIntersecting: true }]);
+      }
+      observe() {}
+      disconnect() {}
+    },
+  );
+});
+afterEach(async () => {
+  cleanup();
+  // A page is held a moment past its frame, for one that comes right back.
+  await new Promise((done) => setTimeout(done));
+  forgetWidgets();
+  vi.unstubAllGlobals();
+});
+
+const show = (text = REPLY, isGrowing = false) =>
+  render(
+    <ClipboardWriteProvider value={() => {}}>
+      <ReplyText taskId="t1" text={text} isGrowing={isGrowing} />
+    </ClipboardWriteProvider>,
+  );
+const frame = () => screen.queryByTitle<HTMLIFrameElement>('Rates');
+const seen = () => act(async () => see());
+const say = (said: object) =>
+  act(async () => takeSaid(served[0]!.version, 'dash-page://1/', JSON.stringify(said)));
+
+it('starts a widget once it is seen, sandboxed and heard', async () => {
+  show();
+  expect(served).toEqual([]);
+  await seen();
+  expect(served).toMatchObject([{ isHeard: true }]);
+  expect(frame()?.getAttribute('sandbox')).toBe('allow-scripts');
+  expect(document.body.textContent).toContain('Done.');
+});
+
+it('runs nothing while the widget is written, and shows the code of one never finished', () => {
+  const half = '```widget\n<b>half';
+  const { unmount } = show(half, true);
+  expect(document.body.textContent).toContain('Writing a widget');
+  unmount();
+  show(half);
+  expect(document.body.textContent).toContain('<b>half');
+  expect(served).toEqual([]);
+});
+
+it('is as high as its page says, up to a most', async () => {
+  show();
+  await seen();
+  await say({ dash: 'height', height: 300 });
+  expect(frame()?.getAttribute('height')).toBe('300');
+  await say({ dash: 'height', height: 5_000 });
+  expect(frame()?.getAttribute('height')).toBe('640');
+});
+
+it('puts a draft in the box only from the page the person is in', async () => {
+  show();
+  await seen();
+  await say({ dash: 'draft', text: 'Use 4 %' });
+  expect(typed).not.toHaveBeenCalled();
+  frame()!.tabIndex = 0;
+  frame()!.focus();
+  await say({ dash: 'draft', text: 'Use 4 %' });
+  expect(typed).toHaveBeenCalledExactlyOnceWith('t1', 'Use 4 %');
+  await say({ dash: 'draft', text: 'And again' });
+  expect(typed).toHaveBeenCalledTimes(1);
+});
+
+it('says that it was stopped, and runs again when asked', async () => {
+  show();
+  await seen();
+  act(() => noteStopped([served[0]!.version, 'a file']));
+  expect(frame()).toBeNull();
+  await act(async () => fireEvent.click(screen.getByText('Run again')));
+  expect(frame()).not.toBeNull();
+});

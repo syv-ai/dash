@@ -29,6 +29,8 @@ export const RENDERER_EVENTS = {
   conversation_screen_reported: z.strictObject({}),
   conversation_name_picked: z.strictObject({ kind: z.enum(['command', 'file', 'agent']) }),
   conversation_message_recalled: z.strictObject({ from: z.enum(['history', 'queue']) }),
+  conversation_widget_run: z.strictObject({}),
+  conversation_widget_drafted: z.strictObject({}),
   conversation_files_attached: z.strictObject({ count }),
   pr_opened: z.strictObject({ provider }),
   branch_merged: z.strictObject({ provider }),

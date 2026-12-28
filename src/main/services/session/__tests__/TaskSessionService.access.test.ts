@@ -151,7 +151,7 @@ describe('session access port', () => {
     service.connect({
       sessionAccess,
       taskListChanged: noListChanges,
-      conversation: { prepare: async () => {}, env: () => ({}), run: async () => {} },
+      conversation: { prepare: async () => {}, env: () => ({}), context: '', run: async () => {} },
     });
     await service.start('t1');
     expect(sessionAccess).toHaveBeenCalledWith({ id: 't1', dashAccess: true });
@@ -166,7 +166,7 @@ describe('session access port', () => {
     service.connect({
       sessionAccess: () => access,
       taskListChanged: noListChanges,
-      conversation: { prepare: async () => {}, env: () => ({}), run: async () => {} },
+      conversation: { prepare: async () => {}, env: () => ({}), context: '', run: async () => {} },
     });
     await service.start('t1');
     expect(syncTaskSkills).toHaveBeenCalledWith('/wt/fix-login', {
@@ -214,7 +214,7 @@ describe('the hooks on its Bash commands', () => {
     service.connect({
       sessionAccess: () => (dashAccess ? access : null),
       taskListChanged: noListChanges,
-      conversation: { prepare: async () => {}, env: () => ({}), run: async () => {} },
+      conversation: { prepare: async () => {}, env: () => ({}), context: '', run: async () => {} },
     });
     await service.start('t1');
     const { hooks } = settingsWrites[0] as {
@@ -296,7 +296,7 @@ describe("the orchestrator's session", () => {
     service.connect({
       sessionAccess: () => access,
       taskListChanged: noListChanges,
-      conversation: { prepare: async () => {}, env: () => ({}), run: async () => {} },
+      conversation: { prepare: async () => {}, env: () => ({}), context: '', run: async () => {} },
     });
     await service.start(ORCHESTRATOR_TASK_ID);
     expect(sup.dispatch).toHaveBeenCalledWith(

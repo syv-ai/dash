@@ -903,7 +903,7 @@ it('tells the task list which account a start has put a task on', async () => {
   taskSessionService.connect({
     sessionAccess: () => null,
     taskListChanged: heard,
-    conversation: { prepare: async () => {}, env: () => ({}), run: async () => {} },
+    conversation: { prepare: async () => {}, env: () => ({}), context: '', run: async () => {} },
   });
   await taskSessionService.start(task.id);
   expect(heard).toHaveBeenCalledWith(projectId);

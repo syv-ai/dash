@@ -19,6 +19,7 @@ export { activePath, showsPreview } from './tabs/editorLayout';
 export type { EditorLayout, GroupIndex } from './tabs/editorLayout';
 export type { CommitSummary, EditorView } from './types';
 export { WORKING_VIEW } from './types';
+export { runningDocument } from './editor/previewDocument';
 export type { RailMarkSource } from './editor/railMarks';
 export type {
   Compose,

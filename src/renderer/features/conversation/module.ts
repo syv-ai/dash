@@ -7,6 +7,7 @@ import { takeLive } from './liveStore';
 import { artifacts, conversation } from './store';
 import { showsConversation } from './showsConversation';
 import { typeIntoBox } from './typeIntoBox';
+import { noteStopped, takeSaid } from './widgetStore';
 
 /** Keeps the conversations up with their sessions, and takes the agents' terminals'
  *  place while sessions show as conversations: the text meant for a session goes to
@@ -28,6 +29,10 @@ export const conversationModule: StoreModule = {
       }),
     );
     add(bus.on('conversation:live', ({ taskId, update }) => takeLive(taskId, update)));
+    add(
+      bus.on('editor:pageSaid', ({ version, address, said }) => takeSaid(version, address, said)),
+    );
+    add(bus.on('editor:pagesStopped', ({ versions }) => noteStopped(versions)));
     setTaskTyper(typeIntoBox);
     add(() => setTaskTyper(null));
     const letGo = () => sessionRegistry.disposeAgents(showsConversation);

@@ -37,6 +37,7 @@ import { Command, Cut, Patch } from './CallText';
 import { FileLink } from './FileLink';
 import { MessageMenu } from './MessageMenu';
 import { MessageText } from './MessageText';
+import { ReplyText } from './ReplyText';
 import { RemoteControlCode } from './RemoteControlCode';
 import {
   answersLine,
@@ -74,7 +75,7 @@ export const ConversationRowView = memo(
         return (
           <Said row={row} taskId={taskId}>
             <Bubble variant="ghost">
-              <Markdown text={row.text.text} size="prose" isGrowing={isGrowing} parts={LINKED} />
+              <ReplyText taskId={taskId} text={row.text.text} isGrowing={isGrowing} />
               <Cut text={row.text} />
             </Bubble>
           </Said>

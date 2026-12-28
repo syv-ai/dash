@@ -66,12 +66,13 @@ const RUNNING_HEAD = `<base target="_blank"><script>addEventListener('click', (e
   if (link && !link.target) link.target = '_self';
 }, true);</script>`;
 
-/** The document of an HTML file whose scripts run, its images as `previewDocument`'s. */
+/** The document of an HTML page whose scripts run, its images as `previewDocument`'s; `head` comes before all of its own. */
 export function runningDocument(
   text: string,
   images: (src: string) => ImageShown | null = () => null,
+  head = '',
 ): string {
-  return withSafeHead(inlineImages(text, images), RUNNING_HEAD);
+  return withSafeHead(inlineImages(text, images), RUNNING_HEAD + head);
 }
 
 /** The Markdown preview's colours: Dash's role tokens, resolved (`PreviewFrame`). */

@@ -40,6 +40,7 @@ import {
   liveModEnv,
   livePosts,
   prepareLiveMod,
+  WIDGET_CONTEXT,
 } from '@main/services/conversation';
 import {
   limitNotice,
@@ -167,6 +168,7 @@ const booted = app.whenReady().then(async () => {
     conversation: {
       prepare: prepareLiveMod,
       env: liveModEnv,
+      context: WIDGET_CONTEXT,
       run: (taskId, command) => conversationService.runCommand(taskId, command),
     },
   });

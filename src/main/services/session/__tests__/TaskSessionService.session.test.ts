@@ -192,7 +192,7 @@ import { contextUsageService, DEFAULT_HOME } from '@main/services/claude';
 const PORTS = {
   sessionAccess: () => null,
   taskListChanged: () => {},
-  conversation: { prepare: async () => {}, env: () => ({}), run: async () => {} },
+  conversation: { prepare: async () => {}, env: () => ({}), context: '', run: async () => {} },
 };
 const loadPty = () =>
   ({ spawn: (...a: unknown[]) => ptySpawn(...(a as [never, never, never])) }) as never;

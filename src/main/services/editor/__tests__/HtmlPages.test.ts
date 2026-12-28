@@ -20,6 +20,18 @@ describe('a served page', () => {
     );
   });
 
+  it('is heard at its own address, where it was served to be', async () => {
+    const pages = new HtmlPages();
+    const heard: string[][] = [];
+    const address = pages.serve('<p>hi</p>', 'a', (...said) => heard.push(said));
+    const policy = pages.respond(address).headers.get('content-security-policy');
+    expect(policy).toContain(`img-src data: blob: ${address}said;`);
+    expect(status(pages, `${address}said?said=${encodeURIComponent('{"a":"å&b"}')}`)).toBe(204);
+    expect(status(pages, `${address}said?said=${'x'.repeat(300_000)}`)).toBe(204);
+    expect(heard).toEqual([[address, '{"a":"å&b"}']]);
+    expect(status(pages, `${pages.serve('<p>hi</p>', 'b')}said?said=x`)).toBe(404);
+  });
+
   it('answers again at its own address, with a query too', () => {
     const pages = new HtmlPages();
     const address = pages.serve('<p>hi</p>', 'a');

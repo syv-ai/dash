@@ -5,6 +5,7 @@
 import { create } from 'zustand';
 import { callTitle, shellCommand, textArgumentsSoFar } from '@shared/conversation/callTitle';
 import { cutText, type ConversationRow } from '@shared/conversation/transcript';
+import { cutReply } from '@shared/conversation/widgets';
 import { replaceEqualDeep } from '@renderer/lib';
 import {
   NOTHING_LIVE,
@@ -70,7 +71,7 @@ export const isThinking = ({ blocks }: Live): boolean => blocks.at(-1)?.kind ===
 export function rowOf({ id, kind, name, callId, text }: LiveBlock): ConversationRow | null {
   const row = { id: `live:${id}:${text.length}`, at: Date.now() };
   if (kind === 'text') {
-    return text.trim() ? { ...row, kind: 'claude', text: cutText(text) } : null;
+    return text.trim() ? { ...row, kind: 'claude', text: cutReply(text) } : null;
   }
   if (kind !== 'tool') return null;
   const given = textArgumentsSoFar(text);

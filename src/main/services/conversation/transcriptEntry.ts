@@ -12,6 +12,7 @@ import {
   type CutText,
   type ToolInput,
 } from '@shared/conversation/transcript';
+import { cutReply } from '@shared/conversation/widgets';
 
 /*
  * One line of a session's transcript file, read for what it says. The file is
@@ -154,10 +155,10 @@ function blocksOf(line: Line): ConversationBlock[] {
 }
 
 function assistantBlocks(content: Content): ConversationBlock[] {
-  if (typeof content === 'string') return [{ kind: 'claude', text: cutText(content) }];
+  if (typeof content === 'string') return [{ kind: 'claude', text: cutReply(content) }];
   return content.flatMap((block): ConversationBlock[] => {
     const text = textBlock.safeParse(block).data;
-    if (text) return text.text.trim() ? [{ kind: 'claude', text: cutText(text.text) }] : [];
+    if (text) return text.text.trim() ? [{ kind: 'claude', text: cutReply(text.text) }] : [];
     const tool = toolUseBlock.safeParse(block).data;
     if (!tool) return [];
     return [

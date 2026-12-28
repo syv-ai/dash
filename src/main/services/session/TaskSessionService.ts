@@ -124,6 +124,8 @@ interface ConversationPort {
     taskId: string,
     sessionEnv: Readonly<Record<string, string>>,
   ): Record<string, string>;
+  /** What Claude is told of the view as such a session begins; empty for nothing. */
+  context: string;
   /** Runs a command of Claude Code's in the task's session, among the person's own input to it. */
   run(taskId: string, command: string): Promise<void>;
 }
@@ -132,7 +134,7 @@ interface ConversationPort {
 const NO_PORTS: TaskSessionPorts = {
   sessionAccess: () => null,
   taskListChanged: () => {},
-  conversation: { prepare: async () => {}, env: () => ({}), run: async () => {} },
+  conversation: { prepare: async () => {}, env: () => ({}), context: '', run: async () => {} },
 };
 
 /**
@@ -607,6 +609,9 @@ export class TaskSessionService {
           ...cpuBudgetService.sessionStart(),
           // Here, not in the system prompt: a resume keeps the one its conversation began with.
           ...(task.denyInsteadOfPrompting ? [taskContextHook(UNATTENDED_CONTEXT)] : []),
+          ...(asConversation && this.ports.conversation.context
+            ? [taskContextHook(this.ports.conversation.context)]
+            : []),
         ],
         // Not on startup, where the first prompt holds it, or resume, which keeps it.
         onReset: task.contextPrompt ? [taskContextHook(task.contextPrompt)] : undefined,

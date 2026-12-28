@@ -1,4 +1,5 @@
 import { editorContract } from '@shared/ipc/contracts';
+import { sendTo } from '@main/utils/broadcast';
 import { release, watchFor } from '@main/utils/senderWatches';
 import { implement } from './implement';
 import type { WatchTopicDef } from './watchIpc';
@@ -56,8 +57,14 @@ export function registerEditorIpc(): void {
         ? listWorkingTree(args.cwd)
         : listCommitTree(args.cwd, args.source.hash),
     'editor:readImages': (_event, args) => readPreviewImages(args.cwd, args.paths),
-    'editor:servePage': (event, { html, version }) => {
-      const address = htmlPages.serve(html, version);
+    'editor:servePage': (event, { html, version, isHeard }) => {
+      const address = htmlPages.serve(
+        html,
+        version,
+        isHeard
+          ? (address, said) => sendTo(event.sender, 'editor:pageSaid', { address, version, said })
+          : null,
+      );
       watchFor(event.sender, pageKey(address), () => () => htmlPages.drop(address));
       return { address };
     },

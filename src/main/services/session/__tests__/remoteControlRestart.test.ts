@@ -234,7 +234,7 @@ async function startDash() {
   sessions.connect({
     sessionAccess: () => null,
     taskListChanged: () => {},
-    conversation: { prepare: async () => {}, env: () => ({}), run: async () => {} },
+    conversation: { prepare: async () => {}, env: () => ({}), context: '', run: async () => {} },
   });
   const { telemetryService } = await import('@main/services/telemetry');
   const capture = vi.spyOn(telemetryService, 'capture').mockReturnValue(true);

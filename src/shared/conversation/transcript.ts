@@ -11,7 +11,7 @@ export interface CutText {
 }
 
 /** The most of one text the window gets: a tool can print megabytes. */
-const TEXT_LIMIT = 20_000;
+export const TEXT_LIMIT = 20_000;
 
 export const cutText = (text: string): CutText => ({
   text: text.slice(0, TEXT_LIMIT),

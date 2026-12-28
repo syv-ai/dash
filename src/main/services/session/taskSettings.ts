@@ -18,7 +18,7 @@ export const TASK_SETTINGS_GENERATION = process.platform === 'win32' ? 5 : 6;
  * The same for a session shown as a conversation, which gets Dash's mod besides
  * (conversation's liveMod): bumped for what only those must take, and with the other.
  */
-const CONVERSATION_SETTINGS_GENERATION = 7;
+const CONVERSATION_SETTINGS_GENERATION = 8;
 
 /**
  * The generation as recorded for a task whose job started on it: negative for a

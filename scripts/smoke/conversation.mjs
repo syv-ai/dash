@@ -162,6 +162,23 @@ async function liveChecks(ctx, { plan, task, record }) {
   );
 }
 
+/** A widget in a reply runs in its place, as high as it says, reaches nothing, and types nothing unasked. */
+async function widgetChecks({ until, inPage, check }, record) {
+  const page = `<title>Smoke widget</title><p id="p" style="height:300px;margin:0"></p>
+<script>dash.draft('unasked'); try { parent.document; p.style.height = '400px'; } catch {}</script>`;
+  record('widget', `Try it:\n\n\`\`\`widget\n${page}\n\`\`\`\n\nAfter it.`, 'live');
+  const height = await until(() => {
+    const frame = document.querySelector('iframe[title="Smoke widget"]');
+    return frame && frame.height !== '160' ? frame.height : null;
+  });
+  check(height === '300', `a widget is as high as its page, and can't reach Dash (${height} px)`);
+  const { text } = await inPage(boxState);
+  check(
+    !text.includes('unasked'),
+    `a widget nobody clicked puts nothing in the box (${JSON.stringify(text)})`,
+  );
+}
+
 /** The box's text, and how far the conversation is from its end. */
 const boxState = () => {
   const pane = document.querySelector('[aria-label=Conversation]');
@@ -449,7 +466,8 @@ export async function conversationChecks(ctx, plan) {
         }),
       );
     await liveChecks(ctx, { plan, task, record });
-    let before = 'live';
+    await widgetChecks(ctx, record);
+    let before = 'widget';
     await endChecks(ctx, async (text) => {
       const uuid = `after-${before}`;
       record(uuid, text, before);
