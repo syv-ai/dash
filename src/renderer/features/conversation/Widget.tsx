@@ -87,14 +87,16 @@ export function Widget({ taskId, html }: WidgetProps) {
               </Banner>
             ) : (
               <div className="p-3">
-                {(isSeen || wasRunning) && !isLarge ? (
-                  <Place key={run} name={name} html={html} />
-                ) : (
-                  <div
-                    className="h-(--page-height)"
-                    style={{ '--page-height': `${ownHeight}px` } as CSSProperties}
-                  />
-                )}
+                {/* As high before its page is drawn, or the conversation would shrink for a frame, and
+                    take the scroll that makes for the person going up. */}
+                <div
+                  className="min-h-(--page-height)"
+                  style={{ '--page-height': `${ownHeight}px` } as CSSProperties}
+                >
+                  {(isSeen || wasRunning) && !isLarge && (
+                    <Place key={run} name={name} html={html} />
+                  )}
+                </div>
               </div>
             )}
           </div>

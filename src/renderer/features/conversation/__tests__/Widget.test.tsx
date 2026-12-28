@@ -85,6 +85,14 @@ it('starts a widget once it is seen, sandboxed and heard', async () => {
   expect(document.body.textContent).toContain('Done.');
 });
 
+it('keeps its room while its page is not drawn yet, so the conversation holds still', () => {
+  show();
+  act(() => see());
+  expect(frame()).toBeNull();
+  const room = document.querySelector<HTMLElement>('[style*="--page-height"]');
+  expect(room?.style.getPropertyValue('--page-height')).toBe('160px');
+});
+
 it('runs nothing while the widget is written, and shows the code of one never finished', () => {
   const half = '```widget\n<b>half';
   const { unmount } = show(half, true);
