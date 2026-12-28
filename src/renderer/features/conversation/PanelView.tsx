@@ -4,7 +4,7 @@ import { hintedChords, type Panel } from '@shared/conversation/panel';
 import { useKeptFocus, useOpenedFocus, useSettledKeys } from '@renderer/ui/hooks';
 import { Fade } from '@renderer/ui/primitives';
 import { BackgroundTasks } from './BackgroundTasks';
-import { focusDock } from './dockFocus';
+import { focusDock, takesKeys } from './dockFocus';
 import { actOn } from './dockStore';
 import { draftIn, useDrafts } from './draftStore';
 import { KeyedPanel } from './KeyedPanel';
@@ -49,7 +49,7 @@ export function PanelView({
     // The browser drops the focus of a button that is disabled, telling nobody.
     const at = document.activeElement;
     // A list's rows are only marked as off, and keep it.
-    const isLosing = section.current?.contains(at) && !at?.closest('[data-takes-keys]');
+    const isLosing = section.current?.contains(at) && !takesKeys(at);
     if (isLosing) focusDock(section.current);
     setActing(true);
     void work().then(() => setActing(false));

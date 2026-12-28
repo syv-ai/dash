@@ -13,7 +13,7 @@ import { isActive } from '@shared/activity';
 import { dockIn, useDocks } from './dockStore';
 import { showEarlier, useConversation } from './store';
 import { Dock } from './Dock';
-import { focusDock } from './dockFocus';
+import { CONVERSATION_DOCK, focusDock } from './dockFocus';
 import { ConversationRows } from './ConversationRows';
 import { FolderContext } from './FileLink';
 import { NothingYet } from './NothingYet';
@@ -121,7 +121,7 @@ export function ConversationPane({ taskId, cwd }: { taskId: string; cwd: string 
           )}
         </MessageScroller>
       </FolderContext>
-      <div ref={dock} data-conversation-dock="" className="scrollbar-thin-beside shrink-0">
+      <div ref={dock} {...CONVERSATION_DOCK} className="scrollbar-thin-beside shrink-0">
         <div className="conversation-column">
           {/* A box's edge is where a message's highlight ends, so the words in both line up. */}
           <div className="-mx-3">

@@ -1,7 +1,7 @@
 import type { KeyboardEvent } from 'react';
 import type { Panel } from '@shared/conversation/panel';
 import { Segmented } from '@renderer/ui/components';
-import { focusDock, focusTab, PANEL_TABS } from './dockFocus';
+import { focusDock, focusSearch, focusTab, PANEL_TABS } from './dockFocus';
 
 const SIDEWAYS: Readonly<Record<string, number>> = { ArrowLeft: -1, ArrowRight: 1 };
 
@@ -27,10 +27,7 @@ export function PanelTabs({
       show(next);
       focusTab(e.currentTarget, next);
     } else if (e.key === 'ArrowDown') {
-      const section = e.currentTarget.closest('section');
-      const field = section?.querySelector<HTMLElement>('[data-panel-search]');
-      if (field) field.focus();
-      else focusDock(section);
+      if (!focusSearch(e.currentTarget)) focusDock(e.currentTarget.closest('section'));
     } else if (e.key === 'Escape') onEscape();
     else if (!by) return;
     e.preventDefault();

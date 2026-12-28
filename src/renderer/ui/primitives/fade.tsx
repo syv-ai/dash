@@ -78,10 +78,10 @@ function swap(at: Place) {
   requestAnimationFrame(() => setTimeout(() => (at.isSwapped = false)));
 }
 
-/** What names an element, to a script or a screen reader: a still has none of it. */
-const NAMES = ['id', 'role', 'aria-label', 'data-takes-keys', 'data-chosen'];
+/** What names an element, to a script or a screen reader: a still has none of it. Its `data-*` stay, which styles hang on. */
+const NAMES = ['id', 'role', 'aria-label'];
 
-/** A picture of `el` as it stands, with nothing in it to press, focus or find. */
+/** A picture of `el` as it stands, with nothing in it to press, focus or name. */
 function stillOf(el: HTMLElement): HTMLElement {
   const still = el.cloneNode(true) as HTMLElement;
   for (const part of [still, ...still.querySelectorAll('*')]) {

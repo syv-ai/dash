@@ -4,7 +4,7 @@ import { SearchField } from '@renderer/ui/blocks';
 import { OptionButton } from '@renderer/ui/components';
 import { SwitchRow } from '@renderer/ui/primitives';
 import { dockIn, noteSetting, useDocks } from './dockStore';
-import { CHOSEN, focusDock, TAKES_KEYS } from './dockFocus';
+import { CHOSEN, focusDock, focusSearch, PANEL_SEARCH, TAKES_KEYS } from './dockFocus';
 import { KeyArea } from './KeyArea';
 import { OptionText } from './OptionText';
 import { LeaveButton, PanelFooter, type PanelProps } from './PanelFooter';
@@ -33,19 +33,10 @@ export function SettingOptions({ taskId, panel, disabled, act, send, outcome }: 
   };
   const cancel = () => !disabled && act({ do: 'cancel' });
   const toList = (from: Element) => focusDock(from.closest('section'));
-  const toSearch = (section: Element | null | undefined) => {
-    const field = section?.querySelector<HTMLElement>('[data-panel-search]');
-    field?.focus();
-    return !!field;
-  };
+  const toSearch = () => focusSearch(document.activeElement);
 
   return (
-    <KeyArea
-      long
-      onKey={(key) => key === '/' && toSearch(document.activeElement?.closest('section'))}
-      onEscape={cancel}
-      onAbove={() => toSearch(document.activeElement?.closest('section'))}
-    >
+    <KeyArea long onKey={(key) => key === '/' && toSearch()} onEscape={cancel} onAbove={toSearch}>
       <div className="-mx-2.5 shrink-0">
         <SearchField
           open
@@ -53,7 +44,7 @@ export function SettingOptions({ taskId, panel, disabled, act, send, outcome }: 
           onChange={setFilter}
           placeholder="Search settings"
           inputProps={{
-            'data-panel-search': '',
+            ...PANEL_SEARCH,
             onKeyDown: (e) => {
               if (e.nativeEvent.isComposing || e.metaKey || e.ctrlKey || e.altKey) return;
               if (e.key === 'ArrowDown' || e.key === 'Enter') toList(e.currentTarget);

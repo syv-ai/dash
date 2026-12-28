@@ -12,7 +12,7 @@ import { SearchField } from '@renderer/ui/blocks';
 import { OptionButton } from '@renderer/ui/components';
 import { useAskedFilter } from '@renderer/ui/hooks';
 import { Textarea } from '@renderer/ui/primitives';
-import { CHOSEN, focusDock, focusTab, TAKES_KEYS } from './dockFocus';
+import { CHOSEN, focusDock, focusTab, PANEL_SEARCH, TAKES_KEYS } from './dockFocus';
 import { openCopied } from './dockStore';
 import { HintButtons } from './HintButtons';
 import { KeyArea } from './KeyArea';
@@ -236,7 +236,7 @@ function PanelSearchField({
         placeholder={placeholder ?? 'Search'}
         busy={isPending}
         // With nothing found there is only the search to go on from.
-        inputProps={{ ref, onKeyDown, 'data-panel-search': '', ...(!hasOptions && TAKES_KEYS) }}
+        inputProps={{ ref, onKeyDown, ...PANEL_SEARCH, ...(!hasOptions && TAKES_KEYS) }}
       />
     </div>
   );

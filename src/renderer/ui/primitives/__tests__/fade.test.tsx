@@ -46,7 +46,7 @@ const place = (what: 'box' | 'panel' | null) => (
   <EasedHeight>
     {what && (
       <Fade key={what}>
-        <input id={what} aria-label={what} data-takes-keys="" />
+        <input id={what} aria-label={what} />
       </Fade>
     )}
   </EasedHeight>
@@ -61,13 +61,12 @@ it('shows what it opens with at once, and fades in what comes later', () => {
   expect(fades()[0]).toBe('in');
 });
 
-it('fades out a still of what left, which no key, script or screen reader finds', async () => {
+it('fades out a still of what left, which no key or screen reader finds', async () => {
   const { rerender } = render(place('box'));
   rerender(place('panel'));
   await act(async () => {});
   expect(inputs()).toHaveLength(2);
   expect(screen.getAllByRole('textbox').map((el) => el.id)).toEqual(['panel']);
-  expect(document.querySelectorAll('[data-takes-keys]')).toHaveLength(1);
   expect(inputs().at(-1)!.closest('[inert]')).not.toBeNull();
   expect(fades()).toEqual(['in', 'out']);
   await end();
