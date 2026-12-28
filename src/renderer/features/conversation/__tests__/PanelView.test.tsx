@@ -225,7 +225,8 @@ describe('a prompt for a permission', () => {
 
   describe('with more of it than there is room for', () => {
     const LINE = 20;
-    const asked = () => screen.getByRole('region', { name: 'What is asked for' });
+    const asked = () =>
+      screen.getByRole('region', { name: /^What (is asked for|Claude Code shows)$/ });
     const panelShown = () => asked().closest('section')!;
     /** Lays it out: what scrolls has `room` lines of a command of 30, of which the panel shows the first `shown`. */
     const layOut = ({ room, shown = room }: { room: number; shown?: number }) => {
@@ -263,6 +264,13 @@ describe('a prompt for a permission', () => {
       layOut({ room: 30, shown: 10 });
       await scroll(panelShown(), 0);
       screen.getByText('20 more lines below');
+    });
+
+    it('says so of a prompt shown word for word too', async () => {
+      show({ ...permission, fidelity: 'plain' });
+      layOut({ room: 18 });
+      await scroll(asked(), 0);
+      screen.getByText('12 more lines below');
     });
 
     it('says nothing where all of it shows', async () => {

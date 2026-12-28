@@ -4,10 +4,16 @@ import { useUnseenLines } from '@renderer/ui/hooks';
 import { focusRing, focusRingInset } from '@renderer/ui/primitives';
 
 /**
- * What a permission is asked for: it scrolls as one, and says how much of it is
- * out of sight, so that nobody allows a command by the part that shows.
+ * What a prompt asks for: it scrolls as one, and says how much of it is out of
+ * sight, so that nobody allows a command by the part that shows.
  */
-export function AskedArea({ children }: { children: ReactNode }) {
+export function AskedArea({
+  label = 'What is asked for',
+  children,
+}: {
+  label?: string;
+  children: ReactNode;
+}) {
   const area = useRef<HTMLDivElement>(null);
   const note = useId();
   // A low pane has the whole panel scroll.
@@ -23,7 +29,7 @@ export function AskedArea({ children }: { children: ReactNode }) {
         // The arrow keys go through the answers, so the keyboard scrolls it from in it.
         tabIndex={said ? 0 : undefined}
         role="region"
-        aria-label="What is asked for"
+        aria-label={label}
         aria-describedby={said ? note : undefined}
         className={cn('scrollbar-thin-hover conversation-asked', focusRing, focusRingInset)}
       >

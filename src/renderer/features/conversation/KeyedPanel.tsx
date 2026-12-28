@@ -3,6 +3,7 @@ import type { PanelAction } from '@shared/conversation/dock';
 import { hintedChords, type Hint, type Panel } from '@shared/conversation/panel';
 import { Button, Input } from '@renderer/ui/primitives';
 import { cn } from '@renderer/lib';
+import { AskedArea } from './AskedArea';
 import { TAKES_KEYS } from './dockFocus';
 import { HintButtons } from './HintButtons';
 import { KeyedItems } from './KeyedItems';
@@ -110,7 +111,7 @@ function KeyField({
     if (!disabled) act({ do: 'press', chord });
   };
   return (
-    <div className="relative flex min-h-0 flex-col gap-3">
+    <>
       <Input
         {...TAKES_KEYS}
         ref={ref}
@@ -124,7 +125,7 @@ function KeyField({
         onKeyDown={onKeyDown}
       />
       {children}
-    </div>
+    </>
   );
 }
 
@@ -135,22 +136,21 @@ function Verbatim({ panel: { raw, cursor } }: { panel: Panel }) {
       <p className="type-caption">
         Claude Code is showing something Dash doesn&apos;t know yet. This is what it says.
       </p>
-      <pre
-        aria-label="What Claude Code shows"
-        className="scrollbar-thin-hover min-h-0 overflow-y-auto rounded-lg bg-ground py-2 font-mono text-sm text-ink-2 select-text"
-      >
-        {raw.map((line, i) => (
-          <div
-            key={i}
-            className={cn(
-              'px-3 whitespace-pre-wrap wrap-anywhere',
-              i === cursor && 'bg-select text-ink',
-            )}
-          >
-            {line}
-          </div>
-        ))}
-      </pre>
+      <AskedArea label="What Claude Code shows">
+        <pre className="rounded-lg bg-ground py-2 font-mono text-sm text-ink-2">
+          {raw.map((line, i) => (
+            <div
+              key={i}
+              className={cn(
+                'px-3 whitespace-pre-wrap wrap-anywhere',
+                i === cursor && 'bg-select text-ink',
+              )}
+            >
+              {line}
+            </div>
+          ))}
+        </pre>
+      </AskedArea>
     </>
   );
 }
