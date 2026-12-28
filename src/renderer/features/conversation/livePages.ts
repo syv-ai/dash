@@ -6,7 +6,9 @@
  * between a widget's place and one out of sight, and `LivePagesHost` draws into them.
  */
 import { create } from 'zustand';
-import { forgetFields, noteAfresh, taskOf } from './widgetStore';
+import { clock, type Teardown } from '@renderer/platform';
+import { focus } from '@renderer/state/keyboard';
+import { foldWidget, forgetFields, isFoldedAway, noteAfresh, taskOf } from './widgetStore';
 
 export interface LivePage {
   key: number;
@@ -68,6 +70,8 @@ export function showPage(name: string, html: string, place: HTMLElement): () => 
   return () => park(shown);
 }
 
+const isOutOfSight = (page: LivePage) => parked.has(page) || isFoldedAway(page.name);
+
 /**
  * What is typed next is not for a page nobody sees. For some seconds after a click in it
  * a page may take the focus back (`window.ts` holds it off only without one), so its click is
@@ -80,6 +84,31 @@ function takeKeyboardFrom({ box }: LivePage): void {
   if (focused instanceof HTMLElement && box.contains(focused)) focused.blur();
 }
 
+/** Folds the widget to its title, or opens it: folded, its page runs on, out of sight. */
+export function foldPage(name: string, isFolded: boolean): void {
+  foldWidget(name, isFolded);
+  if (isFolded) pagesWhere((other) => other === name).forEach(takeKeyboardFrom);
+}
+
+/**
+ * Takes the keyboard back from a page out of sight. One that asked for it just before its click
+ * was used up gets it after, which only the window's blur tells.
+ */
+export function watchKeyboard(): Teardown {
+  const onBlur = () =>
+    // Later: what has the focus is not set yet.
+    clock.after(0, () => {
+      const page = useLivePages
+        .getState()
+        .pages.find(({ box }) => box.contains(document.activeElement));
+      if (!page || !isOutOfSight(page)) return;
+      takeKeyboardFrom(page);
+      focus.heal();
+    });
+  window.addEventListener('blur', onBlur);
+  return () => window.removeEventListener('blur', onBlur);
+}
+
 function park(page: LivePage): void {
   if (!useLivePages.getState().pages.includes(page)) return;
   // As wide as it was, or it would lay itself out anew, and have another height as it comes back.
@@ -89,7 +118,7 @@ function park(page: LivePage): void {
   parked.add(page);
   // Later, as React gives the focus back to what had it at the end of the commit this runs in.
   queueMicrotask(() => {
-    if (parked.has(page)) takeKeyboardFrom(page);
+    if (isOutOfSight(page)) takeKeyboardFrom(page);
   });
   end([...parked].slice(0, -PARKED_MOST));
 }

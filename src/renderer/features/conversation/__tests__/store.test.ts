@@ -55,6 +55,7 @@ beforeEach(async () => {
   disposeAgents.mockClear();
   file = { sessionId: 's1', length: 5 };
   (globalThis as unknown as { window: unknown }).window = {
+    ...{ addEventListener: () => {}, removeEventListener: () => {} },
     electronAPI: withChannels({ 'conversation:read': read, on: vi.fn(() => () => {}) }),
   };
   platform = await import('@renderer/platform');

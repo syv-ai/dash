@@ -4,7 +4,7 @@ import { useSettings } from '@renderer/state/settings';
 import { sessionRegistry, setTaskTyper } from '@renderer/features/terminal/browser';
 import { takeDock, takeVersion } from './dockStore';
 import { takeLive } from './liveStore';
-import { endStopped, letGoOf } from './livePages';
+import { endStopped, letGoOf, watchKeyboard } from './livePages';
 import { artifacts, conversation } from './store';
 import { showsConversation } from './showsConversation';
 import { typeIntoBox } from './typeIntoBox';
@@ -39,6 +39,7 @@ export const conversationModule: StoreModule = {
         endStopped(versions);
       }),
     );
+    add(watchKeyboard());
     setTaskTyper(typeIntoBox);
     add(() => setTaskTyper(null));
     const letGo = () => {

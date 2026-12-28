@@ -7,7 +7,7 @@ import { Composer } from '../Composer';
 import { Reply } from '../Reply';
 import { LivePagesHost } from '../LivePagesHost';
 import { draftOf, setDraft } from '../draftStore';
-import { endAll, endStopped, letGoOf } from '../livePages';
+import { endAll, endStopped, letGoOf, watchKeyboard } from '../livePages';
 import * as widgetPage from '../widgetPage';
 import { forgetWidgets, noteStopped, openLarge, takeSaid } from '../widgetStore';
 
@@ -91,6 +91,7 @@ it('keeps its room while its page is not drawn yet, so the conversation holds st
   expect(frame()).toBeNull();
   const room = document.querySelector<HTMLElement>('[style*="--page-height"]');
   expect(room?.style.getPropertyValue('--page-height')).toBe('160px');
+  expect(room?.className).toContain('min-h-(--page-height)');
 });
 
 it('runs nothing while the widget is written, and shows the code of one never finished', () => {
@@ -272,4 +273,56 @@ it('fails by itself, as no area of the app is around it', async () => {
   await seen();
   expect(document.body.textContent).toContain('This page hit a problem');
   expect(document.body.textContent).toContain('Done.');
+});
+
+/** The page takes the focus by itself, which tells the window alone. */
+const grab = async () => {
+  frame()!.tabIndex = 0;
+  frame()!.focus();
+  fireEvent.blur(window);
+  await act(async () => void (await new Promise((done) => setTimeout(done, 5))));
+};
+
+it('gives the keyboard back when it takes it once its task is left', async () => {
+  const stop = watchKeyboard();
+  const { unmount } = show();
+  await seen();
+  await grab();
+  expect(document.activeElement).toBe(frame());
+  await act(async () => unmount());
+  await grab();
+  expect(document.activeElement).not.toBe(frame());
+  stop();
+});
+
+it('has no keyboard while it is folded, but while it is open large', async () => {
+  const stop = watchKeyboard();
+  show();
+  await seen();
+  await grab();
+  fireEvent.click(screen.getByRole('button', { name: 'Rates' }));
+  expect(document.activeElement).not.toBe(frame());
+  await grab();
+  expect(document.activeElement).not.toBe(frame());
+  fireEvent.click(screen.getByRole('button', { name: 'Open large' }));
+  await grab();
+  expect(document.activeElement).toBe(frame());
+  await act(async () => openLarge(null));
+  expect(document.activeElement).not.toBe(frame());
+  stop();
+});
+
+it('drafts nothing from out of sight', async () => {
+  const { unmount } = show();
+  await seen();
+  await act(async () => unmount());
+  await grab();
+  await say({ dash: 'draft', text: 'Use 4 %' });
+  expect(draftOf('t1')).toBe('');
+  show();
+  await grab();
+  fireEvent.click(screen.getByRole('button', { name: 'Rates' }));
+  await grab();
+  await say({ dash: 'draft', text: 'Use 4 %' });
+  expect(draftOf('t1')).toBe('');
 });

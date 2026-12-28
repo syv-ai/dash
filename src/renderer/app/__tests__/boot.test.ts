@@ -350,8 +350,9 @@ describe('boot', () => {
     // the clock's focus, blur and visibility (review's PR poll ticks from boot), the
     // PR poll's own focus (the review reloads on it), and system health's focus (a
     // memory warning waits for it), the reveal key's keydown, keyup, pointerdown and blur,
-    // and the layout's resize (the sidebars give way to a narrow window)
-    expect(outside.windowListeners()).toBe(21);
+    // the layout's resize (the sidebars give way to a narrow window), and the blur that tells
+    // of a live page out of sight taking the keyboard
+    expect(outside.windowListeners()).toBe(22);
 
     stop();
     expect(outside.live()).toEqual([]);
@@ -361,6 +362,6 @@ describe('boot', () => {
     // A second boot after teardown ends in the same state (rule 6).
     boot();
     expect(outside.live().sort()).toEqual(first);
-    expect(outside.windowListeners()).toBe(21);
+    expect(outside.windowListeners()).toBe(22);
   });
 });

@@ -9,16 +9,9 @@ import {
   DisclosureChevron,
 } from '@renderer/ui/primitives';
 import { Banner, CopyButton, Dialog, DialogBody, DialogHeader } from '@renderer/ui/blocks';
-import { isParked, showPage, startAfresh } from './livePages';
+import { foldPage, isParked, showPage, startAfresh } from './livePages';
 import { widgetTitle } from './widgetPage';
-import {
-  foldWidget,
-  openLarge,
-  runAgain,
-  usePageHeight,
-  useWidgets,
-  widgetName,
-} from './widgetStore';
+import { openLarge, runAgain, usePageHeight, useWidgets, widgetName } from './widgetStore';
 
 interface WidgetProps {
   taskId: string;
@@ -49,7 +42,7 @@ export function Widget({ taskId, html }: WidgetProps) {
   const copy = <CopyButton text={html} title="Copy its code" />;
   return (
     <div ref={ref} className="overflow-hidden rounded-lg border border-line">
-      <Collapsible open={!isFolded} onOpenChange={(open) => foldWidget(name, !open)}>
+      <Collapsible open={!isFolded} onOpenChange={(open) => foldPage(name, !open)}>
         <div className="flex items-center gap-1 pr-1.5">
           <CollapsibleTrigger className="flex min-w-0 flex-1 items-center gap-1.5 rounded-lg py-2 pl-2 text-left">
             <DisclosureChevron />

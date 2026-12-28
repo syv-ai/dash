@@ -68,6 +68,12 @@ export const foldWidget = (name: string, isFolded: boolean) =>
 export const noteAfresh = (name: string) =>
   useWidgets.setState((s) => ({ runs: new Map(s.runs).set(name, (s.runs.get(name) ?? 0) + 1) }));
 
+/** Folded, and not open large: its page can't be seen. */
+export const isFoldedAway = (name: string) => {
+  const { folded, large } = useWidgets.getState();
+  return folded.has(name) && large !== name;
+};
+
 export const openLarge = (name: string | null) => useWidgets.setState({ large: name });
 
 export const noteStopped = (names: readonly string[]) =>
@@ -98,11 +104,12 @@ export function takeSaid(name: string, address: string, words: string): void {
     for (const oldest of [...fields.keys()].slice(0, -FIELDS_KEPT)) fields.delete(oldest);
   }
   if (said?.kind !== 'draft') return;
-  // A page can't take the focus by itself, so only the one the person is in may write, and not
-  // while they write in the box. The page keeps the focus: with it in the box, the Enter they
+  // Only the page the person is in may write, and not while they write in the box, nor from out of
+  // sight. (A page can take the focus by itself for some seconds after a click in it alone.) The page keeps the focus: with it in the box, the Enter they
   // meant for the page would send what the page wrote.
   const focused = document.activeElement;
   if (!(focused instanceof HTMLIFrameElement) || focused.src !== address) return;
+  if (focused.closest('[aria-hidden=true]') || isFoldedAway(name)) return;
   if (!draftFromPage(taskOf(name), name, said.text)) return;
   track('conversation_widget_drafted');
   // The large one covers the box.
