@@ -41,6 +41,7 @@ let endLoan: Teardown | null = null;
  * frame has it meanwhile, in the same pane, and hands it back: once the keys are
  * let go, or as it is focused again, by a dialog the chord opened, say. If
  * something else has the keyboard by then, it keeps it.
+ * Keys let go before this runs are told of by nobody: a walk waits for the next ones to be.
  */
 function borrowFrom(frame: HTMLElement): HTMLElement {
   endLoan?.();
