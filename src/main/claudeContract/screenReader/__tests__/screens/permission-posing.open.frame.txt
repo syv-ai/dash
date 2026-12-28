@@ -37,12 +37,12 @@
         "text": "Permission Required: Bash command"
       },
       {
-        "kind": "quote",
-        "text": "List files"
+        "kind": "text",
+        "text": "> List files"
       },
       {
-        "kind": "quote",
-        "text": "ls"
+        "kind": "text",
+        "text": "> ls"
       },
       {
         "kind": "text",
@@ -152,12 +152,12 @@
           "text": "Permission Required: Bash command"
         },
         {
-          "kind": "quote",
-          "text": "List files"
+          "kind": "text",
+          "text": "> List files"
         },
         {
-          "kind": "quote",
-          "text": "ls"
+          "kind": "text",
+          "text": "> ls"
         },
         {
           "kind": "text",

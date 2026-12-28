@@ -292,6 +292,20 @@ describe('screens a run rarely leaves behind', () => {
     });
   });
 
+  it.each([
+    ['a plan', 'Permission Required: Ready to code?'],
+    ["what Claude gives an MCP server's tool", 'Permission Required: Tool use'],
+  ])('keeps every line of %s as it stands, whatever it looks like elsewhere', (_, head) => {
+    const lines = [
+      ...['on: push', 'Search: secrets', 'level: high, 3 of 5', 'drop  everything'],
+      ...['5 more below', '> not now', ' 12 + word', '4. Yes'],
+    ];
+    const frame = plan(head, ...lines);
+    const items = frame.kind === 'panel' ? frame.panel.items : [];
+    expect(items.slice(0, -2)).toEqual(lines.map((text) => ({ kind: 'text', text })));
+    expect(items.slice(-2).map(({ kind }) => kind)).toEqual(['option', 'option']);
+  });
+
   it('calls a prompt plain when it could begin in two places', () => {
     const frame = plan(
       'Permission Required: Bash',

@@ -252,11 +252,16 @@ function readPanel({ region, sure, said }: Region, { cursor: at, cols }: Screen)
   const options = optionRows(rest, input);
   const grouped = input ? new Set<number>() : groupedRows(rest);
   const isPrompt = region.some(({ text }) => matches(g.PROMPT_HEAD, text));
-  const change = isPrompt ? changeIn(rest, g.NEW_FILE.test(title)) : null;
+  const isUnmarked = g.UNMARKED_HEAD.test(title);
+  const change = isPrompt && !isUnmarked ? changeIn(rest, g.NEW_FILE.test(title)) : null;
+  // What a permission is asked for shows as it stands, though a line of it looks like a row or a search.
+  const isAskedFor = ({ row }: Line) =>
+    g.LEAVE_HEAD.test(title) && [...options].every((option) => row < option);
   const read = rest
     .filter(({ row }) => row !== entry?.row)
     .flatMap((line): PanelItem[] => {
       if (change?.rows.has(line.row)) return line.row === change.row ? [change.item] : [];
+      if (isAskedFor(line)) return [isUnmarked ? textOf(line) : quoteOf(line)];
       const isOption = options.has(line.row);
       const isGrouped = grouped.has(line.row);
       return [readItem(line, { cursorRow, isForm, isOption, isGrouped })];
@@ -618,8 +623,14 @@ function readItem({ text, row }: Line, context: ItemContext): PanelItem {
       })),
     };
   }
-  if ((m = g.QUOTE.exec(text))) return { kind: 'quote', text: m[1]! };
-  return { kind: 'text', text };
+  return quoteOf({ text });
+}
+
+const textOf = ({ text }: Pick<Line, 'text'>): PanelItem => ({ kind: 'text', text });
+
+function quoteOf(line: Pick<Line, 'text'>): PanelItem {
+  const [, quoted] = g.QUOTE.exec(line.text) ?? [];
+  return quoted === undefined ? textOf(line) : { kind: 'quote', text: quoted };
 }
 
 function readOption(text: string): PanelItem {

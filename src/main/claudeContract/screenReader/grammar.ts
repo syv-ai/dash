@@ -48,9 +48,13 @@ export const CALLED = /^tool: /;
 /** A message to Claude, which starts a turn. */
 export const SAID = /^you: /;
 
+/** The first line of a prompt for a permission. */
+export const LEAVE_HEAD = /^Permission Required: /;
+/** That of one over a plan or what an MCP tool is given: Claude's own lines, with no mark before them. */
+export const UNMARKED_HEAD = /^Permission Required: (?:Tool use|Ready to code\?)$/;
 /** The first line of a prompt that little else on screen begins with. */
 export const OWN_HEAD: readonly RegExp[] = [
-  /^Permission Required: /,
+  LEAVE_HEAD,
   /^MCP server “.+” (requests your input|wants to open a URL)$/,
 ];
 /** The first line of a prompt that opens over the conversation. */
