@@ -250,6 +250,8 @@ function directHost(proxies, exceptions) {
 export const register = (on) => {
   on('session.start', async ($, e, next) => {
     const started = await next(e);
+    // A `claude -p` that Claude or a script of the session's runs has its env, and so this mod too.
+    if (e.isInteractive === false) return started;
     const portFile = await $.env.get('DASH_LIVE_PORT_FILE');
     const task = await $.env.get('DASH_LIVE_TASK');
     const token = await $.env.get('DASH_LIVE_TOKEN');

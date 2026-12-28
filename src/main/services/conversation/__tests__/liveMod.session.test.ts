@@ -89,8 +89,8 @@ beforeEach(async () => {
 });
 afterEach(() => vi.useRealTimers());
 
-const start = async () => {
-  await emit('session.start');
+const start = async (isInteractive = true) => {
+  await emit('session.start', { isInteractive });
   await settled();
 };
 
@@ -359,11 +359,15 @@ describe('what the person can run', () => {
 });
 
 describe('where it stays quiet', () => {
-  const says = async () => {
-    await start();
+  const says = async (isInteractive?: boolean) => {
+    await start(isInteractive);
     await respond([text('Hi'), settled]);
     return engine.http.fetch.mock.calls.length > 0;
   };
+
+  it("is a `claude -p` run in the session, which has the session's env", async () => {
+    expect(await says(false)).toBe(false);
+  });
 
   it('is a session Dash gave no token', async () => {
     env = {};
