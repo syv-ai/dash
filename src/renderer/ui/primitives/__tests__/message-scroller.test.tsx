@@ -76,11 +76,9 @@ function layOut() {
   });
 }
 
-const rows = () => (
+const rows = (isRead = true) => (
   <MessageScroller label="Rows" isGrowing={false} onJump={() => {}}>
-    {Object.keys(heights).map((id) => (
-      <MessageScrollerItem key={id} messageId={id} />
-    ))}
+    {isRead && Object.keys(heights).map((id) => <MessageScrollerItem key={id} messageId={id} />)}
   </MessageScroller>
 );
 /** What a layout and the frame after it bring. */
@@ -112,6 +110,23 @@ it('opens at its end, and follows text that grew again before the browser told o
   fireEvent.scroll(pane());
   await settle();
   expect(fromEnd()).toBe(0);
+});
+
+it('fades in as one with its first rows, not before them and not again with more', async () => {
+  // Nothing animates here: the class is all there is of a fade, which starts anew only where it comes anew.
+  const fades = () => pane().classList.contains('animate-fade-in');
+  const { rerender } = render(rows(false));
+  await settle();
+  expect(fades()).toBe(false);
+  rerender(rows());
+  expect(fades()).toBe(true);
+  await settle();
+  expect(fromEnd()).toBe(0);
+  const opened = pane();
+  heights = { earlier: 400, ...heights, c: 50 };
+  rerender(rows());
+  expect(pane()).toBe(opened);
+  expect(fades()).toBe(true);
 });
 
 it('stays where the person scrolled up to, and follows again from the end', async () => {
