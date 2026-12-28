@@ -74,7 +74,7 @@ export function ConversationPane({ taskId, cwd }: { taskId: string; cwd: string 
   const pane = usePane({
     id: 'agent',
     kind: 'agentTerminal',
-    // The message box, or what Claude asks; neither is there while it attaches.
+    // The message box, or what Claude asks; while it attaches, what stands in their place.
     focus: () => focusDock(dock.current),
   });
 

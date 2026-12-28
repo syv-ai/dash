@@ -11,6 +11,7 @@ import {
 } from '@renderer/ui/primitives';
 import { StatusDot } from '@renderer/ui/components';
 import { Composer } from './Composer';
+import { TAKES_KEYS } from './dockFocus';
 import { dockIn, reopen, switchNow, useDocks } from './dockStore';
 import { isThinking, liveOf, useLive } from './liveStore';
 import { FolderContext } from './FileLink';
@@ -52,7 +53,10 @@ function Foot({ taskId, cwd, dock }: { taskId: string; cwd: string; dock: DockSt
     case 'starting':
       return (
         <Standing>
-          <p className="type-caption">Connecting to the session…</p>
+          {/* Holds the keyboard until the box or a panel is there: focus that goes with it heals to them. */}
+          <p {...TAKES_KEYS} tabIndex={-1} className="type-caption outline-none">
+            Connecting to the session…
+          </p>
         </Standing>
       );
     case 'switching':

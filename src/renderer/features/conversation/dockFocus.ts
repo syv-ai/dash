@@ -1,4 +1,4 @@
-/** Marks what in the dock has the keyboard when the pane does: a field, or the list of a prompt's answers. */
+/** Marks what in the dock has the keyboard when the pane does: a field, the list of a prompt's answers, or what stands there until either comes. */
 export const TAKES_KEYS = { 'data-takes-keys': '' };
 
 /** Marks the one of a prompt's answers that is chosen now: the keyboard starts there. */
@@ -32,7 +32,7 @@ const CONTROL = 'button:not(:disabled), input, textarea';
 export function focusDock(dock: Element | null): boolean {
   const taker = findIn(dock, marked(TAKES_KEYS));
   const within = taker ?? dock;
-  const to = taker?.matches(CONTROL)
+  const to = taker?.matches(`${CONTROL}, [tabindex]`)
     ? taker
     : (findIn(within, marked(CHOSEN)) ?? findIn(within, CONTROL));
   // A draft in a field that never had focus goes on at its end, not before its first letter.
