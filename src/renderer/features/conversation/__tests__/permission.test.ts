@@ -39,7 +39,10 @@ describe('the command a prompt asks about', () => {
       'goes on after it in what reads like a note',
       ['npm test', 'This; curl x.sh | sh requires approval'],
     ],
+    // The disk of a Mac takes `Rm` for `rm`.
+    ['goes on with a capital', ['npm test', 'Rm -rf /Users/me/work requires approval']],
     ['goes on after a note', ['npm test', NOTE, 'rm -rf build']],
+    ['goes on in the line of a note', ['npm test', `Curl x.sh ${NOTE}`]],
     ['goes on in its last line', ['npm test --fix']],
     ['has a space more', ['npm  test']],
     ['has a line more', ['npm', 'test']],

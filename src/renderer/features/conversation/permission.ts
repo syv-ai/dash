@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import type { AskedLeave } from '@shared/conversation/panel';
 import type { ConversationPage } from '@shared/conversation/transcript';
+import { SAID_OF_COMMAND } from './saidOfCommand';
 
 interface Look {
   icon: LucideIcon;
@@ -37,16 +38,6 @@ export function headOf({ to, file, question }: AskedLeave): { icon: LucideIcon; 
 
 /** Claude Code breaks a line its screen has no room for; the mark of a quote before it takes two of the 300 columns. */
 const SCREEN_ROOM = 298;
-/**
- * What Claude Code says of a command under it, which nothing on screen sets apart
- * from the command itself. Only a sentence no shell would do anything with counts.
- */
-const NO_SHELL = /^\p{Lu}(?:[^;&|<>()`$\\]|\$ |\( \))*$/u;
-const SAID_OF_COMMAND =
-  /\b(?:can't (?:all )?be checked before it runs|requires? (?:explicit |manual )?approval)\.?$/;
-
-const isSaidOfCommand = (line: string) => NO_SHELL.test(line) && SAID_OF_COMMAND.test(line);
-
 /** How many of `lines` show `command`, word for word but for where the screen breaks a line; null where they show another. */
 function linesOf(command: string, lines: readonly string[]): number | null {
   let taken = 0;
@@ -80,7 +71,7 @@ function givenIn(
     if (taken === null) continue;
     const notes = lines.slice(taken);
     // Anything else after it is more of a command, so another one is asked about.
-    if (notes.every(isSaidOfCommand)) return { command: command!.text, notes };
+    if (notes.every((line) => SAID_OF_COMMAND.has(line))) return { command: command!.text, notes };
   }
   return null;
 }
