@@ -10,8 +10,9 @@ import { roleColor } from '@renderer/lib';
 /** What a page takes on of Dash's look, as CSS properties of its root. */
 export type WidgetLook = Readonly<Record<string, string>>;
 
-/** The page's variables, by the role token each is; `--ground` is what it stands on. */
+/** The page's variables, by the role token each is. */
 const VARIABLES = {
+  '--ground': '--well',
   '--raised': '--raised',
   '--hover': '--hover',
   '--line': '--line',
@@ -24,12 +25,9 @@ const VARIABLES = {
   '--bad': '--state-fail',
 };
 
-export function widgetLook(theme: 'dark' | 'light', ground: '--well' | '--dialog'): WidgetLook {
-  const colours = Object.entries({ '--ground': ground, ...VARIABLES }).map(([name, token]) => [
-    name,
-    roleColor(token, ''),
-  ]);
-  return { 'color-scheme': theme, ...Object.fromEntries(colours) };
+export function widgetLook(theme: 'dark' | 'light'): WidgetLook {
+  const colours = Object.entries(VARIABLES).map(([name, token]) => [name, roleColor(token, '')]);
+  return { '--scheme': theme, ...Object.fromEntries(colours) };
 }
 
 /** Sent to the page as the theme changes, so it keeps what was done in it. */
@@ -46,18 +44,21 @@ const headOf = (look: WidgetLook) => `<meta charset="utf-8"><style>
   .map(([name, value]) => `${name}: ${value};`)
   .join(' ')} }
 html, body { height: auto !important; min-height: 0 !important; }
-html { background: var(--ground); }
+/* No ground of its own: it stands on the conversation's, so its text has to go with that. A frame
+   shows through only where its scheme is its page's (\`Widget\`'s \`scheme-*\`). */
+:root { color-scheme: var(--scheme) !important; }
+html, body { background: transparent !important; color: var(--ink) !important; }
 :where(body) {
-  margin: 0; display: flow-root; color: var(--ink); overflow-wrap: break-word;
+  margin: 0; display: flow-root; overflow-wrap: break-word;
   font: 14px/1.5 'SF Pro Text', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
 }
 :where(*) { box-sizing: border-box; }
-:where(body > :not(script, style) ~ :not(script, style)) { margin-top: 16px; }
 :where(button, input, select, textarea) { margin: 0; font: inherit; accent-color: var(--accent); }
 :where(button, select, textarea, input:not([type=range], [type=checkbox], [type=radio], [type=color])) {
   color: inherit; background: var(--raised); border: 1px solid var(--line); border-radius: 6px; padding: 4px 10px;
 }
 :where(button):hover { background: var(--hover); }
+:where(body > :not(script, style) ~ :not(script, style)) { margin-top: 16px; }
 </style><script>(() => {
   let last = Promise.resolve();
   const tell = (message) => {

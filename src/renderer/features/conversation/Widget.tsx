@@ -30,7 +30,7 @@ export function Widget({ taskId, html }: WidgetProps) {
   const title = widgetTitle(html);
   const copy = <CopyButton text={html} title="Copy its code" />;
   return (
-    <div ref={ref} className="group/widget overflow-hidden rounded-lg border border-line bg-well">
+    <div ref={ref} className="group/widget overflow-hidden rounded-lg border border-line">
       <div className="flex items-center gap-1 border-b border-line py-1 pr-1.5 pl-3">
         <span className="type-caption min-w-0 flex-1 truncate">{title}</span>
         <div className="flex opacity-0 transition-opacity group-focus-within/widget:opacity-100 group-hover/widget:opacity-100 has-data-copied:opacity-100">
@@ -91,7 +91,7 @@ function WidgetFrame({
 }) {
   const height = useWidgets((s) => s.heights.get(name)) ?? FIRST_HEIGHT;
   const theme = usePageTheme();
-  const look = useMemo(() => widgetLook(theme, isLarge ? '--dialog' : '--well'), [theme, isLarge]);
+  const look = useMemo(() => widgetLook(theme), [theme]);
   // Only the look it starts with is in the page: a new page would lose what was done in it.
   const [firstLook] = useState(look);
   const page = useMemo(
@@ -116,7 +116,7 @@ function WidgetFrame({
         track('conversation_widget_run');
         tellLook(e.currentTarget);
       }}
-      className="block w-full border-0"
+      className="block w-full border-0 scheme-light dark:scheme-dark"
     />
   );
 }

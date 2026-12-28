@@ -29,7 +29,7 @@ describe('saidByWidget', () => {
 });
 
 describe('widgetDocument', () => {
-  const look = { 'color-scheme': 'dark', '--ink': '#fff' };
+  const look = { '--scheme': 'dark', '--ink': '#fff' };
 
   it('puts the look and the page’s own voice ahead of what Claude wrote, in standards mode', () => {
     const page = widgetDocument('<script>go()</script>', look);
