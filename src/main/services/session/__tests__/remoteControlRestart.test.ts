@@ -965,12 +965,11 @@ describe('remote control asked for over dashctl', () => {
     m.claude = async (args) => {
       if (args[0] === '--bg' && !off) {
         off = dash.sessions.disableRemoteControl(taskId);
-        off.catch(() => {});
       }
       return claude.cli(args);
     };
     await dash.sessions.start(taskId);
-    await expect(off).rejects.toThrow(/next session starts without it.*may still/);
+    expect(await off).toEqual({ panel: false, mayStillBeOn: true });
     await later(60_000);
     expect(status()).toEqual({ wanted: false, state: 'on', url: link() });
     await restart();
@@ -1096,9 +1095,10 @@ describe('remote control asked for over dashctl', () => {
       const readable = JSON.stringify({ bridgeSessionId: claude.bridge(job().id) });
       await pastTheMinute();
       expect(shownState()).toEqual({ url: null });
-      await expect(dash.sessions.disableRemoteControl(taskId)).rejects.toThrow(
-        /may still have it on/,
-      );
+      expect(await dash.sessions.disableRemoteControl(taskId)).toEqual({
+        panel: false,
+        mayStillBeOn: true,
+      });
       expect(status()).toEqual({ wanted: false, state: 'unknown', url: null });
       expect(settingOf()).toBe(false);
       spoil(readable);
@@ -1227,6 +1227,24 @@ describe('the prompt a session was started with', () => {
       expect(dash.db.getPendingPrompt(taskId)).toBeNull();
     },
   );
+
+  it('is not sent again where the folder that would say whether it was read can’t be', async () => {
+    dash.sessions.setInitialPrompt(taskId, PROMPT);
+    await dash.sessions.start(taskId);
+    const projects = path.join(root, 'claude', 'projects');
+    fs.renameSync(projects, `${projects}-away`);
+    fs.writeFileSync(projects, 'no folder');
+    m.claude = async (args) => {
+      if (args[0] === '--bg') {
+        fs.rmSync(projects);
+        fs.renameSync(`${projects}-away`, projects);
+      }
+      return claude.cli(args);
+    };
+    await restart();
+    expect(claude.dispatched).toHaveLength(2);
+    expect(promptOf(last())).toBeNull();
+  });
 
   it('is not sent again once it was worked on, though its transcript is gone since', async () => {
     dash.sessions.setInitialPrompt(taskId, PROMPT);

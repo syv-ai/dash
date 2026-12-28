@@ -23,7 +23,13 @@ export function RemoteControlItems({
   const turnOff = () => {
     if (mayBeLinked(state)) menuFocus.focusTerminalOnClose();
     request('pty:disableRemoteControl', { taskId }).then(
-      ({ panel }) => {
+      ({ panel, mayStillBeOn }) => {
+        if (mayStillBeOn) {
+          toast.warning('Remote control is off from the next session on', {
+            description:
+              'The session that runs may still have it on, or connect. Restart it to be sure.',
+          });
+        }
         if (!panel) return;
         toast.info('Choose Disconnect in the session', {
           description: "Claude Code's Remote Control panel is open in the task's session.",

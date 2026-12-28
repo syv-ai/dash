@@ -73,8 +73,8 @@ export interface RemoteControlStatus {
   /**
    * `on`: the job names a link, and its process said it connected, or let its first
    * minute pass without a word that it hadn't. `connecting`: it started, or was asked,
-   * within the last minute, or since Dash could last list the sessions. `unknown`: the job's state can't be read, so it may be
-   * reachable or not.
+   * within the last minute, or since Dash could last list the sessions. `unknown`: the
+   * job's state can't be read, so it may be reachable or not.
    */
   state: 'on' | 'connecting' | 'off' | 'unknown';
   /** The session's claude.ai link, while `on`. */

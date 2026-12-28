@@ -27,6 +27,7 @@ import {
   CLI_PROBE_TIMEOUT_MS,
   type ClaudeHome,
   type ClaudeJob,
+  sessionConversation,
 } from '@main/services/claude';
 import { loadWorkspaceConfig } from '@main/services/projects';
 import { app, type WebContents } from 'electron';
@@ -365,8 +366,9 @@ async function reapIfClosed(taskId: string, job: ClaudeJob): Promise<void> {
 /**
  * Stop and forget a job the task goes on without, its scratch files set aside
  * for the job that follows. The files come first: when they can't be taken out
- * it throws, and the job stays, stopped, with them in its folder. `hasEnded`
- * throws in the same way where the job must not go before its session is seen to have ended.
+ * it throws, and the job stays, stopped, with them in its folder. `hasEnded` runs
+ * between the stop and that, and throws in the same way where the job must not go
+ * before its session is seen to have ended.
  */
 async function retireJob(
   taskId: string,
@@ -1714,17 +1716,21 @@ export class TaskSessionService {
     const untaken =
       current && startsFresh && !isAskedFresh ? await untakenPrompt(task, job, current) : null;
     const forgetsCopy = opts.fresh && owedCopy(taskId) !== null;
+    let isUntaken = false as boolean;
     await retireJob(taskId, job, {
       ...call,
-      ...(opts.moves && {
-        hasEnded: () => assertEnded(job.home, { jobId: job.id, sessionId: null }),
-      }),
+      hasEnded: async () => {
+        if (opts.moves) await assertEnded(job.home, { jobId: job.id, sessionId: null });
+        // Only on a plain no, which takes the job's folder: where that can't be told, the
+        // session may have come to its prompt, and it would be sent twice.
+        isUntaken = !!current && sessionConversation(task, current) === 'no';
+      },
     });
     opts.signal?.throwIfAborted();
     // The session may have come to its prompt until it stopped.
     const hasTaken = startsFresh && !isAskedFresh && goesOn();
     if (hasTaken && !opts.fresh) startsFresh = false;
-    if (untaken !== null && !hasTaken) this.setInitialPrompt(taskId, untaken);
+    if (untaken !== null && isUntaken) this.setInitialPrompt(taskId, untaken);
     // Only now: refused above, the task goes on in the conversation it has.
     if (startsFresh) {
       sessionId = null;
@@ -1771,9 +1777,10 @@ export class TaskSessionService {
 
   /**
    * After a change to how the task launches: restart the session it has, or null
-   * where it has none or was archived meanwhile, whose next start takes the change. Asked at its turn in the
-   * queue: a start under way launches as the task was. `remoteControl` is stored in
-   * that same turn, once the job that goes had its own last word on it stored.
+   * where it has none or was archived meanwhile, whose next start takes the change.
+   * Asked at its turn in the queue: a start under way launches as the task was.
+   * `remoteControl` is stored in that same turn, once the job that goes had its own
+   * last word on it stored.
    */
   async relaunch(
     taskId: string,
@@ -2058,31 +2065,26 @@ export class TaskSessionService {
    * Turn off remote control, at its turn in the queue: a start under way has read
    * what was wanted before. A link the session has, or may still have, only the
    * session can drop: `/rc` opens Claude Code's panel in the pane for the person to
-   * disconnect it, which the next listing sees.
+   * disconnect it, which the next listing sees. `mayStillBeOn`: off from the next
+   * session on, while the one that runs can't be told to be.
    */
-  async disableRemoteControl(taskId: string): Promise<{ panel: boolean }> {
-    const panel = await this.ops.run(taskId, 'settings', async () => {
-      if (remoteControlService.mayBeLinked(taskId)) return true;
+  async disableRemoteControl(taskId: string): Promise<{ panel: boolean; mayStillBeOn?: true }> {
+    const off = await this.ops.run(taskId, 'settings', async () => {
+      if (remoteControlService.mayBeLinked(taskId)) return { panel: true };
       // The link of a typed `/rc` would turn it on again, over what is stored here.
       if (remoteControlService.isExpected(taskId)) {
         throw new IpcError('It is still connecting. Turn it off once it is on.', 'UNAVAILABLE');
       }
       const { state } = remoteControlService.statusOf(taskId);
       remoteControlService.want(taskId, false);
-      if (state !== 'off') {
-        throw new IpcError(
-          'Its next session starts without it, but the one that runs may still have it on, or connect. Restart the session to be sure.',
-          'UNAVAILABLE',
-        );
-      }
-      return false;
+      return { panel: false, ...(state !== 'off' && { mayStillBeOn: true as const }) };
     });
-    if (!panel) return { panel };
+    if (!off.panel) return off;
     if (!this.ptys.has(taskId)) {
       throw new IpcError('Open the task first: its session has to disconnect it.', 'UNAVAILABLE');
     }
     await this.typeRc(taskId);
-    return { panel };
+    return off;
   }
 
   /**
