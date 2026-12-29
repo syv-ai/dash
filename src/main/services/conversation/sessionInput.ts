@@ -561,6 +561,8 @@ export async function cycleMode(terminal: SessionTerminal): Promise<void> {
 const PRESS_MS = 4000;
 /** The same for the keyboard to show in the pane: it never does where the pane had it and gave it away. */
 const ENTERED_MS = 2000;
+/** How long the first stop is watched before it is trusted. */
+const SETTLED_MS = 300;
 
 /**
  * Presses a button of a mod's pane, by Tab from one to the next, and gives the
@@ -644,8 +646,9 @@ async function tabTo(terminal: SessionTerminal, pane: Pane, button: number): Pro
   // Shows only where the pane has a stop of its own to start at.
   if (!(await moves(0))) {
     await press(TAB, Date.now() + ENTERED_MS);
-    // That start may show this late, with the Tab still to come.
-    while (await moves(0));
+    // That start may show this late, with the Tab still to come: a look can end at the first draw.
+    const settledBy = Date.now() + SETTLED_MS;
+    while (Date.now() < settledBy) await moves(settledBy);
   }
   while (!isThere()) {
     if (Date.now() >= until) throw new InputRefused('NOT_TAKEN');
