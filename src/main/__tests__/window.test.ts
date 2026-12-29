@@ -1,5 +1,5 @@
 import type { EventEmitter } from 'node:events';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { BrowserWindow } from 'electron';
 import { createLinkOpener } from '@main/utils/linkOpener';
 import { linkOpenerDeps } from '../linkOpenerDeps';
@@ -27,9 +27,14 @@ vi.mock('electron', async () => {
       setWebRTCIPHandlingPolicy: vi.fn(),
       getURL: () => 'file:///app/index.html',
       send: (...args: unknown[]) => void m.sent.push(args),
+      mainFrame: { executeJavaScript: vi.fn() },
     });
     isDestroyed = () => false;
-    once = vi.fn();
+    isVisible = vi.fn(() => false);
+    getBounds = () => this.options;
+    getContentBounds = () => this.options;
+    setSize = vi.fn();
+    show = vi.fn();
     setMenu = vi.fn();
     setTitle = vi.fn();
     loadURL = vi.fn(async () => {});
@@ -40,6 +45,7 @@ vi.mock('electron', async () => {
     screen: {
       getCursorScreenPoint: () => ({ x: 0, y: 0 }),
       getDisplayNearestPoint: () => ({ workArea: { x: 0, y: 0, width: 1440, height: 900 } }),
+      getDisplayMatching: () => ({ workArea: { x: 0, y: 0, width: 1440, height: 900 } }),
     },
     shell: { openExternal: async (url: string) => void m.opened.push(url) },
     app: { isPackaged: true, getApplicationNameForProtocol: () => '' },
@@ -107,6 +113,37 @@ describe("the page's lifecycle", () => {
         `kill:${page.id}`,
       ]);
     }
+  });
+});
+
+describe('the first show on Wayland', () => {
+  beforeEach(() => void vi.stubEnv('XDG_SESSION_TYPE', 'wayland'));
+  afterEach(() => void vi.unstubAllEnvs());
+
+  const open = () => createWindow(createLinkOpener(linkOpenerDeps({ getTask: () => undefined })));
+
+  it("fits the display at the desktop's text scale, which only the page sees", async () => {
+    const win = open();
+    vi.mocked(win.webContents.mainFrame.executeJavaScript).mockResolvedValue(1440 * 1.25);
+    win.emit('ready-to-show');
+    await vi.waitFor(() => expect(win.show).toHaveBeenCalled());
+    expect(win.setSize).toHaveBeenCalledWith(1152, 672);
+  });
+
+  it('leaves the size of a window a second launch has already shown', async () => {
+    const win = open();
+    vi.mocked(win.isVisible).mockReturnValue(true);
+    vi.mocked(win.webContents.mainFrame.executeJavaScript).mockResolvedValue(1440 * 2);
+    win.emit('ready-to-show');
+    await vi.waitFor(() => expect(win.show).toHaveBeenCalled());
+    expect(win.setSize).not.toHaveBeenCalled();
+  });
+
+  it('still comes when the page does not answer', async () => {
+    const win = open();
+    vi.mocked(win.webContents.mainFrame.executeJavaScript).mockRejectedValue(new Error('gone'));
+    win.emit('ready-to-show');
+    await vi.waitFor(() => expect(win.show).toHaveBeenCalled());
   });
 });
 

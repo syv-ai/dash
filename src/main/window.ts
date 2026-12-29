@@ -6,6 +6,7 @@ import { telemetryService } from '@main/services/telemetry';
 import { wizardHost } from '@main/wizard';
 import { followFrameKeys } from '@main/utils/frameKeys';
 import { applyZoom } from './zoom';
+import { caught } from '@shared/caught';
 import type { LinkOpener } from '@main/utils/linkOpener';
 import { launchBounds } from '@main/utils/launchBounds';
 import { mayNavigate } from '@main/utils/navigation';
@@ -19,6 +20,29 @@ import { onPageEnd } from '@main/utils/senderWatches';
 export const DEV_URL = process.argv.includes('--dev')
   ? process.env.DASH_DEV_URL || 'http://localhost:3000'
   : null;
+
+/**
+ * Size the window again by the desktop's text scale (GNOME's text size). On
+ * Wayland, Chromium draws the window larger by it but reports the display
+ * without it, so the window would run off the screen; only the page can tell.
+ * Before the first show its device pixels carry the text scale alone, not yet
+ * the display's; times its width, they are the same at any zoom. A window
+ * already shown (a second launch brings it to the front) keeps its size.
+ */
+async function fitTextScale(window: BrowserWindow): Promise<void> {
+  const { workArea } = screen.getDisplayMatching(window.getBounds());
+  const devicePx = (await window.webContents.mainFrame.executeJavaScript(
+    'innerWidth * devicePixelRatio',
+  )) as number;
+  if (window.isVisible()) return;
+  const textScale = devicePx / window.getContentBounds().width;
+  const { width, height } = launchBounds({
+    ...workArea,
+    width: Math.round(workArea.width / textScale),
+    height: Math.round(workArea.height / textScale),
+  });
+  window.setSize(width, height);
+}
 
 /**
  * Dash's window, with its page's lifecycle wired here so a window reopened from
@@ -60,9 +84,15 @@ export function createWindow(links: Pick<LinkOpener, 'fromWindow'>): BrowserWind
   // One step in by default, or the user's level (zoom.ts).
   applyZoom(mainWindow);
 
-  mainWindow.once('ready-to-show', () => {
+  const show = () => {
     mainWindow.show();
     telemetryService.captureStarted(process.uptime() * 1_000);
+  };
+  mainWindow.once('ready-to-show', () => {
+    if (process.env.XDG_SESSION_TYPE !== 'wayland') return show();
+    void fitTextScale(mainWindow)
+      .catch((err: unknown) => caught('window.fitTextScale', err))
+      .then(show);
   });
 
   const page = mainWindow.webContents;
