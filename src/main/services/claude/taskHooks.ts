@@ -170,7 +170,8 @@ export function buildTaskHooks(taskId: string): TaskHooks {
       PreCompact: [{ matcher: '*', hooks: [hook('compact-start', true)] }],
       PostCompact: [{ matcher: '*', hooks: [hook('compact-end', true)] }],
       StopFailure: [{ matcher: '*', hooks: [hook('stop-failure')] }],
-      SessionEnd: [{ matcher: '*', hooks: [hook('session-end', true)] }],
+      // Not async: on Windows the session is gone before an async one has posted.
+      SessionEnd: [{ matcher: '*', hooks: [hook('session-end')] }],
       // Background subagents keep the task working after its own turn ends.
       // Synchronous, so each lands before the turn its report starts.
       SubagentStart: [{ matcher: '', hooks: [hook('subagent-start')] }],
@@ -230,11 +231,13 @@ export function taskContextHook(context: string): CommandHook {
   // Base64 embeds user-controlled content in a shell command safely; quote
   // escaping is fragile with content from GitHub issues and ADO work items.
   const b64 = Buffer.from(hookPayload).toString('base64');
-  // macOS decodes with `base64 -D`, Linux `base64 -d`; Windows has no base64,
-  // so PowerShell does it.
+  // macOS decodes with `base64 -D`, Linux with `base64 -d`. Windows runs hooks in
+  // Git Bash or, without it, in PowerShell, so the line reads the same in both. It
+  // writes bytes: PowerShell's text goes out in the console's code page, which loses
+  // every character that page lacks.
   const command =
     process.platform === 'win32'
-      ? `powershell.exe -NoProfile -Command "[Console]::Out.Write([System.Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('${b64}')))"`
+      ? `powershell.exe -NoProfile -Command "[IO.MemoryStream]::new([Convert]::FromBase64String('${b64}')).WriteTo([Console]::OpenStandardOutput())"`
       : `echo '${b64}' | base64 ${process.platform === 'darwin' ? '-D' : '-d'}`;
   return { type: 'command', command };
 }

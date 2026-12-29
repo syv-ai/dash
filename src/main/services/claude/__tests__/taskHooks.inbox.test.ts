@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterAll } from 'vitest';
-import { pinPlatform, windowsLacks } from '@shared/__tests__/helpers/platform';
+import { pinPlatform } from '@shared/__tests__/helpers/platform';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
@@ -70,6 +70,10 @@ describe('the inbox hooks', () => {
     expect(inbox!.async).toBe(true);
     // The clear/compact entries post to session-start, which sets idle; no inbox there.
     expect(hooks.SessionStart![0]!.hooks[0]!.command).not.toContain('X-Dash-Messaging');
+  });
+
+  it("has Claude Code wait for the session's end to be posted", () => {
+    expect(hooks.SessionEnd![0]!.hooks[0]!.async).toBeUndefined();
   });
 
   it('writes only hook events Claude Code knows, and no new hook fields', () => {
@@ -178,11 +182,20 @@ describe.each(forms)('the hook commands as written on %s', (platform) => {
 });
 
 describe('taskContextHook', () => {
-  it.skipIf(windowsLacks('base64: PowerShell decodes there'))(
-    "prints the task's context as SessionStart output under sh, quotes and all",
-    () => {
-      const context = `Fix "it" — don't break $HOME`;
-      const out = execFileSync('sh', ['-c', taskContextHook(context).command], {
+  const shells = [
+    { shell: 'sh', args: ['-c'], isHere: true },
+    // Where a Windows without Git Bash runs its hooks.
+    {
+      shell: 'powershell.exe',
+      args: ['-NoProfile', '-Command'],
+      isHere: process.platform === 'win32',
+    },
+  ];
+  it.each(shells.filter(({ isHere }) => isHere))(
+    "prints the task's context as SessionStart output under $shell, every character of it",
+    ({ shell, args }) => {
+      const context = `Fix "it" — don't break $HOME, æøå, 日本 ✓`;
+      const out = execFileSync(shell, [...args, taskContextHook(context).command], {
         encoding: 'utf8',
       });
       expect(JSON.parse(out)).toEqual({

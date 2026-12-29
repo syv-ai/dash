@@ -14,3 +14,4 @@ A `release-notes/<version>.md` is what the What's-new dialog shows, and the GitH
 Lengths count the text as shown, without inline code's backticks. `releaseNotes.test.ts` fails on a file that breaks any of these.
 
 - **App:** Dash's window closes sooner when you quit while your Mac is busy, most of all with many past sessions.
+- **Windows:** a task's context comes back whole after a clear or compact, non-English characters too. Nothing to do.
