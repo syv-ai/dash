@@ -29,3 +29,6 @@ Lengths count the text as shown, without inline code's backticks. `releaseNotes.
 - **Conversations:** a conversation you have left no longer stays in memory.
 - **Conversations:** a conversation of thousands of messages opens at once, and no longer stalls with each new one.
 - **Conversation:** what a mod shows in a pane stands over the message box, and its buttons can be pressed.
+- **Settings:** The environment variables in Settings › Claude are now stored encrypted. Nothing to do.
+- **Tasks:** A session that wakes right after Dash starts has your environment variables again. Nothing to do.
+- **Notifications:** Dash no longer shows "Notifications enabled!" at every start, only as you turn them on.

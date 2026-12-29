@@ -1,8 +1,8 @@
 /**
  * The look follows the settings: the root's `dark`/`light` class, every
  * terminal's theme and font, and main's idea of dark (a session started with
- * no pane, by the control API, takes its colours from it). Under System the
- * OS's appearance is followed live.
+ * no pane, by the control API, takes its colours from it) and its native chrome.
+ * Under System the OS's appearance is followed live.
  */
 import { ipc, onSelect, type Unsubscribe } from '@renderer/platform';
 import { useSettings, SYSTEM_DARK_QUERY, resolveIsDark } from '@renderer/state/settings';
@@ -46,10 +46,18 @@ export function syncTheme(): Unsubscribe {
   };
   const offSettings = useSettings.subscribe(refresh);
   media.addEventListener('change', refresh);
+  // Menus, dialogs and scrollbars; under System, Chromium's prefers-color-scheme then follows the OS.
+  const offChrome = onSelect(
+    useSettings,
+    (s) => s.theme,
+    (themeSource) => ipc().send('settings:push', { themeSource }),
+    { immediate: true },
+  );
   const offFont = onSelect(useSettings, (s) => s.terminalFontFamily, showFont, { immediate: true });
   return () => {
     offSettings();
     media.removeEventListener('change', refresh);
     offFont();
+    offChrome();
   };
 }

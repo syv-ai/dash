@@ -66,6 +66,7 @@ export const CHANNELS = {
   'wizard:migrated': 1,
   'project:changed': 1,
   'systemHealth:alert': 1,
+  'settings:values': 1,
   'systemHealth:snapshot': 1,
   'task:noticeHeld': 1,
   'wizard:dismiss': 1,

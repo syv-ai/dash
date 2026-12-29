@@ -1,8 +1,11 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { sanitizeLinkSettings, type LinkSettings } from '@shared/links';
+import { mainSettingDefaults, type MainSettings } from '@shared/mainSettings';
+import { linkMainSettings } from './mainSettings';
 import { type SettingsState, defaultSettings, SETTINGS_REGISTRY } from './settingsKeys';
 import {
+  bus,
   fanOutStorage,
   setToastPolicy,
   type StoreModule,
@@ -35,29 +38,31 @@ type SettingsActions = Omit<GeneratedSetters, keyof SpecialActions> & SpecialAct
 const apply = <T>(value: Updater<T>, prev: T): T =>
   typeof value === 'function' ? (value as (p: T) => T)(prev) : value;
 
+const MAIN_KEYS = Object.keys(mainSettingDefaults(false)) as (keyof MainSettings)[];
+
 export type SettingsStore = SettingsState & SettingsActions;
 
 export const useSettings = create<SettingsStore>()(
   persist(
-    (set) => {
+    (set, get) => {
+      const setterOf = (field: string) => `set${field[0]!.toUpperCase()}${field.slice(1)}`;
+      const own = SETTINGS_REGISTRY.map((e) => [
+        setterOf(e.field),
+        (value: Updater<unknown>) =>
+          set((s) => ({ [e.field]: apply(value, s[e.field]) }) as Partial<SettingsState>),
+      ]);
+      const mains = MAIN_KEYS.map((key) => [
+        setterOf(key),
+        (value: Updater<unknown>) => mainSettings.change(key, apply(value, get()[key]) as never),
+      ]);
       // setLinks below overrides its generated version.
-      const generated = Object.fromEntries(
-        SETTINGS_REGISTRY.map((e) => [
-          `set${e.field[0]!.toUpperCase()}${e.field.slice(1)}`,
-          (value: Updater<unknown>) =>
-            set((s) => ({ [e.field]: apply(value, s[e.field]) }) as Partial<SettingsState>),
-        ]),
-      ) as unknown as GeneratedSetters;
+      const generated = Object.fromEntries([...own, ...mains]) as unknown as GeneratedSetters;
 
       return {
         ...defaultSettings(),
         ...generated,
         setLinks: (value) =>
-          set((s) => {
-            const next = sanitizeLinkSettings(apply(value, s.links));
-            // A refused change keeps the old reference: no re-render, nothing to push again.
-            return JSON.stringify(next) === JSON.stringify(s.links) ? s : { links: next };
-          }),
+          mainSettings.change('links', sanitizeLinkSettings(apply(value, get().links))),
       };
     },
     {
@@ -69,6 +74,26 @@ export const useSettings = create<SettingsStore>()(
   ),
 );
 
+/** The stored settings in, once. Synchronous, as the storage is. */
+function hydrate(): void {
+  if (!useSettings.persist.hasHydrated()) void useSettings.persist.rehydrate();
+}
+
+const mainOf = (s: SettingsState) =>
+  Object.fromEntries(MAIN_KEYS.map((key) => [key, s[key]])) as unknown as MainSettings;
+
+const mainSettings = linkMainSettings(
+  () => mainOf(useSettings.getState()),
+  (settings) => {
+    // Any write saves the whole store: before the stored settings are in, its defaults over them.
+    hydrate();
+    useSettings.setState(settings);
+  },
+);
+
+/** Main's settings into the store, before anything boots: what a module starts with depends on them. */
+export const loadMainSettings = (): Promise<void> => mainSettings.load();
+
 /**
  * Brings the stored settings in. Nothing may set a setting before it runs
  * (the write would persist a default over the stored value), and nothing
@@ -79,8 +104,9 @@ export const settingsModule: StoreModule = {
   name: 'settings',
   after: ['platform'],
   init({ add }) {
-    // Synchronous: the storage is, so the first render sees the stored settings.
-    void useSettings.persist.rehydrate();
+    // So the first render sees them.
+    hydrate();
+    add(bus.on('settings:values', mainSettings.receive));
     setToastPolicy(() => toastPolicyFrom(useSettings.getState()));
     add(() => setToastPolicy(null));
   },

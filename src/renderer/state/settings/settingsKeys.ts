@@ -10,11 +10,6 @@ import {
   strOrUndefined,
 } from './settingsCodecs';
 import {
-  COMMAND_PRIORITIES,
-  DEFAULT_COMMAND_PRIORITY,
-  type CommandPriority,
-} from '@shared/commandPriority';
-import {
   AUTO_SLEEP_CHOICES,
   TERMINAL_THEME_IDS,
   clampKeptReady,
@@ -25,17 +20,15 @@ import {
 import { NOTIFICATION_SOUNDS, type NotificationSound } from '@renderer/platform';
 import { os } from '@renderer/lib';
 import { PERMISSION_MODES, TASK_MODELS, type PermissionMode, type TaskModel } from '@shared/types';
-import { DEFAULT_EFFORTS, type DefaultEffort } from '@shared/effort';
-import { clampMemoryWarningGb } from '@shared/systemHealth';
-import { sanitizeLinkSettings, type LinkSettings } from '@shared/links';
+import { mainSettingDefaults, type MainSettings } from '@shared/mainSettings';
 import { decodeKeyOverrides, type KeyOverrides } from './keybindings';
 import { THEME_CHOICES, type ThemeChoice } from './theme';
 import { parseTabChoices, type TabChoices } from '@shared/sidebarTabs';
 
 export type LimitCircles = 'task' | 'every';
 
-/** Every setting settingsStore holds. */
-export interface SettingsState {
+/** The settings a window keeps itself: its look, its layout, and what only it acts on. */
+export interface WindowSettings {
   /** System follows the OS's appearance (theme.ts; features/settings' useIsDark). */
   theme: ThemeChoice;
   showTaskTokens: boolean;
@@ -47,27 +40,12 @@ export interface SettingsState {
   limitCircles: LimitCircles;
   /** Pace beside the limits in the task sidebar's usage row; opt-in. */
   showPace: boolean;
-  /** A task's session as a conversation in place of its terminal; opt-in while it is new. */
-  showConversation: boolean;
   /** The left sidebar's view: the project tree (the default) or the
    *  state-ordered task list. */
   sidebarView: 'tasks' | 'projects';
   /** The Tasks view's "Sleeping tasks" group is open. */
   sleepingTasksOpen: boolean;
   showProjectTokens: boolean;
-  desktopNotification: boolean;
-  syncShellEnv: boolean;
-  /** `claude stop` every task session when Dash quits. Off: sessions keep
-   *  running under Claude Code's supervisor and resume on the next attach. */
-  stopSessionsOnQuit: boolean;
-  /** Let an orchestrator outside Dash (e.g. a Holi agent) use the control API
-   *  through dashctl. Off by default. */
-  orchestratorAccess: boolean;
-  /** Dash's own orchestrator session, at the foot of the sidebar. On by default. */
-  orchestratorEnabled: boolean;
-  /** The orchestrator's role, appended to its system prompt: null for Dash's
-   *  own (`DEFAULT_ORCHESTRATOR_PROMPT`), '' for none. */
-  orchestratorPrompt: string | null;
   notificationSound: NotificationSound;
   terminalTheme: TerminalThemeId;
   terminalFontFamily: string;
@@ -75,20 +53,15 @@ export interface SettingsState {
    *  ready, attach client and all (see keptTerminals). Clamped to
    *  KEPT_READY_MIN..MAX. */
   terminalsKeptReady: number;
-  /** Settings → Claude's Effort, Ultracode included: what a task that sets
-   *  none runs at (`defaultEffortFrom`). */
-  effortLevel: DefaultEffort;
   /** New task's model and permission mode before you pick (a project's
    *  permission mode default wins). Settings → Claude. */
   newTaskModel: TaskModel;
   newTaskPermissionMode: PermissionMode;
   customIDE: { path: string; args: string[] };
-  customClaudeEnvVars: Record<string, string>;
   usageThresholds: UsageThresholds;
   rotationOrder: string[];
   rotationExclusions: Set<string>;
   unseenTaskIds: Set<string>;
-  commitAttribution: string | undefined;
   preferredIDE: string;
   /** Where a file path clicked in a terminal opens: the task's own editor, or
    *  the external one (`openFileLink`, features/editor). */
@@ -107,26 +80,18 @@ export interface SettingsState {
   autoUpdateEnabled: boolean;
   updateNotificationsEnabled: boolean;
   lastSeenReleaseNotesVersion: string | undefined;
-  /** Warn when Dash and its sessions use more memory than `memoryWarningGb`,
-   *  or the OS reports memory pressure (SystemHealthService). */
-  memoryWarning: boolean;
-  /** The memory warning's and the health icon's threshold in GB (clampMemoryWarningGb). */
-  memoryWarningGb: number;
-  /** The health icon beside Settings, coloured by `healthLevel`. */
-  systemHealthIcon: boolean;
   /** Put a session to sleep once it has rested, seen, this long (autoSleep.ts). Off by default. */
   autoSleepAfter: AutoSleepAfter;
-  /** Whether tasks' Bash commands give way to the person's own apps (main's CommandPriorityService, macOS). */
-  commandPriority: CommandPriority;
-  /** Added link schemes and what opens without asking; change it through `setLinks`. */
-  links: LinkSettings;
 }
 
-/** One managed setting: its store field, its storage key and its on-disk codec. */
-export interface RegistryEntry<K extends keyof SettingsState = keyof SettingsState> {
+/** Every setting settingsStore holds: the window's own, and main's as this window shows them. */
+export type SettingsState = WindowSettings & MainSettings;
+
+/** One of the window's own settings: its store field, its storage key and its on-disk codec. */
+export interface RegistryEntry<K extends keyof WindowSettings = keyof WindowSettings> {
   field: K;
   key: string;
-  codec: Codec<SettingsState[K]>;
+  codec: Codec<WindowSettings[K]>;
 }
 
 /** Legacy shape guard for customIDE. */
@@ -143,10 +108,10 @@ function keybindingsCodec(): Codec<KeyOverrides> {
   };
 }
 
-function entry<K extends keyof SettingsState>(
+function entry<K extends keyof WindowSettings>(
   field: K,
   key: string,
-  codec: Codec<SettingsState[K]>,
+  codec: Codec<WindowSettings[K]>,
 ): RegistryEntry {
   return { field, key, codec } as unknown as RegistryEntry;
 }
@@ -161,7 +126,6 @@ export const SETTINGS_REGISTRY: RegistryEntry[] = [
   // Renamed from showBurnRate; the stored key stays, so the opt-in
   // carries over.
   entry('showPace', 'showBurnRate', boolDefaultFalse()),
-  entry('showConversation', 'showConversation', boolDefaultFalse()),
   // Removed keys (showActiveTasksSection, showContextUsageOnTaskCards,
   // showContextBarOnTaskCards, shellDrawerPosition) are no longer read; their
   // stored values linger, so don't reuse those names.
@@ -170,16 +134,6 @@ export const SETTINGS_REGISTRY: RegistryEntry[] = [
   entry('sleepingTasksOpen', 'inactiveSessionsOpen', boolDefaultFalse()),
   entry('contextTab', 'contextTab', boolDefaultFalse()),
   entry('showProjectTokens', 'showProjectTokens', boolDefaultTrue()),
-  entry('desktopNotification', 'desktopNotification', boolDefaultFalse()),
-  entry('syncShellEnv', 'syncShellEnv', boolDefaultFalse()),
-  entry('stopSessionsOnQuit', 'stopSessionsOnQuit', boolDefaultFalse()),
-  entry('orchestratorAccess', 'orchestratorAccess', boolDefaultFalse()),
-  entry('orchestratorEnabled', 'orchestratorEnabled', boolDefaultTrue()),
-  entry(
-    'orchestratorPrompt',
-    'orchestratorPrompt',
-    json<string | null>(null, (v) => v === null || typeof v === 'string'),
-  ),
   entry('notificationSound', 'notificationSound', strEnum(NOTIFICATION_SOUNDS, 'off')),
   // A removed palette (e.g. the old 'legacy') falls back to the default.
   entry('terminalTheme', 'terminalTheme', strEnum(TERMINAL_THEME_IDS, 'default')),
@@ -190,7 +144,6 @@ export const SETTINGS_REGISTRY: RegistryEntry[] = [
     decode: (raw) => clampKeptReady(parseFloat(raw ?? '')),
     encode: (v) => String(v),
   }),
-  entry('effortLevel', 'claudeEffortLevel', strEnum(DEFAULT_EFFORTS, 'auto')),
   // The keys New task kept its last pick in; they now hold the default.
   entry('newTaskModel', 'taskModel', strEnum(TASK_MODELS, 'default')),
   entry('newTaskPermissionMode', 'permissionMode', strEnum(PERMISSION_MODES, 'auto')),
@@ -199,7 +152,6 @@ export const SETTINGS_REGISTRY: RegistryEntry[] = [
     'customIDE',
     json({ path: '', args: [] as string[] }, isCustomIDE) as Codec<SettingsState['customIDE']>,
   ),
-  entry('customClaudeEnvVars', 'customClaudeEnvVars', json<Record<string, string>>({})),
   entry(
     'usageThresholds',
     'usageThresholds',
@@ -212,7 +164,6 @@ export const SETTINGS_REGISTRY: RegistryEntry[] = [
   entry('rotationOrder', 'rotationOrder', json<string[]>([])),
   entry('rotationExclusions', 'rotationExclusions', stringSet()),
   entry('unseenTaskIds', 'unseenTaskIds', stringSet()),
-  entry('commitAttribution', 'commitAttribution', strOrUndefined()),
   entry('preferredIDE', 'preferredIDE', str('auto')),
   entry('runHtmlScripts', 'runHtmlScripts', boolDefaultFalse()),
   entry('openFilesIn', 'openFilesIn', strEnum(['dash', 'ide'] as const, 'dash')),
@@ -226,26 +177,14 @@ export const SETTINGS_REGISTRY: RegistryEntry[] = [
   entry('autoUpdateEnabled', 'autoUpdateEnabled', boolDefaultTrue()),
   entry('updateNotificationsEnabled', 'updateNotificationsEnabled', boolDefaultTrue()),
   entry('lastSeenReleaseNotesVersion', 'lastSeenReleaseNotesVersion', strOrUndefined()),
-  entry('memoryWarning', 'memoryWarning', boolDefaultTrue()),
   // NaN maps to the default, as above.
-  entry('memoryWarningGb', 'memoryWarningGb', {
-    decode: (raw) => clampMemoryWarningGb(parseFloat(raw ?? ''), os === 'darwin'),
-    encode: (v) => String(v),
-  }),
-  entry('systemHealthIcon', 'systemHealthIcon', boolDefaultTrue()),
   entry('autoSleepAfter', 'autoSleepAfter', strEnum(AUTO_SLEEP_CHOICES, 'off')),
-  entry(
-    'commandPriority',
-    'commandPriority',
-    strEnum(COMMAND_PRIORITIES, DEFAULT_COMMAND_PRIORITY),
-  ),
   // A hand-edited value is cut to what Dash would itself have saved.
-  entry('links', 'links', jsonParsed(sanitizeLinkSettings)),
 ];
 
-/** Initial state = every field decoded from an absent key (its default). */
+/** Initial state: main's defaults, and every field of the window's decoded from an absent key (its default). */
 export function defaultSettings(): SettingsState {
-  const out = {} as SettingsState;
+  const out = mainSettingDefaults(os === 'darwin') as SettingsState;
   for (const e of SETTINGS_REGISTRY) {
     (out as unknown as Record<string, unknown>)[e.field] = e.codec.decode(null);
   }

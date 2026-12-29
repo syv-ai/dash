@@ -49,14 +49,14 @@ export const sessionAccessPort = {
 let server: ControlServer | null = null;
 let tokensReady = false;
 let capabilitiesRegistered = false;
-// Off until the renderer pushes the saved setting at boot (settingsSync), so access fails closed.
+// Off until main has applied the saved setting (applySettings), so access fails closed.
 let orchestratorAccess = false;
-// Unknown (null) until the renderer pushes the saved setting at boot: the
+// Unknown (null) until main has applied the saved setting: the
 // orchestrator's session can outlive the last quit, holding its token, and
 // call before the person's choice is known here. Its calls are refused then.
 let orchestratorEnabled: boolean | null = null;
 
-/** Allow turns the Settings switch on here at once (the renderer saves it too),
+/** Allow turns the Settings switch on here at once (the window that asked saves it),
  *  so the token file is there when `dashctl` looks again. */
 const requestOrchestratorAccess = createAccessGate({
   isAllowed: () => orchestratorAccess,

@@ -1,4 +1,4 @@
-export { settingsModule, useSettings } from './settingsStore';
+export { loadMainSettings, settingsModule, useSettings } from './settingsStore';
 export type { KeyOverrides } from './keybindings';
 export { SYSTEM_DARK_QUERY, resolveIsDark } from './theme';
 export {

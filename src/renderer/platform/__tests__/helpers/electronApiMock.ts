@@ -2,6 +2,7 @@ import { vi } from 'vitest';
 import { createMemoryStorage, type StorageLike } from '../../storage';
 import type { ElectronAPI } from '../../ipc';
 import type { MainEvents, SnapshotEvent } from '@shared/ipc';
+import { mainSettingDefaults } from '@shared/mainSettings';
 import type { InvokeChannel, SendChannel } from '@shared/ipc/contracts';
 
 /** What main holds before anything happened, per snapshot event: a dev build's updater, no probe yet. */
@@ -25,6 +26,8 @@ const EMPTY_SNAPSHOTS: { [K in SnapshotEvent]: MainEvents[K] } = {
     initialized: false,
   },
   'claudeUpdate:state': { installedVersion: null, outdated: [], restart: { phase: 'none' } },
+  'settings:values': mainSettingDefaults(false),
+  'systemHealth:snapshot': null,
 };
 
 /** `events:snapshot`: what main holds per event, empty unless `held` names it. */
@@ -75,6 +78,7 @@ export function makeElectronApiMock(overrides: Record<string, unknown> = {}) {
     'task:create': vi.fn(),
     'task:update': vi.fn(),
     'settings:push': vi.fn(),
+    'settings:change': vi.fn(() => ok(undefined)),
     // The generic subscription platform/bus is built on.
     on: vi.fn((_channel: string, _handler: (...args: unknown[]) => void) => () => {}),
     'prReview:setResolved': vi.fn(() => ok(undefined)),

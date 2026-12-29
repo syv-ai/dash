@@ -1,6 +1,7 @@
 import React from 'react';
 import { AlertCircle } from 'lucide-react';
 import type { ClaudeCliInfo } from '@shared/claude';
+import { APP_ENV_PLACE, unreadableEnvMessage } from '@shared/taskEnv';
 import { useResource } from '@renderer/platform';
 import { claudeAttribution } from './resources';
 import { useSettings } from '@renderer/state/settings';
@@ -12,7 +13,14 @@ import {
   PermissionModePicker,
 } from '@renderer/features/tasks/views';
 import { Code, Notice, Textarea, TextLink } from '@renderer/ui/primitives';
-import { EnvVarList, Field, FormSection, SettingRow, SwitchField } from '@renderer/ui/blocks';
+import {
+  EnvVarList,
+  Field,
+  FormSection,
+  NoteLine,
+  SettingRow,
+  SwitchField,
+} from '@renderer/ui/blocks';
 import { Segmented } from '@renderer/ui/components';
 
 const DASH_DEFAULT_ATTRIBUTION =
@@ -82,7 +90,7 @@ function CommitsSection({ activeProjectPath }: { activeProjectPath?: string }) {
   // Not the previous project's while this one's loads (race #68): the
   // hint names it, and Custom starts from it.
   const claudeDefault = useResource(claudeAttribution, activeProjectPath ?? '').data ?? null;
-  const isDefault = attribution === undefined;
+  const isDefault = attribution === null;
 
   return (
     <FormSection title="Commits">
@@ -105,9 +113,7 @@ function CommitsSection({ activeProjectPath }: { activeProjectPath?: string }) {
             ]}
             onChange={(v) =>
               setAttribution(
-                v === 'default'
-                  ? undefined
-                  : (attribution ?? claudeDefault ?? DASH_DEFAULT_ATTRIBUTION),
+                v === 'default' ? null : (attribution ?? claudeDefault ?? DASH_DEFAULT_ATTRIBUTION),
               )
             }
           />
@@ -162,6 +168,7 @@ function EnvironmentSection() {
   const setSyncShellEnv = useSettings((s) => s.setSyncShellEnv);
   const vars = useSettings((s) => s.customClaudeEnvVars);
   const setVars = useSettings((s) => s.setCustomClaudeEnvVars);
+  const unreadable = Object.keys(vars).filter((name) => vars[name] === null);
 
   return (
     <FormSection
@@ -182,8 +189,13 @@ function EnvironmentSection() {
         group
         label="Environment variables"
         hint="Passed to every task's session when it starts. A task adds its own in Task settings › Advanced."
+        note={
+          unreadable.length > 0 && (
+            <NoteLine tone="fail">{unreadableEnvMessage(unreadable, APP_ENV_PLACE)}</NoteLine>
+          )
+        }
       >
-        <EnvVarList value={vars} onChange={setVars} />
+        <EnvVarList<string | null> value={vars} onChange={setVars} />
       </Field>
     </FormSection>
   );

@@ -224,12 +224,16 @@ export function parseEnvAssignments(
   return { ok: true, clear, env };
 }
 
+/** Where the env vars of every session are set, and a task's own. */
+export const APP_ENV_PLACE = 'Settings → Claude → Environment variables';
+const TASK_ENV_PLACE = 'Task settings → Environment';
+
 /** Why a session won't start on env values Dash can't decrypt, naming them. */
-export function unreadableEnvMessage(keys: readonly string[]): string {
+export function unreadableEnvMessage(keys: readonly string[], place = TASK_ENV_PLACE): string {
   const names =
     keys.length > 1 ? `${keys.slice(0, -1).join(', ')} and ${keys.at(-1)}` : (keys[0] ?? '');
   const one = keys.length === 1;
-  return `Dash can't read the ${one ? 'value' : 'values'} of ${names}: saved by another build of Dash or on another machine. Enter ${one ? 'it' : 'them'} again in Task settings → Environment, under the same name.`;
+  return `Dash can't read the ${one ? 'value' : 'values'} of ${names}: saved by another build of Dash or on another machine. Enter ${one ? 'it' : 'them'} again in ${place}, under the same name, or remove ${one ? 'it' : 'them'} there.`;
 }
 
 /** A task env var's value as the renderer and the control API see it: never
@@ -237,8 +241,8 @@ export function unreadableEnvMessage(keys: readonly string[]): string {
  *  (another build's or machine's), so the session won't start until it is entered again. */
 export type TaskEnvValue = 'saved' | 'unreadable';
 
-/** A task's env vars, all of them, as a change sets them: a value, or null
- *  to keep the saved one (the renderer never holds it). */
+/** Env vars, all of a task's or all of Settings', as a change sets them: a value,
+ *  or null to keep the saved one (which the renderer doesn't hold). */
 export type TaskEnvChange = Record<string, string | null>;
 
 /** How this run keeps the secrets Dash saves (a task's env values). */

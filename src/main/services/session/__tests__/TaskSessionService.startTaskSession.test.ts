@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { afterEach, describe, it, expect, beforeEach, vi } from 'vitest';
 import type { Task } from '@shared/types';
 import type { DispatchCall } from '../SupervisorService';
 import { taskTag } from '@main/utils/taskTag';
@@ -183,6 +183,7 @@ function fresh(): void {
   service = new TaskSessionService(new PtyRegistry({ loadPty }));
   service.connect(PORTS);
 }
+import { settingsService } from '@main/services/settings';
 import { activityMonitor } from '../ActivityMonitor';
 
 function seed(over: Partial<Task> = {}): Task {
@@ -694,6 +695,48 @@ describe('startTaskSession', () => {
       sup.find.mockResolvedValueOnce({ cwd: '/wt/fix-login', sessionId: 's', pid: 7 });
       await service.start('t1');
       expect(listChanges).toEqual(['p1']);
+    });
+  });
+
+  describe.each(["the task's", "Settings'"])('with one of %s env values unreadable', (whose) => {
+    beforeEach(() => {
+      seed({ jobId: 'job-live', env: { SEAT: 'saved' } });
+      if (whose === "the task's") taskEnvs.set('t1', { env: {}, unreadable: ['API_URL'] });
+      else vi.spyOn(settingsService, 'unreadableEnvVars').mockReturnValue(['API_URL']);
+      sup.find.mockResolvedValue({ cwd: '/wt/fix-login', sessionId: 's', pid: 7 });
+    });
+    afterEach(() => {
+      vi.restoreAllMocks();
+      sup.find.mockReset();
+    });
+    const REFUSED = {
+      code: 'ENV_UNREADABLE',
+      message: expect.stringMatching(
+        whose === "the task's" ? /API_URL.* in Task settings/ : /API_URL.* in Settings → Claude/,
+      ),
+    };
+
+    it('opens the session that runs, on the settings file it has', async () => {
+      expect(await service.start('t1')).toMatchObject({ jobId: 'job-live' });
+      expect(settingsWrites).toEqual([]);
+    });
+
+    it('refuses to start one', async () => {
+      seed();
+      await expect(service.start('t1')).rejects.toMatchObject(REFUSED);
+      expect(sup.dispatch).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['a restart', () => service.restart('t1')],
+      ['a restart and start', () => service.restartAndStart('t1', { fresh: true, prompt: 'go' })],
+      ['a change that restarts', () => service.relaunch('t1')],
+    ])('refuses %s before anything of the session ends', async (_what, restart) => {
+      await expect(restart()).rejects.toMatchObject(REFUSED);
+      expect(sup.stop).not.toHaveBeenCalled();
+      expect(sup.remove).not.toHaveBeenCalled();
+      expect(tasks.get('t1')?.jobId).toBe('job-live');
+      expect(pendingPrompts.size).toBe(0);
     });
   });
 

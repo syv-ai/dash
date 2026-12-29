@@ -493,3 +493,13 @@ it('finds the task a session is of', () => {
   expect(database.getTaskOfSession('its-session')).toBe(t.id);
   expect(database.getTaskOfSession('unknown')).toBeNull();
 });
+
+describe("DatabaseService: the app's settings", () => {
+  it('keep a value per key, a new one in its place, and none of a write that fails', () => {
+    expect(database.getAppSettings().size).toBe(0);
+    database.setAppSettings({ a: '1', b: '2' });
+    database.setAppSettings({ b: '3' });
+    expect(() => database.setAppSettings({ a: '9', c: null as never })).toThrow();
+    expect(Object.fromEntries(database.getAppSettings())).toEqual({ a: '1', b: '3' });
+  });
+});

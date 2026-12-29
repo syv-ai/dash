@@ -4,8 +4,7 @@ import type { MemoryAlert } from '@shared/systemHealth';
 
 /*
  * System health's boot module: the icon setting, memory alerts as a toast
- * (held for focus), and the snapshot feed. (The settings reach main through
- * settingsSync.)
+ * (held for focus), and the snapshot feed.
  */
 
 const s = await vi.hoisted(async () => {
@@ -100,6 +99,26 @@ describe('systemHealthModule: the icon setting', () => {
     expect(s.setSnapshot).not.toHaveBeenCalled();
     s.useSettings.setState({ systemHealthIcon: false });
     expect(s.setSnapshot).toHaveBeenCalledWith(null);
+  });
+});
+
+describe('systemHealthModule: the snapshot feed', () => {
+  it('starts with main’s last sample, unless a newer one came first', async () => {
+    const answers: Array<(sample: unknown) => void> = [];
+    Object.assign(api, {
+      invoke: () =>
+        new Promise((resolve) => answers.push((data) => resolve({ success: true, data }))),
+    });
+    boot();
+    answers[0]!('last');
+    await vi.waitFor(() => expect(s.setSnapshot.mock.calls).toEqual([['last']]));
+    unmountAll();
+    s.setSnapshot.mockClear();
+    boot();
+    api.snapshot('new');
+    answers[1]!('last');
+    await new Promise((r) => setTimeout(r, 0));
+    expect(s.setSnapshot.mock.calls).toEqual([['new']]);
   });
 });
 

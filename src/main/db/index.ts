@@ -6,6 +6,7 @@ export {
   type TaskSession,
   type TokenStatsRead,
 } from './DatabaseService';
+export { changeTaskEnv, decodeTaskEnv, sealTaskEnv } from './taskEnvColumn';
 export { MigrationRefusedError } from './migrationGuard';
 /** @internal Test seam: other modules' tests migrate an in-memory database. */
 export { runMigrations } from './migrate';

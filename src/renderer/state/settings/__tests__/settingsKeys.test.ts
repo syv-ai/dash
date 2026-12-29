@@ -1,5 +1,4 @@
 import { describe, it, expect } from 'vitest';
-import { NO_LINK_SETTINGS, type LinkSettings } from '@shared/links';
 import { SETTINGS_REGISTRY, type SettingsState } from '../settingsKeys';
 
 describe('settings registry', () => {
@@ -57,15 +56,11 @@ describe('settings registry', () => {
     expect(byField.showPace!.codec.decode(null)).toBe(false); // opt-in
     // A renamed field, its stored key kept.
     expect(byField.showPace!.key).toBe('showBurnRate');
-    expect(byField.desktopNotification!.codec.decode(null)).toBe(false); // boolDefaultFalse
-    expect(byField.syncShellEnv!.codec.decode('true')).toBe(true);
     expect(byField.showProjectTokens!.codec.decode(null)).toBe(true); // boolDefaultTrue
   });
 
   it('registers the phase-1c string settings', () => {
     const byField = Object.fromEntries(SETTINGS_REGISTRY.map((r) => [r.field, r]));
-    expect(byField.effortLevel!.key).toBe('claudeEffortLevel'); // legacy key
-    expect(byField.effortLevel!.codec.decode(null)).toBe('auto');
     expect(byField.terminalTheme!.codec.decode(null)).toBe('default');
     expect(byField.terminalTheme!.codec.decode('legacy')).toBe('default'); // removed palette
     expect(byField.terminalTheme!.codec.decode('nord')).toBe('nord');
@@ -78,7 +73,6 @@ describe('settings registry', () => {
   it('registers the phase-1d json settings', () => {
     const byField = Object.fromEntries(SETTINGS_REGISTRY.map((r) => [r.field, r]));
     expect(byField.rotationOrder!.codec.decode(null)).toEqual([]);
-    expect(byField.customClaudeEnvVars!.codec.decode(null)).toEqual({});
     expect(byField.usageThresholds!.codec.decode(null)).toMatchObject({ contextPercentage: 80 });
     expect(byField.customIDE!.codec.decode(null)).toEqual({ path: '', args: [] });
     // validator rejects wrong shape
@@ -94,24 +88,11 @@ describe('settings registry', () => {
     ]);
   });
 
-  it('registers the phase-1f special settings', () => {
-    const byField = Object.fromEntries(SETTINGS_REGISTRY.map((r) => [r.field, r]));
-    expect(byField.commitAttribution!.codec.decode(null)).toBeUndefined();
-    expect(byField.commitAttribution!.codec.decode('')).toBe('');
-  });
-
   it('registers preferredIDE with an auto default', () => {
     const e = SETTINGS_REGISTRY.find((r) => r.field === 'preferredIDE')!;
     expect(e.key).toBe('preferredIDE');
     expect(e.codec.decode(null)).toBe('auto');
     expect(e.codec.decode('vscode')).toBe('vscode');
-  });
-
-  it('registers commandPriority, low unless set, and for a level it does not have', () => {
-    const e = SETTINGS_REGISTRY.find((r) => r.field === 'commandPriority')!;
-    expect(e.codec.decode(null)).toBe('low');
-    expect(e.codec.decode('normal')).toBe('normal');
-    expect(e.codec.decode('background')).toBe('low');
   });
 
   it('registers keybindings as the overrides, none by default', () => {
@@ -157,38 +138,5 @@ describe('settings registry', () => {
     expect(e.codec.decode(null)).toBe('projects');
     expect(e.codec.decode('tasks')).toBe('tasks');
     expect(e.codec.decode('garbage')).toBe('projects');
-  });
-
-  describe('links', () => {
-    const e = SETTINGS_REGISTRY.find((r) => r.field === 'links')!;
-
-    it('has no schemes or remembered links until the person adds some', () => {
-      expect(e.key).toBe('links');
-      expect(e.codec.decode(null)).toEqual(NO_LINK_SETTINGS);
-      expect(e.codec.decode('{bad')).toEqual(NO_LINK_SETTINGS);
-    });
-
-    it('round-trips what Dash saves', () => {
-      const links: LinkSettings = {
-        schemes: ['acme'],
-        alwaysOpenSchemes: ['acme', 'slack'],
-        alwaysOpenFileTypes: ['pdf'],
-      };
-      expect(e.codec.decode(e.codec.encode(links))).toEqual(links);
-    });
-
-    it('sanitises a hand-edited value', () => {
-      const edited = JSON.stringify({
-        schemes: ['javascript', 'ms-settings', 'Acme:', 'acme', 42, 'slack'],
-        alwaysOpenSchemes: ['acme', 'ssh', 'nope', 'slack', 'slack'],
-        alwaysOpenFileTypes: ['exe', '.PDF', 'pdf', 'sh', null, 'a b'],
-        extra: true,
-      });
-      expect(e.codec.decode(edited)).toEqual({
-        schemes: ['acme'],
-        alwaysOpenSchemes: ['acme', 'slack'],
-        alwaysOpenFileTypes: ['pdf'],
-      });
-    });
   });
 });

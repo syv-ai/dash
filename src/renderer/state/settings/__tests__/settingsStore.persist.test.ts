@@ -44,15 +44,6 @@ describe('settings persistence (fanOutStorage over the registry)', () => {
     });
   });
 
-  it("keeps the orchestrator's role prompt apart: Dash's own (null), none ('') and the person's", () => {
-    for (const orchestratorPrompt of [null, '', 'Be brief.\n- One line.']) {
-      const mem = createMemoryStorage();
-      fanOutStorage(mem).setItem(NAME, { state: { orchestratorPrompt } as never, version: 0 });
-      expect(read(mem).state.orchestratorPrompt).toBe(orchestratorPrompt);
-    }
-    expect(read(createMemoryStorage()).state.orchestratorPrompt).toBeNull();
-  });
-
   it('round-trips an external reader value untouched', () => {
     const mem = createMemoryStorage();
     mem.setItem('theme', 'light');
@@ -89,14 +80,14 @@ describe('settings persistence (fanOutStorage over the registry)', () => {
     expect(writes).toBe(1);
   });
 
-  it('removes the key when a field is undefined (e.g. commitAttribution default)', () => {
+  it('removes the key when a field is undefined (e.g. no release notes seen)', () => {
     const mem = createMemoryStorage();
-    mem.setItem('commitAttribution', 'old custom text'); // a stale prior value
+    mem.setItem('lastSeenReleaseNotesVersion', '0.1.0'); // a stale prior value
     fanOutStorage(mem).setItem(NAME, {
-      state: { commitAttribution: undefined } as never,
+      state: { lastSeenReleaseNotesVersion: undefined } as never,
       version: 0,
     });
-    expect(mem.getItem('commitAttribution')).toBeNull();
+    expect(mem.getItem('lastSeenReleaseNotesVersion')).toBeNull();
   });
 });
 
@@ -109,7 +100,10 @@ describe('settingsModule', () => {
     const localStorage = createMemoryStorage();
     localStorage.setItem('theme', 'light');
     const getItem = vi.spyOn(localStorage, 'getItem');
-    (globalThis as unknown as { window: unknown }).window = { localStorage };
+    (globalThis as unknown as { window: unknown }).window = {
+      localStorage,
+      electronAPI: { on: () => () => {} },
+    };
 
     vi.resetModules();
     const { useSettings, settingsModule } = await import('../settingsStore');
@@ -123,7 +117,10 @@ describe('settingsModule', () => {
 
   it('a change after hydration is stored under its own key', async () => {
     const localStorage = createMemoryStorage();
-    (globalThis as unknown as { window: unknown }).window = { localStorage };
+    (globalThis as unknown as { window: unknown }).window = {
+      localStorage,
+      electronAPI: { on: () => () => {} },
+    };
     vi.resetModules();
     const { useSettings, settingsModule } = await import('../settingsStore');
     runInit(settingsModule.init);

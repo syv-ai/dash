@@ -2,7 +2,7 @@
  * System health: how much memory Dash and its task sessions hold, the warning
  * and the sidebar's health icon (Settings → Performance). Main samples and
  * decides when to warn (`SystemHealthService`); the renderer shows the warning
- * and the icon and owns the settings.
+ * and the icon.
  */
 
 /** The OS's own verdict on memory (macOS `kern.memorystatus_vm_pressure_level`). */
@@ -40,8 +40,7 @@ export const BYTES_PER_GB = 1024 ** 3;
  *  figure wavering around the line counts as one crossing. */
 export const REARM_RATIO = 0.9;
 
-/** The renderer's settings, pushed to main whenever they change. Main samples
- *  while either is on. */
+/** Settings → Performance's Memory (`MainSettings`). Main samples while either is on. */
 export interface SystemHealthConfig {
   /** The memory warning (toast, or a desktop notification in the background). */
   alerts: boolean;

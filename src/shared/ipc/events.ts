@@ -17,6 +17,7 @@ import type { TokenStatsUpdate } from '../tokenStats';
 import type { LspDiagnosticsEvent, LspStatusEvent } from '../lsp';
 import type { PortsMainToView } from '../portsWizardProtocol';
 import type { ShowFileRequest } from '../showFile';
+import type { MainSettings } from '../mainSettings';
 import type { MemoryAlert, SystemHealthSnapshot } from '../systemHealth';
 import type { CommitStreamEvent } from '../git';
 import type { ToastPayload } from '../toast';
@@ -48,11 +49,14 @@ export interface MainEvents {
   'autoUpdate:status': AutoUpdateStatus;
   'claudeUpdate:state': ClaudeUpdateState;
   'systemHealth:alert': MemoryAlert;
-  'systemHealth:snapshot': SystemHealthSnapshot;
+  /** Null before the first sample, and while the health icon is off. */
+  'systemHealth:snapshot': SystemHealthSnapshot | null;
   /** Dev runs only, where the memory log is kept: send it this moment's report (`devMemory:report`). */
   'devMemory:requestReport': void;
 
-  // Accounts and the settings with levels
+  // Settings and accounts
+  /** The settings main keeps, all of them, as one changed. */
+  'settings:values': MainSettings;
   /** An account was added, renamed or removed. */
   'accounts:changed': { count: number };
   /** Some place's own value of the setting changed: what others inherit may too. */
@@ -148,6 +152,8 @@ export const SNAPSHOT_EVENTS = [
   'session:list',
   'autoUpdate:status',
   'claudeUpdate:state',
+  'settings:values',
+  'systemHealth:snapshot',
 ] as const satisfies readonly MainEvent[];
 
 export type SnapshotEvent = (typeof SNAPSHOT_EVENTS)[number];

@@ -57,6 +57,7 @@ import { autoUpdateService } from '@main/services/appUpdate';
 import { languageServers } from '@main/lsp';
 import { wizardHost } from '@main/wizard';
 import { cleanupWizardsAtBoot, registerAllIpc } from '@main/ipc';
+import { applySettings } from './applySettings';
 import { linkOpenerDeps } from './linkOpenerDeps';
 import { createWindow, DEV_URL } from './window';
 import { declarePageScheme, limitSession } from './pageLimits';
@@ -197,16 +198,20 @@ const booted = app.whenReady().then(async () => {
     caught('main.control', err, 'the control API failed to start');
   }
 
+  // Before any window, and a session started without one. After the control API, as this
+  // writes the live sessions' settings files, which hold their access to it.
+  const opener = await links;
+  applySettings({
+    links: opener,
+    reopenConversations: () => conversationService.reopenAll(),
+  });
+
   // Before IPC, so the renderer's drawer tabs carry none of the last run's dead
   // service tabs.
   cleanupWizardsAtBoot();
   registerAllIpc({
     // Lazy, as the control API may have failed to load above.
     control: {
-      setOrchestratorAccess: async (enabled) =>
-        (await import('@main/control')).setOrchestratorAccess(enabled),
-      setOrchestratorEnabled: async (enabled) =>
-        (await import('@main/control')).setOrchestratorEnabled(enabled),
       controlInfo: async () => (await import('@main/control')).controlInfo(),
       // Only a loaded control opens a prompt, so a failed import means a stray answer.
       answerOrchestratorAccess: async (answer) =>
@@ -214,7 +219,7 @@ const booted = app.whenReady().then(async () => {
           await import('@main/control').catch(caughtAs('main.answerAccess', null))
         )?.answerOrchestratorAccess(answer),
     },
-    links: await links,
+    links: opener,
     menu: { setAppMenu },
     conversations: conversationService,
   });

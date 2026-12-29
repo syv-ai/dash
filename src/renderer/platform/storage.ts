@@ -84,6 +84,8 @@ export const storage = {
   remove(key: StorageKey<unknown>): void {
     raw.removeItem(key.name);
   },
+  /** What is stored under a raw name, null for nothing. Throws where storage can't be read: for a caller to whom that isn't nothing. */
+  readStored: (name: string): string | null => backing().getItem(name),
   /** By raw name, for a library that takes Web Storage: zustand's `persist`
    *  (`createJSONStorage(() => storage.byName)`), react-resizable-panels'
    *  `useDefaultLayout`. */

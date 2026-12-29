@@ -30,7 +30,7 @@ export interface ScopeLookups {
   isOrchestratorAllowed?(): boolean;
   /**
    * The Settings switch for Dash's orchestrator task; absent → on. Null until
-   * the renderer first pushes the saved settings: the switch is unknown then,
+   * main has applied the saved settings: the switch is unknown then,
    * not off.
    */
   isOrchestratorEnabled?(): boolean | null;
