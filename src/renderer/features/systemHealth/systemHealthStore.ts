@@ -146,6 +146,9 @@ export async function stopLeftRunning(
     if (outcome.kind === 'still-running') {
       toast.info('Asked to quit, but still running', leftToast(outcome.left));
     }
+    if (outcome.kind === 'window-open') {
+      toast.info('Left what has a window open', leftToast(outcome.left));
+    }
     if (outcome.kind === 'stopped' && outcome.apart.length > 0) {
       const { apart } = outcome;
       const left = { processes: apart, reason: whyLeft({ unended: [], apart }) };

@@ -234,7 +234,7 @@ const EVENTS = {
   memory_warning_shown: z.strictObject({
     reason: z.enum(['threshold', 'pressure']),
     memory_bucket: z.enum(MEMORY_BUCKETS),
-    memory_metric: z.enum(['footprint', 'rss', 'working_set']),
+    memory_metric: z.enum(['footprint', 'rss', 'private', 'working_set']),
     live_session_count: countBucket,
   }),
   left_process_stopped: z.strictObject({

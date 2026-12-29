@@ -417,3 +417,46 @@ describe('what runs on its own', () => {
     expect(sorted(ownership.endable(ownership.task(3).tops, 3))).toEqual([10]);
   });
 });
+
+describe('on Windows, as recorded on windows-latest', () => {
+  const EXE = 'C:\\Users\\me\\.local\\bin\\claude.exe';
+  /** Two sessions of one supervisor; `A` has started a shell and, below it, what `under` names. */
+  const tree = (...under: Row[]) => [
+    row(1476, 0, `${EXE} daemon run --origin transient`),
+    row(9636, 1476, `${EXE} --bg-pty-host \\\\.\\pipe\\cc-pty-a 200 50 -- ${EXE} --session-id a`),
+    row(7456, 9636, '\\\\?\\C:\\Windows\\system32\\conhost.exe --headless --width 200'),
+    row(8960, 9636, `${EXE} --session-id a --name p`),
+    row(8556, 8960, '"C:\\Program Files\\Git\\bin\\bash.exe" -c "x"'),
+    row(9492, 8556, 'node.exe serve.cjs bg'),
+    row(9992, 1476, `${EXE} --bg-pty-host \\\\.\\pipe\\cc-pty-b 200 50 -- ${EXE} --resume b`),
+    row(8916, 9992, `${EXE} --resume "C:\\me\\b.jsonl"`),
+    row(5780, 8916, 'node.exe b.js'),
+    ...under,
+  ];
+  const A = 8960;
+  const of = (rows: Row[], ...listed: number[]) =>
+    processOwnership(rows, { listed: background(...listed), dashPid: DASH });
+
+  it('ends what a session started, though nothing there leads a kernel session', () => {
+    expect(sorted(of(tree(), A, 8916).endable([8556], A))).toEqual([8556, 9492]);
+  });
+
+  it.each([
+    ['listed', [A, 8916]],
+    ['not listed', [A]],
+  ])('ends none of Claude Code’s own under it, another session %s', (_, listed) => {
+    // A `claude attach` in a dev Dash of A's started the supervisor, which hangs under it since.
+    const rows = tree(row(9500, 9492, `${EXE} attach b`)).map((r) =>
+      r.pid === 1476 ? { ...r, ppid: 9500 } : r,
+    );
+    expect(sorted(of(rows, ...listed).endable([8556], A))).toEqual([8556, 9492, 9500]);
+  });
+
+  it('ends no session a pty host started, by name or by listing unknown, with what is under it', () => {
+    const { endable, leftApart, unplaced } = of(tree(), A);
+    expect(sorted(endable([8916], A))).toEqual([]);
+    expect(sorted(endable([5780], A))).toEqual([]);
+    expect(sorted(leftApart(new Set(), [8916]))).toEqual([]);
+    expect(sorted(unplaced())).toEqual([]);
+  });
+});

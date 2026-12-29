@@ -9,15 +9,16 @@
 export type MemoryPressure = 'normal' | 'warn' | 'critical';
 
 /** What a byte count means: macOS physical footprint (Activity Monitor's Memory,
- *  compressed pages included), Linux RSS, Windows' working set. */
-export type MemoryMetric = 'footprint' | 'rss' | 'working_set';
+ *  compressed pages included), Linux RSS, Windows' private bytes, or the working
+ *  set of Dash's own processes where it can't list the others. */
+export type MemoryMetric = 'footprint' | 'rss' | 'private' | 'working_set';
 
 /**
  * The default threshold for the memory measure each platform uses. macOS
  * measures physical footprint (Activity Monitor's Memory), which runs ~0.65
  * of the RSS the 8 GB default was tuned on, so 6 keeps the warning near where
- * it fired. Linux (RSS) and Windows (working set)
- * still measure what 8 was tuned on.
+ * it fired. Linux (RSS) still measures what 8 was tuned on, and Windows
+ * (private bytes, which count what a process has asked for and not used) keeps it.
  */
 export function memoryWarningDefaultGb(isMac: boolean): number {
   return isMac ? 6 : 8;
@@ -245,6 +246,8 @@ export type StopProcessOutcome =
   | { kind: 'stopped'; apart: LeftApart[] }
   /** An app that was asked to quit hasn't, and what else goes on. */
   | { kind: 'still-running'; left: LeftBehind }
+  /** What has a window of its own on Windows, where no signal asks it to quit. */
+  | { kind: 'window-open'; left: LeftBehind }
   | { kind: 'already-ended' }
   | { kind: 'no-session' };
 
@@ -263,26 +266,29 @@ export interface LeftBehind {
   reason: string;
 }
 
-/** Why processes go on: `unended` ones Dash could not end, `open` apps it only asks, `apart` ones
- *  it doesn't end. No advice to
+/** Why processes go on: `unended` ones Dash could not end, `open` apps it only asks,
+ *  `windowed` ones it can't ask, `apart` ones it doesn't end. No advice to
  *  end an `apart` one: it can be what another task's session runs under. An `alone` one the person
  *  can stop, where Dash still shows it. */
 export function whyLeft({
   unended,
   open = [],
+  windowed = [],
   apart,
   alone = [],
   checked = true,
 }: {
   unended: readonly LeftApart[];
   open?: readonly LeftApart[];
+  windowed?: readonly LeftApart[];
   apart: readonly LeftApart[];
   /** What had been running on its own before (`TaskProcess.detached`). */
   alone?: readonly LeftApart[];
   /** Whether Dash could look for them, and so tried to end any. */
   checked?: boolean;
 }): string {
-  const mixed = [unended, open, apart, alone].filter((some) => some.length > 0).length > 1;
+  const mixed =
+    [unended, open, windowed, apart, alone].filter((some) => some.length > 0).length > 1;
   const pids = (some: readonly LeftApart[]) =>
     `${some.length > 1 ? 'pids' : 'pid'} ${some.map((p) => p.pid).join(', ')}`;
   const said: string[] = [];
@@ -295,6 +301,11 @@ export function whyLeft({
     said.push(
       `${who} ${many ? 'were' : 'was'} asked to quit and ${many ? 'are' : 'is'} still running.`,
     );
+  }
+  if (windowed.length > 0) {
+    const many = windowed.length > 1;
+    const who = mixed ? pids(windowed).replace('p', 'P') : many ? 'They' : 'It';
+    said.push(`${who} ${many ? 'have windows' : 'has a window'} open, which only you can close.`);
   }
   if (apart.length > 0) {
     const many = apart.length > 1;

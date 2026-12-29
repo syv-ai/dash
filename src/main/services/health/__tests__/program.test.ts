@@ -22,11 +22,16 @@ describe('programOf', () => {
     ['node x.js --browser /Applications/Safari.app/Contents/MacOS/Safari', plain('node')],
     ['/usr/local/bin/python3 -m http.server', plain('python3')],
     ['', plain('')],
+    ['C:\\Program Files\\nodejs\\node.exe C:\\app\\tool.exe', plain('node')],
+    ['"C:\\Program Files\\Git\\bin\\..\\usr\\bin\\bash.exe" -c "x"', plain('bash')],
+    ['\\\\?\\C:\\Windows\\system32\\conhost.exe --headless', plain('conhost')],
+    ['\\??\\C:\\Windows\\system32\\conhost.exe 0x4', plain('conhost')],
+    ['rg --ant-search-server', plain('rg')],
   ])('%s', (command, program) => {
     expect(programOf(command)).toEqual(program);
   });
 
-  // Windows lists no processes, and its paths don't start with a slash.
+  // Windows' own paths don't start with a slash.
   it.skipIf(process.platform === 'win32')('takes a path with spaces whole, by the disk', () => {
     for (const file of [
       'Application Support/bin/server',

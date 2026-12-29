@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import type { ProcRow } from '../host';
-import { childrenFirst, stillRunning, subtreePids, taskProcesses } from '../processTree';
+import {
+  childrenFirst,
+  orphanedSince,
+  stillRunning,
+  subtreePids,
+  taskProcesses,
+} from '../processTree';
 import { processOwnership } from '../taskOwnership';
 import { background } from './helpers/restartTree';
 
@@ -67,6 +73,24 @@ describe('taskProcesses', () => {
     });
   };
   const WRAPPER = "/bin/zsh -c source /snapshots/x.sh && eval 'pnpm dev # langserver'";
+  it("names no Windows shell's thing after the window host beside it", () => {
+    const rows = [
+      row(500, 1, 'claude'),
+      row(510, 500, 'cmd.exe /c x.cmd'),
+      row(511, 510, '\\??\\C:\\Windows\\system32\\conhost.exe 0x4'),
+      row(512, 510, 'node x.js'),
+    ];
+    const [shown] = listed(
+      rows,
+      500,
+      new Map([
+        [511, 9],
+        [512, 1],
+      ]),
+    );
+    expect(shown).toMatchObject({ command: 'node x.js', memoryBytes: 10, processCount: 3 });
+  });
+
   const tree = [
     row(500, 1, 'claude'),
     row(510, 500, WRAPPER, 133_200),
@@ -263,4 +287,41 @@ describe('ending processes', () => {
     const left = stillRunning([row(811, 810)], [row(900, 1), ...after]);
     expect(left.map((r) => r.pid)).toEqual(expected);
   });
+});
+
+describe('orphanedSince on Windows', () => {
+  const at = (pid: number, startedAt: number, more: Partial<ProcRow> = {}): ProcRow => ({
+    pid,
+    ppid: 0,
+    rssKb: 0,
+    startedAt,
+    leadsSession: false,
+    command: '',
+    ...more,
+  });
+  const ended = [at(10, 5_000, { ppid: 9 })];
+
+  it('is what names a process that ended as its parent, and started after it', () => {
+    const late = at(20, 9_000, { orphanOf: 10 });
+    const others = [
+      at(21, 9_000, { orphanOf: 11 }),
+      at(22, 1_000, { orphanOf: 10 }),
+      at(23, 9_000),
+    ];
+    expect(orphanedSince(ended, ended, [late, ...others])).toEqual([late]);
+  });
+
+  it('is nothing that ran before', () => {
+    const known = at(20, 9_000, { ppid: 10 });
+    const now = at(20, 9_000, { orphanOf: 10 });
+    expect(orphanedSince([...ended, known], ended, [now])).toEqual([]);
+  });
+});
+
+it('takes a pid given again within the second for the same process only where starts are told inexactly', () => {
+  const git = { pid: 7, ppid: 1, rssKb: 0, startedAt: 5_000, leadsSession: false, command: 'git' };
+  const notepad = { ...git, startedAt: 5_900, command: 'notepad' };
+  expect(stillRunning([git], [notepad])).toEqual([notepad]);
+  expect(stillRunning([git], [{ ...notepad, isStartExact: true }])).toEqual([]);
+  expect(stillRunning([git], [{ ...git, isStartExact: true }])).toHaveLength(1);
 });

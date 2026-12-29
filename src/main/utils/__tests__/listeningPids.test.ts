@@ -37,20 +37,14 @@ const NETSTAT = [
 ].join('\r\n');
 
 describe('netstatListeners', () => {
-  it('reads the pids listening on the port, once each, over IPv4 and IPv6', () => {
-    expect(netstatListeners(NETSTAT, 3100)).toEqual([5120, 5300]);
-  });
-
-  it('skips a client connected to the port, a longer port, UDP and pid 0', () => {
-    const pids = netstatListeners(NETSTAT, 3100);
-    expect(pids).not.toContain(8800);
-    expect(pids).not.toContain(6000);
-    expect(pids).not.toContain(7000);
-    expect(pids).not.toContain(0);
-  });
-
-  it('finds nothing when nothing listens', () => {
-    expect(netstatListeners(NETSTAT, 4000)).toEqual([]);
+  it('reads who listens where over IPv4 and IPv6: no connected socket, no UDP, no pid 0', () => {
+    expect(netstatListeners(NETSTAT)).toEqual([
+      [1012, '0.0.0.0:135'],
+      [5120, '0.0.0.0:3100'],
+      [6000, '0.0.0.0:31000'],
+      [5120, '[::]:3100'],
+      [5300, '[::1]:3100'],
+    ]);
   });
 });
 
@@ -63,7 +57,7 @@ describe('listeningPids', () => {
     expect(await pids).toEqual([5120, 5300]);
   });
 
-  it('reads netstat on Windows', async () => {
+  it('reads netstat on Windows: each pid on the port once, none on a longer one', async () => {
     onPlatform('win32');
     const pids = listeningPids(3100);
     expect(ran[0]).toMatchObject({ file: 'netstat', args: ['-ano'] });

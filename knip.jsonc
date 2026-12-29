@@ -53,11 +53,12 @@
     "prettier",
   ],
   "ignoreBinaries": [
-    // A system binary: processTree.test.ts measures a process with perl, as
-    // main's process-tree probe does.
+    // A system binary: footprint.test.ts measures a process with perl, as main does.
     "perl",
     // Windows' own: scratchRestart.test.ts asks it whether a link is a junction.
     "fsutil",
+    // The same: endProcesses.win32.test.ts looks for Node with it.
+    "where.exe",
     // System binaries the perf commands read: the load averages, and macOS's
     // phys_footprint (scripts/perf/cli.mjs, footprint.mjs).
     "uptime",

@@ -32,3 +32,4 @@ Lengths count the text as shown, without inline code's backticks. `releaseNotes.
 - **Settings:** The environment variables in Settings › Claude are now stored encrypted. Nothing to do.
 - **Tasks:** A session that wakes right after Dash starts has your environment variables again. Nothing to do.
 - **Notifications:** Dash no longer shows "Notifications enabled!" at every start, only as you turn them on.
+- **System health:** on Windows it counts each task's memory, and archiving a task ends what it left. Nothing to do.

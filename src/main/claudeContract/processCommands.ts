@@ -7,6 +7,10 @@ const SCAN_CHARS = 4_096;
 const CLAUDE_COMMAND =
   /^(?:(?:\/(?:(?! [-/]).)*\/)?(?:claude(?:\.exe)?|claude\/versions\/[^\s/]+)|(?:\/(?:(?! [-/]).)*\/)?node\s(?:.*\/)?claude-code\/cli\.\w+)(?:\s+(\S+)|\s*$)/;
 
+/** The same on Windows, where a path that holds a space is quoted, and one a script wrote always is. */
+const CLAUDE_ON_WINDOWS =
+  /^(?:"[a-z]:\\[^"]*\\claude\.exe"|[a-z]:\\(?:(?! (?:[-/"]|[a-z]:\\)).)*\\claude\.exe)(?:\s+(\S+)|\s*$)/i;
+
 /** What a Claude Code process is, by its command line. */
 export type ClaudeProcessKind = 'supervisor' | 'pty-host' | 'session' | 'other';
 
@@ -21,6 +25,7 @@ const KINDS: ReadonlyMap<string, ClaudeProcessKind> = new Map([
 
 /** What a Claude Code process is, by its command line; null when it isn't Claude Code's. */
 export function claudeProcessKind(command: string | undefined): ClaudeProcessKind | null {
-  const match = CLAUDE_COMMAND.exec(command?.slice(0, SCAN_CHARS) ?? '');
+  const line = command?.slice(0, SCAN_CHARS) ?? '';
+  const match = CLAUDE_COMMAND.exec(line) ?? CLAUDE_ON_WINDOWS.exec(line);
   return match ? (KINDS.get(match[1] ?? '') ?? 'other') : null;
 }

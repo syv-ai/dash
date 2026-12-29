@@ -58,7 +58,7 @@ function parseTags(stdout: string, pids: ReadonlySet<number>, userData: string):
   return { taskOf, hidden };
 }
 
-/** @internal `ps` is a parameter for the test of what comes through. */
+/** `ps` is a parameter for the test of what comes through. */
 export async function readDarwinTags(
   pids: ReadonlySet<number>,
   userData: string,

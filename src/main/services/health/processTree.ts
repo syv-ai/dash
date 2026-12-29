@@ -3,14 +3,14 @@
 import { maskCommandSecrets } from '@shared/maskCredentials';
 import { isLeftRunning, type TaskProcess } from '@shared/systemHealth';
 import type { PortsByPid, ProcRow } from './host/types';
-import { programOf } from './program';
+import { isConsoleHost, programOf, windowsProgram } from './program';
 import type { Detached, TaskOwned } from './taskOwnership';
 import { childIndex, descend } from './treeWalk';
 
-/** Whether two readings of a start time are of one process: Linux works it out from the boot
- *  time, which can shift by a second. */
-export function isSameStart(a: number, b: number): boolean {
-  return Math.abs(a - b) <= 1_000;
+/** Whether `row` is the process that had its pid and started at `startedAt`: Linux works a start
+ *  out from the boot time, which can shift by a second. */
+export function isSameStart(row: ProcRow, startedAt: number): boolean {
+  return Math.abs(row.startedAt - startedAt) <= (row.isStartExact ? 0 : 1_000);
 }
 
 /** Which of `before` still run, as `rows` lists them now. */
@@ -18,7 +18,7 @@ export function stillRunning(before: readonly ProcRow[], rows: readonly ProcRow[
   const now = new Map(rows.map((r) => [r.pid, r]));
   return before.flatMap(({ pid, startedAt }) => {
     const row = now.get(pid);
-    return row && isSameStart(row.startedAt, startedAt) ? [row] : [];
+    return row && isSameStart(row, startedAt) ? [row] : [];
   });
 }
 
@@ -31,14 +31,20 @@ export function inSameSession(before: readonly ProcRow[], rows: readonly ProcRow
 
 /** What the processes in `ended` started as they ended and that went on without them, of what `rows`
  *  lists now and `before` didn't. Its parent is pid 1 or a subreaper by then, so only the process
- *  group it was born in still tells whose it is. */
+ *  group it was born in still tells whose it is; on Windows it goes on naming the one that ended,
+ *  whose pid may have been another's since. */
 export function orphanedSince(
   before: readonly ProcRow[],
   ended: readonly ProcRow[],
   rows: readonly ProcRow[],
 ): ProcRow[] {
   const groups = new Set(ended.flatMap((r) => r.pgid ?? []));
-  const members = rows.filter((r) => r.pgid !== undefined && groups.has(r.pgid));
+  const startOf = new Map(ended.map((r) => [r.pid, r.startedAt]));
+  const members = rows.filter(
+    (r) =>
+      (r.pgid !== undefined && groups.has(r.pgid)) ||
+      (r.orphanOf !== undefined && (startOf.get(r.orphanOf) ?? Infinity) <= r.startedAt),
+  );
   const ran = new Set([...stillRunning(before, members), ...stillRunning(ended, members)]);
   const pids = new Set(members.map((r) => r.pid));
   return members.filter((r) => !ran.has(r) && !pids.has(r.ppid));
@@ -84,7 +90,8 @@ const SHELLS = new Set([
 
 /** Whether a command line runs a shell, by its program's name. */
 export function isShellCommand(command: string): boolean {
-  const program = command.trim().split(/\s+/)[0] ?? '';
+  const line = command.trim();
+  const program = windowsProgram(line) ?? line.split(/\s+/)[0] ?? '';
   const name = (program.split(/[/\\]/).pop() ?? '')
     .replace(/^-/, '') // a login shell's argv[0]
     .replace(/\.exe$/i, '')
@@ -144,7 +151,9 @@ export function taskProcesses(
     let pid = childPid;
     for (;;) {
       const command = byPid.get(pid)?.command ?? '';
-      const below = children.get(pid) ?? [];
+      const below = (children.get(pid) ?? []).filter(
+        (p) => !isConsoleHost(byPid.get(p)?.command ?? ''),
+      );
       if (below.length === 0 || !isShellCommand(command)) return command;
       const weighed = below.map((p) => ({ pid: p, bytes: bytesOf(descend(children, [p])) }));
       pid = weighed.reduce((a, b) => (b.bytes > a.bytes ? b : a)).pid;
