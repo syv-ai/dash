@@ -32,7 +32,7 @@ const sup = vi.hoisted(() => {
     // Its state file can't say what it starts with: the job is kept.
     launchOf: vi.fn(async (): Promise<undefined> => undefined),
     noteRemoteControl: async () => {},
-    jobGiven: async () => null,
+    jobsGiven: async () => [],
   };
 });
 vi.mock('../SupervisorService', () => ({
@@ -55,6 +55,7 @@ vi.mock('@main/db/DatabaseService', () => ({
     getSpareTranscript: () => null,
     readTaskEnv: () => ({ env: {}, unreadable: [] }),
     setTaskSession: () => {},
+    getPendingPromptSince: () => null,
     getPendingPrompt: () => null,
     getOwedCopy: () => null,
     markTaskSessionStopped: (id: string) => db.stopped.push(id),

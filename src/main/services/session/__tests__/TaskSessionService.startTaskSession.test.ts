@@ -47,7 +47,7 @@ vi.mock('../SupervisorService', () => ({
     respawn: sup.respawn,
     launchOf: sup.launchOf,
     noteRemoteControl: async () => {},
-    jobGiven: async () => null,
+    jobsGiven: async () => [],
   },
 }));
 
@@ -74,6 +74,7 @@ vi.mock('@main/db/DatabaseService', () => ({
       if (promptSent) pendingPrompts.delete(id);
     },
     setPendingPrompt: (id: string, prompt: string) => pendingPrompts.set(id, prompt),
+    getPendingPromptSince: () => null,
     getPendingPrompt: (id: string) => pendingPrompts.get(id) ?? null,
     getOwedCopy: () => null,
     updateTask: (id: string, patch: unknown) => patches.push([id, patch]),

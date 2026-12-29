@@ -52,7 +52,7 @@ import { DISPATCH_TIMEOUT_MS, LIST_TIMEOUT_MS, RESOLVE_SESSION_BUDGET_MS } from 
 /** A job by what it was dispatched with, not by a listing. */
 export interface GivenJob {
   id: string;
-  sessionId: string;
+  prompt: NonNullable<JobLaunch['prompt']>;
 }
 
 /** Poll cadence for `claude agents --json --all` (design doc §6.6). */
@@ -366,10 +366,10 @@ class HomeSupervisor {
   }
 
   /**
-   * The newest job that starts on `settingsFile` and was dispatched with `prompt`, from
-   * the state files, which are there as soon as a job is; null for none.
+   * The jobs that start on `settingsFile` and were dispatched with a prompt, from
+   * the state files, which are there as soon as a job is.
    */
-  async jobGiven(settingsFile: string, prompt: string): Promise<GivenJob | null> {
+  async jobsGiven(settingsFile: string): Promise<GivenJob[]> {
     const ids = await fs.promises
       .readdir(this.home.jobsDir())
       .catch(caughtAs('supervisor.jobs', []));
@@ -380,14 +380,13 @@ class HomeSupervisor {
         const raw = await fs.promises
           .readFile(file, 'utf8')
           .then(JSON.parse)
-          .catch(caughtAs('supervisor.jobGiven', null));
+          .catch(caughtAs('supervisor.jobsGiven', null));
         const launch = jobLaunchFrom(raw);
         if (!launch?.settingsFile || !samePath(launch.settingsFile, settingsFile)) return [];
-        const { text, sessionId, at } = launch.prompt ?? {};
-        return text === prompt && sessionId ? [{ id, sessionId, at: at ?? 0 }] : [];
+        return launch.prompt ? [{ id, prompt: launch.prompt }] : [];
       }),
     );
-    return found.flat().sort((a, b) => b.at - a.at)[0] ?? null;
+    return found.flat();
   }
 
   /** A job's `state.json`; undefined when it is gone or unreadable. */
@@ -733,8 +732,8 @@ class SupervisorServiceImpl extends EventEmitter implements SupervisorHost {
     return this.of(home).listAll();
   }
 
-  jobGiven(home: ClaudeHome, settingsFile: string, prompt: string): Promise<GivenJob | null> {
-    return this.of(home).jobGiven(settingsFile, prompt);
+  jobsGiven(home: ClaudeHome, settingsFile: string): Promise<GivenJob[]> {
+    return this.of(home).jobsGiven(settingsFile);
   }
 
   launchOf(job: ClaudeJob): Promise<JobLaunch | undefined> {

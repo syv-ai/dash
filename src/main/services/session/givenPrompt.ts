@@ -11,7 +11,7 @@ import type { JobLaunch } from './supervisorSession';
 
 /*
  * A task's prompt from when it is given until its session has read it. It is on
- * the task's row (`pending_prompt`) while no job has it, then in the state of
+ * the task's row (`pending_prompt`, and since when) while no job has it, then in the state of
  * the job dispatched with it, and back on the row when that job goes first.
  */
 
@@ -98,10 +98,10 @@ export const waitingWith = (prompt: string, taskId: string): string =>
 
 /** Have the task's next dispatch submit `prompt` too, after what already waits for it. */
 export function addPendingPrompt(taskId: string, prompt: string): void {
-  databaseService.setPendingPrompt(
-    taskId,
-    joined(databaseService.getPendingPrompt(taskId), prompt)!,
-  );
+  const waiting = databaseService.getPendingPrompt(taskId);
+  const all = joined(waiting, prompt)!;
+  // Given again it waits from the first time on: a job made between the two has it.
+  if (all !== waiting) databaseService.setPendingPrompt(taskId, all);
 }
 
 /** Have it submit `prompt` alone; returns what waited and is dropped, if anything else. */

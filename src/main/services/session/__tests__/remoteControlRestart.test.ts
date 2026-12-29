@@ -1522,6 +1522,84 @@ describe('the prompt a session was started with', () => {
       expect(sent()).toEqual(prompts);
     });
 
+    it.each([false, true])(
+      'is sent though an earlier job had the same text and is still listed (fresh: %s)',
+      async (fresh) => {
+        claude.isPrompt = true;
+        const text = 'Resume: read HANDOFF.md';
+        await dash.sessions.restartAndStart(taskId, { fresh, prompt: text });
+        failing('rm');
+        await dash.sessions.restartAndStart(taskId, { fresh, prompt: text });
+        await dash.sessions.restartAndStart(taskId, { fresh: true, prompt: 'Something else.' });
+        m.claude = claude.cli;
+        await dash.sessions.restartAndStart(taskId, { fresh: true, prompt: text });
+        expect(sent()).toEqual(['First.', text, text, 'Something else.', text]);
+        expect(dash.db.getPendingPrompt(taskId)).toBeNull();
+      },
+    );
+
+    it('waits since it was first given where no job got it, and anew once one did', async () => {
+      failing('--bg');
+      await expect(give('X')).rejects.toThrow();
+      const first = dash.db.getPendingPromptSince(taskId)!;
+      vi.setSystemTime(Date.now() + 1000);
+      await expect(give('X')).rejects.toThrow();
+      expect(dash.db.getPendingPromptSince(taskId)).toBe(first);
+      m.claude = claude.cli;
+      await dash.sessions.start(taskId);
+      failing('--bg');
+      await expect(give('X')).rejects.toThrow();
+      expect(dash.db.getPendingPrompt(taskId)).toBe('X');
+      expect(dash.db.getPendingPromptSince(taskId)).toBeGreaterThan(first);
+      // The one it waited with first is not the job it waits for now.
+      m.claude = claude.cli;
+      await dash.sessions.start(taskId);
+      expect(sent()).toEqual(['First.', 'X', 'X']);
+    });
+
+    it('stays in its new conversation where the deadline passes in claude rm', async () => {
+      const old = job().sessionId;
+      await dash.sessions.restartAndStart(taskId, { fresh: true, prompt: 'New topic.' });
+      let failed!: Promise<unknown>;
+      await new Promise<void>((reached) => {
+        m.claude = async (args) => {
+          const answer = await claude.cli(args);
+          if (args[0] !== 'rm') return answer;
+          reached();
+          return new Promise(() => {});
+        };
+        failed = expect(dash.sessions.relaunch(taskId)).rejects.toThrow(/took longer/);
+      });
+      await vi.advanceTimersByTimeAsync(3_600_000);
+      await failed;
+      m.claude = claude.cli;
+      await dash.sessions.start(taskId);
+      expect(sent()).toEqual(['First.', 'New topic.', 'New topic.']);
+      expect(last()).not.toContain(old);
+    });
+
+    it('is refused for a task whose project is archived, naming the project', async () => {
+      dash.db.setProjectArchived(dash.db.getTask(taskId)!.projectId, true);
+      await expect(give('X')).rejects.toThrow(/'s project is archived.*Restore the project first/);
+    });
+
+    it('is shown to the person where a queued restart with it is refused', async () => {
+      await give('X');
+      await expect(dash.sessions.assertTakesPrompt(taskId, '/code-review')).rejects.toThrow(
+        /hasn't read/,
+      );
+      await dash.sessions.assertTakesPrompt(taskId, 'Y');
+      m.broadcast.mockClear();
+      await expect(
+        dash.sessions.restartAndStart(taskId, { prompt: '/code-review', isQueued: true }),
+      ).rejects.toMatchObject({ code: 'CONFLICT' });
+      expect(m.broadcast).toHaveBeenCalledWith(
+        'app:toast',
+        expect.objectContaining({ whole: expect.stringMatching(/\n\n\/code-review$/) }),
+      );
+      expect(claude.dispatched).toHaveLength(2);
+    });
+
     it.each(['stop', 'rm'])('survives Dash ending in the claude %s of a restart', async (verb) => {
       await give('X');
       await dieAt(verb, () => restart());

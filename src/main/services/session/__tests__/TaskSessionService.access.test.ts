@@ -45,6 +45,7 @@ vi.mock('@main/db/DatabaseService', () => ({
     readTaskEnv: () => ({ env: {}, unreadable: [] }),
     isTaskShelved: () => false,
     setTaskSession: () => {},
+    getPendingPromptSince: () => null,
     getPendingPrompt: () => null,
     getOwedCopy: () => null,
     sharesTranscriptDir: () => false,

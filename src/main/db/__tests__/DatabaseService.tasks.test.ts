@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
 import Database from 'better-sqlite3';
 import { DatabaseService } from '../DatabaseService';
 import { FolderOccupiedError } from '../FolderOccupiedError';
@@ -40,6 +40,22 @@ describe("DatabaseService tasks: a task's pending prompt", () => {
     database.setTaskSession(t.id, { jobId: 'j1', sessionId: 's1', promptSent: true });
     expect(database.getPendingPrompt(t.id)).toBeNull();
     expect(database.getTask(t.id)).toMatchObject({ jobId: 'j1', sessionId: 's1' });
+  });
+
+  it('says since when it waits, anew where it comes back from a job', () => {
+    const now = vi.spyOn(Date, 'now');
+    const t = database.saveTask({ ...base, name: 'a' });
+    expect(database.getPendingPromptSince(t.id)).toBeNull();
+    now.mockReturnValue(1000);
+    database.setPendingPrompt(t.id, 'Go.');
+    now.mockReturnValue(2000);
+    database.setTaskSession(t.id, { jobId: null, sessionId: 's0' });
+    expect(database.getPendingPromptSince(t.id)).toBe(1000);
+    database.setTaskSession(t.id, { jobId: 'j1', sessionId: 's1', promptSent: true });
+    expect(database.getPendingPromptSince(t.id)).toBeNull();
+    database.setTaskSession(t.id, { jobId: null, sessionId: 's1', pendingPrompt: 'Go.' });
+    expect(database.getPendingPromptSince(t.id)).toBe(2000);
+    now.mockRestore();
   });
 
   it('is no part of the task Dash shows', () => {

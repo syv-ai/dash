@@ -147,6 +147,7 @@ beforeEach(() => {
     archiveTask: vi.fn(async (): Promise<LeftBehind | null> => null),
     restoreTask: vi.fn(async () => {}),
     deleteTask: vi.fn(async (): Promise<DeletedTask> => ({ left: null, folderKept: null })),
+    assertTakesPrompt: vi.fn(async () => {}),
     restartSession: vi.fn(
       async (): Promise<Restarted> => ({ jobId: 'job-1', promptNotSent: null }),
     ),
@@ -797,7 +798,11 @@ describe('tasks.restart', () => {
     emitActivity({ child: { state: 'waiting' } });
     expect(deps.restartSession).not.toHaveBeenCalled();
     emitActivity({ child: { state: 'idle' } });
-    expect(deps.restartSession).toHaveBeenCalledWith('child', { fresh: true, prompt: undefined });
+    expect(deps.restartSession).toHaveBeenCalledWith('child', {
+      fresh: true,
+      prompt: undefined,
+      isQueued: true,
+    });
     expect(listeners).toHaveLength(0);
     // Once only.
     emitActivity({ child: { state: 'idle' } });
@@ -831,7 +836,24 @@ describe('tasks.restart', () => {
     expect(listeners).toHaveLength(1);
     emitActivity({ me: { state: 'idle' } });
     expect(deps.restartSession).toHaveBeenCalledTimes(1);
-    expect(deps.restartSession).toHaveBeenCalledWith('me', { fresh: true, prompt: 'go' });
+    expect(deps.restartSession).toHaveBeenCalledWith('me', {
+      fresh: true,
+      prompt: 'go',
+      isQueued: true,
+    });
+  });
+
+  it('refuses a prompt that can’t go with a waiting one as it is asked, and keeps the restart queued before', async () => {
+    activity = { child: { state: 'busy' } };
+    const ask = (prompt: string) =>
+      registry.call(orch, 'tasks.restart', { taskId: 'child', whenIdle: true, prompt });
+    await ask('Go on.');
+    deps.assertTakesPrompt.mockRejectedValueOnce(new IpcError('unread', 'CONFLICT'));
+    await expect(ask('/code-review')).rejects.toThrow('unread');
+    emitActivity({ child: { state: 'idle' } });
+    expect(deps.restartSession.mock.calls).toEqual([
+      ['child', { fresh: undefined, prompt: 'Go on.', isQueued: true }],
+    ]);
   });
 
   it('queues a self-restart even when no hook has marked the task working yet', async () => {

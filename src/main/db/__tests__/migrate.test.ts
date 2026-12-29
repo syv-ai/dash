@@ -164,6 +164,20 @@ describe('runMigrations: a pending first prompt', () => {
     runMigrations({ hasGit: () => false }, db);
     expect(row()).toEqual({ name: 'old', pending_prompt: 'Go.' });
   });
+
+  it('keeps a prompt from before Dash stored since when it waits, which then nothing says', () => {
+    runMigrations({ hasGit: () => false }, db);
+    db.prepare(`INSERT INTO projects (id, name, path) VALUES ('p1', 'p', '/repo')`).run();
+    db.prepare(
+      `INSERT INTO tasks (id, project_id, name, branch, path, pending_prompt) VALUES ('t1', 'p1', 'old', 'b', '/w', 'Go.')`,
+    ).run();
+    db.exec(`ALTER TABLE tasks DROP COLUMN pending_prompt_since`);
+
+    runMigrations({ hasGit: () => false }, db);
+    expect(
+      db.prepare(`SELECT pending_prompt, pending_prompt_since FROM tasks WHERE id = 't1'`).get(),
+    ).toEqual({ pending_prompt: 'Go.', pending_prompt_since: null });
+  });
 });
 
 describe('runMigrations: PR review draft columns on diff comments', () => {

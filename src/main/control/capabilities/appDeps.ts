@@ -254,6 +254,7 @@ export function taskDeps(): TaskCapabilityDeps {
     listAgents: (project, pluginDirs) =>
       listAgents(homeOfProject(project.id), project.path, pluginDirs),
     restartSession: (taskId, opts) => taskSessionService.restartAndStart(taskId, opts),
+    assertTakesPrompt: (taskId, prompt) => taskSessionService.assertTakesPrompt(taskId, prompt),
     relaunchSession: (taskId, change) => taskSessionService.relaunch(taskId, change),
     startSession: (id) => taskSessionService.start(id),
     readLogs: (task) => supervisorService.logs(jobOf(task)!),

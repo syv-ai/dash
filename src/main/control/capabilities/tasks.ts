@@ -110,7 +110,13 @@ export interface TaskCapabilityDeps {
   listAgents(project: Project, pluginDirs: string[]): Promise<AgentDefinition[]>;
   /** One session start (taskSessionService.restartAndStart), so an open pane re-attaches.
    *  `fresh`: a new conversation; `prompt`: the new job's first message. */
-  restartSession(id: string, opts?: { fresh?: boolean; prompt?: string }): Promise<Restarted>;
+  /** `isQueued`: the caller has had its answer. */
+  restartSession(
+    id: string,
+    opts?: { fresh?: boolean; prompt?: string; isQueued?: boolean },
+  ): Promise<Restarted>;
+  /** Rejects where a restart with `prompt` would be refused now for one that waits. */
+  assertTakesPrompt(id: string, prompt: string): Promise<void>;
   /** Restart the session a task has by its turn, for a change to how it launches, and store
    *  `remoteControl` with it (taskSessionService.relaunch); null when it has none. */
   relaunchSession(id: string, change: { remoteControl?: boolean }): Promise<Restarted | null>;
@@ -1467,6 +1473,7 @@ export function registerTaskCapabilities(registry: Registry, deps: TaskCapabilit
           const restarted = await deps.restartSession(task.id, opts);
           return { ...view(taskOrThrow(task.id)), ...promptNotSent(restarted) };
         }
+        if (input.prompt && !input.fresh) await deps.assertTakesPrompt(task.id, input.prompt);
         queuedRestarts.get(task.id)?.();
         queuedRestarts.delete(task.id);
         // Yourself: always queued, since your own call is a turn even before
@@ -1497,7 +1504,7 @@ export function registerTaskCapabilities(registry: Registry, deps: TaskCapabilit
           cancel();
           if (!now || now.archivedAt) return;
           deps
-            .restartSession(task.id, opts)
+            .restartSession(task.id, { ...opts, isQueued: true })
             .catch((err) =>
               caught('control.queuedRestart', err, `queued restart of ${task.id} failed`),
             );
