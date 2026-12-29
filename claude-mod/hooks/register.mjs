@@ -250,11 +250,14 @@ function directHost(proxies, exceptions) {
 export const register = (on) => {
   on('session.start', async ($, e, next) => {
     const started = await next(e);
-    // A `claude -p` that Claude or a script of the session's runs has its env, and so this mod too.
-    if (e.isInteractive === false) return started;
-    const portFile = await $.env.get('DASH_LIVE_PORT_FILE');
-    const task = await $.env.get('DASH_LIVE_TASK');
-    const token = await $.env.get('DASH_LIVE_TOKEN');
+    // Not `$.env`: a `claude` started inside the session inherits that, and so this mod too. Only
+    // the task's own session is started on the settings file that says whose it is.
+    const env = await $.settings.read({ source: 'flag', key: 'env' }).catch(() => null);
+    const {
+      DASH_LIVE_PORT_FILE: portFile,
+      DASH_LIVE_TASK: task,
+      DASH_LIVE_TOKEN: token,
+    } = env ?? {};
     if (!portFile || !task || !token) return started;
     const host = directHost(
       [
