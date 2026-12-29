@@ -1,3 +1,4 @@
+import { once } from 'events';
 import * as fs from 'fs';
 import * as readline from 'readline';
 import { z } from 'zod';
@@ -42,6 +43,8 @@ export async function promptRecord(
     }
   } finally {
     input.destroy();
+    // On Windows the file, and its folder, can't be deleted before it has closed.
+    if (!input.closed) await once(input, 'close');
   }
   return isUnsure ? 'unsure' : 'none';
 }
