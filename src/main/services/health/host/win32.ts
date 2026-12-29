@@ -3,7 +3,7 @@ import { NO_TAGS } from '../taskOwnership';
 import { untold } from '../untold';
 import { portsByNetstat } from './ports';
 import { isConsoleHost } from '../program';
-import { SlowProcessList, type ProcessHost } from './types';
+import { UnfinishedProcessList, type ProcessHost } from './types';
 import { ListHelper } from './win32Helper';
 import { parseWin32Rows, parseWindowless } from './win32Rows';
 
@@ -20,7 +20,7 @@ export const win32: ProcessHost = {
       if (rows.length === 0) throw new ExpectedError('PowerShell listed no processes');
       return rows;
     } catch (err) {
-      if (err instanceof SlowProcessList) throw err;
+      if (err instanceof UnfinishedProcessList) throw err;
       if (listUntold(err)) caught('systemHealth.win32List', err, 'no process list');
       return null;
     }

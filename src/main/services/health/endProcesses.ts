@@ -58,29 +58,43 @@ function topApps(rows: readonly ProcRow[], pids: ReadonlySet<number>): number[] 
   return apps.filter((pid) => !under.has(pid));
 }
 
-/** `targets` of `rows` without what has a window of its own and all that is under it, which go in
- *  `windowed`. Throws when it can't tell. */
+/** What to end of `targets`, and the listing to end it by: what has a window of its own, and all
+ *  that is under it, goes in `windowed` instead. The question takes a while, in which a process can
+ *  end and its pid go to another, so where it is asked the listing is a new one, and only what runs
+ *  in both counts. Throws when it can't tell. */
 async function withoutWindows(
   rows: readonly ProcRow[],
   targets: ReadonlySet<number>,
   windowed: Map<number, ProcRow>,
-): Promise<Set<number>> {
+): Promise<{ rows: readonly ProcRow[]; targets: ReadonlySet<number> }> {
+  const host = processHost();
+  if (!host.windowsOf || targets.size === 0) return { rows, targets };
   let owners: ReadonlySet<number>;
   try {
-    owners = await processHost().windowsOf(rows, targets);
+    owners = await host.windowsOf(rows, targets);
   } catch (err) {
     caught('systemHealth.windows', err, 'nothing was ended');
     throw new IpcError(
       'Dash could not tell whether it has a window open; try again',
       'UNAVAILABLE',
-      {
-        cause: err,
-      },
+      { cause: err },
     );
   }
-  const kept = descend(childIndex(rows), owners);
-  for (const r of rows) if (kept.has(r.pid)) windowed.set(r.pid, r);
-  return new Set([...targets].filter((pid) => !kept.has(pid)));
+  const now = await listProcessesToSignal();
+  const runningOf = (pids: ReadonlySet<number>) =>
+    stillRunning(
+      rows.filter((r) => pids.has(r.pid)),
+      now,
+    ).map((r) => r.pid);
+  const running = runningOf(targets);
+  const open = running.filter((pid) => owners.has(pid));
+  // By both: what was under it may have lost the parent between them.
+  const kept = new Set([
+    ...runningOf(descend(childIndex(rows), open)),
+    ...descend(childIndex(now), open),
+  ]);
+  for (const r of now) if (kept.has(r.pid)) windowed.set(r.pid, r);
+  return { rows: now, targets: new Set(running.filter((pid) => !kept.has(pid))) };
 }
 
 /** What to end, and what tells whose a process is, in any listing. */
@@ -130,49 +144,46 @@ async function endTargets(
   if (grace.left.length === 0) {
     return { stuck: [], open: [], signalled: all, apart: [], now: grace.rows };
   }
-  const ownership = ownershipOf(grace.rows);
-  const stubborn = await withoutWindows(
+  const { rows: now, targets: stubborn } = await withoutWindows(
     grace.rows,
-    ownership.endable(
+    ownershipOf(grace.rows).endable(
       inSameSession(all, grace.left).map((r) => r.pid),
       sessionPid,
     ),
     windowed,
   );
+  const left = stillRunning(grace.left, now);
   // An app's own by both listings: once it has quit, what it had started stands alone.
-  const childrenNow = childIndex(grace.rows);
-  const appsNow = sessionPid === null ? topApps(grace.rows, stubborn) : [];
+  const childrenNow = childIndex(now);
+  const appsNow = sessionPid === null ? topApps(now, stubborn) : [];
   const spared = descend(childrenNow, [
-    ...grace.left.filter((r) => inApp(r.pid)).map((r) => r.pid),
+    ...left.filter((r) => inApp(r.pid)).map((r) => r.pid),
     ...appsNow,
   ]);
-  const running = new Set(grace.left.map((r) => r.pid));
+  const running = new Set(left.map((r) => r.pid));
   const quit = apps.filter((pid) => !running.has(pid));
   const underAppsNow = descend(
     childrenNow,
     appsNow.flatMap((pid) => childrenNow.get(pid) ?? []),
   );
   // What an app that has quit left behind is asked too, but for what another app under it holds.
-  const orphaned = grace.left.filter(
+  const orphaned = left.filter(
     (r) =>
       stubborn.has(r.pid) &&
       !underAppsNow.has(r.pid) &&
       quit.some((app) => held.get(app)?.has(r.pid)),
   );
   signalAll(orphaned, 'SIGTERM');
-  const killed = childrenFirst(grace.rows, stubborn).filter((r) => !spared.has(r.pid));
+  const killed = childrenFirst(now, stubborn).filter((r) => !spared.has(r.pid));
   signalAll(killed, 'SIGKILL');
-  const watched = [
-    ...killed,
-    ...grace.left.filter((r) => !stubborn.has(r.pid) || spared.has(r.pid)),
-  ];
+  const watched = [...killed, ...left.filter((r) => !stubborn.has(r.pid) || spared.has(r.pid))];
   const end = await outlasting(watched, KILL_GRACE_MS);
-  const apart = ownership.leftApart(stubborn);
+  const apart = ownershipOf(now).leftApart(stubborn);
   return {
     stuck: end.left.filter((r) => !spared.has(r.pid)),
     open: end.left.filter((r) => spared.has(r.pid)),
     signalled: [...all, ...killed],
-    apart: grace.rows.filter((r) => apart.has(r.pid)),
+    apart: now.filter((r) => apart.has(r.pid)),
     now: end.rows,
   };
 }
@@ -185,10 +196,19 @@ async function endTargets(
 export async function endProcesses(
   ending: Ending,
 ): Promise<{ failed: ProcRow[]; open: ProcRow[]; windowed: ProcRow[]; apart: ProcRow[] }> {
-  const { rows, ownershipOf, earlier } = ending;
+  const { ownershipOf, earlier } = ending;
   const kept = new Map<number, ProcRow>();
-  const targets = await withoutWindows(rows, ending.targets, kept);
-  const { stuck, open, signalled, apart, now } = await endTargets({ ...ending, targets }, kept);
+  const { rows, targets } = await withoutWindows(ending.rows, ending.targets, kept);
+  const { stuck, open, signalled, apart, now } = await endTargets(
+    { ...ending, rows, targets },
+    kept,
+  );
+  /** What was to end, ended by itself or by Dash. */
+  const ended = [
+    ...(earlier?.processes ?? []),
+    ...ending.rows.filter((r) => ending.targets.has(r.pid) && !kept.has(r.pid)),
+    ...signalled,
+  ];
   const windowedIn = (listing: readonly ProcRow[]) =>
     topmost(stillRunning([...kept.values()], listing));
   /** Without what is, or runs, one of Claude Code's sessions, by `listing`. */
@@ -200,13 +220,10 @@ export async function endProcesses(
     return some.filter((r) => told.has(r.pid));
   };
   const orphans = (listing: readonly ProcRow[]): ProcRow[] =>
-    tellable(
-      listing,
-      orphanedSince(earlier?.rows ?? rows, [...(earlier?.processes ?? []), ...signalled], listing),
-    );
+    tellable(listing, orphanedSince(earlier?.rows ?? ending.rows, ended, listing));
   const before = ownershipOf(rows).leftApart(
     targets,
-    earlier?.running.map((r) => r.pid),
+    stillRunning(earlier?.running ?? [], rows).map((r) => r.pid),
   );
   const candidates = new Map(
     [...rows.filter((r) => before.has(r.pid)), ...apart, ...orphans(now)]

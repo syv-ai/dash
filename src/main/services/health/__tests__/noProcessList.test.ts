@@ -35,7 +35,7 @@ vi.mock('@main/services/session', () => ({
   },
 }));
 
-import { SlowProcessList } from '../host/types';
+import { UnfinishedProcessList } from '../host/types';
 import { systemHealthService } from '../SystemHealthService';
 
 // A Windows that refuses Dash its PowerShell.
@@ -63,7 +63,7 @@ it('ends nothing, and says why', async () => {
 });
 
 it('tells an archive that a list too slow to come was not read, after one try', async () => {
-  list.mockRejectedValue(new SlowProcessList('slow'));
+  list.mockRejectedValue(new UnfinishedProcessList('slow'));
   await expect(systemHealthService.sessionProcesses('t1')).rejects.toThrow('Dash could not list');
   expect(list).toHaveBeenCalledOnce();
 });

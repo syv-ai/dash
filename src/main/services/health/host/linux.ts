@@ -8,5 +8,4 @@ export const linux: ProcessHost = {
   memoryOf: async (rows) => ({ metric: 'rss', bytesByPid: rssBytes(rows) }),
   tagsOf: readLinuxTags,
   portsOf: portsBySs,
-  windowsOf: async () => new Set(),
 };

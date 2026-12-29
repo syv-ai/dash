@@ -149,7 +149,7 @@ describe.runIf(process.platform === 'win32')(
           expect(pings).toHaveLength(2);
           pings.forEach((r, i) => started.set(`ping-a${i}`, r.pid));
           const pids = new Set(under.map((r) => r.pid));
-          expect([...(await processHost().windowsOf(rows, pids))]).toEqual([notepad!.pid]);
+          expect([...(await processHost().windowsOf!(rows, pids))]).toEqual([notepad!.pid]);
           return rows.find((r) => r.pid === pidOf('shell-a'))!;
         },
         { timeout: 20_000, interval: 250 },

@@ -1,6 +1,6 @@
 import { caught } from '@shared/caught';
 import { IpcError } from '@main/utils/errors';
-import { processHost, SlowProcessList, type ProcRow } from './host';
+import { processHost, UnfinishedProcessList, type ProcRow } from './host';
 
 /** The machine gives no process list (`ProcessHost.list`). */
 export class NoProcessList extends IpcError {
@@ -25,7 +25,7 @@ export async function listProcessesToSignal(): Promise<ProcRow[]> {
       caught('systemHealth.listProcesses', err, 'no process list');
       cause = err;
       // Each more would keep an archive waiting as long again.
-      if (err instanceof SlowProcessList) break;
+      if (err instanceof UnfinishedProcessList) break;
     }
   }
   throw new IpcError('Dash could not list the processes; try again', 'UNAVAILABLE', { cause });

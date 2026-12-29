@@ -8,7 +8,7 @@ vi.mock('../win32Helper', () => ({
 }));
 
 import { ExpectedError } from '@shared/caught';
-import { SlowProcessList, type ProcRow } from '../types';
+import { UnfinishedProcessList, type ProcRow } from '../types';
 import { win32 } from '../win32';
 
 beforeEach(() => {
@@ -21,8 +21,8 @@ it('has no list where PowerShell is refused or lists nothing, and a failed one w
   await expect(win32.list()).resolves.toBeNull();
   ask.mockResolvedValueOnce([]);
   await expect(win32.list()).resolves.toBeNull();
-  ask.mockRejectedValueOnce(new SlowProcessList('slow'));
-  await expect(win32.list()).rejects.toThrow(SlowProcessList);
+  ask.mockRejectedValueOnce(new UnfinishedProcessList('slow'));
+  await expect(win32.list()).rejects.toThrow(UnfinishedProcessList);
 });
 
 it('tells a window of a program’s own from its console’s, and counts what is not answered', async () => {
@@ -42,7 +42,7 @@ it('tells a window of a program’s own from its console’s, and counts what is
     row(5, 1, 'gone.exe'),
   ];
   ask.mockResolvedValueOnce(['1\t0', '2\t1', '3\t1', '4\t0']);
-  const windowed = await win32.windowsOf(rows, new Set([1, 2, 3, 4, 5]));
+  const windowed = await win32.windowsOf!(rows, new Set([1, 2, 3, 4, 5]));
   expect([...windowed]).toEqual([2, 5]);
   expect(ask.mock.calls[0]).toEqual([new Set([1, 2, 3, 4, 5])]);
 });

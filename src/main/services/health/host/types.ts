@@ -40,8 +40,8 @@ export interface ProcessMemory {
   bytesByPid: Map<number, number>;
 }
 
-/** The machine took too long to answer: it may have a list all the same. */
-export class SlowProcessList extends ExpectedError {}
+/** The machine took too long to answer, or stopped midway: it may have a list all the same. */
+export class UnfinishedProcessList extends ExpectedError {}
 
 /** What Dash asks an operating system about the processes that run: one per platform. */
 export interface ProcessHost {
@@ -55,6 +55,6 @@ export interface ProcessHost {
   /** The TCP ports each of `pids` listens on. */
   portsOf(pids: ReadonlySet<number>): Promise<PortsByPid>;
   /** Which of `pids`, as `rows` lists them, have a window that ending them would close unasked,
-   *  with what isn't saved in it; also those it can't tell of. None where a signal asks. */
-  windowsOf(rows: readonly ProcRow[], pids: ReadonlySet<number>): Promise<ReadonlySet<number>>;
+   *  with what isn't saved in it; also those it can't tell of. Not there where a signal asks. */
+  windowsOf?(rows: readonly ProcRow[], pids: ReadonlySet<number>): Promise<ReadonlySet<number>>;
 }

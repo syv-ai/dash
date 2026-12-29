@@ -8,7 +8,7 @@ import { spawn } from 'child_process';
 import path from 'path';
 import type { Writable } from 'stream';
 import { ExpectedError } from '@shared/caught';
-import { SlowProcessList } from './types';
+import { UnfinishedProcessList } from './types';
 
 /** Cmdlets and methods of core types only: a managed machine's Constrained Language Mode refuses
  *  the rest, as it does the encoding, without which only letters beyond ASCII are lost.
@@ -78,7 +78,10 @@ export class ListHelper {
     return new Promise((resolve, reject) => {
       const timer = setTimeout(() => {
         helper.kill();
-        this.fail(helper, new SlowProcessList('PowerShell took too long to list the processes'));
+        this.fail(
+          helper,
+          new UnfinishedProcessList('PowerShell took too long to list the processes'),
+        );
       }, this.limits.answerMs);
       helper.asks.push({ end: `END ${id}`, resolve, reject, timer });
       helper.stdin.write(`${pids ? `${id} ${[...pids].join(',')}` : id}\n`);
@@ -116,7 +119,12 @@ export class ListHelper {
     child.stdin.on('error', () => {});
     child.on('error', () => this.fail(helper, new ExpectedError('PowerShell did not start')));
     child.on('exit', () =>
-      this.fail(helper, new ExpectedError('PowerShell ended before it had answered')),
+      this.fail(
+        helper,
+        lines.length > 0
+          ? new UnfinishedProcessList('PowerShell ended in its answer')
+          : new ExpectedError('PowerShell ended before it had answered'),
+      ),
     );
     return helper;
   }

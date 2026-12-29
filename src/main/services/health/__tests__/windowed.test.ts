@@ -104,6 +104,35 @@ describe('what has a window of its own, on Windows', () => {
     expect(killed).toEqual([]);
   });
 
+  /** Windows answers for what runs still, once `meanwhile` has happened. */
+  const whileAsked = (meanwhile: () => void) =>
+    host.windowsOf.mockImplementationOnce(async (_: unknown, pids: ReadonlySet<number>) => {
+      meanwhile();
+      const gone = (pid: number) => !running.some((r) => r.pid === pid);
+      return new Set([...pids].filter((pid) => pid === 212 || gone(pid)));
+    });
+
+  it('is asked before the listing that says what is ended: a pid given again meanwhile is neither ended nor named', async () => {
+    whileAsked(() => {
+      running = running.map((r) =>
+        r.pid === 213 || r.pid === 214 ? { ...row(r.pid, 0, 'person.exe'), startedAt: 215 } : r,
+      );
+    });
+    await expect(stop(210)).resolves.toMatchObject({
+      kind: 'window-open',
+      left: { processes: [{ pid: 212 }] },
+    });
+    expect(killed.sort()).toEqual([210, 211]);
+  });
+
+  it('is nothing that ended meanwhile, nor what is under that', async () => {
+    whileAsked(() => {
+      running = running.filter((r) => ![210, 212, 213].includes(r.pid));
+    });
+    await expect(stop(210)).resolves.toEqual({ kind: 'stopped', apart: [] });
+    expect(killed.sort()).toEqual([211, 214]);
+  });
+
   it('is asked again of what comes to be ended later', async () => {
     // It starts the browser as it is ended, and won't go at once.
     const [browser] = TREE.filter((r) => r.pid === 212);

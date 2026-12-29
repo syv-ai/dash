@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { SlowProcessList } from '../types';
+import { UnfinishedProcessList } from '../types';
 import { ListHelper } from '../win32Helper';
 
 /** A stand-in for PowerShell: `body` runs for each line asked, as `ask`, with `say` to print. */
@@ -70,9 +70,17 @@ describe('the helper that lists the processes', () => {
     await expect(helper.ask()).rejects.toThrow('ended before');
   });
 
+  it('has not finished where it ends in the middle of an answer', async () => {
+    const helper = new ListHelper(
+      standIn("say('1\\ta\\n'); setTimeout(() => process.exit(), 100);"),
+      limits,
+    );
+    await expect(helper.ask()).rejects.toThrow(UnfinishedProcessList);
+  });
+
   it('gives up on one that says nothing, and ends it', async () => {
     const helper = new ListHelper(standIn(''), { ...limits, answerMs: 300 });
-    await expect(helper.ask()).rejects.toThrow(SlowProcessList);
+    await expect(helper.ask()).rejects.toThrow(UnfinishedProcessList);
   });
 
   it('fails where the program is missing', async () => {
