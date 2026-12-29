@@ -167,6 +167,8 @@ export function TraceCollapsible({
   isRunning,
   description,
   detail,
+  defaultOpen = false,
+  onOpenChange,
   children,
 }: {
   icon?: React.ReactNode;
@@ -174,10 +176,16 @@ export function TraceCollapsible({
   isRunning?: boolean;
   description?: React.ReactNode;
   detail?: React.ReactNode;
+  defaultOpen?: boolean;
+  onOpenChange?: (isOpen: boolean) => void;
   children: React.ReactNode;
 }) {
   const id = React.useId();
-  const [open, setOpen] = React.useState(false);
+  const [open, setIsOpen] = React.useState(defaultOpen);
+  const setOpen = (isOpen: boolean) => {
+    setIsOpen(isOpen);
+    onOpenChange?.(isOpen);
+  };
   const root = React.useRef<HTMLDivElement>(null);
   const trigger = React.useRef<HTMLButtonElement>(null);
   const [titleId, descriptionId, detailId] = [`${id}title`, `${id}description`, `${id}detail`];

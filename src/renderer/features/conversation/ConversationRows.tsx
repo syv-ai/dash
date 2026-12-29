@@ -3,6 +3,7 @@ import { shallow } from 'zustand/shallow';
 import type { ConversationEntry, ConversationRow } from '@shared/conversation/transcript';
 import { Marker, MarkerContent, MessageScrollerItem } from '@renderer/ui/primitives';
 import { ConversationRowView } from './ConversationRowView';
+import { FoldsContext } from './RowFold';
 import { liveOf, rowOf, useLive, type LiveOutline } from './liveStore';
 
 interface RowsProps {
@@ -75,6 +76,9 @@ export function ConversationRows({ rows, from, entries, days, ...session }: Rows
     if (from < top) setOpened(rows.at(-1)?.id);
   }
 
+  /** What the person has open, for as long as the conversation is on screen. */
+  const [open] = useState(() => new Set<string>());
+
   // One list: React keeps an element only under the same key of the same list.
   return [
     ...rows.slice(from).map((row, i) => {
@@ -86,13 +90,16 @@ export function ConversationRows({ rows, from, entries, days, ...session }: Rows
           row={row}
           day={days.get(row.id)}
           isNew={from + i > openedAt}
+          open={open}
           {...session}
         />
       );
     }),
     ...outline
       .filter((block) => block.isDrawn && !isRecorded(block))
-      .map((block) => <Row key={block.key} id={block.key} block={block} isNew {...session} />),
+      .map((block) => (
+        <Row key={block.key} id={block.key} block={block} isNew open={open} {...session} />
+      )),
   ];
 }
 
@@ -104,6 +111,7 @@ interface RowProps extends Pick<RowsProps, 'taskId' | 'cwd' | 'isLive' | 'isAwak
   day?: string;
   /** It came while the conversation was on screen, so it fades in. */
   isNew: boolean;
+  open: Set<string>;
 }
 
 /** Each recorded line has every row made anew from the same entries: one that says the same is not drawn again. */
@@ -116,6 +124,7 @@ const Row = memo(function Row({
   block,
   day,
   isNew,
+  open,
   taskId,
   cwd,
   isLive,
@@ -126,6 +135,7 @@ const Row = memo(function Row({
   // even recorded: until it has, that call's turn is yet to be seen, not over.
   const [awaitsTurn, setAwaitsTurn] = useState(!!block && !isLive);
   if (awaitsTurn && isLive) setAwaitsTurn(false);
+  const folds = useMemo(() => ({ row: id, open }), [id, open]);
   const row = recorded ?? (written && rowOf(written));
   if (!row) return null;
   return (
@@ -137,15 +147,17 @@ const Row = memo(function Row({
           </Marker>
         </div>
       )}
-      <ConversationRowView
-        row={row}
-        taskId={taskId}
-        cwd={cwd}
-        // A call that is still being written runs, whatever the screen says.
-        isLive={isLive || (!!block && !block.row) || (awaitsTurn && isAwake)}
-        isAwake={isAwake || !!block}
-        isGrowing={!!block}
-      />
+      <FoldsContext value={folds}>
+        <ConversationRowView
+          row={row}
+          taskId={taskId}
+          cwd={cwd}
+          // A call that is still being written runs, whatever the screen says.
+          isLive={isLive || (!!block && !block.row) || (awaitsTurn && isAwake)}
+          isAwake={isAwake || !!block}
+          isGrowing={!!block}
+        />
+      </FoldsContext>
     </MessageScrollerItem>
   );
 }, isSameRow);

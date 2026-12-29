@@ -18,13 +18,7 @@ import {
 import type { ConversationRow, CutText } from '@shared/conversation/transcript';
 import { ipc } from '@renderer/platform';
 import { isAbsolutePath } from '@shared/paths';
-import {
-  Bubble,
-  Marker,
-  MarkerContent,
-  TraceCollapsible,
-  TraceText,
-} from '@renderer/ui/primitives';
+import { Bubble, Marker, MarkerContent, TraceText } from '@renderer/ui/primitives';
 import { CodeBlock, LineStats, Markdown } from '@renderer/ui/blocks';
 import { cn } from '@renderer/lib';
 import { Answered, Plan } from './Asked';
@@ -34,6 +28,7 @@ import { Command, Cut, Patch } from './CallText';
 import { FileLink } from './FileLink';
 import { MessageText } from './MessageText';
 import { Reply } from './Reply';
+import { RowFold } from './RowFold';
 import { Said } from './Said';
 import { RemoteControlCode } from './RemoteControlCode';
 import {
@@ -198,7 +193,7 @@ function Tool({
   // A path half written may name another file, and a command's first word a program.
   const isPath = !isGrowing && !input.command && isAbsolutePath(input.title);
   return (
-    <TraceCollapsible
+    <RowFold
       icon={
         <Icon
           size={14}
@@ -262,7 +257,7 @@ function Tool({
           <Patch lines={patch.lines} capped />
         </div>
       ))}
-    </TraceCollapsible>
+    </RowFold>
   );
 }
 
@@ -278,12 +273,12 @@ function Notice({ row: { text, detail }, taskId }: { row: RowOf<'notice'>; taskI
     );
   }
   return (
-    <TraceCollapsible title={text}>
+    <RowFold title={text}>
       <div className="type-prose">
         <Markdown text={detail.text} size="prose" parts={LINKED} />
         <Cut text={detail} />
       </div>
-    </TraceCollapsible>
+    </RowFold>
   );
 }
 

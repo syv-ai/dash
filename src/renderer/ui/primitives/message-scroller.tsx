@@ -163,7 +163,8 @@ function Viewport({
  * room is made as it fades in, and the scroller follows. shadcn's leaves one far
  * from view unpainted (`content-visibility`); here it is drawn, as each new one
  * would be a frame at a guessed height, and the end move with it. `messageId`
- * stays the same for as long as the row does.
+ * stays the same for as long as the row does. A screen reader reads out what is
+ * added to the scroller, so one that isn't new says it is not to be.
  */
 export function MessageScrollerItem({
   isNew = false,
@@ -173,7 +174,13 @@ export function MessageScrollerItem({
 }) {
   // As it came: a row on screen doesn't come again.
   const [comes] = React.useState(isNew);
-  return <Primitive.Item className={comes ? 'animate-row-in' : undefined} {...props} />;
+  return (
+    <Primitive.Item
+      className={comes ? 'animate-row-in' : undefined}
+      aria-live={comes ? undefined : 'off'}
+      {...props}
+    />
+  );
 }
 
 /** How far above what is in view its rows are drawn, in heights of the view. */

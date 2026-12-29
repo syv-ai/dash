@@ -15,10 +15,11 @@ const drawn = vi.hoisted(() => vi.fn());
 vi.mock('../ConversationRowView', () => ({
   ConversationRowView: ({ row }: { row: { id: string } }) => {
     drawn(row.id);
-    return null;
+    return row.id === 'e10:0' ? <RowFold title="A call">What it gave</RowFold> : null;
   },
 }));
 
+const { RowFold } = await import('../RowFold');
 const { ConversationPane } = await import('../ConversationPane');
 const { showEarlier } = await import('../store');
 const { useWidgets } = await import('../widgetStore');
@@ -146,4 +147,32 @@ it('opens anew at its end where a rewind took its first row back', () => {
   page = pageOf(range(0, 120));
   rerender(pane());
   expect(shown()).toEqual(['e20:0', 'e119:0', 100]);
+});
+
+it('has a call the person opened still open once its row is drawn anew', async () => {
+  page = pageOf(range(0, 300));
+  const { rerender } = render(pane());
+  await near();
+  await near();
+  const call = () => screen.queryByRole('button', { name: /^A call/ });
+  fireEvent.click(call()!);
+  page = pageOf(range(0, 301));
+  rerender(pane());
+  expect(call()).toBeNull();
+  await near();
+  await near();
+  expect(call()!.getAttribute('aria-expanded')).toBe('true');
+  screen.getByText('What it gave');
+});
+
+it('has only what comes at its end read out, not the rows drawn above', async () => {
+  page = pageOf(range(0, 250));
+  const { rerender } = render(pane());
+  await near();
+  page = pageOf(range(0, 251));
+  rerender(pane());
+  const read = [
+    ...document.querySelectorAll<HTMLElement>('[data-message-id]:not([aria-live=off])'),
+  ];
+  expect(read.map((row) => row.dataset.messageId)).toEqual(['e250:0']);
 });
