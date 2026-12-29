@@ -82,7 +82,7 @@ function CommitsSection({ activeProjectPath }: { activeProjectPath?: string }) {
   // Not the previous project's while this one's loads (race #68): the
   // hint names it, and Custom starts from it.
   const claudeDefault = useResource(claudeAttribution, activeProjectPath ?? '').data ?? null;
-  const isDefault = attribution === undefined;
+  const isDefault = attribution === null;
 
   return (
     <FormSection title="Commits">
@@ -105,9 +105,7 @@ function CommitsSection({ activeProjectPath }: { activeProjectPath?: string }) {
             ]}
             onChange={(v) =>
               setAttribution(
-                v === 'default'
-                  ? undefined
-                  : (attribution ?? claudeDefault ?? DASH_DEFAULT_ATTRIBUTION),
+                v === 'default' ? null : (attribution ?? claudeDefault ?? DASH_DEFAULT_ATTRIBUTION),
               )
             }
           />

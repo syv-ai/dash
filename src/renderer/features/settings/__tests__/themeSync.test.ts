@@ -53,7 +53,7 @@ describe('syncTheme', () => {
     useSettings.getState().setTheme('dark');
     const stop = syncTheme();
     expect([...classes]).toEqual(['dark']);
-    expect(pushSettings).toHaveBeenCalledExactlyOnceWith({ isDark: true });
+    expect(pushSettings.mock.calls).toEqual([[{ isDark: true }], [{ themeSource: 'dark' }]]);
     expect(props['--terminal-font']).toBe(`font:${useSettings.getState().terminalFontFamily}`);
     stop();
   });
@@ -67,7 +67,10 @@ describe('syncTheme', () => {
       useSettings.getState().terminalTheme,
       true,
     );
-    expect(pushSettings).toHaveBeenLastCalledWith({ isDark: true });
+    expect(pushSettings.mock.calls.slice(-2)).toEqual([
+      [{ isDark: true }],
+      [{ themeSource: 'dark' }],
+    ]);
     stop();
   });
 
@@ -97,9 +100,11 @@ describe('syncTheme', () => {
     const stop = syncTheme();
     useSettings.getState().setTerminalTheme('dracula');
     useSettings.getState().setTheme('light');
-    expect(pushSettings).toHaveBeenCalledExactlyOnceWith({ isDark: false });
+    const darkPushed = () =>
+      pushSettings.mock.calls.flatMap(([look]) => ('isDark' in look ? [look.isDark] : []));
+    expect(darkPushed()).toEqual([false]);
     useSettings.getState().setTheme('dark');
-    expect(pushSettings.mock.calls).toEqual([[{ isDark: false }], [{ isDark: true }]]);
+    expect(darkPushed()).toEqual([false, true]);
     stop();
   });
 

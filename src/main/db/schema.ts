@@ -178,6 +178,13 @@ export const levelValues = sqliteTable(
   (table) => ({ pk: primaryKey({ columns: [table.scope, table.scopeId, table.key] }) }),
 );
 
+/** The settings main keeps for the whole app (`services/settings`): a row per one the person set. */
+export const appSettings = sqliteTable('app_settings', {
+  key: text('key').primaryKey(),
+  /** JSON; the env vars' as `tasks.env`. */
+  value: text('value').notNull(),
+});
+
 // Drawer tabs per task, so main can change the tab list (add a service's tab)
 // without the renderer. `id` matches the PTY id when the tab owns one.
 export const drawerTabs = sqliteTable(

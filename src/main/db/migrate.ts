@@ -384,6 +384,14 @@ export function runMigrations(
     );
   `);
 
+  // The app's own settings, which windows kept before (schema.appSettings).
+  rawDb.exec(`
+    CREATE TABLE IF NOT EXISTS app_settings (
+      key   TEXT PRIMARY KEY,
+      value TEXT NOT NULL
+    );
+  `);
+
   // The PR a task reviews, when the person picked one (else its own open PR is
   // the target): main and dashctl default to it.
   rawDb.exec(`

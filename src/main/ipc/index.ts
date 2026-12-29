@@ -55,7 +55,7 @@ export function registerAllIpc(ports: {
     exception: (err, channel) => telemetryService.captureException(err, { source: 'ipc', channel }),
   });
   registerAppIpc(ports);
-  registerSettingsIpc(ports);
+  registerSettingsIpc();
   registerProjectIpc();
   registerScaffoldIpc();
   registerTaskIpc(ports);

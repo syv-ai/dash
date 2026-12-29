@@ -142,8 +142,6 @@ async function registerMain() {
   const { registerAllIpc } = await import('../index');
   registerAllIpc({
     control: {
-      setOrchestratorAccess: async () => {},
-      setOrchestratorEnabled: async () => {},
       controlInfo: () => new Promise(() => {}),
       answerOrchestratorAccess: async () => {},
     },
@@ -151,7 +149,6 @@ async function registerMain() {
       open: async () => ({ status: 'opened' }),
       confirm: async () => ({ status: 'opened' }),
       openWeb: async () => {},
-      setSettings: () => {},
     },
     menu: { setAppMenu: () => {} },
     conversations: { reopenAll: () => {} },
@@ -548,6 +545,8 @@ describe('IPC channel set', () => {
           "session:attach",
           "session:remove",
           "session:stop",
+          "settings:adopt",
+          "settings:change",
           "systemHealth:history",
           "systemHealth:stopProcess",
           "task:archive",

@@ -1,7 +1,8 @@
 import { MemoryStick } from 'lucide-react';
-import type { MemoryAlert } from '@shared/systemHealth';
+import type { MemoryAlert, SystemHealthSnapshot } from '@shared/systemHealth';
 import { memoryWarningCopy } from './memoryWarning';
-import { bus, onSelect, track, toast, type StoreModule } from '@renderer/platform';
+import { caughtAs } from '@shared/caught';
+import { bus, onSelect, snapshot, track, toast, type StoreModule } from '@renderer/platform';
 import { useSettings } from '@renderer/state/settings';
 import { idleTasksNow, sleepIdleTasks, useSystemHealthStore } from './systemHealthStore';
 
@@ -28,8 +29,7 @@ function showWarning(alert: MemoryAlert): void {
 /**
  * System health: its alerts become a toast offering to sleep the idle tasks
  * (in the background main raises a desktop notification and the toast waits
- * for focus), and its snapshots feed the sidebar's health icon. Main gets the
- * settings from settingsSync.
+ * for focus), and its snapshots feed the sidebar's health icon.
  */
 export const systemHealthModule: StoreModule = {
   name: 'systemHealth',
@@ -61,10 +61,18 @@ export const systemHealthModule: StoreModule = {
         else pending = alert;
       }),
     );
-    add(
-      bus.on('systemHealth:snapshot', (snapshot) =>
-        useSystemHealthStore.getState().setSnapshot(snapshot),
-      ),
+    let heard = false;
+    const receive = (next: SystemHealthSnapshot | null) => {
+      heard = true;
+      useSystemHealthStore.getState().setSnapshot(next);
+    };
+    add(bus.on('systemHealth:snapshot', receive));
+    // The last sample, for a page that has just opened; the next one can be a minute away.
+    void snapshot('systemHealth:snapshot').then(
+      (last) => {
+        if (last && !heard) receive(last);
+      },
+      caughtAs('systemHealth.snapshot', undefined),
     );
   },
 };

@@ -456,7 +456,7 @@ class SystemHealthServiceImpl {
   configure(next: SystemHealthConfig): void {
     const prev = this.config;
     this.config = next;
-    // A reloaded renderer, or a new threshold: the icon reads the last sample now.
+    // A new threshold: the icon reads the last sample by it now.
     if (next.indicator && this.last) this.sendSnapshot(this.last);
     const changed =
       next.alerts !== prev.alerts ||
@@ -984,12 +984,21 @@ class SystemHealthServiceImpl {
   }
 
   private sendSnapshot(sample: Sample): void {
+    broadcast('systemHealth:snapshot', this.snapshotOf(sample));
+  }
+
+  /** The last sample while the health icon is on, for a window that has just opened. */
+  lastSnapshot(): SystemHealthSnapshot | null {
+    return this.config.indicator && this.last ? this.snapshotOf(this.last) : null;
+  }
+
+  private snapshotOf(sample: Sample): SystemHealthSnapshot {
     const reading = {
       totalBytes: sample.totalBytes,
       thresholdBytes: this.thresholdBytes,
       pressure: sample.pressure,
     };
-    const snapshot: SystemHealthSnapshot = {
+    return {
       ...reading,
       level: healthLevel(reading),
       tasks: sample.tasks,
@@ -997,7 +1006,6 @@ class SystemHealthServiceImpl {
       machine: sample.machine,
       sampledAt: sample.at,
     };
-    broadcast('systemHealth:snapshot', snapshot);
   }
 
   /** Every task's session that has a process, by the supervisor's listing. */

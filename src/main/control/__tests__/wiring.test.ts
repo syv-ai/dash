@@ -46,7 +46,7 @@ describe('control wiring', () => {
     }
   });
 
-  it('refuses the orchestrator task until the renderer pushes its switch, saying Dash is starting, not that it is off', () => {
+  it('refuses the orchestrator task until its switch is known, saying Dash is starting, not that it is off', () => {
     const caller = { kind: 'task', taskId: ORCHESTRATOR_TASK_ID } as const;
     const refusal = () => {
       try {

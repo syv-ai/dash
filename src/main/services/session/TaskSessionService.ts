@@ -64,6 +64,7 @@ import {
 import { extraArgFlagNames, validateExtraArgs } from '@shared/extraArgs';
 import { unreadableEnvMessage } from '@shared/taskEnv';
 import type { TaskEffort } from '@shared/effort';
+import { settingsService } from '@main/services/settings';
 import { databaseService } from '@main/db';
 import { readLevel, tellLevelChanged } from '@main/services/levels';
 import {
@@ -637,8 +638,8 @@ export class TaskSessionService {
   }
 
   /**
-   * Whether the task's session is to run as a conversation. Before the renderer
-   * has said, it is what its job runs as, so a restart then doesn't change it.
+   * Whether the task's session is to run as a conversation. Before the setting
+   * is known, it is what its job runs as, so a restart then doesn't change it.
    * Never the orchestrator's, which the terminal shows.
    */
   private isConversation(taskId: string): boolean {
@@ -1381,6 +1382,14 @@ export class TaskSessionService {
     const wasUnreadable = Object.keys(task.env).filter((k) => task.env[k] === 'unreadable');
     if (wasUnreadable.join('\0') !== taskEnv.unreadable.join('\0')) {
       this.ports.taskListChanged(task.projectId);
+    }
+
+    const lostVars = settingsService.unreadableEnvVars();
+    if (lostVars.length > 0) {
+      throw new IpcError(
+        `Dash can't read ${lostVars.join(', ')} in Settings › Claude › Environment variables. Set the variables there again.`,
+        'VALIDATION',
+      );
     }
 
     const claudePath = await untilAborted(signal, findClaudePath());

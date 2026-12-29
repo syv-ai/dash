@@ -25,7 +25,7 @@ export class CommandPriorityService {
 
   /**
    * Before any session starts. A file from the last run stands until the
-   * renderer pushes the setting: it holds what the person chose.
+   * setting is known: it holds what the person chose.
    */
   start(): void {
     if (this.supported() && !fs.existsSync(this.file())) this.set(DEFAULT_COMMAND_PRIORITY);

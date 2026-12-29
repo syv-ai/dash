@@ -1,4 +1,9 @@
-import { beforeEach, describe, it, expect } from 'vitest';
+import { afterEach, beforeEach, describe, it, expect } from 'vitest';
+import {
+  installWindow,
+  makeElectronApiMock,
+  resetWindow,
+} from '@renderer/platform/__tests__/helpers/electronApiMock';
 import {
   NO_LINK_SETTINGS,
   addScheme,
@@ -9,6 +14,9 @@ import {
   removeScheme,
 } from '@shared/links';
 import { useSettings } from '../settingsStore';
+
+beforeEach(() => void installWindow(makeElectronApiMock()));
+afterEach(() => resetWindow());
 
 describe('settingsStore generated actions', () => {
   it('exposes a working value-setter for representative fields (name generation is correct)', () => {

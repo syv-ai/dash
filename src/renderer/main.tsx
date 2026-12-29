@@ -7,6 +7,7 @@ import { dashSmoke, type DashSmoke } from './app/smokeHandle';
 import { bus, installElectronApiStub, reportError, writeClipboard } from './platform';
 import { openFileLink } from '@renderer/features/editor';
 import { setFileLinkOpener } from '@renderer/features/terminal';
+import { loadMainSettings } from '@renderer/state/settings';
 import { selectActiveTask, useProjects } from '@renderer/state/projects';
 import { ClipboardWriteProvider } from '@renderer/ui/blocks';
 import { ErrorBoundary } from '@renderer/ui/components';
@@ -31,6 +32,7 @@ if (import.meta.env.DEV) {
 }
 
 if (gallery) installElectronApiStub();
+else await loadMainSettings();
 const stop = boot(order);
 // A boot module is never hot-swapped (this file accepts no hot update, so a
 // change to one reloads the page); this only guards against a second boot if

@@ -9,6 +9,7 @@ import * as schema from './schema';
 import {
   accounts,
   featureDismissals,
+  appSettings,
   levelValues,
   projects,
   taskPorts,
@@ -868,6 +869,24 @@ export class DatabaseService {
         set: { value },
       })
       .run();
+  }
+
+  /** The app's settings as stored (`services/settings`), by key. */
+  getAppSettings(): Map<string, string> {
+    const rows = this.db().select().from(appSettings).all();
+    return new Map(rows.map(({ key, value }) => [key, value]));
+  }
+
+  /** Store each, or none where one fails. */
+  setAppSettings(values: Readonly<Record<string, string>>): void {
+    this.db().transaction((tx) => {
+      for (const [key, value] of Object.entries(values)) {
+        tx.insert(appSettings)
+          .values({ key, value })
+          .onConflictDoUpdate({ target: appSettings.key, set: { value } })
+          .run();
+      }
+    });
   }
 
   /** Every place that sets `key` to `value` itself. */

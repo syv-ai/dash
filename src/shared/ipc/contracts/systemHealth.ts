@@ -3,7 +3,7 @@ import type { HealthPoint, StopProcessOutcome } from '../../systemHealth';
 import { invoke, returns, type DomainContract } from './define';
 
 export const systemHealthContract = {
-  /** The timeline the health popover draws, asked for once as it opens; its settings arrive through `settings:push`. */
+  /** The timeline the health popover draws, asked for once as it opens. */
   'systemHealth:history': invoke([], returns<HealthPoint[]>()),
   /** End a process a task started, with what runs under it, but nothing that
    *  leads a kernel session of its own: the answer names that. Rejects when

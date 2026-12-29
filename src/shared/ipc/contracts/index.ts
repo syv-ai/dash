@@ -131,7 +131,6 @@ export {
   workspaceConfigContract,
 };
 export { diffCommentMoveSchema } from './schemas';
-export { mainSettingSchemas } from './settings';
 export type { WatchKind, WatchTopic } from './watch';
 /** @internal Test seam: a test declares its own channels. */
 export { invoke, returns, send } from './define';

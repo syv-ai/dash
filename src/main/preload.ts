@@ -80,6 +80,7 @@ const STATIC_EVENTS = [
   'service:focusTab',
   'session:list',
   'systemHealth:alert',
+  'settings:values',
   'systemHealth:snapshot',
   'task:changed',
   'task:noticeHeld',
