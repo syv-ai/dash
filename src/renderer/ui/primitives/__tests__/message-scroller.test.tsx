@@ -1,6 +1,17 @@
 // @vitest-environment happy-dom
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, expect, it, vi } from 'vitest';
+
+/** The controls that hold a place among the shortcut hints, as every tooltip's does while it is there. */
+const hinted = new Set<Element>();
+vi.mock('../shortcut-hints', () => ({
+  useShortcutTarget: () => (el: Element | null) => {
+    if (!el) return undefined;
+    hinted.add(el);
+    return () => void hinted.delete(el);
+  },
+}));
+
 import { MessageScroller, MessageScrollerItem } from '../message-scroller';
 
 /* The library's own rules on a pane laid out by hand: rows one under another in
@@ -9,14 +20,14 @@ import { MessageScroller, MessageScrollerItem } from '../message-scroller';
 let view = 100;
 /** Each row's height, by its id. */
 let heights: Record<string, number> = {};
-const observers = new Set<{ tell: () => void }>();
+const observers = new Set<{ tell: () => void; targets: Set<Element> }>();
 /** What a layout tells whoever watches a size. */
 const report = () => observers.forEach(({ tell }) => tell());
 
 vi.stubGlobal(
   'ResizeObserver',
   class {
-    private readonly targets = new Set<Element>();
+    readonly targets = new Set<Element>();
     readonly tell: () => void;
     constructor(callback: (entries: { target: Element; contentRect: DOMRect }[]) => void) {
       this.tell = () => {
@@ -192,4 +203,15 @@ it('leaves the lines being read in place when more comes above', async () => {
   draw();
   await settle();
   expect(pane().scrollTop).toBe(420);
+});
+
+it('is held by nothing once it is left, or all of it would stay in memory', async () => {
+  const watched = () => [...observers].reduce((sum, { targets }) => sum + targets.size, 0);
+  const { unmount } = render(rows());
+  await settle();
+  expect(watched()).toBeGreaterThan(0);
+  expect(hinted.size).toBe(1);
+  unmount();
+  expect(watched()).toBe(0);
+  expect(hinted.size).toBe(0);
 });
