@@ -620,6 +620,25 @@ describe('projectsStore archive/restore/close/update', () => {
     );
   });
 
+  it('restoreTask tells of a prompt Claude never got, to drop before the task is opened', async () => {
+    const useProjects = await freshStore();
+    const { confirmQueue, toast } = await import('@renderer/platform');
+    const waiting = task('t1', 'p1', { archivedAt: '5', pendingPrompt: 'Fix it.' });
+    useProjects.setState({ tasksByProject: { p1: [waiting] } });
+    await useProjects.getState().restoreTask('t1');
+    expect(toast.info).toHaveBeenLastCalledWith(
+      't1 still has a prompt to send',
+      expect.objectContaining({ whole: 'Fix it.' }),
+    );
+    const { action } = vi.mocked(toast.info).mock.lastCall![1]!;
+    action!.onClick();
+    expect(api['task:dropPendingPrompt']).not.toHaveBeenCalled();
+    confirmQueue.pending()!.settle({ confirmed: true, checked: false });
+    await vi.waitFor(() =>
+      expect(api['task:dropPendingPrompt']).toHaveBeenCalledWith({ taskId: 't1' }),
+    );
+  });
+
   it('restoreTask calls IPC and leaves the reload to the push', async () => {
     const useProjects = await freshStore();
     useProjects.setState({ tasksByProject: { p1: [task('t1', 'p1', { archivedAt: '5' })] } });

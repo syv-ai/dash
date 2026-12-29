@@ -107,6 +107,8 @@ export function createSessionOps<S>(opts: { startDeadlineMs: number }) {
       return enqueue(taskId, kind, () => withDeadline(work, deadlineMs)).result;
     },
     isRemoving: (taskId: string): boolean => removing.has(taskId),
+    /** Whether nothing of the task's runs or waits. */
+    isIdle: (taskId: string): boolean => !tails.has(taskId),
     /** Forget every queue (tests, between cases). */
     reset(): void {
       tails.clear();

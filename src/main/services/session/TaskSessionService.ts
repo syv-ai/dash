@@ -27,7 +27,6 @@ import {
   CLI_PROBE_TIMEOUT_MS,
   type ClaudeHome,
   type ClaudeJob,
-  sessionConversation,
 } from '@main/services/claude';
 import { loadWorkspaceConfig } from '@main/services/projects';
 import { app, type WebContents } from 'electron';
@@ -42,7 +41,7 @@ import { commandPriorityService } from './CommandPriorityService';
 import { cpuBudgetService } from './CpuBudgetService';
 import { remoteControlService } from './RemoteControlService';
 import { ptyRegistry, type PtyRegistry } from './PtyRegistry';
-import { supervisorService, DispatchError, type CliCall } from './SupervisorService';
+import { supervisorService, DispatchError, type CliCall, type GivenJob } from './SupervisorService';
 import {
   createSessionOps,
   StartDeadlineError,
@@ -88,6 +87,19 @@ import {
 import { giveScratchBack, reasonOf, scratchSetAside, setScratchAside } from './keptScratch';
 import { tellRestartFailures, type RestartFailure } from './restartToast';
 import { tellCopyLost } from './copyToast';
+import {
+  addPendingPrompt,
+  assertGoTogether,
+  givenPrompt,
+  PromptWaitsError,
+  leftOut,
+  replacePendingPrompt,
+  tellUnsure,
+  waitingWith,
+  withPromptsTold,
+  type GivenPrompt,
+  type PromptNotSent,
+} from './givenPrompt';
 import { syncTaskSkills } from './taskSkills';
 import { DEFAULT_ORCHESTRATOR_PROMPT, isOrchestratorTask } from '@shared/orchestrator';
 import { CONVERSATION_CLAUDE_VERSION, showsConversation } from '@shared/showsConversation';
@@ -252,7 +264,14 @@ interface TaskLaunch {
   extraArgs: string | null;
 }
 
+/** The session a start or restart got, or the folder that needs trust before there is one. */
+export type Restarted = ({ jobId: string } | { needsTrust: string }) & {
+  /** An earlier prompt that doesn't go with it. */
+  promptNotSent: PromptNotSent | null;
+};
+
 type TaskSessionStart = {
+  promptNotSent: PromptNotSent | null;
   jobId: string;
   cwd: string;
   env: Record<string, string>;
@@ -363,45 +382,67 @@ async function reapIfClosed(taskId: string, job: ClaudeJob): Promise<void> {
   throw new SupersededStartError(taskId);
 }
 
+/** Whether the job's session is stopped for sure; rejects when `signal` cut that short. */
+async function stopJob(job: ClaudeJob, call: CliCall): Promise<boolean> {
+  const isStopped = await supervisorService
+    .stop(job, call)
+    .then(() => true, caughtAs('taskSessions.retireStop', false));
+  // A stop the deadline cut short leaves the job running, on its files.
+  call.signal?.throwIfAborted();
+  return isStopped;
+}
+
+const forgetJob = (job: ClaudeJob, call: CliCall): Promise<void> =>
+  supervisorService
+    .remove(job, call)
+    .catch((err: unknown) => caught('taskSessions.retireRemove', err));
+
 /**
- * Stop and forget a job the task goes on without, its scratch files set aside
- * for the job that follows. The files come first: when they can't be taken out
- * it throws, and the job stays, stopped, with them in its folder. `hasEnded` runs
- * between the stop and that, and throws in the same way where the job must not go
- * before its session is seen to have ended.
+ * Stop and forget the job the task goes on without, its scratch files set aside
+ * for the one that follows, and a prompt that `sessionId`, the session it is in,
+ * hasn't read put back for that one too, unless `dropsPrompt`. The files come
+ * first: when they can't be taken out it throws, and the job stays the task's,
+ * stopped, with them in its folder. `hasEnded` runs between the stop and that, and
+ * throws in the same way where the job must not go before its session is seen to
+ * have ended. `goesOnIn`, asked as the job comes off the row, so never where this
+ * throws before that: the session the task goes on in. Returns the prompt the job was given.
  */
 async function retireJob(
   taskId: string,
   job: ClaudeJob,
-  call: CliCall & { hasEnded?: () => Promise<void> } = {},
-): Promise<void> {
-  await supervisorService
-    .stop(job, call)
-    .catch((err: unknown) => caught('taskSessions.retireStop', err));
-  // A stop the deadline cut short leaves the job running, on its files.
-  call.signal?.throwIfAborted();
-  await call.hasEnded?.();
+  sessionId: string | null,
+  {
+    signal,
+    hasEnded,
+    dropsPrompt,
+    goesOnIn,
+  }: CliCall & {
+    hasEnded?: () => Promise<void>;
+    dropsPrompt?: boolean;
+    goesOnIn: () => string | null;
+  },
+): Promise<GivenPrompt | null> {
+  const isStopped = await stopJob(job, { signal });
+  await hasEnded?.();
+  // After the stop, as it may read it until then, and before its state goes with the job.
+  const task = databaseService.getTask(taskId);
+  const given = task ? await givenPrompt(task, job, sessionId) : null;
+  if (given?.fate === 'unread' && !isStopped) given.fate = 'unsure';
   // A task deleted meanwhile has no next job.
-  if (databaseService.getTask(taskId)) await setScratchAside(taskId, job, call.signal);
+  if (task) await setScratchAside(taskId, job, signal);
   // Past the deadline the job stays the task's, and may be woken: its next start gives the files back.
-  call.signal?.throwIfAborted();
-  await supervisorService
-    .remove(job, call)
-    .catch((err: unknown) => caught('taskSessions.retireRemove', err));
-}
-
-/**
- * The prompt `job` was dispatched with, where its session, still `sessionId`, never
- * came to it. One with tokens on record did: its transcript is gone since.
- */
-async function untakenPrompt(
-  task: StoredTask,
-  job: ClaudeJob,
-  sessionId: string,
-): Promise<string | null> {
-  const prompt = (await supervisorService.launchOf(job))?.prompt;
-  if (prompt?.sessionId !== sessionId) return null;
-  return databaseService.getSessionTokens(task.id, sessionId) === 0 ? prompt.text : null;
+  signal?.throwIfAborted();
+  const leave = (pendingPrompt?: string) =>
+    setTaskSession(taskId, { jobId: null, sessionId: goesOnIn(), pendingPrompt });
+  const waits = given?.fate === 'unread' && !dropsPrompt;
+  // In one write, and before the job goes, whose state is the prompt's only other
+  // place: one that stays, as Dash ends here, is removed by the next start (takeUpJob).
+  if (waits) leave(waitingWith(given.text, taskId));
+  await forgetJob(job, { signal });
+  signal?.throwIfAborted();
+  if (!waits) leave();
+  if (task) tellUnsure(task, job, given);
+  return given;
 }
 
 /**
@@ -429,6 +470,31 @@ function refuseUnreadableConversation(taskId: string): void {
   const conversation = taskConversation(task);
   if (conversation.exists === 'unknown') throw new ConversationUnreadableError(conversation.home);
 }
+
+/**
+ * A start's work, for its turn in the queue. Refused there for a task archived by
+ * then, before anything of its session ends: it would start out of the person's sight.
+ */
+function unlessShelved<T>(
+  taskId: string,
+  work: (signal: AbortSignal) => Promise<T>,
+): (signal: AbortSignal) => Promise<T> {
+  return async (signal) => {
+    const task = databaseService.getTask(taskId);
+    if (task && databaseService.isTaskShelved(task)) {
+      throw new IpcError(
+        task.archivedAt
+          ? `${task.name} is archived, so nothing was started. Restore it first.`
+          : `${task.name}'s project is archived, so nothing was started. Restore the project first.`,
+        'CANCELLED',
+      );
+    }
+    return work(signal);
+  };
+}
+
+/** How long after a job is made its row can have no process yet: for one listing, as seen live (2.1.358). */
+const NEW_JOB_MS = 30_000;
 
 const TRUST_POLL_MS = 500;
 
@@ -510,6 +576,24 @@ export class TaskSessionService {
    */
   setInitialPrompt(taskId: string, prompt: string): void {
     databaseService.setPendingPrompt(taskId, prompt);
+  }
+
+  /**
+   * Drop the prompt that waits for the task's next start, and return it; null when
+   * none does, or a job Dash didn't record has it. At its turn in the queue: a start
+   * under way sends it, or leaves it waiting.
+   */
+  dropPendingPrompt(taskId: string): Promise<string | null> {
+    return this.ops.run(taskId, 'settings', async () => {
+      await this.takeUpJob(taskId);
+      const task = databaseService.getTask(taskId);
+      const waiting = databaseService.getPendingPrompt(taskId);
+      if (!task || waiting === null) return null;
+      databaseService.setPendingPrompt(taskId, null);
+      this.ports.taskListChanged(task.projectId);
+      telemetryService.capture('pending_prompt_dropped');
+      return waiting;
+    });
   }
 
   /** The trust root the task's last dispatch was refused for, if it still waits
@@ -786,6 +870,8 @@ export class TaskSessionService {
       reload?: boolean;
       /** The start's deadline (this.ops): aborts the CLI call in flight. */
       signal: AbortSignal;
+      /** Told of a prompt the session goes on without, though it may be unread. */
+      onPromptNotSent: (prompt: PromptNotSent) => void;
     },
   ): Promise<string> {
     opts.signal.throwIfAborted();
@@ -850,7 +936,8 @@ export class TaskSessionService {
       // Its cwd alone doesn't say that: it follows the session into a worktree
       // it enters (verified live, 2.1.337), and that job is still the task's.
       const leftBehind = !!row && !!opts.previousPath && samePath(row.cwd, opts.previousPath);
-      const asleep = !!row && (row.pid === undefined || row.state === 'stopped');
+      const isNew = row?.state === 'working' && Date.now() - row.startedAt < NEW_JOB_MS;
+      const asleep = !!row && (row.state === 'stopped' || (row.pid === undefined && !isNew));
       const idle = !!row && activityFromSupervisor(row).state === 'idle';
       // A job another Dash dispatched (its own userData's file), or one from
       // before Dash passed this file, runs without the hooks and status line
@@ -866,7 +953,12 @@ export class TaskSessionService {
         return opts.jobId;
       }
       // A copy nobody wrote to wakes by copying again.
-      const cannotWake = asleep && copyToMake(opts.id)?.lost;
+      const isLost = asleep && copyToMake(opts.id)?.lost;
+      const losesPrompt =
+        !!row &&
+        (asleep || (opts.reload && idle)) &&
+        (await this.losesPrompt(opts, job, row.sessionId ?? opts.sessionId));
+      const cannotWake = isLost || losesPrompt;
       if (row && !leftBehind && !otherLaunch && !cannotWake) {
         // A reload only between turns: a respawn drops the turn in flight
         // (verified live, 2.1.337).
@@ -901,9 +993,12 @@ export class TaskSessionService {
         // Recorded first, so a dispatch that fails resumes its newest session;
         // the job only once it is gone, so a start cut short here finds it again.
         setTaskSession(opts.id, { jobId: opts.jobId, sessionId: resumeSessionId });
-        await retireJob(opts.id, job, { signal: opts.signal });
-        opts.signal.throwIfAborted();
-        setTaskSession(opts.id, { jobId: null, sessionId: resumeSessionId });
+        const goesOn = resumeSessionId;
+        const given = await retireJob(opts.id, job, goesOn, {
+          signal: opts.signal,
+          goesOnIn: () => goesOn,
+        });
+        if (given?.fate === 'unsure') opts.onPromptNotSent(leftOut('unsure', given.text));
       }
     }
     refuseUnwrittenSettings();
@@ -974,7 +1069,10 @@ export class TaskSessionService {
       // the entry reads idle until the first one lands (tasks.wait would return at
       // once). A lost hook is corrected by the supervisor reconcile and the
       // safety valve, as for any busy state.
-      if (prompt !== undefined) activityMonitor.setBusy(opts.id);
+      if (prompt !== undefined) {
+        activityMonitor.setBusy(opts.id);
+        this.ports.taskListChanged(opts.projectId);
+      }
     };
     let recorded = false as boolean;
     remoteControlService.starting(opts.id);
@@ -1030,10 +1128,8 @@ export class TaskSessionService {
     }
     const { jobId, sessionId } = dispatched;
     if (!recorded) {
-      // Landed after the start's deadline or the quit: whatever ran since did
-      // not see this job, and its first prompt waits for the start that
-      // follows: one that runs twice is better than one lost.
-      await this.undoDispatch(opts.id, { home: opts.home, id: jobId });
+      // Landed after the start's deadline or the quit.
+      await this.settleLateJob(opts.id, { home: opts.home, id: jobId }, prompt);
       throw unwantedError(opts.id, opts.signal);
     }
     // The quit stopped the job with the others: an attach would wake it.
@@ -1043,10 +1139,81 @@ export class TaskSessionService {
     return jobId;
   }
 
-  /** Retire a job that was never recorded; its files go to the job the task has by now. */
-  private async undoDispatch(taskId: string, job: ClaudeJob): Promise<void> {
+  /**
+   * Whether the job, once woken or respawned, would go on without a prompt its
+   * session hasn't read. Where Dash can't tell, it is woken, and the person told once.
+   */
+  private async losesPrompt(
+    { id, onPromptNotSent }: { id: string; onPromptNotSent: (prompt: PromptNotSent) => void },
+    job: ClaudeJob,
+    sessionId: string | null,
+  ): Promise<boolean> {
+    const task = databaseService.getTask(id);
+    const given = task ? await givenPrompt(task, job, sessionId) : null;
+    if (!task || !given || given.comesBack) return false;
+    const notSent = tellUnsure(task, job, given);
+    if (notSent) onPromptNotSent(notSent);
+    return given.fate === 'unread';
+  }
+
+  /**
+   * Make the job that has the task's waiting prompt already the task's: one Dash
+   * made and didn't record, as it ended first or gave up on the dispatch. The
+   * settings file it starts on is this task's alone, and it was made after the prompt
+   * began to wait: an older one with the same text had it another time.
+   * Asked before anything else is done with either.
+   */
+  private async takeUpJob(taskId: string, call: CliCall = {}): Promise<void> {
+    const task = databaseService.getTask(taskId);
+    const prompt = databaseService.getPendingPrompt(taskId);
+    const since = databaseService.getPendingPromptSince(taskId);
+    if (!task || task.jobId || since === null || databaseService.isTaskShelved(task)) return;
+    const home = task.sessionHome === null ? startHomeOf(task) : homeOf(task);
+    const jobs = await supervisorService.jobsGiven(home, taskSettingsPath(taskId));
+    const madeSince = ({ prompt: { at } }: GivenJob) => (at ?? 0) > since;
+    const job = jobs
+      .filter((given) => given.prompt.text === prompt && madeSince(given))
+      .sort((a, b) => b.prompt.at! - a.prompt.at!)[0];
+    if (!job) {
+      // One a `claude rm` left: for as long as it is listed, a dispatch goes on in
+      // a copy of its conversation (seen live, 2.1.358).
+      const left = jobs.find((j) => j.prompt.sessionId === task.sessionId && !madeSince(j));
+      if (left) await this.undoDispatch(taskId, { home, id: left.id }, call);
+      return;
+    }
+    setFreshStart(taskId, false);
+    setTaskSession(taskId, {
+      jobId: job.id,
+      sessionId: job.prompt.sessionId,
+      home: home.id,
+      promptSent: true,
+    });
+    this.ports.taskListChanged(task.projectId);
+  }
+
+  /**
+   * A job that landed when its start was over. With a prompt it may have read, the
+   * task takes it up: at once, or as Dash quits, where it is only stopped, at its next
+   * start. Else, and where a later start is at work already, it is undone.
+   */
+  private async settleLateJob(taskId: string, job: ClaudeJob, prompt?: string): Promise<void> {
+    if (prompt === undefined) return this.undoDispatch(taskId, job);
+    if (this.stoppingAll()) {
+      await stopJob(job, {});
+      return;
+    }
+    if (this.ops.isIdle(taskId)) {
+      await this.ops.run(taskId, 'files', () => this.takeUpJob(taskId));
+    }
+    if (databaseService.getTask(taskId)?.jobId !== job.id) await this.undoDispatch(taskId, job);
+  }
+
+  /** Remove a job that isn't the task's; its files go to the one the task has by now. */
+  private async undoDispatch(taskId: string, job: ClaudeJob, call: CliCall = {}): Promise<void> {
     try {
-      await retireJob(taskId, job);
+      await stopJob(job, call);
+      if (databaseService.getTask(taskId)) await setScratchAside(taskId, job, call.signal);
+      await forgetJob(job, call);
     } catch (err) {
       caught('taskSessions.undoDispatch', err, `job ${job.id} stays listed for its scratch files`);
       return;
@@ -1154,7 +1321,10 @@ export class TaskSessionService {
     taskId: string,
     opts: { isDark?: boolean; wakeStopped?: boolean },
   ): Promise<TaskSessionStart> {
-    return this.ops.start(taskId, (signal) => this.startNow(taskId, opts, signal));
+    return this.ops.start(
+      taskId,
+      unlessShelved(taskId, (signal) => this.startNow(taskId, opts, signal)),
+    );
   }
 
   /** Whether the task's job runs, by a listing made now; one that can't be listed may. */
@@ -1170,7 +1340,22 @@ export class TaskSessionService {
     }
   }
 
+  /** `startSession`, and where it fails the task list hears of the prompt left waiting. */
   private async startNow(
+    ...start: Parameters<TaskSessionService['startSession']>
+  ): Promise<TaskSessionStart> {
+    try {
+      return await this.startSession(...start);
+    } catch (err) {
+      const task = databaseService.getTask(start[0]);
+      if (task && databaseService.getPendingPrompt(task.id) !== null) {
+        this.ports.taskListChanged(task.projectId);
+      }
+      throw err;
+    }
+  }
+
+  private async startSession(
     taskId: string,
     opts: { isDark?: boolean; wakeStopped?: boolean; reload?: boolean },
     signal: AbortSignal,
@@ -1182,6 +1367,7 @@ export class TaskSessionService {
     await untilAborted(signal, scratchSetAside(taskId));
     // Left by a move of its conversation that was cut short; one under way may still go back to it.
     if (!this.movingBetween.has(taskId)) await untilAborted(signal, dropSpare(taskId));
+    await untilAborted(signal, this.takeUpJob(taskId, { signal }));
     const before = databaseService.getTask(taskId);
     if (before && startsElsewhere(before) && !(await this.mayRun(before, signal))) {
       await this.restartNow(taskId, { reattach: true, fresh: true, unwritten: true, signal });
@@ -1213,9 +1399,9 @@ export class TaskSessionService {
     removeLegacyFolderHooks(task.path);
     const hadActivity = activityMonitor.has(taskId);
     activityMonitor.ensure(taskId);
-    const wasShelved = databaseService.isTaskShelved(task);
 
     this.startingIn.set(taskId, home.id);
+    let promptNotSent: PromptNotSent | null = null;
     try {
       // Before the settings file is written: it says how the job starts.
       const existing = jobOf(task);
@@ -1240,12 +1426,13 @@ export class TaskSessionService {
         wakeStopped: opts.wakeStopped,
         reload: opts.reload,
         signal,
+        onPromptNotSent: (prompt) => (promptNotSent = prompt),
       });
       // The list says which account a task is on, once there is more than one.
       if (home.id !== task.sessionHome && !accountsService.isOnlyDefault()) {
         this.ports.taskListChanged(task.projectId);
       }
-      if (!wasShelved) await reapIfClosed(taskId, { home, id: jobId });
+      await reapIfClosed(taskId, { home, id: jobId });
       // For a job already there: an earlier start or restart was cut short with the files aside.
       void giveScratchBack(taskId, { home, id: jobId });
       // The env the session signs in with: the dispatch's, and its settings file's.
@@ -1253,7 +1440,7 @@ export class TaskSessionService {
         ...env,
         ...buildSessionEnv(task.path, taskEnv.env),
       });
-      return { jobId, cwd: task.path, env, claudePath };
+      return { jobId, cwd: task.path, env, claudePath, promptNotSent };
     } catch (err) {
       // No session started: drop the entry made above, or the task shows an
       // idle dot for a session that does not exist (nothing would correct it —
@@ -1279,18 +1466,21 @@ export class TaskSessionService {
    * Start the task's session without attaching to it (the control API, a task
    * nobody has open), waking a stopped job. An untrusted folder is not an error here: the result names
    * the trust root, the first prompt is kept, and opening the task in Dash runs
-   * the trust prompt. `isDark` defaults to the last pane start's.
+   * the trust prompt. A failure says so of a prompt that is kept. `isDark` defaults
+   * to the last pane start's.
    */
-  async start(
-    taskId: string,
-    opts: { isDark?: boolean } = {},
-  ): Promise<{ jobId: string } | { needsTrust: string }> {
+  async start(taskId: string, opts: { isDark?: boolean } = {}): Promise<Restarted> {
     try {
-      const { jobId } = await this.ensureTaskSessionFor(taskId, { ...opts, wakeStopped: true });
-      return { jobId };
+      const { jobId, promptNotSent } = await this.ensureTaskSessionFor(taskId, {
+        ...opts,
+        wakeStopped: true,
+      });
+      return { jobId, promptNotSent };
     } catch (err) {
-      if (err instanceof UntrustedWorkspaceError) return { needsTrust: err.root };
-      throw err;
+      if (err instanceof UntrustedWorkspaceError) {
+        return { needsTrust: err.root, promptNotSent: null };
+      }
+      throw withPromptsTold(taskId, err, null);
     }
   }
 
@@ -1363,7 +1553,9 @@ export class TaskSessionService {
       session = await this.ops.queueStart(
         taskId,
         // One without a process reads its settings file only as it wakes.
-        (signal) => this.startNow(taskId, { reload: true, wakeStopped: true }, signal),
+        unlessShelved(taskId, (signal) =>
+          this.startNow(taskId, { reload: true, wakeStopped: true }, signal),
+        ),
         { deadlineMs: RESTART_START_DEADLINE_MS },
       );
     }
@@ -1622,8 +1814,8 @@ export class TaskSessionService {
    * job, so the next start resumes the session id in a fresh one (`fresh`: a new
    * conversation). A start in flight is waited for, then its job restarted.
    */
-  restart(taskId: string, opts: { fresh?: boolean } = {}): Promise<void> {
-    return this.tellRefusal(
+  async restart(taskId: string, opts: { fresh?: boolean } = {}): Promise<void> {
+    await this.tellRefusal(
       taskId,
       this.ops.run(taskId, 'restart', () =>
         // A pane that asked attaches again by itself; a conversation is told to.
@@ -1635,27 +1827,40 @@ export class TaskSessionService {
   /**
    * `restart`, its failure told to the person: here, as the app, dashctl and an
    * agent restarting itself all pass here, and the last has nobody to answer.
+   * `unanswered`: the prompt of a caller that can't hear it was refused.
    */
   private async tellRefusal<T>(
     taskId: string,
     restart: Promise<T>,
-    tell = (failure: RestartFailure) => tellRestartFailures([failure]),
+    {
+      tell = (failure) => tellRestartFailures([failure]),
+      unanswered,
+    }: { tell?: (failure: RestartFailure) => void; unanswered?: string } = {},
   ): Promise<T> {
     try {
       return await restart;
     } catch (err) {
-      // An untrusted folder is asked about as the task opens; a cancelled start's task was closed.
+      // An untrusted folder is asked about as the task opens; a cancelled start's task was closed;
+      // only a caller gives a prompt, and hears of it, unless it is `unanswered`.
+      const isPromptRefused = err instanceof PromptWaitsError;
       const answered =
         err instanceof UntrustedWorkspaceError ||
+        (isPromptRefused && unanswered === undefined) ||
         (err instanceof IpcError && err.code === 'CANCELLED');
       const task = databaseService.getTask(taskId);
       if (task && !answered) {
-        tell({ taskId, name: task.name, reason: errorResponse(err).error });
+        tell({
+          taskId,
+          name: task.name,
+          reason: errorResponse(err).error,
+          ...(isPromptRefused && { prompt: unanswered }),
+        });
       }
       throw err;
     }
   }
 
+  /** Returns the prompt its session was given and the next one isn't, though it may be unread. */
   private async restartNow(
     taskId: string,
     opts: {
@@ -1670,8 +1875,9 @@ export class TaskSessionService {
       moves?: { isWanted: () => boolean };
       signal?: AbortSignal;
     } = {},
-  ): Promise<void> {
+  ): Promise<PromptNotSent | null> {
     const call = { signal: opts.signal };
+    await this.takeUpJob(taskId, call);
     const before = databaseService.getTask(taskId);
     // Refused before anything of the session ends.
     if (before?.jobId && !opts.fresh) hasConversation(before);
@@ -1683,7 +1889,7 @@ export class TaskSessionService {
     for (const listener of this.restartListeners) listener(taskId);
     await this.ptys.remove(taskId, { notify: opts.reattach ? 'reattach' : 'exit' });
     const task = databaseService.getTask(taskId);
-    if (!task) return;
+    if (!task) return null;
     const job = jobOf(task);
     if (!job) {
       // No job to stop; a fresh start still mustn't resume the recorded (or
@@ -1693,7 +1899,7 @@ export class TaskSessionService {
         if (owedCopy(taskId)) databaseService.setForkedFrom(taskId, null);
         setTaskSession(taskId, { jobId: null, sessionId: null });
       }
-      return;
+      return null;
     }
     let sessionId = currentSessionId(task);
     try {
@@ -1705,73 +1911,105 @@ export class TaskSessionService {
     await supervisorService.noteRemoteControl(taskId, job);
     // Asked last: a first message can have come during the listing.
     if (opts.unwritten && taskConversation(databaseService.getTask(taskId) ?? task).exists !== 'no')
-      return;
-    if (opts.moves && (isMidTurn(taskId) || !opts.moves.isWanted())) return;
+      return null;
+    if (opts.moves && (isMidTurn(taskId) || !opts.moves.isWanted())) return null;
     // Asked to, or a session that never took a turn: it has no transcript, and
     // `--resume` of it fails the job ("source session … not found").
     const current = sessionId;
     const goesOn = () => !!current && hasConversation(task, current);
     let startsFresh = opts.fresh || (!!current && !goesOn());
     const isAskedFresh = opts.fresh && !opts.unwritten;
-    const untaken =
-      current && startsFresh && !isAskedFresh ? await untakenPrompt(task, job, current) : null;
     const forgetsCopy = opts.fresh && owedCopy(taskId) !== null;
-    let isUntaken = false as boolean;
-    await retireJob(taskId, job, {
+    const given = await retireJob(taskId, job, current, {
       ...call,
+      dropsPrompt: isAskedFresh,
       hasEnded: async () => {
         if (opts.moves) await assertEnded(job.home, { jobId: job.id, sessionId: null });
-        // Only on a plain no, which takes the job's folder: where that can't be told, the
-        // session may have come to its prompt, and it would be sent twice.
-        isUntaken = !!current && sessionConversation(task, current) === 'no';
+      },
+      goesOnIn: () => {
+        // The session may have come to its prompt until it stopped.
+        const hasTaken = startsFresh && !isAskedFresh && goesOn();
+        if (hasTaken && !opts.fresh) startsFresh = false;
+        // Marked with the write: the deadline can pass before the job is gone.
+        if (startsFresh) setFreshStart(taskId, true);
+        return startsFresh ? null : sessionId;
       },
     });
-    opts.signal?.throwIfAborted();
-    // The session may have come to its prompt until it stopped.
-    const hasTaken = startsFresh && !isAskedFresh && goesOn();
-    if (hasTaken && !opts.fresh) startsFresh = false;
-    if (untaken !== null && isUntaken) this.setInitialPrompt(taskId, untaken);
-    // Only now: refused above, the task goes on in the conversation it has.
-    if (startsFresh) {
-      sessionId = null;
-      setFreshStart(taskId, true);
-    }
     if (forgetsCopy) databaseService.setForkedFrom(taskId, null);
     // A new conversation: the old one's context and cost no longer apply.
     if (opts.fresh) contextUsageService.unregister(taskId);
-    setTaskSession(taskId, { jobId: null, sessionId });
     telemetryService.capture('session_restarted');
+    if (given?.fate === 'unsure') return leftOut('unsure', given.text);
+    return isAskedFresh && given?.fate === 'unread' ? leftOut('dropped', given.text) : null;
+  }
+
+  /** The prompt a restart now would send again: on the row, or with a job that hasn't read it. */
+  private async waitingPrompt(taskId: string): Promise<string | null> {
+    const task = databaseService.getTask(taskId);
+    const job = jobOf(task);
+    if (!task || !job) return databaseService.getPendingPrompt(taskId);
+    const given = await givenPrompt(task, job, currentSessionId(task));
+    return given?.fate === 'unread' ? given.text : null;
+  }
+
+  /** Throws PromptWaitsError where a restart with `prompt` would be refused as things are. */
+  async assertTakesPrompt(taskId: string, prompt: string): Promise<void> {
+    const name = databaseService.getTask(taskId)?.name ?? taskId;
+    assertGoTogether(name, await this.waitingPrompt(taskId), prompt);
   }
 
   /**
    * Restart the task's session and start it again as one session start (the
    * control API's tasks.restart). An open pane is told to re-attach, and its
    * start waits for this one, so it attaches to the fresh job. `fresh` starts
-   * a new conversation; `prompt` is submitted as the new job's first message.
+   * a new conversation; `prompt` is submitted as the new job's first message, after
+   * one still unread, which `fresh` has it replace. Refused, with nothing ended, where the
+   * two can't go together.
    * `tell` takes a failure the caller tells the person of itself, with others.
+   * `isQueued`: whoever asked has had their answer, so that refusal goes to the person, with the prompt.
    */
   async restartAndStart(
     taskId: string,
-    opts: { fresh?: boolean; prompt?: string; tell?: (failure: RestartFailure) => void } = {},
-  ): Promise<{ jobId: string } | { needsTrust: string }> {
+    opts: {
+      fresh?: boolean;
+      prompt?: string;
+      isQueued?: boolean;
+      tell?: (failure: RestartFailure) => void;
+    } = {},
+  ): Promise<Restarted> {
+    let promptNotSent = null as PromptNotSent | null;
+    /** From here on a failure finds the prompts where the next start does. */
+    let isRestarted = false as boolean;
     try {
-      const { jobId } = await this.tellRefusal(
+      const started = await this.tellRefusal(
         taskId,
         this.ops.queueStart(
           taskId,
-          async (signal) => {
-            await this.restartNow(taskId, { reattach: true, fresh: opts.fresh, signal });
-            if (opts.prompt) this.setInitialPrompt(taskId, opts.prompt);
+          unlessShelved(taskId, async (signal) => {
+            if (opts.prompt && !opts.fresh) {
+              await this.takeUpJob(taskId, { signal });
+              await this.assertTakesPrompt(taskId, opts.prompt);
+            }
+            promptNotSent = await this.restartNow(taskId, {
+              reattach: true,
+              fresh: opts.fresh,
+              signal,
+            });
+            isRestarted = true;
+            if (opts.prompt && opts.fresh) {
+              const waited = replacePendingPrompt(taskId, opts.prompt);
+              if (waited !== null) promptNotSent = leftOut('dropped', waited);
+            } else if (opts.prompt) addPendingPrompt(taskId, opts.prompt);
             return this.startNow(taskId, {}, signal);
-          },
+          }),
           { deadlineMs: RESTART_START_DEADLINE_MS },
         ),
-        opts.tell,
+        { tell: opts.tell, unanswered: opts.isQueued ? opts.prompt : undefined },
       );
-      return { jobId };
+      return { jobId: started.jobId, promptNotSent: promptNotSent ?? started.promptNotSent };
     } catch (err) {
-      if (err instanceof UntrustedWorkspaceError) return { needsTrust: err.root };
-      throw err;
+      if (err instanceof UntrustedWorkspaceError) return { needsTrust: err.root, promptNotSent };
+      throw isRestarted ? withPromptsTold(taskId, err, promptNotSent) : err;
     }
   }
 
@@ -1785,11 +2023,17 @@ export class TaskSessionService {
   async relaunch(
     taskId: string,
     { remoteControl }: { remoteControl?: boolean } = {},
-  ): Promise<{ jobId: string } | { needsTrust: string } | null> {
+  ): Promise<Restarted | null> {
+    let promptNotSent = null as PromptNotSent | null;
+    let isRestarted = false as boolean;
     const work = async (signal: AbortSignal) => {
+      await this.takeUpJob(taskId, { signal });
       const task = databaseService.getTask(taskId);
       const hasJob = !!task?.jobId && !databaseService.isTaskShelved(task);
-      if (hasJob) await this.restartNow(taskId, { reattach: true, signal });
+      if (hasJob) {
+        promptNotSent = await this.restartNow(taskId, { reattach: true, signal });
+        isRestarted = true;
+      }
       if (remoteControl !== undefined) remoteControlService.want(taskId, remoteControl);
       return hasJob ? this.startNow(taskId, {}, signal) : null;
     };
@@ -1799,10 +2043,15 @@ export class TaskSessionService {
         // Not a start others join: it may start none.
         this.ops.runWithin(taskId, 'restart', work, RESTART_START_DEADLINE_MS),
       );
-      return started && { jobId: started.jobId };
+      return (
+        started && {
+          jobId: started.jobId,
+          promptNotSent: promptNotSent ?? started.promptNotSent,
+        }
+      );
     } catch (err) {
-      if (err instanceof UntrustedWorkspaceError) return { needsTrust: err.root };
-      throw err;
+      if (err instanceof UntrustedWorkspaceError) return { needsTrust: err.root, promptNotSent };
+      throw isRestarted ? withPromptsTold(taskId, err, promptNotSent) : err;
     }
   }
 
@@ -1988,7 +2237,12 @@ export class TaskSessionService {
     if (!id) {
       const running = await runningJob(home, sessionId);
       if (typeof running === 'string') return running;
-      setTaskSession(taskId, { jobId: running.jobId, sessionId, home: home.id });
+      setTaskSession(taskId, {
+        jobId: running.jobId,
+        sessionId,
+        home: home.id,
+        promptSent: true,
+      });
       return 'runs';
     }
     const job = { home, id };
@@ -1997,7 +2251,7 @@ export class TaskSessionService {
       await assertEnded(home, { jobId: id, sessionId });
     } catch (running) {
       caught('taskSessions.failedRuns', running);
-      setTaskSession(taskId, { jobId: id, sessionId, home: home.id });
+      setTaskSession(taskId, { jobId: id, sessionId, home: home.id, promptSent: true });
       return 'unknown';
     }
     await supervisorService.remove(job).catch(caughtAs('taskSessions.failedRemove', undefined));
@@ -2014,10 +2268,10 @@ export class TaskSessionService {
   async reload(taskId: string): Promise<void> {
     await this.ops.queueStart(
       taskId,
-      async (signal) => {
+      unlessShelved(taskId, async (signal) => {
         await this.ptys.remove(taskId, { notify: 'reattach' });
         return this.startNow(taskId, { reload: true }, signal);
-      },
+      }),
       { deadlineMs: RESTART_START_DEADLINE_MS },
     );
   }

@@ -5,6 +5,8 @@ export interface RestartFailure {
   taskId: string;
   name: string;
   reason: string;
+  /** The prompt it was asked with, where nobody else has it any more. */
+  prompt?: string;
 }
 
 /** Tell the person, once, of the restarts asked for together that failed. */
@@ -19,6 +21,7 @@ export function tellRestartFailures(failures: readonly RestartFailure[]): void {
       ? {
           title: `${first.name} didn't restart`,
           description: first.reason,
+          ...(first.prompt && { whole: `${first.reason}\n\n${first.prompt}` }),
           key: `restart-refused:${first.taskId}`,
         }
       : {

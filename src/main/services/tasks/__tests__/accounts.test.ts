@@ -1754,7 +1754,7 @@ it("asks for trust by the state file of the task's own account", async () => {
   const task = await create('a', { account: work.id });
   const said = `Workspace not trusted. Run \`claude\` in ${task.path} once and accept the trust prompt`;
   m.claude = (dir, args, cwd) => (args[0] === '--bg' ? said : claude(dir, args, cwd));
-  expect(await taskSessionService.start(task.id)).toEqual({ needsTrust: task.path });
+  expect(await taskSessionService.start(task.id)).toMatchObject({ needsTrust: task.path });
   const trust = { projects: { [task.path]: { hasTrustDialogAccepted: true } } };
   fs.mkdirSync(own(), { recursive: true });
   fs.writeFileSync(path.join(own(), '.claude.json'), JSON.stringify(trust));

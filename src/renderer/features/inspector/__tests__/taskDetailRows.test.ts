@@ -23,6 +23,7 @@ const TASK: Task = {
   branchCreatedByDash: true,
   linkedItems: null,
   contextPrompt: null,
+  pendingPrompt: null,
   previousPath: null,
   jobId: null,
   sessionId: null,

@@ -35,6 +35,7 @@ const sup = vi.hoisted(() => {
     // Its state file can't say what it starts with: the job is kept.
     launchOf: vi.fn(async (): Promise<undefined> => undefined),
     noteRemoteControl: async () => {},
+    jobsGiven: async () => [],
   };
 });
 vi.mock('../SupervisorService', () => ({
@@ -60,6 +61,7 @@ vi.mock('@main/db/DatabaseService', () => ({
     getSpareTranscript: () => null,
     readTaskEnv: () => ({ env: {}, unreadable: [] }),
     setPendingPrompt: (id: string, prompt: string) => pendingPrompts.set(id, prompt),
+    getPendingPromptSince: () => null,
     getPendingPrompt: (id: string) => pendingPrompts.get(id) ?? null,
     getOwedCopy: () => copied.from,
     setForkedFrom: (_id: string, from: { sessionId: string } | null) =>
@@ -106,6 +108,7 @@ vi.mock('@main/services/claude/taskHooks', () => ({
   }),
 }));
 vi.mock('../taskSettings', () => ({
+  taskSettingsPath: (id: string) => `/u/task-settings/${id}.json`,
   settingsGeneration: (asConversation: boolean) => (asConversation ? -1 : 1),
   isCurrentGeneration: (generation: number, asConversation: boolean) =>
     (asConversation ? -generation : generation) >= 1,
@@ -435,11 +438,38 @@ describe('stopping or restarting the session under an open pane', () => {
     await flush();
     expect(ptySpawn).toHaveBeenCalledTimes(1);
     stopped();
-    expect(await restarted).toEqual({ jobId: 'job-new' });
+    expect(await restarted).toMatchObject({ jobId: 'job-new' });
     await reattach;
     expect(jobsOf(sup.stop)).toContain('job-1');
     expect(sup.dispatch).toHaveBeenCalledTimes(1);
     expect(ptySpawn.mock.calls.at(-1)![1]).toEqual(['attach', 'job-new']);
+  });
+
+  it.each([
+    ['restart', () => service.restartAndStart('t1', { prompt: 'Go on.' })],
+    ['wake', () => service.start('t1')],
+  ])('a %s of a task archived while it waited starts nothing and says why', async (_, begin) => {
+    let stopped!: () => void;
+    sup.stop.mockImplementationOnce(() => new Promise<void>((r) => (stopped = r)));
+    const stop = service.stop('t1', 'task_archived');
+    const refused = expect(begin()).rejects.toMatchObject({
+      code: 'CANCELLED',
+      message: expect.stringMatching(/is archived, so nothing was started\. Restore it first/),
+    });
+    await flush();
+    tasks.get('t1')!.archivedAt = '2026-01-04T00:00:00.000Z';
+    vi.mocked(broadcast).mockClear();
+    stopped();
+    await stop;
+    await refused;
+    expect(sup.dispatch).not.toHaveBeenCalled();
+    expect(sup.remove).not.toHaveBeenCalled();
+    expect(pendingPrompts.has('t1')).toBe(false);
+    // Whoever archived it needs no telling.
+    expect(broadcast).not.toHaveBeenCalled();
+    // Restored, it starts as ever.
+    tasks.get('t1')!.archivedAt = null;
+    await service.start('t1');
   });
 
   it("re-dispatches on a restart with this Dash's settings file; a start only attaches to the listed job", async () => {
@@ -774,7 +804,7 @@ describe('a session lifecycle op during a session start', () => {
     dispatched('job-a');
     await flush();
     expect(jobsOf(sup.remove)).toEqual(['job-a']);
-    expect(await service.start('t1')).toEqual({ jobId: 'job-new' });
+    expect(await service.start('t1')).toMatchObject({ jobId: 'job-new' });
     expect(tasks.get('t1')!.jobId).toBe('job-new');
   });
 
@@ -804,7 +834,7 @@ describe('a session lifecycle op during a session start', () => {
     stop.resolve();
     await vi.advanceTimersByTimeAsync(START_DEADLINE_MS - 1_000);
     dispatched('job-b');
-    expect(await restarted).toEqual({ jobId: 'job-b' });
+    expect(await restarted).toMatchObject({ jobId: 'job-b' });
   });
 
   it('a start in flight at quit, with sessions stopped on quit, undoes the job it lands with', async () => {
@@ -831,7 +861,7 @@ describe('a session lifecycle op during a session start', () => {
     await flush();
     await service.quit();
     dispatched('job-a');
-    expect(await start).toEqual({ jobId: 'job-a' });
+    expect(await start).toMatchObject({ jobId: 'job-a' });
     expect(sup.stop).not.toHaveBeenCalled();
     expect(tasks.get('t1')!.jobId).toBe('job-a');
   });
@@ -879,7 +909,7 @@ describe('a session lifecycle op during a session start', () => {
     await flush();
     await service.quit();
     fresh();
-    expect(await service.start('t1')).toEqual({ jobId: 'job-a' });
+    expect(await service.start('t1')).toMatchObject({ jobId: 'job-a' });
     expect(sup.dispatch).toHaveBeenCalledTimes(1);
     expect(jobsOf(sup.stop)).toEqual([]);
   });
@@ -900,7 +930,7 @@ describe('a session lifecycle op during a session start', () => {
     expect(sup.remove).not.toHaveBeenCalled();
     expect(stoppedRows).toEqual(['t1']);
     fresh();
-    expect(await service.start('t1')).toEqual({ jobId: 'job-a' });
+    expect(await service.start('t1')).toMatchObject({ jobId: 'job-a' });
     expect(sup.dispatch).toHaveBeenCalledTimes(1);
   });
 
@@ -914,7 +944,7 @@ describe('a session lifecycle op during a session start', () => {
     await late;
     expect(jobsOf(sup.stop)).toEqual([]);
     expect(activityMonitor.getAll()['t1']?.state).toBe('busy');
-    expect(await service.start('t1')).toEqual({ jobId: 'job-a' });
+    expect(await service.start('t1')).toMatchObject({ jobId: 'job-a' });
     expect(sup.dispatch).toHaveBeenCalledTimes(1);
   });
 

@@ -55,9 +55,11 @@ export const tasks = sqliteTable(
     model: text('model').notNull().default('default'),
     linkedItems: text('linked_items'),
     contextPrompt: text('context_prompt'),
-    // The first prompt no session has taken yet; null once one is recorded with
-    // it. Left out of StoredTask: only the dispatch reads it (getPendingPrompt).
+    // The prompt the next session is dispatched with; null once one is recorded with it.
     pendingPrompt: text('pending_prompt'),
+    // When it began to wait (epoch ms): only a job made after that can have it.
+    // Null for one from before this column.
+    pendingPromptSince: integer('pending_prompt_since'),
     // The session whose conversation the task's own began as a copy of; null for
     // none. Left out of StoredTask: the dispatch that copies it (getOwedCopy) and
     // the token totals, which leave out what that session spent, read it.

@@ -34,6 +34,6 @@ export function startFailureBlock(
     'error',
     'Could not start the Claude session.',
     ...errorLines,
-    'Use Restart in the task menu to try again.',
+    'Use Restart session in the task menu to try again.',
   );
 }

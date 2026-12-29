@@ -33,14 +33,14 @@ describe('startFailureBlock', () => {
         'error',
         'Could not start the Claude session.',
         'refused',
-        'Use Restart in the task menu to try again.',
+        'Use Restart session in the task menu to try again.',
       ),
     );
     expect(startFailureBlock({ success: false, code: 'UNKNOWN', error: '' }, false)).toBe(
       clackBlock(
         'error',
         'Could not start the Claude session.',
-        'Use Restart in the task menu to try again.',
+        'Use Restart session in the task menu to try again.',
       ),
     );
   });

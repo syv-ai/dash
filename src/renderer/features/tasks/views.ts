@@ -4,6 +4,7 @@ export { DefaultEffortPicker } from './EffortPicker';
 export { TaskHeader } from './header/TaskHeader';
 export { MainRepoBadge } from './MainRepoBadge';
 export { ModelPicker } from './ModelPicker';
+export { PendingPrompt } from './PendingPrompt';
 export { PermissionModePicker } from './PermissionModePicker';
 export { SessionAttachModal } from './session/SessionAttachModal';
 export { AddDirsField } from './AddDirsField';

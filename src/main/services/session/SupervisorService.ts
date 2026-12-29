@@ -5,9 +5,10 @@ import { app, powerMonitor } from 'electron';
 import { isAppOnScreen } from '@main/utils/appWindow';
 import { IpcError } from '@main/utils/errors';
 import { broadcast } from '@main/utils/broadcast';
+import { samePath } from '@main/utils/samePath';
 import { DEFAULT_ACCOUNT_ID } from '@shared/accounts';
 import type { SupervisorSession } from '@shared/supervisor';
-import { caught, ExpectedError } from '@shared/caught';
+import { caught, caughtAs, ExpectedError } from '@shared/caught';
 import {
   accountsService,
   claudeHomes,
@@ -47,6 +48,12 @@ import { reportFindings } from '@main/claudeContract/driftReporter';
 import { execCli } from '@main/utils/cliExec';
 import { followSession, noteTaskSession } from './taskSessions';
 import { DISPATCH_TIMEOUT_MS, LIST_TIMEOUT_MS, RESOLVE_SESSION_BUDGET_MS } from './cliTimeouts';
+
+/** A job by what it was dispatched with, not by a listing. */
+export interface GivenJob {
+  id: string;
+  prompt: NonNullable<JobLaunch['prompt']>;
+}
 
 /** Poll cadence for `claude agents --json --all` (design doc §6.6). */
 export const POLL_FOCUSED_MS = 15_000;
@@ -356,6 +363,30 @@ class HomeSupervisor {
   async launchOf(jobId: string): Promise<JobLaunch | undefined> {
     const raw = await this.jobState(jobId);
     return raw === undefined ? undefined : jobLaunchFrom(raw);
+  }
+
+  /**
+   * The jobs that start on `settingsFile` and were dispatched with a prompt, from
+   * the state files, which are there as soon as a job is.
+   */
+  async jobsGiven(settingsFile: string): Promise<GivenJob[]> {
+    const ids = await fs.promises
+      .readdir(this.home.jobsDir())
+      .catch(caughtAs('supervisor.jobs', []));
+    const found = await Promise.all(
+      ids.map(async (id) => {
+        const file = path.join(this.home.jobsDir(), id, JOB_STATE_FILE);
+        // The folder holds more than jobs, and one can go meanwhile.
+        const raw = await fs.promises
+          .readFile(file, 'utf8')
+          .then(JSON.parse)
+          .catch(caughtAs('supervisor.jobsGiven', null));
+        const launch = jobLaunchFrom(raw);
+        if (!launch?.settingsFile || !samePath(launch.settingsFile, settingsFile)) return [];
+        return launch.prompt ? [{ id, prompt: launch.prompt }] : [];
+      }),
+    );
+    return found.flat();
   }
 
   /** A job's `state.json`; undefined when it is gone or unreadable. */
@@ -699,6 +730,10 @@ class SupervisorServiceImpl extends EventEmitter implements SupervisorHost {
   /** One home's jobs, running or not, listed now. Rejects when they can't be. */
   listIn(home: ClaudeHome): Promise<SupervisorSession[]> {
     return this.of(home).listAll();
+  }
+
+  jobsGiven(home: ClaudeHome, settingsFile: string): Promise<GivenJob[]> {
+    return this.of(home).jobsGiven(settingsFile);
   }
 
   launchOf(job: ClaudeJob): Promise<JobLaunch | undefined> {

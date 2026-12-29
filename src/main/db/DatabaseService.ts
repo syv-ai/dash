@@ -143,6 +143,7 @@ function mapTask(
     branchCreatedByDash: row.branchCreatedByDash ?? false,
     linkedItems,
     contextPrompt: row.contextPrompt ?? null,
+    pendingPrompt: row.pendingPrompt ?? null,
     previousPath: row.previousPath ?? null,
     jobId: row.jobId ?? null,
     sessionId: row.sessionId ?? null,
@@ -224,6 +225,12 @@ export type TokenStatsRead = Pick<
   typeof tasks.$inferSelect,
   'id' | 'path' | 'previousPath' | 'tokensBackfilledAt'
 >;
+
+/** A pending prompt and when it began to wait, always written together. */
+const waitingFromNow = (prompt: string | null) => ({
+  pendingPrompt: prompt,
+  pendingPromptSince: prompt === null ? null : Date.now(),
+});
 
 /**
  * The app's SQLite database: projects, tasks, their ports and sessions, and
@@ -873,9 +880,19 @@ export class DatabaseService {
       .map(({ scope, id }) => (scope === 'app' ? { scope } : { scope, id }));
   }
 
-  /** The first prompt the task's next dispatch submits, kept until `setTaskSession` says it was sent. */
-  setPendingPrompt(id: string, prompt: string): void {
-    this.db().update(tasks).set({ pendingPrompt: prompt }).where(eq(tasks.id, id)).run();
+  /** The prompt the task's next dispatch submits, kept until `setTaskSession` says it was sent; null for none. */
+  setPendingPrompt(id: string, prompt: string | null): void {
+    this.db().update(tasks).set(waitingFromNow(prompt)).where(eq(tasks.id, id)).run();
+  }
+
+  /** When the pending prompt began to wait (epoch ms); null for none, or one that doesn't say. */
+  getPendingPromptSince(id: string): number | null {
+    const row = this.db()
+      .select({ since: tasks.pendingPromptSince })
+      .from(tasks)
+      .where(eq(tasks.id, id))
+      .get();
+    return row?.since ?? null;
   }
 
   getPendingPrompt(id: string): string | null {
@@ -938,6 +955,7 @@ export class DatabaseService {
    *  the next dispatch resumes). Resets `sessionStoppedAt` (markTaskSessionStopped sets it).
    *  `home`: the account a new job is in; left out, that stays as it was.
    *  `promptSent`: the session took the pending prompt, forgotten in the same write.
+   *  `pendingPrompt`: one that waits again, as the job that goes hadn't read it.
    *  True when the session is new to the task (noteTaskSession): call it
    *  through session's `setTaskSession`, which has the token total read then. */
   setTaskSession(
@@ -947,6 +965,7 @@ export class DatabaseService {
       sessionId: string | null;
       home?: string;
       promptSent?: boolean;
+      pendingPrompt?: string;
     } | null,
   ): boolean {
     const db = this.db();
@@ -956,7 +975,8 @@ export class DatabaseService {
         sessionId: session?.sessionId ?? null,
         sessionStoppedAt: null,
         ...(session?.home && { sessionHome: session.home }),
-        ...(session?.promptSent && { pendingPrompt: null }),
+        ...(session?.promptSent && waitingFromNow(null)),
+        ...(session?.pendingPrompt !== undefined && waitingFromNow(session.pendingPrompt)),
         updatedAt: new Date().toISOString(),
       })
       .where(eq(tasks.id, id))

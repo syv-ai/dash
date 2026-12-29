@@ -17,3 +17,10 @@ Lengths count the text as shown, without inline code's backticks. `releaseNotes.
 - **Windows:** a task's context comes back whole after a clear or compact, non-English characters too. Nothing to do.
 - **Conversations:** a Claude you start inside a session, with `script` or tmux, no longer shows as the task's reply.
 - **Conversations:** a live page you have clicked away from can no longer take the keyboard back by itself.
+- **dashctl:** No command starts a task that was archived while it waited any more; it says so. Nothing to do.
+- **dashctl:** `tasks restart --prompt` sends an earlier prompt Claude hadn't read along, or says it was dropped. Nothing to do.
+- **dashctl:** A start that fails says when the prompt is kept for the next one, so it isn't sent twice. Nothing to do.
+- **Tasks:** A prompt sent into a conversation is no longer lost when its session restarts or sleeps first. Nothing to do.
+- **Tasks:** A prompt that waits because a session didn't start shows under the task, where you can drop it.
+- **dashctl:** `tasks get` shows such a prompt as `pendingPrompt`, and `tasks drop-prompt` drops it.
+- **Tasks:** Where a session didn't start, Restart session in the task menu starts it again.

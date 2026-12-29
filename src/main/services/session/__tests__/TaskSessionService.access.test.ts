@@ -45,6 +45,7 @@ vi.mock('@main/db/DatabaseService', () => ({
     readTaskEnv: () => ({ env: {}, unreadable: [] }),
     isTaskShelved: () => false,
     setTaskSession: () => {},
+    getPendingPromptSince: () => null,
     getPendingPrompt: () => null,
     getOwedCopy: () => null,
     sharesTranscriptDir: () => false,
@@ -188,7 +189,7 @@ describe('session access port', () => {
 
   it('start without a port starts with no Dash access', async () => {
     const service = load();
-    expect(await service.start('t1')).toEqual({ jobId: 'job-new' });
+    expect(await service.start('t1')).toMatchObject({ jobId: 'job-new' });
     expect(settingsWrites[0]).not.toHaveProperty('permissions');
     expect(settingsWrites[0]).not.toMatchObject({ env: { DASH_TOKEN: expect.anything() } });
   });

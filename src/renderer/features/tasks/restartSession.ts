@@ -10,12 +10,12 @@ export function hasSession(task: Pick<Task, 'jobId'>, state: ActivityState | und
   return (!!state && state !== 'stopped') || !!task.jobId;
 }
 
-/** Whether "Restart session" has something to restart. */
+/** Whether "Restart session" has something to restart, or a terminal to start one in again: its start failed. */
 export function canRestartSession(
-  task: Pick<Task, 'jobId' | 'archivedAt'>,
+  task: Pick<Task, 'id' | 'jobId' | 'archivedAt'>,
   state: ActivityState | undefined,
 ): boolean {
-  return !task.archivedAt && hasSession(task, state);
+  return !task.archivedAt && (hasSession(task, state) || sessionRegistry.has(task.id));
 }
 
 /** The task's activity state as it is now. */

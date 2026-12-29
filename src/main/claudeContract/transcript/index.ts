@@ -15,10 +15,12 @@ export {
   QUEUED_MESSAGE,
   REFUSED_BY_PERSON,
   textBlock,
+  textOf,
   toolResultBlock,
   toolUseBlock,
 } from './line';
 export type { Content, Line, Origin } from './line';
+export { promptRecord } from './promptRecord';
 export {
   answersSchema,
   ASK_TOOL,

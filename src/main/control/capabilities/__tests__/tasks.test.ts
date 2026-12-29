@@ -17,7 +17,7 @@ import { registerProjectCapabilities } from '../projects';
 import { IpcError } from '@main/utils/errors';
 import { launchOptionsProblem } from '@shared/launchOptions';
 import type { LiveSession } from '@main/services/claude';
-import type { RemoteControlStatus } from '@main/services/session';
+import type { RemoteControlStatus, Restarted } from '@main/services/session';
 import {
   registerTaskCapabilities,
   toTaskView,
@@ -147,11 +147,21 @@ beforeEach(() => {
     archiveTask: vi.fn(async (): Promise<LeftBehind | null> => null),
     restoreTask: vi.fn(async () => {}),
     deleteTask: vi.fn(async (): Promise<DeletedTask> => ({ left: null, folderKept: null })),
-    restartSession: vi.fn(async () => ({ jobId: 'job-1' })),
-    relaunchSession: vi.fn(async (id: string) =>
-      tasks.find((t) => t.id === id)!.jobId ? { jobId: 'job-1' } : null,
+    assertTakesPrompt: vi.fn(async () => {}),
+    restartSession: vi.fn(
+      async (): Promise<Restarted> => ({ jobId: 'job-1', promptNotSent: null }),
+    ),
+    relaunchSession: vi.fn(
+      async (id: string): Promise<Restarted | null> =>
+        tasks.find((t) => t.id === id)!.jobId ? { jobId: 'job-1', promptNotSent: null } : null,
     ),
     startSession: vi.fn(async () => ({ jobId: 'job-1' })),
+    dropPendingPrompt: vi.fn(async (id: string) => {
+      const task = tasks.find((t) => t.id === id)!;
+      const waiting = task.pendingPrompt;
+      task.pendingPrompt = null;
+      return waiting;
+    }),
     readLogs: vi.fn(async () => ''),
     openTask: vi.fn(),
     getGithubIssue: vi.fn(async (_path: string, n: number) => ({
@@ -753,6 +763,42 @@ describe('archived tasks', () => {
   });
 });
 
+describe('a prompt that waits for the next start', () => {
+  it('is in the task’s view until it is dropped, for an archived task too', async () => {
+    Object.assign(tasks.find((t) => t.id === 'child')!, {
+      pendingPrompt: 'Fix it.',
+      archivedAt: '2026-01-04T00:00:00.000Z',
+    });
+    const get = () => registry.call(orch, 'tasks.get', { taskId: 'child' });
+    expect(await get()).toMatchObject({ pendingPrompt: 'Fix it.' });
+    const long = 'word '.repeat(100);
+    tasks.find((t) => t.id === 'child')!.pendingPrompt = long;
+    const listed = (await registry.call(orch, 'tasks.list', {
+      includeArchived: true,
+    })) as {
+      id: string;
+      pendingPrompt: string;
+    }[];
+    expect(listed.find((t) => t.id === 'child')!.pendingPrompt).toMatch(/^word .{195}…$/);
+    expect(await get()).toMatchObject({ pendingPrompt: long });
+    tasks.find((t) => t.id === 'child')!.pendingPrompt = 'Fix it.';
+    expect(await registry.call(orch, 'tasks.dropPrompt', { taskId: 'child' })).toMatchObject({
+      dropped: 'Fix it.',
+      task: { id: 'child', pendingPrompt: null },
+    });
+    expect(await get()).toMatchObject({ pendingPrompt: null });
+    expect(
+      await refusalOf(registry.call(orch, 'tasks.dropPrompt', { taskId: 'child' })),
+    ).toMatchObject({ status: 409, message: expect.stringMatching(/no prompt waits/) });
+    // Main finds, at its turn, that a job has it.
+    tasks.find((t) => t.id === 'child')!.pendingPrompt = 'Fix it.';
+    deps.dropPendingPrompt.mockResolvedValueOnce(null);
+    expect(
+      await refusalOf(registry.call(orch, 'tasks.dropPrompt', { taskId: 'child' })),
+    ).toMatchObject({ status: 409, message: expect.stringMatching(/already with a session/) });
+  });
+});
+
 describe('tasks.restart', () => {
   it('restarts now, fresh with a prompt when asked, and returns the task', async () => {
     const result = await registry.call(orch, 'tasks.restart', {
@@ -767,6 +813,21 @@ describe('tasks.restart', () => {
     expect(result).toMatchObject({ id: 'child' });
   });
 
+  it('says that an earlier prompt was not sent along, as configure does', async () => {
+    const promptNotSent = { why: 'unsure', message: 'Look.', text: 'Fix it.' } as const;
+    deps.restartSession.mockResolvedValue({ jobId: 'job-1', promptNotSent });
+    deps.relaunchSession.mockResolvedValue({ jobId: 'job-1', promptNotSent });
+    for (const [command, input] of [
+      ['tasks.restart', {}],
+      ['tasks.restart', { whenIdle: true }],
+      ['tasks.configure', { effort: 'high' }],
+    ] as const) {
+      expect(await registry.call(orch, command, { taskId: 'child', ...input })).toMatchObject({
+        promptNotSent,
+      });
+    }
+  });
+
   it('queues a restart of a working task until its turn ends, answering at once', async () => {
     activity = { child: { state: 'busy' } };
     const result = await registry.call(orch, 'tasks.restart', {
@@ -779,7 +840,11 @@ describe('tasks.restart', () => {
     emitActivity({ child: { state: 'waiting' } });
     expect(deps.restartSession).not.toHaveBeenCalled();
     emitActivity({ child: { state: 'idle' } });
-    expect(deps.restartSession).toHaveBeenCalledWith('child', { fresh: true, prompt: undefined });
+    expect(deps.restartSession).toHaveBeenCalledWith('child', {
+      fresh: true,
+      prompt: undefined,
+      isQueued: true,
+    });
     expect(listeners).toHaveLength(0);
     // Once only.
     emitActivity({ child: { state: 'idle' } });
@@ -813,7 +878,24 @@ describe('tasks.restart', () => {
     expect(listeners).toHaveLength(1);
     emitActivity({ me: { state: 'idle' } });
     expect(deps.restartSession).toHaveBeenCalledTimes(1);
-    expect(deps.restartSession).toHaveBeenCalledWith('me', { fresh: true, prompt: 'go' });
+    expect(deps.restartSession).toHaveBeenCalledWith('me', {
+      fresh: true,
+      prompt: 'go',
+      isQueued: true,
+    });
+  });
+
+  it('refuses a prompt that can’t go with a waiting one as it is asked, and keeps the restart queued before', async () => {
+    activity = { child: { state: 'busy' } };
+    const ask = (prompt: string) =>
+      registry.call(orch, 'tasks.restart', { taskId: 'child', whenIdle: true, prompt });
+    await ask('Go on.');
+    deps.assertTakesPrompt.mockRejectedValueOnce(new IpcError('unread', 'CONFLICT'));
+    await expect(ask('/code-review')).rejects.toThrow('unread');
+    emitActivity({ child: { state: 'idle' } });
+    expect(deps.restartSession.mock.calls).toEqual([
+      ['child', { fresh: undefined, prompt: 'Go on.', isQueued: true }],
+    ]);
   });
 
   it('queues a self-restart even when no hook has marked the task working yet', async () => {

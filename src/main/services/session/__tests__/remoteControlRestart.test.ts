@@ -71,7 +71,8 @@ class FakeClaude {
   jobs = new Map<string, Job>();
   /** What becomes of a connection at a start: `silent` is one that never says. */
   connects: 'yes' | 'fails' | 'silent' = 'yes';
-  /** Whether a starting process gets to its prompt, and with it to a transcript. */
+  /** Whether a starting process gets to its prompt, and with it to a transcript. One woken
+   *  in a session that has a transcript never does: Claude Code begins it without its prompt. */
   isPrompt = true;
   /** The arguments of every dispatch. */
   dispatched: string[][] = [];
@@ -150,7 +151,25 @@ class FakeClaude {
     this.write(path.join(this.configDir, 'settings.json'), { remoteControlAtStartup });
   }
 
-  private run(job: Job): void {
+  /** Where a session's transcript is. */
+  transcript = (job: Job) => path.join(this.projectDir(), `${job.sessionId}.jsonl`);
+  /** Appended to the transcript as a message of `kind`'s. */
+  message(job: Job, kind: 'human' | 'task-notification', content: string): void {
+    vi.setSystemTime(Date.now() + 1000);
+    const timestamp = new Date().toISOString();
+    const line = { type: 'user', uuid: 'u', origin: { kind }, message: { content }, timestamp };
+    fs.mkdirSync(this.projectDir(), { recursive: true });
+    fs.appendFileSync(this.transcript(job), JSON.stringify(line) + '\n');
+  }
+  /** The process comes to its prompt and takes the one it was given. */
+  reach(job: Job, isWoken = false): void {
+    const { intent } = JSON.parse(fs.readFileSync(this.stateFile(job.id), 'utf8'));
+    const isLost = isWoken && fs.existsSync(this.transcript(job));
+    this.say(job, 'informational', 'Session started');
+    if (intent && !isLost) this.message(job, 'human', intent);
+  }
+
+  private run(job: Job, isWoken = false): void {
     vi.setSystemTime(Date.now() + 1000);
     job.pid = ++this.made;
     this.write(path.join(this.configDir, 'sessions', `${job.id}.json`), {
@@ -161,7 +180,7 @@ class FakeClaude {
       updatedAt: Date.now(),
     });
     if (!this.isPrompt) return;
-    this.say(job, 'informational', 'Session started');
+    this.reach(job, isWoken);
     const settings = JSON.parse(fs.readFileSync(job.settings, 'utf8'));
     const auto = settings.remoteControlAtStartup ?? this.userDefault;
     if ((!auto && !this.bridge(job.id)) || this.connects === 'silent') return;
@@ -195,7 +214,7 @@ class FakeClaude {
         fs.rmSync(path.dirname(this.stateFile(id)), { recursive: true, force: true });
         return '';
       case 'respawn':
-        this.run(job!);
+        this.run(job!, true);
         return '';
       case '--bg': {
         const value = (flag: string) => args[args.indexOf(flag) + 1]!;
@@ -242,9 +261,10 @@ async function startDash() {
   const { supervisorService } = await import('../SupervisorService');
   const { taskSessionService: sessions } = await import('../TaskSessionService');
   const { remoteControlService } = await import('../RemoteControlService');
+  const taskListChanged = vi.fn();
   sessions.connect({
     sessionAccess: () => null,
-    taskListChanged: () => {},
+    taskListChanged,
     conversation: { prepare: async () => {}, env: () => ({}), context: '', run: async () => {} },
   });
   const { telemetryService } = await import('@main/services/telemetry');
@@ -252,6 +272,7 @@ async function startDash() {
   return {
     db,
     sessions,
+    taskListChanged,
     hookServer,
     /** A listing as the processes just started find their connection made or failed. */
     list: () => {
@@ -1175,6 +1196,16 @@ describe('the prompt a session was started with', () => {
   const PROMPT = '- fix the login\n\n  and its test ';
   const promptOf = (args: string[]) => (args.includes('--') ? args.at(-1) : null);
   const last = () => claude.dispatched.at(-1)!;
+  const failing = (verb: string) => {
+    m.claude = async (args) => {
+      if (args[0] === verb) throw new Error('no');
+      return claude.cli(args);
+    };
+  };
+  const unsureToasts = () =>
+    m.broadcast.mock.calls
+      .filter(([channel, toast]) => channel === 'app:toast' && /^prompt-unsure/.test(toast.key))
+      .map(([, toast]) => toast);
 
   it.each([
     ['a restart', () => restart()],
@@ -1205,9 +1236,7 @@ describe('the prompt a session was started with', () => {
     await dash.sessions.start(taskId);
     const { sessionId } = job();
     m.claude = async (args) => {
-      if (args[0] === 'stop' && !claude.isPrompt) {
-        claude.say(job(), 'informational', 'Session started');
-      }
+      if (args[0] === 'stop' && !claude.isPrompt) claude.reach(job());
       return claude.cli(args);
     };
     await restart();
@@ -1222,7 +1251,11 @@ describe('the prompt a session was started with', () => {
       claude.isPrompt = false;
       dash.sessions.setInitialPrompt(taskId, PROMPT);
       await dash.sessions.start(taskId);
-      await dash.sessions.restartAndStart(taskId, { fresh: true, prompt });
+      const { promptNotSent } = await dash.sessions.restartAndStart(taskId, {
+        fresh: true,
+        prompt,
+      });
+      expect(promptNotSent).toMatchObject({ why: 'dropped', text: PROMPT });
       expect(promptOf(last())).toBe(prompt ?? null);
       expect(dash.db.getPendingPrompt(taskId)).toBeNull();
     },
@@ -1241,9 +1274,449 @@ describe('the prompt a session was started with', () => {
       }
       return claude.cli(args);
     };
-    await restart();
+    const { promptNotSent } = await restart();
     expect(claude.dispatched).toHaveLength(2);
     expect(promptOf(last())).toBeNull();
+    expect(promptNotSent).toMatchObject({ why: 'unsure', text: PROMPT });
+    expect(unsureToasts()).toEqual([
+      expect.objectContaining({ whole: expect.stringContaining(PROMPT) }),
+    ]);
+  });
+
+  it('goes with the next one before a newer prompt, as one message', async () => {
+    claude.isPrompt = false;
+    dash.sessions.setInitialPrompt(taskId, PROMPT);
+    await dash.sessions.start(taskId);
+    const { promptNotSent } = await dash.sessions.restartAndStart(taskId, { prompt: 'And then.' });
+    expect(promptOf(last())).toBe(`${PROMPT}\n\nAnd then.`);
+    expect(promptNotSent).toBeNull();
+  });
+
+  describe('where no session has started', () => {
+    beforeEach(async () => {
+      dash.sessions.setInitialPrompt(taskId, PROMPT);
+      m.claude = async () => {
+        throw new Error('no');
+      };
+      await expect(dash.sessions.start(taskId)).rejects.toThrow();
+      m.claude = claude.cli;
+    });
+
+    it('is told to the task list, by each start that leaves it waiting, takes it or drops it', async () => {
+      const { projectId } = dash.db.getTask(taskId)!;
+      const told = async (work: () => Promise<unknown>) => {
+        dash.taskListChanged.mockClear();
+        await work().catch(() => {});
+        return dash.taskListChanged.mock.calls;
+      };
+      failing('--bg');
+      expect(await told(() => dash.sessions.start(taskId))).toEqual([[projectId]]);
+      expect(await told(() => dash.sessions.dropPendingPrompt(taskId))).toEqual([[projectId]]);
+      expect(await told(() => dash.sessions.start(taskId))).toEqual([]);
+      dash.sessions.setInitialPrompt(taskId, PROMPT);
+      m.claude = claude.cli;
+      expect(await told(() => dash.sessions.start(taskId))).toEqual([[projectId]]);
+    });
+
+    it('goes before the prompt of a restart', async () => {
+      await dash.sessions.restartAndStart(taskId, { prompt: 'And then.' });
+      expect(promptOf(last())).toBe(`${PROMPT}\n\nAnd then.`);
+    });
+
+    it('is kept while the task is archived, and dropped only when asked to', async () => {
+      const waiting = () => dash.db.getTask(taskId)!.pendingPrompt;
+      dash.db.archiveTask(taskId);
+      expect(waiting()).toBe(PROMPT);
+      expect(await dash.sessions.dropPendingPrompt(taskId)).toBe(PROMPT);
+      expect(waiting()).toBeNull();
+      expect(await dash.sessions.dropPendingPrompt(taskId)).toBeNull();
+      dash.db.restoreTask(taskId);
+      await dash.sessions.start(taskId);
+      expect(promptOf(last())).toBeNull();
+    });
+
+    it('is not dropped once a start under way sends it', async () => {
+      let dropped: Promise<string | null> | undefined;
+      m.claude = async (args) => {
+        if (args[0] === '--bg') dropped ??= dash.sessions.dropPendingPrompt(taskId);
+        return claude.cli(args);
+      };
+      await dash.sessions.start(taskId);
+      expect(promptOf(last())).toBe(PROMPT);
+      expect(await dropped).toBeNull();
+    });
+
+    it('is replaced by the prompt of a fresh one, which says so', async () => {
+      const restarted = await dash.sessions.restartAndStart(taskId, {
+        fresh: true,
+        prompt: 'New.',
+      });
+      expect(promptOf(last())).toBe('New.');
+      expect(restarted.promptNotSent).toMatchObject({ why: 'dropped', text: PROMPT });
+    });
+  });
+
+  describe('in a conversation that exists', () => {
+    let sessionId: string;
+    /** Restarted with `prompt`, which its session doesn't come to. */
+    const restartUnread = async (prompt: string) => {
+      claude.isPrompt = false;
+      await dash.sessions.restartAndStart(taskId, { prompt });
+      expect(promptOf(last())).toBe(prompt);
+    };
+    beforeEach(async () => {
+      dash.sessions.setInitialPrompt(taskId, PROMPT);
+      await dash.sessions.start(taskId);
+      ({ sessionId } = job());
+    });
+
+    it.each([
+      ['a restart', () => restart()],
+      ['a change to how it launches', () => dash.sessions.relaunch(taskId)],
+      [
+        'its wake after it was put to sleep',
+        async () => {
+          await dash.sessions.stop(taskId, 'task_archived');
+          await dash.sessions.start(taskId);
+        },
+      ],
+    ])(
+      'goes with the next session of it after %s that comes before it was read',
+      async (_, again) => {
+        await restartUnread('Now the logout.');
+        // Claude Code's own word on a command the restart cut, not the prompt's.
+        claude.message(
+          job(),
+          'task-notification',
+          '<task-notification>stopped</task-notification>',
+        );
+        claude.isPrompt = true;
+        await again();
+        expect(claude.dispatched).toHaveLength(3);
+        expect(last()).toEqual(expect.arrayContaining(['--resume', sessionId]));
+        expect(promptOf(last())).toBe('Now the logout.');
+        // Read by now.
+        await again();
+        expect(claude.dispatched.map(promptOf).filter((p) => p === 'Now the logout.')).toHaveLength(
+          2,
+        );
+        expect(unsureToasts()).toEqual([]);
+      },
+    );
+
+    it('is not sent again, and the person told once, where it is a command that leaves no trace', async () => {
+      await restartUnread('/compact');
+      const { promptNotSent } = (await dash.sessions.relaunch(taskId))!;
+      expect(promptOf(last())).toBeNull();
+      expect(promptNotSent).toMatchObject({ why: 'unsure', text: '/compact' });
+      expect(unsureToasts()).toHaveLength(1);
+    });
+  });
+
+  it('is left to Claude Code when the first session is woken before it read it', async () => {
+    claude.isPrompt = false;
+    dash.sessions.setInitialPrompt(taskId, PROMPT);
+    await dash.sessions.start(taskId);
+    await dash.sessions.stop(taskId, 'task_archived');
+    claude.isPrompt = true;
+    await dash.sessions.start(taskId);
+    expect(claude.dispatched).toHaveLength(1);
+    expect(fs.readFileSync(claude.transcript(job()), 'utf8')).toContain('and its test');
+    expect(dash.db.getPendingPrompt(taskId)).toBeNull();
+  });
+
+  const sent = () => claude.dispatched.map(promptOf);
+  const sleepAndWake = async () => {
+    await dash.sessions.stop(taskId, 'manual');
+    return dash.sessions.start(taskId);
+  };
+  /** Runs `work` until the first `verb` is through, whose answer never comes: Dash ends there and is started again. */
+  const dieAt = async (verb: string, work: () => Promise<unknown>) => {
+    const reached = new Promise<void>((resolve) => {
+      m.claude = async (args) => {
+        const answer = await claude.cli(args);
+        if (args[0] !== verb) return answer;
+        resolve();
+        return new Promise(() => {});
+      };
+    });
+    void work().catch(() => {});
+    await reached;
+    m.claude = claude.cli;
+    dash = await startDash();
+  };
+
+  describe('given with a restart of a conversation', () => {
+    const give = (prompt: string) => dash.sessions.restartAndStart(taskId, { prompt });
+    beforeEach(async () => {
+      dash.sessions.setInitialPrompt(taskId, 'First.');
+      await dash.sessions.start(taskId);
+      claude.isPrompt = false;
+    });
+
+    it('is told as kept when the start fails, and not doubled by trying again', async () => {
+      failing('--bg');
+      const kept = expect.stringMatching(/no\n.*is kept.*don't send it again/);
+      await expect(give('X')).rejects.toMatchObject({ message: kept });
+      await expect(dash.sessions.start(taskId)).rejects.toMatchObject({ message: kept });
+      await expect(give('Y')).rejects.toThrow();
+      await expect(give('Y')).rejects.toThrow();
+      m.claude = claude.cli;
+      await give('Y');
+      expect(sent()).toEqual(['First.', 'X\n\nY']);
+    });
+
+    it('is not doubled by giving it again before it was read', async () => {
+      await give('X');
+      await give('X');
+      expect(sent()).toEqual(['First.', 'X', 'X']);
+    });
+
+    it('is named when --fresh drops it and the start fails', async () => {
+      await give('X');
+      failing('--bg');
+      await expect(
+        dash.sessions.restartAndStart(taskId, { fresh: true, prompt: 'New.' }),
+      ).rejects.toThrow(/is kept[^]*--fresh dropped it\. It was:\nX$/);
+    });
+
+    it.each(['Unknown command: /nosuch', 'UserPromptSubmit operation blocked by hook: no'])(
+      'is sent once where Claude Code answered it with "%s"',
+      async (answer) => {
+        await give('/nosuch now');
+        claude.say(job(), 'informational', answer);
+        expect(await sleepAndWake()).toMatchObject({
+          promptNotSent: { why: 'unsure', text: '/nosuch now' },
+        });
+        expect(await sleepAndWake()).toMatchObject({ promptNotSent: null });
+        await restart();
+        expect(sent()).toEqual(['First.', '/nosuch now', null]);
+        expect(unsureToasts()).toHaveLength(1);
+      },
+    );
+
+    it('is told of each time Dash can’t tell, though the jobs of a session share an id', async () => {
+      await give('/compact one');
+      await sleepAndWake();
+      claude.message(job(), 'human', 'hello');
+      await give('/compact two');
+      await sleepAndWake();
+      expect(unsureToasts().map(({ whole }) => whole)).toEqual([
+        expect.stringMatching(/one$/),
+        expect.stringMatching(/two$/),
+      ]);
+    });
+
+    it('is told of where --fresh or another settings file replaces its session', async () => {
+      await give('/compact');
+      const file = path.join(root, 'claude', 'jobs', job().id, 'state.json');
+      const state = JSON.parse(fs.readFileSync(file, 'utf8'));
+      fs.writeFileSync(file, JSON.stringify({ ...state, respawnFlags: ['--name', 'x'] }));
+      const unsure = { promptNotSent: { why: 'unsure', text: '/compact' } };
+      expect(await dash.sessions.start(taskId)).toMatchObject(unsure);
+      expect(unsureToasts()).toHaveLength(1);
+      claude.message(job(), 'human', 'hello');
+      await give('/compact');
+      expect(await dash.sessions.restartAndStart(taskId, { fresh: true })).toMatchObject(unsure);
+      expect(unsureToasts()).toHaveLength(2);
+    });
+
+    it.each([
+      ['a command', '/code-review', 'Then this.'],
+      ['a prompt', 'Then this.', '/code-review'],
+    ])('is %s that no other joins where either is a command', async (_, first, second) => {
+      await give(first === '/code-review' ? '/review-it 12' : first);
+      const { id } = job();
+      m.broadcast.mockClear();
+      await expect(give(second)).rejects.toMatchObject({
+        code: 'CONFLICT',
+        message: expect.stringMatching(/hasn't read.*nothing was restarted.*--fresh/),
+      });
+      expect(job()).toMatchObject({ id, pid: expect.any(Number) });
+      expect(claude.dispatched).toHaveLength(2);
+      expect(m.broadcast).not.toHaveBeenCalledWith('app:toast', expect.anything());
+      claude.isPrompt = true;
+      await dash.sessions.restartAndStart(taskId, { fresh: true, prompt: second });
+      expect(promptOf(last())).toBe(second);
+    });
+
+    it.each([
+      ['is sent once though the job was just made, and is', 'working', ['First.', 'X']],
+      ['is sent again where the job failed right away, and is', 'failed', ['First.', 'X', 'X']],
+    ])('%s listed without a process', async (_, state, prompts) => {
+      await give('X');
+      m.claude = async (args) => {
+        const answer = await claude.cli(args);
+        if (args[0] !== 'agents' || claude.dispatched.length > 2) return answer;
+        const rows = JSON.parse(answer) as object[];
+        return JSON.stringify(
+          rows.map((row) => ({
+            ...row,
+            state,
+            pid: undefined,
+            status: undefined,
+            startedAt: Date.now(),
+          })),
+        );
+      };
+      await dash.sessions.start(taskId);
+      expect(sent()).toEqual(prompts);
+    });
+
+    it.each([false, true])(
+      'is sent though an earlier job had the same text and is still listed (fresh: %s)',
+      async (fresh) => {
+        claude.isPrompt = true;
+        const text = 'Resume: read HANDOFF.md';
+        await dash.sessions.restartAndStart(taskId, { fresh, prompt: text });
+        failing('rm');
+        await dash.sessions.restartAndStart(taskId, { fresh, prompt: text });
+        await dash.sessions.restartAndStart(taskId, { fresh: true, prompt: 'Something else.' });
+        m.claude = claude.cli;
+        await dash.sessions.restartAndStart(taskId, { fresh: true, prompt: text });
+        expect(sent()).toEqual(['First.', text, text, 'Something else.', text]);
+        expect(dash.db.getPendingPrompt(taskId)).toBeNull();
+      },
+    );
+
+    it('waits since it was first given where no job got it, and anew once one did', async () => {
+      failing('--bg');
+      await expect(give('X')).rejects.toThrow();
+      const first = dash.db.getPendingPromptSince(taskId)!;
+      vi.setSystemTime(Date.now() + 1000);
+      await expect(give('X')).rejects.toThrow();
+      expect(dash.db.getPendingPromptSince(taskId)).toBe(first);
+      m.claude = claude.cli;
+      await dash.sessions.start(taskId);
+      failing('--bg');
+      await expect(give('X')).rejects.toThrow();
+      expect(dash.db.getPendingPrompt(taskId)).toBe('X');
+      expect(dash.db.getPendingPromptSince(taskId)).toBeGreaterThan(first);
+      // The one it waited with first is not the job it waits for now.
+      m.claude = claude.cli;
+      await dash.sessions.start(taskId);
+      expect(sent()).toEqual(['First.', 'X', 'X']);
+    });
+
+    it('stays in its new conversation where the deadline passes in claude rm', async () => {
+      const old = job().sessionId;
+      await dash.sessions.restartAndStart(taskId, { fresh: true, prompt: 'New topic.' });
+      let failed!: Promise<unknown>;
+      await new Promise<void>((reached) => {
+        m.claude = async (args) => {
+          const answer = await claude.cli(args);
+          if (args[0] !== 'rm') return answer;
+          reached();
+          return new Promise(() => {});
+        };
+        failed = expect(dash.sessions.relaunch(taskId)).rejects.toThrow(/took longer/);
+      });
+      await vi.advanceTimersByTimeAsync(3_600_000);
+      await failed;
+      m.claude = claude.cli;
+      await dash.sessions.start(taskId);
+      expect(sent()).toEqual(['First.', 'New topic.', 'New topic.']);
+      expect(last()).not.toContain(old);
+    });
+
+    it('is refused for a task whose project is archived, naming the project', async () => {
+      dash.db.setProjectArchived(dash.db.getTask(taskId)!.projectId, true);
+      await expect(give('X')).rejects.toThrow(/'s project is archived.*Restore the project first/);
+    });
+
+    it('is shown to the person where a queued restart with it is refused', async () => {
+      await give('X');
+      await expect(dash.sessions.assertTakesPrompt(taskId, '/code-review')).rejects.toThrow(
+        /hasn't read/,
+      );
+      await dash.sessions.assertTakesPrompt(taskId, 'Y');
+      m.broadcast.mockClear();
+      await expect(
+        dash.sessions.restartAndStart(taskId, { prompt: '/code-review', isQueued: true }),
+      ).rejects.toMatchObject({ code: 'CONFLICT' });
+      expect(m.broadcast).toHaveBeenCalledWith(
+        'app:toast',
+        expect.objectContaining({ whole: expect.stringMatching(/\n\n\/code-review$/) }),
+      );
+      expect(claude.dispatched).toHaveLength(2);
+    });
+
+    it.each(['stop', 'rm'])('survives Dash ending in the claude %s of a restart', async (verb) => {
+      await give('X');
+      await dieAt(verb, () => restart());
+      expect((await dash.sessions.start(taskId)).promptNotSent).toBeNull();
+      expect(sent()).toEqual(['First.', 'X', 'X']);
+      expect(claude.jobs.size).toBe(1);
+    });
+
+    it('survives Dash ending before the claude rm of a restart, and leaves no job behind', async () => {
+      await give('X');
+      const { sessionId } = job();
+      const rm = new Promise<void>((resolve) => {
+        m.claude = async (args) => {
+          if (args[0] !== 'rm') return claude.cli(args);
+          resolve();
+          return new Promise(() => {});
+        };
+      });
+      void restart().catch(() => {});
+      await rm;
+      m.claude = claude.cli;
+      dash = await startDash();
+      await dash.sessions.start(taskId);
+      expect(sent()).toEqual(['First.', 'X', 'X']);
+      expect(last()).toEqual(expect.arrayContaining(['--resume', sessionId]));
+      expect([...claude.jobs.keys()]).toEqual([dash.db.getTask(taskId)!.jobId]);
+    });
+  });
+
+  it.each([true, false])(
+    'is not sent again by a Dash that ended as its job was made (read: %s)',
+    async (isRead) => {
+      claude.isPrompt = isRead;
+      dash.sessions.setInitialPrompt(taskId, 'X');
+      await dieAt('--bg', () => dash.sessions.start(taskId));
+      await dash.sessions.start(taskId);
+      expect(sent()).toEqual(['X']);
+      expect(claude.jobs.size).toBe(1);
+      expect(dash.db.getPendingPrompt(taskId)).toBeNull();
+      expect(dash.db.getTask(taskId)!.jobId).toBe([...claude.jobs.keys()][0]);
+    },
+  );
+
+  it('is not dropped once a job Dash didn’t record has it', async () => {
+    dash.sessions.setInitialPrompt(taskId, 'X');
+    await dieAt('--bg', () => dash.sessions.start(taskId));
+    expect(await dash.sessions.dropPendingPrompt(taskId)).toBeNull();
+    expect(dash.db.getTask(taskId)!.jobId).toBe([...claude.jobs.keys()][0]);
+    await dash.sessions.start(taskId);
+    expect(sent()).toEqual(['X']);
+  });
+
+  it('is not sent again where its job lands after the start was given up on', async () => {
+    const { START_DEADLINE_MS } = await import('../TaskSessionService');
+    dash.sessions.setInitialPrompt(taskId, 'X');
+    let land!: () => void;
+    const landing = new Promise<void>((resolve) => (land = resolve));
+    let start!: Promise<void>;
+    await new Promise<void>((asked) => {
+      m.claude = async (args) => {
+        if (args[0] === '--bg') {
+          asked();
+          await landing;
+        }
+        return claude.cli(args);
+      };
+      start = expect(dash.sessions.start(taskId)).rejects.toThrow(/took longer/);
+    });
+    await vi.advanceTimersByTimeAsync(START_DEADLINE_MS);
+    await start;
+    m.claude = claude.cli;
+    land();
+    await vi.waitFor(() => expect(dash.db.getTask(taskId)!.jobId).not.toBeNull());
+    await dash.sessions.start(taskId);
+    expect(sent()).toEqual(['X']);
+    expect(job().pid).toBeDefined();
   });
 
   it('is not sent again once it was worked on, though its transcript is gone since', async () => {

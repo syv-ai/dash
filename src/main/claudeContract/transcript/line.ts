@@ -67,6 +67,11 @@ export const NOTICES: ReadonlySet<string> = new Set([
 ]);
 
 export const textBlock = z.looseObject({ type: z.literal('text'), text: z.string() });
+/** A content's text, its blocks on lines of their own. */
+export function textOf(content: Content): string {
+  if (typeof content === 'string') return content;
+  return content.flatMap((block) => textBlock.safeParse(block).data?.text ?? []).join('\n');
+}
 export const toolUseBlock = z.looseObject({
   type: z.literal('tool_use'),
   id: z.string(),

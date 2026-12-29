@@ -18,10 +18,13 @@ import '../sessionCommands';
 const h = vi.hoisted(() => ({
   restartAgent: vi.fn((_taskId: string) => Promise.resolve()),
   toastFailure: vi.fn(),
+  /** The task open in a terminal. */
+  open: null as string | null,
 }));
 vi.mock('@renderer/features/terminal/engine/SessionRegistry', () => ({
   sessionRegistry: {
     restartAgent: h.restartAgent,
+    has: (id: string) => id === h.open,
     dispose: vi.fn(),
     disposeTaskServices: vi.fn(),
     restartAllForTask: vi.fn(),
@@ -68,6 +71,7 @@ const settle = () => new Promise((r) => setTimeout(r, 0));
 beforeEach(() => {
   h.restartAgent.mockClear();
   h.toastFailure.mockClear();
+  h.open = null;
   installWindow(makeElectronApiMock());
 });
 afterEach(() => resetWindow());
@@ -117,6 +121,16 @@ describe('Restart session', () => {
     ]) {
       expect(c.enabled()).toBe(false);
     }
+  });
+
+  it('starts a session again in a terminal whose start failed, which names it', async () => {
+    h.open = 't1';
+    const c = await setup(task(), undefined);
+    expect(c.enabled()).toBe(true);
+    c.run();
+    await settle();
+    expect(h.restartAgent).toHaveBeenCalledWith('t1');
+    expect((await setup(task({ archivedAt: '2026-12-01' }), undefined)).enabled()).toBe(false);
   });
 
   it('says so when the restart fails', async () => {

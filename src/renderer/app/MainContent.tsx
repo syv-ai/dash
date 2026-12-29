@@ -4,7 +4,7 @@ import { TerminalPane, ClaudeCliGate } from '@renderer/features/terminal/views';
 import { useShowsConversation } from '@renderer/features/conversation';
 import { ConversationPane } from '@renderer/features/conversation/views';
 import { ProjectOverview } from '@renderer/features/projects/views';
-import { SidebarToggle, TaskHeader } from '@renderer/features/tasks/views';
+import { PendingPrompt, SidebarToggle, TaskHeader } from '@renderer/features/tasks/views';
 import { EmptyState } from '@renderer/ui/primitives';
 import { useShallow } from 'zustand/react/shallow';
 import { useResource } from '@renderer/platform';
@@ -128,6 +128,7 @@ export function MainContent() {
             />
           )}
         </div>
+        <PendingPrompt key={activeTask.id} task={activeTask} />
       </>
     );
   }
