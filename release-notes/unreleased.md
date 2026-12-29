@@ -12,3 +12,5 @@ A `release-notes/<version>.md` is what the What's-new dialog shows, and the GitH
 - `## What changed`: free Markdown, for the GitHub release only; the app doesn't show it.
 
 Lengths count the text as shown, without inline code's backticks. `releaseNotes.test.ts` fails on a file that breaks any of these.
+
+- **dashctl:** `tasks get` gives a new task's Remote Control link seconds after its start, not a minute. Nothing to do.

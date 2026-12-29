@@ -53,6 +53,8 @@ interface Seen {
   log: RemoteControlLog | null;
   /** Dash saw it linked. */
   linked: boolean;
+  /** Dash saw its job's state name no link while it ran. */
+  sawNoLink: boolean;
   /** Dash saw the session linked, in this process or one before, and nothing says it went. */
   hadLink: boolean;
   /** Since when a link is gone, or back, with no word why (epoch ms). */
@@ -71,8 +73,8 @@ export interface RemoteControlStatus {
    *  leaves it to the person's Claude Code default. */
   wanted: boolean | null;
   /**
-   * `on`: the job names a link, and its process said it connected, or let its first
-   * minute pass without a word that it hadn't. `connecting`: it started, or was asked,
+   * `on`: the job names a link, and its process put it there, said it connected, or let
+   * its first minute pass without a word that it hadn't. `connecting`: it started, or was asked,
    * within the last minute, or since Dash could last list the sessions. `unknown`: the
    * job's state can't be read, so it may be reachable or not.
    */
@@ -228,15 +230,15 @@ export class RemoteControlService {
       jobs.map(async (job) => {
         const choice = choices.get(job.taskId) ?? null;
         const known = this.seen.get(job.taskId);
-        // Never had it, and names no link: no transcript to read.
-        if (!choice && !job.url && !known?.linked) {
-          // One that can't say is timed from when Dash first saw it.
-          const seen = (job.url === undefined && known) || fresh(null);
-          return { ...job, startedAt: null, seen, byDefault: false };
-        }
         const task = databaseService.getTask(job.taskId);
         const session = liveOf({ id: job.taskId, sessionHome: null, ...task, jobId: job.jobId });
         const startedAt = session?.startedAt ?? null;
+        // Never had it, and names no link: no transcript to read.
+        if (!choice && !job.url && !known?.linked) {
+          // One that can't say is timed from when Dash first saw it.
+          const seen = (job.url === undefined && known) || fresh(startedAt);
+          return { ...job, startedAt: null, seen, byDefault: false };
+        }
         const seen =
           known && known.startedAt === startedAt ? known : fresh(startedAt, known?.hadLink);
         const file =
@@ -323,6 +325,8 @@ export class RemoteControlService {
     seen.linked ||= verdict.link !== null;
     // Not settled yet, it may still be what it was.
     seen.hadLink = verdict.link !== null || (verdict.recheckMs !== undefined && seen.hadLink);
+    // Only of a process the registry names: the next one is told from it by that.
+    seen.sawNoLink ||= url === null && seen.startedAt !== null;
     if (verdict.link) this.newlyAsked.delete(taskId);
     seen.unexplainedAt = verdict.unexplained ? (seen.unexplainedAt ?? Date.now()) : null;
     if (verdict.connecting) this.connecting.add(taskId);
@@ -377,6 +381,7 @@ export class RemoteControlService {
       url,
       event: seen.log?.event ?? null,
       wasLinked: seen.linked || seen.log?.connected === true,
+      isOwnLink: seen.sawNoLink,
       byDefault: look.byDefault,
       runningMs: now - (look.startedAt ?? seen.firstSeenAt),
       unexplainedMs: seen.unexplainedAt === null ? 0 : now - seen.unexplainedAt,
@@ -454,6 +459,7 @@ function fresh(startedAt: number | null, hadLink = false): Seen {
     firstSeenAt: Date.now(),
     log: null,
     linked: false,
+    sawNoLink: false,
     hadLink,
     unexplainedAt: null,
     toldReturned: false,

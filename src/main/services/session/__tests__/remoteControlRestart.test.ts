@@ -876,6 +876,50 @@ describe('remote control asked for over dashctl', () => {
     ]);
   });
 
+  describe('with a link its transcript says nothing of', () => {
+    const OWN = 'cse_own1';
+    beforeEach(() => {
+      claude.connects = 'silent';
+    });
+    const startAndConnect = async () => {
+      await dash.sessions.start(taskId);
+      await dash.list();
+      claude.setBridge(job().id, OWN);
+      await dash.list();
+    };
+
+    it.each([
+      ['asked for', true],
+      ['on in the person’s Claude Code', null],
+    ])('is on as soon as a process that had none names it, %s', async (_, wanted) => {
+      if (wanted) dash.remoteControlService.want(taskId, true);
+      else claude.setUserDefault(true);
+      await startAndConnect();
+      expect(status()).toEqual({ wanted, state: 'on', url: link() });
+      expect(notices()).toEqual([]);
+    });
+
+    it.each([
+      ['woken', () => dash.sessions.start(taskId)],
+      // As the supervisor does with one that crashed: the same job, and nothing in its state says so.
+      ['started again after a crash', () => claude.cli(['respawn', job().id])],
+    ])(
+      'waits its first minute in a process %s, whose state still names the old one',
+      async (_, again) => {
+        dash.remoteControlService.want(taskId, true);
+        await startAndConnect();
+        claude.end(job());
+        await dash.list();
+        await again();
+        await dash.list();
+        expect(job().pid).toBeDefined();
+        expect(status()).toEqual(connecting);
+        await later(60_000);
+        expect(status()).toEqual({ wanted: true, state: 'on', url: link() });
+      },
+    );
+  });
+
   it('is told as gone off, to turn on again, once it was on, though it went before Dash looked', async () => {
     dash.remoteControlService.want(taskId, true);
     await dash.sessions.start(taskId);
