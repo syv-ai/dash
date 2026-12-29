@@ -143,7 +143,7 @@ export async function keyboardChecks(ctx) {
   const pinned = await enterAndBack({ run, check, press });
   await escapeClosesFirst({ run, check, press });
   await spaceShows({ run, check, press }, pinned);
-  await historyKeys({ run, check, press });
+  await historyKeys({ run, check, press, send });
   if (sidebarBack) await typeAhead(ctx, run);
   else console.log('skip  keyboard: type-ahead in the app sidebar needs it open');
   await paneLine({ run, check, press, send });
@@ -439,7 +439,7 @@ const DOWN = { key: 'ArrowDown', code: 'ArrowDown', windowsVirtualKeyCode: 40 };
 const RIGHT = { key: 'ArrowRight', code: 'ArrowRight', windowsVirtualKeyCode: 39 };
 
 /** History: ↓ → ↓ Enter from the first commit opens the second commit's first file, focus in the editor. */
-async function historyKeys({ run, check, press }) {
+async function historyKeys({ run, check, press, send }) {
   // A tab's text holds its label twice (one sizes it) and maybe a count; Radix Tabs select on mousedown.
   const view = (name) => `{
     const tab = [...document.querySelectorAll('[role=tab]')].find((t) => t.innerText.trim().startsWith('${name}'));
@@ -485,14 +485,34 @@ async function historyKeys({ run, check, press }) {
       entered.tabs.some((t) => t.startsWith(file)),
     `keyboard: in History ↓ → ↓ Enter opens the second commit's first file, focus in the editor (${JSON.stringify({ unfolded, onFile, entered })})`,
   );
+  // A commit's card, open under the person's own mouse in a window they can reach, takes the
+  // first Escape, as anything open does: the pointer leaves the rows first.
+  await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 4, y: 4 });
+  await run(`await until(() => !document.querySelector('[data-radix-popper-content-wrapper]'));`);
   // Back to the row, then the editor closed and Files shown, as it was found.
   await press(ESCAPE);
+  const back = await run(`
+    const onRow = () => document.activeElement?.dataset.key === ${JSON.stringify(onFile)};
+    await until(onRow);
+    const open = [...document.querySelectorAll('[data-radix-popper-content-wrapper]')].map((el) => el.innerText.slice(0, 80));
+    return { onRow: onRow(), at: document.activeElement?.dataset.key ?? null, open };
+  `);
+  check(
+    back.onRow,
+    `keyboard: Escape in a commit's file returns to its row in History (${JSON.stringify(back)})`,
+  );
   await press(ESCAPE);
-  await run(`
+  const closed = await run(`
     await until(() => !strip());
+    const editor = !!strip();
     ${view('Files')}
     await wait(400);
+    return { editor, tabs: tabs() };
   `);
+  check(
+    !closed.editor,
+    `keyboard: a second Escape, from the commit's file, closes the editor (${JSON.stringify(closed)})`,
+  );
 }
 
 /**
