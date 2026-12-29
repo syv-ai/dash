@@ -3,6 +3,7 @@ import { defaultEffortFrom } from '@shared/effort';
 import {
   hookServer,
   setClaudeEnvVars,
+  setCommitAttributionValue,
   setDefaultEffort,
   setSyncShellEnv,
 } from '@main/services/claude';
@@ -50,7 +51,10 @@ export function applySettings({ links, reopenConversations }: SettingsPorts): vo
       // As notifications turn on, so macOS asks for permission.
       if (enabled && isChange) notifyDesktop({ title: 'Dash', body: 'Notifications enabled!' });
     },
-    commitAttribution: (value) => taskSessionService.setCommitAttribution(value ?? undefined),
+    commitAttribution: (value, { isChange }) => {
+      if (isChange) taskSessionService.setCommitAttribution(value ?? undefined);
+      else setCommitAttributionValue(value ?? undefined);
+    },
     customClaudeEnvVars: (vars) => setClaudeEnvVars(vars),
     syncShellEnv: (enabled) => setSyncShellEnv(enabled),
     effortLevel: (level) => setDefaultEffort(defaultEffortFrom(level)),
@@ -71,5 +75,9 @@ export function applySettings({ links, reopenConversations }: SettingsPorts): vo
     commandPriority: (priority) => commandPriorityService.set(priority),
     links: (settings) => links.setSettings(settings),
   };
-  settingsService.start((key, value, how) => table[key](value, how));
+  settingsService.start(
+    (key, value, how) => table[key](value, how),
+    // Not before: a session's file holds several of them, the env vars too.
+    () => taskSessionService.refreshLiveSettings(),
+  );
 }

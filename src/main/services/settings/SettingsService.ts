@@ -35,6 +35,7 @@ export class SettingsService {
   private unreadable: string[] = [];
   private isKnown = false;
   private listener: SettingsListener = () => {};
+  private onKnown: () => void = () => {};
 
   constructor(
     private readonly db: Pick<
@@ -43,9 +44,10 @@ export class SettingsService {
     > = databaseService,
   ) {}
 
-  /** After the database is open. */
-  start(listener: SettingsListener): void {
+  /** After the database is open. `onKnown`: once `listener` has first heard them all, for what goes by several. */
+  start(listener: SettingsListener, onKnown: () => void = () => {}): void {
     this.listener = listener;
+    this.onKnown = onKnown;
     this.load();
     if (this.db.getAppSettings().has(ADOPTED)) this.tellAll();
   }
@@ -134,6 +136,7 @@ export class SettingsService {
   private tellAll(): void {
     this.isKnown = true;
     for (const key of KEYS) this.tell(key, { isChange: false });
+    this.onKnown();
   }
 
   private tell(key: Key, how: { isChange: boolean }): void {

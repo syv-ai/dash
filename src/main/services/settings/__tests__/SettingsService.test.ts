@@ -58,6 +58,16 @@ describe('the settings main keeps', () => {
     expect(listener).toHaveBeenCalledWith('syncShellEnv', false, { isChange: false });
   });
 
+  it('are all told before what goes by several of them', () => {
+    known();
+    const heard: string[] = [];
+    new SettingsService(db).start(
+      (key) => heard.push(key),
+      () => heard.push('known'),
+    );
+    expect(heard.indexOf('known')).toBe(Object.keys(DEFAULTS).length);
+  });
+
   it('hold a change over a restart, told once to its reader and to every window', () => {
     const { service, listener } = known();
     listener.mockClear();

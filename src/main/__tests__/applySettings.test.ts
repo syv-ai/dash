@@ -6,6 +6,8 @@ const m = vi.hoisted(() => ({
   notificationShow: vi.fn(),
   setDesktopNotification: vi.fn(),
   setCommitAttribution: vi.fn(),
+  setCommitAttributionValue: vi.fn(),
+  refreshLiveSettings: vi.fn(),
   setStopSessionsOnQuit: vi.fn(),
   setConversations: vi.fn(),
   checkSessions: vi.fn(),
@@ -38,6 +40,7 @@ vi.mock('@main/services/session', () => ({
   sessionRollover: { check: m.checkSessions },
   taskSessionService: {
     setCommitAttribution: m.setCommitAttribution,
+    refreshLiveSettings: m.refreshLiveSettings,
     setStopOnQuit: m.setStopSessionsOnQuit,
     setConversations: m.setConversations,
     setOrchestratorPrompt: m.setOrchestratorPrompt,
@@ -46,6 +49,7 @@ vi.mock('@main/services/session', () => ({
 vi.mock('@main/services/claude', () => ({
   hookServer: { setDesktopNotification: m.setDesktopNotification },
   setClaudeEnvVars: m.setClaudeEnvVars,
+  setCommitAttributionValue: m.setCommitAttributionValue,
   setSyncShellEnv: m.setSyncShellEnv,
   setDefaultEffort: m.setDefaultEffort,
 }));
@@ -107,6 +111,14 @@ describe('applySettings', () => {
   ] as const)('%s (%j) reaches its reader', async (key, value, reader, expected) => {
     tell(key, value as never);
     await vi.waitFor(() => expect(reader).toHaveBeenCalledExactlyOnceWith(expected));
+  });
+
+  it('writes the live sessions’ files once all of them are in, not by the trailer alone', () => {
+    tell('commitAttribution', 'Mine', false);
+    expect(m.setCommitAttributionValue).toHaveBeenCalledExactlyOnceWith('Mine');
+    expect(m.setCommitAttribution).not.toHaveBeenCalled();
+    m.start.mock.lastCall![1]();
+    expect(m.refreshLiveSettings).toHaveBeenCalledOnce();
   });
 
   it('shows a test notification as they are turned on, so macOS asks, not at every start', () => {

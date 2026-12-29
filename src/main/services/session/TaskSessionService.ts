@@ -723,6 +723,11 @@ export class TaskSessionService {
   /** The commit attribution setting, rewritten into every live task's settings file. */
   setCommitAttribution(value: string | undefined): void {
     setCommitAttributionValue(value);
+    this.refreshLiveSettings();
+  }
+
+  /** Rewrite every live task's settings file, by the app's settings as they are now. */
+  refreshLiveSettings(): void {
     let tasks: { id: string }[] = [];
     try {
       tasks = databaseService.getTasksWithSessions().filter((task) => !task.shelved);
@@ -790,7 +795,9 @@ export class TaskSessionService {
       const task = databaseService.getTask(taskId);
       if (!task?.jobId) return false;
       const taskEnv = databaseService.readTaskEnv(taskId);
-      if (taskEnv.unreadable.length > 0) return false;
+      if (taskEnv.unreadable.length > 0 || settingsService.unreadableEnvVars().length > 0) {
+        return false;
+      }
       this.writeSettingsFor({
         ...task,
         cwd: task.path,
