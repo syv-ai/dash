@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { ProcRow } from '../processTree';
+import type { ProcRow } from '../host';
 import { buildSystemReport, sumMemory, withLeftRunning, type TaskDetached } from '../systemReport';
 import { processOwnership } from '../taskOwnership';
 import { background, RESTART_SESSIONS, restartTree } from './helpers/restartTree';

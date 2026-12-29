@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parsePs } from '../processTree';
+import { parsePs } from '../host/ps';
 import { processOwnership, type TaskOwned } from '../taskOwnership';
 import { background, RESTART_SESSIONS, restartTree } from './helpers/restartTree';
 

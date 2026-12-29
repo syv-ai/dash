@@ -62,6 +62,8 @@ export interface ProcessTags {
   hidden: ReadonlySet<number>;
 }
 
+export const NO_TAGS: ProcessTags = { taskOf: new Map(), hidden: new Set() };
+
 /** What a task started that no session is above any more. */
 export interface Detached {
   pids: ReadonlySet<number>;

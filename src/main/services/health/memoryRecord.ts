@@ -6,7 +6,8 @@
  * `ps` on Windows: no children, no sessions) is left out, not zeroed.
  */
 import type { MachineMemory, MemoryMetric, MemoryPressure } from '@shared/systemHealth';
-import { isShellCommand, type ProcRow } from './processTree';
+import type { ProcRow } from './host';
+import { isShellCommand } from './processTree';
 import type { ProcessOwnership } from './taskOwnership';
 
 /** What a process under main is, from its command line. */

@@ -3,8 +3,7 @@ import { createServer } from 'net';
 import { tmpdir } from 'os';
 import path from 'path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { pinPlatform } from '@shared/__tests__/helpers/platform';
-import { parseLsof, parseSs, readListeningPorts } from '../listeningPorts';
+import { parseLsof, parseSs, portsByLsof, portsBySs } from '../ports';
 
 describe('the ports a process listens on', () => {
   it('are read of lsof, each once', () => {
@@ -31,7 +30,7 @@ describe('the ports a process listens on', () => {
       try {
         await new Promise((resolve) => server.once('listening', resolve));
         const { port } = server.address() as { port: number };
-        const got = await readListeningPorts(new Set([process.pid, process.ppid, 999_999]));
+        const got = await portsByLsof(new Set([process.pid, process.ppid, 999_999]));
         expect(got.get(process.pid)).toContain(port);
       } finally {
         server.close();
@@ -41,22 +40,15 @@ describe('the ports a process listens on', () => {
 });
 
 describe.skipIf(process.platform === 'win32')('an ss that exits with 1', () => {
-  pinPlatform('linux');
   const dir = mkdtempSync(path.join(tmpdir(), 'dash-ports-'));
   afterEach(() => {
     vi.unstubAllEnvs();
-    vi.restoreAllMocks();
     rmSync(dir, { recursive: true, force: true });
   });
 
-  it('is told of as a failed read, not taken for "no ports"', async () => {
+  it('is a failed read, not taken for "no ports"', async () => {
     writeFileSync(path.join(dir, 'ss'), '#!/bin/sh\nexit 1\n', { mode: 0o755 });
     vi.stubEnv('PATH', dir);
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-    expect((await readListeningPorts(new Set([1]))).size).toBe(0);
-    expect(warn).toHaveBeenCalledWith(
-      expect.stringContaining('[systemHealth.ports]'),
-      expect.any(Error),
-    );
+    await expect(portsBySs()).rejects.toThrow();
   });
 });

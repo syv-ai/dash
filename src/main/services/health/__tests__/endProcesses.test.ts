@@ -20,7 +20,7 @@ vi.mock('@main/services/session', () => ({
 }));
 
 import { taskTag } from '@main/utils/taskTag';
-import { listProcesses } from '../processListing';
+import { processHost } from '../host';
 import { systemHealthService } from '../SystemHealthService';
 
 /** Those of `pids` that run. A zombie doesn't: the session's stand-in never asks how its
@@ -114,7 +114,7 @@ afterEach(() => {
 });
 
 async function stopShell() {
-  const shell = (await listProcesses()).find((r) => r.pid === pidOf('shell'))!;
+  const shell = (await processHost().list()).find((r) => r.pid === pidOf('shell'))!;
   return systemHealthService.stopProcess({ taskId: 't1', ...shell, detached: false });
 }
 
@@ -189,7 +189,7 @@ it('ends a real process that runs on its own in a kernel session of its own, wit
   });
   await vi.waitFor(() => expect([started.size, launcher.exitCode]).toEqual([2, 0]), 10_000);
 
-  const { startedAt } = (await listProcesses()).find((r) => r.pid === pidOf('server'))!;
+  const { startedAt } = (await processHost().list()).find((r) => r.pid === pidOf('server'))!;
   const stop = (taskId: string) =>
     systemHealthService.stopProcess({ taskId, pid: pidOf('server'), startedAt, detached: true });
   await expect(stop('t2')).rejects.toThrow('can no longer tell');

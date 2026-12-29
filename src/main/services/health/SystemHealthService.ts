@@ -7,7 +7,7 @@ import { isAppFocused, isAppOnScreen, mainWindow, notifyDesktop } from '@main/ut
 import { broadcast } from '@main/utils/broadcast';
 import { devMemoryLog } from '@main/utils/devMemoryLog';
 import { IpcError } from '@main/utils/errors';
-import { caught, caughtAs, isExpected } from '@shared/caught';
+import { caught, caughtAs } from '@shared/caught';
 import {
   BYTES_PER_GB,
   HEALTH_HISTORY_MS,
@@ -43,24 +43,18 @@ import { isJobRunning, supervisorService } from '@main/services/session';
 import { telemetryService } from '@main/services/telemetry';
 import { ageBucket, countBucket, memoryBucket } from '@shared/telemetryBuckets';
 import {
-  FOOTPRINT_PERL,
-  SYSTEM_PERL,
-  footprintOrRss,
   inSameSession,
   isSameStart,
   orphanedSince,
-  parseFootprints,
-  rssBytes,
   shownCommand,
   stillRunning,
-  subtreePids,
   topmost,
-  type ProcRow,
 } from './processTree';
 import { endProcesses, type Ending } from './endProcesses';
-import { readListeningPorts, type PortsByPid } from './listeningPorts';
-import { listProcesses, listProcessesToSignal } from './processListing';
-import { NO_TAGS, readProcessTags, tagsStillOf } from './processTags';
+import { processHost, type PortsByPid, type ProcessMemory, type ProcRow } from './host';
+import { listProcessesToSignal } from './processListing';
+import { tagsStillOf } from './processTags';
+import { untold } from './untold';
 import {
   DARWIN_SYSCTL_NAMES,
   darwinMachineMemory,
@@ -76,6 +70,7 @@ import {
 import { buildMemoryRecord, type MainCounts } from './memoryRecord';
 import { buildSystemReport, sumMemory, withLeftRunning, type TaskDetached } from './systemReport';
 import {
+  NO_TAGS,
   isClaudesOwn,
   processOwnership,
   type ListedSession,
@@ -126,48 +121,30 @@ interface Sample {
 
 /** The processes to sample; none where they can't be read. */
 async function sampleProcesses(): Promise<ProcRow[]> {
-  // No `ps` on Windows: there only Electron's own processes count.
-  if (process.platform === 'win32') return [];
+  const host = processHost();
+  if (!host.canList) return [];
   try {
-    return await listProcesses();
+    return await host.list();
   } catch (err) {
     caught('systemHealth.ps', err, 'ps failed');
     return [];
   }
 }
 
-/** Whether a failure of a read every sample makes is still to be told: an expected one and a
- *  fault once a run each, so a timeout doesn't keep a fault after it quiet. */
-function untold(): (err: unknown) => boolean {
-  const told = { expected: false, fault: false };
-  return (err) => {
-    const kind = isExpected(err) ? 'expected' : 'fault';
-    const isFirst = !told[kind];
-    told[kind] = true;
-    return isFirst;
-  };
-}
-
-const footprintsUntold = untold();
 const tagsUntold = untold();
 
-/** Physical footprint per pid (macOS), or null when it can't be read (no
- *  Perl, say): the sample then falls back to RSS. */
-async function readFootprints(pids: Iterable<number>): Promise<Map<number, number> | null> {
+const readTags = (pids: ReadonlySet<number>): Promise<ProcessTags> =>
+  pids.size === 0 ? Promise.resolve(NO_TAGS) : processHost().tagsOf(pids, app.getPath('userData'));
+
+/** What each of `pids` listens on; nothing where it can't be read. On demand: a read costs the
+ *  system more than a listing. */
+async function readPorts(pids: ReadonlySet<number>): Promise<PortsByPid> {
+  if (pids.size === 0) return new Map();
   try {
-    const { stdout } = await execFileAsync(
-      SYSTEM_PERL,
-      ['-e', FOOTPRINT_PERL, ...[...pids].map(String)],
-      {
-        timeout: EXEC_TIMEOUT_MS,
-        maxBuffer: 1024 * 1024,
-      },
-    );
-    const footprints = parseFootprints(String(stdout));
-    return footprints.size > 0 ? footprints : null;
+    return await processHost().portsOf(pids);
   } catch (err) {
-    if (footprintsUntold(err)) caught('systemHealth.footprints', err, 'using RSS');
-    return null;
+    caught('systemHealth.ports', err, 'the listening ports were not read');
+    return new Map();
   }
 }
 
@@ -619,7 +596,7 @@ class SystemHealthServiceImpl {
 
   private async tagsToSignal(pids: ReadonlySet<number>): Promise<ProcessTags> {
     try {
-      return await readProcessTags(pids, app.getPath('userData'));
+      return await readTags(pids);
     } catch (err) {
       caught('systemHealth.tagsToSignal', err, 'nothing was stopped');
       throw new IpcError('Dash could not read which task started it; try again', 'UNAVAILABLE', {
@@ -668,8 +645,7 @@ class SystemHealthServiceImpl {
     taskId: string,
     before: StartedProcesses | null = null,
   ): Promise<StartedProcesses | null> {
-    // No `ps` on Windows.
-    if (process.platform === 'win32') return null;
+    if (!processHost().canList) return null;
     const session = await this.readSession(taskId, async () => {
       try {
         return await this.listSessions();
@@ -947,7 +923,7 @@ class SystemHealthServiceImpl {
     if (!m.sessionsListed) {
       throw new IpcError("Dash hasn't read its sessions yet; try again", 'UNAVAILABLE');
     }
-    if (m.rows.length === 0 && process.platform !== 'win32') {
+    if (m.rows.length === 0 && processHost().canList) {
       throw new IpcError('Dash could not list the processes; try again', 'UNAVAILABLE');
     }
     this.lastReport = buildSystemReport({
@@ -1023,7 +999,7 @@ class SystemHealthServiceImpl {
     // A `ps` that failed lists nothing: an answer for that would stand for a good one until the next.
     if (rows.length > 0 && (fresh || age < 0 || age >= SAMPLE_MS)) {
       try {
-        const tags = await readProcessTags(pids, app.getPath('userData'));
+        const tags = await readTags(pids);
         this.tagged = { at: Date.now(), tags, rows };
       } catch (err) {
         if (tagsUntold(err)) caught('systemHealth.tags', err, 'the tags were not read');
@@ -1085,7 +1061,7 @@ class SystemHealthServiceImpl {
     ]);
     const [{ metric, bytesByPid }, portsByPid] = await Promise.all([
       this.readMemory(rows, roots, metrics),
-      askPorts ? readListeningPorts(started) : this.knownPorts(rows),
+      askPorts ? readPorts(started) : this.knownPorts(rows),
     ]);
     const dashPids = [process.pid, ...metrics.map((m) => m.pid)];
     this.rssSamples = process.platform === 'darwin' && metric === 'rss' ? this.rssSamples + 1 : 0;
@@ -1136,18 +1112,13 @@ class SystemHealthServiceImpl {
     rows: readonly ProcRow[],
     rootPids: readonly number[],
     metrics: Electron.ProcessMetric[],
-  ): Promise<{ metric: MemoryMetric; bytesByPid: Map<number, number> }> {
+  ): Promise<ProcessMemory> {
     if (rows.length === 0) {
       // workingSetSize is in KiB.
       const bytesByPid = new Map(metrics.map((m) => [m.pid, m.memory.workingSetSize * 1024]));
       return { metric: 'working_set', bytesByPid };
     }
-    if (process.platform === 'darwin') {
-      const pids = subtreePids(rows, rootPids);
-      const footprints = await readFootprints(pids);
-      if (footprints) return { metric: 'footprint', bytesByPid: footprintOrRss(rows, footprints) };
-    }
-    return { metric: 'rss', bytesByPid: rssBytes(rows) };
+    return processHost().memoryOf(rows, rootPids);
   }
 
   private alert(metric: MemoryMetric, alert: MemoryAlert): void {

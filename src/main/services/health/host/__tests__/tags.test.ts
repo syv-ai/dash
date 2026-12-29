@@ -7,7 +7,9 @@ import { setFlagsFromString } from 'v8';
 import { runInNewContext } from 'vm';
 import { afterAll, afterEach, describe, expect, it } from 'vitest';
 import { TASK_TAG, taskOfTag, taskTag } from '@main/utils/taskTag';
-import { readDarwinTags, readProcessTags, taskOfEnviron } from '../processTags';
+import { processHost } from '..';
+import { readDarwinTags } from '../darwinTags';
+import { taskOfEnviron } from '../linuxTags';
 
 const DATA = '/Users/me/Library/Application Support/Dash';
 const OTHER = '/Users/me/Library/Application Support/Dash-dev';
@@ -138,7 +140,7 @@ describe.skipIf(process.platform === 'win32')('a real process', () => {
     const pid = child.pid!;
     // The environment is the parent's until the program is loaded.
     await expect
-      .poll(async () => (await readProcessTags(new Set([pid]), DATA)).taskOf.get(pid), {
+      .poll(async () => (await processHost().tagsOf(new Set([pid]), DATA)).taskOf.get(pid), {
         timeout: 10_000,
       })
       .toBe('real');
