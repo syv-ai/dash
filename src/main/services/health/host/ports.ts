@@ -1,6 +1,7 @@
 /** The TCP ports processes listen on. On demand: a read costs the system more than a `ps`. */
 import { execFile } from 'child_process';
 import { promisify } from 'util';
+import { netstatListeners } from '@main/utils/listeningPids';
 import type { PortsByPid } from './types';
 
 const execFileAsync = promisify(execFile);
@@ -48,6 +49,7 @@ async function run(file: string, args: string[]): Promise<string> {
   const { stdout } = await execFileAsync(file, args, {
     timeout: READ_TIMEOUT_MS,
     maxBuffer: 4 * 1024 * 1024,
+    windowsHide: true,
   });
   return String(stdout);
 }
@@ -68,3 +70,7 @@ export async function portsByLsof(pids: ReadonlySet<number>): Promise<PortsByPid
 
 /** What every process listens on, by Linux's `ss`. */
 export const portsBySs = async (): Promise<PortsByPid> => parseSs(await run('ss', ['-ltnpH']));
+
+/** What every process listens on, by Windows' `netstat`, over IPv4 and IPv6. */
+export const portsByNetstat = async (): Promise<PortsByPid> =>
+  collectPorts(netstatListeners(await run('netstat', ['-ano'])));

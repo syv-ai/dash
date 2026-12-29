@@ -6,7 +6,6 @@ import { listByPs, rssBytes } from './ps';
 import type { ProcessHost } from './types';
 
 export const darwin: ProcessHost = {
-  canList: true,
   list: () => listByPs({ withSid: false }),
   async memoryOf(rows, rootPids) {
     const footprints = await readFootprints(subtreePids(rows, rootPids));

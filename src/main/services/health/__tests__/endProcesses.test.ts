@@ -73,7 +73,7 @@ let host: ChildProcess;
 let started: Map<string, number>;
 const pidOf = (name: string) => started.get(name)!;
 
-// Real processes: there is no `ps` on Windows.
+// Real processes, by scripts for `sh` and Perl: Windows has its own (endProcesses.win32.test.ts).
 beforeEach((ctx) => {
   started = new Map();
   if (process.platform === 'win32') return ctx.skip();
@@ -114,7 +114,7 @@ afterEach(() => {
 });
 
 async function stopShell() {
-  const shell = (await processHost().list()).find((r) => r.pid === pidOf('shell'))!;
+  const shell = (await processHost().list())!.find((r) => r.pid === pidOf('shell'))!;
   return systemHealthService.stopProcess({ taskId: 't1', ...shell, detached: false });
 }
 
@@ -189,7 +189,7 @@ it('ends a real process that runs on its own in a kernel session of its own, wit
   });
   await vi.waitFor(() => expect([started.size, launcher.exitCode]).toEqual([2, 0]), 10_000);
 
-  const { startedAt } = (await processHost().list()).find((r) => r.pid === pidOf('server'))!;
+  const { startedAt } = (await processHost().list())!.find((r) => r.pid === pidOf('server'))!;
   const stop = (taskId: string) =>
     systemHealthService.stopProcess({ taskId, pid: pidOf('server'), startedAt, detached: true });
   await expect(stop('t2')).rejects.toThrow('can no longer tell');

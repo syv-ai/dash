@@ -38,7 +38,7 @@ interface HeldProcesses {
 }
 
 /** Dash and every session together, and what each task holds, heaviest first. Each process
- *  counts once. A root counts itself even where the listing hasn't got it (Windows has no `ps`). */
+ *  counts once. A root counts itself even where the listing hasn't got it (where there is none). */
 export function sumMemory(
   held: Omit<HeldProcesses, 'at' | 'rows' | 'flagsProcesses' | 'detached' | 'portsByPid'>,
 ): {
@@ -63,8 +63,8 @@ export function sumMemory(
   }));
   let totalBytes = tasks.reduce((sum, t) => sum + t.bytes, 0);
   // After the sessions, so what a task holds counts as its task when this Dash is part of it.
-  // Electron's own processes are listed for any outside main's tree (all of them on
-  // Windows, where there is no tree).
+  // Electron's own processes are listed for any outside main's tree (all of them where there is
+  // no listing).
   for (const pid of held.dashPids) totalBytes += take(pid, held.ownership.below(pid));
   tasks.sort((a, b) => b.bytes - a.bytes);
   return { totalBytes, tasks };
@@ -124,7 +124,7 @@ export function withLeftRunning(
 export interface SystemReportInput {
   at: number;
   metric: MemoryMetric;
-  /** The `ps` listing; empty where there is no `ps`. */
+  /** The `ps` listing; empty where there is none. */
   rows: readonly ProcRow[];
   bytesByPid: ReadonlyMap<number, number>;
   sessions: HeldProcesses['sessions'];
@@ -155,7 +155,7 @@ export function buildSystemReport(input: SystemReportInput): SystemReport {
     level: healthLevel({ totalBytes, thresholdBytes, pressure }),
     cpu: input.cpu,
     unlistedHomes: input.unlistedHomes,
-    // A session with no process (it just ended, or there is no `ps`) uses nothing known.
+    // A session with no process (it just ended, or there is no listing) uses nothing known.
     tasks: tasksWithProcesses(input.tasks, input)
       .filter((t) => t.processes.length > 0 || running.has(pids.get(t.taskId) ?? 0))
       .map(({ bytes, ...task }) => ({ ...task, memoryBytes: bytes })),

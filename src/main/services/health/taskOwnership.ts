@@ -13,7 +13,8 @@
  * of their own, whatever they are called. A process that leads none has never called `setsid`, so
  * it is in the session of whoever started it. That is its parent, but for an orphan a Linux
  * subreaper took in, so there the session's id has to be the parent's too. Names, the listing and
- * where a listed session hangs can only take from that.
+ * where a listed session hangs can only take from that. Windows has no kernel sessions, so there
+ * these are all that takes: the names of the supervisor and the pty hosts, and by itself the listing.
  *
  * What runs on its own (`detached`): the tag a process was started with places it only where the
  * parent links don't, under no session, nothing of Claude Code's and not Dash. Most programs under
@@ -108,7 +109,9 @@ interface Row {
 
 const NOTHING: Omit<TaskOwned, 'doubt'> = { pids: new Set(), tops: [], dashTop: null };
 
-/** Whether a command line is Claude Code's supervisor, a pty host or a session: never a task's. */
+/** Whether a command line is Claude Code's supervisor, a pty host or a session: never a task's. A
+ *  session's on Windows says only `claude.exe --session-id …` or `--resume …`, as a person's own can,
+ *  so there `processOwnership` tells it by its pty host. */
 export function isClaudesOwn(command: string | undefined): boolean {
   const kind = claudeProcessKind(command);
   return kind === 'supervisor' || kind === 'pty-host' || kind === 'session';
@@ -144,8 +147,11 @@ export function processOwnership(
     const grandparent = parent === undefined ? undefined : byPid.get(parent)?.ppid;
     for (const host of [parent, grandparent]) if (host !== undefined) hosts.add(host);
   }
+  const commandOf = (pid: number | undefined) => byPid.get(pid ?? 0)?.command;
   const isClaudes = (pid: number): boolean =>
-    listedPids.has(pid) || isClaudesOwn(byPid.get(pid)?.command);
+    listedPids.has(pid) ||
+    isClaudesOwn(commandOf(pid)) ||
+    claudeProcessKind(commandOf(byPid.get(pid)?.ppid)) === 'pty-host';
   const isSpared = (pid: number): boolean => hosts.has(pid) || isClaudes(pid);
   const isUnderSpared = (pid: number, sessionPid: number | null): boolean => {
     const seen = new Set([pid]);

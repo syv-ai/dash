@@ -19,6 +19,7 @@ describe('classifyCommand', () => {
     ['/bin/zsh -l', 'shell'],
     ['/bin/bash -lc pnpm dev', 'shell'],
     ['C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe', 'shell'],
+    ['"C:\\Program Files\\Git\\bin\\bash.exe" -c "npm run dev"', 'shell'],
     ['/usr/bin/git status', 'other'],
     ['claude --bg', 'other'],
     ['', 'other'],

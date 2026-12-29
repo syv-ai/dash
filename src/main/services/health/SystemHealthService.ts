@@ -52,7 +52,7 @@ import {
 } from './processTree';
 import { endProcesses, type Ending } from './endProcesses';
 import { processHost, type PortsByPid, type ProcessMemory, type ProcRow } from './host';
-import { listProcessesToSignal } from './processListing';
+import { listProcessesToSignal, NoProcessList } from './processListing';
 import { tagsStillOf } from './processTags';
 import { untold } from './untold';
 import {
@@ -119,12 +119,10 @@ interface Sample {
   topTasks: TaskMemory[];
 }
 
-/** The processes to sample; none where they can't be read. */
-async function sampleProcesses(): Promise<ProcRow[]> {
-  const host = processHost();
-  if (!host.canList) return [];
+/** The processes to sample: none where they can't be read, null where the machine gives no list. */
+async function sampleProcesses(): Promise<ProcRow[] | null> {
   try {
-    return await host.list();
+    return await processHost().list();
   } catch (err) {
     caught('systemHealth.ps', err, 'ps failed');
     return [];
@@ -158,6 +156,8 @@ interface Measurement extends SystemMemory {
   at: number;
   metric: MemoryMetric;
   rows: ProcRow[];
+  /** False where the machine gives no list, so `rows` is empty for good. */
+  isListed: boolean;
   metrics: Electron.ProcessMetric[];
   bytesByPid: Map<number, number>;
   /** Live task sessions, by their supervisor pid. */
@@ -377,8 +377,8 @@ export interface HealthWatcher {
 /**
  * Watches how much memory Dash holds: its Electron processes, everything under
  * main (terminals, services) and what each task's session holds under the supervisor,
- * from one `ps`. Physical footprint on macOS, RSS on Linux, Electron's working
- * set on Windows (no `ps`).
+ * from one listing. Physical footprint on macOS, RSS on Linux, private bytes on
+ * Windows; Electron's working set of its own processes where there is no listing.
  *
  * It samples for two readers. The renderer, while one of its two settings is on:
  * the warning (one `systemHealth:alert`, memoryAlertState decides when, plus a
@@ -640,21 +640,27 @@ class SystemHealthServiceImpl {
 
   /** What the task's session has running under it that Dash may end, for `endSurvivors` once it is
    *  stopped, with what `before`, an earlier answer, holds; `before` when it doesn't run. With what
-   *  the task left running on its own, to tell of. Throws when it can't tell. */
+   *  the task left running on its own, to tell of. Throws when it can't tell, but where the machine
+   *  gives no list: there is nothing to tell by then, archive after archive. */
   async sessionProcesses(
     taskId: string,
     before: StartedProcesses | null = null,
   ): Promise<StartedProcesses | null> {
-    if (!processHost().canList) return null;
-    const session = await this.readSession(taskId, async () => {
-      try {
-        return await this.listSessions();
-      } catch (err) {
-        // Of a task that was asleep there is nothing to tell.
-        if (supervisorService.mayRun(jobOf(databaseService.getTask(taskId)))) throw err;
-        return [];
-      }
-    });
+    let session: Awaited<ReturnType<typeof this.readSession>>;
+    try {
+      session = await this.readSession(taskId, async () => {
+        try {
+          return await this.listSessions();
+        } catch (err) {
+          // Of a task that was asleep there is nothing to tell.
+          if (supervisorService.mayRun(jobOf(databaseService.getTask(taskId)))) throw err;
+          return [];
+        }
+      });
+    } catch (err) {
+      if (err instanceof NoProcessList) return before;
+      throw err;
+    }
     if (!session) return before ?? this.leftAlone(taskId);
     const { pid, rows, ownershipOf, owned } = session;
     const ownership = ownershipOf(rows);
@@ -672,7 +678,7 @@ class SystemHealthServiceImpl {
   /** The same for a task whose session doesn't run; null for nothing, or where it can't be read,
    *  as nothing there is to end. */
   private async leftAlone(taskId: string): Promise<StartedProcesses | null> {
-    const rows = await sampleProcesses();
+    const rows = (await sampleProcesses()) ?? [];
     const ownership = ownershipWith(listedSessions(supervisorService.getSessions()))(rows);
     const detached = await this.detachedOf(taskId, rows, ownership);
     return detached.length > 0
@@ -923,7 +929,7 @@ class SystemHealthServiceImpl {
     if (!m.sessionsListed) {
       throw new IpcError("Dash hasn't read its sessions yet; try again", 'UNAVAILABLE');
     }
-    if (m.rows.length === 0 && processHost().canList) {
+    if (m.rows.length === 0 && m.isListed) {
       throw new IpcError('Dash could not list the processes; try again', 'UNAVAILABLE');
     }
     this.lastReport = buildSystemReport({
@@ -1025,11 +1031,12 @@ class SystemHealthServiceImpl {
     askPorts = false,
   }: { tagsFrom?: 'now' | 'lately' | 'nowhere'; askPorts?: boolean } = {}): Promise<Measurement> {
     const metrics = app.getAppMetrics();
-    const [rows, { pressure, machine }] = await Promise.all([
+    const [listing, { pressure, machine }] = await Promise.all([
       sampleProcesses(),
       readSystemMemory(),
     ]);
 
+    const rows = listing ?? [];
     const sessionsListed = supervisorService.hasListed();
     const unlistedHomes = supervisorService.unlistedHomes();
     const listed = supervisorService.getSessions();
@@ -1069,6 +1076,7 @@ class SystemHealthServiceImpl {
       at: Date.now(),
       metric,
       rows,
+      isListed: listing !== null,
       metrics,
       bytesByPid,
       pressure,
@@ -1095,7 +1103,7 @@ class SystemHealthServiceImpl {
       const { metric, rows, totalBytes, tasks, pressure, machine } = m;
       console.log(
         `[SystemHealth] sampling every ${SAMPLE_MS / 1000}s: ${metric}, ` +
-          `${rows.length ? 'ps tree' : 'no ps'}, pressure ${
+          `${rows.length ? 'process tree' : 'no process list'}, pressure ${
             process.platform === 'darwin' ? 'sysctl kern.memorystatus_vm_pressure_level' : 'none'
           }; now ${(totalBytes / BYTES_PER_GB).toFixed(2)} GB over ${tasks.length} sessions, pressure ${pressure ?? 'n/a'}, ${
             machine

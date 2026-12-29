@@ -9,15 +9,16 @@
 export type MemoryPressure = 'normal' | 'warn' | 'critical';
 
 /** What a byte count means: macOS physical footprint (Activity Monitor's Memory,
- *  compressed pages included), Linux RSS, Windows' working set. */
-export type MemoryMetric = 'footprint' | 'rss' | 'working_set';
+ *  compressed pages included), Linux RSS, Windows' private bytes, or the working
+ *  set of Dash's own processes where it can't list the others. */
+export type MemoryMetric = 'footprint' | 'rss' | 'private' | 'working_set';
 
 /**
  * The default threshold for the memory measure each platform uses. macOS
  * measures physical footprint (Activity Monitor's Memory), which runs ~0.65
  * of the RSS the 8 GB default was tuned on, so 6 keeps the warning near where
- * it fired. Linux (RSS) and Windows (working set)
- * still measure what 8 was tuned on.
+ * it fired. Linux (RSS) still measures what 8 was tuned on, and Windows
+ * (private bytes, which count what a process has asked for and not used) keeps it.
  */
 export function memoryWarningDefaultGb(isMac: boolean): number {
   return isMac ? 6 : 8;

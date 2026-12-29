@@ -2,8 +2,8 @@
  * One dev memory-log sample, built from what a health sample already
  * read: the `ps` tree with commands, Electron's own processes, the task
  * sessions and the machine. Pure, so the record's shape is tested without a
- * process table. Every figure is whole MB; what a platform can't know (no
- * `ps` on Windows: no children, no sessions) is left out, not zeroed.
+ * process table. Every figure is whole MB; what can't be known (without a
+ * process list: no children, no sessions) is left out, not zeroed.
  */
 import type { MachineMemory, MemoryMetric, MemoryPressure } from '@shared/systemHealth';
 import type { ProcRow } from './host';
@@ -50,7 +50,7 @@ export interface MemoryRecordInput {
   version: string;
   metric: MemoryMetric;
   mainPid: number;
-  /** The `ps` listing; empty where there is no `ps`. */
+  /** The `ps` listing; empty where there is none. */
   rows: readonly ProcRow[];
   electron: readonly { pid: number; type: string }[];
   sessions: readonly { taskId: string; pid: number; startedAt?: number }[];
