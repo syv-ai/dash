@@ -528,8 +528,9 @@ async function run() {
         !document.querySelector('[data-testid=sidebar]'),
     );
     check(gallery, 'the gallery loads');
-    // The gallery boots platform too, which answers the dev memory log's report request in a dev build.
-    await checkBus('in the gallery', { 'devMemory:requestReport': 1 });
+    // The gallery boots platform too, which answers the dev memory log's report request in a dev
+    // build, and the settings, which hear what main keeps of them.
+    await checkBus('in the gallery', { 'devMemory:requestReport': 1, 'settings:values': 1 });
     await galleryFoldChecks(ctx);
     if (gallery) {
       await gallerySelectChecks(ctx);
