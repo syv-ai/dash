@@ -246,9 +246,10 @@ class HookServerImpl {
   /**
    * What each endpoint does with its post. Keyed by the endpoints the task's
    * hooks are written to post to, so the compiler fails on one listed and
-   * unhandled, or handled and never posted.
+   * unhandled, or handled and never posted. What one returns is the hook's
+   * output, which only a hook written with `answers` (taskHooks) prints.
    */
-  private readonly routes: Record<DashHookEndpoint, (call: HookCall) => void> = {
+  private readonly routes: Record<DashHookEndpoint, (call: HookCall) => object | void> = {
     stop: ({ ptyId, payload }) => {
       // Background subagents still running keep the task working;
       // "finished" waits for the last of them.
@@ -271,6 +272,11 @@ class HookServerImpl {
         turn: hookTurnId(payload),
         reported: reportedAgentIds(payload),
       });
+      // `--name` names a session only as it is dispatched: this brings a later
+      // rename of the task to it, and through it to Remote Control.
+      const name = this.findTask(ptyId)?.name;
+      if (!name || name === payload.session_title) return;
+      return { hookSpecificOutput: { hookEventName: 'UserPromptSubmit', sessionTitle: name } };
     },
     notification: ({ ptyId, payload }) => {
       const notificationType =
@@ -520,7 +526,7 @@ class HookServerImpl {
   ): void {
     const chunks: Buffer[] = [];
     let size = 0;
-    // Refused without reading the rest: the hook's curl reads no answer, so
+    // Refused without reading the rest: no hook uses a refusal's text, so
     // draining would only keep a stranger's post open.
     const refuseTooLarge = () => {
       res.writeHead(413, { Connection: 'close' });
@@ -631,11 +637,16 @@ class HookServerImpl {
     }
     const endpoint = name as DashHookEndpoint;
     this.readHookBody(req, res, ptyId, maxBodyBytes(endpoint), (payload) => {
-      this.routes[endpoint]({ ptyId, payload, headers: req.headers, query: url.searchParams });
-      // An empty body (not 'ok'): text would be injected into Claude's
-      // conversation context.
+      const output = this.routes[endpoint]({
+        ptyId,
+        payload,
+        headers: req.headers,
+        query: url.searchParams,
+      });
+      // Empty without an output (not 'ok'): text would be injected into
+      // Claude's conversation context.
       res.writeHead(200);
-      res.end();
+      res.end(output && JSON.stringify(output));
     });
   }
 

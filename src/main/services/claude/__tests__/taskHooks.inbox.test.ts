@@ -26,7 +26,7 @@ const taskHooks = (): Record<string, Entry[]> =>
   buildTaskHooks('task-1').hooks as Record<string, Entry[]>;
 
 /** Run a hook's command under sh against a local server; what it got and printed. */
-async function run(command: string, env: Record<string, string>) {
+async function run(command: string, env: Record<string, string>, status = 200) {
   const http = await import('http');
   const { execFile } = await import('child_process');
   const got: Array<{ url: string; headers: Record<string, unknown>; body: string }> = [];
@@ -35,6 +35,7 @@ async function run(command: string, env: Record<string, string>) {
     req.on('data', (c) => (body += c));
     req.on('end', () => {
       got.push({ url: req.url!, headers: req.headers, body });
+      res.writeHead(status);
       res.end('ok');
     });
   });
@@ -124,19 +125,23 @@ describe.each(forms)('the hook commands as written on %s', (platform) => {
   // Git Bash turns a variable that looks like a POSIX path into a Windows one.
   const socket = process.platform === 'win32' ? '\\\\.\\pipe\\a b' : '/tmp/a b.sock';
 
-  it('send both headers under sh, printing nothing (SessionStart stdout is context)', async () => {
+  it('send both headers under sh, only the prompt hook printing the answer (stdout is context)', async () => {
     for (const { url, command } of inboxHooks()) {
       const { got, out } = await run(command, {
         CLAUDE_CODE_MESSAGING_SOCKET: socket,
         CLAUDE_CODE_MESSAGING_TOKEN: 'tok',
       });
-      expect(out).toBe('');
+      expect(out).toBe(url.startsWith('/hook/busy') ? 'ok' : '');
       expect(got).toHaveLength(1);
       expect(got[0]!.url).toBe(url);
       expect(got[0]!.body).toBe('{"transcript_path":"/x.jsonl"}');
       expect(got[0]!.headers['x-dash-messaging-socket']).toBe(socket);
       expect(got[0]!.headers['x-dash-messaging-token']).toBe('tok');
     }
+  });
+
+  it('print nothing of a refusal', async () => {
+    for (const { command } of inboxHooks()) expect((await run(command, {}, 413)).out).toBe('');
   });
 
   it("never put the token in curl's argv, which any process can read", async () => {
@@ -172,8 +177,7 @@ describe.each(forms)('the hook commands as written on %s', (platform) => {
     ['empty', { CLAUDE_CODE_MESSAGING_SOCKET: '', CLAUDE_CODE_MESSAGING_TOKEN: '' }],
   ])('still post, with no inbox headers, when both variables are %s', async (_, env) => {
     for (const { command } of inboxHooks()) {
-      const { got, out } = await run(command, env);
-      expect(out).toBe('');
+      const { got } = await run(command, env);
       expect(got).toHaveLength(1);
       expect(got[0]!.headers).not.toHaveProperty('x-dash-messaging-socket');
       expect(got[0]!.headers).not.toHaveProperty('x-dash-messaging-token');
