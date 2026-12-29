@@ -4,6 +4,7 @@ import { bus, clock, ipc, spendClicks, type StoreModule, type Teardown } from '@
 import { chordsOf } from './bindings';
 import { commands } from './commands';
 import { CURSOR_SKIP, focus } from './focus';
+import { focusedFrame, guardKeyboard } from './frameFocus';
 import { resolveKey } from './resolve';
 
 /**
@@ -79,24 +80,26 @@ function borrowFrom(frame: HTMLElement): HTMLElement {
 
 /** A frame's key, pressed again beside the frame, so that whatever listens for keys here hears it as any other. */
 function press(key: FrameKey): void {
-  const at = document.activeElement ?? document.body;
-  const target = at.tagName === 'IFRAME' ? borrowFrom(at as HTMLElement) : at;
+  const frame = focusedFrame();
+  const target = frame ? borrowFrom(frame) : (document.activeElement ?? document.body);
   target.dispatchEvent(new KeyboardEvent('keydown', { ...key, bubbles: true, cancelable: true }));
 }
 
-/** Keeps Dash's shortcuts working while the keyboard is in a frame, whose keys never come here (main's `frameKeys`). */
+/**
+ * Keeps Dash's shortcuts working while the keyboard is in a frame, whose keys never come here
+ * (main's `frameKeys`), and the keyboard out of a frame the person has left.
+ */
 export const frameKeysModule: StoreModule = {
   name: 'frameKeys',
   after: ['keyboard'],
   init({ add }) {
     // All that tells of a press in a frame: the window loses the keyboard to it.
     const onBlur = () => {
-      if (document.activeElement?.tagName === 'IFRAME') {
-        ipc().send('app:setFrameChords', frameChords());
-      }
+      if (focusedFrame()) ipc().send('app:setFrameChords', frameChords());
     };
     window.addEventListener('blur', onBlur);
     add(() => window.removeEventListener('blur', onBlur));
+    add(guardKeyboard());
     add(bus.on('app:frameKey', press));
     add(() => endLoan?.());
   },

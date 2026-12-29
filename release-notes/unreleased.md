@@ -16,3 +16,4 @@ Lengths count the text as shown, without inline code's backticks. `releaseNotes.
 - **App:** Dash's window closes sooner when you quit while your Mac is busy, most of all with many past sessions.
 - **Windows:** a task's context comes back whole after a clear or compact, non-English characters too. Nothing to do.
 - **Conversations:** a Claude you start inside a session, with `script` or tmux, no longer shows as the task's reply.
+- **Conversations:** a live page you have clicked away from can no longer take the keyboard back by itself.

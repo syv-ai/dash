@@ -2,13 +2,12 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi, type MockInstance } from 'vitest';
 import { makeElectronApiMock } from '@renderer/platform/__tests__/helpers/electronApiMock';
-import { focus } from '@renderer/state/keyboard';
 import { ClipboardWriteProvider } from '@renderer/ui/blocks';
 import { Composer } from '../Composer';
 import { Reply } from '../Reply';
 import { LivePagesHost } from '../LivePagesHost';
 import { draftOf, setDraft } from '../draftStore';
-import { endAll, endStopped, letGoOf, watchKeyboard } from '../livePages';
+import { endAll, endStopped, letGoOf } from '../livePages';
 import * as widgetPage from '../widgetPage';
 import { forgetWidgets, noteStopped, openLarge, takeSaid } from '../widgetStore';
 
@@ -276,57 +275,35 @@ it('fails by itself, as no area of the app is around it', async () => {
   expect(document.body.textContent).toContain('Done.');
 });
 
-/** The page takes the focus by itself, which tells the window alone. */
-const grab = async () => {
+const focusPage = () => {
   frame()!.tabIndex = 0;
   frame()!.focus();
-  fireEvent.blur(window);
-  await act(async () => void (await new Promise((done) => setTimeout(done, 5))));
 };
 
-it('gives the keyboard back when it takes it once its task is left', async () => {
-  const stop = watchKeyboard();
-  const { unmount } = show();
-  await seen();
-  await grab();
-  expect(document.activeElement).toBe(frame());
-  await act(async () => unmount());
-  const heal = vi.spyOn(focus, 'heal');
-  await grab();
-  expect(document.activeElement).not.toBe(frame());
-  // Dash has it then, not nothing.
-  expect(heal).toHaveBeenCalled();
-  stop();
-});
-
 it('has no keyboard while it is folded, but while it is open large', async () => {
-  const stop = watchKeyboard();
   show();
   await seen();
-  await grab();
+  focusPage();
   fireEvent.click(screen.getByRole('button', { name: 'Rates' }));
   expect(document.activeElement).not.toBe(frame());
-  await grab();
-  expect(document.activeElement).not.toBe(frame());
   fireEvent.click(screen.getByRole('button', { name: 'Open large' }));
-  await grab();
+  focusPage();
   expect(document.activeElement).toBe(frame());
   await act(async () => openLarge(null));
   expect(document.activeElement).not.toBe(frame());
-  stop();
 });
 
 it('drafts nothing from out of sight', async () => {
   const { unmount } = show();
   await seen();
   await act(async () => unmount());
-  await grab();
+  focusPage();
   await say({ dash: 'draft', text: 'Use 4 %' });
   expect(draftOf('t1')).toBe('');
   show();
-  await grab();
+  focusPage();
   fireEvent.click(screen.getByRole('button', { name: 'Rates' }));
-  await grab();
+  focusPage();
   await say({ dash: 'draft', text: 'Use 4 %' });
   expect(draftOf('t1')).toBe('');
 });

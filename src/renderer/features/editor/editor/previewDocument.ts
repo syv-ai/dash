@@ -80,7 +80,7 @@ const RUNNING_HEAD = `<base target="_blank"><script>addEventListener('click', (e
   };
   // The window's own: a field's doesn't bubble.
   addEventListener('focus', takeAgain);
-  // Refused until the person does something in the page, once a shortcut of Dash's has used up
+  // Refused until the person does something in the page, once Dash has used up
   // their click (\`spendClicks\`): the first key does, and is typed in the field.
   addEventListener('keydown', takeAgain, true);
 })();</script>`;

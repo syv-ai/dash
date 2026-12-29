@@ -6,8 +6,7 @@
  * between a widget's place and one out of sight, and `LivePagesHost` draws into them.
  */
 import { create } from 'zustand';
-import { clock, spendClicks, type Teardown } from '@renderer/platform';
-import { focus } from '@renderer/state/keyboard';
+import { spendClicks } from '@renderer/platform';
 import { foldWidget, forgetFields, isFoldedAway, noteAfresh, taskOf } from './widgetStore';
 
 export interface LivePage {
@@ -83,25 +82,6 @@ function takeKeyboardFrom({ box }: LivePage): void {
 export function foldPage(name: string, isFolded: boolean): void {
   foldWidget(name, isFolded);
   if (isFolded) pagesWhere((other) => other === name).forEach(takeKeyboardFrom);
-}
-
-/**
- * Takes the keyboard back from a page out of sight. One that asked for it just before its click
- * was used up gets it after, which only the window's blur tells.
- */
-export function watchKeyboard(): Teardown {
-  const onBlur = () =>
-    // Later: what has the focus is not set yet.
-    clock.after(0, () => {
-      const page = useLivePages
-        .getState()
-        .pages.find(({ box }) => box.contains(document.activeElement));
-      if (!page || !isOutOfSight(page)) return;
-      takeKeyboardFrom(page);
-      focus.heal();
-    });
-  window.addEventListener('blur', onBlur);
-  return () => window.removeEventListener('blur', onBlur);
 }
 
 function park(page: LivePage): void {
