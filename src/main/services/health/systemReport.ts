@@ -11,8 +11,8 @@ import {
   type TaskMemory,
   type TaskProcess,
 } from '@shared/systemHealth';
-import type { PortsByPid } from './listeningPorts';
-import { taskProcesses, type ProcRow } from './processTree';
+import type { PortsByPid, ProcRow } from './host';
+import { taskProcesses } from './processTree';
 import type { Detached, ProcessOwnership } from './taskOwnership';
 
 /** What runs on its own of one task, whether or not its session runs. */

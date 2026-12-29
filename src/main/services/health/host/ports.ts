@@ -1,15 +1,14 @@
 /** The TCP ports processes listen on. On demand: a read costs the system more than a `ps`. */
 import { execFile } from 'child_process';
 import { promisify } from 'util';
-import { caught } from '@shared/caught';
+import type { PortsByPid } from './types';
 
 const execFileAsync = promisify(execFile);
 
 const READ_TIMEOUT_MS = 5_000;
 
-export type PortsByPid = ReadonlyMap<number, readonly number[]>;
-
-function collect(found: Iterable<readonly [pid: number, address: string]>): PortsByPid {
+/** The ports of `found`, each process's once. */
+export function collectPorts(found: Iterable<readonly [pid: number, address: string]>): PortsByPid {
   const ports = new Map<number, number[]>();
   for (const [pid, address] of found) {
     const port = Number(address.slice(address.lastIndexOf(':') + 1));
@@ -31,12 +30,12 @@ export function parseLsof(stdout: string): PortsByPid {
     if (line.startsWith('p')) pid = Number(line.slice(1));
     else if (line.startsWith('n')) found.push([pid, line.slice(1)]);
   }
-  return collect(found);
+  return collectPorts(found);
 }
 
 /** Parse `ss -ltnpH`, whose last column names every process that holds the socket. */
 export function parseSs(stdout: string): PortsByPid {
-  return collect(
+  return collectPorts(
     stdout.split('\n').flatMap((line) => {
       const address = line.trim().split(/\s+/)[3];
       if (!address) return [];
@@ -46,30 +45,26 @@ export function parseSs(stdout: string): PortsByPid {
 }
 
 async function run(file: string, args: string[]): Promise<string> {
+  const { stdout } = await execFileAsync(file, args, {
+    timeout: READ_TIMEOUT_MS,
+    maxBuffer: 4 * 1024 * 1024,
+  });
+  return String(stdout);
+}
+
+/** What each of `pids` listens on, by macOS's `lsof`. */
+export async function portsByLsof(pids: ReadonlySet<number>): Promise<PortsByPid> {
   try {
-    const { stdout } = await execFileAsync(file, args, {
-      timeout: READ_TIMEOUT_MS,
-      maxBuffer: 4 * 1024 * 1024,
-    });
-    return String(stdout);
+    const asked = ['-a', '-p', [...pids].join(',')];
+    return parseLsof(await run('lsof', ['-nP', '-iTCP', '-sTCP:LISTEN', '-Fpn', ...asked]));
   } catch (err) {
     const { code, stdout } = err as { code?: unknown; stdout?: string };
     // lsof exits 1 when one of the pids has ended, and still prints the others, or when none
-    // listens. For ss that is a failure.
-    if (file === 'lsof' && code === 1) return stdout ?? '';
+    // listens.
+    if (code === 1) return parseLsof(stdout ?? '');
     throw err;
   }
 }
 
-/** What each of `pids` listens on; nothing where it can't be read. */
-export async function readListeningPorts(pids: ReadonlySet<number>): Promise<PortsByPid> {
-  if (pids.size === 0) return new Map();
-  try {
-    if (process.platform === 'linux') return parseSs(await run('ss', ['-ltnpH']));
-    const asked = ['-a', '-p', [...pids].join(',')];
-    return parseLsof(await run('lsof', ['-nP', '-iTCP', '-sTCP:LISTEN', '-Fpn', ...asked]));
-  } catch (err) {
-    caught('systemHealth.ports', err, 'the listening ports were not read');
-    return new Map();
-  }
-}
+/** What every process listens on, by Linux's `ss`. */
+export const portsBySs = async (): Promise<PortsByPid> => parseSs(await run('ss', ['-ltnpH']));

@@ -3,14 +3,8 @@
 import { caught } from '@shared/caught';
 import { listProcessesToSignal } from './processListing';
 import { programOf } from './program';
-import {
-  childrenFirst,
-  inSameSession,
-  orphanedSince,
-  stillRunning,
-  topmost,
-  type ProcRow,
-} from './processTree';
+import type { ProcRow } from './host';
+import { childrenFirst, inSameSession, orphanedSince, stillRunning, topmost } from './processTree';
 import { isClaudesOwn, type ProcessOwnership } from './taskOwnership';
 import { childIndex, descend } from './treeWalk';
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { buildMemoryRecord, classifyCommand, type MemoryRecordInput } from '../memoryRecord';
-import type { ProcRow } from '../processTree';
+import type { ProcRow } from '../host';
 import { processOwnership } from '../taskOwnership';
 import { background, RESTART_SESSIONS, restartTree } from './helpers/restartTree';
 
