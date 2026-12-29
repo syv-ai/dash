@@ -16,6 +16,7 @@ export function parseWin32Rows(lines: readonly string[]): ProcRow[] {
         pid: Number(m[1]),
         ppid: Number(m[2]),
         startedAt: Number(m[3]) / TICKS_PER_MS - EPOCH_MS,
+        isStartExact: true,
         privateBytes: Number(m[4]),
         rssKb: Number(m[5]) / 1024,
         // Windows has no kernel session to leave: a process is in its starter's.
@@ -26,6 +27,10 @@ export function parseWin32Rows(lines: readonly string[]): ProcRow[] {
   });
   return withLivingParents(rows).map((r) => ({ ...r, startedAt: Math.round(r.startedAt) }));
 }
+
+/** The pids the helper says have no window: `<pid>\t0`. */
+export const parseWindowless = (lines: readonly string[]): Set<number> =>
+  new Set(lines.flatMap((line) => /^\uFEFF?(\d+)\t0$/.exec(line)?.[1] ?? []).map(Number));
 
 /** A Windows process names its parent's pid for good, and once that one has ended the pid can be
  *  any process's: only one that started before it is its parent. */

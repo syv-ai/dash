@@ -7,10 +7,10 @@ import { isConsoleHost, programOf, windowsProgram } from './program';
 import type { Detached, TaskOwned } from './taskOwnership';
 import { childIndex, descend } from './treeWalk';
 
-/** Whether two readings of a start time are of one process: Linux works it out from the boot
- *  time, which can shift by a second. */
-export function isSameStart(a: number, b: number): boolean {
-  return Math.abs(a - b) <= 1_000;
+/** Whether `row` is the process that had its pid and started at `startedAt`: Linux works a start
+ *  out from the boot time, which can shift by a second. */
+export function isSameStart(row: ProcRow, startedAt: number): boolean {
+  return Math.abs(row.startedAt - startedAt) <= (row.isStartExact ? 0 : 1_000);
 }
 
 /** Which of `before` still run, as `rows` lists them now. */
@@ -18,7 +18,7 @@ export function stillRunning(before: readonly ProcRow[], rows: readonly ProcRow[
   const now = new Map(rows.map((r) => [r.pid, r]));
   return before.flatMap(({ pid, startedAt }) => {
     const row = now.get(pid);
-    return row && isSameStart(row.startedAt, startedAt) ? [row] : [];
+    return row && isSameStart(row, startedAt) ? [row] : [];
   });
 }
 

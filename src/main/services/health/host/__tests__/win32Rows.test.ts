@@ -23,6 +23,7 @@ describe('parseWin32Rows', () => {
         pid: 1532,
         ppid: 0,
         startedAt: Date.parse('2026-12-29T04:45:20.477Z'),
+        isStartExact: true,
         privateBytes: 19922944,
         rssKb: 31336,
         leadsSession: false,

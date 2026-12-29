@@ -317,3 +317,11 @@ describe('orphanedSince on Windows', () => {
     expect(orphanedSince([...ended, known], ended, [now])).toEqual([]);
   });
 });
+
+it('takes a pid given again within the second for the same process only where starts are told inexactly', () => {
+  const git = { pid: 7, ppid: 1, rssKb: 0, startedAt: 5_000, leadsSession: false, command: 'git' };
+  const notepad = { ...git, startedAt: 5_900, command: 'notepad' };
+  expect(stillRunning([git], [notepad])).toEqual([notepad]);
+  expect(stillRunning([git], [{ ...notepad, isStartExact: true }])).toEqual([]);
+  expect(stillRunning([git], [{ ...git, isStartExact: true }])).toHaveLength(1);
+});

@@ -4,6 +4,7 @@ import { linux } from './linux';
 import type { ProcessHost } from './types';
 import { win32 } from './win32';
 
+export { SlowProcessList } from './types';
 export type { PortsByPid, ProcessHost, ProcessMemory, ProcRow } from './types';
 
 const HOSTS: Partial<Record<NodeJS.Platform, ProcessHost>> = { darwin, win32 };

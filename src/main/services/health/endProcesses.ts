@@ -1,9 +1,10 @@
 /** Ending the processes a task's session started: the one place Dash signals a process
  *  it didn't start itself, so every doubt here means it signals nothing. */
 import { caught } from '@shared/caught';
+import { IpcError } from '@main/utils/errors';
+import { processHost, type ProcRow } from './host';
 import { listProcessesToSignal } from './processListing';
 import { programOf } from './program';
-import type { ProcRow } from './host';
 import { childrenFirst, inSameSession, orphanedSince, stillRunning, topmost } from './processTree';
 import { isClaudesOwn, type ProcessOwnership } from './taskOwnership';
 import { childIndex, descend } from './treeWalk';
@@ -57,6 +58,31 @@ function topApps(rows: readonly ProcRow[], pids: ReadonlySet<number>): number[] 
   return apps.filter((pid) => !under.has(pid));
 }
 
+/** `targets` of `rows` without what has a window of its own and all that is under it, which go in
+ *  `windowed`. Throws when it can't tell. */
+async function withoutWindows(
+  rows: readonly ProcRow[],
+  targets: ReadonlySet<number>,
+  windowed: Map<number, ProcRow>,
+): Promise<Set<number>> {
+  let owners: ReadonlySet<number>;
+  try {
+    owners = await processHost().windowsOf(rows, targets);
+  } catch (err) {
+    caught('systemHealth.windows', err, 'nothing was ended');
+    throw new IpcError(
+      'Dash could not tell whether it has a window open; try again',
+      'UNAVAILABLE',
+      {
+        cause: err,
+      },
+    );
+  }
+  const kept = descend(childIndex(rows), owners);
+  for (const r of rows) if (kept.has(r.pid)) windowed.set(r.pid, r);
+  return new Set([...targets].filter((pid) => !kept.has(pid)));
+}
+
 /** What to end, and what tells whose a process is, in any listing. */
 export interface Ending {
   /** The listing the rest was read from, just made. */
@@ -81,7 +107,10 @@ export interface Ending {
  *  waiting for the person to save their work, in a window that is a process under it.
  *  Returns what runs even so, of those the apps apart (`open`), what was signalled, what the
  *  second listing shows running apart from it, and the last listing. */
-async function endTargets({ rows, targets, sessionPid, ownershipOf }: Ending): Promise<{
+async function endTargets(
+  { rows, targets, sessionPid, ownershipOf }: Ending,
+  windowed: Map<number, ProcRow>,
+): Promise<{
   stuck: ProcRow[];
   open: ProcRow[];
   signalled: ProcRow[];
@@ -102,9 +131,13 @@ async function endTargets({ rows, targets, sessionPid, ownershipOf }: Ending): P
     return { stuck: [], open: [], signalled: all, apart: [], now: grace.rows };
   }
   const ownership = ownershipOf(grace.rows);
-  const stubborn = ownership.endable(
-    inSameSession(all, grace.left).map((r) => r.pid),
-    sessionPid,
+  const stubborn = await withoutWindows(
+    grace.rows,
+    ownership.endable(
+      inSameSession(all, grace.left).map((r) => r.pid),
+      sessionPid,
+    ),
+    windowed,
   );
   // An app's own by both listings: once it has quit, what it had started stands alone.
   const childrenNow = childIndex(grace.rows);
@@ -146,13 +179,18 @@ async function endTargets({ rows, targets, sessionPid, ownershipOf }: Ending): P
 
 /** Ends `targets`, each process before its parent. Returns those that run even then, with what
  *  the task's processes started since and left to pid 1, where Dash can't reach it; the topmost of
- *  the apps that were asked to quit and haven't (`open`); and, of what the task started and Dash
- *  doesn't end, the topmost of each branch that goes on. Throws when it can't list them. */
+ *  the apps that were asked to quit and haven't (`open`), and of those with a window nothing can
+ *  ask (`windowed`); and, of what the task started and Dash doesn't end, the topmost of each branch
+ *  that goes on. Throws when it can't list them. */
 export async function endProcesses(
   ending: Ending,
-): Promise<{ failed: ProcRow[]; open: ProcRow[]; apart: ProcRow[] }> {
-  const { rows, targets, ownershipOf, earlier } = ending;
-  const { stuck, open, signalled, apart, now } = await endTargets(ending);
+): Promise<{ failed: ProcRow[]; open: ProcRow[]; windowed: ProcRow[]; apart: ProcRow[] }> {
+  const { rows, ownershipOf, earlier } = ending;
+  const kept = new Map<number, ProcRow>();
+  const targets = await withoutWindows(rows, ending.targets, kept);
+  const { stuck, open, signalled, apart, now } = await endTargets({ ...ending, targets }, kept);
+  const windowedIn = (listing: readonly ProcRow[]) =>
+    topmost(stillRunning([...kept.values()], listing));
   /** Without what is, or runs, one of Claude Code's sessions, by `listing`. */
   const tellable = (listing: readonly ProcRow[], some: readonly ProcRow[]): ProcRow[] => {
     const told = ownershipOf(listing).leftApart(
@@ -171,14 +209,23 @@ export async function endProcesses(
     earlier?.running.map((r) => r.pid),
   );
   const candidates = new Map(
-    [...rows.filter((r) => before.has(r.pid)), ...apart, ...orphans(now)].map((r) => [r.pid, r]),
+    [...rows.filter((r) => before.has(r.pid)), ...apart, ...orphans(now)]
+      .filter((r) => !kept.has(r.pid))
+      .map((r) => [r.pid, r]),
   );
-  if (candidates.size === 0) return { failed: stuck, open: topmost(open), apart: [] };
+  if (candidates.size === 0) {
+    return { failed: stuck, open: topmost(open), windowed: windowedIn(now), apart: [] };
+  }
   // Many end by themselves, as a clean-up does.
   const outlived = await outlasting([...candidates.values()], APART_GRACE_MS);
   const failed = [...stuck, ...orphans(outlived.rows)];
   const said = new Set(failed.map((r) => r.pid));
   // Asked again: a session may have started under one since.
   const left = tellable(outlived.rows, outlived.left).filter((r) => !said.has(r.pid));
-  return { failed, open: topmost(stillRunning(open, outlived.rows)), apart: topmost(left) };
+  return {
+    failed,
+    open: topmost(stillRunning(open, outlived.rows)),
+    windowed: windowedIn(outlived.rows),
+    apart: topmost(left),
+  };
 }

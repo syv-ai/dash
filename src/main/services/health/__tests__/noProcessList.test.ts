@@ -2,7 +2,10 @@ import { beforeEach, expect, it, vi } from 'vitest';
 import type { SystemReport } from '@shared/systemHealth';
 
 const list = vi.hoisted(() => vi.fn());
-vi.mock('../host', () => ({ processHost: () => ({ list }) }));
+vi.mock('../host', async () => ({
+  ...(await vi.importActual<object>('../host/types')),
+  processHost: () => ({ list }),
+}));
 vi.mock('electron', () => ({
   app: {
     getPath: () => '/data/Dash',
@@ -32,6 +35,7 @@ vi.mock('@main/services/session', () => ({
   },
 }));
 
+import { SlowProcessList } from '../host/types';
 import { systemHealthService } from '../SystemHealthService';
 
 // A Windows that refuses Dash its PowerShell.
@@ -55,4 +59,11 @@ it('ends nothing, and says why', async () => {
   await expect(
     systemHealthService.stopProcess({ taskId: 't1', pid: 9, startedAt: 0, detached: false }),
   ).rejects.toThrow('Dash could not list the processes');
+  expect(list).toHaveBeenCalledOnce();
+});
+
+it('tells an archive that a list too slow to come was not read, after one try', async () => {
+  list.mockRejectedValue(new SlowProcessList('slow'));
+  await expect(systemHealthService.sessionProcesses('t1')).rejects.toThrow('Dash could not list');
+  expect(list).toHaveBeenCalledOnce();
 });

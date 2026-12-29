@@ -78,6 +78,14 @@ describe('whyLeft', () => {
       'Dash could not end pid 1. Pid 2 was asked to quit and is still running.',
     );
   });
+  it('says who has a window open that Dash leaves', () => {
+    expect(whyLeft({ unended: [], windowed: [a!], apart: [] })).toBe(
+      'It has a window open, which only you can close.',
+    );
+    expect(whyLeft({ unended: [a!], windowed: [b!], apart: [] })).toBe(
+      'Dash could not end pid 1. Pid 2 has a window open, which only you can close.',
+    );
+  });
   it('sends the person to where what runs on its own can be stopped', () => {
     expect(whyLeft({ unended: [], apart: [], alone: [a!] })).toBe(
       'It runs on its own: stop it in System health.',

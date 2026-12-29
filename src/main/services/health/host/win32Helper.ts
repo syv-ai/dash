@@ -1,6 +1,6 @@
 /**
- * The Windows process list: a PowerShell that answers one listing for each line it is asked. Windows
- * has no program that prints parents, start times and command lines. It stays for the asks that come
+ * The Windows process list: a PowerShell that answers each line it is asked. Windows has no program
+ * that prints parents, start times and command lines. It stays for the asks that come
  * close together (an open popover, an ending under way), as starting one costs ten listings, and goes
  * once nobody asks, as it holds over 100 MB. It ends when its input does, so it can't outlive Dash.
  */
@@ -8,19 +8,30 @@ import { spawn } from 'child_process';
 import path from 'path';
 import type { Writable } from 'stream';
 import { ExpectedError } from '@shared/caught';
+import { SlowProcessList } from './types';
 
 /** Cmdlets and methods of core types only: a managed machine's Constrained Language Mode refuses
- *  the rest, as it does the encoding, without which only letters beyond ASCII are lost. */
+ *  the rest, as it does the encoding, without which only letters beyond ASCII are lost.
+ *
+ *  A line is a number, for every process, or a number and pids, for whether each has a window. The
+ *  query has a limit of its own, past Dash's: one that hangs would outlive Dash. */
 export const LIST_SCRIPT = `
 try { [Console]::OutputEncoding = [System.Text.Encoding]::UTF8 } catch { }
 $properties = 'ProcessId','ParentProcessId','CreationDate','PrivatePageCount','WorkingSetSize','CommandLine'
 foreach ($ask in $input) {
-  Get-CimInstance Win32_Process -Property $properties | ForEach-Object {
-    if ($_.CreationDate -and $_.ProcessId -ne $PID) {
-      "$($_.ProcessId)\`t$($_.ParentProcessId)\`t$($_.CreationDate.ToFileTimeUtc())\`t$($_.PrivatePageCount)\`t$($_.WorkingSetSize)\`t$($_.CommandLine -replace '[\\r\\n\\t]', ' ')"
+  $id, $asked = $ask -split ' ', 2
+  if ($asked) {
+    Get-Process -Id ($asked -split ',') -ErrorAction SilentlyContinue | ForEach-Object {
+      "$($_.Id)\`t$([int]($_.MainWindowHandle -ne 0))"
+    }
+  } else {
+    Get-CimInstance Win32_Process -Property $properties -OperationTimeoutSec 12 | ForEach-Object {
+      if ($_.CreationDate -and $_.ProcessId -ne $PID) {
+        "$($_.ProcessId)\`t$($_.ParentProcessId)\`t$($_.CreationDate.ToFileTimeUtc())\`t$($_.PrivatePageCount)\`t$($_.WorkingSetSize)\`t$($_.CommandLine -replace '[\\r\\n\\t]', ' ')"
+      }
     }
   }
-  "END $ask"
+  "END $id"
 }`;
 
 /** By its path, so that nothing of that name on PATH runs in its place. */
@@ -59,18 +70,18 @@ export class ListHelper {
     private readonly limits = { answerMs: 10_000, idleMs: 15_000 },
   ) {}
 
-  /** The lines of a listing made after this call. */
-  ask(): Promise<string[]> {
+  /** The lines of a listing made after this call, or of what has a window among `pids`. */
+  ask(pids?: Iterable<number>): Promise<string[]> {
     clearTimeout(this.idle);
     const helper = (this.running ??= this.start());
     const id = (this.asked += 1);
     return new Promise((resolve, reject) => {
       const timer = setTimeout(() => {
         helper.kill();
-        this.fail(helper, 'The process list took too long');
+        this.fail(helper, new SlowProcessList('PowerShell took too long to list the processes'));
       }, this.limits.answerMs);
       helper.asks.push({ end: `END ${id}`, resolve, reject, timer });
-      helper.stdin.write(`${id}\n`);
+      helper.stdin.write(`${pids ? `${id} ${[...pids].join(',')}` : id}\n`);
     });
   }
 
@@ -103,9 +114,9 @@ export class ListHelper {
     });
     // Its exit says the same.
     child.stdin.on('error', () => {});
-    child.on('error', () => this.fail(helper, 'PowerShell did not start'));
+    child.on('error', () => this.fail(helper, new ExpectedError('PowerShell did not start')));
     child.on('exit', () =>
-      this.fail(helper, 'PowerShell ended before it had listed the processes'),
+      this.fail(helper, new ExpectedError('PowerShell ended before it had answered')),
     );
     return helper;
   }
@@ -119,11 +130,11 @@ export class ListHelper {
     this.idle.unref();
   }
 
-  private fail(helper: Running, why: string): void {
+  private fail(helper: Running, why: ExpectedError): void {
     if (this.running === helper) this.running = null;
     for (const { reject, timer } of helper.asks.splice(0)) {
       clearTimeout(timer);
-      reject(new ExpectedError(why));
+      reject(why);
     }
   }
 }

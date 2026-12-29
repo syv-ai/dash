@@ -321,17 +321,19 @@ const shown = (rows: readonly ProcRow[]): LeftApart[] =>
 function leftBehind(left: {
   failed: readonly ProcRow[];
   open?: readonly ProcRow[];
+  windowed?: readonly ProcRow[];
   apart: readonly ProcRow[];
   alone?: readonly ProcRow[];
   checked: boolean;
 }): LeftBehind {
   const unended = shown(left.failed);
   const open = shown(left.open ?? []);
+  const windowed = shown(left.windowed ?? []);
   const apart = shown(left.apart);
   const alone = shown(left.alone ?? []);
   return {
-    processes: [...unended, ...open, ...apart, ...alone],
-    reason: whyLeft({ unended, open, apart, alone, checked: left.checked }),
+    processes: [...unended, ...open, ...windowed, ...apart, ...alone],
+    reason: whyLeft({ unended, open, windowed, apart, alone, checked: left.checked }),
   };
 }
 
@@ -364,6 +366,7 @@ async function endOne(ending: Omit<Ending, 'earlier'>): Promise<StopProcessOutco
     throw new IpcError(leftText(behind, { commandChars: TOAST_COMMAND_CHARS }), 'UNAVAILABLE');
   }
   if (left.open.length > 0) return { kind: 'still-running', left: behind };
+  if (left.windowed.length > 0) return { kind: 'window-open', left: behind };
   return { kind: 'stopped', apart: shown(left.apart) };
 }
 
@@ -564,7 +567,7 @@ class SystemHealthServiceImpl {
     startedAt,
   }: Omit<StopRequest, 'detached'>): Promise<StopProcessOutcome> {
     const isIn = (rows: readonly ProcRow[]) =>
-      rows.some((r) => r.pid === pid && isSameStart(r.startedAt, startedAt));
+      rows.some((r) => r.pid === pid && isSameStart(r, startedAt));
     const ownershipOf = ownershipWith(listedSessions(await this.listSessions()));
     try {
       const seen = await listProcessesToSignal();
@@ -616,7 +619,7 @@ class SystemHealthServiceImpl {
     if (!session) return { kind: 'no-session' };
     const { rows, ownershipOf, owned } = session;
     try {
-      if (!rows.some((r) => r.pid === pid && isSameStart(r.startedAt, startedAt))) {
+      if (!rows.some((r) => r.pid === pid && isSameStart(r, startedAt))) {
         return { kind: 'already-ended' };
       }
       if (!owned.tops.includes(pid)) {
@@ -703,7 +706,7 @@ class SystemHealthServiceImpl {
     const noted = [...started.processes, ...started.apart];
     if (noted.length + started.detached.length === 0) return null;
     let first: ProcRow[] | null = null;
-    let left: { failed: ProcRow[]; apart: ProcRow[] };
+    let left: { failed: ProcRow[]; windowed?: ProcRow[]; apart: ProcRow[] };
     let checked = true;
     try {
       first = await listProcessesToSignal();
@@ -714,7 +717,8 @@ class SystemHealthServiceImpl {
       left = await this.runningOf(started, first);
     }
     const alone = first ? stillRunning(started.detached, first) : started.detached;
-    if (left.failed.length + left.apart.length + alone.length === 0) return null;
+    const { failed, windowed = [], apart } = left;
+    if (failed.length + windowed.length + apart.length + alone.length === 0) return null;
     return leftBehind({ ...left, alone, checked });
   }
 
@@ -740,7 +744,7 @@ class SystemHealthServiceImpl {
     { sessionPid, processes, rows: seen }: StartedProcesses,
     noted: readonly ProcRow[],
     first: readonly ProcRow[],
-  ): Promise<{ failed: ProcRow[]; apart: ProcRow[] }> {
+  ): Promise<{ failed: ProcRow[]; windowed?: ProcRow[]; apart: ProcRow[] }> {
     // By pid and start time, not by parent: a process whose parent ended moves to pid 1.
     if (
       stillRunning(noted, first).length === 0 &&

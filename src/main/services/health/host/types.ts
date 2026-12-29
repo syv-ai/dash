@@ -1,4 +1,5 @@
 import type { MemoryMetric } from '@shared/systemHealth';
+import { ExpectedError } from '@shared/caught';
 import type { ProcessTags } from '../taskOwnership';
 
 /** One process of a listing. Its pid and start time together are its identity: a pid is
@@ -14,8 +15,11 @@ export interface ProcRow {
   rssKb: number;
   /** What it holds that no other process shares, in bytes: on Windows only. */
   privateBytes?: number;
-  /** When it started (ms): to the second, but on Windows. */
+  /** When it started (ms), to the second. */
   startedAt: number;
+  /** Whether two readings of `startedAt` are always equal: on Windows, which gives a pid again
+   *  within the second. */
+  isStartExact?: true;
   /** Whether it leads a kernel session (`setsid`): only the process itself can become a leader,
    *  and none can stop being one. None does on Windows. */
   leadsSession: boolean;
@@ -36,6 +40,9 @@ export interface ProcessMemory {
   bytesByPid: Map<number, number>;
 }
 
+/** The machine took too long to answer: it may have a list all the same. */
+export class SlowProcessList extends ExpectedError {}
+
 /** What Dash asks an operating system about the processes that run: one per platform. */
 export interface ProcessHost {
   /** Every process that runs; null where the machine gives no list. Rejects when a read failed. */
@@ -47,4 +54,7 @@ export interface ProcessHost {
   tagsOf(pids: ReadonlySet<number>, userData: string): Promise<ProcessTags>;
   /** The TCP ports each of `pids` listens on. */
   portsOf(pids: ReadonlySet<number>): Promise<PortsByPid>;
+  /** Which of `pids`, as `rows` lists them, have a window that ending them would close unasked,
+   *  with what isn't saved in it; also those it can't tell of. None where a signal asks. */
+  windowsOf(rows: readonly ProcRow[], pids: ReadonlySet<number>): Promise<ReadonlySet<number>>;
 }

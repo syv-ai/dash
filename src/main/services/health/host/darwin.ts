@@ -15,4 +15,5 @@ export const darwin: ProcessHost = {
   },
   tagsOf: (pids, userData) => readDarwinTags(pids, userData),
   portsOf: portsByLsof,
+  windowsOf: async () => new Set(),
 };

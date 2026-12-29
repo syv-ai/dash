@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { SlowProcessList } from '../types';
 import { ListHelper } from '../win32Helper';
 
 /** A stand-in for PowerShell: `body` runs for each line asked, as `ask`, with `say` to print. */
@@ -40,6 +41,14 @@ describe('the helper that lists the processes', () => {
     expect(answers).toEqual([[`${pid}\t1`], [`${pid}\t2`], [`${pid}\t3`]]);
   });
 
+  it('asks of the pids it is given', async () => {
+    const helper = new ListHelper(
+      standIn("const [id, pids] = ask.split(' '); say(`${pids}\\nEND ${id}\\n`);"),
+      limits,
+    );
+    await expect(helper.ask([7, 12])).resolves.toEqual(['7,12']);
+  });
+
   it('reads an answer that comes in pieces', async () => {
     const pieces = `say('1\\ta'); setTimeout(() => { say('b\\n2\\tc\\nEN');
       setTimeout(() => say('D ' + ask + '\\n'), 50) }, 50);`;
@@ -63,7 +72,7 @@ describe('the helper that lists the processes', () => {
 
   it('gives up on one that says nothing, and ends it', async () => {
     const helper = new ListHelper(standIn(''), { ...limits, answerMs: 300 });
-    await expect(helper.ask()).rejects.toThrow('too long');
+    await expect(helper.ask()).rejects.toThrow(SlowProcessList);
   });
 
   it('fails where the program is missing', async () => {
