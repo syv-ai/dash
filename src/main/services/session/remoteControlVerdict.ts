@@ -15,6 +15,8 @@ export interface RemoteControlFacts {
   event: RemoteControlEvent | null;
   /** This process was linked: Dash saw it, or its transcript says so. */
   wasLinked: boolean;
+  /** The state named no link while this process ran: one it names since is this process's. */
+  isOwnLink: boolean;
   /** The person's Claude Code turns it on for every session. */
   byDefault: boolean;
   /** How long this process has had the session. */
@@ -90,13 +92,14 @@ export function restoredAs(
 
 /**
  * A link the state names and nothing ended. It can be an earlier process's, dead
- * by now, so it counts once this one says it connected. One that failed to says
+ * by now, so it counts once this one says it connected, which not every process
+ * does (seen live, 2.1.358), or is seen to have put it there. One that failed to says
  * so within its first minute: after that, silence is a link that was up before
  * Dash read along. Not for a link that was lost already.
  */
 function named(facts: RemoteControlFacts, url: string): RemoteControlVerdict {
   const { choice, runningMs } = facts;
-  if (facts.event) return linked(facts, url);
+  if (facts.event || facts.isOwnLink) return linked(facts, url);
   if (runningMs >= CONNECT_MS) return choice === 'lost' ? { link: null } : linked(facts, url);
   return {
     link: null,

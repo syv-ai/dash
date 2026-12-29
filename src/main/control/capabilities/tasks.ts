@@ -326,7 +326,7 @@ const launchInputs = {
     .boolean()
     .optional()
     .describe(
-      "Start the task's sessions with Claude Code's Remote Control on, so the person can follow and steer it from claude.ai or their phone. It connects a few seconds after the start, or not at all where Claude Code refuses it (an API key sign-in, an organization's policy): `dashctl tasks get` says which, or that Dash can't tell",
+      "Start the task's sessions with Claude Code's Remote Control on, so the person can follow and steer it from claude.ai or their phone. It connects a few seconds after the start (after a restart or wake, `dashctl tasks get` can take a minute to say so), or not at all where Claude Code refuses it (an API key sign-in, an organization's policy): `dashctl tasks get` says which, or that Dash can't tell",
     ),
 };
 
