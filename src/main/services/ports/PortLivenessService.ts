@@ -97,14 +97,6 @@ class PortLivenessService {
     return Object.fromEntries(entry.states);
   }
 
-  clearAll(): void {
-    for (const entry of this.watches.values()) {
-      clearInterval(entry.timer);
-      if (entry.leaseTimer) clearTimeout(entry.leaseTimer);
-    }
-    this.watches.clear();
-  }
-
   private async probeAll(taskId: string): Promise<void> {
     const entry = this.watches.get(taskId);
     if (!entry) return;

@@ -10,11 +10,10 @@ const isWatched = (taskId: string) => Object.keys(portLivenessService.getStates(
 
 beforeEach(() => {
   vi.useFakeTimers();
-  portLivenessService.clearAll();
 });
 
 afterEach(() => {
-  portLivenessService.clearAll();
+  portLivenessService.forgetTask('t');
   vi.useRealTimers();
 });
 

@@ -67,8 +67,6 @@ export class GitStatusWatcher {
   // later watch of the same id is the same folder.
   private readonly entries = new Map<string, () => void>();
   private readonly notify: NonNullable<GitStatusWatcherDeps['notify']>;
-  // Set at quit: a page's hold can still arrive while Dash quits, and must open nothing.
-  private closed = false;
 
   constructor(deps: GitStatusWatcherDeps = {}) {
     this.notify = deps.notify ?? ((id) => broadcast('git:statusChanged', { id }));
@@ -83,7 +81,7 @@ export class GitStatusWatcher {
   watch(id: string, cwd: string): void {
     // A plain folder has no git to watch (the project's git presence watch
     // tells the renderer if it gains one).
-    if (this.closed || this.entries.has(id) || !hasGit(cwd)) return;
+    if (this.entries.has(id) || !hasGit(cwd)) return;
 
     const { gitDir, commonDir } = resolveGitDirs(cwd);
     const onChange = () => this.notify(id);
@@ -132,9 +130,8 @@ export class GitStatusWatcher {
     this.entries.delete(id);
   }
 
-  /** Stop every watch, and open none from here on (quit). */
+  /** Stop every watch. @internal Tests only. */
   dispose(): void {
-    this.closed = true;
     for (const id of [...this.entries.keys()]) this.unwatch(id);
   }
 }

@@ -1769,7 +1769,7 @@ it("follows a project's memory to the folder of its account", async () => {
   expect(memory()?.startsWith(own())).toBe(true);
   await chooseAccount({ scope: 'project', id: projectId }, work.id);
   expect(memory()?.startsWith(work.dir)).toBe(true);
-  memoryWatcher.dispose();
+  await memoryWatcher.sync([]);
 });
 
 it('counts a choice by its level alone, and forgets it with its task', async () => {

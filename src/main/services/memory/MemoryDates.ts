@@ -72,12 +72,6 @@ export class MemoryDates {
     return added;
   }
 
-  /** Drop every check still to run (quit): the next start's look finds the same files missing. */
-  dispose(): void {
-    for (const timer of this.checks.values()) clearTimeout(timer);
-    this.checks.clear();
-  }
-
   private checkLater(projectId: string, dir: string, missing: readonly string[]): void {
     const key = `${projectId}\0${dir}`;
     clearTimeout(this.checks.get(key));

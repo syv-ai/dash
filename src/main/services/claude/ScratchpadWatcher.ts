@@ -48,8 +48,6 @@ export class ScratchpadWatcher {
   private readonly watches = new Map<string, Watch>();
   private readonly getTask: NonNullable<ScratchpadWatcherDeps['getTask']>;
   private readonly notify: NonNullable<ScratchpadWatcherDeps['notify']>;
-  // Set at quit: a page's hold can still arrive while Dash quits, and must open nothing.
-  private closed = false;
 
   constructor(deps: ScratchpadWatcherDeps = {}) {
     this.getTask = deps.getTask ?? ((taskId) => databaseService.getTask(taskId));
@@ -65,10 +63,8 @@ export class ScratchpadWatcher {
    * A hook or statusLine payload from the task's session: note the scratchpad
    * it names, and follow the task to a new folder (a new job, a new session).
    * Checks the dir's shape (claudeContract/); never throws into the hook path.
-   * A no-op once disposed: hooks still arrive while Dash quits.
    */
   note(taskId: string, payload: Record<string, unknown>): void {
-    if (this.closed) return;
     try {
       reportFindings('scratchpad', checkScratchpadDir(payload), claudeVersionFor(taskId));
       const dir = scratchpadFromPayload(payload);
@@ -98,7 +94,7 @@ export class ScratchpadWatcher {
    * (`senderWatches`).
    */
   watch(taskId: string): void {
-    if (this.closed || this.watches.has(taskId)) return;
+    if (this.watches.has(taskId)) return;
     const dir = this.dirFor(taskId);
     this.current.set(taskId, dir);
     this.watches.set(taskId, { dir, close: this.arm(taskId, dir) });
@@ -116,9 +112,8 @@ export class ScratchpadWatcher {
     this.current.delete(taskId);
   }
 
-  /** Close every watch, and open none from here on (quit). */
+  /** Close every watch, and drop the folders it was named. @internal Tests only. */
   dispose(): void {
-    this.closed = true;
     for (const watch of this.watches.values()) watch.close();
     this.watches.clear();
     this.named.clear();

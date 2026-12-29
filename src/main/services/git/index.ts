@@ -1,6 +1,4 @@
 import { gitHost } from './GitHost';
-import { gitStatusWatcher } from './GitStatusWatcher';
-import { workingTreeWatcher } from './WorkingTreeWatcher';
 
 export { whereInUse, worktreesHolding } from './branchHolders';
 export { buildSourceCommand } from './cloneMethods';
@@ -55,9 +53,7 @@ export { RemoteError, remoteFailure } from './remoteFailure';
 export { blameFileAt, readFileAtRevision, readStagedFile } from './revisionFiles';
 export { workingTreeWatcher } from './WorkingTreeWatcher';
 
-/** Close the git host and the page-held git watches (quit). */
+/** Close the git host (quit). */
 export function disposeGit(): void {
   gitHost.dispose();
-  gitStatusWatcher.dispose();
-  workingTreeWatcher.dispose();
 }

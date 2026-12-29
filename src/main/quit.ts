@@ -2,13 +2,10 @@ import { app } from 'electron';
 import { caught } from '@shared/caught';
 import { disposeTelemetry } from '@main/services/telemetry';
 import { flushDriftLog } from '@main/claudeContract';
-import { disposeMemory } from '@main/services/memory';
 import { disposeGit } from '@main/services/git';
 import { disposeClaude } from '@main/services/claude';
 import { disposeSession } from '@main/services/session';
 import { disposeUsage } from '@main/services/usage';
-import { disposeProjects } from '@main/services/projects';
-import { disposePorts } from '@main/services/ports';
 import { disposeClaudeUpdate } from '@main/services/claude/update';
 import { disposeAppUpdate } from '@main/services/appUpdate';
 import { disposeHealth } from '@main/services/health';
@@ -19,6 +16,9 @@ import { languageServers } from '@main/lsp';
  * telemetry goes last, to send what the others reported. Nothing closes the
  * database: the process's exit closes it and folds the WAL in, and a close
  * before that would refuse a task start still landing in the exit window.
+ * Nor the file watches: on macOS each close blocks main, tens of ms when the
+ * system's file events are busy, and Electron closes them at exit, with the
+ * window gone.
  */
 const QUIT_STEPS: readonly (readonly [name: string, run: () => unknown])[] = [
   ['appUpdate', disposeAppUpdate],
@@ -32,9 +32,6 @@ const QUIT_STEPS: readonly (readonly [name: string, run: () => unknown])[] = [
   // A shutdown handshake, SIGKILL after each server's budget.
   ['lsp', () => languageServers.shutdownAll()],
   ['git', disposeGit],
-  ['projects', disposeProjects],
-  ['ports', disposePorts],
-  ['memory', disposeMemory],
   ['claudeContract', flushDriftLog],
   ['telemetry', disposeTelemetry],
 ];

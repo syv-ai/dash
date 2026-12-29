@@ -253,31 +253,4 @@ describe('PortsConfigWatcher lifecycle', () => {
     watcher.retire('tC');
     watcher.retire('tC');
   }, 15_000);
-
-  it('closes every watch at stop', async () => {
-    const dashDir = path.join(worktree, '.dash');
-    fs.mkdirSync(dashDir);
-    watcher.watch('tF', worktree);
-    watcher.watch('tG', worktree);
-    watcher.dispose();
-
-    const heard: string[] = [];
-    const handler = (payload: { taskId: string }) => heard.push(payload.taskId);
-    watcher.events.on('ports:config', handler);
-    fs.writeFileSync(path.join(dashDir, 'ports.json'), '{"ports":[]}');
-    await new Promise((r) => setTimeout(r, DEBOUNCE_MARGIN_MS));
-    watcher.events.off('ports:config', handler);
-    expect(heard).toEqual([]);
-  }, 15_000);
-
-  it('watches nothing once disposed, so a hold during quit opens no watch', async () => {
-    const dashDir = path.join(worktree, '.dash');
-    fs.mkdirSync(dashDir);
-    watcher.dispose();
-    watcher.watch('tH', worktree);
-    await settleWatch();
-    const wait = waitForConfigEvent('tH', 2600);
-    fs.writeFileSync(path.join(dashDir, 'ports.json'), '{"ports":[]}');
-    expect(await wait).toBe(false);
-  }, 15_000);
 });

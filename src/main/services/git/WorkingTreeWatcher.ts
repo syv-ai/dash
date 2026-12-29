@@ -36,8 +36,6 @@ export interface WorkingTreeWatcherDeps {
 export class WorkingTreeWatcher {
   private readonly watches = new Map<string, () => void>();
   private readonly notify: NonNullable<WorkingTreeWatcherDeps['notify']>;
-  // Set at quit: a page's hold can still arrive while Dash quits, and must open nothing.
-  private closed = false;
 
   constructor(deps: WorkingTreeWatcherDeps = {}) {
     this.notify = deps.notify ?? ((cwd) => broadcast('editor:treeChanged', { cwd }));
@@ -50,7 +48,7 @@ export class WorkingTreeWatcher {
 
   /** Watch everything under `cwd`. */
   watch(cwd: string): void {
-    if (this.closed || this.watches.has(cwd)) return;
+    if (this.watches.has(cwd)) return;
     const close = watchFolder(cwd, {
       debounceMs: WORKING_TREE_DEBOUNCE_MS,
       ignore: isUnwatchedPath,
@@ -62,13 +60,6 @@ export class WorkingTreeWatcher {
   unwatch(cwd: string): void {
     this.watches.get(cwd)?.();
     this.watches.delete(cwd);
-  }
-
-  /** Close every watch, and open none from here on (quit). */
-  dispose(): void {
-    this.closed = true;
-    for (const close of this.watches.values()) close();
-    this.watches.clear();
   }
 }
 

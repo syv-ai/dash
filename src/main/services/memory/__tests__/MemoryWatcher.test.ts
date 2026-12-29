@@ -64,7 +64,7 @@ beforeEach(() => {
 });
 
 afterEach(async () => {
-  watcher.dispose();
+  await watcher.sync([]);
   if (originalConfigDir === undefined) delete process.env.CLAUDE_CONFIG_DIR;
   else process.env.CLAUDE_CONFIG_DIR = originalConfigDir;
   await removeDir(tmp);
@@ -169,7 +169,6 @@ describe('MemoryWatcher', { timeout: 20_000 }, () => {
 
   it('resolves a project again only when its path or its git changed', async () => {
     const resolved: string[] = [];
-    watcher.dispose();
     watcher = new MemoryWatcher({
       notify: (id) => seen.push(id),
       resolveMemoryDir: (project) => {
@@ -190,7 +189,6 @@ describe('MemoryWatcher', { timeout: 20_000 }, () => {
   it('closes the watch of a project whose new path cannot be resolved', async () => {
     const a = await project('a');
     fs.mkdirSync(a.dir, { recursive: true });
-    watcher.dispose();
     const unreadable = path.join(tmp, 'unreadable');
     watcher = new MemoryWatcher({
       notify: (id) => seen.push(id),
@@ -215,28 +213,6 @@ describe('MemoryWatcher', { timeout: 20_000 }, () => {
     expect(watcher.watchCount()).toBe(2);
     await watcher.sync([b]);
     expect(watcher.watchCount()).toBe(1);
-  });
-
-  it('opens no watch when stopped while a memory folder resolves', async () => {
-    const a = await project('a');
-    const started = watch([a]);
-    watcher.dispose();
-    await started;
-    expect(watcher.watchCount()).toBe(0);
-    expect(watcher.watchedDir('a')).toBeUndefined();
-  });
-
-  it('closes every watch at stop, and a later sync opens none', async () => {
-    const a = await project('a');
-    fs.mkdirSync(a.dir, { recursive: true });
-    await watch([a]);
-    watcher.dispose();
-    expect(watcher.watchCount()).toBe(0);
-    await watcher.sync([a]);
-    expect(watcher.watchCount()).toBe(0);
-    fs.writeFileSync(path.join(a.dir, 'after-stop.md'), 'x');
-    await quiet();
-    expect(seen).toEqual([]);
   });
 });
 
