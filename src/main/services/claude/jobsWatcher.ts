@@ -33,15 +33,23 @@ export function diffJobDirs(
 
 /**
  * Tells its owner when a background session may have changed: a job folder
- * appearing or going, or its `state.json` rewritten. Every watch is
- * non-recursive, so writes deep in `tmp/` never reach JS (macOS libuv drops
- * FSEvents below the folder, Linux reports direct children only; Windows also
- * reports a child folder's own change, which the filters drop). A recursive
- * watch would put an inotify watch on every folder of every job's `tmp/`.
+ * appearing or going, or its `state.json` rewritten.
+ *
+ * On macOS one recursive watch hears every job. The system reports a folder's
+ * whole tree either way, and each watch closed blocks main while libuv starts
+ * the others' shared event stream again: tens of ms when file events are busy,
+ * for each of a person's many old jobs.
+ *
+ * Elsewhere each job's folder has a watch of its own, non-recursive: writes
+ * deep in `tmp/` never reach JS (Windows also reports a child folder's own
+ * change, which the filters drop), and a recursive one would put an inotify
+ * watch on every folder of every job's `tmp/`.
  */
 export class JobsWatcher {
   private root: fs.FSWatcher | null = null;
-  private jobs = new Map<string, fs.FSWatcher>();
+  /** The job folders there are, each with its own watch where the root's doesn't hear it. */
+  private jobs = new Map<string, fs.FSWatcher | null>();
+  private readonly hearsAll = process.platform === 'darwin';
 
   constructor(
     private readonly dir: string,
@@ -56,7 +64,9 @@ export class JobsWatcher {
   start(): boolean {
     if (this.root) return true;
     try {
-      this.root = fs.watch(this.dir, () => this.sync());
+      this.root = fs.watch(this.dir, { recursive: this.hearsAll }, (_event, filename) =>
+        this.hear(filename),
+      );
     } catch (err) {
       if ((err as NodeJS.ErrnoException).code !== 'ENOENT') {
         caught('jobsWatcher.root', err, 'the jobs folder is not watched');
@@ -71,11 +81,20 @@ export class JobsWatcher {
   stop(): void {
     this.root?.close();
     this.root = null;
-    for (const w of this.jobs.values()) w.close();
+    for (const w of this.jobs.values()) w?.close();
     this.jobs.clear();
   }
 
-  /** Match the per-job watches to the job folders there are now. */
+  /** An event under the jobs folder: a job's folder, or, where one watch hears all, a path in one. */
+  private hear(filename: string | null): void {
+    const [, file, ...deeper] = filename?.split(path.sep) ?? [];
+    if (file === undefined) this.sync();
+    else if (deeper.length > 0) return;
+    // Unnamed, it can be any job's too.
+    if (this.hearsAll && (filename === null || (file && isJobStateEvent(file)))) this.onChange();
+  }
+
+  /** Match the jobs followed to the job folders there are now. */
   private sync(): void {
     if (!this.root) return;
     let present: string[];
@@ -95,6 +114,10 @@ export class JobsWatcher {
   }
 
   private watchJob(id: string): void {
+    if (this.hearsAll) {
+      this.jobs.set(id, null);
+      return;
+    }
     try {
       const w = fs.watch(path.join(this.dir, id), (_event, filename) => {
         if (isJobStateEvent(filename)) this.onChange();

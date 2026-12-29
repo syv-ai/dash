@@ -192,28 +192,10 @@ describe('the scratchpad watch', { timeout: 20_000 }, () => {
     expect(told('w7')).toBe(0);
   });
 
-  it('watches nothing once disposed, so a hold during quit opens no watch', async () => {
-    watcher.dispose();
-    // A payload still names its folder as Dash quits.
-    const dir = named('w9', 's9');
-    watcher.watch('w9');
-    writeFileSync(path.join(dir, 'a'), 'x');
-    await quiet();
-    expect(told('w9')).toBe(0);
-  });
-
   it('forgets every folder it was named at dispose', () => {
     named('w8', 's8');
     watcher.dispose();
     expect(watcher.dirFor('w8')).toBeNull();
-  });
-
-  it('notes no folder once disposed, as hooks still arrive while Dash quits', () => {
-    watcher.dispose();
-    tasks.w10 = { path: '/r', sessionId: null };
-    watcher.note('w10', { session_id: 's10', scratchpad_dir: path.join(root, 's10') });
-    expect(watcher.dirFor('w10')).toBeNull();
-    expect(sent).toEqual([]);
   });
 
   it('a task with no session watches nothing until one is named', async () => {

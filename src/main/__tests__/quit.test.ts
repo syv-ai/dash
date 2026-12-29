@@ -24,9 +24,6 @@ vi.mock('@main/services/usage', () => ({ disposeUsage: step('usage') }));
 vi.mock('@main/services/session', () => ({ disposeSession: step('session') }));
 vi.mock('@main/lsp', () => ({ languageServers: { shutdownAll: step('lsp') } }));
 vi.mock('@main/services/git', () => ({ disposeGit: step('git') }));
-vi.mock('@main/services/projects', () => ({ disposeProjects: step('projects') }));
-vi.mock('@main/services/ports', () => ({ disposePorts: step('ports') }));
-vi.mock('@main/services/memory', () => ({ disposeMemory: step('memory') }));
 vi.mock('@main/claudeContract', () => ({ flushDriftLog: step('claudeContract') }));
 vi.mock('@main/services/telemetry', () => ({ disposeTelemetry: step('telemetry') }));
 

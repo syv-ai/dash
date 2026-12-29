@@ -15,9 +15,3 @@ export function forgetPortsTask(taskId: string): void {
   portsConfigWatcher.retire(taskId);
   portLivenessService.forgetTask(taskId);
 }
-
-/** Close every config watch and liveness probe (quit). */
-export function disposePorts(): void {
-  portsConfigWatcher.dispose();
-  portLivenessService.clearAll();
-}

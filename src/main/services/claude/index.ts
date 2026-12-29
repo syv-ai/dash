@@ -1,6 +1,5 @@
 import { contextUsageService } from './ContextUsageService';
 import { hookServer } from './HookServer';
-import { scratchpadWatcher } from './ScratchpadWatcher';
 import { tokenStatsService } from './TokenStatsService';
 
 export { readBypassAvailability } from './claudeBypassPolicy';
@@ -77,10 +76,9 @@ export { listAgents, listSessionNames, listSlashCommands } from './slashCommands
 export { usagePeriods } from './usageReport';
 export { tokenStatsService } from './TokenStatsService';
 
-/** Stop the hook server, the watches and the token-stats recomputes (quit). */
+/** Stop the hook server and the token-stats recomputes (quit). */
 export function disposeClaude(): void {
   hookServer.stop();
   contextUsageService.stop();
-  scratchpadWatcher.dispose();
   tokenStatsService.stop();
 }

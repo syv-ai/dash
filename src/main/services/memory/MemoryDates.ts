@@ -72,7 +72,7 @@ export class MemoryDates {
     return added;
   }
 
-  /** Drop every check still to run (quit): the next start's look finds the same files missing. */
+  /** Drop every check still to run. */
   dispose(): void {
     for (const timer of this.checks.values()) clearTimeout(timer);
     this.checks.clear();

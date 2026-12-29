@@ -83,7 +83,7 @@ export class MemoryWatcher {
     return this.syncing;
   }
 
-  /** Close every watch (quit). */
+  /** Close every watch. */
   dispose(): void {
     this.started = false;
     for (const entry of this.watches.values()) entry.close();

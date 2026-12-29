@@ -70,7 +70,7 @@ export class GitPresenceWatcher {
     }
   }
 
-  /** Close every watch. Idempotent; called at quit. */
+  /** Close every watch. Idempotent. */
   dispose(): void {
     this.started = false;
     for (const entry of this.watches.values()) entry.close();
