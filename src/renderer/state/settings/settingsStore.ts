@@ -74,12 +74,21 @@ export const useSettings = create<SettingsStore>()(
   ),
 );
 
+/** The stored settings in, once. Synchronous, as the storage is. */
+function hydrate(): void {
+  if (!useSettings.persist.hasHydrated()) void useSettings.persist.rehydrate();
+}
+
 const mainOf = (s: SettingsState) =>
   Object.fromEntries(MAIN_KEYS.map((key) => [key, s[key]])) as unknown as MainSettings;
 
 const mainSettings = linkMainSettings(
   () => mainOf(useSettings.getState()),
-  (settings) => useSettings.setState(settings),
+  (settings) => {
+    // Any write saves the whole store: before the stored settings are in, its defaults over them.
+    hydrate();
+    useSettings.setState(settings);
+  },
 );
 
 /** Main's settings into the store, before anything boots: what a module starts with depends on them. */
@@ -95,8 +104,8 @@ export const settingsModule: StoreModule = {
   name: 'settings',
   after: ['platform'],
   init({ add }) {
-    // Synchronous: the storage is, so the first render sees the stored settings.
-    void useSettings.persist.rehydrate();
+    // So the first render sees them.
+    hydrate();
     add(bus.on('settings:values', mainSettings.receive));
     setToastPolicy(() => toastPolicyFrom(useSettings.getState()));
     add(() => setToastPolicy(null));
