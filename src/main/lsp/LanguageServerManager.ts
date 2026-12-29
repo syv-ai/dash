@@ -108,6 +108,8 @@ export class LanguageServerManager {
   private readonly opts: LanguageServerManagerOptions;
   private readonly specs: readonly ServerSpec[];
   private readonly entries = new Map<string, ServerEntry>();
+  /** No longer in `entries`, their servers still on their way out. */
+  private readonly stopping = new Set<ServerEntry>();
   private readonly docs = new Map<string, OpenDoc>();
   private readonly pending = new Map<string, CancellationTokenSource>();
   private clock = 0;
@@ -223,19 +225,15 @@ export class LanguageServerManager {
   /** A task was archived or deleted: stop its servers and forget its documents. */
   async disposeWorktree(worktree: string): Promise<void> {
     const root = realpath(worktree);
-    const matches = [...this.entries.values()].filter(
-      (e) => e.root === root || e.worktree === worktree,
-    );
-    const keys = new Set(matches.map((e) => e.key));
-    for (const doc of [...this.docs.values()])
-      if (keys.has(doc.key)) this.docs.delete(doc.clientUri);
-    await Promise.all(matches.map((e) => this.stopEntry(e)));
+    const isIn = (e: OpenDoc | ServerEntry) => e.root === root || e.worktree === worktree;
+    for (const doc of [...this.docs.values()]) if (isIn(doc)) this.docs.delete(doc.clientUri);
+    await this.stopEntries(isIn);
   }
 
   /** App quit: every server gets its shutdown handshake, in parallel. */
   async shutdownAll(): Promise<void> {
     this.docs.clear();
-    await Promise.all([...this.entries.values()].map((e) => this.stopEntry(e)));
+    await this.stopEntries(() => true);
   }
 
   /** Running servers and open documents (the dev memory log). */
@@ -247,7 +245,7 @@ export class LanguageServerManager {
 
   /** Synchronous last resort (process exit): kill whatever is still running. */
   killAll(): void {
-    for (const entry of this.entries.values()) entry.server?.kill();
+    for (const entry of [...this.entries.values(), ...this.stopping]) entry.server?.kill();
   }
 
   private requireDoc(uri: string): OpenDoc {
@@ -363,6 +361,16 @@ export class LanguageServerManager {
     if (victim) void this.stopEntry(victim);
   }
 
+  /** Resolves once every server of `which` has ended, one that was stopping already
+   *  too: until then it holds its worktree, the folder it runs in. */
+  private async stopEntries(which: (entry: ServerEntry) => boolean): Promise<void> {
+    const earlier = [...this.stopping].filter(which);
+    await Promise.all([
+      ...[...this.entries.values()].filter(which).map((e) => this.stopEntry(e)),
+      ...earlier.map((e) => e.server?.dispose()),
+    ]);
+  }
+
   private async stopEntry(entry: ServerEntry): Promise<void> {
     if (entry.idleTimer) clearTimeout(entry.idleTimer);
     entry.idleTimer = null;
@@ -370,7 +378,9 @@ export class LanguageServerManager {
     // A server reports its own `stopped`; an unavailable entry has none to.
     if (entry.server) {
       devMemoryLog.event('lsp.stopped', { server: entry.spec.id });
+      this.stopping.add(entry);
       await entry.server.dispose();
+      this.stopping.delete(entry);
     } else this.emitStatus(entry);
   }
 
