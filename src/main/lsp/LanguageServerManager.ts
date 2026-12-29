@@ -379,8 +379,11 @@ export class LanguageServerManager {
     if (entry.server) {
       devMemoryLog.event('lsp.stopped', { server: entry.spec.id });
       this.stopping.add(entry);
-      await entry.server.dispose();
-      this.stopping.delete(entry);
+      try {
+        await entry.server.dispose();
+      } finally {
+        this.stopping.delete(entry);
+      }
     } else this.emitStatus(entry);
   }
 
