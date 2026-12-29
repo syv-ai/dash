@@ -578,6 +578,22 @@ export class TaskSessionService {
     databaseService.setPendingPrompt(taskId, prompt);
   }
 
+  /**
+   * Drop the prompt that waits for the task's next start, and return it; null when
+   * none does. At its turn in the queue: a start under way sends it, or leaves it waiting.
+   */
+  dropPendingPrompt(taskId: string): Promise<string | null> {
+    return this.ops.run(taskId, 'settings', async () => {
+      const task = databaseService.getTask(taskId);
+      const waiting = databaseService.getPendingPrompt(taskId);
+      if (!task || waiting === null) return null;
+      databaseService.setPendingPrompt(taskId, null);
+      this.ports.taskListChanged(task.projectId);
+      telemetryService.capture('pending_prompt_dropped');
+      return waiting;
+    });
+  }
+
   /** The trust root the task's last dispatch was refused for, if it still waits
    *  on Claude Code's trust prompt. */
   untrustedRoot(taskId: string): string | undefined {
@@ -1051,7 +1067,10 @@ export class TaskSessionService {
       // the entry reads idle until the first one lands (tasks.wait would return at
       // once). A lost hook is corrected by the supervisor reconcile and the
       // safety valve, as for any busy state.
-      if (prompt !== undefined) activityMonitor.setBusy(opts.id);
+      if (prompt !== undefined) {
+        activityMonitor.setBusy(opts.id);
+        this.ports.taskListChanged(opts.projectId);
+      }
     };
     let recorded = false as boolean;
     remoteControlService.starting(opts.id);
@@ -1319,7 +1338,22 @@ export class TaskSessionService {
     }
   }
 
+  /** `startSession`, and where it fails the task list hears of the prompt left waiting. */
   private async startNow(
+    ...start: Parameters<TaskSessionService['startSession']>
+  ): Promise<TaskSessionStart> {
+    try {
+      return await this.startSession(...start);
+    } catch (err) {
+      const task = databaseService.getTask(start[0]);
+      if (task && databaseService.getPendingPrompt(task.id) !== null) {
+        this.ports.taskListChanged(task.projectId);
+      }
+      throw err;
+    }
+  }
+
+  private async startSession(
     taskId: string,
     opts: { isDark?: boolean; wakeStopped?: boolean; reload?: boolean },
     signal: AbortSignal,

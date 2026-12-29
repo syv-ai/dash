@@ -53,6 +53,8 @@ export interface TaskView {
   /** Those whose value a session start couldn't decrypt: a person enters them again. */
   envUnreadable: string[];
   denyInsteadOfPrompting: boolean;
+  /** A prompt no session has been given yet, which goes with the task's next start; null for none. */
+  pendingPrompt: string | null;
   remoteControl: RemoteControlStatus;
   /** No agent can archive or delete it; a person can, in Dash. */
   protected: boolean;

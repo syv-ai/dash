@@ -257,6 +257,7 @@ export function taskDeps(): TaskCapabilityDeps {
     assertTakesPrompt: (taskId, prompt) => taskSessionService.assertTakesPrompt(taskId, prompt),
     relaunchSession: (taskId, change) => taskSessionService.relaunch(taskId, change),
     startSession: (id) => taskSessionService.start(id),
+    dropPendingPrompt: (id) => taskSessionService.dropPendingPrompt(id),
     readLogs: (task) => supervisorService.logs(jobOf(task)!),
     openTask: (task) => {
       // Reload the project's list first, so a task nobody opened yet is there.

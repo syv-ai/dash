@@ -20,6 +20,7 @@ import { withTabChoice, type HideableTab, type TabChoice } from '@shared/sidebar
 import { inGroupOrder, mainTaskOf, tasksUnder } from '@shared/mainTask';
 import { isOrchestratorProject, isOrchestratorTask, type Orchestrator } from '@shared/orchestrator';
 import {
+  confirm,
   confirmWith,
   createGeneration,
   ipc,
@@ -150,6 +151,8 @@ export interface ProjectsActions {
   commitTaskReorder: (projectId: string) => Promise<void>;
   archiveTask: (id: string) => Promise<void>;
   restoreTask: (id: string) => Promise<void>;
+  /** Drop the prompt that waits for the task's next start, once the person agreed. */
+  dropPendingPrompt: (id: string) => Promise<void>;
   /** Put the task to sleep; `reason` is for telemetry ('manual' by default). */
   closeTask: (id: string, reason?: RendererSleepReason) => Promise<void>;
   /** Rename a task or change its mode or model; returns the updated task. A
@@ -591,6 +594,32 @@ export const useProjects = create<ProjectsStore>((set, get) => ({
       await request('task:restore', id);
     } catch (e) {
       toast.failure('Failed to restore task', e);
+      return;
+    }
+    const task = selectTaskById(get(), id);
+    if (!task?.pendingPrompt) return;
+    // Opening it starts its session, so this is where it can still be dropped.
+    toast.info(`${task.name} still has a prompt to send`, {
+      description: 'Claude never got it. It goes as soon as you open the task.',
+      whole: task.pendingPrompt,
+      key: `pending-prompt:${id}`,
+      lasting: true,
+      action: { label: 'Drop it', onClick: () => void get().dropPendingPrompt(id) },
+    });
+  },
+  dropPendingPrompt: async (taskId) => {
+    const agreed = await confirm({
+      title: 'Drop this prompt?',
+      message: 'It was never sent to Claude, and Dash keeps no copy of it.',
+      confirmLabel: 'Drop prompt',
+      destructive: true,
+    });
+    if (!agreed) return;
+    try {
+      const { dropped } = await request('task:dropPendingPrompt', { taskId });
+      if (!dropped) toast.info('The prompt was sent already');
+    } catch (e) {
+      toast.failure('The prompt was not dropped', e);
     }
   },
   closeTask: async (id, reason = 'manual') => {

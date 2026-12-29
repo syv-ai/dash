@@ -156,6 +156,12 @@ beforeEach(() => {
         tasks.find((t) => t.id === id)!.jobId ? { jobId: 'job-1', promptNotSent: null } : null,
     ),
     startSession: vi.fn(async () => ({ jobId: 'job-1' })),
+    dropPendingPrompt: vi.fn(async (id: string) => {
+      const task = tasks.find((t) => t.id === id)!;
+      const waiting = task.pendingPrompt;
+      task.pendingPrompt = null;
+      return waiting;
+    }),
     readLogs: vi.fn(async () => ''),
     openTask: vi.fn(),
     getGithubIssue: vi.fn(async (_path: string, n: number) => ({
@@ -754,6 +760,25 @@ describe('archived tasks', () => {
     expect(deps.restartSession).not.toHaveBeenCalled();
     expect(deps.startSession).not.toHaveBeenCalled();
     expect(deps.openTask).not.toHaveBeenCalled();
+  });
+});
+
+describe('a prompt that waits for the next start', () => {
+  it('is in the task’s view until it is dropped, for an archived task too', async () => {
+    Object.assign(tasks.find((t) => t.id === 'child')!, {
+      pendingPrompt: 'Fix it.',
+      archivedAt: '2026-01-04T00:00:00.000Z',
+    });
+    const get = () => registry.call(orch, 'tasks.get', { taskId: 'child' });
+    expect(await get()).toMatchObject({ pendingPrompt: 'Fix it.' });
+    expect(await registry.call(orch, 'tasks.dropPrompt', { taskId: 'child' })).toMatchObject({
+      dropped: 'Fix it.',
+      task: { id: 'child', pendingPrompt: null },
+    });
+    expect(await get()).toMatchObject({ pendingPrompt: null });
+    expect(
+      await refusalOf(registry.call(orch, 'tasks.dropPrompt', { taskId: 'child' })),
+    ).toMatchObject({ status: 409, message: expect.stringMatching(/no prompt waits/) });
   });
 });
 

@@ -143,6 +143,7 @@ function mapTask(
     branchCreatedByDash: row.branchCreatedByDash ?? false,
     linkedItems,
     contextPrompt: row.contextPrompt ?? null,
+    pendingPrompt: row.pendingPrompt ?? null,
     previousPath: row.previousPath ?? null,
     jobId: row.jobId ?? null,
     sessionId: row.sessionId ?? null,
@@ -879,8 +880,8 @@ export class DatabaseService {
       .map(({ scope, id }) => (scope === 'app' ? { scope } : { scope, id }));
   }
 
-  /** The first prompt the task's next dispatch submits, kept until `setTaskSession` says it was sent. */
-  setPendingPrompt(id: string, prompt: string): void {
+  /** The prompt the task's next dispatch submits, kept until `setTaskSession` says it was sent; null for none. */
+  setPendingPrompt(id: string, prompt: string | null): void {
     this.db().update(tasks).set(waitingFromNow(prompt)).where(eq(tasks.id, id)).run();
   }
 

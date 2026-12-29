@@ -1299,6 +1299,29 @@ describe('the prompt a session was started with', () => {
       expect(promptOf(last())).toBe(`${PROMPT}\n\nAnd then.`);
     });
 
+    it('is kept while the task is archived, and dropped only when asked to', async () => {
+      const waiting = () => dash.db.getTask(taskId)!.pendingPrompt;
+      dash.db.archiveTask(taskId);
+      expect(waiting()).toBe(PROMPT);
+      expect(await dash.sessions.dropPendingPrompt(taskId)).toBe(PROMPT);
+      expect(waiting()).toBeNull();
+      expect(await dash.sessions.dropPendingPrompt(taskId)).toBeNull();
+      dash.db.restoreTask(taskId);
+      await dash.sessions.start(taskId);
+      expect(promptOf(last())).toBeNull();
+    });
+
+    it('is not dropped once a start under way sends it', async () => {
+      let dropped: Promise<string | null> | undefined;
+      m.claude = async (args) => {
+        if (args[0] === '--bg') dropped ??= dash.sessions.dropPendingPrompt(taskId);
+        return claude.cli(args);
+      };
+      await dash.sessions.start(taskId);
+      expect(promptOf(last())).toBe(PROMPT);
+      expect(await dropped).toBeNull();
+    });
+
     it('is replaced by the prompt of a fresh one, which says so', async () => {
       const restarted = await dash.sessions.restartAndStart(taskId, {
         fresh: true,

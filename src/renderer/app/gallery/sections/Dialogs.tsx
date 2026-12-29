@@ -46,6 +46,7 @@ const DELETE_TASK: Task = {
   branchCreatedByDash: false,
   linkedItems: null,
   contextPrompt: null,
+  pendingPrompt: null,
   previousPath: null,
   jobId: null,
   sessionId: null,

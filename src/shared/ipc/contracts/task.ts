@@ -62,6 +62,11 @@ export const taskContract = {
     z.object({ tasksUnder: z.enum(TASKS_UNDER_CHOICES) }).optional(),
   ]),
   'task:restore': invoke([z.string()]),
+  /** Drop the prompt that waits for the task's next start (`pendingPrompt`); false when none did any more. */
+  'task:dropPendingPrompt': invoke(
+    [z.object({ taskId: z.string() })],
+    returns<{ dropped: boolean }>(),
+  ),
   /** Change a task's flags and launch options; returns the updated task. A running
    *  session picks up Dash access and launch options when it restarts. */
   'task:update': invoke([updateTaskInputSchema], returns<Task>()),

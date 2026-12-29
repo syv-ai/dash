@@ -70,6 +70,7 @@ export function makeElectronApiMock(overrides: Record<string, unknown> = {}) {
     'task:delete': vi.fn(() => ok(undefined)),
     'task:archive': vi.fn(() => ok(undefined)),
     'task:restore': vi.fn(() => ok(undefined)),
+    'task:dropPendingPrompt': vi.fn(() => ok({ dropped: true })),
     'task:reorder': vi.fn(() => ok(undefined)),
     'task:create': vi.fn(),
     'task:update': vi.fn(),

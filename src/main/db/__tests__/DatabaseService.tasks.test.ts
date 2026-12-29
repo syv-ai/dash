@@ -58,10 +58,14 @@ describe("DatabaseService tasks: a task's pending prompt", () => {
     now.mockRestore();
   });
 
-  it('is no part of the task Dash shows', () => {
+  it('shows on the task, archived or not, until it is dropped', () => {
     const t = database.saveTask({ ...base, name: 'a' });
-    database.setPendingPrompt(t.id, 'a secret plan');
-    expect(JSON.stringify(database.getTask(t.id))).not.toContain('a secret plan');
+    expect(t.pendingPrompt).toBeNull();
+    database.setPendingPrompt(t.id, 'Go.');
+    database.archiveTask(t.id);
+    expect(database.getTask(t.id)?.pendingPrompt).toBe('Go.');
+    database.setPendingPrompt(t.id, null);
+    expect(database.getTask(t.id)?.pendingPrompt).toBeNull();
   });
 });
 

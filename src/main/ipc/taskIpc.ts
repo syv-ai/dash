@@ -44,6 +44,9 @@ export function registerTaskIpc({ conversations }: { conversations: Conversation
       await archiveTask(id, options);
     },
     'task:restore': (_event, id) => restoreTask(id),
+    'task:dropPendingPrompt': async (_event, { taskId }) => ({
+      dropped: (await taskSessionService.dropPendingPrompt(knownTask(taskId).id)) !== null,
+    }),
     'task:update': (_event, { taskId, patch }) => {
       const updated = updateTask(taskId, patch);
       if (patch.showConversation !== undefined) {

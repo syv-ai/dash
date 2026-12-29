@@ -121,6 +121,8 @@ export interface TaskCapabilityDeps {
    *  `remoteControl` with it (taskSessionService.relaunch); null when it has none. */
   relaunchSession(id: string, change: { remoteControl?: boolean }): Promise<Restarted | null>;
   startSession(id: string): Promise<Restarted>;
+  /** Drop the prompt that waits for the task's next start; returns it, null when none waits. */
+  dropPendingPrompt(id: string): Promise<string | null>;
   /** `claude logs` of the job of a task that has one: the raw repaint stream. */
   readLogs(task: StoredTask): Promise<string>;
   openTask(task: Task): void;
@@ -262,6 +264,7 @@ export function toTaskView(task: StoredTask, sources: TaskViewSources): TaskView
     envNames: Object.keys(task.env),
     envUnreadable: Object.keys(task.env).filter((k) => task.env[k] === 'unreadable'),
     denyInsteadOfPrompting: task.denyInsteadOfPrompting,
+    pendingPrompt: task.pendingPrompt,
     remoteControl: sources.remoteControl(task.id),
     protected: task.protected,
     tool: info?.tool
@@ -679,7 +682,7 @@ export function registerTaskCapabilities(registry: Registry, deps: TaskCapabilit
     defineCapability({
       name: 'tasks.get',
       summary:
-        "Get one task: its name, branch, worktree path, state, what it waits for, its messageAddress (see `dashctl tasks wake`), the PRs linked to it beyond its branch's own (linkedPrs: provider and number), remoteControl (wanted: what was asked, null for the person's own Claude Code default; state: on; connecting; off, which with wanted true and a session running means that Claude Code refused or lost it; or unknown, when Dash can't read whether it is on, so it may be; url: its claude.ai link while on), and what its running session holds and has started (memoryBytes, null without a reading, and processes, as in `dashctl system get`).",
+        "Get one task: its name, branch, worktree path, state, what it waits for, its messageAddress (see `dashctl tasks wake`), the PRs linked to it beyond its branch's own (linkedPrs: provider and number), pendingPrompt (a prompt no session has been given yet, which goes with the task's next start; `dashctl tasks drop-prompt` drops it), remoteControl (wanted: what was asked, null for the person's own Claude Code default; state: on; connecting; off, which with wanted true and a session running means that Claude Code refused or lost it; or unknown, when Dash can't read whether it is on, so it may be; url: its claude.ai link while on), and what its running session holds and has started (memoryBytes, null without a reading, and processes, as in `dashctl system get`).",
       input: taskIdInput,
       callers: ['orchestrator', 'task'],
       cli: { args: ['taskId'] },
@@ -1386,7 +1389,8 @@ export function registerTaskCapabilities(registry: Registry, deps: TaskCapabilit
   registry.register(
     defineCapability({
       name: 'tasks.restore',
-      summary: 'Restore an archived task to the active list. Returns the task.',
+      summary:
+        'Restore an archived task to the active list. Returns the task; a prompt no session was given before it was archived (pendingPrompt) still goes with its next start, unless `dashctl tasks drop-prompt` drops it.',
       input: taskIdInput,
       callers: ['orchestrator', 'task'],
       cli: { args: ['taskId'] },
@@ -1395,6 +1399,27 @@ export function registerTaskCapabilities(registry: Registry, deps: TaskCapabilit
       handler: async (_ctx, input) => {
         await deps.restoreTask(input.taskId);
         return view(taskOrThrow(input.taskId));
+      },
+    }),
+  );
+
+  registry.register(
+    defineCapability({
+      name: 'tasks.dropPrompt',
+      summary:
+        "Drop the prompt that waits for a task's next start (pendingPrompt in `dashctl tasks get`): its session failed to start, or needs the trust prompt first. The task starts without it then. Works for an archived task too. Returns the task and the prompt dropped. Refused (409) when none waits: a session has it already.",
+      input: taskIdInput,
+      callers: ['orchestrator', 'task'],
+      cli: { args: ['taskId'] },
+      readOnly: false,
+      target: { taskId: 'taskId' },
+      handler: async (_ctx, input) => {
+        const task = taskOrThrow(input.taskId);
+        const dropped = await deps.dropPendingPrompt(task.id);
+        if (dropped === null) {
+          throw new ControlError(409, `no prompt waits for ${task.name}'s next start`);
+        }
+        return { task: view(taskOrThrow(task.id)), dropped };
       },
     }),
   );

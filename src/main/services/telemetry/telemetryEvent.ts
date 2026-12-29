@@ -156,6 +156,7 @@ const EVENTS = {
     reason: z.enum(['manual', 'auto_sleep', 'task_archived', 'project_archived', 'quit']),
   }),
   session_restarted: nothing,
+  pending_prompt_dropped: nothing,
   terminal_started: nothing,
   conversation_opened: nothing,
   conversation_message_sent: nothing,

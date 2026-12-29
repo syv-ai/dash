@@ -17,3 +17,5 @@ Lengths count the text as shown, without inline code's backticks. `releaseNotes.
 - **dashctl:** `tasks restart --prompt` sends an earlier prompt Claude hadn't read along, or says it was dropped. Nothing to do.
 - **dashctl:** A start that fails says when the prompt is kept for the next one, so it isn't sent twice. Nothing to do.
 - **Tasks:** A prompt sent into a conversation is no longer lost when its session restarts or sleeps first. Nothing to do.
+- **Tasks:** A prompt that waits because a session didn't start shows under the task, where you can drop it.
+- **dashctl:** `tasks get` shows such a prompt as `pendingPrompt`, and `tasks drop-prompt` drops it.

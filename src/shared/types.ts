@@ -127,6 +127,8 @@ export interface Task {
   branchCreatedByDash: boolean;
   linkedItems: LinkedItem[] | null;
   contextPrompt: string | null;
+  /** A prompt no session has been given yet: the task's next start submits it. Null for none. */
+  pendingPrompt: string | null;
   /** Worktree path before the 0.16 move to `<repo>/.claude/worktrees/`; null
    *  when the task was never moved. Claude transcripts written before the move
    *  live under this path's encoded dir. */

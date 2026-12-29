@@ -93,6 +93,7 @@ describe('registerTaskIpc', () => {
       'task:archive',
       'task:create',
       'task:delete',
+      'task:dropPendingPrompt',
       'task:invocation',
       'task:lastActive',
       'task:list',

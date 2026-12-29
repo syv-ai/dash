@@ -24,6 +24,7 @@ export function makeTask(
     linkedItems: null,
     sessionHome: null,
     contextPrompt: null,
+    pendingPrompt: null,
     previousPath: null,
     jobId: null,
     sessionId: null,
