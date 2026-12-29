@@ -7,17 +7,12 @@ import type {
 } from '@shared/conversation/transcript';
 import { isAbsolutePath } from '@shared/paths';
 import { ipc } from '@renderer/platform';
-import {
-  Meter,
-  TraceCollapsible,
-  TraceDetail,
-  TraceLine,
-  TraceTitle,
-} from '@renderer/ui/primitives';
+import { Meter, TraceDetail, TraceLine, TraceTitle } from '@renderer/ui/primitives';
 import { Markdown } from '@renderer/ui/blocks';
 import { FileLink } from './FileLink';
 import { LINKED } from './LinkedText';
 import { shownPath, toolName } from './toolLook';
+import { RowFold } from './RowFold';
 
 /** What fills the session's context, as `/context` told it: a line for each part, which opens to what is in it. */
 export function ContextView({
@@ -95,13 +90,13 @@ function Part({
     );
   }
   return (
-    <TraceCollapsible title={name} detail={figures}>
+    <RowFold name={name} title={name} detail={figures}>
       <ul className="grid grid-cols-1 gap-1 text-sm">
         {items.map((item) => (
           <Item key={`${item.name} ${item.source}`} item={item} cwd={cwd} />
         ))}
       </ul>
-    </TraceCollapsible>
+    </RowFold>
   );
 }
 
