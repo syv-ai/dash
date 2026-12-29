@@ -19,18 +19,15 @@ import {
   ready,
   ROOT,
   signalGroup,
+  sleep,
   start,
 } from '../instance/process.mjs';
 import { startFakeAdo } from './fakeAdo.mjs';
 import { buildFixture } from './fixture.mjs';
 
 const STOP_MS = 5_000;
-/**
- * Dash's before-quit cleanup gives up after 8s (main.ts); Electron's teardown
- * after it took 8s at a load average of 80. A quit that never goes through
- * is told by Dash's log, not by this wait, so it can be long.
- */
-const QUIT_MS = 30_000;
+/** How long a quit may take to go through: Dash's own cleanup gives up after 8s (quit.ts). */
+const QUIT_MS = 15_000;
 const SIGNALS = ['SIGINT', 'SIGTERM', 'SIGHUP'];
 
 /** Whether `child` has exited, waiting for it up to `ms` (or for good). */
@@ -57,19 +54,23 @@ const QUIT_THROUGH = /\[main\] quit: through in (\d+)ms/;
 
 /**
  * Quit Electron through Browser.close, so Dash's before-quit runs. Resolves
- * with `exitMs`, how long it took to exit (null when it did not within
- * QUIT_MS and `end` had to), and `ownMs`, how long Dash's own part took by
- * its log, from before-quit to Electron's will-quit (null when its quit never
- * went through).
+ * with `ownMs`, how long Dash's part took by its log, from before-quit to
+ * will-quit, which Electron sends once the windows are gone (null when its quit
+ * did not go through within QUIT_MS), and `exitMs`, how long the process took to
+ * exit (null when it lingered for STOP_MS after that, and `end` had to).
  */
 async function quit(child, cdpPort) {
   const start = Date.now();
-  const gone = (await browserClose(cdpPort)) && (await exited(child, QUIT_MS));
+  const through = () => readFileSync(child.log, 'utf8').match(QUIT_THROUGH);
+  if (await browserClose(cdpPort)) {
+    while (!through() && !hasExited(child) && Date.now() - start < QUIT_MS) await sleep(50);
+  }
+  const gone = await exited(child, STOP_MS);
   const exitMs = gone ? Date.now() - start : null;
   if (!gone) await end(child);
   signalGroup(child.pid, 'SIGKILL'); // helpers it left behind
-  const through = readFileSync(child.log, 'utf8').match(QUIT_THROUGH);
-  return { exitMs, ownMs: through ? Number(through[1]) : null };
+  const own = through();
+  return { exitMs, ownMs: own ? Number(own[1]) : null };
 }
 
 /** `root` for `dir`, new or empty, or a new temporary folder without one. */
