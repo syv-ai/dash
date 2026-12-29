@@ -11,6 +11,8 @@ interface RowsProps {
   /** The entries `rows` are of. */
   entries: readonly ConversationEntry[];
   rows: readonly ConversationRow[];
+  /** The first of `rows` that is drawn, by its place. */
+  from: number;
   /** The day named over a row, by the row's id. */
   days: ReadonlyMap<string, string>;
   isLive: boolean;
@@ -43,7 +45,7 @@ function recordOf(
  * and its place in the scroller are kept, and only what it draws from changes,
  * in the very frame its entry is read.
  */
-export function ConversationRows({ rows, entries, days, ...session }: RowsProps) {
+export function ConversationRows({ rows, from, entries, days, ...session }: RowsProps) {
   const { taskId } = session;
   const outline = useLive((s) => liveOf(s, taskId).outline);
   const recorded = useMemo(() => new Set(entries.map(({ id }) => id)), [entries]);
@@ -66,10 +68,16 @@ export function ConversationRows({ rows, entries, days, ...session }: RowsProps)
   const openedAt = rows.findIndex(({ id }) => id === opened);
   // Taken back by a rewind, or another session's: what is there now is what it opens with.
   if (opened !== undefined && openedAt < 0) setOpened(rows.at(-1)?.id);
+  /** Rows drawn above the others have been there all along, those that came since it opened too. */
+  const [top, setTop] = useState(from);
+  if (top !== from) {
+    setTop(from);
+    if (from < top) setOpened(rows.at(-1)?.id);
+  }
 
   // One list: React keeps an element only under the same key of the same list.
   return [
-    ...rows.map((row, i) => {
+    ...rows.slice(from).map((row, i) => {
       const key = keys.get(row.id) ?? row.id;
       return (
         <Row
@@ -77,7 +85,7 @@ export function ConversationRows({ rows, entries, days, ...session }: RowsProps)
           id={key}
           row={row}
           day={days.get(row.id)}
-          isNew={i > openedAt}
+          isNew={from + i > openedAt}
           {...session}
         />
       );

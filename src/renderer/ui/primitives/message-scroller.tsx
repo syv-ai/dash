@@ -24,6 +24,7 @@ export function MessageScroller({
   isGrowing,
   above,
   onJump,
+  onEnd,
   className,
   children,
 }: {
@@ -34,6 +35,8 @@ export function MessageScroller({
   above?: React.ReactNode;
   /** The jump to the end was pressed: its button is about to go, and the keyboard with it. */
   onJump: () => void;
+  /** It stands at its end with nothing selected, told again for each new function: items far above may go. */
+  onEnd?: () => void;
   /** Of the items' own box. */
   className?: string;
   children: React.ReactNode;
@@ -41,7 +44,7 @@ export function MessageScroller({
   return (
     <Primitive.Provider autoScroll defaultScrollPosition="end">
       <Primitive.Root className="relative min-h-0 flex-1">
-        <Viewport aria-label={label} isRead={!!children}>
+        <Viewport aria-label={label} isRead={!!children} onEnd={onEnd}>
           {above}
           <Primitive.Content aria-busy={isGrowing} className={className}>
             {children}
@@ -85,8 +88,12 @@ const JUST_NOW_MS = 100;
  */
 function Viewport({
   isRead,
+  onEnd,
   ...props
-}: Pick<React.ComponentProps<'div'>, 'aria-label' | 'children'> & { isRead: boolean }) {
+}: Pick<React.ComponentProps<'div'>, 'aria-label' | 'children'> & {
+  isRead: boolean;
+  onEnd?: () => void;
+}) {
   const { scrollToEnd } = useMessageScroller();
   const isAtEnd = !useMessageScrollerScrollable().end;
   const isHeld = React.useRef(isAtEnd);
@@ -106,6 +113,10 @@ function Viewport({
     isHeld.current = isAtEnd || (isResizes && !isPersons());
     if (!isAtEnd && isHeld.current) scrollToEnd();
   }, [isAtEnd, scrollToEnd]);
+  React.useEffect(() => {
+    // What is selected would go with its item.
+    if (isAtEnd && getSelection()?.isCollapsed !== false) onEnd?.();
+  }, [isAtEnd, onEnd]);
   const goes = (isDown: boolean) => {
     if (!isDown) wentAt.current = performance.now();
     else if (isAtEnd) scrollToEnd();
@@ -119,7 +130,8 @@ function Viewport({
     const { top, content, room } = was.current;
     was.current = { top: el.scrollTop, content: el.scrollHeight, room: el.clientHeight };
     const isResized = content !== el.scrollHeight || room !== el.clientHeight;
-    if (isResized || el.scrollTop >= top || isPersons()) return;
+    // Its end is at a fraction of a pixel, and a scroll there may land on either side of it.
+    if (isResized || el.scrollTop > top - 1 || isPersons()) return;
     el.dispatchEvent(new WheelEvent('wheel', { bubbles: true, deltaY: -1 }));
   };
   return (
@@ -162,4 +174,52 @@ export function MessageScrollerItem({
   // As it came: a row on screen doesn't come again.
   const [comes] = React.useState(isNew);
   return <Primitive.Item className={comes ? 'animate-row-in' : undefined} {...props} />;
+}
+
+/** How far above what is in view its rows are drawn, in heights of the view. */
+const NEAR = '200% 0px 0px 0px';
+
+/**
+ * Stands in `above` where more comes before the first item. Items there are, but that aren't
+ * drawn, are asked for as the person comes near; its button is for those not read yet, and for
+ * whoever comes to it by the keyboard.
+ */
+export function MessageScrollerEarlier({
+  undrawn,
+  onNear,
+  onPress,
+  children,
+}: {
+  /** How many items before the first are not drawn. */
+  undrawn: number;
+  /** Draws the stretch before the first item. */
+  onNear: () => void;
+  /** Its button was pressed with nothing undrawn. */
+  onPress: () => void;
+  children: React.ReactNode;
+}) {
+  const button = React.useRef<HTMLButtonElement>(null);
+  React.useEffect(() => {
+    if (undrawn === 0 || !button.current) return;
+    // Anew for each stretch: one that leaves the button as near as it was tells of nothing.
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (entry?.isIntersecting) onNear();
+      },
+      { scrollMargin: NEAR },
+    );
+    observer.observe(button.current);
+    return () => observer.disconnect();
+  }, [undrawn, onNear]);
+  return (
+    <Button
+      ref={button}
+      variant="ghost"
+      size="sm"
+      className="mt-4 self-center"
+      onClick={undrawn > 0 ? onNear : onPress}
+    >
+      {children}
+    </Button>
+  );
 }
