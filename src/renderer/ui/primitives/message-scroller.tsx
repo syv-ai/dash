@@ -47,23 +47,25 @@ export function MessageScroller({
             {children}
           </Primitive.Content>
         </Viewport>
-        <Tooltip content="Jump to the end">
-          <Primitive.Button
-            // A smooth scroll would run the whole conversation past.
-            behavior="auto"
-            onClick={onJump}
-            render={
+        <Primitive.Button
+          // A smooth scroll would run the whole conversation past.
+          behavior="auto"
+          onClick={onJump}
+          // The tooltip in here, not around it: its ref would lose its cleanup too.
+          render={(props) => (
+            <Tooltip content="Jump to the end">
               <Button
                 variant="secondary"
                 size="icon-sm"
                 aria-label="Jump to the end"
                 className="absolute bottom-3 left-1/2 -translate-x-1/2 rounded-full bg-raised shadow-raised transition-opacity duration-calm ease-settle hover:bg-raised data-[active=false]:opacity-0"
+                {...props}
               />
-            }
-          >
-            <ArrowDown size={14} strokeWidth={1.8} />
-          </Primitive.Button>
-        </Tooltip>
+            </Tooltip>
+          )}
+        >
+          <ArrowDown size={14} strokeWidth={1.8} />
+        </Primitive.Button>
       </Primitive.Root>
     </Primitive.Provider>
   );
@@ -91,10 +93,14 @@ function Viewport({
   const resizedAt = React.useRef(-Infinity);
   const wentAt = React.useRef(-Infinity);
   const isPersons = () => performance.now() - wentAt.current < JUST_NOW_MS;
-  const ref = useOnResize<HTMLDivElement>(() => {
+  const el = React.useRef<HTMLDivElement>(null);
+  const observe = useOnResize<HTMLDivElement>(() => {
     resizedAt.current = performance.now();
     if (isHeld.current && !isPersons()) scrollToEnd();
   });
+  // Not as the ref: the library drops the cleanup that one returns, and what it left behind would
+  // keep the whole conversation in memory.
+  React.useLayoutEffect(() => observe(el.current), [observe]);
   React.useEffect(() => {
     const isResizes = performance.now() - resizedAt.current < JUST_NOW_MS;
     isHeld.current = isAtEnd || (isResizes && !isPersons());
@@ -118,7 +124,7 @@ function Viewport({
   };
   return (
     <Primitive.Viewport
-      ref={ref}
+      ref={el}
       className={cn(
         'scrollbar-thin-hover size-full overflow-y-auto data-pending-scroll:invisible',
         // At its end the browser's own anchoring would hold a row in the middle as the pane gets
