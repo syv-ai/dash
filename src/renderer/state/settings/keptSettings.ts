@@ -27,7 +27,7 @@ type Kept = { [K in keyof MainSettings]: [name: string, codec: Codec<MainSetting
 const KEPT: Partial<Kept> = {
   desktopNotification: ['desktopNotification', boolDefaultFalse()],
   commitAttribution: ['commitAttribution', { decode: (raw) => raw, encode: String }],
-  customClaudeEnvVars: ['customClaudeEnvVars', json<Record<string, string>>({})],
+  customClaudeEnvVars: ['customClaudeEnvVars', json<MainSettings['customClaudeEnvVars']>({})],
   syncShellEnv: ['syncShellEnv', boolDefaultFalse()],
   effortLevel: ['claudeEffortLevel', strEnum(DEFAULT_EFFORTS, 'auto')],
   stopSessionsOnQuit: ['stopSessionsOnQuit', boolDefaultFalse()],

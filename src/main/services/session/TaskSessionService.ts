@@ -62,7 +62,7 @@ import {
   parseUntrustedRoot,
 } from '@main/claudeContract/supervisorOutput';
 import { extraArgFlagNames, validateExtraArgs } from '@shared/extraArgs';
-import { unreadableEnvMessage } from '@shared/taskEnv';
+import { APP_ENV_PLACE, unreadableEnvMessage } from '@shared/taskEnv';
 import type { TaskEffort } from '@shared/effort';
 import { settingsService } from '@main/services/settings';
 import { databaseService } from '@main/db';
@@ -193,13 +193,26 @@ export class UntrustedWorkspaceError extends ExpectedError {
   }
 }
 
-/** The task's env holds values this build can't decrypt (another build's or
+/** The session's env holds values this build can't decrypt (another build's or
  *  machine's keychain): a dispatch or respawn waits for the person to enter them again. */
-export class UnreadableTaskEnvError extends IpcError {
-  constructor(keys: readonly string[]) {
-    super(unreadableEnvMessage(keys), 'ENV_UNREADABLE');
-    this.name = 'UnreadableTaskEnvError';
+class UnreadableEnvError extends IpcError {
+  constructor(keys: readonly string[], place?: string) {
+    super(unreadableEnvMessage(keys, place), 'ENV_UNREADABLE');
+    this.name = 'UnreadableEnvError';
   }
+}
+
+/** Why no session of a task starts now: a value of its own vars, or of Settings', can't be read. Null where all can. */
+function unreadableEnv(ofTask: readonly string[]): UnreadableEnvError | null {
+  if (ofTask.length > 0) return new UnreadableEnvError(ofTask);
+  const ofApp = settingsService.unreadableEnvVars();
+  return ofApp.length > 0 ? new UnreadableEnvError(ofApp, APP_ENV_PLACE) : null;
+}
+
+/** For what ends a session to start it again: asked before it ends. */
+function assertEnvReadable(taskId: string): void {
+  const unreadable = unreadableEnv(databaseService.readTaskEnv(taskId).unreadable);
+  if (unreadable) throw unreadable;
 }
 
 /** The task's settings file couldn't be written: no dispatch or respawn without it. */
@@ -795,9 +808,7 @@ export class TaskSessionService {
       const task = databaseService.getTask(taskId);
       if (!task?.jobId) return false;
       const taskEnv = databaseService.readTaskEnv(taskId);
-      if (taskEnv.unreadable.length > 0 || settingsService.unreadableEnvVars().length > 0) {
-        return false;
-      }
+      if (unreadableEnv(taskEnv.unreadable)) return false;
       this.writeSettingsFor({
         ...task,
         cwd: task.path,
@@ -888,7 +899,8 @@ export class TaskSessionService {
     // every env value: a live job keeps the file it has, which holds them.
     let settings: { path: string; generation: number } | { error: unknown } | null = null;
     if (this.isConversation(opts.id)) await this.ports.conversation.prepare(opts.home);
-    if (opts.unreadableEnv.length === 0) {
+    const unreadable = unreadableEnv(opts.unreadableEnv);
+    if (!unreadable) {
       try {
         settings = this.writeSettingsFor(opts);
       } catch (error) {
@@ -900,9 +912,6 @@ export class TaskSessionService {
         settings = { error };
       }
     }
-    const refuseUnreadableEnv = () => {
-      if (opts.unreadableEnv.length > 0) throw new UnreadableTaskEnvError(opts.unreadableEnv);
-    };
     // As the file was written: the person may have changed how sessions show since.
     const startedOnSettings = () => {
       if (settings && 'path' in settings) {
@@ -912,7 +921,7 @@ export class TaskSessionService {
     // A session started without its file would run unseen by Dash: no hooks, no
     // env, no dashctl. A live job is left alone: it runs on the file it read.
     const refuseUnwrittenSettings = () => {
-      refuseUnreadableEnv();
+      if (unreadable) throw unreadable;
       if (settings && 'error' in settings) throw new TaskSettingsError(settings.error);
     };
     // The skills Dash writes into the checkout: dashctl's while access is on
@@ -1389,14 +1398,6 @@ export class TaskSessionService {
     const wasUnreadable = Object.keys(task.env).filter((k) => task.env[k] === 'unreadable');
     if (wasUnreadable.join('\0') !== taskEnv.unreadable.join('\0')) {
       this.ports.taskListChanged(task.projectId);
-    }
-
-    const lostVars = settingsService.unreadableEnvVars();
-    if (lostVars.length > 0) {
-      throw new IpcError(
-        `Dash can't read ${lostVars.join(', ')} in Settings › Claude › Environment variables. Set the variables there again.`,
-        'VALIDATION',
-      );
     }
 
     const claudePath = await untilAborted(signal, findClaudePath());
@@ -1896,6 +1897,7 @@ export class TaskSessionService {
     await this.takeUpJob(taskId, call);
     const before = databaseService.getTask(taskId);
     // Refused before anything of the session ends.
+    if (before?.jobId) assertEnvReadable(taskId);
     if (before?.jobId && !opts.fresh) hasConversation(before);
     // The next session reports its own inbox and mode at SessionStart, and its
     // model at its first status line: it may run another (a model change restarts).
@@ -2133,8 +2135,7 @@ export class TaskSessionService {
         throw new IpcError('Restore the task first, then move its conversation.', 'CONFLICT');
       }
       // What would refuse the start there, before anything of the session here ends.
-      const { unreadable } = databaseService.readTaskEnv(taskId);
-      if (unreadable.length > 0) throw new UnreadableTaskEnvError(unreadable);
+      assertEnvReadable(taskId);
       checkExtraArgs(task.extraArgs);
       const plan = planMove(task, to);
       if (plan === 'here') return 'moved';

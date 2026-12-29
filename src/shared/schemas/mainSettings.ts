@@ -10,7 +10,7 @@ import { MEMORY_WARNING_MAX_GB, MEMORY_WARNING_MIN_GB } from '../systemHealth';
 export const mainSettingSchemas = {
   desktopNotification: z.boolean(),
   commitAttribution: z.string().nullable(),
-  customClaudeEnvVars: z.record(z.string(), z.string()),
+  customClaudeEnvVars: z.record(z.string(), z.string().nullable()),
   syncShellEnv: z.boolean(),
   effortLevel: z.enum(DEFAULT_EFFORTS),
   stopSessionsOnQuit: z.boolean(),

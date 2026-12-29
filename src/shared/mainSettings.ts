@@ -2,6 +2,7 @@ import { DEFAULT_COMMAND_PRIORITY, type CommandPriority } from './commandPriorit
 import type { DefaultEffort } from './effort';
 import { NO_LINK_SETTINGS, type LinkSettings } from './links';
 import { memoryWarningDefaultGb } from './systemHealth';
+import type { TaskEnvChange } from './taskEnv';
 
 /**
  * Every setting main acts on. Main stores them (`services/settings`) and is the
@@ -14,8 +15,9 @@ export interface MainSettings {
   desktopNotification: boolean;
   /** null: Dash's default attribution; '': none. */
   commitAttribution: string | null;
-  /** Every session's env vars, over the shell's; a task's own win. Encrypted where main stores them. */
-  customClaudeEnvVars: Record<string, string>;
+  /** Every session's env vars, over the shell's; a task's own win. Encrypted where main stores them:
+   *  null for one this build can't decrypt, which no session starts without, and in a change keeps it. */
+  customClaudeEnvVars: TaskEnvChange;
   syncShellEnv: boolean;
   /** Settings → Claude's Effort, Ultracode included: what a task that sets none runs at (`defaultEffortFrom`). */
   effortLevel: DefaultEffort;

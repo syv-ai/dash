@@ -1,6 +1,6 @@
 import type { MainSettings } from '@shared/mainSettings';
 import { caught } from '@shared/caught';
-import { request, snapshot, toast } from '@renderer/platform';
+import { request, toast } from '@renderer/platform';
 import { readKeptSettings } from './keptSettings';
 
 /*
@@ -46,9 +46,7 @@ export function linkMainSettings(shown: () => MainSettings, show: Show): MainSet
     receive,
     async load() {
       try {
-        const kept = readKeptSettings();
-        // Not read is not none: main would take that as the answer.
-        receive(await (kept ? request('settings:adopt', { kept }) : snapshot('settings:values')));
+        receive(await request('settings:adopt', { kept: readKeptSettings() }));
       } catch (err) {
         caught('settings.load', err, 'this window shows the defaults');
       }

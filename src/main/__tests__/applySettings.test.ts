@@ -93,7 +93,7 @@ describe('applySettings', () => {
     ['commitAttribution', 'Made by me', m.setCommitAttribution, 'Made by me'],
     // Dash's own default.
     ['commitAttribution', null, m.setCommitAttribution, undefined],
-    ['customClaudeEnvVars', { FOO: 'bar' }, m.setClaudeEnvVars, { FOO: 'bar' }],
+    ['customClaudeEnvVars', { FOO: 'bar', LOST: null }, m.setClaudeEnvVars, { FOO: 'bar' }],
     ['syncShellEnv', true, m.setSyncShellEnv, true],
     ['effortLevel', 'high', m.setDefaultEffort, 'high'],
     // Claude Code decides.

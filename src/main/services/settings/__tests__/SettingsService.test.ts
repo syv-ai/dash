@@ -6,19 +6,25 @@ const m = vi.hoisted(() => ({
   keychain: true,
   /** Which keychain this build has: a blob opens only under its own. */
   key: 'a',
-  writable: true,
+  realData: 'off',
+  /** The database takes nothing. */
+  isFull: false,
 }));
 vi.mock('electron', () => ({ app: { isPackaged: true } }));
 vi.mock('@main/utils/broadcast', () => ({ broadcast: m.broadcast }));
 vi.mock('@main/utils/keychain', () => ({
   keychainAvailable: () => m.keychain,
-  secretsWritable: () => m.writable,
+  secretsWritable: () => m.realData === 'off',
   encryptSecret: (text: string) => Buffer.from(`${m.key}:${text}`).toString('base64'),
   decryptSecret: (blob: string) => {
     const [key, text] = Buffer.from(blob, 'base64').toString().split(':');
     return key === m.key ? text! : null;
   },
 }));
+
+vi.mock('@main/utils/realData', () => ({ realData: () => m.realData }));
+const caught = vi.hoisted(() => vi.fn());
+vi.mock('@shared/caught', async (original) => ({ ...(await original<object>()), caught }));
 
 import { SettingsService } from '../SettingsService';
 
@@ -27,7 +33,10 @@ const DEFAULTS = mainSettingDefaults(process.platform === 'darwin');
 let stored: Record<string, string>;
 const db = {
   getAppSettings: () => new Map(Object.entries(stored)),
-  setAppSettings: (values: Readonly<Record<string, string>>) => void Object.assign(stored, values),
+  setAppSettings: (values: Readonly<Record<string, string>>) => {
+    if (m.isFull) throw new Error('database or disk is full');
+    Object.assign(stored, values);
+  },
 };
 
 /** Dash started on the same database: the service, and what it told its readers. */
@@ -45,7 +54,8 @@ function known() {
 const rows = () => JSON.stringify(stored);
 
 beforeEach(() => {
-  Object.assign(m, { keychain: true, key: 'a', writable: true });
+  Object.assign(m, { keychain: true, key: 'a', realData: 'off', isFull: false });
+  caught.mockClear();
   m.broadcast.mockClear();
   stored = {};
 });
@@ -126,24 +136,75 @@ describe('the environment variables', () => {
     expect(rows()).not.toContain('hunter2');
   });
 
-  it('are named where this build can’t read them, until they are set again', () => {
-    known().service.change({ customClaudeEnvVars: SECRET });
+  it('this build can’t read are named, and each kept until it is replaced or removed', () => {
+    known().service.change({ customClaudeEnvVars: { TOKEN: 'hunter2', URL: 'u', OLD: 'o' } });
     m.key = 'b';
     const { service } = start();
+    expect(service.read().customClaudeEnvVars).toEqual({ TOKEN: null, URL: null, OLD: null });
+
+    // As the editor sends the list: one added, one replaced, one removed, one left.
+    service.change({ customClaudeEnvVars: { TOKEN: null, URL: 'new', ADDED: 'a' } });
     expect(service.unreadableEnvVars()).toEqual(['TOKEN']);
-    service.change({ syncShellEnv: true });
+    const now = { TOKEN: null, URL: 'new', ADDED: 'a' };
+    expect(start().service.read().customClaudeEnvVars).toEqual(now);
     m.key = 'a';
-    expect(start().service.read().customClaudeEnvVars).toEqual(SECRET);
-    m.key = 'b';
-    service.change({ customClaudeEnvVars: { TOKEN: 'new' } });
-    expect(service.unreadableEnvVars()).toEqual([]);
-    expect(start().service.read().customClaudeEnvVars).toEqual({ TOKEN: 'new' });
+    expect(start().service.read().customClaudeEnvVars.TOKEN).toBe('hunter2');
+  });
+});
+
+describe('a move that can’t be stored', () => {
+  const KEPT = { syncShellEnv: true, customClaudeEnvVars: { TOKEN: 'hunter2' } };
+
+  it('holds for the run, said once, and is asked for again at the next start', () => {
+    m.isFull = true;
+    const { service, listener } = start();
+    expect(service.adopt(KEPT)).toMatchObject(KEPT);
+    expect(listener).toHaveBeenCalledWith('customClaudeEnvVars', KEPT.customClaudeEnvVars, {
+      isChange: false,
+    });
+    service.adopt({});
+    expect(service.read()).toMatchObject(KEPT);
+    expect(caught).toHaveBeenCalledOnce();
+
+    m.isFull = false;
+    const next = start();
+    expect(next.listener).not.toHaveBeenCalled();
+    expect(next.service.adopt(KEPT)).toMatchObject(KEPT);
+    expect(start().service.read()).toMatchObject(KEPT);
   });
 
-  it('are not changed by a run that mustn’t write secrets', () => {
-    const { service } = known();
-    m.writable = false;
-    expect(() => service.change({ customClaudeEnvVars: SECRET })).toThrow(/installed Dash/);
-    expect(service.read().customClaudeEnvVars).toEqual({});
+  it('is stored with the first change that can be, which the next start doesn’t undo', () => {
+    m.isFull = true;
+    const { service } = start();
+    service.adopt(KEPT);
+    expect(() => service.change({ syncShellEnv: false })).toThrow();
+    expect(service.read()).toMatchObject(KEPT);
+    m.isFull = false;
+    service.change({ syncShellEnv: false });
+    const next = start().service;
+    next.adopt(KEPT);
+    expect(next.read()).toMatchObject({ ...KEPT, syncShellEnv: false });
   });
+
+  it('is asked for again too where the window couldn’t read what it kept', () => {
+    const { service, listener } = start();
+    expect(service.adopt(null)).toEqual(DEFAULTS);
+    expect(listener).toHaveBeenCalled();
+    expect(start().service.adopt(KEPT)).toMatchObject(KEPT);
+  });
+});
+
+it('a dev run on the installed app’s data changes its settings for that run only', () => {
+  known().service.change({ effortLevel: 'high', customClaudeEnvVars: { TOKEN: 'hunter2' } });
+  const before = rows();
+  // That app's keychain isn't this build's.
+  Object.assign(m, { realData: 'on', key: 'b' });
+  const { service, listener } = start();
+  service.change({ effortLevel: 'low', customClaudeEnvVars: { TOKEN: 'mine' } });
+  service.change({ syncShellEnv: true });
+  const now = { effortLevel: 'low', customClaudeEnvVars: { TOKEN: 'mine' }, syncShellEnv: true };
+  expect(service.read()).toMatchObject(now);
+  expect(m.broadcast).toHaveBeenLastCalledWith('settings:values', expect.objectContaining(now));
+  expect(listener).toHaveBeenCalledWith('effortLevel', 'low', { isChange: true });
+  expect(rows()).toBe(before);
 });

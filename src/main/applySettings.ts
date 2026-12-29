@@ -36,6 +36,9 @@ function configureHealth(): void {
   });
 }
 
+const readableEnv = (vars: MainSettings['customClaudeEnvVars']): Record<string, string> =>
+  Object.fromEntries(Object.entries(vars).filter((e): e is [string, string] => e[1] !== null));
+
 /** What the settings reach that main.ts builds, or that no other module may name. */
 interface SettingsPorts {
   links: Pick<LinkOpener, 'setSettings'>;
@@ -55,7 +58,8 @@ export function applySettings({ links, reopenConversations }: SettingsPorts): vo
       if (isChange) taskSessionService.setCommitAttribution(value ?? undefined);
       else setCommitAttributionValue(value ?? undefined);
     },
-    customClaudeEnvVars: (vars) => setClaudeEnvVars(vars),
+    // No session starts while one can't be read (TaskSessionService).
+    customClaudeEnvVars: (vars) => setClaudeEnvVars(readableEnv(vars)),
     syncShellEnv: (enabled) => setSyncShellEnv(enabled),
     effortLevel: (level) => setDefaultEffort(defaultEffortFrom(level)),
     // Read in the before-quit handler.

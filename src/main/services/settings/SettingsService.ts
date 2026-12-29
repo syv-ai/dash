@@ -2,13 +2,13 @@ import { app } from 'electron';
 import { caught } from '@shared/caught';
 import { mainSettingDefaults, type MainSettings } from '@shared/mainSettings';
 import { mainSettingSchemas } from '@shared/schemas/mainSettings';
-import { databaseService, decodeTaskEnv, encodeTaskEnv, sealTaskEnv } from '@main/db';
+import { changeTaskEnv, databaseService, decodeTaskEnv, sealTaskEnv } from '@main/db';
 import { broadcast } from '@main/utils/broadcast';
-import { IpcError } from '@main/utils/errors';
 import { keychainAvailable, secretsWritable } from '@main/utils/keychain';
 import { realData } from '@main/utils/realData';
 
 type Key = keyof MainSettings;
+type Env = MainSettings['customClaudeEnvVars'];
 const KEYS = Object.keys(mainSettingSchemas) as Key[];
 
 /** The row that says the settings windows kept before main did are in: from then on main's own count. */
@@ -32,7 +32,10 @@ export type SettingsListener = <K extends Key>(
  */
 export class SettingsService {
   private values = mainSettingDefaults(process.platform === 'darwin');
-  private unreadable: string[] = [];
+  /** `app_settings` as this run has it. */
+  private rows = new Map<string, string>();
+  /** The move, where it couldn't be stored: goes with the next change that can. */
+  private unstored: Readonly<Record<string, string>> = {};
   private isKnown = false;
   private listener: SettingsListener = () => {};
   private onKnown: () => void = () => {};
@@ -48,8 +51,10 @@ export class SettingsService {
   start(listener: SettingsListener, onKnown: () => void = () => {}): void {
     this.listener = listener;
     this.onKnown = onKnown;
+    this.rows = this.db.getAppSettings();
+    this.seal();
     this.load();
-    if (this.db.getAppSettings().has(ADOPTED)) this.tellAll();
+    if (this.rows.has(ADOPTED)) this.tellAll();
   }
 
   read(): MainSettings {
@@ -58,20 +63,20 @@ export class SettingsService {
 
   /** The env vars that are stored, but that this build can't decrypt (another keychain's). */
   unreadableEnvVars(): readonly string[] {
-    return this.unreadable;
+    const vars = this.values.customClaudeEnvVars;
+    return Object.keys(vars).filter((name) => vars[name] === null);
   }
 
   /** Throws, with nothing stored, where one can't be. */
   change(patch: Partial<MainSettings>): void {
-    if (patch.customClaudeEnvVars && !secretsWritable()) {
-      throw new IpcError(
-        "A dev run on the installed app's data can't change environment variables. Change them in the installed Dash.",
-        'VALIDATION',
-      );
-    }
-    this.db.setAppSettings(rowsOf(patch, encodeTaskEnv));
-    if (patch.customClaudeEnvVars) this.unreadable = [];
-    this.values = { ...this.values, ...patch };
+    const saved = this.rows.get('customClaudeEnvVars') ?? null;
+    this.store(rowsOf(patch, (env) => changeTaskEnv(saved, env)));
+    this.values = {
+      ...this.values,
+      ...patch,
+      // One it keeps is what it was, read or not.
+      ...(patch.customClaudeEnvVars && { customClaudeEnvVars: this.env() }),
+    };
     for (const key of keysOf(patch)) this.tell(key, { isChange: true });
     broadcast('settings:values', this.values);
   }
@@ -79,57 +84,81 @@ export class SettingsService {
   /**
    * Take over what a window kept, the first time one is asked, over whatever main
    * has by then: that was set without them. All of it and the mark go in one write,
-   * and the window's copies stay as they are, for an older Dash to go on with.
+   * and the window's copies stay as they are, for an older Dash to go on with. Where
+   * it can't be stored, or the window can't read it (null), main goes on with what
+   * there is, and the next start asks again.
    *
    * Never on the installed app's data in a dev run, whose page is another origin
    * and has none of the person's. Nor is a dev page with none taken as an answer:
    * another port's may have them.
    */
-  adopt(raw: Partial<Record<Key, unknown>>): MainSettings {
-    if (realData() === 'off' && !this.db.getAppSettings().has(ADOPTED)) {
-      const kept = validOf(raw);
-      const isAnswer = app.isPackaged || Object.keys(kept).length > 0;
-      this.db.setAppSettings({
-        ...rowsOf(kept, sealedIfPossible),
-        ...(isAnswer && { [ADOPTED]: 'true' }),
-      });
-      this.load();
-    }
-    if (!this.isKnown) this.tellAll();
+  adopt(raw: Partial<Record<Key, unknown>> | null): MainSettings {
+    if (this.isKnown) return this.values;
+    if (raw && realData() === 'off') this.takeOver(validOf(raw));
+    this.tellAll();
     return this.values;
   }
 
+  private takeOver(kept: Partial<MainSettings>): void {
+    const isAnswer = app.isPackaged || Object.keys(kept).length > 0;
+    const rows = { ...rowsOf(kept, sealedIfPossible), ...(isAnswer && { [ADOPTED]: 'true' }) };
+    try {
+      this.store(rows);
+    } catch (err) {
+      caught('settings.adopt', err, 'they hold for this run, and the next start asks again');
+      this.unstored = rows;
+      this.hold(rows);
+    }
+    this.load();
+  }
+
+  /**
+   * Not in a dev run on the installed app's data: there a change holds for the run.
+   * Throws, with nothing held, where it can't be stored.
+   */
+  private store(rows: Readonly<Record<string, string>>): void {
+    if (realData() === 'off') this.db.setAppSettings({ ...this.unstored, ...rows });
+    this.unstored = {};
+    this.hold(rows);
+  }
+
+  private hold(rows: Readonly<Record<string, string>>): void {
+    for (const [key, value] of Object.entries(rows)) this.rows.set(key, value);
+  }
+
   private load(): void {
-    const rows = this.db.getAppSettings();
-    const { customClaudeEnvVars: env, ...plain } = Object.fromEntries(rows);
     const stored: Partial<Record<Key, unknown>> = {};
     for (const key of KEYS) {
-      if (plain[key] === undefined) continue;
+      const row = this.rows.get(key);
+      if (row === undefined || key === 'customClaudeEnvVars') continue;
       try {
-        stored[key] = JSON.parse(plain[key]);
+        stored[key] = JSON.parse(row);
       } catch (err) {
         caught('settings.parse', err, `${key} is at its default`);
       }
     }
-    const decoded = decodeTaskEnv(this.sealed(env));
-    this.unreadable = decoded.unreadable;
     this.values = {
       ...mainSettingDefaults(process.platform === 'darwin'),
       ...validOf(stored),
-      customClaudeEnvVars: decoded.env,
+      customClaudeEnvVars: this.env(),
     };
   }
 
-  /** The stored env, its plain values encrypted, and stored so, once there is a keychain. */
-  private sealed(env: string | undefined): string | null {
-    if (!env || !secretsWritable() || !keychainAvailable()) return env ?? null;
+  /** The stored env vars, null for each that can't be read. */
+  private env(): Env {
+    const { env, unreadable } = decodeTaskEnv(this.rows.get('customClaudeEnvVars') ?? null);
+    return { ...env, ...Object.fromEntries(unreadable.map((name) => [name, null])) };
+  }
+
+  /** Encrypt the env vars that were stored plain, once there is a keychain. */
+  private seal(): void {
+    const env = this.rows.get('customClaudeEnvVars');
+    if (!env || !secretsWritable() || !keychainAvailable()) return;
     try {
-      const next = sealTaskEnv(env);
-      if (next !== null) this.db.setAppSettings({ customClaudeEnvVars: next });
-      return next ?? env;
+      const sealed = sealTaskEnv(env);
+      if (sealed !== null) this.store({ customClaudeEnvVars: sealed });
     } catch (err) {
       caught('settings.seal', err, 'the environment variables wait for the keychain');
-      return env;
     }
   }
 
@@ -161,8 +190,6 @@ function validOf(raw: Partial<Record<Key, unknown>>): Partial<MainSettings> {
   return valid as Partial<MainSettings>;
 }
 
-type Env = MainSettings['customClaudeEnvVars'];
-
 function rowsOf(
   { customClaudeEnvVars: env, ...plain }: Partial<MainSettings>,
   encodeEnv: (env: Env) => string | null,
@@ -176,7 +203,7 @@ function rowsOf(
 /** Sealed, or as plain as the window had them where the keychain refuses: the next start seals them. */
 function sealedIfPossible(env: Env): string | null {
   try {
-    return encodeTaskEnv(env);
+    return changeTaskEnv(null, env);
   } catch (err) {
     caught('settings.seal', err, 'the environment variables wait for the keychain');
     return JSON.stringify(env);

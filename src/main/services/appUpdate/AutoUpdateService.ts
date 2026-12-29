@@ -8,6 +8,7 @@ import {
 import { app, autoUpdater as squirrel, powerMonitor } from 'electron';
 import { broadcast } from '@main/utils/broadcast';
 import { IpcError } from '@main/utils/errors';
+import { realData } from '@main/utils/realData';
 import {
   appendFileSync,
   existsSync,
@@ -194,7 +195,9 @@ export class AutoUpdateService {
     }
   }
 
+  /** Not in a dev run on the installed app's data: the file is that app's. */
   writePreference(enabled: boolean): void {
+    if (realData() !== 'off') return;
     try {
       writeFileSync(
         this.preferencePath,

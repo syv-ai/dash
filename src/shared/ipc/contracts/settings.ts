@@ -8,10 +8,10 @@ export const settingsContract = {
   'settings:change': invoke([z.object(mainSettingSchemas).partial()], returns<void>()),
   /**
    * What this window kept of them before main did, taken over the first time (a
-   * value that isn't one is left out); answers main's.
+   * value that isn't one is left out), null where it can't read them; answers main's.
    */
   'settings:adopt': invoke(
-    [z.object({ kept: z.custom<Partial<MainSettings>>((v) => typeof v === 'object' && !!v) })],
+    [z.object({ kept: z.custom<Partial<MainSettings>>((v) => typeof v === 'object').nullable() })],
     returns<MainSettings>(),
   ),
   /** How this window looks, as that changes. */
