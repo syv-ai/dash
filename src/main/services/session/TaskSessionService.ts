@@ -430,14 +430,24 @@ function refuseUnreadableConversation(taskId: string): void {
   if (conversation.exists === 'unknown') throw new ConversationUnreadableError(conversation.home);
 }
 
-/** Asked at a restart's turn in the queue: a task archived meanwhile would start out of the person's sight. */
-function refuseShelved(taskId: string): void {
-  const task = databaseService.getTask(taskId);
-  if (!task || !databaseService.isTaskShelved(task)) return;
-  throw new IpcError(
-    `${task.name} was archived before its restart came to its turn, so nothing was started. Restore it first.`,
-    'CANCELLED',
-  );
+/**
+ * A start's work, for its turn in the queue. Refused there for a task archived by
+ * then, before anything of its session ends: it would start out of the person's sight.
+ */
+function unlessShelved<T>(
+  taskId: string,
+  work: (signal: AbortSignal) => Promise<T>,
+): (signal: AbortSignal) => Promise<T> {
+  return async (signal) => {
+    const task = databaseService.getTask(taskId);
+    if (task && databaseService.isTaskShelved(task)) {
+      throw new IpcError(
+        `${task.name} is archived, so nothing was started. Restore it first.`,
+        'CANCELLED',
+      );
+    }
+    return work(signal);
+  };
 }
 
 const TRUST_POLL_MS = 500;
@@ -1164,7 +1174,10 @@ export class TaskSessionService {
     taskId: string,
     opts: { isDark?: boolean; wakeStopped?: boolean },
   ): Promise<TaskSessionStart> {
-    return this.ops.start(taskId, (signal) => this.startNow(taskId, opts, signal));
+    return this.ops.start(
+      taskId,
+      unlessShelved(taskId, (signal) => this.startNow(taskId, opts, signal)),
+    );
   }
 
   /** Whether the task's job runs, by a listing made now; one that can't be listed may. */
@@ -1223,7 +1236,6 @@ export class TaskSessionService {
     removeLegacyFolderHooks(task.path);
     const hadActivity = activityMonitor.has(taskId);
     activityMonitor.ensure(taskId);
-    const wasShelved = databaseService.isTaskShelved(task);
 
     this.startingIn.set(taskId, home.id);
     try {
@@ -1255,7 +1267,7 @@ export class TaskSessionService {
       if (home.id !== task.sessionHome && !accountsService.isOnlyDefault()) {
         this.ports.taskListChanged(task.projectId);
       }
-      if (!wasShelved) await reapIfClosed(taskId, { home, id: jobId });
+      await reapIfClosed(taskId, { home, id: jobId });
       // For a job already there: an earlier start or restart was cut short with the files aside.
       void giveScratchBack(taskId, { home, id: jobId });
       // The env the session signs in with: the dispatch's, and its settings file's.
@@ -1373,7 +1385,9 @@ export class TaskSessionService {
       session = await this.ops.queueStart(
         taskId,
         // One without a process reads its settings file only as it wakes.
-        (signal) => this.startNow(taskId, { reload: true, wakeStopped: true }, signal),
+        unlessShelved(taskId, (signal) =>
+          this.startNow(taskId, { reload: true, wakeStopped: true }, signal),
+        ),
         { deadlineMs: RESTART_START_DEADLINE_MS },
       );
     }
@@ -1769,12 +1783,11 @@ export class TaskSessionService {
         taskId,
         this.ops.queueStart(
           taskId,
-          async (signal) => {
-            refuseShelved(taskId);
+          unlessShelved(taskId, async (signal) => {
             await this.restartNow(taskId, { reattach: true, fresh: opts.fresh, signal });
             if (opts.prompt) this.setInitialPrompt(taskId, opts.prompt);
             return this.startNow(taskId, {}, signal);
-          },
+          }),
           { deadlineMs: RESTART_START_DEADLINE_MS },
         ),
         opts.tell,
@@ -2025,10 +2038,10 @@ export class TaskSessionService {
   async reload(taskId: string): Promise<void> {
     await this.ops.queueStart(
       taskId,
-      async (signal) => {
+      unlessShelved(taskId, async (signal) => {
         await this.ptys.remove(taskId, { notify: 'reattach' });
         return this.startNow(taskId, { reload: true }, signal);
-      },
+      }),
       { deadlineMs: RESTART_START_DEADLINE_MS },
     );
   }

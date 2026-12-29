@@ -13,4 +13,4 @@ A `release-notes/<version>.md` is what the What's-new dialog shows, and the GitH
 
 Lengths count the text as shown, without inline code's backticks. `releaseNotes.test.ts` fails on a file that breaks any of these.
 
-- **dashctl:** `tasks restart` no longer starts a task that was archived while it waited, and says so. Nothing to do.
+- **dashctl:** No command starts a task that was archived while it waited any more; it says so. Nothing to do.

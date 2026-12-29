@@ -442,14 +442,16 @@ describe('stopping or restarting the session under an open pane', () => {
     expect(ptySpawn.mock.calls.at(-1)![1]).toEqual(['attach', 'job-new']);
   });
 
-  it('a restart of a task archived while it waited starts nothing and says why', async () => {
+  it.each([
+    ['restart', () => service.restartAndStart('t1', { prompt: 'Go on.' })],
+    ['wake', () => service.start('t1')],
+  ])('a %s of a task archived while it waited starts nothing and says why', async (_, begin) => {
     let stopped!: () => void;
     sup.stop.mockImplementationOnce(() => new Promise<void>((r) => (stopped = r)));
     const stop = service.stop('t1', 'task_archived');
-    const restarted = service.restartAndStart('t1', { prompt: 'Go on.' });
-    const refused = expect(restarted).rejects.toMatchObject({
+    const refused = expect(begin()).rejects.toMatchObject({
       code: 'CANCELLED',
-      message: expect.stringMatching(/was archived before.*nothing was started\. Restore it first/),
+      message: expect.stringMatching(/is archived, so nothing was started\. Restore it first/),
     });
     await flush();
     tasks.get('t1')!.archivedAt = '2026-01-04T00:00:00.000Z';
@@ -462,6 +464,9 @@ describe('stopping or restarting the session under an open pane', () => {
     expect(pendingPrompts.has('t1')).toBe(false);
     // Whoever archived it needs no telling.
     expect(broadcast).not.toHaveBeenCalled();
+    // Restored, it starts as ever.
+    tasks.get('t1')!.archivedAt = null;
+    await service.start('t1');
   });
 
   it("re-dispatches on a restart with this Dash's settings file; a start only attaches to the listed job", async () => {
