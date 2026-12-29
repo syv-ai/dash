@@ -18,7 +18,7 @@ const LAUNCH_WIDTH = 1520;
 const LAUNCH_GAP = 24;
 
 /** The window's least height; its least width follows the zoom (`minWindowSize`). */
-const MIN_HEIGHT = 400;
+const MIN_HEIGHT = 300;
 
 /**
  * Where the window opens on a display: the height of its work area (the
