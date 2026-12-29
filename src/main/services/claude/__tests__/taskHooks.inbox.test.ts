@@ -182,13 +182,25 @@ describe.each(forms)('the hook commands as written on %s', (platform) => {
 });
 
 describe('taskContextHook', () => {
-  it("prints the task's context as SessionStart output under sh, every character of it", () => {
-    const context = `Fix "it" — don't break $HOME, æøå, 日本 ✓`;
-    const out = execFileSync('sh', ['-c', taskContextHook(context).command], {
-      encoding: 'utf8',
-    });
-    expect(JSON.parse(out)).toEqual({
-      hookSpecificOutput: { hookEventName: 'SessionStart', additionalContext: context },
-    });
-  });
+  const shells = [
+    { shell: 'sh', args: ['-c'], isHere: true },
+    // Where a Windows without Git Bash runs its hooks.
+    {
+      shell: 'powershell.exe',
+      args: ['-NoProfile', '-Command'],
+      isHere: process.platform === 'win32',
+    },
+  ];
+  it.each(shells.filter(({ isHere }) => isHere))(
+    "prints the task's context as SessionStart output under $shell, every character of it",
+    ({ shell, args }) => {
+      const context = `Fix "it" — don't break $HOME, æøå, 日本 ✓`;
+      const out = execFileSync(shell, [...args, taskContextHook(context).command], {
+        encoding: 'utf8',
+      });
+      expect(JSON.parse(out)).toEqual({
+        hookSpecificOutput: { hookEventName: 'SessionStart', additionalContext: context },
+      });
+    },
+  );
 });
