@@ -28,3 +28,6 @@ Lengths count the text as shown, without inline code's backticks. `releaseNotes.
 - **Conversations:** Claude Code older than 2.1.333 no longer says that "dash-live" did not load.
 - **Conversations:** a conversation you have left no longer stays in memory.
 - **Conversations:** a conversation of thousands of messages opens at once, and no longer stalls with each new one.
+- **Settings:** The environment variables in Settings › Claude are now stored encrypted. Nothing to do.
+- **Tasks:** A session that wakes right after Dash starts has your environment variables again. Nothing to do.
+- **Notifications:** Dash no longer shows "Notifications enabled!" at every start, only as you turn them on.
