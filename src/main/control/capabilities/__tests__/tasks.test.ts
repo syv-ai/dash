@@ -771,6 +771,17 @@ describe('a prompt that waits for the next start', () => {
     });
     const get = () => registry.call(orch, 'tasks.get', { taskId: 'child' });
     expect(await get()).toMatchObject({ pendingPrompt: 'Fix it.' });
+    const long = 'word '.repeat(100);
+    tasks.find((t) => t.id === 'child')!.pendingPrompt = long;
+    const listed = (await registry.call(orch, 'tasks.list', {
+      includeArchived: true,
+    })) as {
+      id: string;
+      pendingPrompt: string;
+    }[];
+    expect(listed.find((t) => t.id === 'child')!.pendingPrompt).toMatch(/^word .{195}…$/);
+    expect(await get()).toMatchObject({ pendingPrompt: long });
+    tasks.find((t) => t.id === 'child')!.pendingPrompt = 'Fix it.';
     expect(await registry.call(orch, 'tasks.dropPrompt', { taskId: 'child' })).toMatchObject({
       dropped: 'Fix it.',
       task: { id: 'child', pendingPrompt: null },

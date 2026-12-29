@@ -261,9 +261,10 @@ async function startDash() {
   const { supervisorService } = await import('../SupervisorService');
   const { taskSessionService: sessions } = await import('../TaskSessionService');
   const { remoteControlService } = await import('../RemoteControlService');
+  const taskListChanged = vi.fn();
   sessions.connect({
     sessionAccess: () => null,
-    taskListChanged: () => {},
+    taskListChanged,
     conversation: { prepare: async () => {}, env: () => ({}), context: '', run: async () => {} },
   });
   const { telemetryService } = await import('@main/services/telemetry');
@@ -271,6 +272,7 @@ async function startDash() {
   return {
     db,
     sessions,
+    taskListChanged,
     hookServer,
     /** A listing as the processes just started find their connection made or failed. */
     list: () => {
@@ -1194,6 +1196,12 @@ describe('the prompt a session was started with', () => {
   const PROMPT = '- fix the login\n\n  and its test ';
   const promptOf = (args: string[]) => (args.includes('--') ? args.at(-1) : null);
   const last = () => claude.dispatched.at(-1)!;
+  const failing = (verb: string) => {
+    m.claude = async (args) => {
+      if (args[0] === verb) throw new Error('no');
+      return claude.cli(args);
+    };
+  };
   const unsureToasts = () =>
     m.broadcast.mock.calls
       .filter(([channel, toast]) => channel === 'app:toast' && /^prompt-unsure/.test(toast.key))
@@ -1292,6 +1300,22 @@ describe('the prompt a session was started with', () => {
       };
       await expect(dash.sessions.start(taskId)).rejects.toThrow();
       m.claude = claude.cli;
+    });
+
+    it('is told to the task list, by each start that leaves it waiting, takes it or drops it', async () => {
+      const { projectId } = dash.db.getTask(taskId)!;
+      const told = async (work: () => Promise<unknown>) => {
+        dash.taskListChanged.mockClear();
+        await work().catch(() => {});
+        return dash.taskListChanged.mock.calls;
+      };
+      failing('--bg');
+      expect(await told(() => dash.sessions.start(taskId))).toEqual([[projectId]]);
+      expect(await told(() => dash.sessions.dropPendingPrompt(taskId))).toEqual([[projectId]]);
+      expect(await told(() => dash.sessions.start(taskId))).toEqual([]);
+      dash.sessions.setInitialPrompt(taskId, PROMPT);
+      m.claude = claude.cli;
+      expect(await told(() => dash.sessions.start(taskId))).toEqual([[projectId]]);
     });
 
     it('goes before the prompt of a restart', async () => {
@@ -1401,12 +1425,6 @@ describe('the prompt a session was started with', () => {
     expect(dash.db.getPendingPrompt(taskId)).toBeNull();
   });
 
-  const failing = (verb: string) => {
-    m.claude = async (args) => {
-      if (args[0] === verb) throw new Error('no');
-      return claude.cli(args);
-    };
-  };
   const sent = () => claude.dispatched.map(promptOf);
   const sleepAndWake = async () => {
     await dash.sessions.stop(taskId, 'manual');

@@ -61,6 +61,7 @@ import { ControlError, defineCapability, type Registry } from '../registry';
 import { forgeNumber } from './fields';
 import { messageHeader, replyAfterMessage } from './transcriptReply';
 import { assertLaunchOptions } from './launchOptionsGate';
+import { cutText } from '@shared/markdownText';
 import { callerString } from '@main/utils/callers';
 import { IpcError } from '@main/utils/errors';
 import { shownProcesses } from './system';
@@ -395,6 +396,11 @@ export function assertNotArchived(task: Task): void {
   if (task.archivedAt) throw new ControlError(409, `${task.name} is archived; restore it first`);
 }
 
+const LISTED_PROMPT = 200;
+
+const inShort = (prompt: string | null) =>
+  prompt && prompt.length > LISTED_PROMPT ? `${cutText(prompt, LISTED_PROMPT)}…` : prompt;
+
 /** What a start answers with of an earlier prompt that didn't go along. */
 const promptNotSent = (started: Restarted | null) =>
   started?.promptNotSent ? { promptNotSent: started.promptNotSent } : {};
@@ -659,7 +665,7 @@ export function registerTaskCapabilities(registry: Registry, deps: TaskCapabilit
     defineCapability({
       name: 'tasks.list',
       summary:
-        "List Dash tasks with their state (idle, working, waiting, error, stopped or needs-trust). An agent inside a task sees itself, the tasks under it and the tasks it created; Dash's orchestrator sees every project's. Archived tasks are left out unless includeArchived is set.",
+        "List Dash tasks with their state (idle, working, waiting, error, stopped or needs-trust). An agent inside a task sees itself, the tasks under it and the tasks it created; Dash's orchestrator sees every project's. Archived tasks are left out unless includeArchived is set. A long pendingPrompt is cut short; `dashctl tasks get` has all of it.",
       input: z.object({
         projectId: z.string().optional().describe('Only tasks of this project'),
         includeArchived: z.boolean().optional(),
@@ -673,7 +679,10 @@ export function registerTaskCapabilities(registry: Registry, deps: TaskCapabilit
           .flatMap((id) => deps.getTasks(id))
           .filter((t) => ctx.scope.canSeeTask(t))
           .filter((t) => input.includeArchived || t.archivedAt == null)
-          .map(view);
+          .map((task) => {
+            const listed = view(task);
+            return { ...listed, pendingPrompt: inShort(listed.pendingPrompt) };
+          });
       },
     }),
   );
@@ -1457,7 +1466,7 @@ export function registerTaskCapabilities(registry: Registry, deps: TaskCapabilit
     defineCapability({
       name: 'tasks.restart',
       summary:
-        "Restart a task's Claude Code session: by default the same conversation in a fresh process, so it picks up changed settings; with --fresh a new conversation in the same task, worktree, name and launch settings. --prompt is sent as the new session's first message. An earlier prompt the session hasn't read yet goes with the new session, before --prompt in the same message; with --fresh it is dropped. Where either is a slash command they can't share a message: refused (409), nothing restarted. Where one doesn't go along, the answer has `promptNotSent` ({why, message, text}): why is dropped, or unsure where Dash can't tell whether Claude read it. With --when-idle the restart waits for the task's turn and its running subagents to end (idle, error or asleep), but not for background shell commands or monitors: it returns {queued: true} at once, and a newer queued restart of the task replaces it; without it, returns the task. A task can restart itself only with --when-idle, since a restart now would cut its own call. Every restart cuts what the session still runs, background commands included. The scratchpad's files move to the new session's, a moment after it starts: name one as $CLAUDE_JOB_DIR/tmp/<name>, since the folder's absolute path can change.",
+        "Restart a task's Claude Code session: by default the same conversation in a fresh process, so it picks up changed settings; with --fresh a new conversation in the same task, worktree, name and launch settings. --prompt is sent as the new session's first message. An earlier prompt the session hasn't read yet goes with the new session, before --prompt in the same message; with --fresh it is dropped. Where either is a slash command they can't share a message: refused (409), nothing restarted; `dashctl tasks drop-prompt` drops one no session has been given yet. Where one doesn't go along, the answer has `promptNotSent` ({why, message, text}): why is dropped, or unsure where Dash can't tell whether Claude read it. With --when-idle the restart waits for the task's turn and its running subagents to end (idle, error or asleep), but not for background shell commands or monitors: it returns {queued: true} at once, and a newer queued restart of the task replaces it; without it, returns the task. A task can restart itself only with --when-idle, since a restart now would cut its own call. Every restart cuts what the session still runs, background commands included. The scratchpad's files move to the new session's, a moment after it starts: name one as $CLAUDE_JOB_DIR/tmp/<name>, since the folder's absolute path can change.",
       input: z.object({
         taskId: z.string().describe('The task id'),
         fresh: z

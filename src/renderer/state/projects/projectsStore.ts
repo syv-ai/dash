@@ -600,7 +600,7 @@ export const useProjects = create<ProjectsStore>((set, get) => ({
     if (!task?.pendingPrompt) return;
     // Opening it starts its session, so this is where it can still be dropped.
     toast.info(`${task.name} still has a prompt to send`, {
-      description: 'Claude never got it. It goes as soon as you open the task.',
+      description: "Claude hasn't read it. It goes as soon as you open the task.",
       whole: task.pendingPrompt,
       key: `pending-prompt:${id}`,
       lasting: true,
@@ -610,7 +610,7 @@ export const useProjects = create<ProjectsStore>((set, get) => ({
   dropPendingPrompt: async (taskId) => {
     const agreed = await confirm({
       title: 'Drop this prompt?',
-      message: 'It was never sent to Claude, and Dash keeps no copy of it.',
+      message: "Claude hasn't read it, and Dash keeps no copy of it.",
       confirmLabel: 'Drop prompt',
       destructive: true,
     });

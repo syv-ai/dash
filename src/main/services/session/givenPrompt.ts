@@ -117,7 +117,7 @@ const isCommand = (prompt: string) => /^\s*\/[\w:-]+(?=\s|$)/.test(prompt);
 export class PromptWaitsError extends IpcError {
   constructor(name: string) {
     super(
-      `Claude hasn't read ${name}'s earlier prompt yet, and a command can't go in one message with another prompt, so nothing was restarted. Wait until Claude has read it, or give --fresh, which drops it.`,
+      `Claude hasn't read ${name}'s earlier prompt yet, and a command can't go in one message with another prompt, so nothing was restarted. Wait until Claude has read it, drop it with \`dashctl tasks drop-prompt\` where no session has it yet, or give --fresh, which drops it.`,
       'CONFLICT',
     );
     this.name = 'PromptWaitsError';
@@ -166,7 +166,8 @@ export function withPromptsTold(
 ): unknown {
   const isKept = databaseService.getPendingPrompt(taskId) !== null;
   const lines = [
-    isKept && "Its prompt is kept and goes with the task's next start: don't send it again.",
+    isKept &&
+      "Its prompt is kept and goes with the task's next start: don't send it again. `dashctl tasks drop-prompt` drops it.",
     notSent && `${notSent.message}. It was:\n${notSent.text}`,
   ].filter(Boolean);
   if (lines.length === 0) return err;

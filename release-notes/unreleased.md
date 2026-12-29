@@ -19,3 +19,4 @@ Lengths count the text as shown, without inline code's backticks. `releaseNotes.
 - **Tasks:** A prompt sent into a conversation is no longer lost when its session restarts or sleeps first. Nothing to do.
 - **Tasks:** A prompt that waits because a session didn't start shows under the task, where you can drop it.
 - **dashctl:** `tasks get` shows such a prompt as `pendingPrompt`, and `tasks drop-prompt` drops it.
+- **Tasks:** Where a session didn't start, Restart session in the task menu starts it again.
