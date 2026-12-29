@@ -70,7 +70,7 @@ export function registerConversationIpc(): void {
       conversationService.showRunning(taskId, words),
     'conversation:interrupt': (_event, { taskId }) => conversationService.interrupt(taskId),
     'conversation:cycleMode': (_event, { taskId }) => conversationService.cycleMode(taskId),
-    'conversation:pressInPane': (_event, { taskId, button }) =>
-      conversationService.pressInPane(taskId, button),
+    'conversation:pressInPane': (_event, { taskId, press }) =>
+      conversationService.pressInPane(taskId, press),
   });
 }

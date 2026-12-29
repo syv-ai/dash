@@ -1,4 +1,5 @@
-import { CLOSE_PANE, paneButtons, type PaneButton } from '@shared/conversation/pane';
+import { useState } from 'react';
+import { besideButtons, paneButtons } from '@shared/conversation/pane';
 import { Button } from '@renderer/ui/primitives';
 import { AskedArea } from './AskedArea';
 import { pressInPane } from './dockStore';
@@ -7,9 +8,16 @@ import { ScreenLines } from './ScreenLines';
 
 /** The pane a mod has open, word for word over the message box, its buttons as Dash's own. */
 export function ModPane({ taskId, lines }: { taskId: string; lines: readonly string[] }) {
-  const press = (button: PaneButton) => void pressInPane(taskId, button);
-  const isClose = ({ label }: PaneButton) => label === CLOSE_PANE;
-  const buttons = paneButtons(lines);
+  const [isPressing, setIsPressing] = useState(false);
+  const press = (at: number) => {
+    if (isPressing) return;
+    setIsPressing(true);
+    void pressInPane(taskId, lines, at).then(() => setIsPressing(false));
+  };
+  const buttons = paneButtons(lines).map((button, at) => ({ ...button, at }));
+  const isAlone = (label: string) => buttons.filter((b) => b.label === label).length === 1;
+  // Only marked as off: one that is disabled loses the keyboard.
+  const off = { 'aria-disabled': isPressing || undefined };
   return (
     <section
       aria-label="A mod's pane"
@@ -17,25 +25,22 @@ export function ModPane({ taskId, lines }: { taskId: string; lines: readonly str
     >
       <p className="type-caption">A mod in this session shows this.</p>
       <AskedArea label="What the mod shows">
-        <ScreenLines lines={lines.filter((line) => line !== CLOSE_PANE)} />
+        <ScreenLines lines={lines.slice(0, -1)} />
       </AskedArea>
       <PanelFooter>
         <div className="mr-auto flex min-w-0 flex-wrap gap-1.5">
-          {buttons
-            .filter((button) => !isClose(button))
-            .map((button) => (
-              <Button
-                key={`${button.nth} ${button.label}`}
-                variant="secondary"
-                size="sm"
-                onClick={() => press(button)}
-              >
-                {button.label}
+          {buttons.slice(0, -1).map(({ label, line, at }) => {
+            const beside = isAlone(label) ? '' : besideButtons(lines[line]!);
+            return (
+              <Button key={at} {...off} variant="secondary" size="sm" onClick={() => press(at)}>
+                {label}
+                {beside && <span className="type-caption max-w-48 truncate">{beside}</span>}
               </Button>
-            ))}
+            );
+          })}
         </div>
-        {buttons.filter(isClose).map((button) => (
-          <Button key="close" variant="ghost" size="sm" onClick={() => press(button)}>
+        {buttons.slice(-1).map(({ label, at }) => (
+          <Button key={label} {...off} variant="ghost" size="sm" onClick={() => press(at)}>
             Close
           </Button>
         ))}

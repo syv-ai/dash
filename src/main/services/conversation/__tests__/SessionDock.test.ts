@@ -600,48 +600,83 @@ describe('input', () => {
 });
 
 describe("a mod's pane", () => {
-  const openPane = async (pane = new FakePane()) => {
+  const ROWS = ['Runs', 'A [ Run ]', 'B [ Run ]', 'C [ Run ]'];
+  const CLOSE = 3;
+  const openPane = async (pane = new FakePane(ROWS)) => {
     shown = pane;
     await dock.open();
     await draws();
     return pane;
   };
+  /** The person presses the button at that place, on the pane they saw. */
+  const press = (at: number, lines = [...ROWS, 'close panel']) =>
+    done(dock.pressInPane({ lines, at }));
 
   it('shows with the message box, and goes as it is closed', async () => {
     const pane = await openPane();
-    expect(dock.state).toMatchObject({
-      kind: 'compose',
-      pane: ['Pressed 0', '[ Press me ] [ Start over ]', 'close panel'],
-    });
-    expect(await done(dock.pressInPane({ label: 'close panel', nth: 0 }))).toBe('done');
-    expect(pane.pressed).toEqual(['close']);
+    expect(dock.state).toMatchObject({ kind: 'compose', pane: [...ROWS, 'close panel'] });
+    expect(await press(CLOSE)).toBe('done');
+    expect(pane.pressed).toEqual(['close panel']);
     expect(dock.state).toMatchObject({ kind: 'compose', pane: null });
   });
 
-  it('presses the button meant, and gives the message box the keyboard back', async () => {
-    const pane = await openPane();
-    expect(await done(dock.pressInPane({ label: 'Start over', nth: 0 }))).toBe('done');
-    expect(pane).toMatchObject({ pressed: ['Start over'], hasKeyboard: false, boxed: '' });
-    expect(dock.state).toMatchObject({ pane: expect.arrayContaining(['Pressed 1']) });
-  });
+  it.each([false, true])(
+    'presses the button meant, and gives the message box the keyboard back (a dialog: %s)',
+    async (isDialog) => {
+      const pane = await openPane(new FakePane(ROWS, isDialog));
+      expect(await press(1)).toBe('done');
+      expect(pane).toMatchObject({ pressed: ['B [ Run ]'], hasKeyboard: false, boxed: '' });
+    },
+  );
 
-  it('presses in one that has the keyboard already', async () => {
-    const pane = await openPane(new FakePane(true));
-    expect(await done(dock.pressInPane({ label: 'Press me', nth: 0 }))).toBe('done');
-    expect(pane.pressed).toEqual(['Press me']);
-  });
-
-  it('presses nothing for a button that is gone', async () => {
+  it('presses nothing where a row went since the person saw it', async () => {
     const pane = await openPane();
-    expect(await done(dock.pressInPane({ label: 'Press me', nth: 1 }))).toBe('STALE');
+    pane.rows = ROWS.filter((row) => !row.startsWith('A'));
+    expect(await press(1)).toBe('STALE');
     expect(pane).toMatchObject({ pressed: [], boxed: '' });
+  });
+
+  it.each([1, 2])('presses nothing where a row goes before Tab %i', async (tab) => {
+    const pane = await openPane();
+    pane.before[tab] = () => (pane.rows = ROWS.filter((row) => !row.startsWith('A')));
+    expect(await press(1)).toBe('STALE');
+    expect(pane).toMatchObject({ pressed: [], hasKeyboard: false });
+  });
+
+  it('presses nothing on another pane with the same button', async () => {
+    const pane = await openPane(new FakePane(['Set up', 'Delete the files?', '[ OK ]']));
+    pane.rows = ['Set up', 'Reset the branch?', '[ OK ]'];
+    const seen = ['Set up', 'Delete the files?', '[ OK ]', 'close panel'];
+    expect(await press(0, seen)).toBe('STALE');
+    expect(await press(1, seen)).toBe('STALE');
+    expect(pane.pressed).toEqual([]);
+  });
+
+  it('presses on one whose clock goes on meanwhile', async () => {
+    const pane = await openPane(new FakePane(['Timer', '00:12 ███░', '[ Stop ]']));
+    pane.rows = ['Timer', '00:15 ████', '[ Stop ]'];
+    pane.before[1] = () => (pane.rows = ['Timer', '00:16 done soon', '[ Stop ]']);
+    expect(await press(0, ['Timer', '00:12 ███░', '[ Stop ]', 'close panel'])).toBe('done');
+    expect(pane.pressed).toEqual(['[ Stop ]']);
   });
 
   it('presses nothing on a prompt that opens on the way', async () => {
     const pane = await openPane();
-    pane.promptComes = true;
-    expect(await done(dock.pressInPane({ label: 'Press me', nth: 0 }))).toBe('NOT_TAKEN');
+    pane.before[1] = () => (pane.isAsking = true);
+    expect(await press(0)).toBe('PROMPT_OPEN');
     expect(pane.pressed).toEqual([]);
     expect(dock.state.kind).toBe('panel');
+  });
+
+  it('gives up in seconds on one that never stands still', async () => {
+    const pane = await openPane();
+    // Its keys never arrive.
+    pane.write = () => {};
+    const redraws = setInterval(() => hooks.onOutput(), 30);
+    let end: unknown;
+    void dock.pressInPane({ lines: [...ROWS, 'close panel'], at: 0 }).catch((err) => (end = err));
+    await vi.advanceTimersByTimeAsync(8_000);
+    clearInterval(redraws);
+    expect(end).toMatchObject({ reason: 'NOT_TAKEN' });
   });
 });

@@ -1,7 +1,7 @@
 import { caught } from '@shared/caught';
 import type { Dock, PanelAction } from '@shared/conversation/dock';
 import type { Message } from '@shared/message';
-import type { PaneButton } from '@shared/conversation/pane';
+import type { PanePress } from '@shared/conversation/pane';
 import { isLeftByEditor, type Panel } from '@shared/conversation/panel';
 import {
   isDrawn,
@@ -215,8 +215,8 @@ export class SessionDock {
     return this.input(cycleMode);
   }
 
-  pressInPane(button: PaneButton): Promise<void> {
-    return this.input((terminal) => pressInPane(terminal, button));
+  pressInPane(press: PanePress): Promise<void> {
+    return this.input((terminal) => pressInPane(terminal, press));
   }
 
   private input(work: (terminal: SessionTerminal) => Promise<void>): Promise<void> {

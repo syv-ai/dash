@@ -12,6 +12,7 @@ import {
   UP,
   type Compose,
   type Frame,
+  type Pane,
   type PanelFrame,
 } from '@main/claudeContract/screenReader';
 import type { IpcErrorCode } from '@shared/ipcResponse';
@@ -25,7 +26,7 @@ import {
   type Panel,
 } from '@shared/conversation/panel';
 import { indexOfStop, nameOf, stopsIn, type StopName } from '@shared/conversation/keyedStops';
-import { paneButtons, type PaneButton } from '@shared/conversation/pane';
+import { hasSameButtons, isPaneSeen, paneButtons, type PanePress } from '@shared/conversation/pane';
 import { IpcError } from '@main/utils/errors';
 import { hasSameTabNames, isSameList, isSamePrompt } from './samePanel';
 
@@ -60,7 +61,7 @@ export type RefusalReason =
 
 const REFUSALS: Record<RefusalReason, { code: IpcErrorCode; words: string }> = {
   PROMPT_OPEN: { code: 'PROMPT_OPEN', words: 'Answer what Claude asks first.' },
-  STALE: { code: 'STALE', words: 'Claude Code no longer asks this.' },
+  STALE: { code: 'STALE', words: 'Claude Code no longer shows this.' },
   NOT_TAKEN: { code: 'NOT_TAKEN', words: "Claude Code didn't take that. Try again." },
   GONE: { code: 'UNAVAILABLE', words: "The session isn't attached." },
 };
@@ -556,46 +557,70 @@ export async function cycleMode(terminal: SessionTerminal): Promise<void> {
   terminal.write(SHIFT_TAB);
 }
 
-/** Buttons and tabs Tab goes through before it is taken to go round without the one meant. */
-const MAX_STOPS = 30;
+/** How long a press looks for its button: a pane that never stands still would hold up what the person does next. */
+const PRESS_MS = 4000;
+/** Looks for what a key did before it is taken to have gone elsewhere. */
+const LOOKS = 4;
 
-/** Presses a button of a mod's pane, by Tab from one to the next, and gives the message box the keyboard back. */
-export async function pressInPane(terminal: SessionTerminal, button: PaneButton): Promise<void> {
-  // Tab takes what the box suggests, where the keyboard is still there.
-  await clearBox(terminal);
-  if (!placeOf(await terminal.read(), button)) throw new InputRefused('STALE');
-  const pressed = await tabTo(terminal, button);
-  if (pressed) terminal.write(ENTER);
+/**
+ * Presses a button of a mod's pane, by Tab from one to the next, and gives the
+ * message box the keyboard back. Refused where the pane isn't the one the person
+ * saw, or changes on the way so that the button may be another's.
+ */
+export async function pressInPane(terminal: SessionTerminal, press: PanePress): Promise<void> {
+  const until = Date.now() + PRESS_MS;
+  const first = await terminal.read({ soon: true });
+  if (first.kind !== 'compose') throw new InputRefused('PROMPT_OPEN');
+  if (!first.pane || !isPaneSeen(press.lines, first.pane.lines)) throw new InputRefused('STALE');
+  // Text in the box keeps the keyboard.
+  if (first.draft) await clearBox(terminal);
+  const refusal = await tabTo(terminal, { lines: first.pane.lines, at: press.at }, until);
+  if (!refusal) terminal.write(ENTER);
   const after = await terminal.read();
-  if (after.kind === 'compose' && after.pane?.cursor) terminal.write(PANE_FOCUS);
-  if (!pressed) throw new InputRefused('NOT_TAKEN');
-}
-
-/** The button in the pane on screen, and whether it has the keyboard; null where it isn't there. */
-function placeOf(frame: Frame, { label, nth }: PaneButton): { hasKeyboard: boolean } | null {
-  const pane = frame.kind === 'compose' ? frame.pane : null;
-  const found = paneButtons(pane?.lines ?? []).find((b) => b.label === label && b.nth === nth);
-  if (!pane || !found) return null;
-  return { hasKeyboard: pane.cursor?.line === found.line && pane.cursor.x === found.x };
-}
-
-/** Goes to the button; false where Tab never gets there. */
-async function tabTo(terminal: SessionTerminal, button: PaneButton): Promise<boolean> {
-  // Nothing says which has the keyboard before a Tab, and the key takes it from a pane that had it.
-  for (let turn = 0; turn < 2; turn++) {
-    terminal.write(PANE_FOCUS);
-    await terminal.read();
-    for (let i = 0; i < MAX_STOPS; i++) {
-      terminal.write(TAB);
-      const frame = await terminal.read();
-      const place = placeOf(frame, button);
-      if (!place) return false;
-      if (place.hasKeyboard) return true;
-      if (frame.kind !== 'compose' || !frame.pane?.cursor) break;
-    }
-    await clearBox(terminal);
+  if (after.kind === 'compose') {
+    if (after.pane?.cursor) terminal.write(PANE_FOCUS);
+    // A Tab in the box takes what it suggests.
+    else if (after.draft) await clearBox(terminal);
   }
-  return false;
+  if (refusal) throw new InputRefused(refusal);
+}
+
+/** Which stop of the pane has the keyboard: a button by its place among them, anything else by its line. */
+function stopIn({ lines, cursor }: Pane): string | null {
+  if (!cursor) return null;
+  const at = paneButtons(lines).findIndex(({ line, x }) => line === cursor.line && x === cursor.x);
+  return at < 0 ? `${cursor.x} ${lines[cursor.line]}` : `button ${at}`;
+}
+
+/** Goes to the button, a Tab at a time; why not, where it doesn't get there. */
+async function tabTo(
+  terminal: SessionTerminal,
+  { lines, at }: PanePress,
+  until: number,
+): Promise<RefusalReason | null> {
+  let stop: string | null = null;
+  let hasTurned = false;
+  terminal.write(PANE_FOCUS);
+  await terminal.read({ soon: true });
+  while (Date.now() < until) {
+    terminal.write(TAB);
+    const was: string | null = stop;
+    // One that shows late would have the next Tab go past the button.
+    for (let i = 0; stop === was && (was === null ? i < LOOKS : Date.now() < until); i++) {
+      const frame = await terminal.read({ soon: true });
+      if (frame.kind !== 'compose') return 'PROMPT_OPEN';
+      if (!frame.pane || !hasSameButtons(lines, frame.pane.lines)) return 'STALE';
+      stop = stopIn(frame.pane);
+    }
+    if (stop === `button ${at}`) return null;
+    if (stop !== null) continue;
+    if (hasTurned) return 'NOT_TAKEN';
+    // Nothing says that a pane had the keyboard already: then the key took it away.
+    hasTurned = true;
+    terminal.write(PANE_FOCUS);
+    await terminal.read({ soon: true });
+  }
+  return 'NOT_TAKEN';
 }
 
 /** Stops the turn that runs; nothing when none does, as Escape would then do something else. */

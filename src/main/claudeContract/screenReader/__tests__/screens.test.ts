@@ -253,6 +253,27 @@ describe('the message box', () => {
 describe('screens a run rarely leaves behind', () => {
   const read = (lines: string[], row = lines.length - 1) =>
     parseScreen({ lines, cursor: { x: lines[row]!.length, y: row } }, SESSION);
+  const over = (...lines: string[]) => read([...lines, 'manual mode on', ` ${SESSION}`, '$']);
+  const OVER = 'Worked for 0s · done 1:00 AM';
+
+  it.each([
+    [[OVER, 'Builds', 'Loading…', '[ Stop ]', 'close panel'], 'Builds'],
+    // The hint to interrupt is gone while the pane has the keyboard.
+    [['claude: hi', 'and more', 'Working…', 'Tip: a tip', 'Builds', 'close panel'], 'Builds'],
+    [['claude: hi', 'Queued  ·  ctrl+x ctrl+s to send now', 'Builds', 'close panel'], 'Builds'],
+  ])("has a mod's pane from its first line: %j", (lines, first) => {
+    const frame = over(...lines);
+    expect(frame).toMatchObject({ pane: { lines: expect.arrayContaining(['close panel']) } });
+    expect(frame.kind === 'compose' && frame.pane?.lines[0]).toBe(first);
+  });
+
+  it.each([
+    [['claude: The last line is', 'close panel', 'and it closes it.', 'Working…']],
+    [['claude: The last line is', 'close panel', 'Working…', 'Tip: a tip']],
+    [['you: /help', 'Keys', 'close panel', 'and it closes.']],
+  ])("takes no text for a mod's pane: %j", (lines) => {
+    expect(over(...lines)).toMatchObject({ kind: 'compose', pane: null });
+  });
   const PROMPT = [
     'Permission Required: Bash command',
     'Do you want to proceed?',
