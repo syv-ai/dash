@@ -620,14 +620,60 @@ describe("a mod's pane", () => {
     expect(dock.state).toMatchObject({ kind: 'compose', pane: null });
   });
 
-  it.each([false, true])(
-    'presses the button meant, and gives the message box the keyboard back (a dialog: %s)',
-    async (isDialog) => {
-      const pane = await openPane(new FakePane(ROWS, isDialog));
+  it.each([-1, 0, 1])(
+    'presses the button meant, and gives the message box the keyboard back (it starts at %i)',
+    async (startsAt) => {
+      const pane = await openPane();
+      pane.startsAt = startsAt;
       expect(await press(1)).toBe('done');
       expect(pane).toMatchObject({ pressed: ['B [ Run ]'], hasKeyboard: false, boxed: '' });
     },
   );
+
+  it('refuses once on one that had the keyboard unseen, which then gave it away', async () => {
+    const pane = await openPane(new FakePane(ROWS, true));
+    pane.suggests = 'run the tests';
+    expect(await press(1)).toBe('NOT_TAKEN');
+    expect(pane).toMatchObject({ pressed: [], sent: [], boxed: '', hasKeyboard: false });
+    expect(await press(1)).toBe('done');
+    expect(pane).toMatchObject({ pressed: ['B [ Run ]'], sent: [], boxed: '' });
+  });
+
+  it.each(
+    [800, 1_000].flatMap((ms) =>
+      [-1, 0].flatMap((startsAt) => [false, true].map((isDialog) => ({ ms, startsAt, isDialog }))),
+    ),
+  )('sends nothing and presses no other in a session that stalls: %j', async (stalled) => {
+    const { ms, startsAt, isDialog } = stalled;
+    const pane = await openPane(new FakePane(ROWS, isDialog));
+    pane.suggests = 'run the tests';
+    pane.startsAt = startsAt;
+    for (const at of [0, 1]) {
+      pane.stall(ms, () => hooks.onOutput());
+      const before = pane.pressed.length;
+      const end = await press(at);
+      const meant = end === 'done' ? [ROWS[at + 1]] : [];
+      expect(pane.pressed.slice(before)).toEqual(meant);
+      expect(pane).toMatchObject({ sent: [], boxed: '' });
+    }
+  });
+
+  it('sends nothing in one that stalls for longer than a press looks', async () => {
+    const pane = await openPane(new FakePane(ROWS, true));
+    pane.suggests = 'run the tests';
+    pane.stall(3_000, () => hooks.onOutput());
+    expect(await press(1)).toBe('NOT_TAKEN');
+    expect(pane).toMatchObject({ pressed: [], sent: [] });
+    expect(await press(1)).toBe('done');
+    expect(pane).toMatchObject({ pressed: ['B [ Run ]'], sent: [] });
+  });
+
+  it('goes past fields that look alike', async () => {
+    const rows = ['Form', '<Type here>', '<Type here>', '[ Save ]'];
+    const pane = await openPane(new FakePane(rows));
+    expect(await press(0, [...rows, 'close panel'])).toBe('done');
+    expect(pane.pressed).toEqual(['[ Save ]']);
+  });
 
   it('presses nothing where a row went since the person saw it', async () => {
     const pane = await openPane();

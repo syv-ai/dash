@@ -336,6 +336,7 @@ export const SCENARIOS = {
       ...[...say('/parity-pane'), until(/^close panel$/), shot('open')],
       ...[PANE_FOCUS, TAB, shot('first'), TAB, shot('second')],
       ...[SHIFT_TAB, ENTER, until(/^Pressed 1$/), shot('pressed'), PANE_FOCUS],
+      ...[...say('/parity-pin'), until(/^⚠ /), shot('pinned')],
       ...[...say('please TALK_SLOWLY'), until(/^claude: word1/), shot('busy')],
     ],
   },

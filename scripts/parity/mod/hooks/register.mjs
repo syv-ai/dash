@@ -15,6 +15,7 @@ export const register = (on) => {
     const started = await next(e);
     await $.command.register({ name: 'parity-lists', description: 'Post the lists' });
     await $.command.register({ name: 'parity-pane', description: 'Open a pane' });
+    await $.command.register({ name: 'parity-pin', description: 'Pin a notice' });
     return started;
   });
 
@@ -35,6 +36,11 @@ export const register = (on) => {
   on('command.run', { command: 'parity-pane' }, async ($) => {
     await $.ui.open({ id: 'parity', title: 'A pane' });
     return { text: 'Opened.' };
+  });
+
+  on('command.run', { command: 'parity-pin' }, ($) => {
+    $.ui.status('3 left');
+    return { text: 'Pinned.' };
   });
 
   on('ui.render', { component: 'Pane', requestId: 'parity' }, ($, e) => {

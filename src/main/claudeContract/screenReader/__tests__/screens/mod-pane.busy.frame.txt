@@ -19,6 +19,7 @@
   },
   "notes": [
     "Working…",
-    "Tip: a tip"
+    "Tip: a tip",
+    "⚠ parity: 3 left"
   ]
 }

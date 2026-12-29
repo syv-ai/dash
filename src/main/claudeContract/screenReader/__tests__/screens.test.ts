@@ -261,6 +261,7 @@ describe('screens a run rarely leaves behind', () => {
     // The hint to interrupt is gone while the pane has the keyboard.
     [['claude: hi', 'and more', 'Working…', 'Tip: a tip', 'Builds', 'close panel'], 'Builds'],
     [['claude: hi', 'Queued  ·  ctrl+x ctrl+s to send now', 'Builds', 'close panel'], 'Builds'],
+    [[OVER, 'Builds', 'close panel', '⚠ ci: 3 left', '⚠ other: on'], 'Builds'],
   ])("has a mod's pane from its first line: %j", (lines, first) => {
     const frame = over(...lines);
     expect(frame).toMatchObject({ pane: { lines: expect.arrayContaining(['close panel']) } });

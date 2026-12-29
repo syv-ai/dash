@@ -101,6 +101,8 @@ export const ANNOUNCED = /^\[(?:.+ on|\d+ suggestions?)\]$/;
 export const EFFORT = /^effort: /;
 export const BUSY = /\besc to interrupt\b/;
 export const QUEUED = /^Queued +· /;
+/** What a mod has pinned (`$.ui.status`), after its name. */
+export const PINNED = /^⚠ /;
 export const PROMPT_COMING = /^Waiting for permission…$/;
 /** Stands where a prompt says how to answer it while the message box has text, which takes the keys. */
 export const BEHIND_TEXT = /^Send or clear your message to answer\b/;

@@ -230,7 +230,8 @@ const UNDER_PANE = [g.MODE, g.EFFORT, g.PROMPT_COMING, g.BEHIND_TEXT, g.SHELL_MO
 
 /**
  * A mod's pane, told by its last line and by where that stands: under what the
- * turn says of its progress, and right over the message box's own lines. Nothing
+ * turn says of its progress, and right over the message box's own lines, but for
+ * what mods have pinned. Nothing
  * marks where it starts, so what a command printed right above it is in it too.
  */
 function splitPane(
@@ -239,7 +240,7 @@ function splitPane(
 ): { pane: Pane | null; others: Line[] } {
   const end = lastIndex(over, (text) => text === CLOSE_PANE) + 1;
   const start = isIdle ? 0 : headEnd(over);
-  const next = over[end];
+  const next = over.slice(end).find(({ text }) => !g.PINNED.test(text));
   if (end <= start || (next && !matches(UNDER_PANE, next.text)))
     return { pane: null, others: over };
   const lines = over.slice(start, end);
