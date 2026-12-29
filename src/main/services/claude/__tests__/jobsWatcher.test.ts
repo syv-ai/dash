@@ -83,7 +83,9 @@ describe('JobsWatcher', () => {
     await heard(writeState('j2'));
     await heard(() => fs.existsSync(path.join(dir, 'j4')) || makeJob('j4'));
     await heard(writeState('j4'));
-    await heard(() => fs.rmSync(path.join(dir, 'j3'), { recursive: true, force: true }));
+    onChange.mockClear();
+    await removeDir(path.join(dir, 'j3'));
+    await vi.waitFor(() => expect(onChange).toHaveBeenCalled(), { timeout: 10_000 });
   }, 45_000);
 
   describe('on macOS', () => {
