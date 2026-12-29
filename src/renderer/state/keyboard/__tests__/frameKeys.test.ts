@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest';
 import { chordSpec, type Chord, type FrameKey } from '@shared/keyChord';
 import { runInit, type Teardown } from '@renderer/platform';
 import { makeElectronApiMock } from '@renderer/platform/__tests__/helpers/electronApiMock';
@@ -14,6 +14,13 @@ let tellMain: ReturnType<typeof vi.fn>;
 let hear: Map<string, (payload: unknown) => void>;
 let stops: Teardown[];
 let frame: HTMLIFrameElement;
+let open: MockInstance<typeof window.open>;
+/** Whether the person has pressed anything, in a frame too, that was not used up. */
+let isActive: boolean;
+/** A `focusin` meanwhile reaches no one. */
+let isUnheard = false;
+// Before any of Dash's own, which listen on the window too.
+window.addEventListener('focusin', (e) => isUnheard && e.stopImmediatePropagation(), true);
 
 const command = (id: string, ...keys: string[]) => ({
   id,
@@ -23,6 +30,16 @@ const command = (id: string, ...keys: string[]) => ({
 });
 
 beforeEach(() => {
+  isActive = false;
+  vi.stubGlobal('navigator', {
+    get userActivation() {
+      return { isActive };
+    },
+  });
+  open = vi.spyOn(window, 'open').mockImplementation(() => {
+    isActive = false;
+    return null;
+  });
   tellMain = vi.fn();
   hear = new Map();
   window.electronAPI = makeElectronApiMock({
@@ -32,7 +49,8 @@ beforeEach(() => {
       return () => hear.delete(channel);
     },
   }) as unknown as typeof window.electronAPI;
-  document.body.innerHTML = '<div data-pane="agent"><iframe tabindex="0"></iframe></div>';
+  document.body.innerHTML =
+    '<div data-pane="agent"><i tabindex="0"></i><iframe tabindex="0"></iframe></div>';
   frame = document.querySelector('iframe')!;
   const el = document.querySelector<HTMLElement>('[data-pane]')!;
   stops = [
@@ -53,10 +71,13 @@ beforeEach(() => {
 afterEach(() => {
   for (const stop of stops.reverse()) stop();
   run.mockReset();
+  open.mockRestore();
+  vi.unstubAllGlobals();
 });
 
 const asked = () => (tellMain.mock.lastCall?.[0] as Chord[]).map(chordSpec);
 const goInto = (el: HTMLElement) => {
+  isActive = true;
   el.focus();
   window.dispatchEvent(new Event('blur'));
 };
@@ -120,11 +141,82 @@ it('leaves the keyboard where the command put it, and gives it back from there',
 it('uses up the click in the page before it takes the keyboard out, or the page takes it back', () => {
   goInto(frame);
   const hadIt: boolean[] = [];
-  const open = vi.spyOn(window, 'open').mockImplementation(() => {
+  open.mockImplementation(() => {
     hadIt.push(document.activeElement === frame);
     return null;
   });
   hear.get('app:frameKey')!(CTRL_TAB);
-  expect(hadIt).toEqual([true]);
-  open.mockRestore();
+  expect(hadIt[0]).toBe(true);
+});
+
+describe('a page the person has gone from', () => {
+  let box: HTMLInputElement;
+  const later = () => new Promise((done) => setTimeout(done, 5));
+  /** By a press in it or by itself: the window hears no `focusin`, only that it lost the keyboard. */
+  const pageTakesIt = async () => {
+    isUnheard = true;
+    frame.focus();
+    isUnheard = false;
+    window.dispatchEvent(new Event('blur'));
+    await later();
+  };
+
+  beforeEach(async () => {
+    box = document.body.appendChild(document.createElement('input'));
+    box.focus();
+    isActive = true;
+    await pageTakesIt();
+    expect(document.activeElement).toBe(frame);
+    open.mockClear();
+  });
+
+  it('has its click used up before a press beside it takes the keyboard out', () => {
+    box.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+    expect(open).toHaveBeenCalledOnce();
+    open.mockClear();
+    box.focus();
+    box.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+    expect(open).not.toHaveBeenCalled();
+  });
+
+  it('has it used up as Dash or Tab takes the keyboard out', () => {
+    window.dispatchEvent(new Event('focus'));
+    expect(open).toHaveBeenCalledOnce();
+    // The window comes back from another app.
+    window.dispatchEvent(new Event('focus'));
+    expect(open).toHaveBeenCalledOnce();
+  });
+
+  it('gives back what it asked for just before, to what had the keyboard', async () => {
+    window.dispatchEvent(new Event('focus'));
+    box.focus();
+    await pageTakesIt();
+    expect(document.activeElement).toBe(box);
+  });
+
+  it("gives it back to the task's pane where that is gone", async () => {
+    window.dispatchEvent(new Event('focus'));
+    box.focus();
+    box.remove();
+    const heal = vi.spyOn(focus, 'heal');
+    await pageTakesIt();
+    expect(document.activeElement).not.toBe(frame);
+    expect(heal).toHaveBeenCalled();
+  });
+
+  it('has it again for a click in it, and where Dash gives it', async () => {
+    window.dispatchEvent(new Event('focus'));
+    box.focus();
+    isActive = true;
+    await pageTakesIt();
+    expect(document.activeElement).toBe(frame);
+
+    window.dispatchEvent(new Event('focus'));
+    box.focus();
+    window.dispatchEvent(new Event('blur'));
+    frame.focus();
+    await later();
+    expect(isActive).toBe(false);
+    expect(document.activeElement).toBe(frame);
+  });
 });

@@ -182,8 +182,9 @@ async function widgetChecks(ctx, record) {
 <script>
 // Once typed in, it goes after the keyboard for a second whenever it loses it.
 let tries = 0;
-addEventListener('blur', () => { tries ||= 100; });
-setInterval(() => { if (i.value && !document.hasFocus() && tries > 0) { tries--; i.blur(); i.focus(); } }, 10);
+const takeIt = () => { if (i.value && !document.hasFocus() && tries > 0) { tries--; i.blur(); i.focus(); } };
+addEventListener('blur', () => { tries = 100; takeIt(); });
+setInterval(takeIt, 10);
 dash.draft('unasked'); try { parent.document; p.style.height = '400px'; } catch {}</script>`;
   record('widget', `Try it:\n\n\`\`\`widget\n${page}\n\`\`\`\n\nAfter it.`, 'live');
   const height = await until(() => {
@@ -242,6 +243,32 @@ async function keptPageChecks({ until, inPage, check, send }) {
         : null;
     }, inDialog);
   check(await isKept(false), 'what is typed in a widget reaches its page');
+
+  /** The ways out of a page that stays in sight. */
+  const click = async (selector) => {
+    const at = await inPage((wanted) => {
+      const { left, top, height } = document.querySelector(wanted).getBoundingClientRect();
+      return { x: left + 20, y: top + height / 2 };
+    }, selector);
+    for (const type of ['mousePressed', 'mouseReleased'])
+      await send('Input.dispatchMouseEvent', { type, ...at, button: 'left', clickCount: 1 });
+  };
+  const box = 'textarea[aria-label="Message to Claude"]';
+  const ways = {
+    'a click in the message box': () => click(box),
+    'Dash giving the message box the keyboard': () =>
+      inPage((wanted) => document.querySelector(wanted).focus(), box),
+    Tab: async () => {
+      const tab = { key: 'Tab', code: 'Tab', windowsVirtualKeyCode: 9 };
+      await send('Input.dispatchKeyEvent', { type: 'keyDown', ...tab });
+      await send('Input.dispatchKeyEvent', { type: 'keyUp', ...tab });
+    },
+  };
+  for (const [way, leave] of Object.entries(ways)) {
+    await clickIn();
+    await leave();
+    check(!(await takesKeyboard()), `a widget in sight can't take the keyboard back after ${way}`);
+  }
 
   const task = await inPage(async () => {
     const { useProjects } = window.__dashSmoke;

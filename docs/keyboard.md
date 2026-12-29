@@ -45,6 +45,10 @@ Its last click is used up first (`spendClicks`), or it could take the keyboard b
 chord opened; so the field that had it takes it again only at the next key (`RUNNING_HEAD`,
 `previewDocument.ts`).
 
+- A page the person has gone from, by a press beside it, Tab or Dash moving the focus, can't take
+  the keyboard back while it is in sight either: its click is used up as it is left, and one
+  that asked just before gives the keyboard back (`guardKeyboard`, `state/keyboard/frameFocus.ts`).
+  Another press in it gives it the keyboard, as does Dash.
 - The page can't trigger one: only a person's real press comes this way, never an event a
   script makes, and the page isn't told of a chord that was taken.
 - A frame counts as a text field, as nothing outside can tell what is focused in it: bare
