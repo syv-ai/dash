@@ -86,7 +86,7 @@ export {
   QuestionnaireOwnChoice,
   QuestionnaireTitle,
 } from './questionnaire';
-export { MessageScroller, MessageScrollerItem } from './message-scroller';
+export { MessageScroller, MessageScrollerEarlier, MessageScrollerItem } from './message-scroller';
 export {
   Popover,
   PopoverAnchor,

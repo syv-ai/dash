@@ -35,6 +35,7 @@ const rowsOf = (entries: ConversationEntry[], life = { isLive: true, isAwake: tr
       cwd="/p"
       entries={entries}
       rows={toRows(entries, false)}
+      from={0}
       days={new Map()}
       {...life}
     />

@@ -32,6 +32,7 @@ const view = (entries: ConversationEntry[], isLive = true) => (
       cwd="/p"
       entries={entries}
       rows={toRows(entries, false)}
+      from={0}
       days={new Map()}
       isLive={isLive}
       isAwake

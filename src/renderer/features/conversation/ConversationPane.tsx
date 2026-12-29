@@ -5,7 +5,7 @@ import {
   type ConversationRow,
 } from '@shared/conversation/transcript';
 import { fullDay } from '@shared/time';
-import { Button, ErrorText, MessageScroller } from '@renderer/ui/primitives';
+import { ErrorText, MessageScroller, MessageScrollerEarlier } from '@renderer/ui/primitives';
 import { usePane } from '@renderer/state/keyboard';
 import { useRuntime } from '@renderer/state/runtime';
 import { cn } from '@renderer/lib';
@@ -16,10 +16,12 @@ import { attachDropped } from './draftStore';
 import { Dock } from './Dock';
 import { CONVERSATION_DOCK, focusDock } from './dockFocus';
 import { ConversationRows } from './ConversationRows';
+import { useDrawnRows } from './drawnRows';
 import { FolderContext } from './FileLink';
 import { NothingYet } from './NothingYet';
 import { liveOf, useLive } from './liveStore';
 import { SessionStrip } from './SessionStrip';
+import { useWidgets } from './widgetStore';
 
 /** Before the session has written its transcript. */
 const NONE: readonly ConversationEntry[] = [];
@@ -79,6 +81,8 @@ export function ConversationPane({ taskId, cwd }: { taskId: string; cwd: string 
   const hasEarlier = start !== undefined && start > 0;
   const rows = useMemo(() => toRows(entries ?? [], hasEarlier), [entries, hasEarlier]);
 
+  const drawn = useDrawnRows(rows);
+  const isWidgetLarge = useWidgets((s) => s.large !== null);
   const days = useMemo(() => dayStarts(rows), [rows]);
   const isLive = useIsLive(taskId);
   const isAwake = useIsAwake(taskId);
@@ -128,19 +132,20 @@ export function ConversationPane({ taskId, cwd }: { taskId: string; cwd: string 
           label="Conversation"
           isGrowing={isWriting}
           onJump={() => focusDock(dock.current)}
+          // A widget open large is drawn by its row.
+          onEnd={isWidgetLarge ? undefined : drawn.drawFewer}
           className="conversation-column conversation-flow pt-4 pb-7 select-text"
           above={
             <div className="conversation-column flex flex-col">
               {error && <ErrorText>The conversation can&apos;t be read: {error}</ErrorText>}
-              {hasEarlier && (
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  className="mt-4 self-center"
-                  onClick={() => void showEarlier(taskId)}
+              {(drawn.from > 0 || hasEarlier) && (
+                <MessageScrollerEarlier
+                  undrawn={drawn.from}
+                  onNear={drawn.drawEarlier}
+                  onPress={() => void showEarlier(taskId)}
                 >
                   Show earlier messages
-                </Button>
+                </MessageScrollerEarlier>
               )}
               {page !== undefined && rows.length === 0 && !isWriting && (
                 <NothingYet taskId={taskId} />
@@ -154,6 +159,7 @@ export function ConversationPane({ taskId, cwd }: { taskId: string; cwd: string 
               cwd={cwd}
               entries={entries ?? NONE}
               rows={rows}
+              from={drawn.from}
               days={days}
               isLive={isLive}
               isAwake={isAwake}

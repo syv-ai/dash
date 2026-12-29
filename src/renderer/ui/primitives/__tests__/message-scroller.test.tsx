@@ -155,6 +155,16 @@ it.each([
   expect(fromEnd()).toBe(0);
 });
 
+it('keeps hold of the end through a scroll there that lands a fraction of a pixel short', async () => {
+  await open();
+  fireEvent.scroll(pane());
+  pane().scrollTop -= 0.45;
+  fireEvent.scroll(pane());
+  heights.b = 500;
+  await settle();
+  expect(fromEnd()).toBe(0);
+});
+
 it('stays at its end when what stands under it takes from its height', async () => {
   await open();
   view = 40;
