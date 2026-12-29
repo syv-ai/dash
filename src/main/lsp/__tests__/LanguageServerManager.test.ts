@@ -1,5 +1,6 @@
 import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest';
 import type { ChildProcess } from 'child_process';
+import { removeDir } from '@shared/__tests__/helpers/removeDir';
 import { isExpected, setFaultSink } from '@shared/caught';
 import * as fs from 'fs';
 import * as os from 'os';
@@ -114,7 +115,7 @@ describe('LanguageServerManager (fake server)', () => {
 
   afterEach(async () => {
     await manager?.shutdownAll();
-    fs.rmSync(tmp, { recursive: true, force: true });
+    await removeDir(tmp);
   });
 
   it('starts nothing until a document opens, then routes its diagnostics', async () => {
@@ -428,6 +429,42 @@ describe('LanguageServerManager (fake server)', () => {
     await manager.shutdownAll();
     expect(pids.map(isAlive)).toEqual([false, false]);
     expect(manager.status(w1)).toEqual([]);
+  });
+
+  it.each([
+    ['a quit', () => manager.shutdownAll()],
+    ['the end of its worktree', () => manager.disposeWorktree(path.join(tmp, 'w1'))],
+  ])('waits at %s for a server it was stopping already', async (_what, end) => {
+    const [w1, w2] = [worktree('w1'), worktree('w2')];
+    make({
+      specs: [fakeSpec({ FAKE_HANG_SHUTDOWN: '1' })],
+      maxServers: 1,
+      shutdownTimeoutMs: 300,
+    });
+    manager.open(1, { worktree: w1, uri: uriIn(w1), version: 1, text: '1' });
+    const { pid } = await hover(uriIn(w1));
+    manager.open(1, { worktree: w2, uri: uriIn(w2), version: 1, text: 'takes its place' });
+    expect(manager.status(w1)).toEqual([]);
+    expect(isAlive(pid)).toBe(true);
+
+    await end();
+    expect(isAlive(pid)).toBe(false);
+    expect(() => manager.change({ uri: uriIn(w1), version: 2, text: '' })).toThrow(/not open/);
+  });
+
+  it('kills a server that is still stopping as the process exits', async () => {
+    const [w1, w2] = [worktree('w1'), worktree('w2')];
+    make({
+      specs: [fakeSpec({ FAKE_HANG_SHUTDOWN: '1' })],
+      maxServers: 1,
+      shutdownTimeoutMs: 6000,
+    });
+    manager.open(1, { worktree: w1, uri: uriIn(w1), version: 1, text: '1' });
+    const { pid } = await hover(uriIn(w1));
+    manager.open(1, { worktree: w2, uri: uriIn(w2), version: 1, text: 'takes its place' });
+
+    manager.killAll();
+    await waitFor(() => !isAlive(pid), 1500);
   });
 
   it('reports a server it cannot resolve as unavailable', async () => {
