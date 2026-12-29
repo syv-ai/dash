@@ -9,16 +9,14 @@ import type { SessionSettings } from './supervisorSession';
  * running session must take, such as a new hook: Claude Code reads the file
  * only as a job starts, so a job on an older generation is restarted in place
  * at its next idle moment (sessionRollover.ts).
- * Windows is one behind: Dash has no process list there to read a session's tag from, so
- * nothing is worth a restart. The next bump is 7 for all.
  */
-export const TASK_SETTINGS_GENERATION = process.platform === 'win32' ? 5 : 6;
+export const TASK_SETTINGS_GENERATION = 7;
 
 /**
  * The same for a session shown as a conversation, which gets Dash's mod besides
  * (conversation's liveMod): bumped for what only those must take, and with the other.
  */
-const CONVERSATION_SETTINGS_GENERATION = 8;
+const CONVERSATION_SETTINGS_GENERATION = 9;
 
 /**
  * The generation as recorded for a task whose job started on it: negative for a

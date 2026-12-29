@@ -12,3 +12,6 @@ A `release-notes/<version>.md` is what the What's-new dialog shows, and the GitH
 - `## What changed`: free Markdown, for the GitHub release only; the app doesn't show it.
 
 Lengths count the text as shown, without inline code's backticks. `releaseNotes.test.ts` fails on a file that breaks any of these.
+
+- **Tasks:** renaming a task renames its Claude Code session at your next message (on claude.ai from Claude Code 2.1.341).
+- **Tasks:** a session renamed in Claude Code or on claude.ai goes back to its task's name; rename the task instead.

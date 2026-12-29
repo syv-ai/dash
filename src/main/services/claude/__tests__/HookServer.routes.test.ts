@@ -11,6 +11,7 @@ vi.mock('electron', () => ({
 }));
 
 import { setFaultSink } from '@shared/caught';
+import { databaseService } from '@main/db';
 import { hookServer } from '../HookServer';
 import { noopHookPorts, type HookPorts } from '../hookPorts';
 
@@ -125,6 +126,16 @@ describe('HookServer routes', () => {
       expect(calls).toEqual(ports);
     },
   );
+
+  it('answers a prompt with the name of a task renamed since, and nothing once the session has it', async () => {
+    vi.spyOn(databaseService, 'getTask').mockReturnValue({ name: 'Ny "titel"' } as never);
+    const answer = async (session_title?: string) =>
+      (await post('/hook/busy', JSON.stringify({ prompt: 'go', session_title }))).text();
+    expect(JSON.parse(await answer('old'))).toEqual({
+      hookSpecificOutput: { hookEventName: 'UserPromptSubmit', sessionTitle: 'Ny "titel"' },
+    });
+    expect(await answer('Ny "titel"')).toBe('');
+  });
 
   it("tells the ports a finished tool call, a subagent's too, and a port that throws costs nothing", async () => {
     const noteToolEnd = vi.fn<HookPorts['noteToolEnd']>(() => {

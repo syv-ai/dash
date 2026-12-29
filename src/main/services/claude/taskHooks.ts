@@ -74,11 +74,12 @@ type DashHookEvent =
 
 /**
  * A hook's command for an endpoint; `inbox` adds the session's inbox headers,
- * `query` a parameter after the task's id.
+ * `query` a parameter after the task's id, and `answers` prints what Dash
+ * answers, for Claude Code to act on.
  */
 type HookCommand = (
   endpoint: DashHookEndpoint,
-  opts?: { inbox?: boolean; query?: string },
+  opts?: { inbox?: boolean; query?: string; answers?: boolean },
 ) => string;
 
 /**
@@ -99,11 +100,13 @@ type HookCommand = (
  */
 function postCommand(taskId: string): HookCommand {
   const portFile = getHookPortFilePath().replace(/"/g, '\\"');
-  return (endpoint, { inbox = false, query } = {}) => {
+  return (endpoint, { inbox = false, query, answers = false } = {}) => {
     const { options, heredoc } = inbox ? inboxHeaders() : { options: '', heredoc: '' };
+    // `-f`: a refusal's text would go into the conversation as context.
+    const output = answers ? '-f 2>/dev/null' : '>/dev/null 2>&1';
     return (
       `P=$(cat "${portFile}" 2>/dev/null) || exit 0; [ -n "$P" ] || exit 0; ` +
-      `curl -s --max-time 2 -X POST -H 'Content-Type: application/json'${options} -d @- "http://127.0.0.1:$P/hook/${endpoint}?ptyId=${taskId}${query ? `&${query}` : ''}" >/dev/null 2>&1${heredoc || '; '}` +
+      `curl -s --max-time 2 -X POST -H 'Content-Type: application/json'${options} -d @- "http://127.0.0.1:$P/hook/${endpoint}?ptyId=${taskId}${query ? `&${query}` : ''}" ${output}${heredoc || '; '}` +
       'exit 0'
     );
   };
@@ -127,7 +130,7 @@ export function buildTaskHooks(taskId: string): TaskHooks {
   const hook = (
     endpoint: DashHookEndpoint,
     async?: boolean,
-    opts?: { inbox?: boolean; query?: string },
+    opts?: Parameters<HookCommand>[1],
   ): CommandHook => ({
     type: 'command',
     command: command(endpoint, opts),
@@ -149,7 +152,10 @@ export function buildTaskHooks(taskId: string): TaskHooks {
   return {
     hooks: {
       Stop: [{ matcher: '', hooks: [hook('stop')] }],
-      UserPromptSubmit: [{ matcher: '', hooks: [inboxHook('busy')] }],
+      // Its answer names the session after the task (HookServer's busy).
+      UserPromptSubmit: [
+        { matcher: '', hooks: [hook('busy', false, { inbox: true, answers: true })] },
+      ],
       // One entry per type Dash acts on; the rest never reach Dash.
       Notification: Object.keys(WAIT_NOTIFICATIONS).map((matcher) => ({
         matcher,
