@@ -30,6 +30,7 @@ vi.mock('electron', async () => {
       mainFrame: { executeJavaScript: vi.fn() },
     });
     isDestroyed = () => false;
+    isVisible = vi.fn(() => false);
     getBounds = () => this.options;
     getContentBounds = () => this.options;
     setSize = vi.fn();
@@ -127,6 +128,15 @@ describe('the first show on Wayland', () => {
     win.emit('ready-to-show');
     await vi.waitFor(() => expect(win.show).toHaveBeenCalled());
     expect(win.setSize).toHaveBeenCalledWith(1152, 672);
+  });
+
+  it('leaves the size of a window a second launch has already shown', async () => {
+    const win = open();
+    vi.mocked(win.isVisible).mockReturnValue(true);
+    vi.mocked(win.webContents.mainFrame.executeJavaScript).mockResolvedValue(1440 * 2);
+    win.emit('ready-to-show');
+    await vi.waitFor(() => expect(win.show).toHaveBeenCalled());
+    expect(win.setSize).not.toHaveBeenCalled();
   });
 
   it('still comes when the page does not answer', async () => {

@@ -13,4 +13,4 @@ A `release-notes/<version>.md` is what the What's-new dialog shows, and the GitH
 
 Lengths count the text as shown, without inline code's backticks. `releaseNotes.test.ts` fails on a file that breaks any of these.
 
-- **Window:** Dash opens just short of full height, never past the screen on Linux, and can be made shorter. Nothing to do.
+- **Window:** Dash opens just short of full height, allowing for GNOME's text size, and can be made shorter. Nothing to do.

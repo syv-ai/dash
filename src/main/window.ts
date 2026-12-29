@@ -25,13 +25,15 @@ export const DEV_URL = process.argv.includes('--dev')
  * Wayland, Chromium draws the window larger by it but reports the display
  * without it, so the window would run off the screen; only the page can tell.
  * Before the first show its device pixels carry the text scale alone, not yet
- * the display's; times its width, they are the same at any zoom.
+ * the display's; times its width, they are the same at any zoom. A window
+ * already shown (a second launch brings it to the front) keeps its size.
  */
 async function fitTextScale(window: BrowserWindow): Promise<void> {
   const { workArea } = screen.getDisplayMatching(window.getBounds());
   const devicePx = (await window.webContents.mainFrame.executeJavaScript(
     'innerWidth * devicePixelRatio',
   )) as number;
+  if (window.isVisible()) return;
   const textScale = devicePx / window.getContentBounds().width;
   const { width, height } = launchBounds({
     ...workArea,
