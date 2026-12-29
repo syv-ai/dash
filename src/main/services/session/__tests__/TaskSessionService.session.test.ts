@@ -435,7 +435,7 @@ describe('stopping or restarting the session under an open pane', () => {
     await flush();
     expect(ptySpawn).toHaveBeenCalledTimes(1);
     stopped();
-    expect(await restarted).toEqual({ jobId: 'job-new' });
+    expect(await restarted).toMatchObject({ jobId: 'job-new' });
     await reattach;
     expect(jobsOf(sup.stop)).toContain('job-1');
     expect(sup.dispatch).toHaveBeenCalledTimes(1);
@@ -831,7 +831,7 @@ describe('a session lifecycle op during a session start', () => {
     stop.resolve();
     await vi.advanceTimersByTimeAsync(START_DEADLINE_MS - 1_000);
     dispatched('job-b');
-    expect(await restarted).toEqual({ jobId: 'job-b' });
+    expect(await restarted).toMatchObject({ jobId: 'job-b' });
   });
 
   it('a start in flight at quit, with sessions stopped on quit, undoes the job it lands with', async () => {

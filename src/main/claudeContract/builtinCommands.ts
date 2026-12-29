@@ -144,6 +144,15 @@ export const EVERY_SESSIONS = EVERYWHERE.map(read);
  */
 export const BUILTIN_COMMANDS: SlashCommand[] = [...EVERY_SESSIONS, ...BY_ACCOUNT.map(read)];
 
+/**
+ * Whether a prompt runs one of those. Such a command can do all it does, or open
+ * a dialog, without a line in the transcript (seen live, 2.1.358: `/cost`).
+ */
+export function runsBuiltinCommand(prompt: string): boolean {
+  const name = /^\s*\/([\w-]+)(?=\s|$)/.exec(prompt)?.[1];
+  return BUILTIN_COMMANDS.some((c) => c.name === name || !!c.aliases?.some((a) => a === name));
+}
+
 /** The agents every session has, by the names its `@` list gives them. */
 export const BUILTIN_AGENTS: AgentDefinition[] = [
   ['claude', "Catch-all for a task that doesn't fit a more specific agent"],

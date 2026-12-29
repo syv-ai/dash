@@ -17,7 +17,7 @@ export { ptyRegistry } from './PtyRegistry';
 export { startCommandPty, startPty } from './shellPty';
 export { tellRestartFailures, type RestartFailure } from './restartToast';
 export { UntrustedWorkspaceError, taskSessionService } from './TaskSessionService';
-export type { SessionAccess, SleepReason, TaskSessionPorts } from './TaskSessionService';
+export type { Restarted, SessionAccess, SleepReason, TaskSessionPorts } from './TaskSessionService';
 export { getDrawerTabs, getServiceRunner } from './drawerRuntime';
 export { remoteControlService, type RemoteControlStatus } from './RemoteControlService';
 export { sessionRollover } from './SessionRollover';

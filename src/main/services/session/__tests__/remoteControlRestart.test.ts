@@ -71,7 +71,8 @@ class FakeClaude {
   jobs = new Map<string, Job>();
   /** What becomes of a connection at a start: `silent` is one that never says. */
   connects: 'yes' | 'fails' | 'silent' = 'yes';
-  /** Whether a starting process gets to its prompt, and with it to a transcript. */
+  /** Whether a starting process gets to its prompt, and with it to a transcript. One woken
+   *  in a session that has a transcript never does: Claude Code begins it without its prompt. */
   isPrompt = true;
   /** The arguments of every dispatch. */
   dispatched: string[][] = [];
@@ -150,7 +151,25 @@ class FakeClaude {
     this.write(path.join(this.configDir, 'settings.json'), { remoteControlAtStartup });
   }
 
-  private run(job: Job): void {
+  /** Where a session's transcript is. */
+  transcript = (job: Job) => path.join(this.projectDir(), `${job.sessionId}.jsonl`);
+  /** Appended to the transcript as a message of `kind`'s. */
+  message(job: Job, kind: 'human' | 'task-notification', content: string): void {
+    vi.setSystemTime(Date.now() + 1000);
+    const timestamp = new Date().toISOString();
+    const line = { type: 'user', uuid: 'u', origin: { kind }, message: { content }, timestamp };
+    fs.mkdirSync(this.projectDir(), { recursive: true });
+    fs.appendFileSync(this.transcript(job), JSON.stringify(line) + '\n');
+  }
+  /** The process comes to its prompt and takes the one it was given. */
+  reach(job: Job, isWoken = false): void {
+    const { intent } = JSON.parse(fs.readFileSync(this.stateFile(job.id), 'utf8'));
+    const isLost = isWoken && fs.existsSync(this.transcript(job));
+    this.say(job, 'informational', 'Session started');
+    if (intent && !isLost) this.message(job, 'human', intent);
+  }
+
+  private run(job: Job, isWoken = false): void {
     vi.setSystemTime(Date.now() + 1000);
     job.pid = ++this.made;
     this.write(path.join(this.configDir, 'sessions', `${job.id}.json`), {
@@ -161,7 +180,7 @@ class FakeClaude {
       updatedAt: Date.now(),
     });
     if (!this.isPrompt) return;
-    this.say(job, 'informational', 'Session started');
+    this.reach(job, isWoken);
     const settings = JSON.parse(fs.readFileSync(job.settings, 'utf8'));
     const auto = settings.remoteControlAtStartup ?? this.userDefault;
     if ((!auto && !this.bridge(job.id)) || this.connects === 'silent') return;
@@ -195,7 +214,7 @@ class FakeClaude {
         fs.rmSync(path.dirname(this.stateFile(id)), { recursive: true, force: true });
         return '';
       case 'respawn':
-        this.run(job!);
+        this.run(job!, true);
         return '';
       case '--bg': {
         const value = (flag: string) => args[args.indexOf(flag) + 1]!;
@@ -1175,6 +1194,10 @@ describe('the prompt a session was started with', () => {
   const PROMPT = '- fix the login\n\n  and its test ';
   const promptOf = (args: string[]) => (args.includes('--') ? args.at(-1) : null);
   const last = () => claude.dispatched.at(-1)!;
+  const unsureToasts = () =>
+    m.broadcast.mock.calls
+      .filter(([channel, toast]) => channel === 'app:toast' && /^prompt-unsure/.test(toast.key))
+      .map(([, toast]) => toast);
 
   it.each([
     ['a restart', () => restart()],
@@ -1205,9 +1228,7 @@ describe('the prompt a session was started with', () => {
     await dash.sessions.start(taskId);
     const { sessionId } = job();
     m.claude = async (args) => {
-      if (args[0] === 'stop' && !claude.isPrompt) {
-        claude.say(job(), 'informational', 'Session started');
-      }
+      if (args[0] === 'stop' && !claude.isPrompt) claude.reach(job());
       return claude.cli(args);
     };
     await restart();
@@ -1222,7 +1243,11 @@ describe('the prompt a session was started with', () => {
       claude.isPrompt = false;
       dash.sessions.setInitialPrompt(taskId, PROMPT);
       await dash.sessions.start(taskId);
-      await dash.sessions.restartAndStart(taskId, { fresh: true, prompt });
+      const { promptNotSent } = await dash.sessions.restartAndStart(taskId, {
+        fresh: true,
+        prompt,
+      });
+      expect(promptNotSent).toEqual({ why: 'dropped', text: PROMPT });
       expect(promptOf(last())).toBe(prompt ?? null);
       expect(dash.db.getPendingPrompt(taskId)).toBeNull();
     },
@@ -1241,9 +1266,116 @@ describe('the prompt a session was started with', () => {
       }
       return claude.cli(args);
     };
-    await restart();
+    const { promptNotSent } = await restart();
     expect(claude.dispatched).toHaveLength(2);
     expect(promptOf(last())).toBeNull();
+    expect(promptNotSent).toEqual({ why: 'unsure', text: PROMPT });
+    expect(unsureToasts()).toEqual([
+      expect.objectContaining({ whole: expect.stringContaining(PROMPT) }),
+    ]);
+  });
+
+  it('goes with the next one before a newer prompt, as one message', async () => {
+    claude.isPrompt = false;
+    dash.sessions.setInitialPrompt(taskId, PROMPT);
+    await dash.sessions.start(taskId);
+    const { promptNotSent } = await dash.sessions.restartAndStart(taskId, { prompt: 'And then.' });
+    expect(promptOf(last())).toBe(`${PROMPT}\n\nAnd then.`);
+    expect(promptNotSent).toBeNull();
+  });
+
+  describe('where no session has started', () => {
+    beforeEach(async () => {
+      dash.sessions.setInitialPrompt(taskId, PROMPT);
+      m.claude = async () => {
+        throw new Error('no');
+      };
+      await expect(dash.sessions.start(taskId)).rejects.toThrow();
+      m.claude = claude.cli;
+    });
+
+    it('goes before the prompt of a restart', async () => {
+      await dash.sessions.restartAndStart(taskId, { prompt: 'And then.' });
+      expect(promptOf(last())).toBe(`${PROMPT}\n\nAnd then.`);
+    });
+
+    it('is replaced by the prompt of a fresh one, which says so', async () => {
+      const restarted = await dash.sessions.restartAndStart(taskId, {
+        fresh: true,
+        prompt: 'New.',
+      });
+      expect(promptOf(last())).toBe('New.');
+      expect(restarted.promptNotSent).toEqual({ why: 'dropped', text: PROMPT });
+    });
+  });
+
+  describe('in a conversation that exists', () => {
+    let sessionId: string;
+    /** Restarted with `prompt`, which its session doesn't come to. */
+    const restartUnread = async (prompt: string) => {
+      claude.isPrompt = false;
+      await dash.sessions.restartAndStart(taskId, { prompt });
+      expect(promptOf(last())).toBe(prompt);
+    };
+    beforeEach(async () => {
+      dash.sessions.setInitialPrompt(taskId, PROMPT);
+      await dash.sessions.start(taskId);
+      ({ sessionId } = job());
+    });
+
+    it.each([
+      ['a restart', () => restart()],
+      ['a change to how it launches', () => dash.sessions.relaunch(taskId)],
+      [
+        'its wake after it was put to sleep',
+        async () => {
+          await dash.sessions.stop(taskId, 'task_archived');
+          await dash.sessions.start(taskId);
+        },
+      ],
+    ])(
+      'goes with the next session of it after %s that comes before it was read',
+      async (_, again) => {
+        await restartUnread('Now the logout.');
+        // Claude Code's own word on a command the restart cut, not the prompt's.
+        claude.message(
+          job(),
+          'task-notification',
+          '<task-notification>stopped</task-notification>',
+        );
+        claude.isPrompt = true;
+        await again();
+        expect(claude.dispatched).toHaveLength(3);
+        expect(last()).toEqual(expect.arrayContaining(['--resume', sessionId]));
+        expect(promptOf(last())).toBe('Now the logout.');
+        // Read by now.
+        await again();
+        expect(claude.dispatched.map(promptOf).filter((p) => p === 'Now the logout.')).toHaveLength(
+          2,
+        );
+        expect(unsureToasts()).toEqual([]);
+      },
+    );
+
+    it('is not sent again, and the person told once, where it is a command that leaves no trace', async () => {
+      await restartUnread('/compact');
+      const { promptNotSent } = (await dash.sessions.relaunch(taskId))!;
+      expect(promptOf(last())).toBeNull();
+      expect(promptNotSent).toEqual({ why: 'unsure', text: '/compact' });
+      expect(unsureToasts()).toHaveLength(1);
+    });
+  });
+
+  it('is left to Claude Code when the first session is woken before it read it', async () => {
+    claude.isPrompt = false;
+    dash.sessions.setInitialPrompt(taskId, PROMPT);
+    await dash.sessions.start(taskId);
+    await dash.sessions.stop(taskId, 'task_archived');
+    claude.isPrompt = true;
+    await dash.sessions.start(taskId);
+    expect(claude.dispatched).toHaveLength(1);
+    expect(fs.readFileSync(claude.transcript(job()), 'utf8')).toContain('and its test');
+    expect(dash.db.getPendingPrompt(taskId)).toBeNull();
   });
 
   it('is not sent again once it was worked on, though its transcript is gone since', async () => {

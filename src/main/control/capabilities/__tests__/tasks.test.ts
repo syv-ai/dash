@@ -17,7 +17,7 @@ import { registerProjectCapabilities } from '../projects';
 import { IpcError } from '@main/utils/errors';
 import { launchOptionsProblem } from '@shared/launchOptions';
 import type { LiveSession } from '@main/services/claude';
-import type { RemoteControlStatus } from '@main/services/session';
+import type { RemoteControlStatus, Restarted } from '@main/services/session';
 import {
   registerTaskCapabilities,
   toTaskView,
@@ -147,9 +147,12 @@ beforeEach(() => {
     archiveTask: vi.fn(async (): Promise<LeftBehind | null> => null),
     restoreTask: vi.fn(async () => {}),
     deleteTask: vi.fn(async (): Promise<DeletedTask> => ({ left: null, folderKept: null })),
-    restartSession: vi.fn(async () => ({ jobId: 'job-1' })),
-    relaunchSession: vi.fn(async (id: string) =>
-      tasks.find((t) => t.id === id)!.jobId ? { jobId: 'job-1' } : null,
+    restartSession: vi.fn(
+      async (): Promise<Restarted> => ({ jobId: 'job-1', promptNotSent: null }),
+    ),
+    relaunchSession: vi.fn(
+      async (id: string): Promise<Restarted | null> =>
+        tasks.find((t) => t.id === id)!.jobId ? { jobId: 'job-1', promptNotSent: null } : null,
     ),
     startSession: vi.fn(async () => ({ jobId: 'job-1' })),
     readLogs: vi.fn(async () => ''),
@@ -766,6 +769,28 @@ describe('tasks.restart', () => {
     });
     expect(result).toMatchObject({ id: 'child' });
   });
+
+  it.each([
+    ['dropped', /--fresh dropped it/],
+    ['unsure', /can't tell.*dashctl tasks output/],
+  ] as const)(
+    'says that an earlier prompt was not sent along (%s), as configure does',
+    async (why, message) => {
+      const restarted = { jobId: 'job-1', promptNotSent: { why, text: 'Fix it.' } };
+      deps.restartSession.mockResolvedValue(restarted);
+      deps.relaunchSession.mockResolvedValue(restarted);
+      const promptNotSent = { why, text: 'Fix it.', message: expect.stringMatching(message) };
+      for (const [command, input] of [
+        ['tasks.restart', {}],
+        ['tasks.restart', { whenIdle: true }],
+        ['tasks.configure', { effort: 'high' }],
+      ] as const) {
+        expect(await registry.call(orch, command, { taskId: 'child', ...input })).toMatchObject({
+          promptNotSent,
+        });
+      }
+    },
+  );
 
   it('queues a restart of a working task until its turn ends, answering at once', async () => {
     activity = { child: { state: 'busy' } };

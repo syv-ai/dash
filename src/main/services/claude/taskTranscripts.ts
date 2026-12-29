@@ -151,10 +151,14 @@ export const findConversation = (home: ClaudeHome, sessionId: string): Found =>
 export const conversationExists = (home: ClaudeHome, sessionId: string): Found['exists'] =>
   findConversation(home, sessionId).exists;
 
+/** The transcript of the task's session `sessionId`, or whether that can't be told. */
+export const findSessionConversation = (task: TranscriptTask, sessionId: string): Found =>
+  conversationsIn(homeOf(task), task.jobId)(sessionId);
+
 /** Whether the session the task's job is in, or `sessionId` where the caller knows it, has a conversation. */
 export function sessionConversation(task: TranscriptTask, sessionId?: string): Found['exists'] {
   const id = sessionId ?? currentSessionId(task);
-  return id ? conversationsIn(homeOf(task), task.jobId)(id).exists : 'no';
+  return id ? findSessionConversation(task, id).exists : 'no';
 }
 
 /** The first of `files` that exists, as its mtime (epoch ms); null when none does. */

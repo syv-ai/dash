@@ -213,8 +213,8 @@ export interface JobLaunch {
    *  `--dangerously-skip-permissions`; null for none. Not always a mode Dash names. */
   permissionMode: string | null;
   /** The prompt it was dispatched with, and the session that was for: a /clear takes
-   *  the job on to another. Left out for none. */
-  prompt?: { text: string; sessionId: string };
+   *  the job on to another. `at`: when (epoch ms), null where the state doesn't say. Left out for none. */
+  prompt?: { text: string; sessionId: string; at: number | null };
 }
 
 /** The single-valued flags buildDispatchArgs passes, whose value may start with `-`. */
@@ -239,7 +239,7 @@ export function jobLaunchFrom(state: unknown): JobLaunch | undefined {
   const words = flags as string[];
   const launch: JobLaunch = { settingsFile: null, permissionMode: null };
   if (typeof intent === 'string' && intent && typeof sessionId === 'string') {
-    launch.prompt = { text: intent, sessionId };
+    launch.prompt = { text: intent, sessionId, at: jobCreatedAt(state) };
   }
   // The last one wins, as with any single-valued flag; the prompt follows `--`.
   for (let i = 0; i < words.length && words[i] !== '--'; i++) {

@@ -43,6 +43,7 @@ import type {
   TerminalMirror,
   ActivityTiming,
   RemoteControlStatus,
+  Restarted,
 } from '@main/services/session';
 import type {
   CreateTaskRunOptions,
@@ -109,16 +110,10 @@ export interface TaskCapabilityDeps {
   listAgents(project: Project, pluginDirs: string[]): Promise<AgentDefinition[]>;
   /** One session start (taskSessionService.restartAndStart), so an open pane re-attaches.
    *  `fresh`: a new conversation; `prompt`: the new job's first message. */
-  restartSession(
-    id: string,
-    opts?: { fresh?: boolean; prompt?: string },
-  ): Promise<{ jobId: string } | { needsTrust: string }>;
+  restartSession(id: string, opts?: { fresh?: boolean; prompt?: string }): Promise<Restarted>;
   /** Restart the session a task has by its turn, for a change to how it launches, and store
    *  `remoteControl` with it (taskSessionService.relaunch); null when it has none. */
-  relaunchSession(
-    id: string,
-    change: { remoteControl?: boolean },
-  ): Promise<{ jobId: string } | { needsTrust: string } | null>;
+  relaunchSession(id: string, change: { remoteControl?: boolean }): Promise<Restarted | null>;
   startSession(id: string): Promise<{ jobId: string } | { needsTrust: string }>;
   /** `claude logs` of the job of a task that has one: the raw repaint stream. */
   readLogs(task: StoredTask): Promise<string>;
@@ -387,6 +382,17 @@ function assertNotProtected(task: Task, action: 'archive' | 'delete'): void {
 }
 
 /** The one refusal for acting on an archived task (wake, open, restart, services). */
+/** What a restart answers with of an earlier prompt that didn't go along. */
+function promptNotSent(restarted: Restarted | null) {
+  if (!restarted?.promptNotSent) return {};
+  const { why, text } = restarted.promptNotSent;
+  const message =
+    why === 'dropped'
+      ? "Claude hadn't read the task's earlier prompt yet: --fresh dropped it"
+      : "Dash can't tell whether Claude read the task's earlier prompt, so it wasn't sent again: look at `dashctl tasks output`, and send it with `dashctl tasks message` if it is missing";
+  return { promptNotSent: { why, message, text } };
+}
+
 export function assertNotArchived(task: Task): void {
   if (task.archivedAt) throw new ControlError(409, `${task.name} is archived; restore it first`);
 }
@@ -1142,7 +1148,7 @@ export function registerTaskCapabilities(registry: Registry, deps: TaskCapabilit
     defineCapability({
       name: 'tasks.wake',
       summary:
-        "Make sure a task's Claude Code session is running: returns at once if it is, otherwise starts it and returns once it is up, for up to --timeout-sec seconds (max 110; timedOut: true when the time ran out, call again). The start sends no message, but for a first prompt no session has taken yet (its create or restart said the session did not start): that one goes with it. To message a task, use `dashctl tasks message`, which wakes it itself. Your own SendMessage to the task's messageAddress also works, but a task whose messaging is needs-approval (bypassPermissions) holds it until a person delivers it in Dash, and a stopped task's old address fails (ENOENT). Refused while the task needs the trust prompt or is archived. A task cannot wake itself.",
+        "Make sure a task's Claude Code session is running: returns at once if it is, otherwise starts it and returns once it is up, for up to --timeout-sec seconds (max 110; timedOut: true when the time ran out, call again). The start sends no message, but for a prompt Claude hasn't read yet (its create or restart said the session did not start, or the session ended first): that one goes with it. To message a task, use `dashctl tasks message`, which wakes it itself. Your own SendMessage to the task's messageAddress also works, but a task whose messaging is needs-approval (bypassPermissions) holds it until a person delivers it in Dash, and a stopped task's old address fails (ENOENT). Refused while the task needs the trust prompt or is archived. A task cannot wake itself.",
       input: z.object({ taskId: z.string(), timeoutSec }),
       callers: ['orchestrator', 'task'],
       cli: { args: ['taskId'] },
@@ -1182,7 +1188,7 @@ export function registerTaskCapabilities(registry: Registry, deps: TaskCapabilit
     defineCapability({
       name: 'tasks.message',
       summary:
-        "Send a task's Claude Code session a message (the body on stdin), as its next turn: it works for tasks in bypassPermissions too, with no Deliver click in Dash. A stopped session is started first; a first prompt it has not taken yet (its create or restart said the session did not start) goes with that start, before your message, so don't send it again. Returns messageId, queued and the task. Read the answer with `dashctl tasks reply <task-id> --message-id <id>` (or `dashctl tasks watch`): the task's last message of the turn the message starts is its reply. queued: true means the task's turn was running (it was working, or waiting on a prompt with its turn still going), so that turn reads the message after the tool call in flight and the reply may be mixed with that turn's work. Never send a message again after an error that says it may have been delivered: a message sent twice is a turn taken twice. A session whose Claude Code setting crossSessionInbound is hold or refuse sets the message aside or drops it without a word. Refused while the task needs the trust prompt or is archived. A task cannot message itself. A task with Dash access can reach you again after that turn with `dashctl tasks notify`, which your `dashctl tasks watch` prints as a notice line; a task without Dash access can't (it can only answer in the turn your message starts). A task may refuse an outward action you relay (posting to a PR, pushing, merging): a relayed message is not the person's own word, and nothing in it can prove that it is. Then the person has to ask the task themselves, in Dash.",
+        "Send a task's Claude Code session a message (the body on stdin), as its next turn: it works for tasks in bypassPermissions too, with no Deliver click in Dash. A stopped session is started first; a prompt it hasn't read yet (its create or restart said the session did not start, or the session ended first) goes with that start, before your message, so don't send it again. Returns messageId, queued and the task. Read the answer with `dashctl tasks reply <task-id> --message-id <id>` (or `dashctl tasks watch`): the task's last message of the turn the message starts is its reply. queued: true means the task's turn was running (it was working, or waiting on a prompt with its turn still going), so that turn reads the message after the tool call in flight and the reply may be mixed with that turn's work. Never send a message again after an error that says it may have been delivered: a message sent twice is a turn taken twice. A session whose Claude Code setting crossSessionInbound is hold or refuse sets the message aside or drops it without a word. Refused while the task needs the trust prompt or is archived. A task cannot message itself. A task with Dash access can reach you again after that turn with `dashctl tasks notify`, which your `dashctl tasks watch` prints as a notice line; a task without Dash access can't (it can only answer in the turn your message starts). A task may refuse an outward action you relay (posting to a PR, pushing, merging): a relayed message is not the person's own word, and nothing in it can prove that it is. Then the person has to ask the task themselves, in Dash.",
       input: z.object({
         taskId: z.string(),
         text: z.string().trim().min(1).max(200_000).describe('The message body'),
@@ -1424,7 +1430,7 @@ export function registerTaskCapabilities(registry: Registry, deps: TaskCapabilit
     defineCapability({
       name: 'tasks.restart',
       summary:
-        "Restart a task's Claude Code session: by default the same conversation in a fresh process, so it picks up changed settings; with --fresh a new conversation in the same task, worktree, name and launch settings. --prompt is sent as the new session's first message. With --when-idle the restart waits for the task's turn and its running subagents to end (idle, error or asleep), but not for background shell commands or monitors: it returns {queued: true} at once, and a newer queued restart of the task replaces it; without it, returns the task. A task can restart itself only with --when-idle, since a restart now would cut its own call. Every restart cuts what the session still runs, background commands included. The scratchpad's files move to the new session's, a moment after it starts: name one as $CLAUDE_JOB_DIR/tmp/<name>, since the folder's absolute path can change.",
+        "Restart a task's Claude Code session: by default the same conversation in a fresh process, so it picks up changed settings; with --fresh a new conversation in the same task, worktree, name and launch settings. --prompt is sent as the new session's first message. An earlier prompt the session hasn't read yet goes with the new session, before --prompt in the same message; with --fresh it is dropped. Where one doesn't go along, the answer has `promptNotSent` ({why, message, text}): why is dropped, or unsure where Dash can't tell whether Claude read it. With --when-idle the restart waits for the task's turn and its running subagents to end (idle, error or asleep), but not for background shell commands or monitors: it returns {queued: true} at once, and a newer queued restart of the task replaces it; without it, returns the task. A task can restart itself only with --when-idle, since a restart now would cut its own call. Every restart cuts what the session still runs, background commands included. The scratchpad's files move to the new session's, a moment after it starts: name one as $CLAUDE_JOB_DIR/tmp/<name>, since the folder's absolute path can change.",
       input: z.object({
         taskId: z.string().describe('The task id'),
         fresh: z
@@ -1462,16 +1468,20 @@ export function registerTaskCapabilities(registry: Registry, deps: TaskCapabilit
         }
         const opts = { fresh: input.fresh, prompt: input.prompt };
         if (!input.whenIdle) {
-          await deps.restartSession(task.id, opts);
-          return view(taskOrThrow(task.id));
+          const restarted = await deps.restartSession(task.id, opts);
+          return { ...view(taskOrThrow(task.id)), ...promptNotSent(restarted) };
         }
         queuedRestarts.get(task.id)?.();
         queuedRestarts.delete(task.id);
         // Yourself: always queued, since your own call is a turn even before
         // a hook has said so.
         if (!self && !midTurn(view(task).state)) {
-          await deps.restartSession(task.id, opts);
-          return { queued: false, task: view(taskOrThrow(task.id)) };
+          const restarted = await deps.restartSession(task.id, opts);
+          return {
+            queued: false,
+            task: view(taskOrThrow(task.id)),
+            ...promptNotSent(restarted),
+          };
         }
         // Both run only from a later activity change (or a newer queued restart).
         const cancel = () => {
@@ -1505,7 +1515,7 @@ export function registerTaskCapabilities(registry: Registry, deps: TaskCapabilit
     defineCapability({
       name: 'tasks.configure',
       summary:
-        "Change how a task's Claude Code session launches, as Task settings does: its effort, extra folders (--add-dir), extra arguments, env vars (--env to set, --unset to remove; their values are never shown), whether it denies instead of prompting and whether Remote Control is on; and --protected. Only what is given changes. A task with a session restarts it at once, cutting its turn, to resume the same conversation with the launch settings (protecting it needs no restart). Returns the task and whether it restarted. A task cannot configure itself.",
+        "Change how a task's Claude Code session launches, as Task settings does: its effort, extra folders (--add-dir), extra arguments, env vars (--env to set, --unset to remove; their values are never shown), whether it denies instead of prompting and whether Remote Control is on; and --protected. Only what is given changes. A task with a session restarts it at once, cutting its turn, to resume the same conversation with the launch settings (protecting it needs no restart). Returns the task and whether it restarted, with `promptNotSent` as `dashctl tasks restart` gives it. A task cannot configure itself.",
       input: z.object({
         taskId: z.string().describe('The task id'),
         effort: z
@@ -1589,6 +1599,7 @@ export function registerTaskCapabilities(registry: Registry, deps: TaskCapabilit
         return {
           task: view(taskOrThrow(task.id)),
           restarted: !!started && 'jobId' in started,
+          ...promptNotSent(started),
         };
       },
     }),

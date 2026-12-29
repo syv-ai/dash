@@ -23,6 +23,7 @@ import {
   stoppedSchema,
   taskNotification,
   textBlock,
+  textOf,
   toolResultBlock,
   toolUseBlock,
   typedCommand,
@@ -167,7 +168,7 @@ function userBlocks(line: Line): ConversationBlock[] {
       {
         kind: 'notice',
         text: 'Summary of the conversation so far',
-        detail: cutText(plain(content)),
+        detail: cutText(textOf(content)),
       },
     ];
   }
@@ -182,7 +183,7 @@ function userBlocks(line: Line): ConversationBlock[] {
           kind: 'result',
           callId: result.tool_use_id,
           outcome: outcomeOf(result.is_error ?? false, line.toolDenialKind),
-          output: cutText(withoutAnsi(plain(result.content ?? ''))),
+          output: cutText(withoutAnsi(textOf(result.content ?? ''))),
           patches: patchesOf(line.toolUseResult),
           taskId: startedTask(line.toolUseResult),
           ...answersOf(line.toolUseResult),
@@ -194,8 +195,8 @@ function userBlocks(line: Line): ConversationBlock[] {
       ...saidBlocks(besideResults(content), line.origin),
     ];
   }
-  if (line.isMeta && isContextReport(plain(content))) {
-    const text = plain(content).trim();
+  if (line.isMeta && isContextReport(textOf(content))) {
+    const text = textOf(content).trim();
     return [{ kind: 'context', text: cutText(text), report: contextReport(text) }];
   }
   // What Claude Code tells Claude on its own; another agent's message is the exception.
@@ -260,7 +261,7 @@ const TASK_ENDS: Record<string, TaskState> = { completed: 'done', failed: 'faile
 
 /** A message to Claude: the person's, or one Dash, an agent or a background task sent. */
 function saidBlocks(content: Content, origin: Origin | undefined): ConversationBlock[] {
-  const text = plain(content);
+  const text = textOf(content);
   if (origin?.kind === PEER) {
     const from = origin.name ? `Message from ${origin.name}` : 'Message from another session';
     return [{ kind: 'notice', text: from, detail: cutText(origin.body ?? text) }];
@@ -304,12 +305,6 @@ function systemBlocks({ subtype, content }: Line): ConversationBlock[] {
   return subtype !== undefined && NOTICES.has(subtype)
     ? [{ kind: 'notice', text: content, detail: null }]
     : [];
-}
-
-/** A content's text, its blocks on lines of their own. */
-function plain(content: Content): string {
-  if (typeof content === 'string') return content;
-  return content.flatMap((block) => textBlock.safeParse(block).data?.text ?? []).join('\n');
 }
 
 // eslint-disable-next-line no-control-regex -- the escape character is what it looks for
