@@ -16,6 +16,7 @@ import { dockIn, reopen, switchNow, useDocks } from './dockStore';
 import { isThinking, liveOf, useLive } from './liveStore';
 import { FolderContext } from './FileLink';
 import { Help } from './Help';
+import { ModPane } from './ModPane';
 import { useHelp } from './ownPages';
 import { PanelView } from './PanelView';
 import { showTerminal } from './showsConversation';
@@ -35,6 +36,13 @@ export function Dock({ taskId, cwd }: { taskId: string; cwd: string }) {
         {dock?.kind === 'compose' && dock.busy && (
           <Fade>
             <Now taskId={taskId} promptComing={dock.promptComing} />
+          </Fade>
+        )}
+      </EasedHeight>
+      <EasedHeight>
+        {dock?.kind === 'compose' && dock.pane && (
+          <Fade className="conversation-cap-beside">
+            <ModPane taskId={taskId} lines={dock.pane} />
           </Fade>
         )}
       </EasedHeight>

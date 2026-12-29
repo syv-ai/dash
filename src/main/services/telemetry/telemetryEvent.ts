@@ -168,6 +168,7 @@ const EVENTS = {
       'takeBack',
       'interrupt',
       'cycleMode',
+      'pressInPane',
       'pick',
       'open',
       'enter',

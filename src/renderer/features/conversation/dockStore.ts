@@ -79,6 +79,12 @@ export const interrupt = (taskId: string): Promise<boolean> =>
 export const cycleMode = (taskId: string): Promise<boolean> =>
   tell('The mode was not changed', request('conversation:cycleMode', { taskId }));
 
+export const pressInPane = (taskId: string, lines: readonly string[], at: number) =>
+  tell(
+    'Not pressed',
+    request('conversation:pressInPane', { taskId, press: { lines: [...lines], at } }),
+  );
+
 export const reopen = (taskId: string): Promise<boolean> =>
   tell('The session was not attached', request('conversation:reopen', { taskId }));
 

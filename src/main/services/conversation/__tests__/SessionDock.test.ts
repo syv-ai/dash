@@ -6,6 +6,7 @@ import type { Panel } from '@shared/conversation/panel';
 import { SessionDock, type DockSession } from '../SessionDock';
 import { FakeKeyed } from './helpers/fakeKeyed';
 import { FakeList } from './helpers/fakeList';
+import { FakePane } from './helpers/fakePane';
 import { FakeSession, NAME } from './helpers/fakeSession';
 
 const pastedMessage = (text: string): Message => ({
@@ -595,5 +596,133 @@ describe('input', () => {
     expect(await done(dock.act(rev, { do: 'press', chord: 'hyper+q' }))).toBe('NOT_TAKEN');
     expect(await done(dock.act(rev, { do: 'cancel' }))).toBe('done');
     expect(session.list).toBeNull();
+  });
+});
+
+describe("a mod's pane", () => {
+  const ROWS = ['Runs', 'A [ Run ]', 'B [ Run ]', 'C [ Run ]'];
+  const CLOSE = 3;
+  const openPane = async (pane = new FakePane(ROWS)) => {
+    shown = pane;
+    await dock.open();
+    await draws();
+    return pane;
+  };
+  /** The person presses the button at that place, on the pane they saw. */
+  const press = (at: number, lines = [...ROWS, 'close panel']) =>
+    done(dock.pressInPane({ lines, at }));
+
+  it('shows with the message box, and goes as it is closed', async () => {
+    const pane = await openPane();
+    expect(dock.state).toMatchObject({ kind: 'compose', pane: [...ROWS, 'close panel'] });
+    expect(await press(CLOSE)).toBe('done');
+    expect(pane.pressed).toEqual(['close panel']);
+    expect(dock.state).toMatchObject({ kind: 'compose', pane: null });
+  });
+
+  it.each([-1, 0, 1])(
+    'presses the button meant, and gives the message box the keyboard back (it starts at %i)',
+    async (startsAt) => {
+      const pane = await openPane();
+      pane.startsAt = startsAt;
+      expect(await press(1)).toBe('done');
+      expect(pane).toMatchObject({ pressed: ['B [ Run ]'], hasKeyboard: false, boxed: '' });
+    },
+  );
+
+  it('refuses once on one that had the keyboard unseen, which then gave it away', async () => {
+    const pane = await openPane(new FakePane(ROWS, true));
+    pane.suggests = 'run the tests';
+    expect(await press(1)).toBe('NOT_TAKEN');
+    expect(pane).toMatchObject({ pressed: [], sent: [], boxed: '', hasKeyboard: false });
+    expect(await press(1)).toBe('done');
+    expect(pane).toMatchObject({ pressed: ['B [ Run ]'], sent: [], boxed: '' });
+  });
+
+  it.each(
+    [800, 1_000].flatMap((ms) =>
+      [-1, 0].flatMap((startsAt) => [false, true].map((isDialog) => ({ ms, startsAt, isDialog }))),
+    ),
+  )('sends nothing and presses no other in a session that stalls: %j', async (stalled) => {
+    const { ms, startsAt, isDialog } = stalled;
+    const pane = await openPane(new FakePane(ROWS, isDialog));
+    pane.suggests = 'run the tests';
+    pane.startsAt = startsAt;
+    for (const at of [0, 1]) {
+      pane.stall(ms, () => hooks.onOutput());
+      const before = pane.pressed.length;
+      const end = await press(at);
+      const meant = end === 'done' ? [ROWS[at + 1]] : [];
+      expect(pane.pressed.slice(before)).toEqual(meant);
+      expect(pane).toMatchObject({ sent: [], boxed: '' });
+    }
+  });
+
+  it('sends nothing in one that stalls for longer than a press looks', async () => {
+    const pane = await openPane(new FakePane(ROWS, true));
+    pane.suggests = 'run the tests';
+    pane.stall(3_000, () => hooks.onOutput());
+    expect(await press(1)).toBe('NOT_TAKEN');
+    expect(pane).toMatchObject({ pressed: [], sent: [] });
+    expect(await press(1)).toBe('done');
+    expect(pane).toMatchObject({ pressed: ['B [ Run ]'], sent: [] });
+  });
+
+  it('goes past fields that look alike', async () => {
+    const rows = ['Form', '<Type here>', '<Type here>', '[ Save ]'];
+    const pane = await openPane(new FakePane(rows));
+    expect(await press(0, [...rows, 'close panel'])).toBe('done');
+    expect(pane.pressed).toEqual(['[ Save ]']);
+  });
+
+  it('presses nothing where a row went since the person saw it', async () => {
+    const pane = await openPane();
+    pane.rows = ROWS.filter((row) => !row.startsWith('A'));
+    expect(await press(1)).toBe('STALE');
+    expect(pane).toMatchObject({ pressed: [], boxed: '' });
+  });
+
+  it.each([1, 2])('presses nothing where a row goes before Tab %i', async (tab) => {
+    const pane = await openPane();
+    pane.before[tab] = () => (pane.rows = ROWS.filter((row) => !row.startsWith('A')));
+    expect(await press(1)).toBe('STALE');
+    expect(pane).toMatchObject({ pressed: [], hasKeyboard: false });
+  });
+
+  it('presses nothing on another pane with the same button', async () => {
+    const pane = await openPane(new FakePane(['Set up', 'Delete the files?', '[ OK ]']));
+    pane.rows = ['Set up', 'Reset the branch?', '[ OK ]'];
+    const seen = ['Set up', 'Delete the files?', '[ OK ]', 'close panel'];
+    expect(await press(0, seen)).toBe('STALE');
+    expect(await press(1, seen)).toBe('STALE');
+    expect(pane.pressed).toEqual([]);
+  });
+
+  it('presses on one whose clock goes on meanwhile', async () => {
+    const pane = await openPane(new FakePane(['Timer', '00:12 ███░', '[ Stop ]']));
+    pane.rows = ['Timer', '00:15 ████', '[ Stop ]'];
+    pane.before[1] = () => (pane.rows = ['Timer', '00:16 done soon', '[ Stop ]']);
+    expect(await press(0, ['Timer', '00:12 ███░', '[ Stop ]', 'close panel'])).toBe('done');
+    expect(pane.pressed).toEqual(['[ Stop ]']);
+  });
+
+  it('presses nothing on a prompt that opens on the way', async () => {
+    const pane = await openPane();
+    pane.before[1] = () => (pane.isAsking = true);
+    expect(await press(0)).toBe('PROMPT_OPEN');
+    expect(pane.pressed).toEqual([]);
+    expect(dock.state.kind).toBe('panel');
+  });
+
+  it('gives up in seconds on one that never stands still', async () => {
+    const pane = await openPane();
+    // Its keys never arrive.
+    pane.write = () => {};
+    const redraws = setInterval(() => hooks.onOutput(), 30);
+    let end: unknown;
+    void dock.pressInPane({ lines: [...ROWS, 'close panel'], at: 0 }).catch((err) => (end = err));
+    await vi.advanceTimersByTimeAsync(8_000);
+    clearInterval(redraws);
+    expect(end).toMatchObject({ reason: 'NOT_TAKEN' });
   });
 });

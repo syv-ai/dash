@@ -7,6 +7,8 @@ export const CLEAR_LINE = '\x15';
 export const CLEAR_REST = '\x0b';
 export const BACKSPACE = '\x7f';
 export const SHIFT_TAB = '\x1b[Z';
+/** Ctrl+X Tab: gives a mod's pane the keyboard, and the message box again from there. */
+export const PANE_FOCUS = '\x18\t';
 export const UP = '\x1b[A';
 
 /** Text as one paste, whose line breaks submit nothing. */

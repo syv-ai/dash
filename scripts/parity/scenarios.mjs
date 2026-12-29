@@ -13,6 +13,7 @@ const DOWN = '\x1b[B';
 const RIGHT = '\x1b[C';
 const BACKSPACE = '\x7f';
 const CLEAR_LINE = '\x15';
+const PANE_FOCUS = '\x18\t';
 
 /** Wait until `times` lines on screen match. */
 const until = (pattern, times = 1) => ({ until: pattern, times });
@@ -330,7 +331,15 @@ export const SCENARIOS = {
       shot('open'),
     ],
   },
-  'mod-pane': { steps: [...say('/parity-pane'), shot('open')] },
+  'mod-pane': {
+    steps: [
+      ...[...say('/parity-pane'), until(/^close panel$/), shot('open')],
+      ...[PANE_FOCUS, TAB, shot('first'), TAB, shot('second')],
+      ...[SHIFT_TAB, ENTER, until(/^Pressed 1$/), shot('pressed'), PANE_FOCUS],
+      ...[...say('/parity-pin'), until(/^⚠ /), shot('pinned')],
+      ...[...say('please TALK_SLOWLY'), until(/^claude: word1/), shot('busy')],
+    ],
+  },
   context: { transcript: true, steps: [...say('/context'), until(/Free space/)] },
   'dash-mod': {
     dashMod: true,

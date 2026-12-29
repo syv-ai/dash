@@ -50,6 +50,7 @@ model
 output-style
 parity-lists
 parity-pane
+parity-pin
 passes
 permissions
 plan

@@ -1,4 +1,5 @@
 import type { ChatTurn, Hint, Panel, PanelInput, PanelItem } from '@shared/conversation/panel';
+import { CLOSE_PANE } from '@shared/conversation/pane';
 import * as g from './grammar';
 import { hintOf } from './readers/hintActions';
 import { leaveIn } from './readers/leave';
@@ -6,7 +7,7 @@ import { questionsIn } from './readers/questions';
 import { shownScriptIn } from './readers/scripts';
 import { tasksIn } from './readers/tasks';
 import { copiedIn, copyOf, heldIn, rowOf, settingsOf, switchOf } from './readers/values';
-import type { Compose, Frame, Screen } from './types';
+import type { Compose, Frame, Pane, Screen } from './types';
 
 /** A line of the live region and the row it is on. */
 interface Line {
@@ -59,7 +60,9 @@ const isWritten = ({ text }: Line) => text.trim() !== '';
 
 /** The message box: the lines over it since the transcript's last, and what is in it. */
 interface Box {
-  above: string[];
+  above: Line[];
+  /** No turn runs: the transcript's last line says one is over. */
+  isIdle: boolean;
   drafted: Line[];
   shell: boolean;
 }
@@ -74,9 +77,11 @@ interface Region {
 /** What is open, by the line with the session's name. Both have their blank lines, which a draft or an answer may hold. */
 function byName(over: Line[], below: Line[]): Box | Region {
   const above = over.filter(isWritten);
-  const notes = above.slice(lastTranscript(above) + 1).map(({ text }) => text);
-  if (g.SHELL_MODE.test(notes.filter((text) => !g.EFFORT.test(text)).at(-1) ?? '')) {
-    return { above: notes, drafted: below, shell: true };
+  const last = lastTranscript(above);
+  const notes = above.slice(last + 1);
+  const isIdle = g.TURN_OVER.test(above[last]?.text ?? '');
+  if (g.SHELL_MODE.test(notes.filter(({ text }) => !g.EFFORT.test(text)).at(-1)?.text ?? '')) {
+    return { above: notes, isIdle, drafted: below, shell: true };
   }
   const written = below.filter(isWritten);
   if (!written.length) return promptAbove(above);
@@ -86,7 +91,7 @@ function byName(over: Line[], below: Line[]): Box | Region {
     written.some(({ text }) => matches(rules, text)),
   );
   if (g.COMPOSER.test(written[0]!.text) && !drawnOver) {
-    return viewAbove(over) ?? { above: notes, drafted: below.slice(first), shell: false };
+    return viewAbove(over) ?? { above: notes, isIdle, drafted: below.slice(first), shell: false };
   }
   return g.COMPOSER.test(written[0]!.text) ? byShape(written) : { region: written, sure: true };
 }
@@ -99,7 +104,7 @@ function viewAbove(over: Line[]): Region | null {
   const isChatHead = g.CHAT_HEAD.test(last[start]?.text ?? '');
   // A chat's hints come and go (a notice takes their place), its last line doesn't.
   const end = isChatHead
-    ? lastIndex(last, (text) => g.CHAT_END.test(text))
+    ? lastIndex(last, (text) => text === CLOSE_PANE)
     : lastIndex(last, (text) => matches(g.ANSWERABLE, text)) + 1;
   if (start < 0 || start >= end) return null;
   const region = withWholeEntry(last.slice(start, end));
@@ -174,9 +179,10 @@ function byShape(lines: Line[]): Box | Region {
   if (isOld || (!shell && !g.COMPOSER.test(found))) {
     return promptAbove(lines);
   }
-  const above = lines.slice(lastTranscript(lines, at) + 1, at + (shell ? 1 : 0));
+  const last = lastTranscript(lines, at);
   return {
-    above: above.map(({ text }) => text),
+    above: lines.slice(last + 1, at + (shell ? 1 : 0)),
+    isIdle: g.TURN_OVER.test(lines[last]?.text ?? ''),
     drafted: shell ? below : lines.slice(at),
     shell,
   };
@@ -187,7 +193,10 @@ const lastTranscript = (lines: Line[], before = lines.length) =>
 
 // ── The message box ─────────────────────────────────────────
 
-function readCompose({ above, drafted, shell }: Box, cursor: Screen['cursor']): Compose {
+function readCompose(found: Box, cursor: Screen['cursor']): Compose {
+  const { drafted, shell } = found;
+  const { pane, others } = splitPane(found, cursor);
+  const above = others.map(({ text }) => text);
   const announced = drafted.slice(-1).filter(({ text }) => g.ANNOUNCED.test(text));
   const box = announced.length ? drafted.slice(0, -1) : drafted;
   // In shell mode the box has no mark: the effort line under its heading is a note.
@@ -208,11 +217,48 @@ function readCompose({ above, drafted, shell }: Box, cursor: Screen['cursor']): 
     queued: above.some((text) => g.QUEUED.test(text)),
     promptComing: above.some((text) => g.PROMPT_COMING.test(text)),
     promptBehind: above.some((text) => g.BEHIND_TEXT.test(text)),
+    pane,
     notes: [
       ...above.filter((text) => !matches(known, text)),
       ...[...note, ...announced].map(({ text }) => text),
     ],
   };
+}
+
+/** What may stand between a pane and the message box. */
+const UNDER_PANE = [g.MODE, g.EFFORT, g.PROMPT_COMING, g.BEHIND_TEXT, g.SHELL_MODE];
+
+/**
+ * A mod's pane, told by its last line and by where that stands: under what the
+ * turn says of its progress, and right over the message box's own lines, but for
+ * what mods have pinned. Nothing
+ * marks where it starts, so what a command printed right above it is in it too.
+ */
+function splitPane(
+  { above: over, isIdle }: Box,
+  cursor: Screen['cursor'],
+): { pane: Pane | null; others: Line[] } {
+  const end = lastIndex(over, (text) => text === CLOSE_PANE) + 1;
+  const start = isIdle ? 0 : headEnd(over);
+  const next = over.slice(end).find(({ text }) => !g.PINNED.test(text));
+  if (end <= start || (next && !matches(UNDER_PANE, next.text)))
+    return { pane: null, others: over };
+  const lines = over.slice(start, end);
+  const line = lines.findIndex(({ row }) => row === cursor.y);
+  return {
+    pane: {
+      lines: lines.map(({ text }) => text),
+      cursor: line < 0 ? null : { line, x: cursor.x },
+    },
+    others: [...over.slice(0, start), ...over.slice(end)],
+  };
+}
+
+/** Where the turn's own lines end: what is queued, its progress and the tip under that. The first are the turn's, later ones a pane's. */
+function headEnd(over: Line[]): number {
+  const progress = over.findIndex(({ text }) => g.SPINNER.test(text));
+  if (progress < 0) return lastIndex(over, (text) => g.QUEUED.test(text)) + 1;
+  return progress + (g.TIP.test(over[progress + 1]?.text ?? '') ? 2 : 1);
 }
 
 /** The box's text up to the cursor and past it; all of it is the draft while the cursor is elsewhere (in a list of suggestions). */

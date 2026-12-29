@@ -6,11 +6,13 @@ import {
   CLEAR_REST,
   ENTER,
   ESCAPE,
+  PANE_FOCUS,
   SHIFT_TAB,
   TAB,
   UP,
   type Compose,
   type Frame,
+  type Pane,
   type PanelFrame,
 } from '@main/claudeContract/screenReader';
 import type { IpcErrorCode } from '@shared/ipcResponse';
@@ -24,6 +26,7 @@ import {
   type Panel,
 } from '@shared/conversation/panel';
 import { indexOfStop, nameOf, stopsIn, type StopName } from '@shared/conversation/keyedStops';
+import { hasSameButtons, isPaneSeen, paneButtons, type PanePress } from '@shared/conversation/pane';
 import { IpcError } from '@main/utils/errors';
 import { hasSameTabNames, isSameList, isSamePrompt } from './samePanel';
 
@@ -58,7 +61,7 @@ export type RefusalReason =
 
 const REFUSALS: Record<RefusalReason, { code: IpcErrorCode; words: string }> = {
   PROMPT_OPEN: { code: 'PROMPT_OPEN', words: 'Answer what Claude asks first.' },
-  STALE: { code: 'STALE', words: 'Claude Code no longer asks this.' },
+  STALE: { code: 'STALE', words: 'Claude Code no longer shows this.' },
   NOT_TAKEN: { code: 'NOT_TAKEN', words: "Claude Code didn't take that. Try again." },
   GONE: { code: 'UNAVAILABLE', words: "The session isn't attached." },
 };
@@ -552,6 +555,105 @@ export async function slideTo(terminal: SessionTerminal, panel: Panel, to: numbe
 export async function cycleMode(terminal: SessionTerminal): Promise<void> {
   if ((await terminal.read()).kind !== 'compose') throw new InputRefused('PROMPT_OPEN');
   terminal.write(SHIFT_TAB);
+}
+
+/** How long a press looks for its button: a pane that never stands still would hold up what the person does next. */
+const PRESS_MS = 4000;
+/** The same for the keyboard to show in the pane: it never does where the pane had it and gave it away. */
+const ENTERED_MS = 2000;
+/** How long the first stop is watched before it is trusted. */
+const SETTLED_MS = 300;
+
+/**
+ * Presses a button of a mod's pane, by Tab from one to the next, and gives the
+ * message box the keyboard back. Refused where the pane isn't the one the person
+ * saw, or changes on the way so that the button may be another's. No key is
+ * written again because nothing showed: the first may only be late, and with two
+ * under way Enter would land somewhere else than the screen says.
+ */
+export async function pressInPane(terminal: SessionTerminal, press: PanePress): Promise<void> {
+  const first = await terminal.read({ soon: true });
+  if (first.kind !== 'compose') throw new InputRefused('PROMPT_OPEN');
+  if (!first.pane || !isPaneSeen(press.lines, first.pane.lines)) throw new InputRefused('STALE');
+  // Text in the box keeps the keyboard.
+  if (first.draft) await clearBox(terminal);
+  try {
+    await tabTo(terminal, first.pane, press.at);
+    terminal.write(ENTER);
+  } finally {
+    const after = await terminal.read();
+    if (after.kind === 'compose' && after.pane?.cursor) terminal.write(PANE_FOCUS);
+    // A Tab in the box takes what it suggests.
+    else if (after.kind === 'compose' && after.draft) await leaveBoxEmpty(terminal);
+  }
+}
+
+/** What in the pane has the keyboard. */
+interface Stop {
+  /** Its place among the buttons; -1 for anything else. */
+  button: number;
+  line: number;
+  x: number;
+  /** How many lines the pane has. */
+  of: number;
+}
+
+function stopIn({ lines, cursor }: Pane): Stop | null {
+  if (!cursor) return null;
+  const { line, x } = cursor;
+  const button = paneButtons(lines).findIndex((b) => b.line === line && b.x === x);
+  return { button, line, x, of: lines.length };
+}
+
+/** Whether a key moved the keyboard: a line more in the pane moves what is no button as well. */
+function hasMoved(was: Stop | null, now: Stop | null): boolean {
+  if (!was || !now) return was !== now;
+  if (was.button >= 0 || now.button >= 0) return was.button !== now.button;
+  return was.of === now.of && (was.line !== now.line || was.x !== now.x);
+}
+
+/** Goes to the button at that place, a key at a time, each once the last is seen to have moved the keyboard. */
+async function tabTo(terminal: SessionTerminal, pane: Pane, button: number): Promise<void> {
+  const until = Date.now() + PRESS_MS;
+  let stop = stopIn(pane);
+  /** Whether the keyboard moved by then; at least one look. */
+  const moves = async (by: number): Promise<boolean> => {
+    do {
+      const frame = await terminal.read({ soon: true });
+      if (frame.kind !== 'compose') throw new InputRefused('PROMPT_OPEN');
+      if (!frame.pane || !hasSameButtons(pane.lines, frame.pane.lines)) {
+        throw new InputRefused('STALE');
+      }
+      const now = stopIn(frame.pane);
+      if (hasMoved(stop, now)) {
+        stop = now;
+        return true;
+      }
+    } while (Date.now() < by);
+    return false;
+  };
+  const press = async (key: string, by: number) => {
+    terminal.write(key);
+    if (!(await moves(by))) throw new InputRefused('NOT_TAKEN');
+  };
+
+  const isInPane = () => stop !== null;
+  const isThere = () => stop?.button === button;
+
+  if (isInPane()) await press(PANE_FOCUS, until);
+  if (isInPane()) throw new InputRefused('NOT_TAKEN');
+  terminal.write(PANE_FOCUS);
+  // Shows only where the pane has a stop of its own to start at.
+  if (!(await moves(0))) {
+    await press(TAB, Date.now() + ENTERED_MS);
+    // That start may show this late, with the Tab still to come: a look can end at the first draw.
+    const settledBy = Date.now() + SETTLED_MS;
+    while (Date.now() < settledBy) await moves(settledBy);
+  }
+  while (!isThere()) {
+    if (Date.now() >= until) throw new InputRefused('NOT_TAKEN');
+    await press(TAB, until);
+  }
 }
 
 /** Stops the turn that runs; nothing when none does, as Escape would then do something else. */

@@ -3,11 +3,19 @@
 
 /* global h -- Claude Code compiles a mod's elements against it */
 
+let count = 0;
+
+function pressed($, to) {
+  count = to;
+  $.ui.invalidate('ui.render');
+}
+
 export const register = (on) => {
   on('session.start', async ($, e, next) => {
     const started = await next(e);
     await $.command.register({ name: 'parity-lists', description: 'Post the lists' });
     await $.command.register({ name: 'parity-pane', description: 'Open a pane' });
+    await $.command.register({ name: 'parity-pin', description: 'Pin a notice' });
     return started;
   });
 
@@ -30,13 +38,24 @@ export const register = (on) => {
     return { text: 'Opened.' };
   });
 
+  on('command.run', { command: 'parity-pin' }, ($) => {
+    $.ui.status('3 left');
+    return { text: 'Pinned.' };
+  });
+
   on('ui.render', { component: 'Pane', requestId: 'parity' }, ($, e) => {
     const { Box, Text, Button } = $.ui.resolve(e);
     return h(
       Box,
       { flexDirection: 'column' },
       h(Text, null, 'A line in the pane'),
-      h(Button, { onPress: () => {} }, 'Press me'),
+      h(Text, null, `Pressed ${count}`),
+      h(
+        Box,
+        { flexDirection: 'row', gap: 1 },
+        h(Button, { onPress: () => pressed($, count + 1) }, 'Press me'),
+        h(Button, { onPress: () => pressed($, 0) }, 'Start over'),
+      ),
     );
   });
 };

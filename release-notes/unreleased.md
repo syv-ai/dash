@@ -28,3 +28,4 @@ Lengths count the text as shown, without inline code's backticks. `releaseNotes.
 - **Conversations:** Claude Code older than 2.1.333 no longer says that "dash-live" did not load.
 - **Conversations:** a conversation you have left no longer stays in memory.
 - **Conversations:** a conversation of thousands of messages opens at once, and no longer stalls with each new one.
+- **Conversation:** what a mod shows in a pane stands over the message box, and its buttons can be pressed.

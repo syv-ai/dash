@@ -20,6 +20,7 @@ const NOT_IN_MENU = new Set([
     'passes',
     'parity-lists',
     'parity-pane',
+    'parity-pin',
   ],
 ]);
 

@@ -91,8 +91,6 @@ export const CHAT_ANSWERED = /^Claude: (.*)$/;
 export const CHAT_ANSWERING = /^Answering…$/;
 /** What stands in an answer's place where none came. */
 export const CHAT_UNANSWERED = /^(?:Stopped this answer\.|No answer\b.*)$/;
-/** A button for the mouse, the chat's last line. */
-export const CHAT_END = /^close panel$/;
 /** Such a view while its answer is still to come. */
 export const ASKED = /^\/[\w.:-]+ \S/;
 
@@ -103,6 +101,8 @@ export const ANNOUNCED = /^\[(?:.+ on|\d+ suggestions?)\]$/;
 export const EFFORT = /^effort: /;
 export const BUSY = /\besc to interrupt\b/;
 export const QUEUED = /^Queued +· /;
+/** What a mod has pinned (`$.ui.status`), after its name. */
+export const PINNED = /^⚠ /;
 export const PROMPT_COMING = /^Waiting for permission…$/;
 /** Stands where a prompt says how to answer it while the message box has text, which takes the keys. */
 export const BEHIND_TEXT = /^Send or clear your message to answer\b/;

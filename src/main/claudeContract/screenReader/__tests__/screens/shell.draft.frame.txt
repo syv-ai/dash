@@ -8,5 +8,6 @@
   "queued": false,
   "promptComing": false,
   "promptBehind": false,
+  "pane": null,
   "notes": []
 }

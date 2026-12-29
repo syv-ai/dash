@@ -6,6 +6,7 @@ export {
   CLEAR_REST,
   ENTER,
   ESCAPE,
+  PANE_FOCUS,
   SHIFT_TAB,
   TAB,
   UP,
@@ -14,4 +15,4 @@ export { livePostSchema } from './modSchemas';
 export { isDrawn, isPassing, parseScreen } from './parseScreen';
 export { contextReport, isContextReport } from './readers/contextReport';
 export { viewIn } from './readers/scripts';
-export type { Compose, Frame, PanelFrame, Screen } from './types';
+export type { Compose, Frame, Pane, PanelFrame, Screen } from './types';

@@ -8,10 +8,15 @@
   "queued": false,
   "promptComing": false,
   "promptBehind": false,
-  "notes": [
-    "parity: Opened.",
-    "A line in the pane",
-    "[ Press me ]",
-    "close panel"
-  ]
+  "pane": {
+    "lines": [
+      "parity: Opened.",
+      "A line in the pane",
+      "Pressed 0",
+      "[ Press me ] [ Start over ]",
+      "close panel"
+    ],
+    "cursor": null
+  },
+  "notes": []
 }

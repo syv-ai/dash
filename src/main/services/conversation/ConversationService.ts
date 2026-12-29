@@ -1,6 +1,7 @@
 import { TASKS_COMMAND } from '@shared/conversation/commandNames';
 import type { Dock, PanelAction, SessionVersion } from '@shared/conversation/dock';
 import { isNamed } from '@shared/conversation/backgroundTasks';
+import type { PanePress } from '@shared/conversation/pane';
 import { typedMessage, type Message } from '@shared/message';
 import { databaseService } from '@main/db';
 import { claudeVersionFor, isNewerVersion } from '@main/claudeContract/claudeVersions';
@@ -70,7 +71,7 @@ function isPutAway(taskId: string): boolean {
 }
 
 /** What the person did, as telemetry names it. */
-type Input = 'send' | 'takeBack' | 'interrupt' | 'cycleMode' | PanelAction['do'];
+type Input = 'send' | 'takeBack' | 'interrupt' | 'cycleMode' | 'pressInPane' | PanelAction['do'];
 
 /** The docks of the conversations on screen, one per task. */
 class ConversationService {
@@ -173,6 +174,10 @@ class ConversationService {
 
   async interrupt(taskId: string): Promise<void> {
     await this.counted('interrupt', this.dockOf(taskId).interrupt());
+  }
+
+  async pressInPane(taskId: string, press: PanePress): Promise<void> {
+    await this.counted('pressInPane', this.dockOf(taskId).pressInPane(press));
   }
 
   async cycleMode(taskId: string): Promise<void> {

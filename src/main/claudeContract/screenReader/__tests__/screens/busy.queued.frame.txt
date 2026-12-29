@@ -8,6 +8,7 @@
   "queued": true,
   "promptComing": false,
   "promptBehind": false,
+  "pane": null,
   "notes": [
     "Working…",
     "Tip: a tip"

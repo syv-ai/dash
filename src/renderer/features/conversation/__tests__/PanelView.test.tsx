@@ -25,7 +25,7 @@ const { useRuntime } = await import('@renderer/state/runtime');
 const { useUi } = await import('@renderer/state/ui');
 
 const NO_PANEL: Dock = {
-  ...{ kind: 'compose', busy: false, queued: false, mode: null, promptComing: false },
+  ...{ kind: 'compose', busy: false, queued: false, mode: null, promptComing: false, pane: null },
   ...{ draft: '', pasted: [] },
 };
 const option = (key: string, label: string): PanelItem => ({

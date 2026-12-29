@@ -2,6 +2,7 @@ import { z } from 'zod';
 import type { Artifact } from '../../conversation/artifact';
 import type { ConversationPage } from '../../conversation/transcript';
 import type { PanelAction } from '../../conversation/dock';
+import type { PanePress } from '../../conversation/pane';
 import type { Message } from '../../message';
 import type { SessionNames } from '../../slashCommands';
 import { invoke, returns, type DomainContract } from './define';
@@ -46,6 +47,11 @@ const panelActionSchema = z.discriminatedUnion('do', [
   z.object({ do: z.literal('slide'), to: z.number().int().positive() }),
   z.object({ do: z.literal('type'), text: z.string().min(1) }),
 ]) satisfies z.ZodType<PanelAction>;
+
+const panePressSchema = z.object({
+  lines: z.array(z.string()),
+  at,
+}) satisfies z.ZodType<PanePress>;
 
 /**
  * A task session's conversation, from its transcript file, and the person's
@@ -104,4 +110,6 @@ export const conversationContract = {
   'conversation:interrupt': invoke([z.object({ taskId })]),
   /** Go on to the next permission mode. */
   'conversation:cycleMode': invoke([z.object({ taskId })]),
+  /** Press a button in the pane a mod has open; STALE once that is another than the person saw. */
+  'conversation:pressInPane': invoke([z.object({ taskId, press: panePressSchema })]),
 } satisfies DomainContract<'conversation'>;
