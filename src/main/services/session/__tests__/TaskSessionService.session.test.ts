@@ -442,6 +442,28 @@ describe('stopping or restarting the session under an open pane', () => {
     expect(ptySpawn.mock.calls.at(-1)![1]).toEqual(['attach', 'job-new']);
   });
 
+  it('a restart of a task archived while it waited starts nothing and says why', async () => {
+    let stopped!: () => void;
+    sup.stop.mockImplementationOnce(() => new Promise<void>((r) => (stopped = r)));
+    const stop = service.stop('t1', 'task_archived');
+    const restarted = service.restartAndStart('t1', { prompt: 'Go on.' });
+    const refused = expect(restarted).rejects.toMatchObject({
+      code: 'CANCELLED',
+      message: expect.stringMatching(/was archived before.*nothing was started\. Restore it first/),
+    });
+    await flush();
+    tasks.get('t1')!.archivedAt = '2026-01-04T00:00:00.000Z';
+    vi.mocked(broadcast).mockClear();
+    stopped();
+    await stop;
+    await refused;
+    expect(sup.dispatch).not.toHaveBeenCalled();
+    expect(sup.remove).not.toHaveBeenCalled();
+    expect(pendingPrompts.has('t1')).toBe(false);
+    // Whoever archived it needs no telling.
+    expect(broadcast).not.toHaveBeenCalled();
+  });
+
   it("re-dispatches on a restart with this Dash's settings file; a start only attaches to the listed job", async () => {
     // job-1 is listed in t1's folder, and its state file doesn't say what
     // settings file it starts on, so a start keeps it.

@@ -430,6 +430,16 @@ function refuseUnreadableConversation(taskId: string): void {
   if (conversation.exists === 'unknown') throw new ConversationUnreadableError(conversation.home);
 }
 
+/** Asked at a restart's turn in the queue: a task archived meanwhile would start out of the person's sight. */
+function refuseShelved(taskId: string): void {
+  const task = databaseService.getTask(taskId);
+  if (!task || !databaseService.isTaskShelved(task)) return;
+  throw new IpcError(
+    `${task.name} was archived before its restart came to its turn, so nothing was started. Restore it first.`,
+    'CANCELLED',
+  );
+}
+
 const TRUST_POLL_MS = 500;
 
 /** Why a session was put to sleep (`session_slept.reason`, docs/telemetry.md). */
@@ -1760,6 +1770,7 @@ export class TaskSessionService {
         this.ops.queueStart(
           taskId,
           async (signal) => {
+            refuseShelved(taskId);
             await this.restartNow(taskId, { reattach: true, fresh: opts.fresh, signal });
             if (opts.prompt) this.setInitialPrompt(taskId, opts.prompt);
             return this.startNow(taskId, {}, signal);
