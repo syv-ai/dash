@@ -580,10 +580,12 @@ export class TaskSessionService {
 
   /**
    * Drop the prompt that waits for the task's next start, and return it; null when
-   * none does. At its turn in the queue: a start under way sends it, or leaves it waiting.
+   * none does, or a job Dash didn't record has it. At its turn in the queue: a start
+   * under way sends it, or leaves it waiting.
    */
   dropPendingPrompt(taskId: string): Promise<string | null> {
     return this.ops.run(taskId, 'settings', async () => {
+      await this.takeUpJob(taskId);
       const task = databaseService.getTask(taskId);
       const waiting = databaseService.getPendingPrompt(taskId);
       if (!task || waiting === null) return null;

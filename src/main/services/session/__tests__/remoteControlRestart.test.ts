@@ -1684,6 +1684,15 @@ describe('the prompt a session was started with', () => {
     },
   );
 
+  it('is not dropped once a job Dash didn’t record has it', async () => {
+    dash.sessions.setInitialPrompt(taskId, 'X');
+    await dieAt('--bg', () => dash.sessions.start(taskId));
+    expect(await dash.sessions.dropPendingPrompt(taskId)).toBeNull();
+    expect(dash.db.getTask(taskId)!.jobId).toBe([...claude.jobs.keys()][0]);
+    await dash.sessions.start(taskId);
+    expect(sent()).toEqual(['X']);
+  });
+
   it('is not sent again where its job lands after the start was given up on', async () => {
     const { START_DEADLINE_MS } = await import('../TaskSessionService');
     dash.sessions.setInitialPrompt(taskId, 'X');

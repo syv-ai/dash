@@ -790,6 +790,12 @@ describe('a prompt that waits for the next start', () => {
     expect(
       await refusalOf(registry.call(orch, 'tasks.dropPrompt', { taskId: 'child' })),
     ).toMatchObject({ status: 409, message: expect.stringMatching(/no prompt waits/) });
+    // Main finds, at its turn, that a job has it.
+    tasks.find((t) => t.id === 'child')!.pendingPrompt = 'Fix it.';
+    deps.dropPendingPrompt.mockResolvedValueOnce(null);
+    expect(
+      await refusalOf(registry.call(orch, 'tasks.dropPrompt', { taskId: 'child' })),
+    ).toMatchObject({ status: 409, message: expect.stringMatching(/already with a session/) });
   });
 });
 

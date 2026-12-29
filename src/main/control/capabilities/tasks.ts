@@ -1426,7 +1426,12 @@ export function registerTaskCapabilities(registry: Registry, deps: TaskCapabilit
         const task = taskOrThrow(input.taskId);
         const dropped = await deps.dropPendingPrompt(task.id);
         if (dropped === null) {
-          throw new ControlError(409, `no prompt waits for ${task.name}'s next start`);
+          throw new ControlError(
+            409,
+            task.pendingPrompt === null
+              ? `no prompt waits for ${task.name}'s next start`
+              : `${task.name}'s prompt is already with a session, so it was not dropped`,
+          );
         }
         return { task: view(taskOrThrow(task.id)), dropped };
       },
