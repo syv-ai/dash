@@ -231,9 +231,13 @@ export function taskContextHook(context: string): CommandHook {
   // Base64 embeds user-controlled content in a shell command safely; quote
   // escaping is fragile with content from GitHub issues and ADO work items.
   const b64 = Buffer.from(hookPayload).toString('base64');
-  // macOS decodes with `base64 -D`, Linux and Git Bash with `base64 -d`. Not
-  // PowerShell on Windows: it writes in the console's code page, which loses
+  // macOS decodes with `base64 -D`, Linux with `base64 -d`. Windows runs hooks in
+  // Git Bash or, without it, in PowerShell, so the line reads the same in both. It
+  // writes bytes: PowerShell's text goes out in the console's code page, which loses
   // every character that page lacks.
-  const command = `echo '${b64}' | base64 ${process.platform === 'darwin' ? '-D' : '-d'}`;
+  const command =
+    process.platform === 'win32'
+      ? `powershell.exe -NoProfile -Command "[IO.MemoryStream]::new([Convert]::FromBase64String('${b64}')).WriteTo([Console]::OpenStandardOutput())"`
+      : `echo '${b64}' | base64 ${process.platform === 'darwin' ? '-D' : '-d'}`;
   return { type: 'command', command };
 }
