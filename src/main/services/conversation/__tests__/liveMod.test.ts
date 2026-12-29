@@ -3,11 +3,11 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 
-const h = vi.hoisted(() => ({ userData: '', isNewEnough: true }));
+const h = vi.hoisted(() => ({ userData: '', patch: 333 }));
 vi.mock('electron', () => ({ app: { getPath: () => h.userData } }));
 vi.mock('@main/services/claude', async (original) => ({
   ...(await original<object>()),
-  isClaudeVersionAtLeast: () => h.isNewEnough,
+  isClaudeVersionAtLeast: (_major: number, _minor: number, patch: number) => h.patch >= patch,
 }));
 
 import { ClaudeHome, DEFAULT_HOME } from '@main/services/claude';
@@ -29,7 +29,7 @@ const settings = (file: string, value: unknown) =>
 
 beforeEach(() => {
   h.userData = fs.mkdtempSync(path.join(os.tmpdir(), 'dash-live-mod-'));
-  h.isNewEnough = true;
+  h.patch = 333;
   process.env.CLAUDE_CONFIG_DIR = path.join(h.userData, 'config');
   fs.mkdirSync(process.env.CLAUDE_CONFIG_DIR);
   delete process.env[DIRS];
@@ -109,10 +109,10 @@ describe('a session that can not', () => {
     expect(await given()).toEqual({});
   });
 
-  it('starts without it on an older Claude Code, and where it is not in the app', async () => {
-    h.isNewEnough = false;
+  it('starts without it on a Claude Code that lacks an event it hooks, and where it is not in the app', async () => {
+    h.patch = 332;
     expect(await given()).toEqual({});
-    h.isNewEnough = true;
+    h.patch = 333;
     await prepareLiveMod(DEFAULT_HOME, path.join(h.userData, 'nowhere'));
     expect(liveModEnv(DEFAULT_HOME, 't1', {})).toEqual({});
   });
