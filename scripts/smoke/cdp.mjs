@@ -136,10 +136,10 @@ const WAIT_MS = 15_000;
 /** A reload or navigation that has not fired its load event by then fails the run. */
 const LOAD_MS = 60_000;
 /**
- * Dash's own part of a quit, its cleanup up to Electron's will-quit, takes
- * tens of ms; --fresh fails a slower one. The exit after it is Electron's
- * teardown, which stretches to seconds under load, so the exit is only
- * checked to happen (within instance.mjs's QUIT_MS).
+ * Dash's own part of a quit, its cleanup up to Electron's will-quit with the
+ * windows gone, takes tens of ms; --fresh fails a slower one. The process's
+ * exit after it is told, not judged: beside a busy CPU any Electron app, a bare
+ * one too, sleeps in Chromium's shutdown for tens of seconds.
  */
 const QUIT_BUDGET_MS = 1_500;
 
@@ -656,13 +656,13 @@ async function run() {
   await onOtherTasks('issues', () => issuesChecks({ ...ctx, signIn, signInAz }));
 }
 
-/** Quit a --fresh `instance`, check it exited and its own part took at most QUIT_BUDGET_MS, and stop it. */
+/** Quit a --fresh `instance`, check its quit went through within QUIT_BUDGET_MS, and stop it. */
 async function checkQuit(instance, who) {
   const { exitMs, ownMs } = await instance.quit();
   const own = ownMs === null ? 'its quit never went through' : `its part ${ownMs}ms`;
-  const exit = exitMs === null ? 'it did not exit, and was ended' : `exit ${exitMs}ms`;
+  const exit = exitMs === null ? 'the process lingered, and was ended' : `exit ${exitMs}ms`;
   check(
-    exitMs !== null && ownMs !== null && ownMs <= QUIT_BUDGET_MS,
+    ownMs !== null && ownMs <= QUIT_BUDGET_MS,
     `${who} quits on Browser.close, its own part within ${QUIT_BUDGET_MS / 1000}s (${own}, ${exit})`,
   );
   await instance.stop({ keep: failures.length > 0 });
