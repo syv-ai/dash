@@ -8,6 +8,7 @@
   "queued": false,
   "promptComing": false,
   "promptBehind": false,
+  "pane": null,
   "notes": [
     "/model                        Switch model (currently Opus 5.6)",
     "/mobile                       Show QR code to download the Claude mobile app",

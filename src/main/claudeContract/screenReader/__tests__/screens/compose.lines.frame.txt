@@ -8,6 +8,7 @@
   "queued": false,
   "promptComing": false,
   "promptBehind": false,
+  "pane": null,
   "notes": [
     "ctrl+g to edit in Editor"
   ]

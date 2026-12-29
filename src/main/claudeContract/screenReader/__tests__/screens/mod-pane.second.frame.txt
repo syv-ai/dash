@@ -1,0 +1,25 @@
+{
+  "kind": "compose",
+  "draft": "",
+  "ahead": "",
+  "shell": false,
+  "mode": "manual mode",
+  "busy": false,
+  "queued": false,
+  "promptComing": false,
+  "promptBehind": false,
+  "pane": {
+    "lines": [
+      "parity: Opened.",
+      "A line in the pane",
+      "Pressed 0",
+      "[ Press me ] [ Start over ]",
+      "close panel"
+    ],
+    "cursor": {
+      "line": 3,
+      "x": 13
+    }
+  },
+  "notes": []
+}

@@ -4,6 +4,7 @@
  */
 import { create } from 'zustand';
 import type { Dock, PanelAction, SessionVersion } from '@shared/conversation/dock';
+import type { PaneButton } from '@shared/conversation/pane';
 import type { OptionItem } from '@shared/conversation/panelItems';
 import { confirm, openLink, request, toast } from '@renderer/platform';
 import { takeGivenBack } from './draftStore';
@@ -78,6 +79,9 @@ export const interrupt = (taskId: string): Promise<boolean> =>
 
 export const cycleMode = (taskId: string): Promise<boolean> =>
   tell('The mode was not changed', request('conversation:cycleMode', { taskId }));
+
+export const pressInPane = (taskId: string, { label, nth }: PaneButton): Promise<boolean> =>
+  tell('Not pressed', request('conversation:pressInPane', { taskId, button: { label, nth } }));
 
 export const reopen = (taskId: string): Promise<boolean> =>
   tell('The session was not attached', request('conversation:reopen', { taskId }));

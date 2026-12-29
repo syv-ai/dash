@@ -38,7 +38,7 @@ const asked = { do: 'enter', text: 'which is longest?' };
 beforeEach(() => {
   actOn.mockClear();
   followPanel('t1', {
-    ...{ kind: 'compose', busy: false, queued: false, mode: null, promptComing: false },
+    ...{ kind: 'compose', busy: false, queued: false, mode: null, promptComing: false, pane: null },
     ...{ draft: '', pasted: [] },
   });
 });

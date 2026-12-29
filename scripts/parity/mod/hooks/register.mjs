@@ -3,6 +3,13 @@
 
 /* global h -- Claude Code compiles a mod's elements against it */
 
+let count = 0;
+
+function pressed($, to) {
+  count = to;
+  $.ui.invalidate('ui.render');
+}
+
 export const register = (on) => {
   on('session.start', async ($, e, next) => {
     const started = await next(e);
@@ -36,7 +43,13 @@ export const register = (on) => {
       Box,
       { flexDirection: 'column' },
       h(Text, null, 'A line in the pane'),
-      h(Button, { onPress: () => {} }, 'Press me'),
+      h(Text, null, `Pressed ${count}`),
+      h(
+        Box,
+        { flexDirection: 'row', gap: 1 },
+        h(Button, { onPress: () => pressed($, count + 1) }, 'Press me'),
+        h(Button, { onPress: () => pressed($, 0) }, 'Start over'),
+      ),
     );
   });
 };

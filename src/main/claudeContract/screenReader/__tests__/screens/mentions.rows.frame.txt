@@ -8,6 +8,7 @@
   "queued": false,
   "promptComing": false,
   "promptBehind": false,
+  "pane": null,
   "notes": [
     "+ a.txt",
     "* claude (agent) – Catch-all for any task that doesn't fit a more specific age…",

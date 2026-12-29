@@ -19,6 +19,8 @@ export type Dock =
       mode: string | null;
       /** A permission prompt is on its way and can't be answered yet. */
       promptComing: boolean;
+      /** What a mod's open pane says, line by line; null while none is open. */
+      pane: readonly string[] | null;
       /** What Claude Code gave back in its own message box (after an interrupt, from the queue), until Dash has emptied that. */
       draft: string;
       /** The stretches of it that were pasted. */

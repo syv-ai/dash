@@ -45,7 +45,7 @@ const chat: Panel = {
   chat: { turns: [{ question: 'name a river', answer: 'The Nile.' }], notice: null },
 };
 const compose: Dock = {
-  ...{ kind: 'compose', busy: false, queued: false, mode: null, promptComing: false },
+  ...{ kind: 'compose', busy: false, queued: false, mode: null, promptComing: false, pane: null },
   ...{ draft: '', pasted: [] },
 };
 

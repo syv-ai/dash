@@ -552,6 +552,11 @@
 @utility conversation-cap {
   max-height: max(66cqh, min(88cqh, 480px));
 }
+/* What stands over the message box with it: a third of the
+   pane as in the terminal, and more of a low one, for its buttons to show. */
+@utility conversation-cap-beside {
+  max-height: max(33cqh, min(50cqh, 280px));
+}
 /* What a question is about: it scrolls, but keeps this much (or all of a
    shorter one) however low the pane; past that the whole panel scrolls. */
 @utility conversation-asked {

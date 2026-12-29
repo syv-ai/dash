@@ -2,13 +2,13 @@ import { useRef, type ReactNode } from 'react';
 import type { PanelAction } from '@shared/conversation/dock';
 import { hintedChords, type Hint, type Panel } from '@shared/conversation/panel';
 import { Button, Input } from '@renderer/ui/primitives';
-import { cn } from '@renderer/lib';
 import { AskedArea } from './AskedArea';
 import { TAKES_KEYS } from './dockFocus';
 import { HintButtons } from './HintButtons';
 import { KeyedItems } from './KeyedItems';
 import { PanelFooter } from './PanelFooter';
 import { ReportScreen } from './ReportScreen';
+import { ScreenLines } from './ScreenLines';
 
 /** The keys passed on, as Claude Code names them. */
 const PRESSED: Readonly<Record<string, string>> = {
@@ -137,19 +137,7 @@ function Verbatim({ panel: { raw, cursor } }: { panel: Panel }) {
         Claude Code is showing something Dash doesn&apos;t know yet. This is what it says.
       </p>
       <AskedArea label="What Claude Code shows">
-        <pre className="rounded-lg bg-ground py-2 font-mono text-sm text-ink-2">
-          {raw.map((line, i) => (
-            <div
-              key={i}
-              className={cn(
-                'px-3 whitespace-pre-wrap wrap-anywhere',
-                i === cursor && 'bg-select text-ink',
-              )}
-            >
-              {line}
-            </div>
-          ))}
-        </pre>
+        <ScreenLines lines={raw} cursor={cursor} />
       </AskedArea>
     </>
   );

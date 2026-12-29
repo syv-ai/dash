@@ -28,6 +28,7 @@ const compose = (draft = ''): Dock => ({
   queued: false,
   mode: null,
   promptComing: false,
+  pane: null,
   draft,
   pasted: [],
 });

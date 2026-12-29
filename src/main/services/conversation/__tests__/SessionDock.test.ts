@@ -6,6 +6,7 @@ import type { Panel } from '@shared/conversation/panel';
 import { SessionDock, type DockSession } from '../SessionDock';
 import { FakeKeyed } from './helpers/fakeKeyed';
 import { FakeList } from './helpers/fakeList';
+import { FakePane } from './helpers/fakePane';
 import { FakeSession, NAME } from './helpers/fakeSession';
 
 const pastedMessage = (text: string): Message => ({
@@ -595,5 +596,52 @@ describe('input', () => {
     expect(await done(dock.act(rev, { do: 'press', chord: 'hyper+q' }))).toBe('NOT_TAKEN');
     expect(await done(dock.act(rev, { do: 'cancel' }))).toBe('done');
     expect(session.list).toBeNull();
+  });
+});
+
+describe("a mod's pane", () => {
+  const openPane = async (pane = new FakePane()) => {
+    shown = pane;
+    await dock.open();
+    await draws();
+    return pane;
+  };
+
+  it('shows with the message box, and goes as it is closed', async () => {
+    const pane = await openPane();
+    expect(dock.state).toMatchObject({
+      kind: 'compose',
+      pane: ['Pressed 0', '[ Press me ] [ Start over ]', 'close panel'],
+    });
+    expect(await done(dock.pressInPane({ label: 'close panel', nth: 0 }))).toBe('done');
+    expect(pane.pressed).toEqual(['close']);
+    expect(dock.state).toMatchObject({ kind: 'compose', pane: null });
+  });
+
+  it('presses the button meant, and gives the message box the keyboard back', async () => {
+    const pane = await openPane();
+    expect(await done(dock.pressInPane({ label: 'Start over', nth: 0 }))).toBe('done');
+    expect(pane).toMatchObject({ pressed: ['Start over'], hasKeyboard: false, boxed: '' });
+    expect(dock.state).toMatchObject({ pane: expect.arrayContaining(['Pressed 1']) });
+  });
+
+  it('presses in one that has the keyboard already', async () => {
+    const pane = await openPane(new FakePane(true));
+    expect(await done(dock.pressInPane({ label: 'Press me', nth: 0 }))).toBe('done');
+    expect(pane.pressed).toEqual(['Press me']);
+  });
+
+  it('presses nothing for a button that is gone', async () => {
+    const pane = await openPane();
+    expect(await done(dock.pressInPane({ label: 'Press me', nth: 1 }))).toBe('STALE');
+    expect(pane).toMatchObject({ pressed: [], boxed: '' });
+  });
+
+  it('presses nothing on a prompt that opens on the way', async () => {
+    const pane = await openPane();
+    pane.promptComes = true;
+    expect(await done(dock.pressInPane({ label: 'Press me', nth: 0 }))).toBe('NOT_TAKEN');
+    expect(pane.pressed).toEqual([]);
+    expect(dock.state.kind).toBe('panel');
   });
 });

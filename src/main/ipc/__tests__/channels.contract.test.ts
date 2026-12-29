@@ -430,6 +430,7 @@ describe('IPC channel set', () => {
           "conversation:history",
           "conversation:interrupt",
           "conversation:names",
+          "conversation:pressInPane",
           "conversation:read",
           "conversation:reopen",
           "conversation:send",

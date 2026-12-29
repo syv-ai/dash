@@ -1,6 +1,7 @@
 import { caught } from '@shared/caught';
 import type { Dock, PanelAction } from '@shared/conversation/dock';
 import type { Message } from '@shared/message';
+import type { PaneButton } from '@shared/conversation/pane';
 import { isLeftByEditor, type Panel } from '@shared/conversation/panel';
 import {
   isDrawn,
@@ -17,6 +18,7 @@ import {
   InputRefused,
   interruptTurn,
   leaveBoxEmpty,
+  pressInPane,
   sendMessage,
   showTab,
   takeBackQueued,
@@ -213,6 +215,10 @@ export class SessionDock {
     return this.input(cycleMode);
   }
 
+  pressInPane(button: PaneButton): Promise<void> {
+    return this.input((terminal) => pressInPane(terminal, button));
+  }
+
   private input(work: (terminal: SessionTerminal) => Promise<void>): Promise<void> {
     const terminal: SessionTerminal = {
       read: ({ soon = false } = {}) => this.settled(soon),
@@ -363,7 +369,7 @@ export class SessionDock {
     const { answered } = this;
     this.answered = null;
     if (frame.kind === 'compose') {
-      const { busy, queued, mode, promptComing, promptBehind } = frame;
+      const { busy, queued, mode, promptComing, promptBehind, pane } = frame;
       // Whoever wrote what hides a prompt: it has to go, and is not to be lost.
       if (promptBehind) this.sent.expectBack();
       const text = frame.draft || (promptBehind ? frame.ahead : '');
@@ -375,6 +381,7 @@ export class SessionDock {
         queued,
         mode,
         promptComing,
+        pane: pane?.lines ?? null,
         draft: given.text,
         pasted: given.pasted,
       };

@@ -8,6 +8,7 @@
   "queued": false,
   "promptComing": false,
   "promptBehind": true,
+  "pane": null,
   "notes": [
     "Permission Required: Bash command",
     "> Create a file",
