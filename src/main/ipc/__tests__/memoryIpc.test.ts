@@ -30,7 +30,7 @@ import { memoryContract } from '@shared/ipc/contracts';
 import type { ProjectMemory } from '@shared/memory';
 import { registerMemoryIpc } from '../memoryIpc';
 import { runMigrations } from '@main/db';
-import { memoryDates, resolveMemoryDir } from '@main/services/memory';
+import { resolveMemoryDir } from '@main/services/memory';
 
 const db = new Database(':memory:');
 runMigrations({ hasGit: () => false }, db);
@@ -165,6 +165,5 @@ describe('memory handlers', () => {
       'old.md': null,
       'new.md': fs.statSync(path.join(dir, 'new.md')).mtimeMs,
     });
-    memoryDates.dispose();
   });
 });

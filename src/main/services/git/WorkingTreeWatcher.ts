@@ -61,12 +61,6 @@ export class WorkingTreeWatcher {
     this.watches.get(cwd)?.();
     this.watches.delete(cwd);
   }
-
-  /** Close every watch. */
-  dispose(): void {
-    for (const close of this.watches.values()) close();
-    this.watches.clear();
-  }
 }
 
 export const workingTreeWatcher = new WorkingTreeWatcher();

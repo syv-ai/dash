@@ -18,7 +18,7 @@ let dates: MemoryDates;
 
 /** Dash as it starts: nothing held but what the database kept. */
 const start = () => {
-  dates?.dispose();
+  vi.clearAllTimers();
   dates = new MemoryDates(() => createMemoryDatesRepo(db));
 };
 
@@ -42,7 +42,6 @@ beforeEach(() => {
 });
 
 afterEach(async () => {
-  dates.dispose();
   vi.useRealTimers();
   vi.restoreAllMocks();
   db.close();

@@ -130,7 +130,7 @@ export class GitStatusWatcher {
     this.entries.delete(id);
   }
 
-  /** Stop every watch. */
+  /** Stop every watch. @internal Tests only. */
   dispose(): void {
     for (const id of [...this.entries.keys()]) this.unwatch(id);
   }

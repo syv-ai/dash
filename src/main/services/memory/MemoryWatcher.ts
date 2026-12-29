@@ -83,13 +83,6 @@ export class MemoryWatcher {
     return this.syncing;
   }
 
-  /** Close every watch. */
-  dispose(): void {
-    this.started = false;
-    for (const entry of this.watches.values()) entry.close();
-    this.watches.clear();
-  }
-
   private async syncNow(projects: WatchedProject[]): Promise<void> {
     const wanted = new Set(projects.map((p) => p.id));
     for (const id of this.watches.keys()) if (!wanted.has(id)) this.unwatch(id);
@@ -111,8 +104,6 @@ export class MemoryWatcher {
         this.unwatch(project.id);
         continue;
       }
-      // Stopped while the folder resolved.
-      if (!this.started) return;
       if (entry?.memoryDir === memoryDir) {
         entry.path = project.path;
         entry.isGitRepo = project.isGitRepo;

@@ -18,7 +18,7 @@ vi.mock('@main/db', async (actual) => ({
 }));
 
 import { runMigrations } from '@main/db';
-import { memoryDates, memoryWatcher, resolveMemoryDir, startMemoryBadges } from '../index';
+import { memoryWatcher, resolveMemoryDir, startMemoryBadges } from '../index';
 import { memoryDatesRepo } from '../memoryDatesRepo';
 
 const db = new Database(':memory:');
@@ -35,8 +35,7 @@ beforeEach(() => {
 });
 
 afterEach(async () => {
-  memoryWatcher.dispose();
-  memoryDates.dispose();
+  await memoryWatcher.sync([]);
   vi.unstubAllEnvs();
   await removeDir(tmp);
 });

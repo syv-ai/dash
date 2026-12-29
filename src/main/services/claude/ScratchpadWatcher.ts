@@ -112,7 +112,7 @@ export class ScratchpadWatcher {
     this.current.delete(taskId);
   }
 
-  /** Close every watch, and drop the folders it was named. */
+  /** Close every watch, and drop the folders it was named. @internal Tests only. */
   dispose(): void {
     for (const watch of this.watches.values()) watch.close();
     this.watches.clear();

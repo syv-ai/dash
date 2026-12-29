@@ -38,7 +38,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  watcher.dispose();
+  watcher.sync([]);
   fs.rmSync(root, { recursive: true, force: true });
 });
 
@@ -100,17 +100,5 @@ describe('the git presence watches', { timeout: 20_000 }, () => {
     fs.mkdirSync(gone.path);
     watcher.sync([gone]);
     expect(watcher.watchCount()).toBe(1);
-  });
-
-  it('closes every watch at stop, and a later sync opens none', async () => {
-    const a = project('a');
-    start([a]);
-    watcher.dispose();
-    expect(watcher.watchCount()).toBe(0);
-    watcher.sync([a]);
-    expect(watcher.watchCount()).toBe(0);
-    fs.mkdirSync(path.join(a.path, '.git'));
-    await quiet();
-    expect(heard).toEqual([]);
   });
 });

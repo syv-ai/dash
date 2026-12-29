@@ -49,7 +49,6 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  watcher.dispose();
   vi.useRealTimers();
 });
 
@@ -109,16 +108,12 @@ describe('WorkingTreeWatcher', () => {
     expect(notify).not.toHaveBeenCalled();
   });
 
-  it('counts the folders watched, and closes every one at stop', () => {
+  it('counts the folders watched', () => {
     watcher.watch(cwd);
     watcher.watch(process.cwd());
     expect(watcher.watchCount()).toBe(2);
-    watcher.dispose();
-    expect(watcher.watchCount()).toBe(0);
-    for (const w of treeWatches()) expect(w.watcher.close).toHaveBeenCalled();
-    treeWatches()[0]!.listener('rename', 'a');
-    settle();
-    expect(notify).not.toHaveBeenCalled();
+    watcher.unwatch(cwd);
+    expect(watcher.watchCount()).toBe(1);
   });
 
   it('tells every window by default', () => {
@@ -126,7 +121,6 @@ describe('WorkingTreeWatcher', () => {
     app.watch(cwd);
     treeWatches()[0]!.listener('rename', 'a');
     settle();
-    app.dispose();
     expect(broadcast).toHaveBeenCalledExactlyOnceWith('editor:treeChanged', { cwd });
   });
 });

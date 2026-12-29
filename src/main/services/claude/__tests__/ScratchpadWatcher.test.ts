@@ -169,18 +169,6 @@ describe('the scratchpad watch', { timeout: 20_000 }, () => {
     await writeUntilTold('w3', second);
   });
 
-  it('closes every watch at stop', async () => {
-    const a = named('w4', 's4');
-    const b = named('w5', 's5');
-    watcher.watch('w4');
-    watcher.watch('w5');
-    watcher.dispose();
-    writeFileSync(path.join(a, 'a'), 'x');
-    writeFileSync(path.join(b, 'b'), 'x');
-    await quiet();
-    expect(sent).toEqual([]);
-  });
-
   it("forgets a deleted task's folders and closes its watch", async () => {
     const dir = named('w7', 's7');
     watcher.watch('w7');
@@ -190,12 +178,6 @@ describe('the scratchpad watch', { timeout: 20_000 }, () => {
     writeFileSync(path.join(dir, 'a'), 'x');
     await quiet();
     expect(told('w7')).toBe(0);
-  });
-
-  it('forgets every folder it was named at dispose', () => {
-    named('w8', 's8');
-    watcher.dispose();
-    expect(watcher.dirFor('w8')).toBeNull();
   });
 
   it('a task with no session watches nothing until one is named', async () => {

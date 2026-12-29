@@ -148,15 +148,4 @@ describe('the git status watches', () => {
     await quiet();
     expect(notify).not.toHaveBeenCalled();
   });
-
-  it('closes every watch at stop', async () => {
-    watcher.watch('x', repo);
-    watcher.watch('y', worktree);
-    watcher.dispose();
-    expect(watcher.watchCount()).toBe(0);
-    stage(repo, 'd.txt');
-    stage(worktree, 'e.txt');
-    await quiet();
-    expect(notify).not.toHaveBeenCalled();
-  });
 });

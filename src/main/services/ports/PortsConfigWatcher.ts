@@ -62,8 +62,7 @@ export class PortsConfigWatcher {
 
   /**
    * Watch the task's ports.json. Idempotent; a watch lives for its task
-   * (retired on deletion). A `.dash/` that doesn't exist
-   * yet is waited for.
+   * (retired on deletion). A `.dash/` that doesn't exist yet is waited for.
    */
   watch(taskId: string, worktreePath: string): void {
     if (this.watches.has(taskId) || this.retired.has(taskId)) return;
@@ -117,7 +116,7 @@ export class PortsConfigWatcher {
     this.unwatch(taskId);
   }
 
-  /** Close every watch. */
+  /** Close every watch. @internal Tests only. */
   dispose(): void {
     for (const close of this.watches.values()) close();
     this.watches.clear();
