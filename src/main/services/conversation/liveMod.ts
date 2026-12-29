@@ -78,9 +78,9 @@ async function ownPluginDirs(home: ClaudeHome): Promise<string | undefined> {
  */
 export async function prepareLiveMod(home: ClaudeHome, shipped = SHIPPED): Promise<void> {
   try {
-    // The first version with mods on for everyone.
+    // The first that knows every event the mod hooks (`session.load`): an older one drops all of it, and says so.
     if (
-      !isClaudeVersionAtLeast(2, 1, 286) ||
+      !isClaudeVersionAtLeast(2, 1, 333) ||
       (await readOrganizationPolicies(home)).some(barsMods)
     ) {
       loadable.delete(home.id);

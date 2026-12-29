@@ -25,3 +25,4 @@ Lengths count the text as shown, without inline code's backticks. `releaseNotes.
 - **dashctl:** `tasks get` shows such a prompt as `pendingPrompt`, and `tasks drop-prompt` drops it.
 - **Tasks:** Where a session didn't start, Restart session in the task menu starts it again.
 - **dashctl:** `tasks get` gives a new task's Remote Control link seconds after its start, not a minute. Nothing to do.
+- **Conversations:** Claude Code older than 2.1.333 no longer says that "dash-live" did not load.
