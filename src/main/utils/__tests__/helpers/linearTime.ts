@@ -1,20 +1,23 @@
 import { expect } from 'vitest';
 
-function bestOf(run: () => unknown): number {
+/** The CPU time this thread spends in the fastest of three `run`s, so one the garbage collector stopped doesn't count. */
+function bestCpuMs(run: () => void): number {
   let best = Infinity;
   for (let i = 0; i < 3; i++) {
-    const start = performance.now();
+    const before = process.threadCpuUsage();
     run();
-    best = Math.min(best, performance.now() - start);
+    const { user, system } = process.threadCpuUsage(before);
+    best = Math.min(best, (user + system) / 1000);
   }
   return best;
 }
 
 /**
  * Expects `run` to take about linear time on the hostile text `input` builds:
- * at 10× the input (100 KB) within 3× of 10× the time. A ratio, so a loaded
- * machine slows both sizes alike, where a backtracking regex grows about 100×.
- * The smaller run counts as at least 1 ms, below which the timer is noise.
+ * 100 KB at once within 3× of the time the same amount takes as ten texts of
+ * 10 KB, where a backtracking regex takes about 10×. In the thread's own CPU
+ * time, as a busy machine interrupts the longer run more often. Below 20 ms the
+ * comparison says nothing: Windows counts a thread's time in steps of about 16 ms.
  */
 export function expectLinear(
   input: (size: number) => string,
@@ -22,7 +25,9 @@ export function expectLinear(
 ): void {
   const small = input(10_000);
   const large = input(100_000);
-  const smallMs = bestOf(() => run(small));
-  const largeMs = bestOf(() => run(large));
-  expect(largeMs).toBeLessThan(30 * Math.max(smallMs, 1));
+  const inTen = bestCpuMs(() => {
+    for (let i = 0; i < 10; i++) run(small);
+  });
+  const atOnce = bestCpuMs(() => run(large));
+  expect(atOnce).toBeLessThan(3 * Math.max(inTen, 20));
 }
