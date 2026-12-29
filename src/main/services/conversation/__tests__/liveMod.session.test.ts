@@ -14,6 +14,8 @@ type Hook = ($: unknown, e: unknown, next: Next) => unknown;
 
 let hooks: Record<string, Hook>;
 let env: Record<string, string>;
+/** The env in the settings file the session was started on: Claude Code sets it in `env` too. */
+let given: Record<string, string>;
 let dash: { live: Live; posts: LivePost[]; answer: (body: string) => Promise<unknown> };
 let agents: Record<string, unknown>[];
 let commands: { name: string; description: string; source: string }[];
@@ -28,7 +30,11 @@ const dashTakes = async (body: string) => {
 };
 
 const engine = {
-  env: { get: async (name: string) => env[name] },
+  env: { get: async (name: string) => ({ ...env, ...given })[name] },
+  settings: {
+    read: async ({ source, key }: { source: string; key: string }) =>
+      source === 'flag' && key === 'env' ? given : undefined,
+  },
   fs: { read: async () => port },
   http: { fetch: vi.fn((_url: string, { body }: { body: string }) => dash.answer(body)) },
   clock: {
@@ -80,7 +86,8 @@ beforeEach(async () => {
   commands = [];
   port = '4321\n';
   dash = { live: NOTHING_LIVE, posts: [], answer: dashTakes };
-  env = { DASH_LIVE_PORT_FILE: '/port', DASH_LIVE_TASK: 't1', DASH_LIVE_TOKEN: 'secret' };
+  env = {};
+  given = { DASH_LIVE_PORT_FILE: '/port', DASH_LIVE_TASK: 't1', DASH_LIVE_TOKEN: 'secret' };
   // @ts-expect-error -- plain JavaScript, as Claude Code loads it
   const mod = (await import('../../../../../claude-mod/hooks/register.mjs')) as {
     register: (on: (name: string, ...rest: unknown[]) => void) => void;
@@ -89,8 +96,8 @@ beforeEach(async () => {
 });
 afterEach(() => vi.useRealTimers());
 
-const start = async (isInteractive = true) => {
-  await emit('session.start', { isInteractive });
+const start = async () => {
+  await emit('session.start');
   await settled();
 };
 
@@ -359,18 +366,20 @@ describe('what the person can run', () => {
 });
 
 describe('where it stays quiet', () => {
-  const says = async (isInteractive?: boolean) => {
-    await start(isInteractive);
+  const says = async () => {
+    await start();
     await respond([text('Hi'), settled]);
     return engine.http.fetch.mock.calls.length > 0;
   };
 
-  it("is a `claude -p` run in the session, which has the session's env", async () => {
-    expect(await says(false)).toBe(false);
+  it("is a `claude` started inside the session, which has the session's env but not its settings file", async () => {
+    env = given;
+    given = {};
+    expect(await says()).toBe(false);
   });
 
-  it('is a session Dash gave no token', async () => {
-    env = {};
+  it('is a session that may not read its settings', async () => {
+    vi.spyOn(engine.settings, 'read').mockRejectedValueOnce(new Error('denied'));
     expect(await says()).toBe(false);
   });
 
