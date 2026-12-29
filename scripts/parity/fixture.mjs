@@ -124,6 +124,25 @@ function writeExtras({ root, config }) {
   return market;
 }
 
+const isRunning = (pid) => {
+  try {
+    return process.kill(pid, 0);
+  } catch {
+    return false;
+  }
+};
+
+/** End a session in a terminal: it has no id to stop it by, and writes to its folder until it is gone. */
+async function endInteractive(pid) {
+  if (isRunning(pid)) process.kill(pid, 'SIGTERM');
+  const deadline = Date.now() + SERVICE_EXIT_MS;
+  while (isRunning(pid)) {
+    if (Date.now() > deadline)
+      throw new Error(`Session ${pid} is still running; its folder is kept.`);
+    await sleep(100);
+  }
+}
+
 async function serviceGone(config) {
   const deadline = Date.now() + SERVICE_EXIT_MS;
   const log = join(config, 'daemon.log');
@@ -161,8 +180,12 @@ export async function startFixture({
   const end = async () => {
     // Asked for by listing, as a start that failed may have left one unnamed.
     const sessions = JSON.parse(run('agents', '--json'));
-    for (const { id } of sessions) run('stop', id);
-    if (sessions.length) await serviceGone(world.config);
+    // Those first: one can have been started inside a background session.
+    const inTerminals = sessions.filter(({ id }) => !id);
+    await Promise.all(inTerminals.map(({ pid }) => endInteractive(pid)));
+    const inBackground = sessions.filter(({ id }) => id);
+    for (const { id } of inBackground) run('stop', id);
+    if (inBackground.length) await serviceGone(world.config);
     api.close();
     rmSync(root, { recursive: true, force: true, maxRetries: 3 });
   };
