@@ -12,7 +12,7 @@ import {
   makeTask,
 } from '../../__tests__/fixtures';
 import type { LiveSession } from '@main/services/claude';
-import type { InboxWriteError, TaskInbox } from '@main/services/session';
+import type { InboxWriteError, Restarted, TaskInbox } from '@main/services/session';
 import { createReplyReader, registerTaskCapabilities, type TaskCapabilityDeps } from '../tasks';
 
 const orch = { kind: 'orchestrator' } as const;
@@ -93,7 +93,9 @@ beforeEach(() => {
     onActivityChange: vi.fn(() => () => {}),
     onTasksChange: vi.fn(() => () => {}),
     recheckTrust: vi.fn(async (id: string) => !untrusted[id]),
-    startSession: vi.fn(async () => ({ jobId: 'job-1' })),
+    startSession: vi.fn(
+      async (_id: string): Promise<Restarted> => ({ jobId: 'job-1', promptNotSent: null }),
+    ),
     getInbox: vi.fn(getTaskInbox),
     dropInbox: vi.fn(dropTaskInbox),
     postToInbox: vi.fn(async () => {}),
@@ -217,7 +219,10 @@ describe('tasks.message', () => {
     vi.useFakeTimers();
     deps.startSession.mockImplementation(async (id: string) => {
       task(id).jobId = 'job-new';
-      return { jobId: 'job-new' };
+      return {
+        jobId: 'job-new',
+        promptNotSent: { why: 'unsure', message: 'Look.', text: 'Fix it.' },
+      };
     });
     const pending = send();
     await vi.advanceTimersByTimeAsync(1_000);
@@ -227,7 +232,10 @@ describe('tasks.message', () => {
     expect(deps.postToInbox).not.toHaveBeenCalled();
     setTaskInbox('child', inbox());
     await vi.advanceTimersByTimeAsync(1_000);
-    await expect(pending).resolves.toMatchObject({ queued: false });
+    await expect(pending).resolves.toMatchObject({
+      queued: false,
+      promptNotSent: { why: 'unsure', text: 'Fix it.' },
+    });
     expect(deps.postToInbox).toHaveBeenCalledTimes(1);
   });
 
@@ -236,7 +244,7 @@ describe('tasks.message', () => {
     deps.startSession.mockImplementation(async (id: string) => {
       task(id).jobId = 'job-new';
       sessions.set('job-new', live());
-      return { jobId: 'job-new' };
+      return { jobId: 'job-new', promptNotSent: null };
     });
     const settled = expect(send()).rejects.toMatchObject({ status: 504 });
     await vi.advanceTimersByTimeAsync(31_000);

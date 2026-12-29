@@ -8,22 +8,23 @@ const recordSchema = lineSchema.partial({ uuid: true }).extend({
   operation: z.string().optional().catch(undefined),
 });
 
-const MENTIONS = [`"${QUEUED_MESSAGE}"`, '"queue-operation"', '"user"'];
+const MENTIONS = [`"${QUEUED_MESSAGE}"`, '"queue-operation"', '"user"', '"informational"'];
 
 /**
  * What a session's transcript says of the prompt it was given at its start, at
  * `since` (epoch ms): `read` once a person's message is there from then on, as
- * that prompt is the first one; `queued` while it waits behind work of the
- * session's own; else `none`. What Claude Code writes by itself as it resumes a
- * conversation, or for a background command that ended, is no message (seen
- * live, 2.1.358). Rejects when the file can't be read.
+ * that prompt is the first one; `unsure` while it waits behind work of the
+ * session's own, or where Claude Code said something itself, as it does in place
+ * of a message it didn't take (an unknown command, a hook's block); else `none`.
+ * What it writes as it resumes a conversation, or for a background command that
+ * ended, is none of these (seen live, 2.1.358). Rejects when the file can't be read.
  */
 export async function promptRecord(
   file: string,
   prompt: { text: string; since: number },
-): Promise<'read' | 'queued' | 'none'> {
+): Promise<'read' | 'unsure' | 'none'> {
   const input = fs.createReadStream(file, 'utf8');
-  let isQueued = false;
+  let isUnsure = false;
   try {
     for await (const line of readline.createInterface({ input, crlfDelay: Infinity })) {
       // A long conversation is mostly from before, and some of its lines are megabytes: no parse for those.
@@ -32,7 +33,9 @@ export async function promptRecord(
       const said = recordOf(line);
       if (!said || !(Date.parse(said.timestamp ?? '') >= prompt.since)) continue;
       if (said.type === 'queue-operation') {
-        isQueued ||= said.operation === 'enqueue' && said.content === prompt.text;
+        isUnsure ||= said.operation === 'enqueue' && said.content === prompt.text;
+      } else if (said.type === 'system') {
+        isUnsure ||= said.subtype === 'informational';
       } else if (isMessage(said) || isTakenFromQueue(said, prompt.text)) {
         return 'read';
       }
@@ -40,7 +43,7 @@ export async function promptRecord(
   } finally {
     input.destroy();
   }
-  return isQueued ? 'queued' : 'none';
+  return isUnsure ? 'unsure' : 'none';
 }
 
 function namesTimeSince(line: string, since: number): boolean {

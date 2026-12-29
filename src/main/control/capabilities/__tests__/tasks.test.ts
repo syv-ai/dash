@@ -770,27 +770,20 @@ describe('tasks.restart', () => {
     expect(result).toMatchObject({ id: 'child' });
   });
 
-  it.each([
-    ['dropped', /--fresh dropped it/],
-    ['unsure', /can't tell.*dashctl tasks output/],
-  ] as const)(
-    'says that an earlier prompt was not sent along (%s), as configure does',
-    async (why, message) => {
-      const restarted = { jobId: 'job-1', promptNotSent: { why, text: 'Fix it.' } };
-      deps.restartSession.mockResolvedValue(restarted);
-      deps.relaunchSession.mockResolvedValue(restarted);
-      const promptNotSent = { why, text: 'Fix it.', message: expect.stringMatching(message) };
-      for (const [command, input] of [
-        ['tasks.restart', {}],
-        ['tasks.restart', { whenIdle: true }],
-        ['tasks.configure', { effort: 'high' }],
-      ] as const) {
-        expect(await registry.call(orch, command, { taskId: 'child', ...input })).toMatchObject({
-          promptNotSent,
-        });
-      }
-    },
-  );
+  it('says that an earlier prompt was not sent along, as configure does', async () => {
+    const promptNotSent = { why: 'unsure', message: 'Look.', text: 'Fix it.' } as const;
+    deps.restartSession.mockResolvedValue({ jobId: 'job-1', promptNotSent });
+    deps.relaunchSession.mockResolvedValue({ jobId: 'job-1', promptNotSent });
+    for (const [command, input] of [
+      ['tasks.restart', {}],
+      ['tasks.restart', { whenIdle: true }],
+      ['tasks.configure', { effort: 'high' }],
+    ] as const) {
+      expect(await registry.call(orch, command, { taskId: 'child', ...input })).toMatchObject({
+        promptNotSent,
+      });
+    }
+  });
 
   it('queues a restart of a working task until its turn ends, answering at once', async () => {
     activity = { child: { state: 'busy' } };

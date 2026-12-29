@@ -821,7 +821,7 @@ describe('scratch files when a restart is cut short', () => {
 
   it('stay in a job that landed just before the deadline, which the next start finds', async () => {
     const { jobId } = await startPastDeadline('before');
-    expect(await dash.sessions.start(taskId)).toEqual({ jobId });
+    expect(await dash.sessions.start(taskId)).toMatchObject({ jobId });
     await vi.waitFor(() => expect(read(scratch('handoff.md'))).toBe('read me'));
   });
 

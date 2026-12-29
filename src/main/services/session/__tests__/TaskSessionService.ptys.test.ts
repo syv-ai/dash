@@ -32,6 +32,7 @@ const sup = vi.hoisted(() => {
     // Its state file can't say what it starts with: the job is kept.
     launchOf: vi.fn(async (): Promise<undefined> => undefined),
     noteRemoteControl: async () => {},
+    jobGiven: async () => null,
   };
 });
 vi.mock('../SupervisorService', () => ({
@@ -73,6 +74,7 @@ vi.mock('@main/services/claude/taskHooks', () => ({
   buildTaskHooks: () => ({ hooks: {}, statusLine: { type: 'command', command: 'status' } }),
 }));
 vi.mock('../taskSettings', () => ({
+  taskSettingsPath: (id: string) => `/u/task-settings/${id}.json`,
   settingsGeneration: (asConversation: boolean) => (asConversation ? -1 : 1),
   isCurrentGeneration: (generation: number, asConversation: boolean) =>
     (asConversation ? -generation : generation) >= 1,
@@ -228,7 +230,7 @@ describe('the trust prompt', () => {
     sup.dispatch.mockRejectedValueOnce(
       new sup.DispatchError('refused', 'Workspace not trusted. Run `claude` in /wt/t1 once.'),
     );
-    expect(await service.start('t1')).toEqual({ needsTrust: '/wt/t1' });
+    expect(await service.start('t1')).toMatchObject({ needsTrust: '/wt/t1' });
   }
 
   it('accepted: true, with no exit event, and the prompt process ended', async () => {

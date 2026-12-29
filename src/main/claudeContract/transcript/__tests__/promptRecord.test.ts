@@ -80,9 +80,19 @@ describe('promptRecord', () => {
     expect(await recordIn(...lines)).toBe('none');
   });
 
-  it('is queued while it waits behind work of the session’s own', async () => {
-    expect(await recordIn(queued('enqueue', TEXT))).toBe('queued');
+  it('is unsure while it waits behind work of the session’s own', async () => {
+    expect(await recordIn(queued('enqueue', TEXT))).toBe('unsure');
     expect(await recordIn(queued('enqueue', TEXT), user(AFTER, TEXT))).toBe('read');
+  });
+
+  it.each([
+    'Unknown command: /nosuch',
+    'UserPromptSubmit operation blocked by hook:\n[exit 2]: no\n\n\nOriginal prompt: say X',
+  ])('is unsure where Claude Code answered it itself: %s', async (content) => {
+    const line = { type: 'system', subtype: 'informational', uuid: 'i', isMeta: false, content };
+    expect(await recordIn({ ...line, timestamp: AFTER })).toBe('unsure');
+    expect(await recordIn({ ...line, timestamp: BEFORE })).toBe('none');
+    expect(await recordIn({ ...line, timestamp: AFTER }, user(AFTER, TEXT))).toBe('read');
   });
 
   it('rejects on a file it can’t read', async () => {

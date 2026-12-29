@@ -35,6 +35,7 @@ const sup = vi.hoisted(() => {
     // Its state file can't say what it starts with: the job is kept.
     launchOf: vi.fn(async (): Promise<undefined> => undefined),
     noteRemoteControl: async () => {},
+    jobGiven: async () => null,
   };
 });
 vi.mock('../SupervisorService', () => ({
@@ -106,6 +107,7 @@ vi.mock('@main/services/claude/taskHooks', () => ({
   }),
 }));
 vi.mock('../taskSettings', () => ({
+  taskSettingsPath: (id: string) => `/u/task-settings/${id}.json`,
   settingsGeneration: (asConversation: boolean) => (asConversation ? -1 : 1),
   isCurrentGeneration: (generation: number, asConversation: boolean) =>
     (asConversation ? -generation : generation) >= 1,
@@ -801,7 +803,7 @@ describe('a session lifecycle op during a session start', () => {
     dispatched('job-a');
     await flush();
     expect(jobsOf(sup.remove)).toEqual(['job-a']);
-    expect(await service.start('t1')).toEqual({ jobId: 'job-new' });
+    expect(await service.start('t1')).toMatchObject({ jobId: 'job-new' });
     expect(tasks.get('t1')!.jobId).toBe('job-new');
   });
 
@@ -858,7 +860,7 @@ describe('a session lifecycle op during a session start', () => {
     await flush();
     await service.quit();
     dispatched('job-a');
-    expect(await start).toEqual({ jobId: 'job-a' });
+    expect(await start).toMatchObject({ jobId: 'job-a' });
     expect(sup.stop).not.toHaveBeenCalled();
     expect(tasks.get('t1')!.jobId).toBe('job-a');
   });
@@ -906,7 +908,7 @@ describe('a session lifecycle op during a session start', () => {
     await flush();
     await service.quit();
     fresh();
-    expect(await service.start('t1')).toEqual({ jobId: 'job-a' });
+    expect(await service.start('t1')).toMatchObject({ jobId: 'job-a' });
     expect(sup.dispatch).toHaveBeenCalledTimes(1);
     expect(jobsOf(sup.stop)).toEqual([]);
   });
@@ -927,7 +929,7 @@ describe('a session lifecycle op during a session start', () => {
     expect(sup.remove).not.toHaveBeenCalled();
     expect(stoppedRows).toEqual(['t1']);
     fresh();
-    expect(await service.start('t1')).toEqual({ jobId: 'job-a' });
+    expect(await service.start('t1')).toMatchObject({ jobId: 'job-a' });
     expect(sup.dispatch).toHaveBeenCalledTimes(1);
   });
 
@@ -941,7 +943,7 @@ describe('a session lifecycle op during a session start', () => {
     await late;
     expect(jobsOf(sup.stop)).toEqual([]);
     expect(activityMonitor.getAll()['t1']?.state).toBe('busy');
-    expect(await service.start('t1')).toEqual({ jobId: 'job-a' });
+    expect(await service.start('t1')).toMatchObject({ jobId: 'job-a' });
     expect(sup.dispatch).toHaveBeenCalledTimes(1);
   });
 

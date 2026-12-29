@@ -938,6 +938,7 @@ export class DatabaseService {
    *  the next dispatch resumes). Resets `sessionStoppedAt` (markTaskSessionStopped sets it).
    *  `home`: the account a new job is in; left out, that stays as it was.
    *  `promptSent`: the session took the pending prompt, forgotten in the same write.
+   *  `pendingPrompt`: one that waits again, as the job that goes hadn't read it.
    *  True when the session is new to the task (noteTaskSession): call it
    *  through session's `setTaskSession`, which has the token total read then. */
   setTaskSession(
@@ -947,6 +948,7 @@ export class DatabaseService {
       sessionId: string | null;
       home?: string;
       promptSent?: boolean;
+      pendingPrompt?: string;
     } | null,
   ): boolean {
     const db = this.db();
@@ -957,6 +959,7 @@ export class DatabaseService {
         sessionStoppedAt: null,
         ...(session?.home && { sessionHome: session.home }),
         ...(session?.promptSent && { pendingPrompt: null }),
+        ...(session?.pendingPrompt !== undefined && { pendingPrompt: session.pendingPrompt }),
         updatedAt: new Date().toISOString(),
       })
       .where(eq(tasks.id, id))

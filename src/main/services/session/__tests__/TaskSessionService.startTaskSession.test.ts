@@ -47,6 +47,7 @@ vi.mock('../SupervisorService', () => ({
     respawn: sup.respawn,
     launchOf: sup.launchOf,
     noteRemoteControl: async () => {},
+    jobGiven: async () => null,
   },
 }));
 
@@ -131,6 +132,7 @@ const settingsWrites = vi.hoisted(() => [] as Array<[string, unknown]>);
 /** Set to make the settings file unwritable. */
 const settingsDisk = vi.hoisted(() => ({ error: null as Error | null }));
 vi.mock('../taskSettings', () => ({
+  taskSettingsPath: (id: string) => `/u/task-settings/${id}.json`,
   settingsGeneration: (asConversation: boolean) => (asConversation ? -1 : 1),
   isCurrentGeneration: (generation: number, asConversation: boolean) =>
     (asConversation ? -generation : generation) >= 1,
@@ -235,7 +237,7 @@ describe('startTaskSession', () => {
   it('dispatches with the task settings from the DB and spawns no PTY', async () => {
     seed();
     const result = await service.start('t1');
-    expect(result).toEqual({ jobId: 'job-new' });
+    expect(result).toMatchObject({ jobId: 'job-new' });
     expect(sup.dispatch.mock.calls.map((c) => c[0])).toContainEqual(
       expect.objectContaining({
         cwd: '/wt/fix-login',
@@ -268,7 +270,7 @@ describe('startTaskSession', () => {
   it('reuses a live job without dispatching', async () => {
     seed({ jobId: 'job-live' });
     sup.find.mockResolvedValueOnce({ cwd: '/wt/fix-login', sessionId: 'sess-old', pid: 7 });
-    expect(await service.start('t1')).toEqual({ jobId: 'job-live' });
+    expect(await service.start('t1')).toMatchObject({ jobId: 'job-live' });
     expect(sup.dispatch).not.toHaveBeenCalled();
     expect(sup.respawn).not.toHaveBeenCalled();
   });
@@ -277,7 +279,7 @@ describe('startTaskSession', () => {
     seed({ jobId: 'job-live' });
     // The listing's cwd follows the session; the job is still the task's.
     sup.find.mockResolvedValueOnce({ cwd: '/wt/other-task', sessionId: 'sess-old', pid: 7 });
-    expect(await service.start('t1')).toEqual({ jobId: 'job-live' });
+    expect(await service.start('t1')).toMatchObject({ jobId: 'job-live' });
     expect(sup.stop).not.toHaveBeenCalled();
     expect(sup.remove).not.toHaveBeenCalled();
     expect(sup.dispatch).not.toHaveBeenCalled();
@@ -300,7 +302,7 @@ describe('startTaskSession', () => {
       sessionId: 'sess-old',
       state: 'stopped',
     });
-    expect(await service.start('t1')).toEqual({ jobId: 'job-live' });
+    expect(await service.start('t1')).toMatchObject({ jobId: 'job-live' });
     expect(jobsOf(sup.respawn)).toContain('job-live');
     expect(sup.dispatch).not.toHaveBeenCalled();
     sup.respawn.mockClear();
@@ -375,7 +377,7 @@ describe('startTaskSession', () => {
       seed({ jobId: 'job-old' });
       sup.launchOf.mockResolvedValueOnce({ settingsFile: theirs, permissionMode: null });
       sup.find.mockResolvedValueOnce({ cwd: '/wt/fix-login', sessionId: 'sess-live', pid: 7 });
-      expect(await service.start('t1')).toEqual({ jobId: 'job-new' });
+      expect(await service.start('t1')).toMatchObject({ jobId: 'job-new' });
       expect(jobsOf(sup.remove)).toEqual(['job-old']);
       expect(sup.respawn).not.toHaveBeenCalled();
       expect(sup.dispatch.mock.lastCall?.[0]).toEqual(
@@ -415,7 +417,7 @@ describe('startTaskSession', () => {
       generations.set('t1', 1);
       sup.launchOf.mockResolvedValue({ settingsFile: null, permissionMode: null });
       sup.find.mockResolvedValueOnce({ cwd: '/wt/fix-login', pid: 7, status: 'busy' });
-      expect(await service.start('t1')).toEqual({ jobId: 'job-old' });
+      expect(await service.start('t1')).toMatchObject({ jobId: 'job-old' });
       expect(sup.stop).not.toHaveBeenCalled();
       expect(sup.dispatch).not.toHaveBeenCalled();
       expect(generations.get('t1')).toBe(0);
@@ -437,7 +439,7 @@ describe('startTaskSession', () => {
           permissionMode: null,
         });
         sup.find.mockResolvedValueOnce({ cwd: '/wt/fix-login', pid: 7, status: 'idle' });
-        expect(await service.start('t1')).toEqual({ jobId: 'job-theirs' });
+        expect(await service.start('t1')).toMatchObject({ jobId: 'job-theirs' });
       }
       expect(sup.stop).not.toHaveBeenCalled();
       expect(sup.dispatch).not.toHaveBeenCalled();
@@ -449,7 +451,7 @@ describe('startTaskSession', () => {
       seed({ jobId: 'job-plan', permissionMode: 'bypassPermissions' });
       sup.launchOf.mockResolvedValueOnce({ settingsFile: null, permissionMode: 'plan' });
       sup.find.mockResolvedValueOnce({ cwd: '/wt/fix-login', pid: 7, status: 'idle' });
-      expect(await service.start('t1')).toEqual({ jobId: 'job-plan' });
+      expect(await service.start('t1')).toMatchObject({ jobId: 'job-plan' });
       expect(sup.stop).not.toHaveBeenCalled();
       expect(sup.dispatch).not.toHaveBeenCalled();
       expect(patches).toEqual([]);
@@ -484,10 +486,10 @@ describe('startTaskSession', () => {
         permissionMode: 'auto',
       });
       sup.find.mockResolvedValueOnce({ cwd: '/wt/fix-login', pid: 7, status: 'idle' });
-      expect(await service.start('t1')).toEqual({ jobId: 'job-live' });
+      expect(await service.start('t1')).toMatchObject({ jobId: 'job-live' });
       sup.launchOf.mockResolvedValueOnce(undefined);
       sup.find.mockResolvedValueOnce({ cwd: '/wt/fix-login', pid: 7, status: 'idle' });
-      expect(await service.start('t1')).toEqual({ jobId: 'job-live' });
+      expect(await service.start('t1')).toMatchObject({ jobId: 'job-live' });
       expect(sup.dispatch).not.toHaveBeenCalled();
     });
   });
@@ -501,7 +503,7 @@ describe('startTaskSession', () => {
         'Workspace not trusted. Run `claude` in /wt/fix-login once to trust it.',
       ),
     );
-    expect(await service.start('t1')).toEqual({ needsTrust: '/wt/fix-login' });
+    expect(await service.start('t1')).toMatchObject({ needsTrust: '/wt/fix-login' });
     expect(service.untrustedRoot('t1')).toBe('/wt/fix-login');
     // No session started: no activity entry left behind.
     expect(activityMonitor.has('t1')).toBe(false);
@@ -538,7 +540,7 @@ describe('startTaskSession', () => {
           'Workspace not trusted. Run `claude` in /wt/fix-login once to trust it.',
         ),
       );
-      expect(await service.start('t1')).toEqual({ needsTrust: '/wt/fix-login' });
+      expect(await service.start('t1')).toMatchObject({ needsTrust: '/wt/fix-login' });
       fresh();
       await service.start('t1');
       expect(promptSent()).toBe('do the thing');
@@ -672,7 +674,7 @@ describe('startTaskSession', () => {
       seed({ jobId: 'job-live', env: { SEAT: 'saved', API_URL: 'saved', TEAM: 'saved' } });
       unreadable();
       sup.find.mockResolvedValueOnce({ cwd: '/wt/fix-login', sessionId: 's', pid: 7 });
-      expect(await service.start('t1')).toEqual({ jobId: 'job-live' });
+      expect(await service.start('t1')).toMatchObject({ jobId: 'job-live' });
       expect(settingsWrites).toEqual([]);
       expect(listChanges).toEqual(['p1']);
     });
@@ -788,7 +790,7 @@ describe('startTaskSession', () => {
       await expect(service.start('t1')).rejects.toThrow(/session settings/);
       expect(sup.respawn).not.toHaveBeenCalled();
       sup.find.mockResolvedValueOnce({ cwd: '/wt/fix-login', sessionId: 's', pid: 7 });
-      expect(await service.start('t1')).toEqual({ jobId: 'job-live' });
+      expect(await service.start('t1')).toMatchObject({ jobId: 'job-live' });
     });
   });
 
@@ -876,8 +878,8 @@ describe('startTaskSession', () => {
     seed();
     const [a, b] = await Promise.all([service.start('t1'), service.start('t1')]);
     expect(sup.dispatch).toHaveBeenCalledTimes(1);
-    expect(a).toEqual({ jobId: 'job-new' });
-    expect(b).toEqual({ jobId: 'job-new' });
+    expect(a).toMatchObject({ jobId: 'job-new' });
+    expect(b).toMatchObject({ jobId: 'job-new' });
   });
 
   it('starts again after a concurrent pair settles', async () => {

@@ -114,7 +114,7 @@ export interface TaskCapabilityDeps {
   /** Restart the session a task has by its turn, for a change to how it launches, and store
    *  `remoteControl` with it (taskSessionService.relaunch); null when it has none. */
   relaunchSession(id: string, change: { remoteControl?: boolean }): Promise<Restarted | null>;
-  startSession(id: string): Promise<{ jobId: string } | { needsTrust: string }>;
+  startSession(id: string): Promise<Restarted>;
   /** `claude logs` of the job of a task that has one: the raw repaint stream. */
   readLogs(task: StoredTask): Promise<string>;
   openTask(task: Task): void;
@@ -382,20 +382,13 @@ function assertNotProtected(task: Task, action: 'archive' | 'delete'): void {
 }
 
 /** The one refusal for acting on an archived task (wake, open, restart, services). */
-/** What a restart answers with of an earlier prompt that didn't go along. */
-function promptNotSent(restarted: Restarted | null) {
-  if (!restarted?.promptNotSent) return {};
-  const { why, text } = restarted.promptNotSent;
-  const message =
-    why === 'dropped'
-      ? "Claude hadn't read the task's earlier prompt yet: --fresh dropped it"
-      : "Dash can't tell whether Claude read the task's earlier prompt, so it wasn't sent again: look at `dashctl tasks output`, and send it with `dashctl tasks message` if it is missing";
-  return { promptNotSent: { why, message, text } };
-}
-
 export function assertNotArchived(task: Task): void {
   if (task.archivedAt) throw new ControlError(409, `${task.name} is archived; restore it first`);
 }
+
+/** What a start answers with of an earlier prompt that didn't go along. */
+const promptNotSent = (started: Restarted | null) =>
+  started?.promptNotSent ? { promptNotSent: started.promptNotSent } : {};
 
 /** Never an option, path or revision expression: it reaches `git checkout` /
  *  `git worktree add`. Git's own check (deps.branchExists) runs after. */
@@ -1130,25 +1123,25 @@ export function registerTaskCapabilities(registry: Registry, deps: TaskCapabilit
   );
 
   /** Start the task's session and wait until it is in Claude Code's registry
-   *  with a socket; false when `deadline` passed first. */
-  const startAndWait = async (task: StoredTask, deadline: number): Promise<boolean> => {
+   *  with a socket; `isUp` false when `deadline` passed first. */
+  const startAndWait = async (task: StoredTask, deadline: number) => {
     const started = await deps.startSession(task.id);
     if ('needsTrust' in started) throw new ControlError(409, view(task).detail!);
     // Its row as the start left it, which says the account the job is in.
     const running = { ...(deps.getTask(task.id) ?? task), jobId: started.jobId };
     const ready = (): boolean => !!deps.getLiveSessions()(running)?.messagingSocketPath;
     while (!ready()) {
-      if (Date.now() >= deadline) return false;
+      if (Date.now() >= deadline) return { isUp: false, ...promptNotSent(started) };
       await sleep(WAKE_POLL_MS);
     }
-    return true;
+    return { isUp: true, ...promptNotSent(started) };
   };
 
   registry.register(
     defineCapability({
       name: 'tasks.wake',
       summary:
-        "Make sure a task's Claude Code session is running: returns at once if it is, otherwise starts it and returns once it is up, for up to --timeout-sec seconds (max 110; timedOut: true when the time ran out, call again). The start sends no message, but for a prompt Claude hasn't read yet (its create or restart said the session did not start, or the session ended first): that one goes with it. To message a task, use `dashctl tasks message`, which wakes it itself. Your own SendMessage to the task's messageAddress also works, but a task whose messaging is needs-approval (bypassPermissions) holds it until a person delivers it in Dash, and a stopped task's old address fails (ENOENT). Refused while the task needs the trust prompt or is archived. A task cannot wake itself.",
+        "Make sure a task's Claude Code session is running: returns at once if it is, otherwise starts it and returns once it is up (with `promptNotSent` as `dashctl tasks restart` gives it), for up to --timeout-sec seconds (max 110; timedOut: true when the time ran out, call again). The start sends no message, but for a prompt Claude hasn't read yet (its create or restart said the session did not start, or the session ended first): that one goes with it. To message a task, use `dashctl tasks message`, which wakes it itself. Your own SendMessage to the task's messageAddress also works, but a task whose messaging is needs-approval (bypassPermissions) holds it until a person delivers it in Dash, and a stopped task's old address fails (ENOENT). Refused while the task needs the trust prompt or is archived. A task cannot wake itself.",
       input: z.object({ taskId: z.string(), timeoutSec }),
       callers: ['orchestrator', 'task'],
       cli: { args: ['taskId'] },
@@ -1163,8 +1156,8 @@ export function registerTaskCapabilities(registry: Registry, deps: TaskCapabilit
         if (current.messageAddress) return { task: current, timedOut: false };
 
         // No message of its own: the caller's is the task's next turn.
-        const up = await startAndWait(task, Date.now() + input.timeoutSec * 1000);
-        return { task: view(taskOrThrow(task.id)), timedOut: !up };
+        const { isUp, ...told } = await startAndWait(task, Date.now() + input.timeoutSec * 1000);
+        return { task: view(taskOrThrow(task.id)), timedOut: !isUp, ...told };
       },
     }),
   );
@@ -1215,9 +1208,12 @@ export function registerTaskCapabilities(registry: Registry, deps: TaskCapabilit
         if (current.state === 'needs-trust') throw new ControlError(409, current.detail!);
 
         let inbox: TaskInbox | undefined;
+        let started: ReturnType<typeof promptNotSent> = {};
         if (!current.messageAddress) {
           const deadline = Date.now() + MESSAGE_START_MS;
-          if (!(await startAndWait(task, deadline))) {
+          const { isUp, ...told } = await startAndWait(task, deadline);
+          started = told;
+          if (!isUp) {
             throw new ControlError(
               504,
               `${task.name}'s session did not start within ${MESSAGE_START_MS / 1000} s; nothing was sent, try again`,
@@ -1274,7 +1270,7 @@ export function registerTaskCapabilities(registry: Registry, deps: TaskCapabilit
           transcriptPath: inbox.transcriptPath,
         });
         deps.notices.rememberReturnAddress(task.id, messageId, callerString(ctx.caller));
-        return { messageId, queued, task: view(taskOrThrow(task.id)) };
+        return { messageId, queued, task: view(taskOrThrow(task.id)), ...started };
       },
     }),
   );
@@ -1430,7 +1426,7 @@ export function registerTaskCapabilities(registry: Registry, deps: TaskCapabilit
     defineCapability({
       name: 'tasks.restart',
       summary:
-        "Restart a task's Claude Code session: by default the same conversation in a fresh process, so it picks up changed settings; with --fresh a new conversation in the same task, worktree, name and launch settings. --prompt is sent as the new session's first message. An earlier prompt the session hasn't read yet goes with the new session, before --prompt in the same message; with --fresh it is dropped. Where one doesn't go along, the answer has `promptNotSent` ({why, message, text}): why is dropped, or unsure where Dash can't tell whether Claude read it. With --when-idle the restart waits for the task's turn and its running subagents to end (idle, error or asleep), but not for background shell commands or monitors: it returns {queued: true} at once, and a newer queued restart of the task replaces it; without it, returns the task. A task can restart itself only with --when-idle, since a restart now would cut its own call. Every restart cuts what the session still runs, background commands included. The scratchpad's files move to the new session's, a moment after it starts: name one as $CLAUDE_JOB_DIR/tmp/<name>, since the folder's absolute path can change.",
+        "Restart a task's Claude Code session: by default the same conversation in a fresh process, so it picks up changed settings; with --fresh a new conversation in the same task, worktree, name and launch settings. --prompt is sent as the new session's first message. An earlier prompt the session hasn't read yet goes with the new session, before --prompt in the same message; with --fresh it is dropped. Where either is a slash command they can't share a message: refused (409), nothing restarted. Where one doesn't go along, the answer has `promptNotSent` ({why, message, text}): why is dropped, or unsure where Dash can't tell whether Claude read it. With --when-idle the restart waits for the task's turn and its running subagents to end (idle, error or asleep), but not for background shell commands or monitors: it returns {queued: true} at once, and a newer queued restart of the task replaces it; without it, returns the task. A task can restart itself only with --when-idle, since a restart now would cut its own call. Every restart cuts what the session still runs, background commands included. The scratchpad's files move to the new session's, a moment after it starts: name one as $CLAUDE_JOB_DIR/tmp/<name>, since the folder's absolute path can change.",
       input: z.object({
         taskId: z.string().describe('The task id'),
         fresh: z
